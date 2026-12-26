@@ -2208,22 +2208,75 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
     assert!(told.is_empty(), "{told:#?}");
 }
 
-/// A kept record's plaintext (amounts, a request, a reference) goes to the handle as bytes, in buffers cleared on drop: a door command's
-/// JSON makes copies that nothing clears.
+/// A kept record's plaintext (amounts, a request, a reference) and a command that carries one are bytes in buffers cleared on drop
+/// (`json_bytes`): the door's JSON commands for a record make copies that nothing clears, and so does each plain `to_vec` or
+/// `to_string` of a file here, but the public ones named.
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
-    let files = [
-        include_str!("pool_notes.rs"),
-        include_str!("pool_dedications.rs"),
-        include_str!("pool_receive.rs"),
-        include_str!("pool_custody.rs"),
-        include_str!("pool_store.rs"),
-        include_str!("pool_tax.rs"),
+    /// Its file, what it writes, and why it is public.
+    const PUBLIC: [(&str, &str); 12] = [
+        // storage words as the chain holds them
+        ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
+        ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
+        ("zether_tax.rs", "serde_json::to_vec(&words)"),
+        ("pqz_tax.rs", "serde_json::to_vec(&debit)"),
+        // what the store holds: sealed boxes and the index's sealed names
+        ("pool_store.rs", "serde_json::to_vec(t)"),
+        ("pool_store.rs", "serde_json::to_string(&ix)"),
+        ("pool_by_id.rs", "serde_json::to_vec(&i)"),
+        ("pool_by_id.rs", "serde_json::to_string(&c.next)"),
+        // what a verifier is asked, as sent
+        ("verifier.rs", "self.request.to_string().into_bytes()"),
+        // a token's terms and keys, as read
+        ("tax_read.rs", "serde_json::to_vec(k)"),
+        ("tax_read.rs", "serde_json::to_string(v)"),
+        ("zether_tax_read.rs", "serde_json::to_string(v)"),
     ];
-    for (i, f) in files.iter().enumerate() {
-        let by_json = f.contains("poolSealRecord") || f.contains("poolOpenRecord");
-        assert!(!by_json, "file {i}");
+    let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
+    let mut met = std::collections::BTreeSet::new();
+    let mut told = vec![];
+    while let Some(d) = dirs.pop() {
+        for f in std::fs::read_dir(d).unwrap() {
+            let p = f.unwrap().path();
+            let name = p.file_name().unwrap().to_str().unwrap().to_owned();
+            if p.is_dir() {
+                dirs.push(p);
+                continue;
+            }
+            if name.contains("tests") || !name.ends_with(".rs") {
+                continue;
+            }
+            for (i, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
+                let plain = [
+                    "poolSealRecord",
+                    "poolOpenRecord",
+                    "serde_json::to_vec",
+                    "serde_json::to_string",
+                    ".to_string().as_bytes()",
+                    ".to_string().into_bytes()",
+                ];
+                if l.trim_start().starts_with("//") || !plain.iter().any(|c| l.contains(c)) {
+                    continue;
+                }
+                match PUBLIC.iter().position(|(f, w)| *f == name && l.contains(w)) {
+                    Some(k) => _ = met.insert(k),
+                    None => told.push(format!("{name}:{}: {}", i + 1, l.trim())),
+                }
+            }
+        }
     }
+    assert!(told.is_empty(), "{told:#?}");
+    assert_eq!(met.len(), PUBLIC.len(), "each named one is there: {met:?}");
+    // the tag of a payment and the debit of the PQZ pool's step 1, below the SDK
+    let seal = include_str!("../../../ua-rs/src/wallet/store_seal.rs");
+    assert_eq!(
+        seal.matches("data].concat()").count(),
+        seal.matches("Zeroizing::new([&r[..], data].concat())")
+            .count()
+    );
+    assert!(seal.contains("data].concat()"));
+    let step1 = include_str!("../../../ua-rs/src/facade/pqz/step1.rs");
+    assert!(step1.contains("let debit = crate::facade::json_bytes("));
 }
 
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an

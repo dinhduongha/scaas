@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
-REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks).
+REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
+CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -203,6 +204,54 @@ TASKS["LOOKS"] = [
         [(FOLLOW, "                (*now, *at) = look(&r.op).await?;", "                look(&r.op).await?;")],
         LOOKS,
         "PaymentNonceSpent",
+    ),
+]
+
+CLEARED = sdk("--lib", "confidential::pool_notes::tests::a_kept_plaintext_is_in_no_command")
+_SHOWN = "    let b = super::json_bytes(&(fields, changes))?;"
+
+TASKS["CLEARED"] = [
+    (
+        "the-shown-fields-in-a-plain-buffer",
+        [(ZTAX, _SHOWN, "    let b = serde_json::to_vec(&(fields, changes)).map_err(|_| SdkError::Internal)?;")],
+        CLEARED,
+        "zether_tax.rs",
+    ),
+    (
+        "a-record-in-a-plain-buffer",
+        [
+            (
+                PREAD,
+                "let plain = super::json_bytes(&(&self.name, r))?;",
+                "let plain = serde_json::to_vec(&(&self.name, r)).map_err(|_| SdkError::Internal)?;",
+            )
+        ],
+        CLEARED,
+        "tax_read.rs",
+    ),
+    (
+        "the-tags-words-in-a-plain-buffer",
+        [
+            (
+                "clients/ua-rs/src/wallet/store_seal.rs",
+                "&Zeroizing::new([&r[..], data].concat())",
+                "&[&r[..], data].concat()",
+            )
+        ],
+        CLEARED,
+        "a_kept_plaintext_is_in_no_command",
+    ),
+    (
+        "the-debit-in-a-plain-string",
+        [
+            (
+                "clients/ua-rs/src/facade/pqz/step1.rs",
+                "let debit = crate::facade::json_bytes(|w| serde_json::to_writer(w, &debit))?;",
+                "let debit = Value::Object(debit).to_string().into_bytes();",
+            )
+        ],
+        CLEARED,
+        "step1.contains",
     ),
 ]
 
