@@ -1422,13 +1422,15 @@ of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) and uses it.
 2. **The list is asked.** Before a job ends `reverted` or `dead` on a mark read unused, the mark is asked of every
    other node in the chain's list, each by itself. One that says "used" makes the job `consumed`. A node that does not
    answer, or that answers no reading (controller call), decides nothing and holds nothing. Where no other node
-   answers, a list of one node among them, the job waits one pause, the mark is asked once more, and the job then ends
-   as read. A job past its signed deadline whose mark reads unused in a block past it ends as today after the
-   question, with no pause, one node or many (controller call).
-3. **A refused simulation waits.** The job goes back in the queue and is looked at again after one pause, with point
-   2's question; that pause is the only one it waits. There is no rule on heights and none on one read at one block. A
-   refusal the node makes itself, with no simulation, has no such pause and ends as today after point 2's question
-   (controller call). The pause is the chain's `rebuild_pause_secs`, 60 s by default (controller call).
+   answers, a list of one node among them, a job with a failed receipt waits one pause, the mark is asked once more,
+   and the job then ends as read; a refused simulation has waited its pause already (point 3). **A refusal the node
+   makes itself has no pause at all,** one node or many: after the question it ends as today (controller call). So
+   does a job past its signed deadline whose mark reads unused in a block past it (controller call).
+3. **A simulation the network refuses waits.** The job goes back in the queue and is looked at again after one pause,
+   with point 2's question; that pause is the only one it waits. There is no rule on heights and none on one read at
+   one block. A gas limit this node sets (`max_gas_per_tx`, the block's or the 2^24 limit, a registration that must be
+   split) is a refusal the node makes itself, even though the estimate came from the simulation call: no pause, it
+   ends as today (controller call). The pause is the chain's `rebuild_pause_secs`, 60 s by default (controller call).
 4. **After a gap-filler,** a job with no mark of its own (an order of many: `mtxSettle`, `mtxExchange*`, `mtxHybrid*`)
    goes back in the queue only when the filler's receipt is final by the chain's `finality.mode`: until then the
    original can still take the nonce, and no mark would refuse the second. Every other job goes on at the filler's
@@ -1438,9 +1440,10 @@ of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) and uses it.
 today. **Tests,** on a mock chain with a list of nodes: a failed receipt whose mark the first node reads unused and
 the second reads used ends `consumed`; with a second node that does not answer, and with one node only, the job waits
 one pause and then ends `reverted`; a simulation refused twice ends `dead` after one pause, and one refused once and
-then accepted is sent; after a gap-filler a job of many orders is back in the queue only at the filler's final
+then accepted is sent; a refusal the node makes itself, and an estimate above `max_gas_per_tx`, each end at once on a
+list of one node, as today; after a gap-filler a job of many orders is back in the queue only at the filler's final
 receipt, and a job with a mark at the receipt itself. Mutants: the other nodes not asked; the pause skipped with one
-node; a job of many orders put back at the filler's first receipt.
+node; the node's own refusal made to wait; a job of many orders put back at the filler's first receipt.
 
 <a id="final-failure-refusal"></a>**The families: the same** (owner 2026-12-27; owner: yes; SPECIFIED, no code for the
 families now). A refused job never sent waits one pause and is looked at again, and before it ends `dead` on a mark
