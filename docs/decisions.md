@@ -1634,6 +1634,8 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 | [CLI-TUI-0018](decisions/CLI-TUI-0018.md) | Two key maps, `basic` by default and `vim` as an option; no prefix keys | current | yes |
 | [CLI-TUI-0019](decisions/CLI-TUI-0019.md) | The view-model link: the TUI pins a scaas-app commit and replays its fixtures; Qt keeps the C ABI and JSON | current | yes |
 | [CLI-TUI-0030](decisions/CLI-TUI-0030.md) | Owner rulings of the TUI spec, 2026-11-09 to 2026-11-17 | current | yes |
+| [CLI-TUI-0033](decisions/CLI-TUI-0033.md) | Gas-fee accounts: native accounts the user names to pay the gas of the user's transactions; optional, several a chain, one list for a chain family | current | yes |
+| [CLI-TUI-0034](decisions/CLI-TUI-0034.md) | The means of gas-fee accounts: two lists of key references in the client's own configuration, the payer field's order, one payer an operation | current | no |
 
 ## 43. Clients — chat app core (`pqchat-core`)
 
@@ -1680,6 +1682,8 @@ The rules are in [clients/pqchat-core.md](clients/pqchat-core.md); the design is
 | [CLI-PQC-0030](decisions/CLI-PQC-0030.md) | Owner rulings for `pqchat-core`, 2026-11-17 | current | yes |
 | [CLI-PQC-0031](decisions/CLI-PQC-0031.md) | Coordinator and controller calls of the `pqchat-core` spec, 2026-11-17 | current | no |
 | [CLI-PQC-0032](decisions/CLI-PQC-0032.md) | A flat session on a chain with a per-transaction gas cap holds at most 64 member keys | current | yes |
+| [CLI-PQC-0033](decisions/CLI-PQC-0033.md) | The user chooses the chain of a PqChat session and the chain of its messages; the same chain by default; a test chain as any other; on EVM a message is in contract state or SSTORE2 | current | yes |
+| [CLI-PQC-0034](decisions/CLI-PQC-0034.md) | The means of the chat's chain choice: two chain fields, the two store entries, no warning and no question, the payer by the write's chain | current | no |
 
 ## 44. Integration — ERP
 
