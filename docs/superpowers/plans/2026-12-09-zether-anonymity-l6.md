@@ -4,7 +4,10 @@
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** PLAN, not started (2026-12-09); brought to the built SDK on 2026-12-26, read at `0cafbfc68` (the L4
-head on branch `zether-l4-fix`): [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
+head on branch `zether-l4-fix`). **L4 is in `dev`** since 2026-12-26 (PR #182, `67e74fe59`): from `0cafbfc68` to it
+no public call of the SDK and no command of the CLI changed (the names a rebuild opens on moved into
+`src/op/row.rs`, the bindings were generated again), so what follows holds at `dev`.
+[§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
 balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
 each task waits
@@ -119,7 +122,8 @@ operation object.
 
 ### The SDK as built
 
-Read from the tree at `0cafbfc68` on 2026-12-26. A task that starts reads its calls again at its own base and
+Read from the tree at `0cafbfc68` on 2026-12-26, and compared with `dev` at `67e74fe59` (PR #182): no public call
+differs. A task that starts reads its calls again at its own base and
 reports a difference before it writes. Where this section and a task below differ, this section holds. A call a
 task needs and the tree lacks is a row for the controller, never a call the task adds (§23.8).
 
@@ -1690,7 +1694,8 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 25a | S | 24 (one lane) | lanes C and T |
 | 25 | S | 25a | lanes C and T |
 
-Every task waits for L4 in `dev` (ZAP-0071; the L4 plan's open point 1 for a start from its branch). Lane S starts
+Every task waits for L4 in `dev` (ZAP-0071), which it is since PR #182 (`67e74fe59`): a task's base is `dev`, no
+longer L4's branch. Lane S starts
 with the round: lane C's longest chain runs through it (24, then 4, 8, 6, 7, 21, 22; and 25a, 25 before 22). While
 a task of lane C waits for lane S, the lane takes its next one that does not (5, 9, 10).
 
