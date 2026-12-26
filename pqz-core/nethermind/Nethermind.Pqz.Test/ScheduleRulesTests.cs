@@ -222,17 +222,25 @@ public class ScheduleRulesTests
         }
     }
 
-    /// <summary>The committed SCaaS testnet chain spec (the live chain's record, not edited) raises the ML-DSA prices at its
-    /// second schedule: this plugin refuses it by name at start-up, on a fresh database and on a restart past it.</summary>
+    /// <summary>The committed SCaaS testnet chain spec (the default set's, <c>chain/engine-pqz.json</c>'s schedules) starts on a
+    /// fresh database and on a restart past its last transition. Control: the same file with <c>mldsa44Gas</c> of its second
+    /// schedule one above the first's is refused by name at both.</summary>
     [Test]
-    public void Scaas_testnet_chainspec_refused_by_name()
+    public void Scaas_testnet_chainspec_starts()
     {
-        string f = Repo.Path_("pqz-core", "nethermind", "chain", "scaas-testnet", "genesis.json");
-        ChainSpec cs = new ChainSpecLoader(new EthereumJsonSerializer(), LimboLogs.Instance).Load(new MemoryStream(Encoding.UTF8.GetBytes(File.ReadAllText(f))));
-        foreach (ulong? head in new ulong?[] { null, 0x6afa7f2aUL + 100 })
+        if (Repo.Set != "n2304-kmax4096") Assert.Ignore("scaas-testnet/genesis.json is the default set's");
+        JsonObject g = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "scaas-testnet", "genesis.json")))!.AsObject();
+        ChainSpec Spec() => new ChainSpecLoader(new EthereumJsonSerializer(), LimboLogs.Instance).Load(new MemoryStream(Encoding.UTF8.GetBytes(g.ToJsonString())));
+        JsonArray sch = g["engine"]!["Pqz"]!["schedules"]!.AsArray();
+        ulong?[] heads = [null, Convert.ToUInt64((string)sch[^1]!["timestamp"]!, 16) + 100];
+        foreach (ulong? head in heads)
+            Assert.That(Start(Spec(), head), Does.StartWith("PQZ-START "), $"head {head}");
+        long low = (long)sch[0]!["mldsa44Gas"]!;
+        sch[1]!["mldsa44Gas"] = low + 1;
+        foreach (ulong? head in heads)
         {
-            ArgumentException? e = Assert.Throws<ArgumentException>(() => Start(cs, head), $"head {head}");
-            Assert.That(e!.Message, Does.Match("^PQ_PRICE_RAISED mldsa(44|65)Gas 0x6afa7f2a "), $"head {head}");
+            ArgumentException? e = Assert.Throws<ArgumentException>(() => Start(Spec(), head), $"raised, head {head}");
+            Assert.That(e!.Message, Does.StartWith($"PQ_PRICE_RAISED mldsa44Gas {(string)sch[1]!["timestamp"]!} {low} {low + 1}"), $"head {head}");
         }
     }
 

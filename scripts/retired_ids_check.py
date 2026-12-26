@@ -37,7 +37,6 @@ ALLOW = [
     ("smartcontracts/evm/test/pqz/PqzCt.t.sol", "the contracts refuse each retired id"),
     ("pqz-core/pqzh/stark-backup/src/rel.rs", "the STARK backup's own (retired) PQZH v1 id"),
     ("pqz-core/nethermind/chain/provisional-rows.py", "the schedule rows' history"),
-    ("pqz-core/nethermind/chain/scaas-testnet/genesis.json", "the live chain's genesis: ids switch by reset only"),
     ("pqz-core/pqzl/params/pa-pack/func-a*.txt", "dated parameter-study records"),
     ("pqz-core/research/code-review-*", "review notes"),
 ]

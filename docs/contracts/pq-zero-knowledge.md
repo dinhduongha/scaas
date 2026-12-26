@@ -2399,9 +2399,9 @@ through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_k
 `Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
 **The contract and deploy side** (FP-6, FP-9, FP-11, FP-16: `FndsaVerifier` on a precompile, `DeployBase`'s one
 decider, the flag `FNDSA_PRECOMPILE`) is BUILT on branch `pqz-pool-l2-u`, UNAUDITED; its rule, files and tests are in
-[accounts.md](accounts.md#fndsa-precompile-path). No chain profile lists a Falcon address, so no verifier deployed on a
-listed chain calls these addresses and both Falcon kinds stay on the Solidity path there; the path has run on a local
-copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
+[accounts.md](accounts.md#fndsa-precompile-path). The SCaaS testnet's chain profile alone lists the Falcon addresses, for the
+genesis of its next reset; on every other listed chain both Falcon kinds stay on the Solidity path. The path has run on a
+local copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
 the published gas rows.
 
 ### 9.3 Gas model

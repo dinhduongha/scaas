@@ -5,9 +5,9 @@
   "rows": [
     {
       "name": "scaas-testnet",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
+      "chainUid": "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5"
     },
     {
       "name": "ethereum-mainnet",
@@ -248,72 +248,72 @@
     {
       "name": "scaas-testnet/raw-genesis",
       "mistake": "raw-genesis",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+      "wrongChainUid": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
     },
     {
       "name": "scaas-testnet/sha3-256",
       "mistake": "sha3-256",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xcc287d96ccc83efd0b647fc450a3bc0d6f972f13e8feccab621e786ff80e3330"
+      "wrongChainUid": "0x4d09fd2258517b7208e5b0295350c2acca199ff7edd03e5d078a2a8457b9e4c4"
     },
     {
       "name": "scaas-testnet/no-tag",
       "mistake": "no-tag",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xd9f80edf19b743041ea51c1394b058db71e248c8bcafe623ef746c1981cc1722"
+      "wrongChainUid": "0x88f3a698f7090e77f50443dd194d5ffb224d77e45b8edb50e17d442dd2d31058"
     },
     {
       "name": "scaas-testnet/tag-without-v1",
       "mistake": "tag-without-v1",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xb7ca17021cbba0535b6c3acd5808166a4fef6fbe98a15cbeb48d0fc09b4b033f"
+      "wrongChainUid": "0xf632c97bbcb924c95eaae02df2750b543eb639779ca9f61dacef8e5191590efe"
     },
     {
       "name": "scaas-testnet/tag-nul-terminated",
       "mistake": "tag-nul-terminated",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xefb3f47f1172c196b89899916f1bab52df5539b3218f36dfc0805c230bb73d65"
+      "wrongChainUid": "0xfd09fa546aaa43cc33d5ea18bb300b22e603a13da5482efe825ad43cd4fca492"
     },
     {
       "name": "scaas-testnet/tag-length-prefixed",
       "mistake": "tag-length-prefixed",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0x8eeff97b703bc264be5d67bd5a4f2d1b882bd2f0dacfcbdf278d3752afc6f3a4"
+      "wrongChainUid": "0xfa1e1d5ae6f95ef5d84f40c1e2e223c9419dbbf91f2669c0ec6a93f3eb18ffa0"
     },
     {
       "name": "scaas-testnet/abi-encode",
       "mistake": "abi-encode",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0x962f201bfc015b692e62b3a776e2607c2a41dcea10088c10530ef41786b7ce72"
+      "wrongChainUid": "0x31664e022a8456e802f2e634feff13c61eee06663e4dcd202c7e42054c1069fb"
     },
     {
       "name": "scaas-testnet/fields-swapped",
       "mistake": "fields-swapped",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xc8252d2f961426312d5d36fdb1600b287f6c427f74b24e19f322de6228ec11dd"
+      "wrongChainUid": "0x89449676f7292f58a7c49b88c7a1cb88a1e84933ff7e289eef25a3553400f811"
     },
     {
       "name": "scaas-testnet/chain-id-little-endian",
       "mistake": "chain-id-little-endian",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0x153f3fd766a27909a1c9aa726a606be68d0d17c956b8196fad5b35efe9164b3e"
+      "wrongChainUid": "0x4dd9cd2f638d09cf931d6476b79df7bc199f7ceaf911f508de938c698685e576"
     },
     {
       "name": "scaas-testnet/chain-id-8-bytes",
       "mistake": "chain-id-8-bytes",
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
       "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
-      "wrongChainUid": "0xd33937ed07d4f542741e4ddbb5c8fc056f1c62f5edc46f63526813d46e19d33b"
+      "wrongChainUid": "0x8b69b13ad10d1fdfc52e32c625a2b926b7360822c6462622dc2411b58c5381f5"
     },
     {
       "name": "width-2^32+1/chain-id-low-32-bits",
