@@ -307,6 +307,60 @@ paid through a pool is read by the shared auditor there.
   holds `setAuditorUA` too; `NormalPqzTokenQ` keeps none of them (ARCH-POS-0029, the plan's Size section; CTR-PQZ-0043's
   Change of 2026-12-25).
 
+<a id="ABS-0017"></a>**ABS-0017 — An auditor reads a PQZ balance entry through one SDK call, which opens the
+auditor copies of the entry it was named, under the auditor and the key version that entry recorded, and nothing
+else** (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED: the SDK has no such call). It is
+the PQZ rule; the Zether route has its own, written with the Zether L6 plan, and the two share no code path. One
+call serves every balance entry an auditor is named for (ABS-0010): op 1, op 7 and the taxed payment with its
+fee blob. The PQZ pool's auditor keeps its own reads (ABS-0009).
+**What `ua-rs` holds** (read at `ec1990f64`, UNAUDITED): `auditRead`, one leg of an op 1 or op 7 entry on the
+auditor's key, for an entry of the shared line (an entry of a list auditor is refused there before any key use:
+that reader is the [plan](../plans/2026-12-24-auditor-by-sender.md)'s Task 4); and the scoped handle's read of a
+taxed payment's group on an opening token. Each refuses an entry that is not its handle's before the key is used.
+No reader of a taxed payment's auditor copies on a token without the opening was found there. What is missing is
+built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), Task 23).
+
+- **What the caller names.** Its own auditor key, by a seed's name and an account, never by key bytes, and one
+  entry by its location: the chain, the token, the entry's `fromUA` and `sendCounter`. It names no kind and no
+  leg: the call reads what the entry is and reads every audited leg of it. The call takes no blob, ciphertext,
+  word or key data from its caller. How an auditor learns which entries to read (the events, the node's index of
+  an auditor's entries, ABS-0012) is an index aid the call does not trust.
+- **The read** meets each requirement of [CLI-UAL-0030](../../clients/ua-libraries.md#CLI-UAL-0030): the
+  configured chain; one block final by the chain profile's rule, named by number and hash in the answer; storage
+  words, and code held to its hash, never views; a token the chain's factory catalogues with a PQZ kind; the
+  list of nodes, a discovered node only under the majority option with at least three
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). Every word is marked as feeding a decryption
+  ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): `entryPtr` and the entry's blob, for a taxed payment
+  the main blob with its record and the fee blob where the record names one; the entry's auditor words
+  (ABS-0008); the token's modes, its creation with bit 32 and its key class among them; the registered key record
+  of the recorded auditor at the version the blob's tail names. On PQZ this is the guard itself: a key decrypts
+  any consistent words it is handed, and crafted ones recover it
+  ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A read that is not served, or an entry that is not final
+  at the block, is a refusal with nothing decrypted.
+- **The key and its version.** The entry's own record decides, never the token's present auditor (ABS-0008): the
+  auditor from the entry's words, the key version from the blob's tail. The call uses the caller's key of that
+  version and of the token's class, the scoped handle on an opening token
+  ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)), and holds the registered record of that
+  version equal to it before the key is used. Refused before the secret is used: an entry without auditor copies
+  (a token of mode NONE, a payment with the auditor off), one recorded to another auditor, a version the named
+  key is not of, and an entry whose record words the read did not supply. The answer names the recorded auditor
+  and the version. The call tries no second key and no other version.
+- **What it returns.** The entry's public record as read: what the entry is, its `fromUA`, each leg's recipient,
+  and for a taxed payment the class, the parties and `payId`. For each audited leg its amount, or that its copy
+  is **unreadable**: op 1's one leg, every leg of an op 7 entry (a decoy's leg reads as the 0 it holds), a taxed
+  payment's `N`, `T` and hidden `F`, and on an opening token the reference where the payment gave one on chain
+  ([PTX-0016](2026-12-22-pqz-taxed-payment.md#PTX-0016)); on a token without the opening no `payNo` is read. An
+  opening token's group whose check does not pass is unreadable as a whole, alike for every reason. An unreadable
+  copy is reported at its place with the others still returned: never as zero, never filled from another leg or
+  from a public word. No other copy of the entry is opened, and the sender's memo is not read.
+- **No oracle.** The requests of the call are decided by the location and by public words read at the block, and
+  are all made before any secret is used. After a reader has run the call makes no request, and nothing that
+  depends on a decryption goes to a node, a log or an event. The result goes to the caller alone, and the SDK
+  keeps nothing of it: no cursor, no record. A disclosure proof for a third party is another duty (op 5) and is
+  not returned.
+
+*Tests and mutants:* the [PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 23.
+
 ## 6. Zether — SPECIFIED
 
 <a id="ABS-0011"></a>**ABS-0011 — Zether kinds 2, 3, 10, 11.**
@@ -504,5 +558,7 @@ by a word per auditor key that is never cleared (PQZ); the record of ABS-0008 (t
 for the shared auditor and the UA word for a list auditor) and its three required reader inputs; a replaced
 shared auditor leaving the list unless it has an enabled entry; at most one group per UA; what a spent nonce means
 at a rebuild (§7 "SDK": each attempt read from the chain, `PaymentNonceSpent`; 2026-12-26).
+
+**Controller call 2026-12-26, beside those:** the SDK's auditor read of a PQZ balance entry (ABS-0017, §5).
 
 No open point.

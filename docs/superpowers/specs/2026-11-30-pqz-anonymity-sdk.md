@@ -1191,8 +1191,8 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   round's lane S (controller call 2026-12-26, as the Zether pool's group custody;
   [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 20).
   For a native key and a Zether
-  key `Argument` is the token's own refusal met before a send: neither is a holder. A stored external key is
-  `Argument` as drafted, and nothing rules it.
+  key `Argument` is the token's own refusal met before a send: neither is a holder. A stored external key
+  stays `Argument` with them (controller call 2026-12-26; SPECIFIED).
 
 **The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
 direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed

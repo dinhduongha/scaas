@@ -6,7 +6,7 @@
 **Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13); the later diff carrying the
 owner's rulings of 2026-12-14 was re-reviewed (area L6) to no P0–P2 and reached `dev` in PR #108. Part E (lane S, Tasks
-20 to 22) was added on 2026-12-26 by controller calls and has
+20 to 23) was added on 2026-12-26 by controller calls and has
 had no review. Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L6 is [its own plan](2026-12-09-zether-anonymity-l6.md).
@@ -238,7 +238,9 @@ gate is not run by this plan; Part E's Task 22 adds a row to a vector file and n
 8. **A pool signature the token refuses, or a resend to a key read again.** An `msig`'s deposit a cosigner signed
    without the custody check; an `msig` that can deposit and cannot ragequit; a signer that is no CTR-PQZ-0012 holder
    let through to a send; a resend sealed to a
-   key read after the payment, or for a payment that is not the seed's own (Tasks 20, 21).
+   key read after the payment, or for a payment that is not the seed's own (Tasks 20, 21). An auditor's read
+   that takes a word from its caller or from a view, uses the token's present auditor, or reports an unreadable
+   copy as a number (Task 23).
 
 ## File Structure
 
@@ -259,6 +261,7 @@ Roles are the spec's; names are controller call 1.
 | `runs/2026-12-09-pqz-pool-l6-*`, `runs/mutants/pqz-pool-l6/` | the mutant runner and lists, the records, the baseline, the summary | every task |
 | `clients/ua-rs/src/facade/pqz_pool/` and its tests; `clients/scaas-sdk/src/confidential/pqz_pool/`, `src/admin/` (the deposits, the ragequit, the ASP root, the resend, with their unit tests); one line a call in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | lane S: what `ua-rs` and the SDK still owe | 20, 21 |
 | `clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz-pool/<set>/trees.json`, the test of the SDK's list reader | lane S: the ASP list's bytes as a vector row | 22 |
+| `clients/ua-rs/src/facade/pqz.rs`, `src/facade/pqz/`, `src/pqz3k/handle/` and their tests (an auditor's reader where one is missing); the call's file under `clients/scaas-sdk/src/confidential/` with its unit tests; its line in `PQZ_POOL_UNTIL_L6` | lane S: an auditor's read of a balance entry | 23 |
 
 ## Controller calls (the owner may override each)
 
@@ -290,7 +293,9 @@ Roles are the spec's; names are controller call 1.
    its
    own: an `msig` as a depositor and as the ASP, the payer's resend, the vector row of an ASP list's bytes. A call
    keeps PQP-0116's name; a new `ua-rs` command is named by its writer in the pool facade's pattern (`pool…`).
-   Not taken: a native key as a depositor or as the ASP's key, which the token refuses (Task 20).
+   Not taken: a native key as a depositor or as the ASP's key, which the token refuses (Task 20). Added the same
+   day: an auditor's read of a PQZ balance entry (ABS-0017, Task 23), which is no pool call and rides this lane
+   because it is work below the CLI in the same crates.
 
 ---
 
@@ -637,7 +642,8 @@ built once by whichever pool round comes first; the second adds its command and 
 
 ### Task 10: The issuer's, the ASP's and the auditor's commands (PQP-0116's last rows)
 
-**Waits for:** L4 Tasks 29, 33; Tasks 2, 3; Task 20 joined for the cell of a root posted by an `msig`.
+**Waits for:** L4 Tasks 29, 33; Tasks 2, 3; Task 20 joined for the cell of a root posted by an `msig`; Task 23
+joined for the command of an auditor's read of a balance entry.
 
 **Required properties:** `admin` commands for `admin::pqz_anon_exclude` and `admin::pqz_anon_post_asp_root`, named
 after the SDK's calls, each with PQP-0114's row (as `S/ua-rs.md` PQP-0114 gives them; review P-8) before it is
@@ -646,7 +652,9 @@ the relayed exclusion (the router's `mtxPqzPoolExclude`) follows `op state` as e
 for `pqz_anon_audit_scan`, `pqz_anon_audit_export` and `pqz_anon_audit_import` under the group the SDK's module
 gives them, the three unread cases of PQP-0036 printed as the SDK names them, never as 0 or a blank; the auditor's
 commands take the auditor's own key as the CLI takes every key, never a pool handle (open point 6 for the
-export's form). Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason but Task 16's, and
+export's form); one more command, outside the pool's group, for Task 23's call: the entry by its chain, token,
+`fromUA` and `sendCounter`, no flag for a kind or a leg, an unreadable copy printed as the SDK names it and a 0
+leg as 0. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason but Task 16's, and
 `one_command_per_sdk_call_both_ways` is green with no pool file left out of `sdk_calls`.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `exclude-signed-before-row` (the exclusion signed without its review),
@@ -729,7 +737,8 @@ call 3).
 test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
 **Waits for:** L4 Tasks 5, 10 … 20, 26 … 34 (the built calls, their records and events); Task 1; open point 5 for
-the JS build; lane S ended for the row of Task 21's call, which drains its line of `PQZ_POOL_UNTIL_L6`.
+the JS build; lane S ended for the rows of Task 21's and Task 23's calls, which drain their lines of
+`PQZ_POOL_UNTIL_L6`.
 
 **Required properties:** every call of PQP-0116 on `Confidential` and `Admin` is a row of `binding_list!`, with
 its blocking twin, or a row of `tests/binding.rs`'s Rust-only list with its reason; the four tests of §28.8 hold
@@ -898,11 +907,11 @@ and RFP-0005 and its line is added.
 ## Part E — what `ua-rs` and the SDK still owe the pool's commands (lane S)
 
 Added 2026-12-26 by controller calls of that day (owner: no, the owner may override each; controller call 7).
-§28.8 keeps L6 without logic, and that stands for the CLI and the bindings: these three tasks are work below
+§28.8 keeps L6 without logic, and that stands for the CLI and the bindings: these tasks are work below
 them, done in this round because the L4 round's second pull request left them and this round's commands and rows wait
 for them. They follow the [L3 plan](2026-12-09-pqz-anonymity-l3.md)'s and the
 [L4 plan](2026-12-09-pqz-anonymity-l4.md)'s global constraints and review focus and this plan's G-low, not
-Part B's frame. Stated once for the three:
+Part B's frame. Stated once for all of them:
 
 - **Lane S and its files.** One agent, beside the CLI's and the bindings' tasks: the pool facade of
   `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but the files Task 13 names, and the generator and
@@ -935,8 +944,8 @@ answer `Argument` for an `msig` is read at the task's base). The `msig` cells of
 [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012), the token takes its pool signature, and
 [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves no kind out: the `Argument` the calls answer for it
 ends here. **A native key and a Zether key stay `Argument`:** neither is a holder, the token refuses their pool
-signature (`UAPqzHolder`), and no call is built for a signer the contract does not take. A stored external key is
-not ruled and stays `Argument`.
+signature (`UAPqzHolder`), and no call is built for a signer the contract does not take. A stored external key
+stays `Argument` with them (controller call 2026-12-26).
 
 **Required properties:**
 
@@ -1049,6 +1058,62 @@ lane).
 
 **Closes:** PQP-0038's "no vector row holds the form yet".
 
+### Task 23: An auditor's read of a balance entry (ABS-0017; ARCH-POS-0013; CLI-UAL-0030)
+
+**Files:** Modify `clients/ua-rs/src/facade/pqz.rs`, `src/facade/pqz/`, `src/pqz3k/handle/` and their tests,
+only for a reader that is missing; Create the call's file under `clients/scaas-sdk/src/confidential/` with its
+unit tests; the frame's one line in `tests/binding.rs`. It is no pool call: no file under `pqz_pool/` changes.
+
+**Waits for:** Task 22 (one lane). The cells of an entry recorded to a list auditor wait for the
+[auditor-by-sender plan](2026-12-24-auditor-by-sender.md)'s Task 4, the reader that takes such an entry; this
+task does not build it. Its command: Task 10; its list row: Task 13.
+
+**Ruling** (controller call 2026-12-26). An auditor reads every balance entry it is named for through one SDK
+call, on PQZ as on the Zether route, each under its own rule: here
+[ABS-0017](../specs/2026-12-24-auditor-by-sender.md#ABS-0017), which gives the call its properties. This task
+adds none.
+
+**Required properties:**
+
+- **`ua-rs` first: one reader for each entry and token class.** Step 1 records, at the task's base, which of the
+  five cells has a reader: op 1 and the taxed payment, each on a token without the opening and on an opening
+  token, and op 7 on a token without the opening (an opening token has no op 7,
+  [CTR-PQZ-0039](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0039)). A cell without one gets it in `ua-rs`,
+  under the rule its built siblings hold: the entry's record decides the auditor and the version, an entry that
+  is not the handle's is refused before the key is used, a copy that does not pass is unreadable and never a
+  number. A reader that needs a relation, a transcript or a byte form no rule gives is a row for the controller,
+  not built.
+- **The call** holds each bullet of ABS-0017: what the caller names; the read at one final block by storage
+  words and code hashes; the key and the version from the entry's record; what it returns for each leg; no
+  request after a reader has run.
+- **No kind and no leg from the caller,** and no word: the same location read on an op 1, an op 7 and a taxed
+  entry answers each as what it is.
+- **Nothing kept and nothing printed:** no row, record or cursor in the store; no amount, reference or key
+  version of the result in a log line, an event or a `Debug` output (CLI-SDK-0002).
+
+- [ ] **Step 1: the record of the five cells,** then tests first (SDK, against the local chain with the verifier
+  fake where the token asks for it): `pqz_audit_read_opens_the_named_entry` (each of the five cells: op 1; op 7
+  with a decoy, every leg and the decoy's 0; a taxed payment with a hidden fee, `N`, `T`, `F`, on an opening
+  token with the reference; and an entry made before the auditor's key rotated, read under the version its blob
+  names); `pqz_audit_read_refuses_before_the_key` (mode NONE; the auditor off; an entry recorded to another
+  auditor; a registered record at the blob's version that is not the caller's key; a record word withheld: each
+  refused with the key-use counter at 0; the control reads);
+  `pqz_audit_read_unreadable_is_reported` (one copy made not to pass: unreadable at its place, the other legs
+  returned, never 0); `pqz_audit_read_same_requests` (the request traces of an entry that reads, of one with an
+  unreadable copy and of one refused at the key are equal, and none has a request after a reader ran);
+  `pqz_audit_read_final_block_only` (an entry not final at the block; a word served by a view: refused, nothing
+  decrypted); `pqz_audit_read_takes_no_words` (a source check: the call's request record has no field that holds
+  a blob, a ciphertext or a storage word). Red: no such call.
+- [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
+- [ ] **Step 5: Mutants** (`POOL_TASK=23`): `audit-read-present-auditor` (the token's present auditor in the
+  place of the entry's record), `audit-read-version-not-compared`, `audit-read-unreadable-as-zero`,
+  `audit-read-word-from-a-view`, `audit-read-request-after-the-reader`, `audit-read-leg-from-the-caller`, each
+  killed by its test.
+- [ ] **Step 6: Commit** `pqz-pool L6 T23: an auditor's read of a balance entry`.
+
+**Closes:** ABS-0017 for the cells a reader exists for; the list auditor's cells with the auditor-by-sender
+plan's Task 4.
+
 ## Part D — what waits for the verifier service, docs, the round
 
 ### Task 16: After the verifier-service round: the submitter's handoff and the `OFFCHAIN` cells (owner 2026-12-09, Q14)
@@ -1148,7 +1213,7 @@ the same test, and the summary line names it (review P-9). The `OFFCHAIN` token'
 - **Order.** 1 → 2 → 3. Part B after 3: 4, 5, 6, 8, 9 and 10 side by side in `calls.rs` only if one agent holds
   the file (one writer per file: otherwise in the order written); 7 after 6; 11 after 6–8; 12 after 6–8. Part C:
   13 beside Part B once 1 is in (other files); 14 when L3 Tasks 23 and 23b are merged; 15 after Part B. Part D: 17, 18,
-  19; 16 after the verifier-service round. Part E, lane S: 20 → 21 → 22, one agent beside Parts B and C from the
+  19; 16 after the verifier-service round. Part E, lane S: 20 → 21 → 22 → 23, one agent beside Parts B and C from the
   round's start (other files); it joins through the agent that holds `calls.rs`, and Tasks 6, 8, 10 and 13 take
   its cells and rows after the join.
 - **With the Zether L6 round.** Both rounds edit `calls.rs`, `tests/cli.rs`, `binding_list.rs` and the generated
@@ -1263,3 +1328,4 @@ points the plan found.
 | An `msig` as a depositor and as the ASP: PQP-0024, PQP-0038, the hidden deposit and the ragequit (PQP-0090, PQP-0112; ARCH-POS-0018) | 20, 6, 8, 10 | controller call 2026-12-26 |
 | PQP-0116's replacement opening on the payer's side (PQP-0039) | 21, 8, 13 | controller call 2026-12-26 |
 | PQP-0038 "The list's bytes" as a vector row | 22 | controller call 2026-12-26 |
+| ABS-0017 an auditor's read of a balance entry | 23, 10, 13 | controller call 2026-12-26; a list auditor's cells with the auditor-by-sender plan's Task 4 |
