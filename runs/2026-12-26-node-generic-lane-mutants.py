@@ -2,6 +2,15 @@
 """The mutants of the families' expiry read (NODE-LANE-0009, docs/node/submit-lanes.md#expiry-family-read, #expiry-retention) on branch
 node-generic-lane: each rule taken back, one at a time. runs/mutants_lib.py on scripts/mutant_guard.py; record
 runs/2026-12-26-node-generic-lane-mutants.txt (full output in the git-ignored .log).
+
+Six rows of branch node-lane-resend have no text here: the store counts an attempt at the `signed` row alone (plan SH-1), so there is no
+list of uncounted put-backs. What stands for each:
+  expiry-refusal-put-back-counted, send-pending-counts-an-attempt: attempt-counted-at-lease (runs/2026-12-26-node-evm-door-mutants.py),
+      whose test puts a row back under each of the two reasons
+  sui-full-journal-counts-an-attempt: full-journal-counted-at-its-lease
+  own-queue-uncounted-send-forgotten: signed-row-not-counted
+  hold-from-broadcast-uncounted: hold-after-a-send-takes-its-count-back
+  own-row-told-by-its-count: unsigned-own-row-counted-at-its-lease
 Usage: python3 runs/2026-12-26-node-generic-lane-mutants.py check | run [name ...]. UNAUDITED tooling."""
 
 import sys
@@ -24,6 +33,8 @@ UNREAD = "hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot"
 CLOCK = LANE + "an_unreadable_sent_job_ends_by_its_familys_clock"
 GATE = LANE + "a_claim_asks_for_what_was_sent_before_it_builds"
 BOTH = LANE + "a_followed_job_with_an_earlier_send_ends_by_both"
+COUNT = "(CASE WHEN ?1 = 'signed' THEN 1 ELSE 0 END)"
+COUNT_LEASE = "(CASE WHEN ?1 = 'leased' THEN 1 ELSE 0 END)"
 COIN = "sui::tests::an_ended_unreadable_jobs_coin_stays_reserved"
 MUTANTS = [
     m(
@@ -956,6 +967,35 @@ MUTANTS = [
         "                    if consumed {\n                        return None;\n                    }\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
         "                    if consumed {\n                        return None;\n                    }\n                    external_pull.never_ran(job, f.tx_id);\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
         LANE + "a_refused_resend_after_an_accepted_send_builds_no_second_fill",
+    ),
+    # in place of the uncounted put-backs (above)
+    m(
+        "full-journal-counted-at-its-lease",
+        "store/sqlite.rs",
+        COUNT,
+        COUNT_LEASE,
+        "sui::tests::a_full_journal_ends_no_job_and_counts_no_attempt",
+    ),
+    m(
+        "signed-row-not-counted",
+        "store/sqlite.rs",
+        COUNT,
+        "0",
+        "external_pull::tests::attempt_is_counted_at_signed_only",
+    ),
+    m(
+        "hold-after-a-send-takes-its-count-back",
+        "store/sqlite.rs",
+        COUNT,
+        "(CASE WHEN ?1 = 'signed' THEN 1 WHEN ?1 = 'queued' THEN -1 ELSE 0 END)",
+        "external_pull::tests::a_hold_from_broadcast_puts_the_own_row_back",
+    ),
+    m(
+        "unsigned-own-row-counted-at-its-lease",
+        "store/sqlite.rs",
+        COUNT,
+        COUNT_LEASE,
+        LANE + "an_own_row_put_back_unsigned_was_not_sent",
     ),
 ]
 

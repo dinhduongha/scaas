@@ -1166,7 +1166,9 @@ pub(crate) mod tests {
         for why in [
             crate::submit::PUBLIC_WRAPS_PENDING,
             crate::guard::EXPIRY_UNREAD,
+            crate::guard::EXPIRY_NOT_PAST,
             crate::guard::LANE_JOURNAL_FULL,
+            crate::guard::SEND_PENDING,
             "in flight on another path",
             "simulate: upstream timeout",
         ] {
