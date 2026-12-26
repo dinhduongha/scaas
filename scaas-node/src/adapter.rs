@@ -108,6 +108,14 @@ pub struct Unused {
     pub cause: Cause,
 }
 
+/// As a send's error: this node refused the bytes and another may still hold them (NODE-LANE-0026, 4), so the hash is kept.
+impl std::fmt::Display for Unused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "refused at block {}: {}", self.height, self.reason)
+    }
+}
+impl std::error::Error for Unused {}
+
 /// Whose failure it is that left a slot unused (NODE-LANE-0026, 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cause {
@@ -1460,6 +1468,13 @@ async fn follow(
                     };
                     return end(external_pull, job, v).await.into();
                 }
+                let refused = sent.as_ref().err().and_then(|e| e.downcast_ref::<Unused>());
+                if let Some(u) = refused {
+                    return match consumed {
+                        true => Followed::Ended,
+                        false => Followed::Open(u.clone()),
+                    };
+                }
                 // Before `Rejected`: a job past its deadline back in the queue would be rejected the same way on every claim.
                 // A deadline that cannot be read (0) is no deadline: its slot settles it.
                 let grace = if family { 0 } else { EXPIRY_GRACE };
@@ -2185,11 +2200,17 @@ struct Open {
     again: bool,
     /// When it was last built.
     built: u64,
+    /// It has no mark and its slot has passed: it is built no more at that slot, and waits for the end of its bytes.
+    idle: bool,
     guard: Option<InflightGuard>,
 }
 
 impl Open {
-    /// It waits for the lane's balance.
+    /// It waits for something the lane's next jobs do not wait for: the lane's balance, or the end of its bytes.
+    fn waits(&self) -> bool {
+        self.idle || self.dear()
+    }
+
     fn dear(&self) -> bool {
         matches!(self.failed.cause, Cause::Balance(_))
     }
@@ -2215,10 +2236,10 @@ impl Unsettled {
         }
     }
 
-    /// A job that waits for the lane's balance takes no place.
-    // ponytail: how many of those wait is bounded by what the source hands out alone; a round looks at [`DEAR_LOOKS`] of them
+    /// A job that [waits](Open::waits) takes no place.
+    // ponytail: how many of those wait is bounded by what the source hands out alone; a round looks at [`WAIT_LOOKS`] of them
     fn full(&self) -> bool {
-        self.jobs.iter().filter(|o| !o.dear()).count() >= self.max
+        self.jobs.iter().filter(|o| !o.waits()).count() >= self.max
     }
 
     /// `sent`: the failed transaction and its slot.
@@ -2242,6 +2263,7 @@ impl Unsettled {
             failed,
             again,
             built: now(),
+            idle: false,
             guard,
         });
     }
@@ -2259,9 +2281,9 @@ impl Unsettled {
         };
         let (mut looks, mut seen) = (0, vec![]);
         for mut o in std::mem::take(&mut self.jobs) {
-            if o.dear() {
+            if o.waits() {
                 looks += 1;
-                if looks > DEAR_LOOKS {
+                if looks > WAIT_LOOKS {
                     self.jobs.push(o); // before the ones looked at: the next round's first
                     continue;
                 }
@@ -2283,8 +2305,8 @@ impl Unsettled {
     }
 }
 
-/// The jobs waiting for the lane's balance that one round looks at.
-const DEAR_LOOKS: usize = 8;
+/// The jobs that [wait](Open::waits) one round looks at.
+const WAIT_LOOKS: usize = 8;
 
 /// The error of a job that stays `broadcast` after a failure that left its slot unused.
 pub const UNSETTLED: &str = "SLOT_UNUSED";
@@ -2367,16 +2389,18 @@ async fn settle_open(
             r => over = r,
         }
     }
+    // the slot first, then the mark that decides, then the hashes: one that landed before the mark's read is seen
+    if matches!(over, Ok(true)) {
+        mark = consumption_from(adapter, job, Some(height)).await;
+    }
+    o.idle =
+        matches!((&mark, &over), (Ok(None), Ok(false))) && !at_its_slot(adapter, lane, known).await;
     // a hash seen meanwhile is asked for first, in the next round
     for (tx, _) in known {
         let seen = adapter.tx_status(tx).await;
         if !matches!(seen, Ok(TxStatus::Unknown | TxStatus::Unused(_))) {
             return false;
         }
-    }
-    // the read that decides comes after them
-    if matches!(over, Ok(true)) {
-        mark = consumption_from(adapter, job, Some(height)).await;
     }
     let why = o.failed.reason.clone();
     let v = match (mark, over) {
@@ -3543,6 +3567,8 @@ pub(crate) mod tests {
         Unused(Cause),
         /// Nothing is known of it but what was known before.
         Same,
+        /// This node refuses it at the send.
+        Refuse(Cause),
     }
 
     /// A chain of one lane with a slot: every transaction takes the standing one, unless it fails without using it.
@@ -3561,6 +3587,8 @@ pub(crate) mod tests {
         markless: bool,
         /// The bytes of a job signed twice at one slot are the same.
         fixed: bool,
+        /// The bytes signed so far have expired.
+        expired: bool,
         /// Another sender lands every job while its slot is read.
         raced: bool,
         /// The reads of the lane's balance.
@@ -3589,6 +3617,7 @@ pub(crate) mod tests {
             balance: 0,
             markless: false,
             fixed: false,
+            expired: false,
             raced: false,
             balances: 0,
             asked: vec![],
@@ -3685,6 +3714,15 @@ pub(crate) mod tests {
                         reason: "boom".into(),
                     }
                 }
+                Do::Refuse(cause) => {
+                    let reason = "refused".into();
+                    return Err(Unused {
+                        height,
+                        reason,
+                        cause,
+                    }
+                    .into());
+                }
                 Do::Same => c.txs.get(&s.tx_id).cloned().unwrap_or(TxStatus::Unknown),
                 Do::Unused(cause) => TxStatus::Unused(Unused {
                     height,
@@ -3716,7 +3754,14 @@ pub(crate) mod tests {
             }
             self.op_consumed(job).await
         }
-        async fn over(&self, _: usize, _: &str, nonce: u64, height: u64, _: bool) -> Result<bool> {
+        async fn over(
+            &self,
+            _: usize,
+            _: &str,
+            nonce: u64,
+            height: u64,
+            marked: bool,
+        ) -> Result<bool> {
             let mut c = self.at();
             if c.height < height {
                 bail!("a state below {height}");
@@ -3725,7 +3770,7 @@ pub(crate) mod tests {
                 let all: Vec<_> = c.signed.iter().map(|s| s.0).collect();
                 c.spent.extend(all);
             }
-            Ok(c.seq > nonce)
+            Ok(c.expired || marked && c.seq > nonce)
         }
         async fn expiry(&self, job: &Job, _: usize) -> Result<Expiry> {
             if self.at().stale {
@@ -3977,6 +4022,32 @@ pub(crate) mod tests {
         }
     }
 
+    /// NODE-LANE-0026, 4: a refusal at the send keeps the hash: another node lands it, and the job is `mined`. A second refusal, which is the
+    /// node's own, does not call it `dead` while the first one's bytes may land.
+    #[tokio::test]
+    async fn a_refused_send_keeps_its_hash() {
+        let mut r = Run::new(&[(5, &[Do::Refuse(Cause::Job), Do::Refuse(Cause::Job)])]).await;
+        assert_eq!(
+            r.round(&[5]).await,
+            told(&[(5, "signed"), (5, "broadcast")])
+        );
+        let first = r.a.signed(5)[0].1.clone();
+        r.wait();
+        r.round(&[]).await;
+        assert_eq!(r.round(&[]).await, told(&[(5, "consumed")]));
+        assert!(r.why().contains(&first), "{}", r.why());
+
+        let mut r = Run::new(&[(5, &[Do::Refuse(Cause::Job)])]).await;
+        r.round(&[5]).await;
+        let first = r.a.signed(5)[0].1.clone();
+        let mined = TxStatus::Mined {
+            height: 20,
+            tx_hash: None,
+        };
+        r.a.at().txs.insert(first, mined);
+        assert_eq!(r.round(&[]).await, told(&[(5, "mined")]));
+    }
+
     /// NODE-LANE-0026, 2: one failure is counted once: the same bytes sent again show the old failure until a block takes them.
     #[tokio::test]
     async fn an_old_failure_of_the_same_bytes_is_no_second_one() {
@@ -4077,7 +4148,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn many_jobs_too_dear_cost_a_round_one_balance_read() {
         let dear: &[Do] = &[Do::Unused(Cause::Balance(100))];
-        let next: Vec<_> = (1..=DEAR_LOOKS as i64 + 2).map(|id| (id, dear)).collect();
+        let next: Vec<_> = (1..=WAIT_LOOKS as i64 + 2).map(|id| (id, dear)).collect();
         let mut r = Run::new(&next).await;
         for (id, _) in &next {
             r.round(&[*id]).await;
@@ -4088,7 +4159,7 @@ pub(crate) mod tests {
             r.round(&[]).await;
             assert_eq!(r.a.at().balances, 1);
             let asked: std::collections::BTreeSet<_> = r.a.at().asked.drain(..).collect();
-            assert_eq!(asked.len(), DEAR_LOOKS);
+            assert_eq!(asked.len(), WAIT_LOOKS);
             seen.extend(asked);
         }
         assert_eq!(seen.len(), next.len(), "each in its turn");
@@ -4119,6 +4190,20 @@ pub(crate) mod tests {
             let builds = 1 + usize::from(family == Family::Near);
             assert_eq!(r.a.signed(5).len(), builds, "{family:?}");
         }
+        // its slot passed: it waits for the end of its bytes, and takes no place
+        let once: &[Do] = &[Do::Unused(Cause::Chain)];
+        let mut r = Run::new(&[(5, once), (6, once)]).await;
+        r.a.at().markless = true;
+        r.round(&[5]).await;
+        r.round(&[6]).await;
+        assert!(r.round(&[7]).await.is_empty(), "two at the standing slot");
+        r.a.at().seq = 4;
+        let next = r.round(&[7]).await;
+        assert_eq!(next.last().unwrap(), &(7, "mined".into()));
+        r.wait();
+        assert!(r.round(&[]).await.is_empty(), "built at no other slot");
+        r.a.at().expired = true;
+        assert_eq!(r.round(&[]).await, told(&[(5, "queued"), (6, "queued")]));
         // more hashes than are kept: the oldest cannot be asked for any more
         for (markless, end) in [(true, "consumed"), (false, "broadcast")] {
             let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain); 17])]).await;

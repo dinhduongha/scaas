@@ -244,9 +244,15 @@ is configured for it: scaas-rpc T24.10, owner 2026-11-18), `max_min_fee` and `ma
 empty list or `add_key_native` is a startup error). Job `payload` = hex of label ‖ ARC-4 `MetaOp`, `signature` = hex of
 the entry's `auth`, `contract` = the token app id; a relay fee adds `op.extra.call` and the target's `accounts`,
 `apps`, `boxes` and `carries` (any other key refused). Tx id = `0x` + hex of the lane's main transaction's txid.
-Confirmed ⇒ mined (one round); a pool error ⇒ reverted, never requeued (as built; **SPECIFIED** change,
-[NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026): a pool error is no outcome, the job stays `broadcast`
-until a round past the group's `LastValid` is read, and the lane box read at that round decides); there is no refund
+Confirmed ⇒ mined (one round); a pool error is no outcome
+([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026), UNAUDITED): the job stays `broadcast` until a round past
+the group's `LastValid` is read, and the lane read at that round decides. As built: that round is `FirstValid` + 1,000,
+the longest window, since a shorter one ends at the job's own deadline, which ends the job; the lane is read by the
+token's `lane_nonce`, whose answer names its round. A `submit` answered 400 keeps the hash the same way; any other
+status says nothing of the bytes and they are sent again. A pool error counts as the job's, but one that names the
+lane's own account under `overspend` or `below min` is the lane's: the job waits until the lane holds its minimum
+balance and the group's cost. The two texts are algod's (`ledgercore`'s `OverspendError` and `MinBalanceError`, read on
+its default branch on 2026-12-27, not at the pinned image). There is no refund
 on Algorand, so
 `op_consumed` answers for every job kind. Quote = the group's pooled fee + its MBR payments (no resend term: a group
 lands at most once). Fee per transaction = max(min fee, algod `fee` per byte × the widest signed size), + one min fee per

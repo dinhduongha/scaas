@@ -33,7 +33,7 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use ed25519_dalek::{Signer as _, SigningKey};
 use p256::ecdsa::signature::hazmat::PrehashSigner;
-use scaas_node::adapter::{index_step, lane_step, ChainAdapter, Expiry, Rejected, Signed};
+use scaas_node::adapter::{index_step, lane_step, ChainAdapter, Expiry, Signed, Unused};
 use scaas_node::adapters::algorand::{
     self as al, abi_bytes, app_address, meta_pay_id, mp_decode, mp_encode, pay_lane, relay_ref,
     router_call, selector, sha512_256, sign_group, Chain, Executor, Group, Holder, MetaOp, Mp, Tx,
@@ -1673,7 +1673,7 @@ async fn deploy_resumes_after_an_interruption() {
 }
 
 /// A plain `mtx_pay` (native payer) relayed to `mined`; its txid is algod's; a replay is `consumed` (the node's lane box
-/// name); an under-fee group is `Rejected` by algod's pool; PaymentSettled + MetaTransactionExecuted indexed.
+/// name); an under-fee group is refused by algod's pool, its hash kept (NODE-LANE-0026, 4); PaymentSettled + MetaTransactionExecuted indexed.
 #[tokio::test]
 #[ignore]
 async fn algorand_pay_relay_finalize() {
@@ -1740,7 +1740,7 @@ async fn algorand_pay_relay_finalize() {
         run_job(a.as_ref(), &external_pull, &state, 0, replay).await,
         ["consumed"]
     );
-    // an under-fee group: algod's pool refuses it before the pool (Rejected)
+    // an under-fee group: algod's pool refuses it, and another node's may not
     let op3 = MetaOp {
         amount: 10,
         pay_ref: [0x13; 32],
@@ -1774,7 +1774,7 @@ async fn algorand_pay_relay_finalize() {
         "GATE a under-fee group submitted: {}",
         short(&format!("{err:#}"))
     );
-    assert!(err.downcast_ref::<Rejected>().is_some(), "{err:#}");
+    assert!(err.downcast_ref::<Unused>().is_some(), "{err:#}");
     let rows = index_until(a.as_ref(), &external_pull, &state, |r| {
         !rows_of(r, "PaymentSettled", &[0x11; 32]).is_empty()
             && r.iter()

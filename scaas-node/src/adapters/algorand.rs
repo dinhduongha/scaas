@@ -31,8 +31,8 @@ use sha2::{Digest, Sha256, Sha512_256};
 use tracing::info;
 
 use crate::adapter::{
-    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
-    TxStatus, OP_EXPIRED,
+    signed_op, Built, Cause, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Signed, TxStatus,
+    Unused, OP_EXPIRED,
 };
 use crate::adapters::evm::{building, BUILDING};
 use crate::addresses::{algorand_address, b32decode, b32encode};
@@ -2531,6 +2531,66 @@ impl AlgorandAdapter {
         }
     }
 
+    /// What this node's pool said against a group, which it does not hold (NODE-LANE-0026, NET-ALG-0016): another node's may, until its
+    /// `LastValid`. algod names the account it found short: where that is a lane's, the lane has to hold its minimum balance beside
+    /// what the group costs.
+    async fn not_pooled(&self, m: &str, tx_id: &str) -> Result<Unused> {
+        let height = self.sequence(0).await?;
+        let named = |l: &&Lane| m.contains(&format!("account {}", l.address));
+        let short = m.contains("overspend") || m.contains("below min");
+        let cause = match self.lanes.iter().find(named).filter(|_| short) {
+            Some(l) => {
+                let v = self
+                    .get(&format!("/v2/accounts/{}?exclude=all", l.address))
+                    .await?;
+                let min = v["min-balance"].as_u64();
+                let min = min.ok_or_else(|| anyhow!("account without min-balance"))?;
+                // after a restart its cost is not known: the minimum alone
+                let spent = self.spent.lock().ok();
+                let spent = spent.and_then(|s| s.get(tx_id).map(|s| s.0)).unwrap_or(0);
+                Cause::Balance(spent.saturating_add(min.into()))
+            }
+            None => Cause::Job,
+        };
+        let reason = m.to_string();
+        Ok(Unused {
+            height,
+            reason,
+            cause,
+        })
+    }
+
+    /// The token's own `lane_nonce` by simulate, whose answer names the round it ran on (0 for an absent box too).
+    async fn lane_at(&self, lane: usize, app: u64, op: &MetaOp) -> Result<(u64, u64)> {
+        let p = self.params().await?;
+        let args = vec![
+            selector("lane_nonce(uint8,byte[32],byte[32])uint64").to_vec(),
+            vec![op.from.kind],
+            op.from.id.to_vec(),
+            op.lane.to_vec(),
+        ];
+        let pk = self.pks.get(lane);
+        let pk = pk.ok_or_else(|| anyhow!("no lane {lane}"))?;
+        let (next, round) = self
+            .query_at(&p, pk, app, args)
+            .await
+            .map_err(|e| anyhow!("lane_nonce: {e:?}"))?;
+        let round = round.ok_or_else(|| anyhow!("the lane was read at no named round"))?;
+        Ok((be_u64(&next)?, round))
+    }
+
+    /// The payment a job carries and its token's app.
+    fn pay_of(&self, job: &Job) -> Result<(MetaOp, u64)> {
+        // the payload names its token by the app's address, the job alone by its id
+        let token = |o: &Value| app_id_str(o["contract"].as_str().unwrap_or_default()).ok();
+        let op = signed_op(job, MetaOp::decode, |op, o| {
+            let here = token(o).is_some_and(|t| app_address(t) == op.contract);
+            (op.op != OP_PAY || op.network != self.network || !here)
+                .then_some("its payload is no pay of this chain on the job's contract")
+        })?;
+        Ok((op, job.op.as_ref().and_then(token).unwrap_or_default()))
+    }
+
     /// A failed simulate: the group's own failure kills the job, except a lane short of ALGO — `overspend`, or algod's
     /// "account <lane> balance B below min M" (T20 fix 1, review I3: the message a lane holding its minimum gets first) —
     /// the lane's balance, not the job (lesson 14, as NEAR's view gas cap): retried.
@@ -3350,14 +3410,7 @@ impl ChainAdapter for AlgorandAdapter {
     /// R80: the payer's lane box on the token has passed the op's nonce. Every job kind is one atomic group (no escrow,
     /// no refund), so a consumed payment lane means the job's group landed (lesson 1).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        // the payload names its token by the app's address, the job alone by its id
-        let token = |o: &Value| app_id_str(o["contract"].as_str().unwrap_or_default()).ok();
-        let op = signed_op(job, MetaOp::decode, |op, o| {
-            let here = token(o).is_some_and(|t| app_address(t) == op.contract);
-            (op.op != OP_PAY || op.network != self.network || !here)
-                .then_some("its payload is no pay of this chain on the job's contract")
-        })?;
-        let app = job.op.as_ref().and_then(token).unwrap_or_default();
+        let (op, app) = self.pay_of(job)?;
         let next = match self.box_value(app, &lane_box(&op)).await? {
             Some(v) => be_u64(&v).map_err(|e| NoReading::new(format!("the lane's box: {e:#}")))?,
             None => 0,
@@ -3365,37 +3418,32 @@ impl ChainAdapter for AlgorandAdapter {
         Ok(Some(next > op.nonce))
     }
 
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let (op, app) = self.pay_of(job)?;
+        let (next, round) = self.lane_at(0, app, &op).await?;
+        ensure!(round >= height, "read at round {round}, below {height}");
+        Ok(Some(next > op.nonce))
+    }
+
+    /// A group holds no slot: it is over once a round past its `LastValid` is read. `nonce` is its `FirstValid`.
+    async fn over(&self, _: usize, _: &str, nonce: u64, height: u64, _: bool) -> Result<bool> {
+        let round = self.sequence(0).await?;
+        ensure!(round >= height, "read at round {round}, below {height}");
+        Ok(round > nonce.saturating_add(MAX_TXN_LIFE))
+    }
+
     /// In rounds: LastValid is at most [`MAX_TXN_LIFE`] after the round it was signed at.
     async fn unread_clock(&self) -> Result<(u64, u64)> {
         Ok((self.sequence(0).await?, MAX_TXN_LIFE))
     }
 
-    /// NODE-LANE-0009: the token's own `lane_nonce` by simulate, whose answer names the round it ran on (0 for an absent box too), then
-    /// that round's block time (the contracts compare the block before theirs, NET-ALG-0022). No entry of the token deletes a lane.
+    /// NODE-LANE-0009: [`Self::lane_at`], then that round's block time (the contracts compare the block before theirs, NET-ALG-0022). No entry of the token deletes a lane.
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
         let w = self.work(job, self.exec().as_ref())?;
-        let p = self.params().await?;
         let op = &w.op;
-        let args = vec![
-            selector("lane_nonce(uint8,byte[32],byte[32])uint64").to_vec(),
-            vec![op.from.kind],
-            op.from.id.to_vec(),
-            op.lane.to_vec(),
-        ];
-        let pk = self.pks.get(lane);
-        let pk = pk.ok_or_else(|| anyhow!("no lane {lane}"))?;
-        let (next, round) = self
-            .query_at(&p, pk, w.token, args)
-            .await
-            .map_err(|e| anyhow!("lane_nonce: {e:?}"))?;
-        let round = round.ok_or_else(|| anyhow!("the lane was read at no named round"))?;
+        let (next, round) = self.lane_at(lane, w.token, op).await?;
         let t = self.block_time(round).await?;
-        Ok(Expiry::at(
-            be_u64(&next)? > op.nonce,
-            op.valid_until,
-            None,
-            t,
-        ))
+        Ok(Expiry::at(next > op.nonce, op.valid_until, None, t))
     }
 
     fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
@@ -3466,8 +3514,8 @@ impl ChainAdapter for AlgorandAdapter {
         })
     }
 
-    /// A 4xx answer (dead window, fee, overspend, a logic failure at the pool's check): the same bytes never pass ⇒
-    /// `Rejected`; "already in ledger" = it landed.
+    /// 400 (dead window, fee, overspend, a logic failure at the pool's check): this node's pool did not take the bytes, and another's may
+    /// hold them ([`Self::not_pooled`]). Any other status says nothing of them: sent again. "already in ledger" = it landed.
     async fn submit(&self, signed: &Signed) -> Result<()> {
         // scaas-rpc T24.7: the send is endpoint 0's, inside `build`'s scope too (never failed over)
         match self
@@ -3488,15 +3536,15 @@ impl ChainAdapter for AlgorandAdapter {
             {
                 Ok(())
             }
-            Err(e) if status_of(&e).is_some_and(|s| (400..500).contains(&s)) => {
-                Err(Rejected(format!("{e:#}")).into())
+            Err(e) if status_of(&e) == Some(400) => {
+                let refused = self.not_pooled(&format!("{e:#}"), &signed.tx_id).await;
+                Err(refused.map_or(e, Into::into))
             }
             Err(e) => Err(e),
         }
     }
 
-    /// One-round finality: confirmed = mined; a pool error (the group failed or its window closed) = reverted (lesson
-    /// 16: never requeued); not in the pool = unknown.
+    /// One-round finality: confirmed = mined; a pool error is no outcome ([`Self::not_pooled`]); not in the pool = unknown.
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
         let st: Result<TxStatus> = async {
             let id = b32encode(&arr32(&alloy::hex::decode(
@@ -3514,15 +3562,7 @@ impl ChainAdapter for AlgorandAdapter {
                 });
             }
             match v["pool-error"].as_str().filter(|s| !s.is_empty()) {
-                Some(e) => {
-                    if let Ok(mut m) = self.spent.lock() {
-                        m.remove(tx_id);
-                    }
-                    Ok(TxStatus::Reverted {
-                        height: None,
-                        reason: e.to_string(),
-                    })
-                }
+                Some(e) => Ok(TxStatus::Unused(self.not_pooled(e, tx_id).await?)),
                 None => Ok(TxStatus::Pending),
             }
         }
@@ -3951,6 +3991,8 @@ pub(crate) mod tests {
         sims: Vec<Mp>,
         submitted: Vec<Vec<u8>>,
         submit_err: Option<String>,
+        /// The status `submit_err` comes with; 0: 400.
+        submit_code: u16,
         /// The round a query's answer names; `None`: the last.
         answers_at: Option<Value>,
         pending: HashMap<String, Value>,
@@ -4141,7 +4183,7 @@ pub(crate) mod tests {
                 let mut w = s.lock().unwrap();
                 w.submitted.push(body.to_vec());
                 match w.submit_err.clone() {
-                    Some(m) => (StatusCode::BAD_REQUEST, axum::Json(json!({"message": m}))).into_response(),
+                    Some(m) => (StatusCode::from_u16(w.submit_code).unwrap_or(StatusCode::BAD_REQUEST), axum::Json(json!({"message": m}))).into_response(),
                     None => axum::Json(json!({"txId": "X"})).into_response(),
                 }
             }))
@@ -5857,7 +5899,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    /// Fix 1 minor 1: what a signed group cost is dropped once it ends (mined or reverted), and stale entries age out.
+    /// Fix 1 minor 1: what a signed group cost is dropped once it is read at its end, not by a pool error, after which it may still land.
     #[tokio::test]
     async fn spent_entries_end_with_the_group() {
         let (a, w) = adapter(world()).await;
@@ -5884,13 +5926,11 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             .insert(id, json!({"pool-error": "txn dead", "confirmed-round": 0}));
         assert!(matches!(
             a.tx_status(&s.tx_id).await.unwrap(),
-            TxStatus::Reverted { .. }
+            TxStatus::Unused(_)
         ));
-        assert_eq!(
-            a.tx_fee(&s.tx_id).await.unwrap(),
-            None,
-            "a reverted group leaves nothing behind"
-        );
+        for fee in [Some(1_001), None] {
+            assert_eq!(a.tx_fee(&s.tx_id).await.unwrap(), fee, "read once");
+        }
     }
 
     async fn router_build(
@@ -6488,12 +6528,18 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         a.submit(&s).await.unwrap();
         w.lock().unwrap().submit_err =
             Some("TransactionPool.Remember: txn dead: round 5000 outside of 10--20".into());
-        assert!(a
-            .submit(&s)
-            .await
-            .unwrap_err()
-            .downcast_ref::<Rejected>()
-            .is_some());
+        let e = a.submit(&s).await.unwrap_err();
+        let u = e.downcast_ref::<Unused>().expect("the hash is kept");
+        assert_eq!((u.height, u.cause), (5_000, Cause::Job));
+        assert!(u.reason.contains("txn dead"));
+        for other in [401, 404, 429, 500] {
+            w.lock().unwrap().submit_code = other;
+            let e = a.submit(&s).await.unwrap_err();
+            assert!(
+                !e.is::<Unused>() && !e.is::<crate::adapter::Rejected>(),
+                "{other}: {e:#}"
+            );
+        }
         let id = crate::addresses::b32encode(&[0x42; 32]);
         assert_eq!(a.tx_status(&s.tx_id).await.unwrap(), TxStatus::Unknown);
         w.lock()
@@ -6506,7 +6552,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             json!({"pool-error": "logic eval error: x", "confirmed-round": 0}),
         );
         assert!(
-            matches!(a.tx_status(&s.tx_id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("logic eval"))
+            matches!(a.tx_status(&s.tx_id).await.unwrap(), TxStatus::Unused(u) if u.reason.contains("logic eval") && u.cause == Cause::Job)
         );
         w.lock()
             .unwrap()
@@ -6521,6 +6567,144 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
         assert_eq!(a.sequence(0).await.unwrap(), 5_000);
         assert_eq!(a.lane_balance(0).await.unwrap(), Some(10_000_000));
+    }
+
+    /// NODE-LANE-0026: algod names the account it found short. A lane's: it waits until the lane holds its minimum beside the group's
+    /// cost. Any other account's counts as the job's.
+    #[tokio::test]
+    async fn a_pool_error_of_the_lanes_balance_is_the_lanes() {
+        let lane = algorand_address(&lane_pk());
+        let (a, w) = adapter(world()).await;
+        // drained since the start
+        w.lock()
+            .unwrap()
+            .accounts
+            .insert(lane.clone(), (5, 100_000));
+        let tx = h(&[0x42; 32]);
+        let known = (3_000u128, std::time::Instant::now());
+        a.spent.lock().unwrap().insert(tx.clone(), known);
+        let app = algorand_address(&app_address(TOKEN));
+        for (m, cause) in [
+            (
+                format!("overspend (account {lane}, data {{}}, tried to spend {{9}})"),
+                Cause::Balance(103_000),
+            ),
+            (
+                format!("account {lane} balance 5 below min 100000 (0 assets)"),
+                Cause::Balance(103_000),
+            ),
+            (
+                format!("overspend (account {app}, data {{}}, tried to spend {{9}})"),
+                Cause::Job,
+            ),
+            (format!("account {lane} is not opted in"), Cause::Job),
+        ] {
+            let p = json!({"pool-error": m, "confirmed-round": 0});
+            let id = crate::addresses::b32encode(&[0x42; 32]);
+            w.lock().unwrap().pending.insert(id, p);
+            let TxStatus::Unused(u) = a.tx_status(&tx).await.unwrap() else {
+                panic!("{m}");
+            };
+            assert_eq!((u.cause, u.height), (cause, 5_000), "{m}");
+        }
+    }
+
+    /// NODE-LANE-0026: the group is over in a round past the latest `LastValid`, and its lane is read at a named round from the failure's
+    /// on.
+    #[tokio::test]
+    async fn a_group_is_over_past_its_last_valid_round() {
+        let (a, w) = adapter(world()).await;
+        for (round, height, over) in [
+            (6_000, 5_000, Some(false)),
+            (6_001, 5_000, Some(true)),
+            (6_001, 6_002, None),
+        ] {
+            w.lock().unwrap().last_round = round;
+            assert_eq!(
+                a.over(0, "0x42", 5_000, height, true).await.ok(),
+                over,
+                "{round}"
+            );
+        }
+        let op = MetaOp {
+            valid_until: far(),
+            ..op_of("pay")
+        };
+        let j = job(o_op(&op, &auth_of("pay"), json!({})));
+        for (next, at, height, mark) in [
+            (0u64, json!(6_001), 6_001, Some(Some(false))),
+            (1, json!(6_001), 6_001, Some(Some(true))),
+            (1, json!(6_000), 6_001, None),
+            (1, json!(null), 6_001, None),
+        ] {
+            let mut g = w.lock().unwrap();
+            let view = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+            g.views.insert(view, next.to_be_bytes().to_vec());
+            g.answers_at = Some(at.clone());
+            drop(g);
+            assert_eq!(
+                a.op_consumed_from(&j, height).await.ok(),
+                mark,
+                "{next} {at}"
+            );
+        }
+    }
+
+    /// NODE-LANE-0026 on Algorand, the whole way: a pool error followed by the group's confirmation is `mined`; one followed by a round past
+    /// `LastValid` ends by the lane's box.
+    #[tokio::test]
+    async fn a_pool_error_ends_no_algorand_job() {
+        use crate::adapter::tests::{fake_external_pull, look, restart, Fake};
+        for (confirmed, next, end) in [
+            (true, 1u64, "mined"),
+            (false, 0, "queued"),
+            (false, 1, "consumed"),
+        ] {
+            let (a, w) = adapter(world()).await;
+            let id = crate::addresses::b32encode(&[0x42; 32]);
+            let failed = json!({"pool-error": "logic eval error: x", "confirmed-round": 0});
+            let view = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+            {
+                let mut w = w.lock().unwrap();
+                w.pending.insert(id.clone(), failed);
+                w.views.insert(view, 0u64.to_be_bytes().to_vec());
+            }
+            let op = MetaOp {
+                valid_until: far(),
+                ..op_of("pay")
+            };
+            let payload =
+                json!({"id": 5, "kind": "signed_op", "op": o_op(&op, &auth_of("pay"), json!({}))});
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: json!([]),
+                inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": h(&[0x42; 32]), "nonce": 5_000, "payload": payload}]),
+                ..Default::default()
+            })
+            .await;
+            let mut open = crate::adapter::Unsettled::default();
+            restart(&a, &pull, &mut open).await;
+            look(&a, &pull, &mut open).await;
+            let states = || {
+                let o = o.lock().unwrap();
+                let all = o
+                    .reports
+                    .iter()
+                    .map(|r| r["chain_state"].as_str().unwrap().to_string());
+                all.collect::<Vec<_>>()
+            };
+            assert_eq!(states(), ["broadcast"], "{end}: its window stands");
+            {
+                let mut w = w.lock().unwrap();
+                w.last_round = if confirmed { 5_001 } else { 6_001 };
+                if confirmed {
+                    let p = json!({"pool-error": "", "confirmed-round": 5_001});
+                    w.pending.insert(id, p);
+                }
+                w.views.insert(view, next.to_be_bytes().to_vec());
+            }
+            look(&a, &pull, &mut open).await;
+            assert_eq!(states(), ["broadcast", end]);
+        }
     }
 
     /// Rounds, not seconds: LastValid is 1,000 after the round signed at.

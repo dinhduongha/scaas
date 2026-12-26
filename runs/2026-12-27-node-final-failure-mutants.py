@@ -33,6 +33,12 @@ def m(name, old, new, test, file=A):
 
 
 N = "scaas-node/src/adapters/near.rs"
+G = "scaas-node/src/adapters/algorand.rs"
+POOL = "a_pool_error_of_the_lanes_balance_is_the_lanes"
+WINDOW = "a_group_is_over_past_its_last_valid_round"
+NO_END = "a_pool_error_ends_no_algorand_job"
+SUBMIT = "submit_and_status_are_classified"
+SENT = "a_refused_send_keeps_its_hash"
 REFUSED = "a_transaction_its_chunk_refused_did_not_use_its_nonce"
 BLOCK = "a_refused_transactions_slot_and_mark_are_read_from_its_block"
 WHOLE = "a_near_job_its_chunk_refused_is_queued_once_its_nonce_passed"
@@ -45,6 +51,10 @@ def family(module, name, file, old, new, test):
 
 def near(name, old, new, test):
     return family("near", name, N, old, new, test)
+
+
+def algorand(name, old, new, test):
+    return family("algorand", name, G, old, new, test)
 
 
 MUTANTS = [
@@ -114,12 +124,13 @@ MUTANTS = [
         P,
     ),
     m("dead-while-its-bytes-may-land", "(Ok(Some(false)), Ok(true)) if o.again", "(Ok(Some(false)), Ok(_)) if o.again", TWICE),
-    m("dear-job-takes-a-place", "filter(|o| !o.dear()).count()", "count()", DEAR),
+    m("dear-job-takes-a-place", "filter(|o| !o.waits()).count()", "count()", DEAR),
     m("dear-job-built-while-short", "self.balance.is_none_or(|b| b < cost),", "self.balance.is_none() && cost == 0,", DEAR),
-    m("every-dear-job-looked-at", "if looks > DEAR_LOOKS {", "if looks > usize::MAX - 1 {", MANY),
+    m("every-dear-job-looked-at", "if looks > WAIT_LOOKS {", "if looks > usize::MAX - 1 {", MANY),
     m("the-same-dear-jobs-looked-at", "        self.jobs.append(&mut seen);", "        self.jobs.splice(0..0, seen);", MANY),
     m("deadline-not-looked-at", "    if past_deadline(adapter, job) {\n        return match", "    if false {\n        return match", PAST),
     m("built-past-its-deadline", "|| past_deadline(adapter, &o.job)", "", PAST),
+    m("passed-slot-takes-a-place", "        self.idle || self.dear()", "        self.dear()", MARKLESS),
     m("markless-built-at-any-slot", "Sent::Yes(known) => !at_its_slot(adapter, lane, &known).await,", "Sent::Yes(_) => false,", MARKLESS),
     m("markless-gate-ends-it", "                && at_its_slot(adapter, lane, &known).await =>", "                && false =>", MARKLESS),
     m("forgotten-hash-goes-on", "(Ok(None), _) if external_pull.forgot(job.id) =>", "(Ok(None), _) if false =>", MARKLESS),
@@ -133,6 +144,19 @@ MUTANTS = [
     near("near-read-below-the-failure", "Some(h) if h >= height => Ok(()),", "Some(_) => Ok(()),", BLOCK),
     near("near-used-nonce-stands", "if marked && used >= nonce {", "if marked && used > nonce {", BLOCK),
     near("near-markless-by-its-nonce", "if marked && used >= nonce {", "if used >= nonce {", BLOCK),
+    m("refused-send-is-sent-again", "                if let Some(u) = refused {", "                if let Some(u) = refused.filter(|_| false) {", SENT),
+    algorand("algorand-pool-error-is-reverted", "Some(e) => Ok(TxStatus::Unused(self.not_pooled(e, tx_id).await?)),",
+        "Some(e) => Ok(TxStatus::Reverted {\n                    height: None,\n                    reason: e.to_string(),\n                }),", NO_END),
+    algorand("algorand-refused-send-forgotten", "Err(refused.map_or(e, Into::into))", "Err(refused.map_or(e, |u| crate::adapter::Rejected(u.reason).into()))", SUBMIT),
+    algorand("algorand-any-4xx-is-a-refusal", "if status_of(&e) == Some(400) => {", "if status_of(&e).is_some_and(|s| s < 500) => {", SUBMIT),
+    algorand("algorand-over-in-its-last-round", "Ok(round > nonce.saturating_add(MAX_TXN_LIFE))", "Ok(round >= nonce.saturating_add(MAX_TXN_LIFE))", WINDOW),
+    algorand("algorand-lane-read-below-the-failure", "        let (next, round) = self.lane_at(0, app, &op).await?;\n        ensure!(round >= height, ",
+        "        let (next, round) = self.lane_at(0, app, &op).await?;\n        ensure!(round > 0, ", WINDOW),
+    algorand("algorand-round-below-the-failure", "        let round = self.sequence(0).await?;\n        ensure!(round >= height, ",
+        "        let round = self.sequence(0).await?;\n        ensure!(round > 0, ", WINDOW),
+    algorand("algorand-any-accounts-balance-is-the-lanes", ".find(named).filter(|_| short)", ".next().filter(|_| short)", POOL),
+    algorand("algorand-any-error-of-the-lane-is-its-balance", ".find(named).filter(|_| short)", ".find(named)", POOL),
+    algorand("algorand-waits-for-the-cost-alone", "Cause::Balance(spent.saturating_add(min.into()))", "Cause::Balance(spent)", POOL),
     near("near-expired-a-block-early", "Ok(at > height.saturating_add(limit))", "Ok(at >= height.saturating_add(limit))", BLOCK),
 ]
 
