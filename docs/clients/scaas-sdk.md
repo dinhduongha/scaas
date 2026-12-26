@@ -519,7 +519,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   only once the chain decided it, and leaves its name and how it ended; until then a decided one is kept without its proof,
   ciphertexts and calldata.
   `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
-- **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
+- **Another store.** The rows are this store's. A seed imported by its words and wallet data imported from a file say so
   (`other_store_payments`, in the answer of `import_words` and in `ImportReview::warnings`), and the app tells the user: what another
   store sent is not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have
   landed and to be past its deadline.
