@@ -437,46 +437,52 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         _bindingOf(m); // the three computations of the binding agree
         p.binding = IZetherToken(t).envelopeBinding(m);
         (IZetherTaxToken.ZetherTaxPay memory x, bytes memory proof) = _proveTax(p);
-        bytes memory data = _signedCall(p, m, x, proof);
+        Signed memory s = _typedPay(p, m, x, proof);
+        bytes memory data = _withSig(s, _signature(s));
         uint256 pub = IERC20(t).balanceOf(me);
         (bool ok, bytes memory ret) = t.call(data);
         require(ok, string.concat(what, ": reverted"));
         require(IERC20(t).balanceOf(me) == pub + fee, string.concat(what, ": the relayer's fee"));
         _paid(p, x, abi.decode(ret, (bytes32)), what);
         if (fee != 0) return;
-        MetaTxLib.UAEnvelope memory e = _env(m);
-        IUARegistry.UASig memory other;
-        other.signature = new bytes(65);
         _neg(
             t,
-            abi.encodeCall(IZetherTaxSignedCall.mtxConfidentialPayWithTax, (e, x, _audUA(p), 0, proof, other)),
+            _withSig(s, new bytes(65)),
             abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector),
             "negative taxed payment: the envelope's signature is empty words"
         );
     }
 
-    function _env(MetaTxLib.UAMetaTransaction memory m) private pure returns (MetaTxLib.UAEnvelope memory) {
-        return MetaTxLib.UAEnvelope(m.from, m.batch, m.nonce, m.validUntil, m.mode, m.relayer, m.fee, m.feeRecipient);
-    }
-
-    function _signedCall(
+    function _typedPay(
         TaxIn memory p,
         MetaTxLib.UAMetaTransaction memory m,
         IZetherTaxToken.ZetherTaxPay memory x,
         bytes memory proof
-    ) private view returns (bytes memory) {
-        Signed memory s;
+    ) private view returns (Signed memory s) {
         (s.from, s.args, s.auditorUA, s.proof) = (m.from, x, _audUA(p), proof);
         (s.batch, s.nonce, s.validUntil, s.mode) = (m.batch, m.nonce, m.validUntil, m.mode);
         (s.relayer, s.fee, s.feeRecipient) = (m.relayer, m.fee, m.feeRecipient);
+    }
+
+    /// The payer's signature over the typed `UAZetherPayWithTax`.
+    function _signature(Signed memory s) private view returns (bytes memory) {
         string memory types =
             vm.readFile("../vectors/typed/typed_ops.json").readString(".ops.UAZetherPayWithTax.typeString");
         (bytes32 sep,) = _separator(t);
         bytes32 d = MessageHashUtils.toTypedDataHash(sep, vm.eip712HashStruct(types, abi.encode(s)));
         (uint8 v, bytes32 r, bytes32 q) = vm.sign(PAYER_PK, d);
+        return abi.encodePacked(r, q, v);
+    }
+
+    function _withSig(Signed memory s, bytes memory sig) private pure returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory e;
+        (e.from, e.batch, e.nonce, e.validUntil) = (s.from, s.batch, s.nonce, s.validUntil);
+        (e.mode, e.relayer, e.fee, e.feeRecipient) = (s.mode, s.relayer, s.fee, s.feeRecipient);
         IUARegistry.UASig memory a;
-        a.signature = abi.encodePacked(r, q, v);
-        return abi.encodeCall(IZetherTaxSignedCall.mtxConfidentialPayWithTax, (_env(m), x, s.auditorUA, 0, proof, a));
+        a.signature = sig;
+        return abi.encodeCall(
+            IZetherTaxSignedCall.mtxConfidentialPayWithTax, (e, s.args, s.auditorUA, s.auditorCheck, s.proof, a)
+        );
     }
 
     // ------------------------------------------------------------------ what a payment left

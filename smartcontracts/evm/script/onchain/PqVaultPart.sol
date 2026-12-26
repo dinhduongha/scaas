@@ -156,7 +156,7 @@ abstract contract PqVaultPart is OnchainBase {
         l[0] = a;
     }
 
-    function _slice(IPqChat.Wrap[] memory w, uint256 from, uint256 to) private pure returns (IPqChat.Wrap[] memory r) {
+    function _slice(IPqChat.Wrap[] memory w, uint256 from, uint256 to) internal pure returns (IPqChat.Wrap[] memory r) {
         r = new IPqChat.Wrap[](to - from);
         for (uint256 i = from; i < to; ++i) {
             r[i - from] = w[i];

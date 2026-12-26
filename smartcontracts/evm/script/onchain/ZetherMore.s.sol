@@ -506,33 +506,19 @@ contract ZetherMore is ZetherE2E {
     function _auditorList(uint256 pk, address x, bool pays) internal {
         bytes32 uid = dep.readBytes32(".chain_uid");
         (bytes memory y2, bytes32 a2) = _keyOfX(XA2);
-        bytes memory pop = _listPop(XA2, x, uid);
-        IZetherToken z = IZetherToken(x);
-        vm.broadcast(pk);
-        z.enrolAuditorKey(y2, pop, uid);
-        (bool on, uint64 eta, bytes memory key) = z.listedAuditor(a2);
-        require(on && keccak256(key) == keccak256(y2), "auditor list: enrolled");
-        if (eta > block.timestamp) {
+        if (!_listEnrol(pk, x, y2, a2, uid)) {
             console.log(
                 "ok    auditor list: enrolAuditorKey, waiting (the factory's notice period); the rest not run here"
             );
             return;
         }
-        vm.startBroadcast(pk);
-        z.setUaAuditor(uas[0], a2, uid);
-        z.setGroupAuditor(7, a2, uid);
-        z.setUaAuditorGroup(uas[1], 7, uid);
-        vm.stopBroadcast();
-        _resolves(z, 0, 2, a2);
-        _resolves(z, 1, 1, a2);
-        (bytes32 own, uint32 group) = z.uaAuditorState(uas[1]);
-        require(own == 0 && group == 7 && z.groupAuditor(7) == a2, "auditor list: bob's group");
+        _listAssign(pk, x, a2, uid);
         if (pays) _listPays(x, y2, a2);
         vm.startBroadcast(pk);
-        z.disableAuditor(a2, uid);
-        z.enableAuditor(a2, uid);
+        IZetherToken(x).disableAuditor(a2, uid);
+        IZetherToken(x).enableAuditor(a2, uid);
         vm.stopBroadcast();
-        (bool listed, bool shared) = z.auditorListed(a2);
+        (bool listed, bool shared) = IZetherToken(x).auditorListed(a2);
         require(listed && !shared, "auditor list: enabled again");
         bytes memory call;
         if (pays) {
@@ -543,17 +529,48 @@ contract ZetherMore is ZetherE2E {
             _listRouter(x, a2, uid);
         }
         vm.broadcast(pk);
-        z.disableAuditor(a2, uid);
-        _resolves(z, 0, 0, ZetherTypes.UA.unwrap(ZetherTypes.toUA(z.auditorKey())));
+        IZetherToken(x).disableAuditor(a2, uid);
+        _listGone(x, a2, uid, call);
+        console.log(pays ? "ok    auditor list: direct, two payments, router" : "ok    auditor list: direct (wrapped)");
+    }
+
+    /// @dev A2 enrolled; false while the factory's notice period runs.
+    function _listEnrol(uint256 pk, address x, bytes memory y2, bytes32 a2, bytes32 uid) private returns (bool) {
+        bytes memory pop = _listPop(XA2, x, uid);
+        vm.broadcast(pk);
+        IZetherToken(x).enrolAuditorKey(y2, pop, uid);
+        (bool on, uint64 eta, bytes memory key) = IZetherToken(x).listedAuditor(a2);
+        require(on && keccak256(key) == keccak256(y2), "auditor list: enrolled");
+        return eta <= block.timestamp;
+    }
+
+    function _listAssign(uint256 pk, address x, bytes32 a2, bytes32 uid) private {
+        IZetherToken z = IZetherToken(x);
+        vm.startBroadcast(pk);
+        z.setUaAuditor(uas[0], a2, uid);
+        z.setGroupAuditor(7, a2, uid);
+        z.setUaAuditorGroup(uas[1], 7, uid);
+        vm.stopBroadcast();
+        _resolves(z, 0, 2, a2);
+        _resolves(z, 1, 1, a2);
+        (bytes32 own, uint32 group) = z.uaAuditorState(uas[1]);
+        require(own == 0 && group == 7 && z.groupAuditor(7) == a2, "auditor list: bob's group");
+    }
+
+    /// @dev A2 off the list: alice falls to the shared auditor; `call` (a payment that landed before, "" without one) and an
+    ///      assignment to A2 are refused.
+    function _listGone(address x, bytes32 a2, bytes32 uid, bytes memory call) private {
+        _resolves(IZetherToken(x), 0, 0, ZetherTypes.UA.unwrap(ZetherTypes.toUA(IZetherToken(x).auditorKey())));
         bytes memory gone = abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, a2);
-        if (pays) _refused(x, call, gone, "a transfer audited by an auditor off the list: AuditorNotListed");
+        if (call.length != 0) {
+            _refused(x, call, gone, "a transfer audited by an auditor off the list: AuditorNotListed");
+        }
         _refused(
             x,
             abi.encodeCall(IZetherToken.setUaAuditor, (uas[0], a2, uid)),
             gone,
             "setUaAuditor to an auditor off the list: AuditorNotListed"
         );
-        console.log(pays ? "ok    auditor list: direct, two payments, router" : "ok    auditor list: direct (wrapped)");
     }
 
     function _resolves(IZetherToken z, uint256 u, uint8 level, bytes32 want) private view {

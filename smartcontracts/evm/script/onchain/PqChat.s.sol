@@ -473,13 +473,6 @@ contract PqChatOnchain is PqVaultPart {
         }
     }
 
-    function _slice(IPqChat.Wrap[] memory w, uint256 from, uint256 to) internal pure returns (IPqChat.Wrap[] memory s) {
-        s = new IPqChat.Wrap[](to - from);
-        for (uint256 i; i < s.length; ++i) {
-            s[i] = w[from + i];
-        }
-    }
-
     function _session(uint256 creator, uint64 nonce, uint256[] memory idx)
         internal
         view
