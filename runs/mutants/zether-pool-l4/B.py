@@ -53,7 +53,7 @@ TASKS["B"] = [
     ("each-run-at-the-final-block", [(_R, "        (Some(a), _) if a.same => BlockChoice::Number(a.number),\n", "")], _ONE, "runs_stand_at_one_block"),
     ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()` on an `Ok` value"),
     # the evidence over several runs: list L, whose one chain over every run took this list's row's line
-    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()` on an `Err` value: OpeningRefused"),
+    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "in the second run"),
     # a proof's path below the checkpoint: the kept leaves are the checkpoint's, every deposit read
     ("leaves-below-not-compared", [(_R, "                if run.state != self.base {\n                    return Err(SdkError::VaultFormat);\n                }\n", "")], _HEAD, "head_root_is_not_shown"),
     ("deposits-from-the-cursor-for-a-position", [(_R, "        Some(_) => from.deposits_from_0(),\n        None => from.clone(),", "        Some(_) | None => from.clone(),")], _EPOCH, "head_epoch_rereads_from_zero"),

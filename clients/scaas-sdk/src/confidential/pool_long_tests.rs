@@ -4,6 +4,7 @@
 use super::*;
 use crate::confidential::pool_read::tests::{fake_chain, note_root};
 use crate::confidential::pool_read::RUN;
+use crate::confidential::pool_receive::tests::code;
 use crate::confidential::words::be;
 
 /// `w` with its byte field `label` holding `v`.
@@ -544,19 +545,20 @@ async fn bytes_changed_in_an_earlier_run_are_tried_again() {
 /// The control: at a leaf of nobody's beside it, refused.
 #[tokio::test(flavor = "multi_thread")]
 async fn opening_in_a_later_run_is_imported_in_it() {
-    let w = long("import_lines", "unspent", 2 * RUN).await;
-    let mut r = lost(&w, 0);
-    let t = token(&w);
-    let at = |i: u64| keyed("leaves[U]", &be(i));
-    let own = u64::from_str_radix(&r["leafIndex"].as_str().unwrap()[2..], 16).unwrap();
-    put_word(&w.c, &t, &at(RUN + 5), &get_word(&w.c, &t, &at(own)));
-    let leaves: Vec<W> = (0..2 * RUN).map(|i| get_word(&w.c, &t, &at(i))).collect();
-    put_word(&w.c, &t, &slot("roots[0]"), &note_root(&leaves));
-    r["leafIndex"] = json!(crate::text::hex(&(RUN + 6).to_be_bytes()));
-    let e = take(&w, &r).await.unwrap_err();
-    assert!(matches!(e, SdkError::OpeningRefused), "{e:?}");
-    r["leafIndex"] = json!(crate::text::hex(&(RUN + 5).to_be_bytes()));
-    assert_eq!(take(&w, &r).await.unwrap().root, RUN + 5);
+    // each on a wallet of its own: a refused one leaves its scan's checkpoint, and the next read starts behind the leaf
+    for (leaf, want) in [(RUN + 6, "OpeningRefused"), (RUN + 5, "Ok")] {
+        let w = long("import_lines", "unspent", 2 * RUN).await;
+        let mut r = lost(&w, 0);
+        let t = token(&w);
+        let at = |i: u64| keyed("leaves[U]", &be(i));
+        let own = u64::from_str_radix(&r["leafIndex"].as_str().unwrap()[2..], 16).unwrap();
+        put_word(&w.c, &t, &at(RUN + 5), &get_word(&w.c, &t, &at(own)));
+        let leaves: Vec<W> = (0..2 * RUN).map(|i| get_word(&w.c, &t, &at(i))).collect();
+        put_word(&w.c, &t, &slot("roots[0]"), &note_root(&leaves));
+        r["leafIndex"] = json!(crate::text::hex(&leaf.to_be_bytes()));
+        let got = take(&w, &r).await.inspect(|n| assert_eq!(n.root, leaf));
+        assert_eq!(code(got), want, "in the second run");
+    }
 }
 
 /// A note of 7 paid to `w`'s UA under its payment KEM key of `version`, the leaf `leaf` of a [`crowd`]: the leaf, the delivery
