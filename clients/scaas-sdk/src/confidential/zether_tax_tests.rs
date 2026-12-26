@@ -472,6 +472,14 @@ struct T {
     chain_profile: ChainProfile,
 }
 
+fn edit(store: &MemoryStore, f: impl FnOnce(&mut Value)) {
+    let mut items = store.items();
+    let b = items.get_mut("sdk.state").unwrap();
+    let mut v = serde_json::from_slice(b).unwrap();
+    f(&mut v);
+    *b = serde_json::to_vec(&v).unwrap();
+}
+
 async fn open(p: ChainProfile, store: Arc<MemoryStore>) -> Arc<Sdk> {
     open_all(vec![p], store).await
 }
@@ -671,11 +679,7 @@ impl T {
 
     /// The operations' item changed by `f` as another process or damage would.
     fn edit(&self, f: impl FnOnce(&mut Value)) {
-        let mut items = self.store.items();
-        let b = items.get_mut("sdk.state").unwrap();
-        let mut v = serde_json::from_slice(b).unwrap();
-        f(&mut v);
-        *b = serde_json::to_vec(&v).unwrap();
+        edit(&self.store, f);
     }
 
     /// The row `op` in the state `s`, ended long ago, and a later write of the item, which prunes.
@@ -2056,7 +2060,9 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &token, &from, n);
     let mut w = [0u8; 32];
     w[2..10].copy_from_slice(&n.to_be_bytes());
-    w[10] = 2 | u8::from(receivers.len() == 3);
+    // no auditor's copies: its points are the point at infinity, all zero
+    let copies = point(&a["net"]["cAud"]).iter().any(|b| *b != 0);
+    w[10] = 2 * u8::from(copies) | u8::from(receivers.len() == 3);
     w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
     // each payment's own pointers
     let ptr = |of: u8| {
@@ -3107,6 +3113,34 @@ async fn taxpay_first_attempt_lands_between_the_looks() {
         assert_eq!(got, "PaymentLanded", "review {fresh}");
         assert!(asked.load(Relaxed) > 2, "the first is looked at again");
     }
+}
+
+/// OPL-0010, 2: the send writes its row between a review's read of it and the review's own write, which then writes nothing: the
+/// landing the review saw is told all the same, and the next one writes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_landing_told_while_the_send_writes() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    let op = t.submit(t.both(&r).await.unwrap()).await;
+    let digest = state::row(&t.s, &op).await.unwrap().digest;
+    t.execute(&digest);
+    // the write ahead stands; the send's own write comes at the look's read
+    t.edit(|v| v["ops"][0]["state"] = json!("signed"));
+    t.all(|c| {
+        let store = t.store.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+            if r["method"] == "eth_getLogs" {
+                edit(&store, |v| v["ops"][0]["state"] = json!("sent"));
+            }
+            None
+        }));
+    });
+    assert_eq!(code(t.review(&r).await), "PaymentLanded", "told");
+    let row = state::row(&t.s, &op).await.unwrap();
+    assert_eq!(row.state, "sent", "the review wrote nothing");
+    assert_eq!(code(t.review(&r).await), "PaymentLanded");
+    let row = state::row(&t.s, &op).await.unwrap();
+    assert_eq!(row.state, "landed", "the next one did");
 }
 
 /// OPL-0010, 5: a record that is lost is said so beside an operation it does not hold, one the chain decided too.

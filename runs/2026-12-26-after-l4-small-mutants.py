@@ -210,6 +210,18 @@ TASKS["LOOKS"] = [
         LOOKS,
         "PaymentNonceSpent",
     ),
+    (
+        "a-review-goes-by-the-rows-alone",
+        [
+            (
+                ZTAX,
+                "        let looks = follow::attempts(sdk, own, fresh).await?;",
+                "        let mut looks = follow::attempts(sdk, own, fresh).await?;\n        looks.retain(|_| !fresh);",
+            )
+        ],
+        sdk("--lib", "confidential::zether_tax::tests::taxpay_landing_told_while_the_send_writes"),
+        "told",
+    ),
 ]
 
 CLEARED = sdk("--lib", "confidential::pool_notes::tests::a_kept_plaintext_is_in_no_command")

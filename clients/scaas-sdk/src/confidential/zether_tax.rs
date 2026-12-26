@@ -26,6 +26,7 @@ use crate::op::{
 };
 use crate::tax::invoice::{fields, invoice_payment};
 use crate::tax::invoice::{InvoiceChoice, InvoicePayment, InvoiceToken, IssuedInvoice};
+use crate::vault::OpenSeed;
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
@@ -330,13 +331,14 @@ impl Tries {
         // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
         let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
         let own = rows.iter().filter(|r| r.pays(name) && !grouped(r));
-        let mut looks = follow::attempts(sdk, own, fresh).await?;
-        if fresh {
-            // the rows say it, read again below
-            looks.clear();
-        }
+        let looks = follow::attempts(sdk, own, fresh).await?;
         let (mut rows, past, stubs) = state::rows_and_past(sdk, name, hidden).await?;
-        ended(&past, looks.iter().map(|(r, now, _)| (*r, now)))?;
+        match ended(&past, looks.iter().map(|(r, now, _)| (*r, now))) {
+            // a review wrote that end to the rows, which say below what may still land. A payment's own end stands as told: the
+            // send may have moved its row on meanwhile, and then nothing was written
+            Err(SdkError::LaneCommitted) if fresh => {}
+            end => end?,
+        }
         seen(&mut rows, hidden);
         let t = Tries {
             name: name.to_owned(),
