@@ -219,3 +219,52 @@ async fn an_indexer_of_another_network_answers_nothing() {
     let n = aptos(&[&a], &indexer_of(rs, 4).await, None);
     assert!(n.graphql("q", json!({})).await.is_ok());
 }
+
+/// An answer's own ledger version and time, on a refusal too; a header absent, too long, no number or sent twice is no answer.
+#[tokio::test]
+async fn an_aptos_post_names_the_ledger_it_was_answered_from() {
+    const V: &str = "X-Aptos-Ledger-Version";
+    const T: &str = "X-Aptos-Ledger-TimestampUsec";
+    let long = "9".repeat(65);
+    let cases: Vec<(u16, Vec<(&str, &str)>, Option<(u64, u64)>)> = vec![
+        (
+            200,
+            vec![(V, "9"), (T, "1700000000000001")],
+            Some((9, 1_700_000_000_000_001)),
+        ),
+        (400, vec![(V, "9"), (T, "1")], Some((9, 1))),
+        (200, vec![(V, "9")], None),
+        (200, vec![(T, "1")], None),
+        (200, vec![(V, "x"), (T, "1")], None),
+        (200, vec![(V, &long), (T, "1")], None),
+        (200, vec![(V, "9"), (V, "8"), (T, "1")], None),
+    ];
+    for (status, headers, want) in cases {
+        let mut map = axum::http::HeaderMap::new();
+        for (k, v) in &headers {
+            let k: axum::http::HeaderName = k.parse().unwrap();
+            map.append(k, v.parse().unwrap());
+        }
+        let app = axum::Router::new().fallback(move |m: axum::http::Method| {
+            let map = map.clone();
+            async move {
+                let code = if m == "GET" { 200 } else { status };
+                let v = serde_json::json!({"chain_id": 4, "block_height": "3"});
+                (
+                    axum::http::StatusCode::from_u16(code).unwrap(),
+                    map,
+                    axum::Json(v),
+                )
+            }
+        });
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        let n = aptos(&[&url], DOWN, None);
+        let (s, _, ledger) = n
+            .post_json_ledger(0, "/view", b"{}".to_vec(), "application/json")
+            .await
+            .unwrap();
+        assert_eq!((s, ledger), (status, want), "{headers:?}");
+    }
+}

@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use sha3::{Digest, Sha3_256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -22,7 +22,11 @@ pub type Addr = [u8; 32];
 
 const DOMAIN: &[u8] = b"scaas.metaop.v1";
 const OP_PAY: u8 = 0;
+/// A REST answer: its status, its JSON, and the ledger version and time (microseconds) it names.
+type Answer = (u16, Value, Option<(u64, u64)>);
 const DEFAULT_TTL: u64 = 600;
+/// How long past its deadline a lane is kept (`meta.move`); then anyone may prune it.
+const PRUNE_DELAY_S: u64 = 2_592_000;
 const DEFAULT_MAX_GAS: u64 = 200_000;
 /// `params.max_gas_unit_price`'s default (octas per gas unit; mainnet's minimum is 100): the most a lane pays per gas unit,
 /// whatever an endpoint quotes (CLI-RPC-0005, scaas-rpc T24.4).
@@ -956,14 +960,18 @@ impl AptosAdapter {
         i: usize,
         path: &str,
         post: Option<(&[u8], &str)>,
-    ) -> std::result::Result<(u16, Value), FamilyError> {
+    ) -> std::result::Result<Answer, FamilyError> {
         match post {
-            Some((body, ctype)) => self.net.post_json(i, path, body.to_vec(), ctype).await,
+            Some((body, ctype)) => {
+                self.net
+                    .post_json_ledger(i, path, body.to_vec(), ctype)
+                    .await
+            }
             None => match self.net.get_at(i, path).await {
-                Ok(Some(v)) => Ok((200, v)),
-                Ok(None) => Ok((404, Value::Null)),
+                Ok(Some(v)) => Ok((200, v, None)),
+                Ok(None) => Ok((404, Value::Null, None)),
                 Err(FamilyError::Status { status, message }) => {
-                    Ok((status, Value::String(message)))
+                    Ok((status, Value::String(message), None))
                 }
                 Err(e) => Err(e),
             },
@@ -978,6 +986,12 @@ impl AptosAdapter {
     /// endpoint's refusal (no classifier may read it as the job's); what a failover endpoint's answer refuses `build`
     /// requeues.
     async fn request(&self, path: &str, post: Option<(&[u8], &str)>) -> Result<(u16, Value)> {
+        let (status, v, _) = self.request_ledger(path, post).await?;
+        Ok((status, v))
+    }
+
+    /// [`Self::request`] with the ledger version and time (microseconds) a POST's answer names.
+    async fn request_ledger(&self, path: &str, post: Option<(&[u8], &str)>) -> Result<Answer> {
         if !building() {
             return self
                 .request_at(0, path, post)
@@ -990,14 +1004,14 @@ impl AptosAdapter {
             .client
             .failover(&self.net, |i| async move {
                 match self.request_at(i, path, post).await {
-                    Ok((s, v)) if (200..300).contains(&s) => Ok((s, v)),
+                    Ok((s, v, at)) if (200..300).contains(&s) => Ok((s, v, at)),
                     // T24.3: a 400 (the Move VM's answer: a view's abort, a refused simulate) is endpoint 0's to classify;
                     // any other status (a rate limit, a 404, a 5xx) is the endpoint's failure and fails over
-                    Ok((400, v)) => Err(ReadError::Revert {
+                    Ok((400, v, _)) => Err(ReadError::Revert {
                         data: vec![],
                         reason: format!("400\n{v}"),
                     }),
-                    Ok((s, _)) => Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                    Ok((s, ..)) => Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
                         i,
                         scaas_rpc::FailureKind::Http,
                         &format!("{path}: HTTP {s}"),
@@ -1019,6 +1033,7 @@ impl AptosAdapter {
                 Ok((
                     s.parse().unwrap_or(0),
                     serde_json::from_str(v).unwrap_or(Value::Null),
+                    None,
                 ))
             }
             Err(e) => Err(crate::adapters::evm::all_failed(path, &e)),
@@ -1035,11 +1050,21 @@ impl AptosAdapter {
         type_args: &[&str],
         args: &[impl serde::Serialize],
     ) -> Result<Value> {
+        Ok(self.view_at(function, type_args, args).await?.0)
+    }
+
+    /// [`Self::view`] and the time, in seconds, of the ledger version its answer names.
+    async fn view_at(
+        &self,
+        function: &str,
+        type_args: &[&str],
+        args: &[impl serde::Serialize],
+    ) -> Result<(Value, Option<u64>)> {
         let body = serde_json::to_vec(
             &json!({"function": function, "type_arguments": type_args, "arguments": args}),
         )?;
-        let (status, v) = self
-            .request("/view", Some((&body, "application/json")))
+        let (status, v, at) = self
+            .request_ledger("/view", Some((&body, "application/json")))
             .await
             .map_err(|e| anyhow!("view {function}: {e}"))?;
         if !(200..300).contains(&status) {
@@ -1050,7 +1075,7 @@ impl AptosAdapter {
             }
             .into());
         }
-        Ok(v[0].clone())
+        Ok((v[0].clone(), at.map(|(_, us)| us / 1_000_000)))
     }
 
     async fn graphql(&self, query: &str, variables: Value) -> Result<Value> {
@@ -1109,14 +1134,27 @@ impl AptosAdapter {
     }
 
     async fn account_exists(&self, owner: &Addr) -> Result<bool> {
-        let v = self
-            .view(
-                &format!("{}::meta::exists_at", addr_hex(&self.package)),
-                &[],
-                &[addr_hex(owner)],
-            )
-            .await?;
-        v.as_bool().ok_or_else(|| anyhow!("bad exists_at {v}"))
+        Ok(self.account_exists_at(owner).await?.0)
+    }
+
+    async fn account_exists_at(&self, owner: &Addr) -> Result<(bool, Option<u64>)> {
+        let f = format!("{}::meta::exists_at", addr_hex(&self.package));
+        let (v, t) = self.view_at(&f, &[], &[addr_hex(owner)]).await?;
+        let open = v.as_bool();
+        Ok((open.ok_or_else(|| anyhow!("bad exists_at {v}"))?, t))
+    }
+
+    /// The payer's lane: the next nonce, 0 without an Account or a lane; and the times the two answers name.
+    async fn lane_next(&self, op: &MetaOp) -> Result<(u64, [Option<u64>; 2])> {
+        let (open, t0) = self.account_exists_at(&op.from).await?;
+        if !open {
+            return Ok((0, [t0; 2]));
+        }
+        let lane = format!("0x{}", alloy::hex::encode(&op.lane));
+        let f = format!("{}::meta::lane_nonce", addr_hex(&self.package));
+        let (v, t) = self.view_at(&f, &[], &[addr_hex(&op.from), lane]).await?;
+        let next = num(&v).ok_or_else(|| anyhow!("bad lane_nonce {v}"))?;
+        Ok((next, [t0, t]))
     }
 
     /// `meta::pay_check` / `pay_meta_check` (view): abort ⇒ `Revert` (job chết), lỗi khác ⇒ `Transport`.
@@ -1230,9 +1268,6 @@ impl AptosAdapter {
         let w = self
             .work(job)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
-        if w.op.valid_until <= now() {
-            return Err(SimError::Revert("payload expired".into()));
-        }
         let sender = self.lane_addr(lane).map_err(transport)?;
         if matches!(w.entry, Entry::Fee { .. }) {
             relay_payee(&self.relay_fee, &w.op, &sender)
@@ -1290,12 +1325,12 @@ impl AptosAdapter {
         }
         let sim = &v[0];
         if sim["success"].as_bool() != Some(true) {
-            return Err(SimError::Revert(
-                sim["vm_status"]
-                    .as_str()
-                    .unwrap_or("simulation failed")
-                    .to_string(),
-            ));
+            let why = sim["vm_status"].as_str().unwrap_or("simulation failed");
+            // the lane transaction's own expiration, by this node's clock: no verdict on the op
+            if why.contains("TRANSACTION_EXPIRED") {
+                return Err(SimError::Transport(format!("simulate: {why}")));
+            }
+            return Err(SimError::Revert(why.into()));
         }
         let used = num(&sim["gas_used"]).unwrap_or(0);
         let max_gas = (used + used.div_ceil(10) * 3)
@@ -1339,19 +1374,36 @@ impl ChainAdapter for AptosAdapter {
         let Ok(w) = self.work(job) else {
             return Ok(None);
         };
-        if !self.account_exists(&w.op.from).await? {
-            return Ok(Some(false));
-        }
-        let lane = format!("0x{}", alloy::hex::encode(&w.op.lane));
-        let v = self
-            .view(
-                &format!("{}::meta::lane_nonce", addr_hex(&self.package)),
-                &[],
-                &[addr_hex(&w.op.from), lane],
-            )
-            .await?;
-        let next = num(&v).ok_or_else(|| anyhow!("bad lane_nonce {v}"))?;
-        Ok(Some(next > w.op.nonce))
+        Ok(Some(self.lane_next(&w.op).await?.0 > w.op.nonce))
+    }
+
+    /// NODE-LANE-0009: the Account and its lane at endpoint 0's newest ledger version, whose time each answer names in its headers; no
+    /// version is asked (the headers name the newest one then as well). An answer without that time is unread.
+    async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
+        let op = self.work(job)?.op;
+        let (next, times) = self.lane_next(&op).await?;
+        let [Some(a), Some(b)] = times else {
+            bail!("a lane answer names no ledger time");
+        };
+        let at = |t| Expiry::at(next > op.nonce, op.valid_until, Some(PRUNE_DELAY_S), t);
+        // each past the deadline, both inside the time a lane is kept
+        Ok(match at(a.min(b)) {
+            Expiry::Unspent(_, true) => at(a.max(b)),
+            r => r,
+        })
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job).map_or(0, |w| w.op.valid_until)
+    }
+
+    /// `meta::EEXPIRED`, by its name or, from a node without the module's error map, by its number alone. A wrapped call's own op
+    /// expires under the same code, and no answer names the time of the state that refused: the refusal alone ends nothing.
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.split_once("::meta: ").is_some_and(|(_, e)| {
+            e.starts_with("EEXPIRED(0x2)") || e == "0x2" || e.starts_with("0x2\"")
+        })
     }
 
     /// [`AptosAdapter::build_on`], its reads failed over (scaas-rpc T19b, R4: a refusal read while a failover endpoint answered
@@ -1610,6 +1662,7 @@ impl ChainAdapter for AptosAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::typed::Bound;
     use proptest::prelude::*;
 
     // Vector chéo — cùng bytes ở smartcontracts/move/aptos/tests/vectors.move và dms_blockchain/tests/test_fam_aptos.py.
@@ -3088,5 +3141,149 @@ mod tests {
             100,
             "at the cap"
         );
+    }
+
+    /// A fullnode whose answers name the ledger time `at` (`None`: no such header): the Account open or not, its lane's next nonce,
+    /// the simulation's `vm_status`.
+    async fn ledger_node(
+        at: Option<u64>,
+        open: bool,
+        next: u64,
+        sim: &'static str,
+    ) -> AptosAdapter {
+        ledger_node_at([at; 2], open, next, sim).await
+    }
+    /// The same, the answer of `exists_at` and every other one each at its own time.
+    async fn ledger_node_at(
+        at: [Option<u64>; 2],
+        open: bool,
+        next: u64,
+        sim: &'static str,
+    ) -> AptosAdapter {
+        let app = axum::Router::new().fallback(move |uri: axum::http::Uri, b: axum::body::Bytes| async move {
+            let f = serde_json::from_slice::<Value>(&b).unwrap_or_default()["function"].clone();
+            let f = f.as_str().unwrap_or_default().rsplit("::").next().unwrap_or_default().to_string();
+            let (code, v) = match (uri.path().trim_start_matches("/v1").trim_end_matches('/'), f.as_str()) {
+                ("", _) => (200, json!({"chain_id": 4, "block_height": "3", "ledger_version": "9", "ledger_timestamp": "1"})),
+                ("/estimate_gas_price", _) => (200, json!({"gas_estimate": 100})),
+                ("/view", "get_sequence_number") => (200, json!(["0"])),
+                ("/view", "exists_at") => (200, json!([open])),
+                ("/view", "lane_nonce") if open => (200, json!([next.to_string()])),
+                ("/view", "pay_check") => (400, json!({"message": "Move abort in 0xb0b::meta: EEXPIRED(0x2)"})),
+                ("/transactions/simulate", _) => (200, json!([{"success": false, "vm_status": sim}])),
+                (p, f) => (500, json!({"message": format!("{p} {f}")})),
+            };
+            let mut h = axum::http::HeaderMap::new();
+            if let Some(t) = at[usize::from(f != "exists_at")] {
+                h.insert("X-Aptos-Ledger-Version", "9".parse().unwrap());
+                h.insert("X-Aptos-Ledger-TimestampUsec", (t * 1_000_000 + 999_999).to_string().parse().unwrap());
+            }
+            (axum::http::StatusCode::from_u16(code).unwrap(), h, axum::Json(v))
+        });
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/v1", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        adapter_on(&[url])
+    }
+    fn job_until(valid_until: u64) -> Job {
+        let op = MetaOp {
+            valid_until,
+            nonce: 0,
+            ..vector_op()
+        };
+        let mut job = pay_job();
+        let o = job.op.as_mut().unwrap();
+        o["payload"] = json!(alloy::hex::encode(op.encode()));
+        o["valid_until"] = json!(5);
+        job
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2 and #expiry-retention: the lane's answer names its own time (the ledger
+    /// info, `GET /`, says another here); without it unread; past the prune delay an absent lane is out of reach.
+    #[tokio::test]
+    async fn the_expiry_read_takes_its_time_from_the_answer() {
+        const D: u64 = 1_900_000_000;
+        let (until, last, job) = (Bound::Time(D), D + PRUNE_DELAY_S, job_until(D));
+        for (t, open, next, want) in [
+            (D + 1, true, 0, Expiry::Unspent(until, true)),
+            (D + 1, false, 0, Expiry::Unspent(until, true)),
+            (D, true, 0, Expiry::Unspent(until, false)),
+            (D + 1, true, 1, Expiry::Spent),
+            (last, true, 0, Expiry::Unspent(until, true)),
+            (last + 1, true, 0, Expiry::OutOfReach),
+            (last + 1, false, 0, Expiry::OutOfReach),
+            (last + 1, true, 1, Expiry::Spent),
+        ] {
+            let a = ledger_node(Some(t), open, next, "").await;
+            assert_eq!(a.job_valid_until(&job), D);
+            let r = a.expiry(&job, 0).await.unwrap();
+            assert_eq!(r, want, "{t} {open} {next}");
+        }
+        let a = ledger_node(None, true, 0, "").await;
+        assert!(a.expiry(&job, 0).await.is_err(), "no time");
+        let source = include_str!("../../../smartcontracts/move/aptos/sources/meta.move");
+        assert!(
+            source.contains("const PRUNE_DELAY_S: u64 = 2_592_000;") && PRUNE_DELAY_S == 2_592_000
+        );
+    }
+
+    /// submit-lanes.md#expiry-family-read, 2: the account and the lane are two answers: each is past the deadline, or the read is not,
+    /// and both are inside the time a lane is kept.
+    #[tokio::test]
+    async fn both_answers_are_past_the_deadline() {
+        const D: u64 = 1_900_000_000;
+        let (until, last, job) = (Bound::Time(D), D + PRUNE_DELAY_S, job_until(D));
+        for (at, want) in [
+            ([D, D + 1], Expiry::Unspent(until, false)),
+            ([D + 1, D], Expiry::Unspent(until, false)),
+            ([D + 1, D + 2], Expiry::Unspent(until, true)),
+            ([D + 1, last + 1], Expiry::OutOfReach),
+            ([last + 1, D + 1], Expiry::OutOfReach),
+        ] {
+            let a = ledger_node_at(at.map(Some), true, 0, "").await;
+            assert_eq!(a.expiry(&job, 0).await.unwrap(), want, "{at:?}");
+        }
+        let a = ledger_node_at([Some(D + 1), None], true, 0, "").await;
+        assert!(a.expiry(&job, 0).await.is_err(), "one answer names no time");
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: `EEXPIRED` is the op's or a wrapped call's own, and no answer names the time of the state
+    /// that refused, whatever its headers say: the refusal is put back, uncounted, under its own name, and the final read past the op's
+    /// deadline ends the job. The lane transaction's own expiration, set by this node's clock, is no verdict.
+    #[tokio::test]
+    async fn an_expiry_refusal_without_a_clock_ends_nothing() {
+        use crate::guard::{Verdict, EXPIRY_NOT_PAST};
+        const EXPIRED: &str = "Move abort in 0xb0b::meta: EEXPIRED(0x2): ";
+        const NUMBER: &str = "Move abort in 0xb0b::meta: 0x2";
+        let d = now() + 600;
+        // the ledger's time, the Account open (else `pay_check` refuses), the simulation's status, how the job ends
+        for (t, open, sim, end) in [
+            (d, true, EXPIRED, EXPIRY_NOT_PAST),
+            (d, true, NUMBER, EXPIRY_NOT_PAST),
+            (d, false, "", EXPIRY_NOT_PAST),
+            (d + 1, true, EXPIRED, "Move abort"),
+            (
+                d,
+                true,
+                "Move abort in 0xb0b::meta: ENONCE(0x3): ",
+                "simulation",
+            ),
+            (d, true, "Move abort in 0xb0b::meta: 0x20", "simulation"),
+        ] {
+            let (a, job) = (ledger_node(Some(t), open, 0, sim).await, job_until(d));
+            let SimError::Revert(r) = a.build(&job, 0).await.unwrap_err() else {
+                panic!("{sim}: not a refusal");
+            };
+            match a.revert_verdict(&job, r).await {
+                Verdict::Hold(e, _) if end == EXPIRY_NOT_PAST => {
+                    assert!(e.starts_with(end) && e.contains("Move abort"), "{e}")
+                }
+                Verdict::Dead(e) => assert!(e.starts_with(end), "{end}: {e}"),
+                v => panic!("{t} {sim}: {v:?}"),
+            }
+        }
+        let a = ledger_node(Some(d), true, 0, "TRANSACTION_EXPIRED").await;
+        let r = a.build(&job_until(d), 0).await;
+        assert!(matches!(r, Err(SimError::Transport(_))), "{r:?}");
     }
 }

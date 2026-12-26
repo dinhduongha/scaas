@@ -10,6 +10,9 @@ use crate::{EndpointFailure, FailureKind};
 use serde_json::{json, Value};
 use web_time::Instant;
 
+/// The headers of a fullnode's answer that name its ledger version and that version's time.
+const LEDGER: [&str; 2] = ["x-aptos-ledger-version", "x-aptos-ledger-timestampusec"];
+
 /// The family client of one Aptos network (its REST endpoints), named by its chain id, and its Indexer API.
 pub struct Aptos {
     pub client: Client,
@@ -70,21 +73,28 @@ impl Aptos {
         body: Vec<u8>,
         ctype: &str,
     ) -> Result<(u16, Value), FamilyError> {
+        let (status, v, _) = self.post_json_ledger(i, path, body, ctype).await?;
+        Ok((status, v))
+    }
+
+    /// [`Aptos::post_json`] with the ledger version and its time in microseconds that the answer itself names (its headers
+    /// [`LEDGER`]: the node's newest, which a request without a version is answered from); `None` when it does not name both.
+    pub async fn post_json_ledger(
+        &self,
+        i: usize,
+        path: &str,
+        body: Vec<u8>,
+        ctype: &str,
+    ) -> Result<(u16, Value, Option<(u64, u64)>), FamilyError> {
         crate::family::admit_first(&self.client, self, i).await?;
-        let (status, b) = self
+        let (status, b, [version, time]) = self
             .client
-            .raw_at(
-                i,
-                reqwest::Method::POST,
-                path,
-                Some(body),
-                ctype,
-                ANSWER_MAX,
-            )
+            .post_named_at(i, path, body, ctype, ANSWER_MAX, LEDGER)
             .await?;
         let v = crate::http::decode(&b, ANSWER_MAX)
             .map_err(|k| FamilyError::Failure(EndpointFailure::new(i, k, "the answer")))?;
-        Ok((status, v))
+        let num = |h: Option<String>| h?.parse().ok();
+        Ok((status, v, num(version).zip(num(time))))
     }
 
     /// POST `body` as `ctype` to `path` of endpoint `i`: the status and the answer's text (the send's classes).
