@@ -211,6 +211,16 @@ second mechanism, and the in-memory queue leaves the build.
   simulation result, no verdict it fetched. The lane builds the work from the row by the path that builds a pulled job and
   runs the guard and the simulation again at lease ([NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023)). An item bound to a
   relayer is simulated at intake from the lane its `lane_hint` names, the only sender the contract accepts for it.
+  **A relayer that is no lane of the node** (plan SH-1; accepted 2026-12-26, controller call; owner: no). An item
+  bound to a relayer (`MODE_RESTRICT_RELAYER`, relayer not 0) that is none of the node's lanes on the chain is refused
+  `400 RELAYER_NOT_OURS` ([NODE-JOB-0008](job-api.md#NODE-JOB-0008)), after the guard and before the simulation: no
+  lane of this node can land it, so nothing is simulated and nothing stored. Relayer 0 is open: such an item is never
+  refused by this name, whatever its mode, and has no `lane_hint`. When the node's lane list for the chain is empty
+  or holds an entry that is no address, a bound item is refused `503 LANES_UNKNOWN`: the list says nothing about the
+  relayer, and the client may post again. An open item is taken as before. *Test, with the door:* a bound item is
+  simulated from its hinted lane; bound to an address that is no lane it is `RELAYER_NOT_OURS` with no simulation;
+  relayer 0, restricted or not, is taken; with the list empty, and with one entry that is no address, a bound item is
+  `LANES_UNKNOWN` and an open one is still taken.
   **Accepted cost:** for an `OFFCHAIN` PQZ debit posted without its own verdict the verifier checks the proof twice, once
   for the door's simulation and once at lease; a stored verdict would be a second authority that runs out in the store,
   and the door's limits bound the extra requests.
@@ -677,7 +687,8 @@ submits takes the fee — that is the open-relayer design (the signer binds the 
 (incl. `/v1/dex/*`, `/v1/ops`, `/v1/ua/*`) answers errors as `{"error": "<CODE>", "code": "<CODE>", "detail": "<≤ 300
 chars>", "revert_data": "0x…"?}`; the legacy `"error"` keeps the code, so old clients still read a string. Codes:
 `UNKNOWN_CHAIN`, `TOKEN_NOT_SERVED`, `BREAKER_OPEN`, `SUBMIT_BUSY`, `EXPIRED`, `BAD_SIGNATURE`, `BAD_PAYLOAD`,
-`RELAYER_NOT_OURS`, `SIMULATION_REVERT` (raw `0x…` revert data), `RPC_UNAVAILABLE`, `QUOTA`, `ZERO_VALUE`,
+`RELAYER_NOT_OURS`, `LANES_UNKNOWN` (SPECIFIED, [NODE-GW-0011](#NODE-GW-0011)), `SIMULATION_REVERT` (raw `0x…` revert
+data), `RPC_UNAVAILABLE`, `QUOTA`, `ZERO_VALUE`,
 `SUBJECT_DENIED`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT`, `FEE_ZERO_NOT_SPONSORED` (SPECIFIED), `UA_NOT_REGISTERED`, `UA_ALREADY_REGISTERED`,
 `UA_KEY_IN_USE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED`, `SUBJECT_THROTTLED` (with `retry_after`), (SPECIFIED) `SELECTOR_NOT_ALLOWED`
 ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)), `DEX_NOT_LISTED` and `FEE_TOO_LOW`

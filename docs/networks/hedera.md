@@ -216,9 +216,21 @@ usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a 
 `broadcast` under `GAP_FILL_WAITS` with the cause, reported once per slot (each later refusal is in the log) and tried again after 1 s, then twice as long
 each time, to a cap of 60 s. A fill the relay took and nothing shows for 5 s is sent again, signed at the current price; every hash
 sent stays asked for its receipt, also when the relay refuses the second send. A PQZ debit's deadline here is its verdict's `validUntil`, when sooner than its
-envelope's: its slot is filled then, and the job is sent again under a new verdict. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
-the lane can read: as built its slot is filled at once when its transaction is not seen, so a transaction of it still on
-its way loses the slot to the fill; the job stays `broadcast` until one of the two receipts settles it. A slot found used on two rounds with the job's transaction still not seen ends by the
+envelope's: its slot is filled then, and the job is sent again under a new verdict.
+<a id="hedera-unreadable-in-flight"></a>A job in flight whose payload this build cannot read (a job shape of another
+release, met at a restart) has no deadline the lane can read, and 0 is no deadline (controller call 2026-12-26; owner:
+no; **SPECIFIED** until the node's commit is in: the code is on branch `node-generic-lane`, uncompiled; as built its
+slot is filled at once when its transaction is not seen, so a transaction of it still on its way loses the slot to the
+fill). The lane fills the slot only after the transaction was unseen for 10 minutes by the time of the chain's newest
+block, read from the first endpoint, never by the node's clock. The 10 minutes count from the first round after the
+restart in which it was unseen, and anew when it is seen pending; the fill is sent only while the lane account's
+committed nonce still stands at the slot. A transaction on Hedera is valid for at most 180 seconds (the network's
+setting `transaction.maxValidDuration`; Hedera's documentation, transaction properties, read 2026-12-26), so none is
+still on its way then. The job ends by
+[the rule of a job in flight that cannot be read](../node/job-api.md#unreadable-in-flight): its own successful receipt
+makes it `mined`, at any time, after the fill too; anything else ends it `consumed` with `unknown`; it is never `dead`,
+never back in the queue and never sent again.
+A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
 kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
 and 0.83.2) and was not tested live. Tests:

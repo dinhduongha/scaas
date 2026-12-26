@@ -243,7 +243,8 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   job that journaled it returns null) is gap-filled and its job stays `signed` / `broadcast` beside the gap-filler, never
   signed again, its deadline passed or not (test `a_journaled_job_the_chain_does_not_show_waits_for_its_nonce`; a pool job
   asks for the receipt of every hash it journaled, [NODE-JOB-0030](job-api.md#pool-settlement)): another peer may still land
-  its transaction. Its own receipt settles it; only the gap-filler's puts it back in the queue. A nonce taken by a
+  its transaction. Its own receipt settles it; only the gap-filler's puts it back in the queue; a job whose payload the
+  node cannot read ends `consumed` with kind `unknown` there. A nonce taken by a
   transaction the lane does not hold is settled by the subject's nonce: used ⇒ `consumed`, else `queued`; before that
   every hash the lane holds at the nonce is asked for its receipt once more, and a job with no consumption read is
   `consumed` with kind `unknown` and the hashes sent in its report, since nothing tells whether one of them landed. No such
@@ -251,8 +252,14 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   `an_expired_stuck_job_waits_for_its_nonce`; a tree commit's read is its set's state in its next pass, so it goes back to
   `queued`). A tracked job the
   guard refuses at start is only gap-filled, and its nonce is read too before it is `reverted` or `dead` (test
-  `a_refused_tracked_job_is_judged_by_its_nonce`; a payload that cannot be rebuilt has no such read: its revert puts it back
-  in the queue; a priced job its fee no longer covers goes back too when the gap-filler takes the nonce, since a price alone ends no
+  `a_refused_tracked_job_is_judged_by_its_nonce`; a payload that cannot be read has no such read: its own successful
+  receipt makes the job `mined`, its revert or the gap-filler's receipt ends it `consumed` with kind `unknown`, and it
+  is never `dead` and never sent again; a claimed job of that kind is `dead` only when no transaction of it was
+  recorded. That is
+  [the rule of a job in flight that cannot be read](job-api.md#unreadable-in-flight), SPECIFIED: as built its
+  revert puts it back in the queue, where its next claim ends it `dead`. Its gap-filler keeps its timing,
+  `stuck_after_secs`: an EVM transaction has no validity limit to wait for;
+  a priced job its fee no longer covers goes back too when the gap-filler takes the nonce, since a price alone ends no
   job). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
@@ -695,7 +702,8 @@ family, and its aim is one: a job is never `dead` as expired while its operation
 `SEND_WINDOW_CLOSED` says the opposite and names the deadline. What differs by family is how a read names its block,
 and what the chain does with a transaction that is still out. Every read is of the finalised chain, where time does not
 go back: Solana `finalized` (as built `confirmed`), NEAR `final`; never `processed` or `optimistic`. The other
-families have no other head.
+families have no other head. A job sent before whose payload the build cannot read has no read at all and ends by
+[the rule of a job in flight that cannot be read](job-api.md#unreadable-in-flight), on every family.
 
 1. **A block the request names** (NEAR, Cosmos, GRAM). The read is [the EVM's](#expiry-read): one endpoint, that
    block, its time and the record in its state. **The answer must name the block asked** (NEAR `block_hash`, a

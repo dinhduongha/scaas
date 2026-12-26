@@ -2270,6 +2270,19 @@ stateDiagram-v2
   reason) and a negative one (an ordinary `queued` job to `consumed`, refused). Until then a client following the vector
   refuses the new snapshot.
 
+<a id="unreadable-in-flight"></a>**A job in flight whose payload cannot be read** (controller call 2026-12-26; owner:
+no, the owner may override; every lane: the EVM lane, Hedera and the other families; **SPECIFIED**: the code is on
+branch `node-generic-lane`, uncompiled). A job a transaction was sent for, whose payload this build cannot read (a job
+shape of another release, met at a restart or after an upgrade), is never `dead` and is never sent again. The node
+cannot build its work, so it has no consumption read, and another relayer may have landed the same signed call. Its
+own successful receipt makes it `mined`. Anything else that settles it (its own receipt that failed, its slot taken
+by another transaction or by a gap-filler, its claim after it was put back) ends it `consumed` with an error that
+starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. A job never sent whose payload cannot be
+read stays `dead` "bad payload". On the pull path the row's optional `sent: true` tells the two apart: it says that
+a transaction of the job was recorded before this claim; absent, none was, and the job ends as today. When its slot
+is filled is the lane's own rule: the EVM lane's [cold start](submit-lanes.md#NODE-LANE-0004) keeps its timing,
+[Hedera](../networks/hedera.md#hedera-unreadable-in-flight) waits ten minutes of the chain's time.
+
 | From | To | Who |
 |---|---|---|
 | — | `queued` | job API accept / gateway / mesh scheduler / DEX venue |
@@ -2277,12 +2290,12 @@ stateDiagram-v2
 | `queued` (`hold = 0`, past `lease_hold_after_start_secs` = 15 s) | `leased` (`lane_label`, `claim_block`, `attempt_count + 1` = `attempt_count+1`) | lane scheduler (replaces the legacy `relay_claim`) |
 | `queued`, `leased` (never published) | `cancelled` | cancel |
 | `queued` (published) | `queued` + `hold = 1` | cancel ⇒ `409 TOO_LATE, published: true` |
-| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
+| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload` (a job never sent; one sent before ends `consumed`, [unreadable in flight](#unreadable-in-flight)); `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
 | `queued`, `leased` | `dead` (never published) or `hold = 1` (published) | deny entry added ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
 | `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)); a direct public-wraps job between its sends or while one is unsettled, `error = PUBLIC_WRAPS_PENDING: …`, no attempt counted (`attempt_count − 1` written in the same state write; BUILT in the store, [public wraps](#public-wraps-lane)) |
 | `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
-| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
+| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a job sent before whose payload cannot be read, with `unknown:` ([unreadable in flight](#unreadable-in-flight)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED) |
 | `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
 | `mined` | `reverted` | late receipt |
@@ -2423,7 +2436,7 @@ Transitional (BUILT). The node pulls work from the client database over the clie
 | Method | Caller key | In | Out / effect |
 |---|---|---|---|
 | `node_config` | relay worker or indexer | `evm_chain_number, relayer_address?` | chain params, finality, `indexed_block`, token `[{address, decimals}]`, `journal_max_nonce` and `inflight` (jobs `nonce_leased/signed/broadcast` of the relayer, with payload) for cold start |
-| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first |
+| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first; (SPECIFIED) optional `sent: true` on a job a transaction was recorded for before ([unreadable in flight](#unreadable-in-flight)); absent = none recorded |
 | `relay_claim` | relay worker | `job_ids, worker` | the ids claimed (CAS `UPDATE … WHERE chain_state='queued' RETURNING id`) |
 | `relay_report` | relay worker | `job_id, chain_state, tx_hash?, outer_nonce?, error?` | transition per the client's allowed-transition table |
 | `chain_event_ingest` | indexer | `evm_chain_number, from_block, to_block, to_block_hash, events[]` | record events + apply effects + advance the cursor, **one transaction** |
