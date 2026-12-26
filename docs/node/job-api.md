@@ -2289,7 +2289,9 @@ by another transaction or by a gap-filler, its claim after it was put back) ends
 starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. On a lane without a gap-filler none of
 these has to happen, so there the job also ends, the same way, once its transaction was unseen for the lane's own
 limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent whose
-payload cannot be read stays `dead` "bad payload". On the pull path the row's `sent: true` tells the two apart: it
+bytes do not decode to an operation stays `dead` "bad payload"; one whose signed operation decodes ends by
+[the refusal's rule](submit-lanes.md#own-refusal), which reads its mark or calls it "no reading". On the pull path
+the row's `sent: true` tells the two apart: it
 says that a transaction of the job was recorded before this claim. **The pull source declares that it sends the
 field** (review row NL-1): `relay_poll_sent: true` in its `node_config` answer, absent meaning false, read at the
 node's start and at each later answer. From a source that declares it, a row without `sent` had no transaction
