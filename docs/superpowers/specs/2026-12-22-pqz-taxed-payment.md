@@ -2016,10 +2016,12 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
   the result of checking them. Secret keys are never part of this cache. **The cache's file is the wallet's own,
   sealed or authenticated** (review row R3-F1): an entry is the result of a check, and a file that somebody else
   can write would hand that result over unchecked. As built (`70b1749f0`, UNAUDITED): the SDK starts every build
-  with an empty `KeyCache` and writes no file; `ua-rs` takes the entries of a file as checked
-  (`KeyCache::from_entries`) and checks none of them again, so until a sealed file is built the rule rests on
-  the caller of `ua-rs`; a payment KEM entry read from a file is checked in full at its first use
-  (`KemCache::from_entries`). Not built: the sealed or authenticated file.
+  with an empty `KeyCache` and writes no file. **Entries that come from a file are not taken as checked:** each
+  is held as checked only after its first use here fetched the key's bytes and its stored proof and checked
+  both, as a payment KEM entry read from a file is (`KemCache::from_entries`). For the key entries
+  (`KeyCache::from_entries`) that is SPECIFIED: the code is on branch `after-l4-small`, not compiled; before it
+  `ua-rs` took a file's entries as checked, so whoever wrote the file chose the key a payment is encrypted to.
+  Not built: the sealed or authenticated file.
 
   | Kind | Cached: immutable bytes and the result of their check | Read fresh in the build read, once for each payment |
   |---|---|---|
@@ -2309,11 +2311,15 @@ taxed reads (`pqz_tax_…`); the two share no code path and no record.
   the time the keys took. The limit is stated to the app.
 - **The reader is the token's** (review row AL-5). The key class is the token's, from its creation words read at
   the same block (`pqzOwnKey`, `pqzOpening`), never from a blob: the registry key on a registry-key token, the
-  token's own key on an own-key token without the opening, the scoped handle on a token with sealed openings
+  scoped handle on a token with sealed openings
   ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)), each of the version the debit was made with.
-  The registry key is handed no blob of an own-key token (ARCH-POS-0013). The three readers are built in `ua-rs`;
-  that the registry key's reader refuses a blob with the opening is the split between the readers, not a limit of
-  the walk.
+  **An own-key token without the opening is refused,** `PqzOpeningUnsupported`, before a word of the holder is
+  read (controller call 2026-12-26; SPECIFIED: the code is on branch `after-l4-small`, not compiled). Its key
+  exists only once the holder accepts what the token's verifier can learn of it; that acceptance is the holder's
+  own, per token (CTR-PQZ-0037), and the SDK never makes it for them: no call of the SDK takes it yet, the taxed
+  payment included, so the list refuses such a token as the payment does. The registry key is handed no blob of
+  an own-key token (ARCH-POS-0013). The readers are built in `ua-rs`; that the registry key's reader refuses a
+  blob with the opening is the split between the readers, not a limit of the walk.
 - **What it returns** for each taxed payment: its counter and `entryRef`, the class, the payee, the tax account
   and the fee payee where there is one, `payId`, the balance the debit left, `N`, `T` and `F` where the memo
   gives them (amounts unavailable without a memo, or with one that does not name the blob's parties), and the
@@ -2330,16 +2336,19 @@ taxed reads (`pqz_tax_…`); the two share no code path and no record.
   limit (iv)).
 
 *Tests:* SDK `tax_sent_walks_the_counter` (taxed debits of each form between op 1 and op 7 debits, more than 64
-counters, on a registry-key token, on an own-key token without the opening and on an opening token, in a store
+counters, on a registry-key token and on an opening token, in a store
 restored from the seed: two calls, `next`
 and `complete`, the parties, the class, `payId`, the balance left and the amounts as paid);
 `tax_sent_after_key_rotation` (the sender's key version + 1 after the debits: each is read under its own
 version); `tax_sent_reference_unavailable` (the recipient's KEM key replaced: unavailable and no `payNo`; the
 control re-opens it); `tax_sent_requests_before_the_key` (equal traces for a debit that opens, one whose
 reference does not and one refused; no request after a key was used); `tax_sent_final_block_only`;
-`tax_sent_fault_ends_the_call`. Mutants: the walk stops at the first counter that is no taxed payment; an opening
+`tax_sent_fault_ends_the_call`; `tax_sent_own_key_token_refused` (an own-key token without the opening on which
+that key made a payment that landed: `PqzOpeningUnsupported`, no word of the holder asked; the control walks a
+registry-key token). Mutants: the walk stops at the first counter that is no taxed payment; an opening
 token's debit is handed to the reader of a token without the opening; an own-key token's debit is handed to the
-registry key; the key class is taken from the blob; a refused debit hides the next; a refused debit ends the call;
+registry key; the SDK accepts the token key's exposure itself; the holder's counter is asked before the refusal;
+the key class is taken from the blob; a refused debit hides the next; a refused debit ends the call;
 `next` moves past a call that failed; one request is added after a key was used; the words are read at the head.
 
 ### 6.6 L5 app cores, L6, L7 (PLANNED)
