@@ -846,7 +846,8 @@ one of two transactions at one slot, the old and the new exclude each other, and
 the old transaction goes back to `queued` (point 4). Where two on one slot do harm, no second one is signed on it:
 on Sui two transactions on one version of an owned object can lock it until the epoch ends, so the lane goes on
 with another gas coin and the job's coin stays reserved, after the job's end and over restarts, until its version
-moved or it is deleted ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010)): the end of a job frees no coin. The
+moved or it is deleted, or the first endpoint alone answers that its transaction has ended (the table;
+[NET-SUI-0010](../networks/sui.md#NET-SUI-0010)): the end of a job frees no coin. The
 lane's health names a coin so reserved (`scaas_lane_reserved_coin`), and the journal's bound stands: at 16
 unresolved transactions the lane takes no job (`LANE_JOURNAL_FULL`).
 
@@ -923,7 +924,8 @@ holds 16 hashes a job; past that the oldest counts as sent before. `follow` ends
 transaction failed only when no other hash of the job is known; with one, the job ends as a claimed job, by
 this gate and [the rule above](#sent-before-refused-build). A row of a source that does not declare
 `relay_poll_sent` cannot be told from a new job after a restart, and is built: **a source that hands out fills
-MUST declare `relay_poll_sent`**, which the operators' note of that branch says. The EVM lane has the rule in
+MUST declare `relay_poll_sent`**, which the operators' note says
+([ops.md](ops.md#relay-poll-sent)). The EVM lane has the rule in
 its own runner. Tests: `adapter::tests::{a_claim_asks_for_what_was_sent_before_it_builds,
 a_refused_resend_after_an_accepted_send_builds_no_second_fill}`, `hedera::tests::a_hedera_fill_is_sent_once`,
 `soroban::tests::a_soroban_fill_is_sent_once`, `submit::tests::an_evm_fill_is_sent_once`.
@@ -953,7 +955,8 @@ never new bytes and never a new sequence. While the resend fails it is repeated 
 two sends doubling, seven sends; then the slot is looked at again, so a failing resend does not hide a slot
 that another transaction used, and with the slot unused the next minute starts. A resend the network rejects
 puts the job back in the queue, where [the gate](#settle-sent) asks before anything is built. Bytes that died
-(Aptos's expiration, Algorand's `LastValid`) are refused and rebuilt, by the rule above. Without the bytes,
+(Aptos's expiration, Algorand's `LastValid`) are refused, and rebuilt after
+[the gate](#settle-sent) asked for them. Without the bytes,
 after a restart, the wait stays ([NET-APT-0013](../networks/aptos.md#NET-APT-0013)). This is
 [NET-COS-0010](../networks/cosmos.md#NET-COS-0010) as the rule of every family, with one figure, a minute, on
 Cosmos too. Tests: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again` (the same bytes, one
