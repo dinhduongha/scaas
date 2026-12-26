@@ -17,7 +17,8 @@ not in that tree is marked "waits" where it stands: the `waiting` line of
 [ZAP-0078](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27 (Task 4).
 **Changed on 2026-12-27** (controller calls of that day, the owner may override each; found while Task 24 was built):
 a third call beside the custody attestation and its check, `zether_anon_deposit_propose` (Task 24; its command Task 6,
-its row Task 13); a group-key UA (MuSig2, FROST) is refused by name, the SDK having no signer for it in any operation;
+its row Task 13), for an `msig` and a `bls12381-multi` group; a MuSig2 or FROST group is refused by name, the SDK
+having no signer for it in any operation;
 the two dedication calls are commands of class `sign`, not `EXCLUDED` rows (Tasks 3, 5, 9; §23.12's question 4 is
 answered); `Op::revise` is under the feature (Task 2); `cli-pool-command-without-bit` is killed at the SDK's feature
 cell (Task 1); Task 1's half for the reference library moves to Task 13; the taxed review and the build's confirm
@@ -623,16 +624,20 @@ point 15: no line of the CLI's own); the payer's refusals (`AnonRequestForeign`,
 **As built (2026-12-26).** With the two deposits: `zether_anon_payee_terms` (the payee's terms for the person to
 confirm, which the deposit takes back as its `confirmed` input: other terms than the confirmed ones are `Argument`)
 and `zether_anon_relayers` (the gateways a hidden deposit may go through, each with its payee and what it is paid;
-`SubmitPathNone`: none), both reading commands. An `msig`'s deposit is built by Task 24 (`Argument` before it),
-through a
-proposal: `zether_anon_deposit_propose` has its command here, on the confirm side (it seals the builder's outgoing
-record), printing the built public fields as the SDK returns them; every signer's `zether_anon_deposit_public`
-takes those fields as an ordinary value. A group-key UA's deposit is refused by name (Task 24). Tests through the
+`SubmitPathNone`: none), both reading commands. A group's deposit (an `msig`'s, a `bls12381-multi` group's) is built
+by Task 24 (`Argument` before it), through a proposal: `zether_anon_deposit_propose` has its command here, on the
+confirm side (its confirm tells the builder that its seed alone will hold and recover the note, and it seals the
+builder's outgoing record), printing the built public fields as the SDK returns them; every signer's `zether_anon_deposit_public`
+takes those fields as an ordinary value: the proposal's `salt` is a word the chain shows with the deposit, not a
+reference's salt, and Part E's frame does not cover it. A MuSig2 or FROST group's deposit is refused by name (Task
+24). Tests through the
 binary, one process a step: an `msig`'s public deposit built by a member,
 attested (Task 8's command), checked by a cosigner (Task 4's command) and approved with the `msig`'s built
 member-signature commands, landing once; the same with an attestation made for another deposit, where the check is
 `CustodyAttestationRefused` and the test makes no approval; a proposal whose stated leaf was changed, refused by
-name by the second signer with nothing signed; a group-key UA's deposit, refused by name with nothing built. The CLI
+name by the second signer with nothing signed; a `bls12381-multi` group's deposit, its terms and its builder's name
+as not verified among the review's lines before the confirm; a MuSig2 or FROST group's deposit, refused by name with
+nothing built. The CLI
 holds no order between the
 check and an approval: the SDK's answer is what the cosigner reads. Mutant `deposit-terms-not-the-shown`
 (the command reads the terms again after the answer and passes those), killed by a payee whose published request
@@ -1520,11 +1525,13 @@ the registry read of an `msig` where `src` keeps such reads; the list line of th
 
 **Waits for:** nothing of this plan (L4 Task 15 built the module). Tasks 4, 6 and 8 wait for it.
 
-**Ruling.** A deposit by an `msig` is part of ZAP-0077, and [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves
-no kind out: the `Argument` the built deposit answers for it ends here. **Changed 2026-12-27** (controller calls, the
-owner may override): a group-key UA (MuSig2 or FROST, kinds `0x0110` to `0x0113`) has no signer in the SDK in any
-operation, so its deposit is not built here. It is refused by a name of its own in place of `Argument`, and the
-missing signer is an item of the SDK as a whole, a row for the controller and no task of this plan.
+**Ruling.** A deposit by a group is part of ZAP-0077, and [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves no
+kind out: the `Argument` the built deposit answers for it ends here for the two group kinds the SDK signs for, an
+`msig` and a `bls12381-multi` group. **Changed 2026-12-27** (controller calls, the owner may override): a MuSig2 or
+FROST group (kinds `0x0110` to `0x0113`) has no signer in the SDK in any operation, so its deposit is not built here.
+It is refused by name (`KindUnavailable`) in place of `Argument`, and the missing signer is an item of the SDK as a
+whole, a row for the controller and no task of this plan. **Missing too, with no task:** a ragequit of a group's
+deposit answers `Argument` today.
 
 **Required properties:**
 
@@ -1541,19 +1548,25 @@ missing signer is an item of the SDK as a whole, a row for the controller and no
 - **The check reads the `msig` itself.** Its first structure, its current ones and its members' keys come from the
   registry at one final block, through the list of nodes ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The
   caller hands it no member set and no key.
-- **An `msig`'s deposit is built, through a proposal.** The public deposit no longer answers `Argument` for a
-  depositor that is an `msig`. The note's salt and its delivery are random at each build, so another device cannot
-  rebuild the deposit from its inputs: a third public call, `zether_anon_deposit_propose` (ZAP-0077's row "a group's
-  deposit, proposed"), is the building member's. It returns the built deposit's public fields, and only after the
-  builder's outgoing record is sealed; the fields hold no opening and no secret. Every signer, the builder included,
-  prepares from those fields with `zether_anon_deposit_public`; the builder attests them under role 1, and the deposit
-  is signed through the SDK's built calls for a group's signature, with no new signing path. The proposal is refused
-  on a view handle (`AnonTierRefused`).
+- **A group's deposit is built, through a proposal.** The public deposit no longer answers `Argument` for a depositor
+  that is an `msig` or a `bls12381-multi` group. The deposit's salt and its delivery are random at each build, so
+  another device cannot rebuild it from its inputs: a third public call, `zether_anon_deposit_propose` (ZAP-0077's row
+  "a group's deposit, proposed", which names the returned fields), is the builder's. It answers `ConfirmationMissing`
+  before any read until the builder was told that its seed alone will hold and recover the note. It returns the built
+  deposit's public fields, and only after the builder's outgoing record is sealed; the fields hold no opening and no
+  secret. Every signer, the builder included, prepares from those fields with `zether_anon_deposit_public`, and the
+  deposit is signed through the SDK's built calls for that group's signature, with no new signing path. The proposal
+  is refused on a view handle (`AnonTierRefused`).
+- **An `msig`'s builder attests** the proposed deposit under role 1, and each cosigner checks it. **A `bls12381-multi`
+  group has no member key on chain and so no attestation:** each participant's review shows ZAP-0053's terms (the
+  builder's seed alone holds the note's opening and alone withdraws a deposit for the group itself), the builder's
+  name as a statement that is not verified and, where the deposit pays another, that no participant can check from it
+  whom it pays, before the participant contributes (ZAP-0075). A builder's name on an `msig`, or none on a
+  `bls12381-multi` group, is `Argument`.
 - **Each signer derives the leaf and the label itself** from the proposal's public fields, by a derivation of `ua-rs`
-  that takes no secret. A proposal that states another leaf or label is refused by a name of its own before anything
-  is signed; the name is the writer's, under CLI-SDK-0013.
-- **A group-key UA is refused by name** (the ruling above), nothing built and nothing shown as a deposit. A UA whose
-  key `ua-rs` does not hold (a passkey, a secure element) keeps its `Argument`.
+  that takes no secret. A proposal that states another leaf or label is `LeafMismatch` before anything is signed.
+- **A MuSig2 or FROST group is refused by name** (`KindUnavailable`, the ruling above), nothing built and nothing
+  shown as a deposit. A UA whose key `ua-rs` does not hold (a passkey, a secure element) keeps its `Argument`.
 - **Negatives,** each `CustodyAttestationRefused` with nothing approved and nothing kept in the sealed store,
   beside the attestation that holds:
   - *false or foreign:* a signature that does not verify under the member's key (a UA member's registered key, a
@@ -1570,8 +1583,10 @@ missing signer is an item of the SDK as a whole, a row for the controller and no
 - *a proposal:* two builds of the same inputs give different fields (the control that a rebuild cannot stand in for
     the proposal); the fields returned before the outgoing record is sealed (a build that fails to seal returns
     nothing); a second signer that prepares from the proposal signs the same record as the builder; a proposal with
-    its stated leaf changed, and one with its label changed, each refused by name with nothing signed; the proposal on
-    a view handle; a group-key UA of each of the four kinds, refused by name.
+    its stated leaf changed, and one with its label changed, each `LeafMismatch` with nothing signed; the proposal on
+    a view handle; a builder that was not told, `ConfirmationMissing` with nothing read; a `bls12381-multi` group's
+    deposit, whose review holds the terms and the builder's name as not verified, signed by its participants and
+    landing once; a MuSig2 or FROST group of each of the four kinds, `KindUnavailable`.
 
 - [ ] **Step 1: tests** as above, through the public calls, with the kept cases of L4 Task 15 (role 3 against the
   kept role-2 attestation; a kept digest that is not the registered record's). Red: the calls are not reachable,
@@ -1581,7 +1596,9 @@ missing signer is an item of the SDK as a whole, a row for the controller and no
   to a member set read before the `updateMsig`), `custody-foreign-msig-accepted` (the attestation's `msig` not
   compared with the one asked), `custody-role-not-compared`, `proposal-leaf-taken-as-stated` (a signer signs the
   leaf the proposal states), `proposal-before-the-record-is-sealed`, `proposal-on-a-view-handle`,
-  `group-key-deposit-as-argument` (the refusal's own name lost), each killed by its test; L4 Task 15's six
+  `group-key-deposit-as-argument` (the refusal's own name lost), `proposal-builder-not-told`,
+  `bls-multi-deposit-terms-not-shown` (the terms' line left out of a `bls12381-multi` group's review), each killed by
+  its test; L4 Task 15's six
   (`cust-digest-unbound`,
   `cust-role1-payee-unchecked`, `cust-role3-member-unchecked`, `cust-unverified-approves`,
   `cust-attests-foreign-record`, `cust-ignores-registered-hash`) run again through the public calls, each still
@@ -1589,7 +1606,8 @@ missing signer is an item of the SDK as a whole, a row for the controller and no
 - [ ] **Step 6: Commit** `zether-pool L6 T24: group custody public, a group's deposit`.
 
 **Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. **Does not close:** a signer for
-the group-key kinds, in any operation (a row for the controller). Its commands: Tasks 4 and 8; a
+the MuSig2 and FROST kinds, in any operation, and a ragequit of a group's deposit, `Argument` today (each a row for
+the controller). Its commands: Tasks 4 and 8; a
 group's deposit through the binary: Task 6; its list rows: Task 13.
 
 ### Task 25a: The read-only reader of an entry's auditor copies, below the SDK (ABS-0016; ZTX-0032; ARCH-POS-0013)
