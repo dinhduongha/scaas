@@ -47,6 +47,9 @@ question 7 marked answered). No rule id is added.
 
 **Revision 7 (2026-12-13).** After the third Codex re-review and the owner's ruling of 2026-12-13 (the user sees the review and the quote first, then decides to sign). §23.9, §23.11: the registration command prints the unsigned registration `review_register` built, every write with its quote, asks, and `prepare_register` signs that value unchanged; round 3's plan comparison is withdrawn (Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; twins of P5-1, P5-2, P5-4, P5-5); a session's handles carry the registration; the import's recorded registry read is asserted (Z5-5). No rule id is added.
 
+**Revision 8 (2026-12-26).** §23.9: the taxed payment's and the auditor list's commands and rows under ZAP-0082 and
+ZAP-0086, read from the SDK as built at `0cafbfc68`. No rule id is added.
+
 ## 23. CLI and bindings (part of §23)
 
 ### 23.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -96,6 +99,23 @@ and passes each to `zether_anon_scan` as its named input. A list the SDK refuses
 the SDK's "no verified witness"; a note a verified older list includes while a newer one is refused or missing is
 the SDK's "spendable using an older root" with its line (ZAP-0026). A file the command refuses (missing, unreadable, over the limit) is refused alone: its name and code are printed, nothing of it is handed to the scan, the other lists are, and the scan runs, so the notes under the refused file's root are the SDK's "no verified witness", or "spendable using an older root" where a verified older list includes them, as for a list the SDK refuses (round-3 reread P3-4's twin). With this file form the scan is a command, not
 an `EXCLUDED` row.
+
+**The taxed payment and the auditor list** (controller call 2026-12-26; owner: no, the owner may override;
+SPECIFIED, but for the balance route's six commands and their list rows, which are built and have no test of their
+own through the binary). ZAP-0082 and ZAP-0086 hold unchanged for the SDK calls that ZAP-0077's table does not list:
+the taxed payment from a balance and its seller's reads
+([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)), the taxed payment from the pool
+([ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)) and the auditor list
+([ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012)). Each call is one command and one list row. Where the SDK
+makes one payment of two calls, a review and then the build that takes the review's word, the CLI has those two
+commands and takes the word from the user's input alone; `--yes` never stands for it. A command prints the SDK's
+answer under the SDK's field names and builds nothing of the job, whose names and nesting are
+[ZTX-0021](2026-12-22-zether-taxed-payment.md#ZTX-0021)'s. No command takes or prints a Zether key, a view key or a
+note's opening before it is sealed; a seed is named, never given; the payment's amounts, its reference and the
+review's word are ordinary values. Every command is a new process, so a payment's state after a restart is read
+from the user profile's kept rows and the chain by the same commands, in the SDK's words (`PaymentLanded`,
+`PaymentNonceSpent`, `LaneCommitted`), never as "not paid" for one that may still land. Tasks: the
+[L6 plan](../plans/2026-12-09-zether-anonymity-l6.md)'s Part E.
 
 How the CLI's existing rules read for the pool's commands; none of this is new:
 

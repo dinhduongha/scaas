@@ -3,7 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** PLAN, not started (2026-12-09); checked against the built SDK on 2026-12-26, at `0cafbfc68` (the L4 head
+on branch `zether-l4-fix`): its names hold but for the lines marked "as built". The spec is SPECIFIED; nothing here is
+built.
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool;
 the PQZ pool's L5 has its own plan.
@@ -53,9 +55,9 @@ The spec's "Build when": L4, the SDK layer, is merged (ZAP-0071). The table says
 
 | Lower-layer output | From | Read here by |
 |---|---|---|
-| the pool crate `ua-rs`'s `zether` feature links, by its package name | L3 Task 1 | 1, 2 |
+| the pool crate `ua-rs`'s `zether` feature links, by its package name (as built: `zether-pool`, in `clients/zether-prover/pool`) | L3 Task 1 | 1, 2 |
 | feature `zether-anon` of `scaas-sdk`, its bit in `Sdk::features` | L4 Task 1 | 3 |
-| the pool's calls on `Confidential` and `Admin` (ZAP-0077's table), the note reads (`zether_anon_notes`), the view-key export (`zether_anon_view_key_export`) | L4 Tasks 7–16, 20–27 | 4 (read, to record that no app core calls one) |
+| the pool's calls on `Confidential` and `Admin` (ZAP-0077's table), the note reads (`zether_anon_notes`), the view-key export (`zether_anon_view_key_export`); as built, with them the view handle's own calls (`zether_anon_view_scan` and its four siblings), the pool's taxed pair (`zether_anon_tax_review`, `zether_anon_tax_pay`) and, under `zether`, the taxed payment from a balance (`zether_tax_review`, `prepare_zether_tax_payment`) with its seller's reads | L4 Tasks 7–16, 20–27; the [taxed plan](2026-12-22-zether-taxed-payment.md)'s Tasks Z20 to Z22 | 4 (read, to record that no app core calls one) |
 | the SDK's own refusal `AnonTierRefused` for a third party's app core | L4 Tasks 1, 16 | — (the SDK's test; nothing added) |
 | L4 merged into `dev` and reviewed clean | L4 Task 35 | every task (ZAP-0071) |
 
@@ -76,8 +78,10 @@ crate of this repository; CI's jobs `pqchat-core`, `pqvault-core` and `scaas-sdk
   each negative has a positive control beside it and changes one thing.
 - **Mutants:** one runner, `runs/2026-12-09-zether-pool-l5-mutants.py`, on `runs/mutants_lib.py` (so
   `scripts/mutant_guard.py`, [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), a list per task chosen by
-  `ZPL5_TASK=<n>`, record `runs/2026-12-09-zether-pool-l5-<n>-mutants.txt`. Each mutant names its killing test and
-  that test's failure text; "killed elsewhere" is a survivor. The guard refuses a target that differs from `HEAD`:
+  `ZPL5_TASK=<n>`, record `runs/2026-12-09-zether-pool-l5-<n>-mutants.txt`. The runner reads each task's list from
+  that task's own file `runs/mutants/zether-pool-l5/<n>.py`, as L4's does, so no two tasks write one file. Each
+  mutant names its killing test and that test's failure text; "killed elsewhere" is a survivor. The guard refuses a
+  target that differs from `HEAD`:
   the task's commit is made first, the mutants run against that SHA, the last commit holds the record only.
 - **Plans state properties, not signatures** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)): names of test
   functions, constants and files are the build's unless the spec fixes them (§23.3 fixes
@@ -172,8 +176,11 @@ parsed nothing but the SDK's line). The crate's source does not change; the mani
 core and no Matrix SDK, with its control (it names `scaas-ua`); the test is among the tests the pool cell runs (its
 `[[test]]` row's required features do not leave it out of that cell); a second control shows the check sees an app
 core's name when one is there (the lock's text with one such package line added). ZAP-0096's "the SDK gains no app
-module for it" is read from L4's tree: the pool's files sit under `src/confidential/` and `src/admin.rs`, none under
-`src/app_core/`; a file found elsewhere is a finding for L4, not fixed here.
+module for it" is read from L4's tree: the pool's files sit under `src/confidential/` (`pool_*.rs`), in
+`src/admin/zether_anon.rs` and `src/op/pool_door.rs`, with guarded lines in the modules that carry the pool (`account`,
+`admin`, `op`, `events`, `watch`, `vault`, `user_profile`, `config`, `lib.rs`); nothing under `src/app_core/` names the
+feature (as built, `0cafbfc68`). A pool file or a guarded line under `src/app_core/` is a finding for L4, not fixed
+here.
 
 - [ ] **Step 1: test:** the second control. Red only if the check cannot see an added name; if it is green at once,
   the task records that and goes to Step 5 (the mutant is then the proof it can fail).
@@ -193,10 +200,12 @@ module for it" is read from L4's tree: the pool's files sit under `src/confident
 **Waits for:** L4 merged.
 
 **Required properties of the record**, each line read from the tree at a named commit, not from this plan: no file
-under `clients/pqchat-core/src/` or `clients/pqvault-core/src/` names a `zether_anon_` call, the view-key export or
+under `clients/pqchat-core/src/` or `clients/pqvault-core/src/` names a `zether_anon_` call (the view
+handle's and the pool's taxed pair are among them), the view-key export or
 a pool record (so ZAP-0097's store test and ZAP-0099's keyed-read rule have nothing to bind today, as §23.3 says);
 neither manifest asks the SDK for `zether-anon`; no app core calls a `prepare` of a decrypting confidential
-operation (so S4's test "at that layer's own boundary" has no subject at L5 today: it is "written with the layer",
+operation, the taxed payment's two calls from a balance (`zether_tax_review`, `prepare_zether_tax_payment`) among
+them (so S4's test "at that layer's own boundary" has no subject at L5 today: it is "written with the layer",
 with the first app core that makes such a call, as ZAP-0097's store test is). The record names the commit and the
 search it ran. A line that does not hold is a finding: an app core that makes a pool call brings ZAP-0097's store
 test, ZAP-0099's review and S4's paired trace in the same change, under its own plan.
@@ -238,11 +247,16 @@ row. No rule moves to a component doc: `pqchat-core` and `pqvault-core` gain not
 
 ## Execution notes
 
-- **Order.** 1, 2 and 3 side by side (three crates, no shared file); 4 after L4's merge; 5; 6.
+- **Order and owners.** At most three agents. 1, 2 and 3 side by side, one agent each: each owns its crate's test
+  file (Task 2 also `clients/pqvault-core/Cargo.toml`), its own mutant list `runs/mutants/zether-pool-l5/<n>.py` and
+  its record; the runner file is written by Task 1's agent in its first commit, before 2 and 3 start, and nobody else
+  writes it. 1 and 2 wait for nothing of this plan (the pool crate's name is known); 3 waits for the SDK's pool
+  feature in its tree. 4 after L4's merge, one agent, its record alone; then 5 (the three docs files), then 6.
 - **The round is small on purpose.** The spec cut every rule beyond the frame (§23.4); a task that grows beyond a
   test file is outside this plan.
 - **L5 may ride with L6's round.** Nothing above reads an L5 output (the spec's "Offers above: nothing new"), so
-  the owner may fold Tasks 1–5 into the L6 branch and run one matrix; the plan assumes its own branch.
+  the owner may fold Tasks 1–5 into the L6 branch and run one matrix; the plan assumes its own branch. None of its
+  files is an L6 lane's, so riding costs only an agent's place among that round's three.
 - **No PQZ gate, no forge run, no vector moves.**
 
 ## Open points for the owner
