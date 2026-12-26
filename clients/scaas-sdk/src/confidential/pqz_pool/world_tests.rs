@@ -521,12 +521,28 @@ pub(super) async fn sdk_priced(
     policy: Policy,
     gas: crate::GasRows,
 ) -> Arc<Sdk> {
-    let endpoint = |(u, c): (&&str, &Class)| EndpointConfig {
-        url: (*u).into(),
-        class: *c,
+    sdk_over(store, urls, classes, policy, gas, vec![]).await
+}
+
+fn at(url: &str, class: Class) -> EndpointConfig {
+    EndpointConfig {
+        url: url.into(),
+        class,
         label: None,
         auth: None,
-    };
+    }
+}
+
+/// [`sdk_priced`] with a list of gateways.
+pub(super) async fn sdk_over(
+    store: Arc<dyn SecureStore>,
+    urls: &[&str],
+    classes: &[Class],
+    policy: Policy,
+    gas: crate::GasRows,
+    gateways: Vec<EndpointConfig>,
+) -> Arc<Sdk> {
+    let endpoint = |(u, c): (&&str, &Class)| at(u, *c);
     let p = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -538,7 +554,7 @@ pub(super) async fn sdk_priced(
             .map(endpoint)
             .collect(),
         rpc_policy: policy,
-        gateways: vec![],
+        gateways,
         registry: Some(low(REG)),
         factory: Some(low(FACTORY)),
         router: None,
@@ -847,6 +863,35 @@ impl World {
             .unlock(self.r.seed.clone(), pass)
             .await
             .unwrap();
+    }
+    /// The same wallet over the gateways at `urls`, its pool not yet opened.
+    pub(super) async fn over(&mut self, urls: &[String]) {
+        let (store, node) = (self.store.clone(), self.node.url.clone());
+        let named = [Class::Named];
+        let gas = Default::default();
+        self.sdk = sdk_over(
+            store,
+            &[&node],
+            &named,
+            Policy::Failover,
+            gas,
+            urls.iter().map(|u| at(u, Class::Named)).collect(),
+        )
+        .await;
+        let pass = Unlock::Passphrase(sec(PASS));
+        let v = self.sdk.vault();
+        v.unlock(self.r.seed.clone(), pass).await.unwrap();
+    }
+    /// The request of the scripted lines' payee, as text.
+    pub(super) fn request_of_the_payee(&self) -> String {
+        let p = &self.sim.payee;
+        let read = PqzPoolIssueRead {
+            kem_pk_hash: p.payment_kem_key(1).unwrap().kem_pk_hash(),
+            record: None,
+            reads_agreed: true,
+        };
+        let q = p.issue_request(&token(), 1, 5, &read, None).unwrap();
+        q.to_string()
     }
     /// What the payer sends again of the delivery of `at` (PQP-0039), as the opening `pqz_anon_import_opening` takes.
     pub(super) fn resend(&self, at: usize) -> String {

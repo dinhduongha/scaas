@@ -229,3 +229,7 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
         false => Err(SdkError::PreparedStale),
     }
 }
+
+#[cfg(all(test, feature = "vectors"))]
+#[path = "tries_tests.rs"]
+mod tests;
