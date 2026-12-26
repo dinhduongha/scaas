@@ -892,6 +892,33 @@ async fn zpool_tax_read_trace() {
     assert_eq!(s.now().await.1, before.1);
 }
 
+/// ABS-0009: a payment from a note reads neither the token's list nor the seller's assignment, so one it could not take changes
+/// nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_reads_no_assignment() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let mut modes = s.t.get(&ROOT);
+    modes[31 - 26] = 1;
+    s.t.put(&ROOT, &modes);
+    // the seller's own auditor, its group's, and the auditor's entry, whose key is no key
+    let (seller, listed) = (s.ua(PAYEE), [7; 32]);
+    let own = map_slot(&seller, &add(&ROOT, 21));
+    let group = map_slot(&seller, &add(&ROOT, 22));
+    let entry = map_slot(&listed, &add(&ROOT, 20));
+    s.t.put(&own, &listed);
+    s.t.put(&entry, &be(1));
+    s.t.put(&add(&entry, 1), &be(3));
+    forget(s.c());
+    let v = s.review(&s.ask("a", at)).await;
+    let read = token_slots(s.c(), &s.t.token()).0;
+    for (what, slot) in [("own", own), ("group", group), ("entry", entry)] {
+        assert!(!read.contains(&hex(&slot)), "{what}");
+    }
+    assert_eq!(code(v), "Ok");
+}
+
 /// CTR-UA-0079: as `ztax_unusable_kem_key_is_refused`, from a note.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_unusable_kem_key_is_refused() {

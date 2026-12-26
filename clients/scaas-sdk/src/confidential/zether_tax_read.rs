@@ -231,12 +231,13 @@ async fn fetch(
     let shared = point_words(pool, at, token, &shared).await?;
     // ZTX-0005's batch: every seller asked the same views, in one order that does not say which is paid
     let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
+    // a note's payment takes the shared auditor: the list and the assignments are not read for it (ABS-0009)
+    let resolved = ask
+        .from
+        .iter()
+        .flat_map(|from| [from].into_iter().chain(&sellers));
     let asked = Asked {
-        parties: ask
-            .from
-            .into_iter()
-            .chain(sellers.iter().copied())
-            .collect(),
+        parties: resolved.copied().collect(),
         listed: match &ask.auditor_of {
             // one that is no id was refused before anything was asked
             ZetherAuditorOf::Listed { ua } => unhex(ua).ok().and_then(|u| u.try_into().ok()),
@@ -374,7 +375,7 @@ pub(crate) async fn build_read(
     kept.served = served;
     kept.cut(ask, &assigned)?;
     let list = list.only(&Asked {
-        parties: ask.from.into_iter().chain([ask.payee]).collect(),
+        parties: ask.from.iter().flat_map(|f| [*f, ask.payee]).collect(),
         listed: kept.listed,
     });
     let y = auditor_key(&shared)?;
