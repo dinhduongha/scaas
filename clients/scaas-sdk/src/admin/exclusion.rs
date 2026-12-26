@@ -7,6 +7,8 @@ use crate::op::{evm, field, hex, KeyRef, Prepared, ReviewField, Source};
 use crate::wallet::ops::{id32, Envelope};
 use crate::wallet::{NativeQuote, NativeSend};
 use crate::{Sdk, SdkError};
+#[cfg(feature = "account")]
+use scaas_ua::wallet::CheckedExclusion;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -58,6 +60,35 @@ pub(super) fn holder(sdk: &Sdk, chain: &str, key: &KeyRef) -> Result<bool, SdkEr
         return Err(SdkError::SubmitPathNone);
     }
     Ok(ua)
+}
+
+/// What each member of an `msig` holder signs of the exclusion `p`, once its pool's own checks have passed; `None`: `p` is none.
+#[cfg(feature = "account")]
+pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<Option<CheckedExclusion>, SdkError> {
+    let x = match p.t.name {
+        #[cfg(feature = "zether-anon")]
+        super::zether_anon::EXCLUDE => super::zether_anon::checked(sdk, p)?,
+        #[cfg(feature = "pqz")]
+        super::pqz_anon::EXCLUDE => super::pqz_anon::checked(sdk, p)?,
+        _ => return Ok(None),
+    };
+    // the slots signed elsewhere and the row of the operation are of its id
+    if hex(&x.digest()) != p.id() {
+        return Err(SdkError::Internal);
+    }
+    Ok(Some(x))
+}
+
+/// Before anything of the exclusion `p` is signed or sent: its path is the deposit's now, `PreparedStale` otherwise. Nothing is
+/// asked of another operation.
+pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
+    match p.t.name {
+        #[cfg(feature = "zether-anon")]
+        super::zether_anon::EXCLUDE => super::zether_anon::fresh(sdk, p).await,
+        #[cfg(feature = "pqz")]
+        super::pqz_anon::EXCLUDE => super::pqz_anon::fresh(sdk, p).await,
+        _ => Ok(()),
+    }
 }
 
 impl Admin {

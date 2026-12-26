@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The issuer's exclusion and the ASP's root post on a PQZ pool (PQZ anonymity L4 Task 29; PQP-0037, PQP-0038, PQP-0114,
-//! PQP-0116, CTR-GOV-0034). PQZ != Zether. UNAUDITED.
+//! PQP-0116, CTR-GOV-0034). A deposit or an exclusion since the prepare makes an exclusion's path stale, at `submit` as at an `msig`
+//! member's `Op::member_sign`: `PreparedStale`, nothing signed. PQZ != Zether. UNAUDITED.
 use super::exclusion::{self, AnonExclusion, Exclusion};
 use super::Admin;
 use crate::confidential::pqz_pool::pages::abi::{poolExcludeCall, PqzPoolDigest};
@@ -10,7 +11,11 @@ use crate::op::{addr20, dec, evm, hex, KeyRef, Prepared};
 use crate::wallet::ops::{id32, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::sol_types::SolCall;
+#[cfg(feature = "account")]
+use scaas_ua::facade::pqz_pool::check_exclude;
 use scaas_ua::facade::pqz_pool::sign_exclude;
+#[cfg(feature = "account")]
+use scaas_ua::wallet::CheckedExclusion;
 use scaas_ua::wallet::Signer;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -111,15 +116,27 @@ pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
     }
 }
 
-/// The `UASig` of the exclusion `p`: `ua-rs` signs this struct by its own checked call alone.
+/// The router's chain id and chain word.
+fn domain(sdk: &Sdk, p: &Prepared) -> Result<(u64, [u8; 32]), SdkError> {
+    let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
+    Ok((chain_id, id32(&chain_profile.chain_uid)?))
+}
+
+/// The `UASig` of the exclusion `p`: `ua-rs` signs this struct by its own checked calls alone.
 pub(crate) fn sign(
     sdk: &Sdk,
     p: &Prepared,
     key: &dyn Signer,
 ) -> Result<(Vec<u8>, Vec<u8>), SdkError> {
-    let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
-    let uid = id32(&chain_profile.chain_uid)?;
-    let router = &p.t.contract;
-    let s = sign_exclude(key, router, chain_id, &uid, &p.t.message, &p.t.expect)?;
+    let (id, uid) = domain(sdk, p)?;
+    let s = sign_exclude(key, &p.t.contract, id, &uid, &p.t.message, &p.t.expect)?;
     Ok((s.key_data, s.signature))
+}
+
+/// The exclusion `p` once the same checks have passed.
+#[cfg(feature = "account")]
+pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkError> {
+    let (id, uid) = domain(sdk, p)?;
+    let x = check_exclude(&p.t.contract, id, &uid, &p.t.message, &p.t.expect)?;
+    Ok(x)
 }

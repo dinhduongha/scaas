@@ -455,38 +455,37 @@ async fn a_direct_entry_expires_by_its_block() {
     assert!(matches!(s, OpState::Expired { .. }), "{s:?}");
 }
 
-/// PQP-0037, CTR-GOV-0034: the router's entry names the caller's `ref` and the deposit's own path, checked against the newest
-/// association root; a deposit since makes it stale at the quote, with nothing signed; the same call again has the new path.
+/// What an exclusion's tests need of `p`: a chain with a router, its association tree, its request.
 #[cfg(feature = "admin")]
-#[tokio::test(flavor = "multi_thread")]
-async fn exclusion_direct_and_through_the_router() {
-    use super::super::door::free;
-    use crate::admin::exclusion::AnonExclusion;
+mod excluded {
+    use super::super::super::door::free;
+    use super::*;
     use crate::admin::pqz_anon::PqzAnonExclude;
     use crate::wallet::ops::Envelope;
     use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+
     const ROUTER: &str = "0x5ca00000000000000000000000000000000000a7";
 
-    let p = Pub::new(&[]).await;
-    let r = &p.d.r;
-    let router = ("SCaaS GovernanceRouter".into(), r.uid.clone());
-    r.c.lock().unwrap().domains.insert(ROUTER.into(), router);
-    r.c.lock().unwrap().timestamp = r.s.now();
-    let peer = r.peer(|c| c.router = Some(ROUTER.into()));
-    let (s, seed) = peer.await;
-    let at = At::of(&r.s, "local", &r.token).unwrap();
-    let token = at.terms(BlockChoice::Latest).await.unwrap().token;
-    // the association tree of `flags`, and the root of the leaf at 1 over the path given
-    let tree = |flags: &[bool]| {
+    /// An SDK of the same wallet whose chain profile names a router.
+    pub async fn issuer(p: &Pub) -> (Arc<Sdk>, String) {
+        let r = &p.d.r;
+        let router = ("SCaaS GovernanceRouter".into(), r.uid.clone());
+        r.c.lock().unwrap().domains.insert(ROUTER.into(), router);
+        r.c.lock().unwrap().timestamp = r.s.now();
+        r.peer(|c| c.router = Some(ROUTER.into())).await
+    }
+
+    /// The pool under `CHAIN_DERIVED`, a public deposit a flag (whether it is excluded): the path of the deposit 1.
+    pub async fn holds(p: &Pub, flags: &[bool]) -> Value {
+        let r = &p.d.r;
+        let at = At::of(&r.s, "local", &r.token).unwrap();
+        let token = at.terms(BlockChoice::Latest).await.unwrap().token;
         let page: Vec<Value> = (flags.iter())
             .map(|x| json!({"public": true, "excluded": x}))
             .collect();
         let body = json!({"token": token.json(), "step": 1, "pages": [page], "completions": [],
             "follow": {"index": 1}});
-        free("poolAssociationTree", &body, &PqzPoolHandles::default()).unwrap()
-    };
-    let holds = |flags: &[bool]| {
-        let t = tree(flags);
+        let t = free("poolAssociationTree", &body, &PqzPoolHandles::default()).unwrap();
         let root = unhex(t["root"].as_str().unwrap()).unwrap();
         p.serve(|v| {
             v.config.associationMode = 1;
@@ -507,22 +506,40 @@ async fn exclusion_direct_and_through_the_router() {
         let out = poolAssocRootsCall::abi_encode_returns(&roots);
         answer(&r.c, &r.token, poolAssocRootsCall::SELECTOR, &out);
         t["path"]["siblings"].clone()
-    };
-    let asks = |key, no| PqzAnonExclude {
-        key,
-        chain: "local".into(),
-        token: r.token.clone(),
-        deposit_no: no,
-        reference: hex(&[0xc5; 32]),
-        batch: "7".into(),
-        envelope: Envelope {
-            valid_until: r.c.lock().unwrap().timestamp + 600,
-            mode: 0,
-            relayer: None,
-            fee: "0".into(),
-            fee_recipient: None,
-        },
-    };
+    }
+
+    pub fn asks(p: &Pub, key: KeyRef, no: u64) -> PqzAnonExclude {
+        let r = &p.d.r;
+        PqzAnonExclude {
+            key,
+            chain: "local".into(),
+            token: r.token.clone(),
+            deposit_no: no,
+            reference: hex(&[0xc5; 32]),
+            batch: "7".into(),
+            envelope: Envelope {
+                valid_until: r.c.lock().unwrap().timestamp + 600,
+                mode: 0,
+                relayer: None,
+                fee: "0".into(),
+                fee_recipient: None,
+            },
+        }
+    }
+}
+
+/// PQP-0037, CTR-GOV-0034: the router's entry names the caller's `ref` and the deposit's own path, checked against the newest
+/// association root; a deposit since makes it stale at the quote, with nothing signed; the same call again has the new path.
+#[cfg(feature = "admin")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_direct_and_through_the_router() {
+    use crate::admin::exclusion::AnonExclusion;
+    use crate::admin::pqz_anon::PqzAnonExclude;
+    let p = Pub::new(&[]).await;
+    let r = &p.d.r;
+    let (s, seed) = excluded::issuer(&p).await;
+    let holds = |flags: &'static [bool]| excluded::holds(&p, flags);
+    let asks = |key, no| excluded::asks(&p, key, no);
     let own = |seed: &str| match r.req(1).key {
         KeyRef::Ua { kind, .. } => KeyRef::Ua {
             seed: seed.into(),
@@ -549,7 +566,7 @@ async fn exclusion_direct_and_through_the_router() {
         },
     };
 
-    let first = holds(&[false, false, true]);
+    let first = holds(&[false, false, true]).await;
     let api = s.admin();
     let got = api.pqz_anon_exclude(asks(own(&seed), 1)).await.unwrap();
     let AnonExclusion::Router(a) = got else {
@@ -561,7 +578,7 @@ async fn exclusion_direct_and_through_the_router() {
     assert!(lines.iter().any(|f| f.name == "effect"));
     s.op().quote(a.clone(), payer()).await.unwrap();
 
-    let second = holds(&[false, false, true, false]);
+    let second = holds(&[false, false, true, false]).await;
     assert_ne!(first, second);
     let got = s.op().quote(a, payer()).await;
     assert_eq!(code(got), "PreparedStale");
@@ -614,6 +631,62 @@ async fn exclusion_direct_and_through_the_router() {
     p.serve(|v| v.deposits[0].excluded = false);
     p.serve(|v| v.config.associationMode = NAMED_ASP);
     assert_eq!(refused(q).await, "Argument");
+}
+
+/// CTR-GOV-0038, PQP-0037: an `msig` holds `FREEZE` as a single key may. Its exclusion, `from` its UA, is signed by its members on
+/// one device or by one of them on another, and sent: the entry's own fields, and signatures the registry's rule takes. A slot
+/// signed for another exclusion is refused by name; a deposit since the prepare makes a member's signature as stale as the
+/// submission.
+#[cfg(all(feature = "admin", feature = "account"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_by_an_msig_holder() {
+    use crate::admin::exclusion::AnonExclusion;
+    use crate::admin::pqz_anon::PqzAnonExclude;
+    use crate::admin::zether_anon::tests::{submitted, Holder};
+    use crate::op::MsigSlot;
+
+    let p = Pub::new(&[]).await;
+    let (s, seed) = excluded::issuer(&p).await;
+    let (away, away_seed) = excluded::issuer(&p).await;
+    let h = Holder::new(&p.d);
+    excluded::holds(&p, &[false, false, true]).await;
+    let of = async |s: &Arc<Sdk>, slots: Vec<MsigSlot>, case: u8| {
+        let q = PqzAnonExclude {
+            reference: hex(&[case; 32]),
+            ..excluded::asks(&p, h.signer(slots), 1)
+        };
+        match s.admin().pqz_anon_exclude(q).await.unwrap() {
+            AnonExclusion::Router(a) => a,
+            AnonExclusion::Direct { .. } => panic!("a UA has no transaction"),
+        }
+    };
+    let signed = async |i: u16, case: u8| {
+        let a = of(&away, vec![h.slot(&away_seed, i)], case).await;
+        let member = away.op().member_sign(a).await.unwrap();
+        MsigSlot::Signed { index: i, member }
+    };
+    let sets = [
+        vec![h.slot(&seed, 2), h.slot(&seed, 0)],
+        vec![signed(0, 2).await, h.slot(&seed, 2)],
+    ];
+    for (n, slots) in sets.into_iter().enumerate() {
+        let a = of(&s, slots, n as u8 + 1).await;
+        assert_eq!(a.t.message["from"], json!(hex(&h.ua)));
+        let op = submitted(&s, &seed, &a).await.expect("signed and sent");
+        state::when(&s, &op, |r| r.state == "sent").await;
+        assert_eq!(h.sent(&p.d, n, &a), [0, 2], "in index order");
+    }
+
+    let a = of(&s, vec![signed(0, 8).await, h.slot(&seed, 2)], 9).await;
+    let got = code(submitted(&s, &seed, &a).await);
+    assert_eq!(got, "PreparedStale", "another exclusion's");
+    let a = of(&away, vec![h.slot(&away_seed, 0)], 9).await;
+    let got = code(away.op().member_sign(a.clone()).await);
+    assert_eq!(got, "Ok", "the control");
+    excluded::holds(&p, &[false, false, true, false]).await;
+    let got = code(away.op().member_sign(a).await);
+    assert_eq!(got, "PreparedStale", "a deposit since");
+    assert_eq!(p.d.r.c.lock().unwrap().sent.len(), 2, "nothing more sent");
 }
 
 /// Spec §10 "Deposit availability": step 2 at its bound against the chain's two limits, and on an `OFFCHAIN` token against the

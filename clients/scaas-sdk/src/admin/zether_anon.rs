@@ -18,7 +18,9 @@ use crate::op::row::{Ends, PoolRow};
 use crate::op::{addr20, dec, evm, hex, Draft, KeyRef, Op, Prepared};
 use crate::wallet::ops::{id32, Envelope};
 use crate::{Sdk, SdkError};
-use scaas_ua::wallet::{check_exclude, sign_exclude, CheckedExclusion, ExcludeShown, Signer};
+#[cfg(feature = "account")]
+use scaas_ua::wallet::{check_exclude, CheckedExclusion};
+use scaas_ua::wallet::{sign_exclude, ExcludeShown, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -159,15 +161,17 @@ pub(crate) fn sign(
     Ok((s.key_data, s.signature))
 }
 
-/// The exclusion `p` once the same checks have passed: what each member of an `msig` holder signs.
+/// The exclusion `p` once the same checks have passed.
+#[cfg(feature = "account")]
 pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkError> {
     let (id, uid, shown) = shown(sdk, p)?;
-    let x = check_exclude(&p.t.contract, id, &uid, &p.t.message, &shown)?;
-    // the slots signed elsewhere and the row of the operation are of its id
-    if hex(&x.digest()) != p.id() {
-        return Err(SdkError::Internal);
-    }
-    Ok(x)
+    Ok(check_exclude(
+        &p.t.contract,
+        id,
+        &uid,
+        &p.t.message,
+        &shown,
+    )?)
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {
@@ -242,4 +246,4 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
 
 #[cfg(test)]
 #[path = "zether_anon_tests.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -9,7 +9,7 @@ use super::relay::{Job, Tried};
 use super::spend::PqzAnonWithdraw;
 use crate::confidential::pool_shelf::{get, open_set, Scope, Shelf};
 use crate::op::pool_door::{status, Job as Said};
-use crate::op::{addr20, evm, state, unhex, Op, OpState, Prepared};
+use crate::op::{addr20, evm, follow, state, unhex, OpState, Prepared};
 use crate::{Sdk, SdkError};
 use scaas_rpc::node::IntentStatus;
 use std::sync::{Arc, PoisonError};
@@ -119,23 +119,9 @@ fn end(s: &OpState) -> End {
 
 impl Tries {
     pub(crate) async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Tries, SdkError> {
-        let op = Op { sdk: sdk.clone() };
         let rows = rows_of(sdk, id).await?;
-        let mut states = vec![];
-        for r in &rows {
-            states.push(op.state(r.op.clone()).await?);
-        }
-        // one nullifier: an attempt looked at before the block that ended another one is looked at again
-        let ended = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
-        if states.iter().any(ended) {
-            for (r, s) in rows.iter().zip(&mut states) {
-                if !s.is_terminal() {
-                    *s = op.state(r.op.clone()).await?;
-                }
-            }
-        }
         let mut all = vec![];
-        for (r, state) in rows.into_iter().zip(states) {
+        for (r, state, _) in follow::attempts(sdk, &rows, true).await? {
             let mut row = state::row(sdk, &r.op).await?;
             // a job at the one gateway that has it; one that left the list is not asked
             let asked = !state.is_terminal() && row.state != "imported" && row.door.is_some();

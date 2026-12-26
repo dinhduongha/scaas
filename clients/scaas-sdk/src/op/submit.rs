@@ -54,14 +54,8 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
             return Err(SdkError::PreparedStale);
         }
     }
-    #[cfg(all(feature = "zether-anon", feature = "admin"))]
-    if p.t.name == crate::admin::zether_anon::EXCLUDE {
-        crate::admin::zether_anon::fresh(sdk, p).await?;
-    }
-    #[cfg(all(feature = "pqz", feature = "admin"))]
-    if p.t.name == crate::admin::pqz_anon::EXCLUDE {
-        crate::admin::pqz_anon::fresh(sdk, p).await?;
-    }
+    #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+    crate::admin::exclusion::fresh(sdk, p).await?;
     #[cfg(feature = "zether-anon")]
     crate::confidential::pool_withdraw::fresh(sdk, p).await?;
     #[cfg(feature = "pqz")]

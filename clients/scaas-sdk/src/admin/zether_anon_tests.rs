@@ -200,13 +200,15 @@ alloy::sol! {
     struct SentMember { uint16 index; SentInner[] members; bytes sig; }
     struct SentUASig { bytes keyData; bytes signature; SentMember[] members; }
     function mtxZetherPoolExclude(UAEnvelope e, address target, bytes32 label, bytes32 ref, bytes32[32] siblings, bytes32 chainUid, SentUASig auth) external;
+    struct SentDigest { uint256 w0; uint256 w1; }
+    function mtxPqzPoolExclude(UAEnvelope e, address target, uint64 depositNo, bytes32 ref, SentDigest[] path, bytes32 chainUid, SentUASig auth) external;
 }
 
 /// A 2-of-3 `msig` of the seed's p256 keys 0 to 2, registered, each slot enabled and accepted: a `FREEZE` holder.
 #[cfg(feature = "account")]
-struct Holder {
+pub(crate) struct Holder {
     kd: Vec<u8>,
-    ua: W,
+    pub ua: W,
     /// each slot's key: its index in the wallet, its key data
     keys: Vec<(u32, Vec<u8>)>,
 }
@@ -230,7 +232,7 @@ fn recorded(d: &D, kd: &[u8], accepted: u64) {
 
 #[cfg(feature = "account")]
 impl Holder {
-    fn new(d: &D) -> Holder {
+    pub(crate) fn new(d: &D) -> Holder {
         use scaas_ua::ua_portable::{MsigMember, MsigStructure};
         let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
         let mut all: Vec<(W, u32, Vec<u8>)> = (0..3)
@@ -265,7 +267,7 @@ impl Holder {
     }
 
     /// Slot `i`, signed by `seed`'s own key of it.
-    fn slot(&self, seed: &str, i: u16) -> MsigSlot {
+    pub(crate) fn slot(&self, seed: &str, i: u16) -> MsigSlot {
         let key = KeyRef::Ua {
             seed: seed.into(),
             kind: P256,
@@ -275,12 +277,12 @@ impl Holder {
         MsigSlot::Member { index: i, key }
     }
 
-    fn signer(&self, slots: Vec<MsigSlot>) -> KeyRef {
+    pub(crate) fn signer(&self, slots: Vec<MsigSlot>) -> KeyRef {
         let ua = hex(&self.ua);
         KeyRef::Msig { ua, slots }
     }
 
-    fn sent(&self, d: &D, n: usize, p: &Prepared) -> Vec<u16> {
+    pub(crate) fn sent(&self, d: &D, n: usize, p: &Prepared) -> Vec<u16> {
         let member = |id: W| {
             let mut keys = self.keys.iter();
             keys.find(|(_, k)| scaas_ua::derive_ua(P256, k, false) == Ok(id))
@@ -290,8 +292,8 @@ impl Holder {
     }
 }
 
-/// The `n`-th transaction sent holds the exclusion `p` as it was prepared, `from` the `msig` `kd`, and a signature the
-/// registry's rule takes: each member's over `PURPOSE_MEMBER`, the `msig`'s message under `PURPOSE_METATX` and the
+/// The `n`-th transaction sent holds the exclusion `p` of either pool as it was prepared, `from` the `msig` `kd`, and a signature
+/// the registry's rule takes: each member's over `PURPOSE_MEMBER`, the `msig`'s message under `PURPOSE_METATX` and the
 /// operation's digest; `member`: the members' keys by id. Its slots.
 #[cfg(feature = "account")]
 fn sent(
@@ -306,26 +308,40 @@ fn sent(
     let ua = scaas_ua::derive_ua(0x0120, kd, false).unwrap();
     let raw = d.r.c.lock().unwrap().sent[n].clone();
     let raw = crate::op::unhex(&raw).unwrap();
-    let at = raw
-        .windows(4)
-        .position(|w| *w == mtxZetherPoolExcludeCall::SELECTOR)
-        .expect("the router's entry");
-    let call = mtxZetherPoolExcludeCall::abi_decode(&raw[at..]).unwrap();
+    let entry = |selector: [u8; 4]| {
+        let at = raw.windows(4).position(|w| *w == selector);
+        raw[at.expect("the router's entry")..].to_vec()
+    };
     let m = &p.t.message;
-    let siblings: Vec<String> = call.siblings.iter().map(|s| hex(&s.0)).collect();
-    assert_eq!(hex(&call.e.from.0), hex(&ua));
-    assert_eq!(json!(hex(call.target.as_slice())), m["target"]);
-    assert_eq!(json!(hex(&call.label.0)), m["label"]);
-    assert_eq!(json!(hex(&call.r#ref.0)), m["ref"]);
-    assert_eq!(json!(siblings), m["siblings"]);
-    assert_eq!(json!(hex(&call.chainUid.0)), m["chainUid"]);
-    assert!(call.auth.keyData.is_empty() && call.auth.signature.is_empty());
+    let (e, target, reference, uid, auth) = match p.t.name {
+        EXCLUDE => {
+            let call = entry(mtxZetherPoolExcludeCall::SELECTOR);
+            let call = mtxZetherPoolExcludeCall::abi_decode(&call).unwrap();
+            let siblings: Vec<String> = call.siblings.iter().map(|s| hex(&s.0)).collect();
+            assert_eq!(json!(hex(&call.label.0)), m["label"]);
+            assert_eq!(json!(siblings), m["siblings"]);
+            (call.e, call.target, call.r#ref, call.chainUid, call.auth)
+        }
+        _ => {
+            let call = entry(mtxPqzPoolExcludeCall::SELECTOR);
+            let call = mtxPqzPoolExcludeCall::abi_decode(&call).unwrap();
+            let one = |d: &SentDigest| json!({"w0": d.w0.to_string(), "w1": d.w1.to_string()});
+            let path: Vec<Value> = call.path.iter().map(one).collect();
+            assert_eq!(json!(call.depositNo.to_string()), m["depositNo"]);
+            assert_eq!(json!(path), m["path"]);
+            (call.e, call.target, call.r#ref, call.chainUid, call.auth)
+        }
+    };
+    assert_eq!(hex(&e.from.0), hex(&ua));
+    assert_eq!(json!(hex(target.as_slice())), m["target"]);
+    assert_eq!(json!(hex(&reference.0)), m["ref"]);
+    assert_eq!(json!(hex(&uid.0)), m["chainUid"]);
+    assert!(auth.keyData.is_empty() && auth.signature.is_empty());
     let inner = |l: &SentInner| InnerSig {
         index: l.index,
         sig: l.sig.to_vec(),
     };
-    let slots: Vec<MemberSig> = call
-        .auth
+    let slots: Vec<MemberSig> = auth
         .members
         .iter()
         .map(|s| MemberSig {
@@ -345,7 +361,7 @@ fn sent(
         &ua,
         &scaas_ua::purpose_tag("metatx").unwrap(),
         &id32(&p.id()).unwrap(),
-        &call.auth.signature,
+        &auth.signature,
         &slots,
         &domain,
         member,
@@ -395,7 +411,11 @@ async fn exclusion_by_an_msig_holder() {
 
 /// What `submit` answers for the exclusion of `q`, quoted first.
 #[cfg(feature = "account")]
-async fn submitted(s: &Arc<Sdk>, seed: &str, p: &Arc<Prepared>) -> Result<String, SdkError> {
+pub(crate) async fn submitted(
+    s: &Arc<Sdk>,
+    seed: &str,
+    p: &Arc<Prepared>,
+) -> Result<String, SdkError> {
     let payer = SubmitPath::SelfRelay {
         payer: native(seed),
     };
@@ -603,6 +623,7 @@ async fn exclusion_by_a_nested_and_a_native_member() {
 #[cfg(feature = "account")]
 #[tokio::test(flavor = "multi_thread")]
 async fn exclusion_a_member_signs_is_the_one_prepared() {
+    use crate::admin::exclusion::checked;
     let d = D::new("lineage_bundle", "final").await;
     let (s, seed) = issuer(&d).await;
     let h = Holder::new(&d);
@@ -610,7 +631,7 @@ async fn exclusion_a_member_signs_is_the_one_prepared() {
     let q = request(&d, h.signer(vec![h.slot(&seed, 0)]), &label);
     let p = routed(&s, q).await.unwrap();
     assert_eq!(
-        hex(&checked(&s, &p).unwrap().digest()),
+        hex(&checked(&s, &p).unwrap().unwrap().digest()),
         p.id(),
         "the control"
     );

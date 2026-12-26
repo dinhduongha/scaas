@@ -74,7 +74,7 @@ TASKS["29"] = [
     ),
     (
         "stale-exclusion-quoted",
-        [(_O + "submit.rs", "        crate::admin::pqz_anon::fresh(sdk, p).await?;\n", "")],
+        [(_O + "submit.rs", "    crate::admin::exclusion::fresh(sdk, p).await?;\n", "")],
         _t("exclusion_direct_and_through_the_router"),
         "PreparedStale",
     ),
@@ -83,6 +83,18 @@ TASKS["29"] = [
         [(_P + "pages.rs", ".is_none_or(|d| d.excluded)", ".is_none()")],
         _t("exclusion_direct_and_through_the_router"),
         "assertion `left == right` failed",
+    ),
+    (
+        "msig-exclusion-by-the-generic-route",
+        [("clients/scaas-sdk/src/admin/exclusion.rs", "super::pqz_anon::EXCLUDE => super::pqz_anon::checked(sdk, p)?,", "super::pqz_anon::EXCLUDE if p.t.ids => super::pqz_anon::checked(sdk, p)?,")],
+        _t("exclusion_by_an_msig_holder"),
+        "called `Result::unwrap()`",
+    ),
+    (
+        "stale-path-is-signed-by-a-member",
+        [("clients/scaas-sdk/src/account/msig.rs", "                crate::admin::exclusion::fresh(&sdk, &prepared).await?;\n", "")],
+        _t("exclusion_by_an_msig_holder"),
+        "a deposit since",
     ),
     (
         "kind-without-a-pool-signature-prepares",

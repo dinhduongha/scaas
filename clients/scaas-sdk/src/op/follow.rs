@@ -436,7 +436,7 @@ async fn pqz_pool_state(
                 Ok::<_, ReadError>((f, next, format!("{:#x}", at.hash)))
             })
             .await?;
-        if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
+        if !decisive(pool, &a.members) {
             return Ok(OpState::InFlight {
                 detail: tx_detail(pool, row, choice).await,
             });
