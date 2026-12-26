@@ -337,7 +337,10 @@ the epoch it was signed for never lands, so its coin never moves, and 16 such en
 checkpoint of a later epoch than the one it names; the transaction not found; its gas coin at the version it was
 signed on. The entry then leaves the journal and its job, where it is still in flight, goes back to `queued`, at
 a restart too. A moved or deleted coin ends the entry as before, its job as one not seen. An entry of an earlier
-build names no epoch and stays reserved as above.
+build names no epoch and stays reserved as above. Tests (on that branch):
+`a_transaction_whose_epoch_ended_frees_its_coin_and_its_job`,
+`an_ended_transaction_never_ran_only_while_its_coin_stands`, `another_endpoints_epoch_ends_no_transaction`,
+`a_job_whose_transactions_epoch_ended_is_queued_at_the_restart`.
 
 SPECIFIED. Why: as built the journal is a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
@@ -347,8 +350,8 @@ A is only logged (`sui.rs:523-527`), coin selection skips only the current entry
 can pick coin C1 vN again (the largest) and sign a second transaction on the same version — equivocation, C1 locked
 until the epoch ends; the directory (`:465-467`) does not follow the owner lock on failover; expiration is `None`
 (`sui.rs:317`). Tests: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
-with the same store ⇒ no equivocation; transactions carry an epoch expiration (SPECIFIED: the code signs
-`TransactionExpiration::None`; building the epoch expiration is a task of its own, after the EVM door).
+with the same store ⇒ no equivocation; transactions carry an epoch expiration (SPECIFIED: as built the code signs
+`TransactionExpiration::None`; the epoch expiration is on branch `node-sui-epoch`, not compiled).
 
 <a id="NET-SUI-0013"></a>**NET-SUI-0013** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op
