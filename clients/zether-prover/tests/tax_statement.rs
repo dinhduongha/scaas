@@ -457,6 +457,10 @@ fn tax_rule_rows() {
 #[test]
 fn amounts_print_no_value() {
     let [n, t, f, fee] = [987_654_321; 4];
-    let s = format!("{:?}", zether_prover::tax::Amounts { n, t, f, fee });
+    let leg = zether_prover::zether::MemoLeg {
+        amount: 987_654_321,
+        to_ua: [1; 32],
+    };
+    let s = format!("{:?}{leg:?}", Amounts { n, t, f, fee });
     assert!(!s.contains("987654321"), "{s}");
 }

@@ -45,12 +45,7 @@ const CHOICE_RECORD: u8 = 2;
 pub(super) const CHAIN_DERIVED: u8 = 1;
 
 // CLI-SDK-0002: a log line never holds a hidden payout nor the change
-crate::text::name_only!(
-    ZetherAnonWithdraw,
-    ZetherAnonWithdrawHidden,
-    ZetherAnonAttempt,
-    Choice
-);
+crate::text::name_only!(ZetherAnonWithdraw, ZetherAnonWithdrawHidden, Choice);
 
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -128,6 +123,21 @@ pub struct ZetherAnonAttempt {
     /// the payout and the change it was confirmed with; none while the wallet that keeps them is not open
     pub amount: Option<String>,
     pub change: Option<String>,
+}
+
+/// All but the hidden payout and the change (CLI-SDK-0002): a log of a withdraw that does not land needs the rest.
+impl core::fmt::Debug for ZetherAnonAttempt {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherAnonAttempt")
+            .field("op", &self.op)
+            .field("state", &self.state)
+            .field("relayer", &self.relayer)
+            .field("fee", &self.fee)
+            .field("valid_until_block", &self.valid_until_block)
+            .field("job", &self.job)
+            .field("job_reason", &self.job_reason)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").

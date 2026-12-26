@@ -1671,8 +1671,10 @@ fn disc_words(
     Ok(words)
 }
 
-/// The typed request of a command.
-#[derive(Clone, Debug, PartialEq, Eq)]
+name_alone!(Req);
+
+/// The typed request of a command: its amounts are in no `Debug`.
+#[derive(Clone, PartialEq, Eq)]
 enum Req {
     Enc {
         pks: Vec<Vec<u8>>,
@@ -2219,7 +2221,7 @@ pub struct PqzCmd {
 }
 
 /// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
-/// 16's class), and the derived `Debug` of [`Req`] is reached through this one only.
+/// 16's class); so does [`Req`].
 impl core::fmt::Debug for PqzCmd {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("PqzCmd")

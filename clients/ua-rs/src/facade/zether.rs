@@ -344,11 +344,21 @@ fn shape(field: &str, x: &Value) -> bool {
     }
 }
 
-/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. Public data only.
-#[derive(Clone, Debug, PartialEq)]
+/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. No secret of the key; its
+/// fields may hold a hidden amount.
+#[derive(Clone, PartialEq)]
 pub struct ZetherCmd {
     cmd: &'static str,
     v: Map<String, Value>,
+}
+
+/// Prints the command's name alone, as `PqzCmd`: its fields hold amounts.
+impl core::fmt::Debug for ZetherCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ZetherCmd {

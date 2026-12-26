@@ -882,8 +882,15 @@ fn seal_memo_to<C: ZCurve>(
     Ok(memo)
 }
 
+/// Prints no amount: a log line holds none.
+impl core::fmt::Debug for MemoLeg {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("MemoLeg").finish_non_exhaustive()
+    }
+}
+
 /// One leg of an opened memo.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct MemoLeg {
     pub amount: u64,
     pub to_ua: [u8; 32],
