@@ -1428,6 +1428,29 @@ pub(crate) mod tests {
         }
     }
 
+    /// The classifier does not know what was sent: a refusal whose nonce gives no reading goes back to the runner with its reason, never
+    /// `dead`, which says that the nonce is unused. Control: a nonce read unused.
+    #[tokio::test]
+    async fn a_hedera_refusal_without_a_reading_is_the_runners_to_end() {
+        let j: Job = serde_json::from_value(job(now() + 600)).unwrap();
+        for no_nonce in [true, false] {
+            let net = Net {
+                balance: "0x1",
+                no_nonce,
+                ..Default::default()
+            };
+            let (a, _, _) = adapter(net).await;
+            let v = a.revert_verdict(&j, "refused".into()).await;
+            let (back, why) = match v {
+                guard::Verdict::Requeue(why) => (true, why),
+                guard::Verdict::Dead(why) => (false, why),
+                v => panic!("{v:?}"),
+            };
+            assert_eq!(back, no_nonce, "{why}");
+            assert!(why.contains("refused"), "{why}");
+        }
+    }
+
     /// Row N1 on the Hedera lane: a fill (`mtxSettle`: the orders sign no nonce) whose send the relay timed out on may have run, and its
     /// resend's refusal proves nothing: one transaction is signed for it, and it ends `consumed` with that hash. Control: a first
     /// send refused at the relay's precheck never went out, so the fill is sent again.

@@ -116,7 +116,7 @@ MUTANTS = [
         "adapter.rs",
         "NoRead(..)), None) if !adapter.signs_deadline(job)",
         "NoRead(..)), None) if false && !adapter.signs_deadline(job)",
-        LANE + "a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent",
+        LANE + "a_deadline_ends_dead_only_where_the_nonce_was_read",
     ),
     m(
         "shorter-bound-waits-the-signed-deadline",
@@ -766,7 +766,7 @@ MUTANTS = [
         "adapters/ton.rs",
         "if !ours || m.network != self.global_id {",
         "if false && !ours || m.network != self.global_id {",
-        "ton::tests::a_gram_content_refusal_ends_by_what_was_sent",
+        "ton::tests::a_refused_gram_job_ends_by_its_nonce",
     ),
     m(
         "cosmos-missing-contract-unread",
@@ -794,7 +794,7 @@ MUTANTS = [
         "adapters/cosmos.rs",
         'None | Some(0) => bail!("it signs no valid_until"),',
         'None => bail!("it signs no valid_until"),',
-        "cosmos::tests::a_cosmos_content_refusal_ends_by_what_was_sent",
+        "cosmos::tests::a_refused_cosmos_job_ends_by_its_nonce",
     ),
     m(
         "sui-missing-account-as-an-unused-lane",
@@ -808,7 +808,7 @@ MUTANTS = [
         "adapters/sui.rs",
         "true => NoReading::new(what).into(),",
         "true => anyhow!(what),",
-        "sui::tests::a_missing_account_is_an_unused_lane",
+        "sui::tests::a_missing_account_is_no_reading",
     ),
     m(
         "solana-funded-lane-unread",
@@ -910,8 +910,8 @@ MUTANTS = [
         m(
             "fill-built-again-" + kind,
             "adapter.rs",
-            "Ok(None) => Verdict::Consumed(Some(sent.unknown(NO_RECORD))),",
-            "Ok(None) => return None,",
+            "            _ => Verdict::Consumed(Some(sent.unknown(&why))),",
+            "            _ => return Gate::Build(None),",
             test,
         )
         for kind, test in (
@@ -1049,7 +1049,7 @@ MUTANTS = [
         "guard.rs",
         "(why, None) => Verdict::Requeue(why),",
         "(why, None) => Verdict::Dead(why),",
-        "hedera::tests::a_hedera_token_without_code_holds_no_lane",
+        "hedera::tests::a_hedera_refusal_without_a_reading_is_the_runners_to_end",
     ),
     m(
         "no-nonce-hedera-send-forgotten",
@@ -1187,9 +1187,16 @@ MUTANTS = [
     m(
         "content-refusal-dead-without-a-reading",
         "adapter.rs",
-        '            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))\n        }\n        Err(e) => Verdict::Hold(format!("{unread}',
-        '            Verdict::Dead(why)\n        }\n        Err(e) => Verdict::Hold(format!("{unread}',
+        '        Err(e) if e.is::<NoReading>() => {\n            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))',
+        "        Err(e) if e.is::<NoReading>() => {\n            Verdict::Dead(why)",
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
+    ),
+    m(
+        "gram-refusal-dead-after-the-wait",
+        "adapter.rs",
+        '                && crate::adapters::ton::waited(&e, adapter.job_valid_until(job)) =>\n        {\n            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))',
+        "                && crate::adapters::ton::waited(&e, adapter.job_valid_until(job)) =>\n        {\n            Verdict::Dead(why)",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
     ),
     m(
         "near-policy-refusal-reads-no-nonce",

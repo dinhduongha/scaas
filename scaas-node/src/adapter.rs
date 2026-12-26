@@ -816,7 +816,7 @@ pub(crate) async fn rejoin(
 ) -> Option<Unused> {
     let tx_id = j.tx_hash.as_ref()?;
     info!(chain = %adapter.chain_key(), lane, job = j.job_id, tx = %tx_id, "re-checking in-flight job after restart");
-    external_pull.sent_before(&j.payload, tx_id, j.nonce.unwrap_or_default());
+    external_pull.found(&j.payload, tx_id, j.nonce.unwrap_or_default());
     let f = InFlight {
         job: &j.payload,
         tx_id,
@@ -1077,27 +1077,23 @@ async fn twice_billed(
 
 /// Before a claimed job is built: one of its transactions went out before, and another beside it could run too. A payment's nonce
 /// refuses the second; an order's fill has none (Soroban's `settle` of two UA makers, Hedera's `mtxSettle`), so a kind without a
-/// consumption read is never built again. `None`: build it. `Some`: the job is reported, as [`end`] tells.
+/// consumption read is built again only at the standing slot that its transaction failed to use (NODE-LANE-0026, 3).
 async fn settle_sent(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
     job: &Job,
     lane: usize,
     breaker: Option<&Mutex<Breaker>>,
-) -> Option<Option<String>> {
+) -> Gate {
     let Sent::Yes(known) = external_pull.sent(job) else {
-        return None;
+        return Gate::Build(None);
     };
     // one that landed: it ran, or else failed while each of the others is unknown
-    let (mut landed, mut unseen) = (None, false);
+    let mut landed = None;
     for one in &known {
         let tx = &one.0;
         let v = match adapter.tx_status(tx).await {
-            Ok(TxStatus::Unknown) => {
-                unseen = true;
-                continue;
-            }
-            Ok(TxStatus::Unused(_)) => continue,
+            Ok(TxStatus::Unknown | TxStatus::Unused(_)) => continue,
             Ok(TxStatus::Mined { .. }) => {
                 landed = Some(one);
                 break;
@@ -1121,7 +1117,7 @@ async fn settle_sent(
                 Verdict::Hold(why, now() + UNREAD_WAIT)
             }
         };
-        return Some(end(external_pull, job.id, v).await);
+        return Gate::Told(end(external_pull, job.id, v).await);
     }
     // the row takes its hash again, and `follow` reports how it ended
     if let Some((tx, nonce)) = landed {
@@ -1132,7 +1128,7 @@ async fn settle_sent(
         };
         if !report(external_pull, r).await {
             let v = Verdict::Requeue("journal write failed".into());
-            return Some(end(external_pull, job.id, v).await);
+            return Gate::Told(end(external_pull, job.id, v).await);
         }
         let f = InFlight {
             job,
@@ -1143,7 +1139,7 @@ async fn settle_sent(
             nonce: Some(*nonce),
             past: 0,
         };
-        return Some(
+        return Gate::Told(
             match follow(adapter, external_pull, f, Ok(()), breaker).await {
                 Followed::Ended => None,
                 Followed::Back(why) => Some(why),
@@ -1152,25 +1148,40 @@ async fn settle_sent(
         );
     }
     let sent = external_pull.sent(job);
-    if !matches!(sent, Sent::Yes(_)) {
-        return None;
-    }
-    let v = match recorded(adapter.op_consumed(job).await) {
-        Ok(Some(false)) => return None,
-        Ok(Some(true)) => Verdict::Consumed(None),
-        // each failed with its slot unused, and the next one signs that slot: at most one lands
-        Ok(None)
-            if !unseen
-                && !external_pull.forgot(job.id)
-                && at_its_slot(adapter, lane, &known).await =>
-        {
-            return None
-        }
-        Ok(None) => Verdict::Consumed(Some(sent.unknown(NO_RECORD))),
-        Err(e) if e.is::<NoReading>() => Verdict::Consumed(Some(sent.unknown(&format!("{e:#}")))),
-        Err(e) => Verdict::Hold(format!("{EXPIRY_UNREAD}: {e:#}"), now() + UNREAD_WAIT),
+    let Sent::Yes(known) = &sent else {
+        return Gate::Build(None);
     };
-    Some(end(external_pull, job.id, v).await)
+    let read = recorded(adapter.op_consumed(job).await);
+    let why = match &read {
+        Err(e) => format!("{e:#}"),
+        Ok(_) => NO_RECORD.into(),
+    };
+    let v = match no_reading(read) {
+        Ok(Some(false)) => return Gate::Build(None),
+        Ok(Some(true)) => Verdict::Consumed(None),
+        // one failed with its slot unused: the next one signs that slot, so at most one lands, or the job waits as before
+        Ok(None) => match external_pull.unsettled(job.id) {
+            Some(last) if !external_pull.forgot(job.id) => {
+                return match at_its_slot(adapter, lane, known).await {
+                    Ok(true) => Gate::Build(Some(last.1)),
+                    _ => Gate::Wait,
+                }
+            }
+            _ => Verdict::Consumed(Some(sent.unknown(&why))),
+        },
+        Err(_) => Verdict::Hold(format!("{EXPIRY_UNREAD}: {why}"), now() + UNREAD_WAIT),
+    };
+    Gate::Told(end(external_pull, job.id, v).await)
+}
+
+/// What [`settle_sent`] says of a claimed job.
+enum Gate {
+    /// Build it. `Some`: it has no mark, so at this slot alone, which one of its transactions left unused.
+    Build(Option<u64>),
+    /// It has no mark and another slot stands: it goes back to the unsettled ones.
+    Wait,
+    /// It is reported, as [`end`] tells.
+    Told(Option<String>),
 }
 
 /// [`ChainAdapter::op_consumed`] of a job whose transaction is followed: a contract that answers no reading of its nonce ([`NoReading`])
@@ -1836,8 +1847,8 @@ async fn end_expired(
                 }
                 _ if sent != Sent::No => {
                     if external_pull.relay_claim(&[id], worker).await? == [id] {
-                        let ended = settle_sent(adapter, external_pull, &j, lane, breaker).await;
-                        if ended.is_none() {
+                        let gate = settle_sent(adapter, external_pull, &j, lane, breaker).await;
+                        if !matches!(gate, Gate::Told(_)) {
                             let v = claim_end(adapter, external_pull, &j, lane, None).await;
                             end(external_pull, id, v).await;
                         }
@@ -2029,9 +2040,11 @@ async fn send(
     guard: Option<InflightGuard>,
     open: &mut Unsettled,
 ) -> Result<Step> {
-    if let Some(back) = settle_sent(adapter, external_pull, &job, lane, breaker).await {
-        return Ok(back.map_or(Step::Done, Step::Retry));
-    }
+    let slot = match settle_sent(adapter, external_pull, &job, lane, breaker).await {
+        Gate::Build(slot) => slot,
+        Gate::Wait => return Ok(open.take_back(external_pull, job, guard).await),
+        Gate::Told(back) => return Ok(back.map_or(Step::Done, Step::Retry)),
+    };
     // NODE-GW-0011 "At lease": an own-queue row's consumption read before its deadline, the guard and the simulation
     if job.id < 0 {
         let v = match consumption(adapter, &job).await {
@@ -2109,10 +2122,15 @@ async fn send(
     // Claimed: a failure here is the job's to report, as `Transport`, or it stays claimed with nobody holding it.
     let signed = async {
         let seq = adapter.sequence(lane).await?;
-        anyhow::Ok((seq, adapter.sign(built, lane, seq).await?))
+        // its slot was used while it was built, perhaps by one of its own
+        if slot.is_some_and(|s| s != seq) {
+            return Ok(None);
+        }
+        anyhow::Ok(Some((seq, adapter.sign(built, lane, seq).await?)))
     };
     let (seq, signed) = match signed.await {
-        Ok(s) => s,
+        Ok(Some(s)) => s,
+        Ok(None) => return Ok(open.take_back(external_pull, job, guard).await),
         Err(e) => {
             report(
                 external_pull,
@@ -2268,6 +2286,30 @@ impl Unsettled {
         });
     }
 
+    /// A claimed job that is not built now: its row takes the hash of its last failure again.
+    async fn take_back(
+        &mut self,
+        external_pull: &ExternalPull,
+        job: Job,
+        guard: Option<InflightGuard>,
+    ) -> Step {
+        if let Some((tx, slot, failed)) = external_pull.unsettled(job.id) {
+            let r = Report {
+                tx_hash: Some(tx.clone()),
+                outer_nonce: Some(slot),
+                ..rep(job.id, "signed")
+            };
+            if report(external_pull, r).await {
+                self.add(external_pull, job, (&tx, slot), failed, guard)
+                    .await;
+                return Step::Done;
+            }
+        }
+        let v = Verdict::Requeue("journal write failed".into());
+        let back = end(external_pull, job.id, v).await;
+        back.map_or(Step::Done, Step::Retry)
+    }
+
     async fn settle(
         &mut self,
         adapter: &dyn ChainAdapter,
@@ -2393,8 +2435,12 @@ async fn settle_open(
     if matches!(over, Ok(true)) {
         mark = consumption_from(adapter, job, Some(height)).await;
     }
-    o.idle =
-        matches!((&mark, &over), (Ok(None), Ok(false))) && !at_its_slot(adapter, lane, known).await;
+    // with no mark its slot alone keeps a second one from landing
+    let passed = match mark {
+        Ok(None) => matches!(at_its_slot(adapter, lane, known).await, Ok(false)),
+        _ => false,
+    };
+    o.idle = matches!((&mark, &over), (Ok(None), Ok(false))) && passed;
     // a hash seen meanwhile is asked for first, in the next round
     for (tx, _) in known {
         let seen = adapter.tx_status(tx).await;
@@ -2411,8 +2457,9 @@ async fn settle_open(
         (Ok(Some(true)), _) => {
             Verdict::Consumed(Some(format!("unknown; ours failed without running: {why}")))
         }
-        // no mark, and one of its hashes is not known: no read will tell whether that one ran
-        (Ok(None), _) if external_pull.forgot(job.id) => {
+        // no mark, and one of its hashes is not known: no read will tell whether that one ran. At the standing slot its next build
+        // says so, a pause later
+        (Ok(None), Ok(over)) if (over || passed) && external_pull.forgot(job.id) => {
             Verdict::Consumed(Some(sent.unknown(NO_RECORD)))
         }
         (_, Err(e)) => {
@@ -2459,7 +2506,7 @@ async fn rebuild(
         let twice = match consumption(adapter, &o.job).await {
             Ok(Some(spent)) => spent,
             Ok(None) => match external_pull.sent(&o.job) {
-                Sent::Yes(known) => !at_its_slot(adapter, lane, &known).await,
+                Sent::Yes(known) => !matches!(at_its_slot(adapter, lane, &known).await, Ok(true)),
                 _ => true,
             },
             Err(_) => true,
@@ -2513,9 +2560,13 @@ fn slotted(adapter: &dyn ChainAdapter) -> bool {
 }
 
 /// Whether each of `known` was signed at the slot the lane signs next.
-async fn at_its_slot(adapter: &dyn ChainAdapter, lane: usize, known: &[(String, u64)]) -> bool {
-    let next = adapter.sequence(lane).await;
-    slotted(adapter) && matches!(next, Ok(n) if known.iter().all(|t| t.1 == n))
+async fn at_its_slot(
+    adapter: &dyn ChainAdapter,
+    lane: usize,
+    known: &[(String, u64)],
+) -> Result<bool> {
+    let next = adapter.sequence(lane).await?;
+    Ok(slotted(adapter) && known.iter().all(|t| t.1 == next))
 }
 
 /// Indexer chung cho adapter không phải EVM: đỉnh final → event → `chain_event_ingest`.
@@ -3585,6 +3636,16 @@ pub(crate) mod tests {
         balance: u128,
         /// The kind of its jobs has no mark.
         markless: bool,
+        /// Their contract answers that with no reading, as NEAR's router.
+        no_reading: bool,
+        /// A failure is shown once, as by Cosmos's look from block to block.
+        shown_once: bool,
+        /// The builds that fail on the endpoint.
+        unbuilt: usize,
+        /// The lane's sequence is not read.
+        no_sequence: bool,
+        /// Another transaction takes the standing slot while the next job is built.
+        taken: bool,
         /// The bytes of a job signed twice at one slot are the same.
         fixed: bool,
         /// The bytes signed so far have expired.
@@ -3616,6 +3677,11 @@ pub(crate) mod tests {
             signed: vec![],
             balance: 0,
             markless: false,
+            no_reading: false,
+            shown_once: false,
+            unbuilt: 0,
+            no_sequence: false,
+            taken: false,
             fixed: false,
             expired: false,
             raced: false,
@@ -3668,6 +3734,12 @@ pub(crate) mod tests {
             self.at().until
         }
         async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+            let mut c = self.at();
+            if c.unbuilt > 0 {
+                c.unbuilt -= 1;
+                return Err(SimError::Transport("down".into()));
+            }
+            c.seq += u64::from(std::mem::take(&mut c.taken));
             Ok(Built {
                 job_id: job.id,
                 body: vec![],
@@ -3739,13 +3811,23 @@ pub(crate) mod tests {
             if c.down {
                 bail!("rpc down");
             }
-            Ok(c.txs.get(tx).cloned().unwrap_or(TxStatus::Unknown))
+            let status = c.txs.get(tx).cloned().unwrap_or(TxStatus::Unknown);
+            if c.shown_once && matches!(status, TxStatus::Unused(_)) {
+                c.txs.remove(tx);
+            }
+            Ok(status)
         }
         async fn sequence(&self, _: usize) -> Result<u64> {
+            if self.at().no_sequence {
+                bail!("rpc down");
+            }
             Ok(self.at().seq)
         }
         async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
             let c = self.at();
+            if c.markless && c.no_reading {
+                return Err(NoReading::new(REFUND_SPENDS).into());
+            }
             Ok((!c.markless).then(|| c.spent.contains(&job.id)))
         }
         async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
@@ -3776,7 +3858,7 @@ pub(crate) mod tests {
             if self.at().stale {
                 bail!("rpc down");
             }
-            Ok(match self.op_consumed(job).await? {
+            Ok(match no_reading(self.op_consumed(job).await)? {
                 Some(true) => Expiry::Spent,
                 Some(false) => NOT_SPENT_PAST,
                 None => Expiry::NoRead(
@@ -3849,6 +3931,21 @@ pub(crate) mod tests {
                 (r["job_id"].as_i64().unwrap(), state.to_string())
             });
             new.collect()
+        }
+        /// The process starts again, `inflight` its rows.
+        async fn again(&mut self, inflight: Value) {
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: serde_json::json!([]),
+                inflight,
+                ..Default::default()
+            })
+            .await;
+            (self.pull, self.o) = (pull, o);
+            (self.inflight, self.open) = Default::default();
+            let (a, pull, set) = (&self.a, &self.pull, &self.inflight);
+            let run = recover_into(a, pull, 0, "n#0", set, &mut self.open);
+            let run = tokio::time::timeout(Duration::from_secs(5), run).await;
+            run.expect("the start waits for no slot").unwrap();
         }
         /// The unsettled jobs were built a pause ago.
         fn wait(&mut self) {
@@ -4222,7 +4319,7 @@ pub(crate) mod tests {
         assert!(r.open.jobs.is_empty() && !r.held(5));
         // more hashes than are kept: the oldest cannot be asked for any more
         for (markless, end) in [(true, "consumed"), (false, "broadcast")] {
-            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain); 17])]).await;
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain); 18])]).await;
             r.a.at().markless = markless;
             r.round(&[5]).await;
             for _ in 0..16 {
@@ -4230,10 +4327,112 @@ pub(crate) mod tests {
                 r.round(&[]).await;
             }
             assert_eq!(r.a.signed(5).len(), 17);
+            r.wait();
             r.round(&[]).await;
             let last = r.o.lock().unwrap().reports.last().cloned().unwrap();
             assert_eq!(last["chain_state"], end, "{last}");
             assert_eq!(r.why().starts_with("unknown: "), markless, "{last}");
+        }
+    }
+
+    /// NODE-LANE-0026, 3 and 4, as the families answer: a job with no mark is built again at its slot, whatever its contract answers of a
+    /// nonce, and also where its failure is shown no more (Cosmos) or was a refusal at the send (Solana, Aptos).
+    #[tokio::test]
+    async fn an_unsettled_job_without_a_mark_lands_at_its_slot() {
+        for no_reading in [false, true] {
+            for (shown_once, first) in [
+                (false, Do::Unused(Cause::Chain)),
+                (true, Do::Unused(Cause::Chain)),
+                (false, Do::Refuse(Cause::Job)),
+            ] {
+                let mut r = Run::new(&[(5, &[first])]).await;
+                {
+                    let mut c = r.a.at();
+                    (c.markless, c.no_reading, c.shown_once) = (true, no_reading, shown_once);
+                }
+                r.round(&[5]).await;
+                assert!(r.round(&[]).await.is_empty(), "before the pause");
+                r.wait();
+                let built = r.round(&[]).await;
+                assert_eq!(built.last().unwrap(), &(5, "mined".into()), "{}", r.why());
+                let slots: Vec<_> = r.a.signed(5).iter().map(|s| s.0).collect();
+                assert_eq!(slots, [3, 3]);
+            }
+        }
+        // none of its transactions is known to have left its slot unused: another of its fills could run beside it. On Sui the sequence is
+        // the same for ever, so it says nothing of a slot
+        for (family, no_reading) in [
+            (Family::Near, true),
+            (Family::Sui, false),
+            (Family::Soroban, false),
+        ] {
+            let mut r = Run::new(&[]).await;
+            (r.a.at().markless, r.a.at().no_reading) = (true, no_reading);
+            r.a.at().family = family;
+            let job = serde_json::from_value(job_no(5)).unwrap();
+            r.pull.sent_before(&job, "0x0e", 3);
+            assert_eq!(r.round(&[5]).await, told(&[(5, "consumed")]));
+            let why = if no_reading { REFUND_SPENDS } else { NO_RECORD };
+            assert_eq!(r.why(), format!("unknown: {why}; sent 0x0e"));
+            assert!(r.a.signed(5).is_empty());
+        }
+    }
+
+    /// NODE-LANE-0026, 3: a job with no mark is signed at the slot that its transactions left unused and at no other: where that slot is used
+    /// while it is built, or before it is claimed again, it is an unsettled job as before.
+    #[tokio::test]
+    async fn a_job_without_a_mark_is_signed_at_no_other_slot() {
+        let mined = TxStatus::Mined {
+            height: 20,
+            tx_hash: None,
+        };
+        for early in [false, true] {
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Job)])]).await;
+            (r.a.at().markless, r.a.at().no_reading) = (true, true);
+            r.round(&[5]).await;
+            let tx = r.a.signed(5)[0].1.clone();
+            r.wait();
+            let want = ["queued", "signed", "broadcast"].map(|s| (5, s));
+            if early {
+                r.a.at().unbuilt = 1;
+                let back = r.round(&[]).await;
+                assert_eq!(back, told(&[(5, "queued"), (5, "queued")]));
+                r.a.at().seq = 4;
+                assert_eq!(r.round(&[5]).await, told(&want[1..]));
+            } else {
+                r.a.at().taken = true;
+                assert_eq!(r.round(&[]).await, told(&want));
+            }
+            assert_eq!(r.a.signed(5).len(), 1);
+            let row = r.o.lock().unwrap().reports.iter().rev().nth(1).cloned();
+            assert_eq!(row.unwrap()["tx_hash"], tx.as_str());
+            assert!(r.held(5) && !r.open.jobs[0].again, "one failure so far");
+            r.a.at().txs.insert(tx, mined.clone());
+            assert_eq!(r.round(&[]).await, told(&[(5, "mined")]));
+        }
+    }
+
+    /// NODE-LANE-0026 across a restart, a job with no mark: a row that does not say whether an earlier transaction went out is not built
+    /// again, one that says none did is.
+    #[tokio::test]
+    async fn a_restart_builds_no_job_without_a_mark_whose_sends_are_not_said() {
+        for (sent, end) in [(None, "consumed"), (Some(false), "mined")] {
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+            r.a.at().markless = true;
+            r.round(&[5]).await;
+            let tx = r.a.signed(5)[0].1.clone();
+            r.again(
+                serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx,
+                "nonce": 3, "payload": said(job_no(5), sent)}]),
+            )
+            .await;
+            r.a.at().no_sequence = true;
+            assert!(r.round(&[]).await.is_empty(), "its slot is not read");
+            r.a.at().no_sequence = false;
+            assert!(r.round(&[]).await.is_empty(), "its bytes may land");
+            r.wait();
+            let last = r.round(&[]).await;
+            assert_eq!(last.last().unwrap(), &(5, end.into()), "{}", r.why());
         }
     }
 
@@ -4243,16 +4442,8 @@ pub(crate) mod tests {
         let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
         r.round(&[5]).await;
         let tx = r.a.signed(5)[0].1.clone();
-        let (pull, o) = fake_external_pull(Fake {
-            tokens: serde_json::json!([]),
-            inflight: serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 3, "payload": job_no(5)}]),
-            ..Default::default()
-        })
-        .await;
-        (r.pull, r.o, r.inflight, r.open) = (pull, o, Default::default(), Default::default());
-        let run = recover_into(&r.a, &r.pull, 0, "n#0", &r.inflight, &mut r.open);
-        let run = tokio::time::timeout(Duration::from_secs(5), run).await;
-        run.expect("the start waits for no slot").unwrap();
+        r.again(serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 3, "payload": job_no(5)}]))
+            .await;
         assert!(r.held(5) && r.open.jobs.len() == 1);
         let next = r.round(&[6]).await;
         assert_eq!(next.last().unwrap(), &(6, "mined".into()));
@@ -4505,6 +4696,7 @@ pub(crate) mod tests {
             (true, false, guard::EXPIRED),
             (false, false, guard::SEND_WINDOW_CLOSED),
             (true, true, guard::SEND_WINDOW_CLOSED),
+            (false, true, guard::SEND_WINDOW_CLOSED),
         ] {
             for (consumed, no_reading, unreadable, state) in [
                 (None, false, None, "consumed"),
@@ -4530,6 +4722,7 @@ pub(crate) mod tests {
                     v => panic!("{of}: {v:?}"),
                 };
                 assert_eq!(got, state, "{of}: {e}");
+                assert_eq!(e.contains("sign no deadline"), no_deadline, "{of}: {e}");
                 if state == "dead" {
                     assert!(e.starts_with(why), "{of}: {e}");
                     continue;

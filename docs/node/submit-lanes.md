@@ -1389,7 +1389,11 @@ at least 1. While it waits a job says `SLOT_UNUSED: <the failure>` and stays `br
 - A rebuild adds one to the store's `attempt_count`, which counts signatures
   ([job-api.md](job-api.md#unreadable-in-flight)'s table), and is not counted against an attempt cap: a store that comes to enforce
   `max_attempts` has to tell the two apart.
-- A kind with no mark is built again only while every kept hash was signed at the standing slot, so never on Algorand.
+- A kind with no mark is built again only while every kept hash was signed at the standing slot, so never on Algorand, and
+  it is signed at that slot alone: where the slot is used while the job is built, or before it is claimed again, it is an
+  unsettled job as before. Its contract's answer of no reading counts as no mark (NEAR's router).
+- After a start, a row that does not say whether an earlier transaction of its job went out (`sent` absent) counts, for a
+  kind with no mark, as one with a hash that is no longer kept: it is not built again, and ends after the pause.
 
 <a id="final-failure-client"></a>**For a client** (review row ALL-7). `reverted` says that this node's transaction
 failed and can never land, and that the mark was unused when it was read at or above the failure's height. It voids

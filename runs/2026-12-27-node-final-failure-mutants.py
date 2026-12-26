@@ -25,6 +25,9 @@ MANY = "many_jobs_too_dear_cost_a_round_one_balance_read"
 PAST = "an_unsettled_job_is_not_built_past_its_deadline"
 MARKLESS = "an_unsettled_job_without_a_mark_is_built_at_its_slot_only"
 RESTART = "a_restart_keeps_an_unsettled_job"
+AT_SLOT = "an_unsettled_job_without_a_mark_lands_at_its_slot"
+NO_OTHER = "a_job_without_a_mark_is_signed_at_no_other_slot"
+UNSAID = "a_restart_builds_no_job_without_a_mark_whose_sends_are_not_said"
 
 
 def m(name, old, new, test, file=A):
@@ -153,9 +156,18 @@ MUTANTS = [
     m("deadline-not-looked-at", "    if past_deadline(adapter, job) {\n        return match", "    if false {\n        return match", PAST),
     m("built-past-its-deadline", "|| past_deadline(adapter, &o.job)", "", PAST),
     m("passed-slot-takes-a-place", "        self.idle || self.dear()", "        self.dear()", MARKLESS),
-    m("markless-built-at-any-slot", "Sent::Yes(known) => !at_its_slot(adapter, lane, &known).await,", "Sent::Yes(_) => false,", MARKLESS),
-    m("markless-gate-ends-it", "                && at_its_slot(adapter, lane, &known).await =>", "                && false =>", MARKLESS),
-    m("forgotten-hash-goes-on", "(Ok(None), _) if external_pull.forgot(job.id) =>", "(Ok(None), _) if false =>", MARKLESS),
+    m("slot-not-read-ends-it", "matches!(at_its_slot(adapter, lane, known).await, Ok(false)),", "!matches!(at_its_slot(adapter, lane, known).await, Ok(true)),", "a_restart_builds_no_job_without_a_mark_whose_sends_are_not_said"),
+    m("markless-built-at-any-slot", "Sent::Yes(known) => !matches!(at_its_slot(adapter, lane, &known).await, Ok(true)),", "Sent::Yes(_) => false,", MARKLESS),
+    m("markless-gate-ends-it", "            Some(last) if !external_pull.forgot(job.id) => {", "            Some(last) if false && !external_pull.forgot(job.id) => {", AT_SLOT),
+    m("no-reading-ends-it", "    let v = match no_reading(read) {", "    let v = match read {", AT_SLOT),
+    m("unfailed-job-built-again", "s.failed.iter().rfind(|f| f.0 == *tx).cloned()", "Some(s.failed.last().cloned().unwrap_or((tx.clone(), 3, Unused { height: 0, reason: String::new(), cause: Cause::Slot })))", AT_SLOT, P),
+    m("signed-at-the-next-slot", "        if slot.is_some_and(|s| s != seq) {", "        if false && slot.is_some_and(|s| s != seq) {", NO_OTHER),
+    m("built-at-the-next-slot", "                return match at_its_slot(adapter, lane, known).await {", "                return match anyhow::Ok(true) {", NO_OTHER),
+    m("taken-back-as-a-second-failure", "f.0 != tx || f.2.height != failed.height;", "f.0 != tx || f.2.height <= failed.height;", NO_OTHER, P),
+    m("taken-back-without-its-hash", "                tx_hash: Some(tx.clone()),\n                outer_nonce: Some(slot),", "                tx_hash: Some(String::new()),\n                outer_nonce: Some(slot),", NO_OTHER),
+    m("unsaid-sends-forgotten", "s.earlier || s.unsaid", "s.earlier", UNSAID, P),
+    m("unsaid-job-ends-at-once", "if (over || passed) && external_pull.forgot(job.id) =>", "if external_pull.forgot(job.id) =>", UNSAID),
+    m("forgotten-hash-goes-on", "            .is_none_or(|s| s.earlier || s.unsaid)", "            .is_none_or(|s| s.unsaid)", MARKLESS, P),
     near("near-refused-in-its-chunk-is-reverted", "if let Some(e) = v.pointer(IN_CHUNK) {", "if let Some(e) = v.pointer(IN_CHUNK).filter(|_| false) {", WHOLE),
     near("near-router-refused-in-its-chunk-is-reverted", "if let Some(e) = v.pointer(IN_CHUNK) {", "if let Some(e) = v.pointer(IN_CHUNK).filter(|_| !escrow) {", REFUSED),
     near("near-wrong-nonce-is-the-jobs", 'Some("InvalidNonce") => Cause::Slot,', 'Some("InvalidNonce") => Cause::Job,', REFUSED),

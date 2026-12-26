@@ -3059,7 +3059,7 @@ pub(crate) mod tests {
             }));
             let a = on_chain(&c).await;
             a.scan_from.lock().unwrap().insert(tx.clone(), (7, whole));
-            let payload = json!({"id": 5, "kind": "signed_op", "op": job.op});
+            let payload = json!({"id": 5, "kind": "signed_op", "op": job.op, "sent": false});
             let (pull, o) = fake_external_pull(Fake {
                 tokens: json!([]),
                 inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 4, "payload": payload}]),

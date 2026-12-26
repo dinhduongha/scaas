@@ -34,12 +34,14 @@ pub struct ExternalPull {
 struct Sends {
     /// One went out that this process does not know: the row said so when it first sent one itself.
     earlier: bool,
+    /// Found again at a start by a row that does not say whether an earlier one went out.
+    unsaid: bool,
     /// Hash and lane sequence of each that may have run; one shown not to have run is taken out.
     known: Vec<(String, u64)>,
     /// How many of them ran, reverted and were billed while another's outcome was unknown.
     billed: u32,
-    /// Those that failed with their slot unused (NODE-LANE-0026): hash, slot, height and cause.
-    failed: Vec<(String, u64, u64, Cause)>,
+    /// Those that failed with their slot unused (NODE-LANE-0026): hash, slot and failure.
+    failed: Vec<(String, u64, Unused)>,
 }
 
 /// The most transactions of one job kept: the oldest is then sent `earlier`.
@@ -761,6 +763,20 @@ impl ExternalPull {
         }
     }
 
+    /// [`Self::sent_before`] of the one transaction that a row in flight names at a start.
+    pub(crate) fn found(&self, job: &Job, tx: &str, nonce: u64) {
+        self.sent_before(job, tx, nonce);
+        if let Some(s) = self
+            .sent
+            .lock()
+            .ok()
+            .as_mut()
+            .and_then(|m| m.get_mut(&job.id))
+        {
+            s.unsaid = job.sent.is_none();
+        }
+    }
+
     /// Transaction `tx` of job `id` did not run and never will.
     pub(crate) fn never_ran(&self, id: i64, tx: &str) {
         if let Some(s) = self.sent.lock().ok().as_mut().and_then(|m| m.get_mut(&id)) {
@@ -789,7 +805,10 @@ impl ExternalPull {
             return false;
         };
         let (tx, slot) = sent;
-        let mut same = s.failed.iter().filter(|f| f.3 == failed.cause);
+        // the very failure counted already is no second one
+        let other = |f: &&(String, u64, Unused)| f.0 != tx || f.2.height != failed.height;
+        let same = s.failed.iter().filter(other);
+        let mut same = same.filter(|f| f.2.cause == failed.cause);
         let again = match failed.cause {
             Cause::Job => same.next().is_some(),
             Cause::Chain => same.any(|f| f.1 != slot),
@@ -799,9 +818,8 @@ impl ExternalPull {
             // the first stays: its slot tells whether the lane went on
             s.failed.remove(1);
         }
-        s.failed.retain(|f| f.0 != tx || f.3 != failed.cause);
-        s.failed
-            .push((tx.into(), slot, failed.height, failed.cause));
+        s.failed.retain(|f| f.0 != tx || f.2.cause != failed.cause);
+        s.failed.push((tx.into(), slot, failed.clone()));
         again
     }
 
@@ -810,7 +828,15 @@ impl ExternalPull {
         let m = self.sent.lock().ok();
         let s = m.as_ref().and_then(|m| m.get(&id));
         let mine = s.into_iter().flat_map(|s| &s.failed).filter(|f| f.0 == tx);
-        mine.map(|f| f.2).max().unwrap_or(0)
+        mine.map(|f| f.2.height).max().unwrap_or(0)
+    }
+
+    /// The transaction of job `id` that went out last, its slot and its failure, where that left the slot unused.
+    pub(crate) fn unsettled(&self, id: i64) -> Option<(String, u64, Unused)> {
+        let m = self.sent.lock().ok()?;
+        let s = m.get(&id)?;
+        let (tx, _) = s.known.last()?;
+        s.failed.iter().rfind(|f| f.0 == *tx).cloned()
     }
 
     /// Whether a transaction of job `id` other than `tx` may have run.
@@ -820,12 +846,12 @@ impl ExternalPull {
         s.is_some_and(|s| s.earlier || s.known.iter().any(|t| t.0 != tx))
     }
 
-    /// Whether a transaction of job `id` went out whose hash this process does not know.
+    /// Whether a transaction of job `id` went out, or may have, whose hash this process does not know.
     pub(crate) fn forgot(&self, id: i64) -> bool {
         let m = self.sent.lock().ok();
         m.as_ref()
             .and_then(|m| m.get(&id))
-            .is_none_or(|s| s.earlier)
+            .is_none_or(|s| s.earlier || s.unsaid)
     }
 
     /// Job `id` has ended.
