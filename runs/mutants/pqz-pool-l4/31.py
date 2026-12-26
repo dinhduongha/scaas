@@ -57,7 +57,7 @@ TASKS["31"] = [
         "    match u32::try_from(same.count()).is_ok() {\n",
         _STALE,
     ),
-    _m31("submit-past-the-last-block", _TR, "row.until.is_some_and(|u| head > u)", "row.until.is_some_and(|u| head == u)", _STALE),
+    _m31("submit-past-the-last-block", _TR, "head(&pool).await?.0 > until", "head(&pool).await?.0 == until", _STALE),
     _m31(
         "submit-of-an-ended-operation",
         _TR,

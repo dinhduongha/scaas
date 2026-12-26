@@ -98,7 +98,7 @@ TASKS["33"] = [
     ),
     _m33(
         "import-reads-the-history",
-        [(_AU, "audit(&sdk, &req, Some(given)).await", "{ let _ = given; audit(&sdk, &req, None).await }")],
+        [(_AU, "audit(&sdk, &req, Some(&given)).await", "{ let _ = given; audit(&sdk, &req, None).await }")],
         "exported_evidence_is_verified_then_kept",
     ),
 ]

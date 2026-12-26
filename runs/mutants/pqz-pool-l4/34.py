@@ -15,6 +15,7 @@ _READS = """    let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
         .await?;
+    super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---
 """
 _OPEN = "    let (words, key) = w.step_one(no).await?;\n"
