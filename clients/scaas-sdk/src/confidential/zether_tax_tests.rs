@@ -2062,7 +2062,7 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     w[2..10].copy_from_slice(&n.to_be_bytes());
     // no auditor's copies: its points are the point at infinity, all zero
     let copies = point(&a["net"]["cAud"]).iter().any(|b| *b != 0);
-    w[10] = 2 * u8::from(copies) | u8::from(receivers.len() == 3);
+    w[10] = (u8::from(copies) << 1) | u8::from(receivers.len() == 3);
     w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
     // each payment's own pointers
     let ptr = |of: u8| {
