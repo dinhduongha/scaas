@@ -63,7 +63,11 @@ TASKS["B"] = [
     ("pause-of-no-end", [(_R, "(counted && until != 0).then_some(until)", "counted.then_some(until)")], _PAUSE, "never paused"),
     # a newer pin: an incremental read from the older one
     ("older-block-not-compared", [(_R, "if !a.same && pool.hash_at(at, a.number).await?.0 != a.hash {", "if false {")], _PREFIX, "another block"),
-    ("shorter-block-goes-on", [(_R, "    if p.after.is_some()\n        && (next < from.tree.next", "    if false\n        && (next < from.tree.next")], _PREFIX, "shorter"),
+    ("shorter-block-goes-on", [(_R, "    if p.after.is_some()\n        && (next < from.tree.next", "    if false\n        && (next < from.tree.next")], _PREFIX, "a delivery fewer"),
+    # its three counts no root holds, one by one; the leaves' alone is equivalent: `pages` holds the last run to `nextIndex`
+    ("fewer-deliveries-go-on", [(_R, "(delivery_count < from.delivery || spend_count < from.spend)", "spend_count < from.spend")], _PREFIX, "a delivery fewer"),
+    ("fewer-spends-go-on", [(_R, "(delivery_count < from.delivery || spend_count < from.spend)", "delivery_count < from.delivery")], _PREFIX, "a spend fewer"),
+    ("fewer-deposits-go-on", [(_R, "&& deposit_count < from.deposit))", "&& false))")], _PREFIX, "a deposit fewer"),
     ("root-of-two-blocks-is-the-source-s-fault", [(_R, "Err(SdkError::Rpc(_)) if self.moved => self.denied(),", "Err(SdkError::Rpc(_)) if self.moved && self.pin.is_none() => self.denied(),")], _PREFIX, "newer_block_of_another_prefix_restarts_the_read"),
     ("pruned-block-restarts-the-read", [(_R, "        if let (Err(SdkError::Rpc(_)), Some(a)) = (&got, pin) {", "        if let (Err(SdkError::Rpc(_)), Some(a)) = (&got, pin.filter(|_| false)) {")], _KEEP, "pruned_block_keeps_the_runs_read"),
     ("deposits-kept-over-a-moved-epoch", [(_R, "        Some(_) => 0,\n        None => from.deposit,", "        Some(_) => from.assoc.next,\n        None => from.deposit,")], _MOVED, "epoch_moved_between_runs_rereads_the_deposits"),

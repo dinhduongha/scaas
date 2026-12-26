@@ -48,6 +48,14 @@ pub(super) fn lengthen(w: &W1, n: u64, filler: impl Fn(u64) -> u64) {
     put_word(&w.c, &t, &slot("nextIndex"), &with_field(c, "rootCount", 1));
 }
 
+/// The count `label` of `w`'s pool one lower.
+fn one_fewer(w: &W1, label: &str) {
+    let (t, at) = (token(w), slot(label));
+    let c = get_word(&w.c, &t, &at);
+    let (n, _) = crate::confidential::pool_deposit::tests::counted(c, label);
+    put_word(&w.c, &t, &at, &with_field(c, label, n - 1));
+}
+
 thread_local! {
     /// the leaves of the page set this thread's pool began with
     static OWN: core::cell::Cell<Option<u64>> = const { core::cell::Cell::new(None) };
@@ -211,20 +219,40 @@ async fn unfinished_read_commits_nothing() {
 }
 
 /// A newer block that does not hold the runs read as its prefix (another leaf below them, fewer leaves, another block at the
-/// height they were read at): the read starts again from position 0 at that block, and shows its notes.
+/// height they were read at; the same leaves, which their root says, and one delivery, spend or deposit fewer, which no root
+/// does): the read starts again from position 0 at that block, and shows its notes.
 #[tokio::test(flavor = "multi_thread")]
 async fn newer_block_of_another_prefix_restarts_the_read() {
     use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
     let want = fresh("import_lines", "full").await;
-    for what in ["another leaf", "shorter", "another block"] {
+    for what in [
+        "another leaf",
+        "shorter",
+        "another block",
+        "a delivery fewer",
+        "a spend fewer",
+        "a deposit fewer",
+    ] {
         let w = long("import_lines", "full", 2 * RUN + 1).await;
         // the other branch's words, taken from a pool of its own
         let other = long("import_lines", "full", 2 * RUN + 1).await;
         match what {
             "shorter" => lengthen(&other, 20, |i| i),
             "another leaf" => lengthen(&other, 2 * RUN + 1, |i| i + u64::from(i == 100)),
+            "a delivery fewer" => one_fewer(&other, "deliveryCount"),
+            "a spend fewer" => one_fewer(&other, "spendCount"),
+            "a deposit fewer" => {
+                let n = positions(&other.c, &token(&other)).len() as u64;
+                let at = slot("depositLabels.length");
+                put_word(&other.c, &token(&other), &at, &be(n - 1));
+            }
             _ => {}
         }
+        // what a read of that branch alone shows
+        let want = match what.ends_with("fewer") {
+            true => other.scan().await.notes,
+            false => want.clone(),
+        };
         let words = other.c.lock().unwrap().storage.clone();
         let undone = Arc::new(AtomicBool::new(false));
         let now = undone.clone();
