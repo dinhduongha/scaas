@@ -2297,7 +2297,10 @@ recorded, and the job is `dead`. From one that does not, a claimed job whose pay
 with `unknown: not known whether a transaction was sent`, never `dead`: a sent job that an older build put back may
 have landed. For such a source "cannot be read" covers every refusal of the job's content, a named one too
 (`HEX_ARGS_REFUSED`, an entry not on the allow-list): the job may have been sent under an earlier build, so it ends
-`consumed` (controller call 2026-12-26). The job shape changes, so operators need a note: the declaration, the
+`consumed` (controller call 2026-12-26). From a source that declares the field, and in the node's own queue, a payload
+that decodes and that this node's configuration refuses is not one that cannot be read: it is the node's own
+refusal, ended after its mark's read ([submit-lanes.md](submit-lanes.md#own-refusal); SPECIFIED). The job shape
+changes, so operators need a note: the declaration, the
 field, and that a source without them gets `consumed` for every such job. It is the row
 `relay-poll-sent` of `ops.md`'s upgrade notes. When its slot is
 filled is the lane's own rule: the EVM lane's [cold start](submit-lanes.md#NODE-LANE-0004)
