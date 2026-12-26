@@ -406,6 +406,11 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   used only when the returned `kemPkHash`, key bytes and signature equal the entry's. Any difference is a miss (a
   reorganisation can replace a record at an unchanged version number): the returned record is checked in full,
   one that fails is `PAY_ENVELOPE_KEY_UNVERIFIED`, and the entry is replaced only after the check passed.
+  **The cache's file is the wallet's own, sealed or authenticated** (review row R3-F1): a file says nothing of
+  who wrote it, so an entry read from one is not a checked entry. A wallet that keeps the cache between runs
+  seals or authenticates its file, as it does the kept record, and an entry that came from a file is checked
+  in full at its first use, before it counts. As built (`70b1749f0`, UNAUDITED): `ua-rs` makes that first-use
+  check (`KemCache::from_entries`); the SDK starts every build with an empty cache and writes no file.
 - **The wallet shows what it resolved** before it proves: the tax account, whether the auditor reads, each
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5). **The last payment is looked for on both

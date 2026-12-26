@@ -820,12 +820,7 @@ a PQZ payment of one id are two payments, each under its family's name.
    for good: the name and, in one byte, how the payment ended: landed; a balance nonce spent, the end not proven; or
    nothing spent by it, which is an expiry and a note spent by another call alike (2c). Landed wins over the other two,
    and the spent nonce over the third. So a stub answers what its rows would have answered, and no answer says more than
-   is known. **A paid reference outlives the prune** (SPECIFIED, nothing built; PQZ, whose kept record holds no
-   reference; review row R2-23): the row of a payment that carries a reference holds from its first write, and its
-   stub keeps, a keyed name of the payee's UA and the reference, formed as the payment's name is (1) under an input
-   kind of its own. Another id to that payee under the same reference so answers `PayIdPaid` until the person
-   confirms, from the rows and after the prune from the stub; the reference, its salt and an unkeyed hash of either
-   stand nowhere in the store. Such a stub is longer by that name, which lowers the count below. **A decided row is small:** once the chain decided it, a row drops its proof, its ciphertexts and its
+   is known. **A decided row is small:** once the chain decided it, a row drops its proof, its ciphertexts and its
    calldata, and keeps what the display of the operation and this rule need; a row that may still land keeps every byte
    a resend needs. The record of a payment with a row that may still land is never dropped; any other record may be, at
    the cost of one read (5). The bound is the state item's own size, 16 MiB: at 45 bytes a stub, the estimate of its
@@ -1062,6 +1057,11 @@ Note for the Zether pool's rows (revision 7, on its own branch; nothing of it is
 gives "—" to every pool entry on the premise that none has a lane nonce of the user's. Answer 2's reading (a
 signed entry whose counter view is a lane) removes that premise for a signed deposit and an ASP root there too;
 that cell is for the Zether round to check against its own rules (ZAP-0077, its counters).
+
+Open, designed after the Zether L4 round (review row R2-23): **a paid reference once its row is pruned.** A Zether
+payment's kept record names its reference and the review compares it while the record is kept; PQZ's kept record
+holds none, and notes under another UA of the seed are not looked at, so there a reference already paid is not known
+after its row is gone. What a stub keeps for it is not designed here.
 
 ## 10. Owner rulings
 

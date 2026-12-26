@@ -2011,7 +2011,13 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     not a missing item, and keeps its own name (`PAY_ENVELOPE_NO_KEY`, `KEY_REGISTRATION_UNVERIFIED`).
 - **The key cache: public keys of all three kinds; it replaces the fetch and the check of bytes that are fixed
   for good, never the read of what can change** (ruled, R27). A wallet may keep, between builds, public keys and
-  the result of checking them. Secret keys are never part of this cache.
+  the result of checking them. Secret keys are never part of this cache. **The cache's file is the wallet's own,
+  sealed or authenticated** (review row R3-F1): an entry is the result of a check, and a file that somebody else
+  can write would hand that result over unchecked. As built (`70b1749f0`, UNAUDITED): the SDK starts every build
+  with an empty `KeyCache` and writes no file; `ua-rs` takes the entries of a file as checked
+  (`KeyCache::from_entries`) and checks none of them again, so until a sealed file is built the rule rests on
+  the caller of `ua-rs`; a payment KEM entry read from a file is checked in full at its first use
+  (`KemCache::from_entries`). Not built: the sealed or authenticated file.
 
   | Kind | Cached: immutable bytes and the result of their check | Read fresh in the build read, once for each payment |
   |---|---|---|

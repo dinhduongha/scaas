@@ -579,7 +579,9 @@ envelope and memo in state; every reader from state.**
   whatever it holds. **What a reader fetches beyond the pages is a function of the pages' public content,
   never of a match and never of what the wallet holds.** A wallet that re-opens envelopes calls
   `paymentKemAt(recipient, 1, version)` for **every** kind 4 entry of the read that carries an envelope, once per
-  envelope, in page order and then role order (the recipient and the version are in the page), or for none; it
+  envelope (the recipient and the version are in the page), or for none. **A read's calls go out side by side,
+  so their order is not fixed and nothing may rest on it** (review row C3-3): what is fixed is the set, one
+  call per envelope by recipient and version, a recipient asked again for each. It
   fetches nothing on account of the entries whose nullifier is its own, **and it skips no call because the record
   is in its cache**. A payer holds its seller's record from the build and a wallet restored from the seed holds
   none: a skipped call would mark exactly that client's purchases. The cache (part 1's
@@ -587,7 +589,7 @@ envelope and memo in state; every reader from state.**
   a cached key re-opens an envelope only after the returned `kemPkHash` and bytes equal the entry's. **The
   calls are sent whole before any check a cache can save:** every `paymentKemAt` call of the read is issued,
   and answered or failed, before the wallet verifies a record's signature, looks into its cache or opens an
-  envelope. No request waits on a verification, so the time of a request, as its order, is the same for a
+  envelope. No request waits on a verification, so the time of a request is the same for a
   wallet with a warm cache and for one with none (the pool SDK's rule covers "the time it sends them",
   ZAP-0078). These calls
   are keyed by a recipient the page names, not by the reader, and they are the only reads of a recovery beside
@@ -608,7 +610,11 @@ envelope and memo in state; every reader from state.**
   built fallback is not extended:** without the Zether key a kind-3 credit takes the spend's `w` from the
   reader's own line, and a taxed spend's `w` is the sum of the legs, so a leg read without its key is `unknown`
   and never `w` (a payer that pays itself a leg would otherwise be shown the whole split as one credit).
-  `unknown`, `unverified` and `above bound` keep their meaning, per leg. The auditor reader (`zether-prover`
+  `unknown`, `unverified` and `above bound` keep their meaning, per leg. **The split a payer's recovery shows is
+  the payer's word, not a checked amount** (review row R4-13): `N`, `T` and `F` come from the split memo the
+  payer wrote (ZPX-0009) and the chain proves their sum `w` alone, so they are `unverified` whatever is known
+  of the note, and `unknown` when they do not sum to `w`; a leg's checked amount is what its receiver opens
+  under its own key. The auditor reader (`zether-prover`
   `state.rs`) returns one copy per leg with its `keyEpoch`. **An older wallet** refuses kind 4 on a line it
   follows (`Error::Argument` today), which would leave a partial balance: a token whose catalogue row names the
   taxed entry is opened only by a release that lists it. The SDK compares the token's release with its own
@@ -674,12 +680,12 @@ fallback reports `N + T` and turns it red; the auditor reader returns `M` copies
 (a reader whose supported list lacks the release: `POOL_RELEASE_UNSUPPORTED` before any page is read, the
 checkpoint unchanged, no balance), **`zpool_tax_recovery_trace_equal`** (a recording node; **run with empty caches, and again with
 unequal warm ones**: the wallet that built the payment and holds its seller's KEM record, a wallet restored from
-the same seed that holds none, and one that holds the records of other sellers. The requests of a recovery, and
-their order, are the same for all three, and the same for a wallet that owns a taxed spend with an envelope, for
+the same seed that holds none, and one that holds the records of other sellers. The requests of a recovery,
+compared as a sorted list, are the same for all three, and the same for a wallet that owns a taxed spend with an envelope, for
 one that owns none, and for one whose envelope fails to open; `paymentKemAt` is asked for every
-envelope-bearing entry of the page, in page order, or for none. **The page of the test holds an entry with both
-envelopes and two entries to one recipient at one version:** the asserted list is the exact ordered calls, one
-per envelope, the role 0 call before the role 1 call of one entry and the repeated recipient asked twice.
+envelope-bearing entry of the page, or for none. **The page of the test holds an entry with both
+envelopes and two entries to one recipient at one version:** the asserted list is the calls by recipient and version, sorted, one
+per envelope, the repeated recipient asked twice.
 **With a test hook that delays every signature verification** by longer than the whole read: in the ordered log
 of requests and verifications every request precedes the first verification, for the cold wallet as for the warm
 one. Mutants, each turning it red: one that fetches
