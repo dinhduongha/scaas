@@ -155,3 +155,49 @@ async fn a_step_two_waits_or_is_built_again_until_it_landed() {
     let now = w.step_two(UNTIL).await.unwrap();
     assert!(matches!(now, PqzAnonStepTwo::Landed), "{now:?}");
 }
+
+/// PQP-0091, PQP-0116: a step 2 goes to the gateways that list it, else by the payer named; with neither it has no path.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_two_goes_where_it_is_listed() {
+    use super::super::world::fake_chain::{fake, serve, CHAIN_ID};
+    use crate::op::SubmitPath;
+    let mut w = world().await;
+    let g = fake();
+    let url = serve(g.clone()).await;
+    w.over(&[url]).await;
+    w.scan().await;
+    let p = w.ready(UNTIL).await;
+    let lists = |e: &str| {
+        let pool = json!({"token": low(TOKEN), "design": "pqz", "relayers": [], "fee_min": {}, "release_margin_blocks": 8,
+            "fee0_entries": [e]});
+        g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+            "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
+    };
+    let payer = Some(KeyRef::Native {
+        seed: w.r.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    });
+    let op = w.sdk.op();
+    let quote = async |path| match op.quote(p.clone(), path).await {
+        Ok(q) => (format!("{:?}", q.path), q.gateways),
+        Err(e) => (e.code().to_owned(), vec![]),
+    };
+    let none = ("SubmitPathNone".to_owned(), vec![]);
+    lists("mtxPoolRagequit");
+    assert_eq!(quote(SubmitPath::Gateway).await, none);
+    assert_eq!(quote(SubmitPath::Auto { payer: None }).await, none);
+    // by the payer, whose own gas this chain names no figure for
+    let own = SubmitPath::Auto {
+        payer: payer.clone(),
+    };
+    assert_eq!(quote(own).await, ("GasUnquoted".to_owned(), vec![]));
+    lists("mtxPoolDepositComplete");
+    let gateway = ("Gateway".to_owned(), vec![0]);
+    assert_eq!(quote(SubmitPath::Auto { payer }).await, gateway);
+    let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    lists("mtxPoolRagequit");
+    let late = op.submit(p.clone(), q).await;
+    assert_eq!(late.map_err(|e| e.code()), Err("SubmitPathNone"));
+    assert_eq!(g.lock().unwrap().bodies.len(), 0);
+}

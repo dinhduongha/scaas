@@ -98,7 +98,7 @@ async fn two_wallets_with_different_matches_make_equal_reads() {
 }
 
 /// PKR-0006, ARCH-POS-0015: a node that loses its state at any request of the read hands over to the next one, and the answer is
-/// the whole read's; what it had answered is not asked again.
+/// the whole read's. What a root proves is not asked again; the deliveries and the spends, which none does, are the last source's own.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_node_lost_at_any_request_hands_over() {
     let mut w = World::payee(false).await;
@@ -120,10 +120,13 @@ async fn a_node_lost_at_any_request_hands_over() {
         let (a, b) = [&first, &second]
             .map(|n| std::mem::take(&mut *n.log.lock().unwrap()))
             .into();
-        for page in ["leaves", "deposits", "deliveries", "spends"] {
-            let of = |l: &[String]| l.iter().filter(|x| x.starts_with(page)).count();
-            assert!(of(&b) <= 1, "{page} again after {left}: {b:?}");
-            handed += usize::from(of(&a) == 1 && of(&b) == 0);
+        let of = |l: &[String], page| l.iter().filter(|x| x.starts_with(page)).count();
+        for page in ["leaves", "deposits"] {
+            assert!(of(&b, page) <= 1, "{page} again after {left}: {b:?}");
+            handed += usize::from(of(&a, page) == 1 && of(&b, page) == 0);
+        }
+        for page in ["deliveries", "spends"].iter().filter(|_| !b.is_empty()) {
+            assert_eq!(of(&b, page), 1, "{page} after {left}: {b:?}");
         }
     }
     assert!(handed > 0, "no page of the first node was ever kept");
@@ -1538,4 +1541,62 @@ fn debug_prints_no_amount_and_no_note() {
     assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
     let link = crate::confidential::pqz_pool::audit::Link::Read(98_765);
     assert_eq!(format!("{link:?}"), "Link");
+}
+
+/// PQP-0117: a kept item that is lost or altered is read from the chain again by the very next scan, and is kept again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_or_altered_item_is_read_again() {
+    let mut w = World::owner(false).await;
+    w.keyed(1);
+    let own = wallet(OWNER);
+    let me = own.pqz_pool_spend(OWNER_UA).unwrap();
+    let a = w.sim.public(1_000);
+    w.merged(&a, 300, &me);
+    w.land();
+    let want = w.scan().await.notes;
+    assert_eq!(want[0].live_value, value(689));
+    let text = |b: &[u8]| {
+        let v: serde_json::Value = serde_json::from_slice(b).ok()?;
+        Some(v.get("v")?.as_str()?.to_owned())
+    };
+    let kept: Vec<String> = w.mem.items().values().filter_map(|b| text(b)).collect();
+    let mut met = 0;
+    for t in kept.iter().filter(|t| t.len() > 1) {
+        for lost in [true, false] {
+            {
+                let mut items = w.mem.items();
+                let all = items.iter();
+                let mut at = all.filter(|(_, b)| text(b).as_ref() == Some(t));
+                // what a scan since replaced
+                let Some((n, b)) = at.next().map(|(n, b)| (n.clone(), b.clone())) else {
+                    continue;
+                };
+                drop(at);
+                let mut v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+                v["v"] = t.chars().rev().collect::<String>().into();
+                match lost {
+                    true => _ = items.remove(&n),
+                    false => _ = items.insert(n, serde_json::to_vec(&v).unwrap()),
+                }
+            }
+            met += 1;
+            let what = format!("lost {lost}: {}", &t[..t.len().min(60)]);
+            w.later();
+            let got = w.try_scan().await;
+            assert_eq!(
+                got.map(|n| n.notes).map_err(|e| e.code()),
+                Ok(want.clone()),
+                "{what}"
+            );
+            w.asked();
+            w.later();
+            w.scan().await;
+            let again = w.asked();
+            assert!(
+                !again.iter().any(|l| l.starts_with("leaves 0")),
+                "{what}: {again:?}"
+            );
+        }
+    }
+    assert!(met >= 8, "{met} of {}", kept.len());
 }

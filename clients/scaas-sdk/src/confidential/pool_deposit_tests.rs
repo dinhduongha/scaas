@@ -18,7 +18,7 @@ use crate::confidential::pool_read::tests::{
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be};
-use crate::op::{OpState, SubmitPath};
+use crate::op::{state, OpState, SubmitPath};
 
 const RECIPIENT: &str = "0x1111111111111111111111111111111111111111";
 const FAR: u64 = 1 << 40;
@@ -702,6 +702,10 @@ async fn hidden_deposit_pays_the_confirmed_door() {
         let e = api.zether_anon_deposit_hidden(q).await;
         assert_eq!(code(e), "Argument", "{what}");
     }
+    state::fill(&d.r.s, &d.r.store, Some(10_000)).await;
+    let full = api.zether_anon_deposit_hidden(good.clone()).await;
+    assert_eq!(code(full), "StateFull", "no room for its row");
+    state::fill(&d.r.s, &d.r.store, None).await;
     let p = api.zether_anon_deposit_hidden(good.clone()).await.unwrap();
     let t = &p.t.message["statement"]["transfer"];
     assert_eq!(t["beneficiaryUA"], json!(good.relayer.relayer));

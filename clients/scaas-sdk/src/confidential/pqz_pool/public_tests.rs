@@ -664,7 +664,7 @@ async fn availability_names_what_does_not_fit() {
     put_word(&r.c, &r.token, &slot_of("pqzVerifierUA").0, &eoa);
     let unreached = PqzAnonAvailability {
         unreached: true,
-        ..no
+        ..no.clone()
     };
     assert_eq!(is(&r.s).await.unwrap(), unreached);
     let e = Endpoint::new("http://127.0.0.1:9", Class::Named, None, None).unwrap();
@@ -678,8 +678,59 @@ async fn availability_names_what_does_not_fit() {
         ..Lean::default()
     });
     r.s.lean.lock().unwrap().insert("local".into(), lean);
-    assert_eq!(is(&r.s).await.unwrap(), yes);
+    // a verdict it could have, and a step 2 this build does not make (PQP-0091)
+    assert_eq!(is(&r.s).await.unwrap(), no);
     // a token without a pool, and a node that does not answer
     answer(&r.c, &r.token, poolOnCall::SELECTOR, &be(0));
     assert_eq!(code(is(&r.s).await), "Argument");
+    let (gone, _) = r.peer(|c| c.rpc[0].url = "http://127.0.0.1:9".into()).await;
+    assert_eq!(
+        code(is(&gone).await),
+        "EndpointAllFailed",
+        "the read's own error"
+    );
+}
+
+/// CLI-SDK-0009: a row a gateway took, sent again by a payer, takes its own figure, whatever other operation the quote was made for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_sent_by_its_payer_takes_its_own_figure() {
+    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    let path = SubmitPath::SelfRelay { payer: p.payer() };
+    let own = r.s.op().quote(a.clone(), path).await.unwrap();
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    let mut other = own.clone();
+    other.gas_limit = own.gas_limit / 10;
+    (other.gas, other.regular_gas) = (Some(other.gas_limit), other.gas_limit);
+    r.s.op().resend(op.clone(), other).await.unwrap();
+    let row = state::row(&r.s, &op).await.unwrap();
+    assert_eq!(row.path, "self");
+    assert!(
+        row.gas_limit >= Some(own.gas_limit),
+        "{:?} of {}",
+        row.gas_limit,
+        own.gas_limit
+    );
+}
+
+/// PQP-0116: past its last block no entry of the pool is signed or posted, whatever its class.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_sent_past_its_last_block() {
+    let p = Pub::new(&["mtxPoolDepositPublic", "mtxPoolPostAspRoot"]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    let b = api.pqz_anon_post_asp_root(p.root(9)).await.unwrap();
+    let head = |n| {
+        let mut c = r.c.lock().unwrap();
+        (c.head, c.finalized) = (n, n);
+    };
+    head(FAR + 1);
+    for x in [&a, &b] {
+        let got = p.submits(x, SubmitPath::Gateway).await;
+        assert_eq!(code(got), "PreparedStale", "{}", x.entry());
+    }
+    assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, 0));
+    head(FAR);
+    assert_eq!(code(p.submits(&a, SubmitPath::Gateway).await), "Ok");
 }

@@ -381,3 +381,35 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     );
     assert_eq!(tight.sent(), 0);
 }
+
+/// A step 1 is proved only where the operations' item has room for its row and for its step 2's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_one_needs_room_for_both_rows() {
+    let w = World::new(1, |_| ()).await;
+    let p = w.prepare(w.deposit(None)).await.unwrap();
+    w.send(p).await;
+    let next = || {
+        let mut r = w.deposit(None);
+        r.batch = Some("1".into());
+        w.prepare(r)
+    };
+    let name = || "sdk.state".to_owned();
+    // a row at its bound: eight times 160 KiB of calldata, and 64 KiB
+    let row = 8 * 160 * 1024 + 65_536;
+    for (left, want) in [
+        (row, "StateFull"),
+        (2 * row - 1, "StateFull"),
+        (3 * row, "Ok"),
+    ] {
+        let item = w.store.get(name(), "test".into()).await.unwrap().unwrap();
+        let mut v: Value = serde_json::from_slice(&item.bytes).unwrap();
+        v["cursors"] = json!({});
+        let len = v.to_string().len();
+        v["cursors"] = json!({"x".repeat((16 << 20) - len - left): 1});
+        let bytes = serde_json::to_vec(&v).unwrap();
+        w.store.delete(name()).await.unwrap();
+        let put = w.store.put_if(name(), None, bytes, Default::default());
+        put.await.unwrap();
+        assert_eq!(code(next().await), want, "{left} left");
+    }
+}

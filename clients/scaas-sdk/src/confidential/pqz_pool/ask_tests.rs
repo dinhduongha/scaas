@@ -198,13 +198,29 @@ async fn pqz_signers_absent_is_named() {
         payer: None,
         submitter: true,
     };
-    told(
-        (&w, &sdk),
-        "hidden deposit",
-        (both.0, "AnonDepositUnavailable"),
-        async || c.pqz_anon_deposit_hidden(r.clone()).await,
-    )
-    .await;
+    // PQP-0091: this build makes no step 2 of an `OFFCHAIN` token, so no step 1 lands there, whatever path its verifier has
+    let ask = async || code(c.pqz_anon_deposit_hidden(r.clone()).await);
+    let fits = async || {
+        let a = c.pqz_anon_availability("local".into(), low(TOKEN)).await;
+        let a = a.unwrap();
+        (a.available, a.entry)
+    };
+    let free = ask().await;
+    assert!(
+        !["SignerPathUnconfigured", "AnonDepositUnavailable"].contains(&free),
+        "{free}"
+    );
+    assert_eq!(fits().await, (true, None), "the control");
+    w.verified(Some(verifier(0x44)));
+    assert_eq!(ask().await, "SignerPathUnconfigured");
+    path_to(&sdk, verifier(0x44));
+    let before = (sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst));
+    assert_eq!(ask().await, "AnonDepositUnavailable");
+    assert_eq!((sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst)), before);
+    assert!(w.node.c.lock().unwrap().sent.is_empty());
+    let two = Some("mtxPoolDepositComplete".to_owned());
+    assert_eq!(fits().await, (false, two));
+    w.verified(None);
 
     // step 2 alone: an own step 1 on the chain
     let w = world().await;
@@ -214,6 +230,10 @@ async fn pqz_signers_absent_is_named() {
         c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await
     })
     .await;
+    let state = crate::op::state::fill;
+    state(&w.sdk, &w.mem, Some(10_000)).await;
+    let full = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
+    assert_eq!(code(full), "StateFull", "no room for its row");
 
     // what a first spend owes; what landed owes nothing and needs no path
     let mut w = World::payee(false).await;
@@ -233,6 +253,12 @@ async fn pqz_signers_absent_is_named() {
             .await
     })
     .await;
+    let proofs = w.sdk.proofs.load(SeqCst);
+    state(&w.sdk, &w.mem, Some(10_000)).await;
+    let full = c.pqz_anon_withdraw_owed(w.r.clone(), nf.clone(), by.clone(), 100);
+    assert_eq!(code(full.await), "StateFull", "no room for its row");
+    assert_eq!(w.sdk.proofs.load(SeqCst), proofs);
+    state(&w.sdk, &w.mem, None).await;
     w.verified(Some(verifier(0x44)));
     w.sdk.lean.lock().unwrap().clear();
     w.step_b();

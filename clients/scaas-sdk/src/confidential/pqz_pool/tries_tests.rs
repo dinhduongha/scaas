@@ -553,3 +553,15 @@ async fn asp_reposts_root_and_original_attempt_lands() {
     o.land(&p);
     assert!(matches!(o.state(&a).await.state, OpState::Landed { .. }));
 }
+
+/// A withdraw the operations' item has no room for is refused before its proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_withdraw_without_room_for_its_row_is_not_proved() {
+    let o = Ops::new(false, &[2]).await;
+    let before = o.now().await;
+    state::fill(&o.w.sdk, &o.w.mem, Some(10_000)).await;
+    let full = o.prepare(o.ask(o.by(0, 2))).await;
+    o.nothing(full, "StateFull", &before, "full").await;
+    state::fill(&o.w.sdk, &o.w.mem, None).await;
+    assert_eq!(code(o.prepare(o.ask(o.by(0, 2))).await), "ok");
+}

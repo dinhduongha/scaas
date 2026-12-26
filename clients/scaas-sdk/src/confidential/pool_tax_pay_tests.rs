@@ -1923,16 +1923,8 @@ impl S {
     }
 
     /// The operations' item with `left` bytes of room; `None`: with all of it.
-    fn room(&self, left: Option<usize>) {
-        let mut items = self.t.d.r.store.items();
-        let b = items.get_mut("sdk.state").unwrap();
-        let mut v: Value = serde_json::from_slice(b).unwrap();
-        v["cursors"] = json!({});
-        let len = v.to_string().len();
-        if let Some(left) = left {
-            v["cursors"] = json!({"x".repeat((16 << 20) - len - left): 1});
-        }
-        *b = serde_json::to_vec(&v).unwrap();
+    async fn room(&self, left: Option<usize>) {
+        state::fill(self.sdk(), &self.t.d.r.store, left).await;
     }
 }
 
@@ -2173,19 +2165,19 @@ async fn taxpay_full_store() {
         state::put_cursor(s.sdk(), "x", 1).await.unwrap();
         let v = s.review(&r).await.unwrap();
         let before = s.now().await;
-        s.room(Some(10_000));
+        s.room(Some(10_000)).await;
         let full = s.pay(&r, &v.confirm).await;
         s.nothing(full, "StateFull", &before, "before its proof")
             .await;
-        s.room(None);
+        s.room(None).await;
         let p = s.pay(&r, &v.confirm).await.unwrap();
         let op = s.sdk().op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
-        s.room(Some(10_000));
+        s.room(Some(10_000)).await;
         let before = s.now().await;
         let full = op.submit(p.clone(), q.clone()).await;
         s.nothing(full, "StateFull", &before, "at its submit").await;
-        s.room(None);
+        s.room(None).await;
         if overtaken {
             s.lose_record("deleted").await;
             s.review(&r).await.unwrap();

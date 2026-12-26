@@ -545,6 +545,26 @@ pub(crate) async fn room(sdk: &Sdk, more: usize) -> Result<(), SdkError> {
     }
 }
 
+/// The item in `store` with `left` bytes of room; `None`: with all of it.
+#[cfg(all(test, any(feature = "pqz", feature = "zether-anon")))]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
+pub(crate) async fn fill(sdk: &Sdk, store: &crate::vault::MemoryStore, left: Option<usize>) {
+    put_cursor(sdk, "x", 1).await.unwrap();
+    let mut items = store.items();
+    let b = items.get_mut(STATE).unwrap();
+    let mut v: Value = serde_json::from_slice(b).unwrap();
+    v["cursors"] = serde_json::json!({});
+    let len = v.to_string().len();
+    if let Some(left) = left {
+        v["cursors"] = serde_json::json!({"x".repeat(STATE_MAX - len - left): 1});
+    }
+    *b = serde_json::to_vec(&v).unwrap();
+}
+
 fn session(sdk: &Sdk) -> std::sync::MutexGuard<'_, Vec<Row>> {
     sdk.session_ops
         .lock()

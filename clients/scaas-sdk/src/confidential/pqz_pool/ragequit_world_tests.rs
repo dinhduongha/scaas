@@ -56,6 +56,10 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
         assert_eq!(code(c.pqz_anon_ragequit(r).await), e, "{what}");
         assert_eq!(proofs(&w.sdk), 0, "{what}");
     }
+    crate::op::state::fill(&w.sdk, &w.mem, Some(10_000)).await;
+    assert_eq!(code(c.pqz_anon_ragequit(ask(false)).await), "StateFull");
+    assert_eq!(proofs(&w.sdk), 0, "no room for its row");
+    crate::op::state::fill(&w.sdk, &w.mem, None).await;
     let p = c.pqz_anon_ragequit(ask(false)).await.unwrap();
     assert_eq!((p.entry(), proofs(&w.sdk)), ("mtxPoolRagequit".into(), 1));
     let row = p.t.pqz_pool.get().unwrap();

@@ -612,6 +612,13 @@ async fn withdraw_refused_before_a_proof() {
     let r = s.prepare(a).await;
     s.nothing(r, "Argument", &before, "a payee without CREATOR")
         .await;
+    state::fill(s.sdk(), &s.d.r.store, Some(10_000)).await;
+    for hidden in [false, true] {
+        let r = s.prepare(ask(hidden, 30)).await;
+        s.nothing(r, "StateFull", &before, "no room for its row")
+            .await;
+    }
+    state::fill(s.sdk(), &s.d.r.store, None).await;
     // the set is the chain profile's where it has one
     let own = |c: &mut crate::ChainProfile| {
         c.zether_pool = Some(crate::config::ZetherPoolRelease {
