@@ -610,7 +610,7 @@ decision whatever `meta` holds, and the job changes state only at its nonce's se
 round. <a id="expiry-read"></a>**The read that ends a job by time** (controller calls 2026-12-26; **BUILT**, UNAUDITED, on
 the EVM and Hedera lanes: `Chain::spent_past`, one read on one endpoint, its latest block named by hash, that block's own
 timestamp and number and the nonce in its state; **SPECIFIED** for door rows, with [NODE-GW-0011](gateway.md#door-lease), and for the
-other families, whose lanes still compare the deadline with their own clock and read at the latest block): a job is called
+other families ([their read](#expiry-family-read); as built their lanes compare the deadline with the node's own clock and read at the latest state): a job is called
 expired only when the block read is past the deadline its bytes sign (the block's own timestamp, or its number for a signed block number; [one rule](#expiry-deadline)), and where a record can be removed, inside its retention ([below](#expiry-retention)). The contract refuses the bytes
 in every later block, so a nonce unspent at that block cannot be spent by them: "expired" is then true, and a nonce spent
 is `consumed` at any block. While the chain has no such block the job is not called expired, whatever the node's clock says: it ends `SEND_WINDOW_CLOSED`, the deadline named. A stuck job stays `broadcast` under gap-fillers until its lane nonce is settled ([NODE-LANE-0004](#NODE-LANE-0004)),
@@ -688,13 +688,68 @@ A client that still wants the operation queues the **same** signed bytes again w
 on the **same** nonce; one that does not cancels the nonce. It never signs on a new nonce while the old bytes are valid,
 or both may land.
 
+<a id="expiry-family-read"></a>**The families' read** (controller calls 2026-12-26; owner: no, the owner may override;
+**SPECIFIED**, nothing built: as built the generic lane ends a job past its deadline by the node's clock, a grace and one
+`op_consumed` at the latest state). The rule above is one rule on every family, and its aim is one: a job is never `dead`
+while its operation may land or has landed. What differs by family is how a read names its block, and what the chain
+does with a transaction that is still out.
+
+1. **A block the request names.** Where the API reads a state at a block the request names (NEAR's `block_id`, a Cosmos
+   height, an Aptos ledger version, GRAM's masterchain seqno below), the read is [the EVM's](#expiry-read): one endpoint,
+   that block, its time and the record in its state.
+2. **No read by block** (Solana, Algorand, Sui, Soroban). The head's height and time are read first, then the record, on
+   the same endpoint and at the same commitment. The record's answer must name its own height, and that height must be
+   at or past the head that was read: a chain's time does not go back, so that state is past the deadline when the head
+   was. An answer below that head, or one that names no height, is unread ([the hold](#expiry-hold)). One answer that
+   carries the record and the chain's clock at one height is the same read in one call (Solana: the lane account and the
+   `Clock` sysvar in one `getMultipleAccounts`). The height an answer names: Solana `context.slot`, of an absent account
+   too; Soroban `latestLedger`; Algorand the box's `round`, and for an absent box, which algod answers 404 with no
+   round, the box list filtered by that name, which carries `round` (algod's API description at go-algorand `ea4fb39a`;
+   the release that first serves it was not checked); Sui's object reads name no checkpoint, so there the record and
+   the `Clock` come from one execution (`meta::lane_nonce` and the clock's time in one inspected transaction).
+   **Two reads that agree do not stand in for a named height:** an address may balance over nodes, and one of them far
+   behind answers both state reads while a live one answers the head. From the APIs' public descriptions, not from a
+   live network; which field gives the time is each adapter's to settle. Algorand's contracts compare with the previous
+   block's timestamp ([NET-ALG-0022](../networks/algorand.md#NET-ALG-0022)): a state after a block whose own timestamp
+   is past the deadline is past it.
+3. **GRAM reads one masterchain seqno, and the time is the account's own shard block's.** A shard block can be older
+   than the masterchain block that names it, and the wallet's transactions run under their shard block's time, so the
+   masterchain block's time proves nothing. TON Center v2's account answer at a seqno carries that shard block's time
+   (`sync_utime`), which is `t`, and the get-method at the same seqno runs under the same time; later shard blocks are
+   not earlier. Source: tonlib at `ton-blockchain/ton` `0488cdb7` (`TonlibClient.cpp`: `sync_utime` and a get-method's
+   `now` are the shard block header's `gen_utime`, `check-proof.cpp`; `validate-query.cpp`: a block's time is not
+   earlier than its predecessor's), confirmed on a local network before the node relies on it. v3's forms name no
+   block and are not used for this read. No margin is taken.
+4. **A family without a gap-filler** (every family but the EVM and Hedera) **ends the job at that read also while a
+   transaction of its own for the job is unseen.** Unspent at a block past the deadline, the contract refuses that
+   transaction in every later block: it can only fail, so the job is `dead` "expired before submit"; spent, `consumed`.
+   While the read is not past the deadline such a job stays `broadcast` (point 1 of the rule above): its transaction
+   may still land. **The ended job keeps no claim on the lane key's own sequence.** Its transaction may still be
+   included, fail, and take its slot and its fee. The lane signs its next transaction at the sequence the chain shows,
+   and a later job whose slot that transaction took is not seen at a used slot and goes back to `queued` (as built,
+   `lost`), never `dead` or `consumed` on that ground.
+5. **A contract's own refusal of the bytes as expired**, at a simulation or in a failed transaction, starts this read,
+   and the read's answer decides: spent, `consumed`; unspent at a block past the deadline, `dead` under the contract's
+   error; not past the deadline yet (the refusal came from a later state), unread, held and read again. The job is
+   never `dead` from the refusal alone, and the same bytes are not built or sent again.
+
+Tests (to write): `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
+a_state_answer_below_the_head_is_unread, an_answer_without_a_height_is_unread,
+an_unseen_transaction_does_not_keep_an_expired_job, an_expiry_refusal_starts_the_read_and_is_never_requeued}`,
+`ton::tests::the_expiry_time_is_the_shard_block_time`, `algorand::tests::an_absent_box_is_read_with_its_round`, each with
+its control. Mutants `family-expired-by-the-node-clock`, `state-below-the-head-counted`, `expiry-refusal-ends-dead`,
+`gram-time-from-the-masterchain-block`.
+
 <a id="expiry-hold"></a>**The only hold: `EXPIRY_UNREAD`** (**BUILT** on branch `node-pool-round` for the EVM and Hedera
 lanes, UNAUDITED). A job past its own `validUntil` whose read could not be made (the
 endpoint refuses a state read by block hash, or the read fails) stays `queued` under `EXPIRY_UNREAD` **with the time of
 its next check**, a fixed 60 s ahead, and the lane's poll skips it until then. That is the chain not read, never the
 signer's choice. A held job takes none of the poll's places (the EVM lane's poll takes 10 a round, oldest first): the
 round that first looks at a job holds it, and the next rounds read past it. At the check the job is read as any job
-(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)).
+(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)). On the families (SPECIFIED,
+[their read](#expiry-family-read)) a read is unread, and the job held the same way, when the head's time cannot be read,
+when the record's answer names a height below that head or none, and after a contract's expiry refusal until a read
+is past the deadline.
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
@@ -747,9 +802,28 @@ gives `t` is each adapter's to settle with the expiry read and was not verified 
 | Aptos (`move/aptos/sources/meta.move`) | `Account.lanes[lane] = {next, valid_until}`, `valid_until` the latest deadline of the ops that ran on the lane; an `Account` is never removed | `prune`, anyone, once `valid_until + PRUNE_DELAY_S < now` (2,592,000 s) | `D < t ≤ D + PRUNE_DELAY_S`: had the op run, the lane's `valid_until` would be `D` or later |
 | Solana (`solana/programs/scaas/src/account.rs`) | the lane PDA `{next, valid_until, rent_payer}`, the same `valid_until` | `prune` closes it once `now > valid_until + PRUNE_DELAY_S` (2,592,000 s) | `D < t ≤ D + PRUNE_DELAY_S` |
 | Sui (`move/sui/sources/meta.move`) | `Account.lanes[lane]`, the next nonce | nothing as built; with [NET-SUI-0012](../networks/sui.md#NET-SUI-0012) (SPECIFIED) `prune` once `now > valid_until + LANE_HORIZON_S` | as built `t > D`; with NET-SUI-0012 `D < t ≤ D + LANE_HORIZON_S` |
-| GRAM (`ton/contracts/jetton-wallet.tolk`) | the wallet's two lane generations, read by `get_lane_nonce` as a rotation at the read's time would leave them. The wallet refuses `validUntil ≤ now` and `validUntil > now + LANE_TTL` | the rotation, every `LANE_TTL` (2,592,000 s): an entry written at `x` is kept to `x + LANE_TTL`, no longer promised. The Mandate's lanes never rotate | `D ≤ t ≤ c + LANE_TTL`, `c` the block time of an earlier read of this job's lane that answered "not spent" (the build's), kept with the job across a restart: the op ran after `c` if at all. No such read kept: out of reach. The getter's own `now` stands for `t` when it is later (which clock a get-method runs under was not verified here) |
-| Soroban `signed_op` | the host's nonce entry of the signer, temporary, kept to the auth entry's `signatureExpirationLedger` (the host's rule, not this repository's: confirmed on a local network before the node relies on it); for a payment root also `ref_used` on the token, persistent | the ledger after `signatureExpirationLedger` | an absent nonce entry counts only in an answer whose `latestLedger` is no later than that ledger and at which the bytes are already refused (its close time past the root's `valid_until`) or after which they are (that ledger itself). Later only a ref read answers (one that needs a restore: out of reach); a root with none is out of reach |
+| GRAM (`ton/contracts/jetton-wallet.tolk`) | the wallet's two lane generations, read by `get_lane_nonce` as a rotation at the read's time would leave them. The wallet refuses `validUntil ≤ now` and `validUntil > now + LANE_TTL` | the rotation, every `LANE_TTL` (2,592,000 s): an entry written at `x` is kept to `x + LANE_TTL`, no longer promised. The Mandate's lanes never rotate | `D ≤ t` and, with `R` the wallet's `rotatedAt` in the same account answer and `T` = `LANE_TTL`: (a) `R ≤ D` and `t < R + T`; or (b) `R + T ≤ D` and `t < R + 2T`; or (c) `R + 2T ≤ D`, where the op never ran. Otherwise out of reach ([proof](#expiry-gram-window)). `t` is the account's own shard block time ([the families' read](#expiry-family-read), 3) |
+| Soroban `signed_op` | the host's nonce entry of the signer, temporary, kept to the auth entry's `signatureExpirationLedger` (the host's rule, not this repository's: confirmed on a local network before the node relies on it); for a payment root also `ref_used` on the token, persistent | the ledger after `signatureExpirationLedger` | an absent nonce entry counts only in an answer whose `latestLedger` is no later than that ledger and at which the bytes are already refused (its close time past the root's `valid_until`) or after which they are (that ledger itself). Later only a ref read answers (one that needs a restore: out of reach); a root with none is out of reach. `transfer`, `settle` and `cancel` sign no `valid_until` and carry no ref, so that ledger is their only deadline: an absent entry in an answer at exactly that ledger is `dead`, and a job first read after it is `consumed` with `unknown`, never `dead`: another relayer may have sent it (controller call 2026-12-26) |
 | Soroban `ua_metatx` | persistent entries of the contract (`ua_ref_used`, `paid`, `ua_nonce`, `member_accepted`) | archival, not deletion: the view then needs a restore | a view that needs a restore is out of reach (as built "unknown", which the generic lane ends `dead` at expiry) |
+
+<a id="expiry-gram-window"></a>**GRAM's window, from the contract** (`jetton-wallet.tolk` `signedOp`, `rotateLanes`, `laneNext`;
+controller call 2026-12-26; it replaces the time `c` of an earlier read, for which the pull path has no field).
+The wallet runs an op at a time `x` only with `D − T ≤ x < D` (`validUntil > now`, `validUntil ≤ now + T`), and it
+rotates before it writes, so right after the op `x − T < rotatedAt ≤ x`; `rotatedAt` only grows. Let `R` be its value
+at the read. (c) `R ≤ D − 2T` contradicts `R > x − T ≥ D − 2T`: the op never ran, whatever the lane shows; a new
+wallet's `R` is 0. (b) `R + T ≤ D` gives `x ≥ R`: the entry is in the current generation, which the getter answers
+while `t < R + 2T`. (a) `R ≤ D`: an entry written at `x ≥ R` is in the current generation; one written at `x < R`
+has `x ≥ D − T ≥ R − T`, so no rotation lies between it and `R` (one at `r` would put `R ≥ r + T > x + T`), the
+rotation at `R` moved it to the old generation (`R ≤ x + T` is less than two windows after the rotation before it),
+and the getter answers that while `t < R + T`. A later write of the lane only raises it. The bounds are strict where
+the contract's are: it refuses at `now = D`, takes `D = x + T`, drops the old generation at `t = R + T` and both at
+`t = R + 2T`. `R > D` is out of reach: two rotations may lie between the op and the read (`x = D − 1`, rotations at
+`D` and `D + T`), and then nothing of the op is left. `R` and the lane are of one account state: the account answer
+and the get-method at one masterchain seqno; an account that is not `active` there is out of reach. The Mandate's
+lanes never rotate: `D ≤ t` alone. Test (to write) `ton::tests::a_zero_lane_counts_by_the_wallets_rotation` (each of
+(a), (b), (c) at its two bounds and one second past, `R > D`, an account not active); it replaces
+`a_zero_lane_counts_only_inside_the_window_of_the_first_read`. Mutants `gram-window-not-strict`,
+`gram-rotated-after-the-deadline-counted`.
 
 A record with the same retention that no consumption read uses today (a mandate payment's ref on Aptos and Solana)
 takes the same window when one does; Solana's `Fill` is prunable from its own `valid_until` with no delay, so a read of
@@ -757,7 +831,6 @@ it never counts "not spent" past the deadline. The node's copy of a contract con
 `LANE_HORIZON_S`, `LANE_TTL`) is pinned to the contract's by a test. Tests (to write):
 `adapter::tests::an_expired_job_with_its_lane_out_of_reach_is_consumed_unknown_never_dead`,
 `aptos::tests::an_absent_lane_past_the_prune_delay_is_out_of_reach`, `solana::tests::a_closed_lane_past_the_prune_delay_is_out_of_reach`,
-`ton::tests::a_zero_lane_counts_only_inside_the_window_of_the_first_read`,
 `soroban::tests::{an_absent_host_nonce_past_its_expiration_ledger_is_out_of_reach, a_view_that_needs_a_restore_is_out_of_reach_at_expiry}`,
 each with its control (the same read inside the window: `dead`). Mutants `absent-lane-unspent-past-the-window`,
 `out-of-reach-ended-dead`.

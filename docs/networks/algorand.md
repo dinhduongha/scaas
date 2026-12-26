@@ -180,7 +180,8 @@ clients); `vectors/algorand-tx.json` pins the node's msgpack against py-algorand
 
 <a id="NET-ALG-0022"></a>**NET-ALG-0022** — **Every time check compares with `Global.latest_timestamp`**, the previous
 block's timestamp: `valid_until`, mandate and order expiry, the recovery delay. A signer allows for one block of lag.
-BUILT.
+BUILT. The node's read that ends a job by time takes the box with the round its answer names, an absent box too
+([NODE-LANE-0009](../node/submit-lanes.md#expiry-family-read); SPECIFIED).
 
 ## 6. Signatures
 
