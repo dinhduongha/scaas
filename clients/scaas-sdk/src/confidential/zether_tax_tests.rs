@@ -173,6 +173,13 @@ fn register(c: &Fake, a: u32) {
     c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
 }
 
+/// The registry holds under `a`'s UA the key of the buyer.
+fn key_of_another(c: &Fake, a: u32) {
+    let code = [&[0u8][..], &who(BUYER).1].concat();
+    let ptr = [0x90 + a as u8; 20];
+    c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+}
+
 fn terms(lo: u32, floor: u64, hi: u32, cap: u64) -> TaxTerms {
     TaxTerms {
         mode: 1,
@@ -497,9 +504,12 @@ impl T {
             auth: None,
         };
         let (mut nodes, mut rpc) = (vec![], vec![]);
+        // one chain: a block hash has one time, whatever second each node is made in
+        let at = now();
         for _ in 0..n {
             let c = fake();
             state_on(&c);
+            c.lock().unwrap().timestamp = at;
             rpc.push(end(serve(c.clone()).await, class));
             nodes.push(c);
         }
@@ -820,6 +830,7 @@ fn sealed(seal: ZetherTaxSeal) -> ZetherTaxReference {
 }
 
 const UNVERIFIED: &str = "TAX_READ_UNVERIFIED";
+const MISMATCH: &str = "RECIPIENT_KEY_MISMATCH";
 const CHANGED: &str = "TaxReadUnconfirmed";
 
 /// Part 1's §6.5: everything is shown before anything is proven, and only what was shown is; the build asks nothing about the
@@ -1880,24 +1891,36 @@ async fn ztax_batch_read_hides_the_payee() {
 }
 
 /// ZTX-0005: an account of the batch without a key, a seller or a seller's tax account, refuses the payment whichever is paid, after
-/// the same requests, and no second node is asked: where the requests stop would name the paid one.
+/// the same requests, and no second node is asked: where the requests stop would name the paid one. A key that is another UA's does
+/// the same, and has its own name only where it is the paid one's or its tax account's.
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_batch_refused_hides_the_payee() {
     let batch = [SELLER, RELAYER, RELAYER2];
-    for keyless in [None, Some(SELLER), Some(RELAYER2), Some(LISTED)] {
+    let tax_of = |a: u32| if a == RELAYER2 { LISTED } else { TAX };
+    for (fault, foreign) in [
+        (None, false),
+        (Some(SELLER), false),
+        (Some(RELAYER2), false),
+        (Some(LISTED), false),
+        (Some(SELLER), true),
+        (Some(LISTED), true),
+    ] {
         let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
         t.all(|c| {
             register(c, LISTED);
-            for (a, tax) in [(SELLER, TAX), (RELAYER, TAX), (RELAYER2, LISTED)] {
-                set_tax_account(c, a, tax);
+            for a in batch {
+                set_tax_account(c, a, tax_of(a));
             }
             for a in [SELLER, RELAYER, RELAYER2, TAX, LISTED] {
                 publish(c, a, &[1], a);
             }
         });
         t.review(&t.pay("warm")).await.unwrap();
-        if let Some(a) = keyless {
-            t.all(|c| put(c, REGISTRY, &map_slot(&ua(a), &be(0)), &[0; 32]));
+        if let Some(a) = fault {
+            t.all(|c| match foreign {
+                true => key_of_another(c, a),
+                false => put(c, REGISTRY, &map_slot(&ua(a), &be(0)), &[0; 32]),
+            });
         }
         let mut asked = vec![];
         for paid in batch {
@@ -1912,8 +1935,12 @@ async fn ztax_batch_refused_hides_the_payee() {
             };
             let others = batch.iter().filter(|a| **a != paid);
             r.read_with = others.map(|a| hex(&ua(*a))).collect();
-            let want = keyless.map_or("Ok", |_| UNVERIFIED);
-            let what = format!("{keyless:?} keyless, {paid} paid");
+            let want = match fault {
+                None => "Ok",
+                Some(a) if foreign && [paid, tax_of(paid)].contains(&a) => MISMATCH,
+                Some(_) => UNVERIFIED,
+            };
+            let what = format!("{fault:?} keyless, another's key: {foreign}, {paid} paid");
             assert_eq!(code(t.review(&r).await), want, "{what}");
             let all = t.nodes.iter().map(|c| {
                 let c = c.lock().unwrap();
@@ -1924,27 +1951,34 @@ async fn ztax_batch_refused_hides_the_payee() {
                 c.requests.iter().map(one).collect::<Vec<_>>()
             });
             asked.push(all.collect::<Vec<_>>());
-            if keyless.is_some() {
+            if fault.is_some() {
                 assert!(asked[0][1].is_empty(), "{what}: a second node");
             }
         }
         for a in &asked {
             assert!(
                 !a[0].is_empty() && *a == asked[0],
-                "{keyless:?}: the read tells"
+                "{fault:?} {foreign}: the read tells"
             );
         }
     }
 }
 
-/// ZTX-0005: an agreement is over the whole answer, what it leaves out of the record included: another seller's tax account and its
-/// lines of the auditor list. The control: one node that differs is outvoted.
+/// ZTX-0005: an agreement is over the whole answer, what it leaves out of the record included: another seller's tax account, its
+/// lines of the auditor list, what its credit writes and its payment KEM record. The control: one node that differs is outvoted.
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_batch_agreed_whole() {
     type Other = fn(&Fake, u32);
-    let others: [Other; 2] = [
+    let others: [Other; 4] = [
         |c, a| set_tax_account(c, RELAYER, a),
         |c, a| list_for(c, RELAYER, a, true),
+        // `pendC` on one node, the counters on the other
+        |c, a| {
+            let account = map_slot(&ua(RELAYER), &add(&ROOT, 8));
+            let i = if a == SELLER { 2 } else { 4 };
+            put(c, TOKEN, &add(&account, i), &be(1));
+        },
+        |c, a| publish(c, RELAYER, &[10 + u64::from(a)], RELAYER),
     ];
     for (i, other) in others.into_iter().enumerate() {
         for (liars, want) in [(1, "Ok"), (2, UNVERIFIED)] {
@@ -1952,11 +1986,15 @@ async fn ztax_batch_agreed_whole() {
             t.all(|c| {
                 set_auditor(c, 1, AUDITOR, true);
                 set_tax_account(c, RELAYER, TAX);
+                for a in [SELLER, TAX, RELAYER] {
+                    publish(c, a, &[1], a);
+                }
             });
             for (c, a) in t.nodes.iter().zip([SELLER, RELAYER2]).take(liars) {
                 other(c, a);
             }
             let mut r = t.pay("a");
+            r.reference = sealed(ZetherTaxSeal::PayeeAndTaxAccount);
             r.read_with = vec![hex(&ua(RELAYER))];
             assert_eq!(code(t.review(&r).await), want, "{i}, {liars} differ");
         }
@@ -1967,14 +2005,7 @@ async fn ztax_batch_agreed_whole() {
 /// not there by the read's; the same of a relayer's account that a retry adds.
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_recipient_key_mismatch_named() {
-    const MISMATCH: &str = "RECIPIENT_KEY_MISMATCH";
-    let other = |t: &T, a: u32| {
-        t.all(|c| {
-            let code = [&[0u8][..], &who(LISTED).1].concat();
-            let ptr = [0x90 + a as u8; 20];
-            c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
-        })
-    };
+    let other = |t: &T, a: u32| t.all(|c| key_of_another(c, a));
     let none = |t: &T, a: u32| t.all(|c| put(c, REGISTRY, &map_slot(&ua(a), &be(0)), &[0; 32]));
     for a in [SELLER, TAX, RELAYER] {
         for (mismatch, want) in [(true, MISMATCH), (false, UNVERIFIED)] {
