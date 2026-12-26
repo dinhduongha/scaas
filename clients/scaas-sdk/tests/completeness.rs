@@ -81,7 +81,15 @@ fn every_pair_has_one_entry_point() {
             e.function,
             e.module
         );
-        let features = ["evm", "account", "zether", "pqz", "dex", "admin"];
+        let features = [
+            "evm",
+            "account",
+            "zether",
+            "zether-anon",
+            "pqz",
+            "dex",
+            "admin",
+        ];
         assert!(
             features.contains(&e.feature),
             "{}: {}",
@@ -106,7 +114,8 @@ fn zether_and_pqz_pairs_are_apart() {
         }
         if e.module == "confidential" {
             assert_eq!(kinds.len(), 1, "{} mixes domain kinds", e.function);
-            assert_eq!(e.feature, *kinds.iter().next().unwrap(), "{}", e.function);
+            let of = e.feature.trim_end_matches("-anon");
+            assert_eq!(of, *kinds.iter().next().unwrap(), "{}", e.function);
         }
     }
 }

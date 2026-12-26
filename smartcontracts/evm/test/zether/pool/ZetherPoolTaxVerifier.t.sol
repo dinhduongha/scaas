@@ -80,6 +80,89 @@ contract ZetherPoolTaxVerifierTest is PoolTaxFixture {
         assertEq(G1Bls12381.sub(abi.encode(a), abi.encode(b)), G1Bls12381.mulBase(v), "[v_i - v_j]G in public");
     }
 
+    // ------------------------------------------------------------------ the points' bytes (ZAP-0036)
+
+    /// Whether the verifier refuses `r` by its words and its points' bytes alone: `false` within 1,000,000 gas, which neither
+    /// the transcript nor an equation leaves. A row it takes runs out of it, so an equation that fails is no refusal here.
+    function _refusedEarly(Row memory r) private view returns (bool) {
+        (bool done, bytes memory out) = address(tv).staticcall{gas: 1_000_000}(_call(r));
+        return done && !abi.decode(out, (bool));
+    }
+
+    /// Point `f` of `V a2 a3 a4 a6 Y c cA dA` of leg `j`, by reference.
+    function _legPoint(Row memory r, uint256 j, uint256 f) private pure returns (IZetherToken.G1 memory) {
+        T.ZetherPoolTaxCreditLeg memory c = j == 0 ? r.c.net : j == 1 ? r.c.tax : r.c.relayFee;
+        T.ZetherPoolTaxSigmaLeg memory z = j == 0 ? r.z.net : j == 1 ? r.z.tax : r.z.relayFee;
+        if (f < 5) return f == 0 ? c.v : f == 1 ? z.a2 : f == 2 ? z.a3 : f == 3 ? z.a4 : z.a6;
+        if (f == 5) return j == 0 ? r.s.yPayee : j == 1 ? r.s.yTax : r.s.yFee;
+        return f == 6 ? c.c : f == 7 ? c.cA : c.dA;
+    }
+
+    /// `p` as `q`, the row refused early or taken as `refused` says, `p` as it was.
+    function _swapped(
+        Row memory r,
+        IZetherToken.G1 memory p,
+        IZetherToken.G1 memory q,
+        bool refused,
+        string memory what
+    ) private view {
+        (bytes32 x0, bytes32 x1, bytes32 y0, bytes32 y1) = (p.x0, p.x1, p.y0, p.y1);
+        (p.x0, p.x1, p.y0, p.y1) = (q.x0, q.x1, q.y0, q.y1);
+        assertEq(_refusedEarly(r), refused, string.concat(r.id, ": ", what));
+        (p.x0, p.x1, p.y0, p.y1) = (x0, x1, y0, y1);
+    }
+
+    /// ZAP-0036: `O` in the place of each point the link needs, with the auditor copies and without, on two legs and on
+    /// three; beside each the same point as another one, which only an equation refuses.
+    function test_identityPoint_eachFieldRefused() public view {
+        string[4] memory ids = [
+            "T1 exact, no fee leg, with copies",
+            "T1 exact, fee (c), with copies",
+            "T1 exact, no fee leg, no copies",
+            "T1 exact, fee (c), no copies"
+        ];
+        string[9] memory names = ["V", "a2", "a3", "a4", "a6", "Y", "c", "cA", "dA"];
+        IZetherToken.G1 memory o;
+        IZetherToken.G1 memory other = _g1(G1Bls12381.mulBase(7));
+        uint256 n;
+        for (uint256 i; i < 4; ++i) {
+            Row memory r = _row(PROOFS, ids[i]);
+            assertTrue(_accepts(r) && !_refusedEarly(r), string.concat(r.id, ": the control"));
+            IZetherToken.G1[4] memory one = [r.c.cCpW, r.c.dW, r.z.a1, r.z.a5];
+            for (uint256 k; k < 4; ++k) {
+                string memory name = ["cCpW", "dW", "a1", "a5"][k];
+                _swapped(r, one[k], o, true, string.concat(name, " is O"));
+                _swapped(r, one[k], other, false, name);
+                ++n;
+            }
+            for (uint256 j; j < (i % 2 == 0 ? 2 : 3); ++j) {
+                for (uint256 f; f < 9; ++f) {
+                    string memory name = string.concat(names[f], vm.toString(j));
+                    bool copy = f == 2 || f == 3 || f > 6;
+                    // without the copies the four are `O` in the row, and another point is what is refused
+                    if (i < 2 || !copy) _swapped(r, _legPoint(r, j, f), o, true, string.concat(name, " is O"));
+                    _swapped(r, _legPoint(r, j, f), other, i > 1 && copy, name);
+                    ++n;
+                }
+            }
+            assertTrue(_accepts(r), string.concat(r.id, ": as it was"));
+        }
+        assertEq(n, 4 * 4 + 2 * (2 + 3) * 9);
+    }
+
+    /// ZPX-0004: two legs of one `cA` under two `dA`, and of one `dA` under two `cA`: each comparison refuses alone.
+    function test_auditorCopiesDistinct_eachAlone() public view {
+        Row memory r = _row(PROOFS, "T1 exact, fee (c), with copies");
+        assertFalse(_refusedEarly(r), "the control");
+        for (uint256 j = 1; j < 3; ++j) {
+            for (uint256 k; k < j; ++k) {
+                string memory legs = string.concat(vm.toString(k), " and ", vm.toString(j));
+                _swapped(r, _legPoint(r, j, 7), _legPoint(r, k, 7), true, string.concat("one cA on legs ", legs));
+                _swapped(r, _legPoint(r, j, 8), _legPoint(r, k, 8), true, string.concat("one dA on legs ", legs));
+            }
+        }
+    }
+
     /// The row `id` refused, then its positive accepted.
     function _refused(string memory id) private view returns (Row memory r) {
         r = _row(NEGATIVE, id);

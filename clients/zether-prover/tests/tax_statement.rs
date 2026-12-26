@@ -452,3 +452,15 @@ fn tax_rule_rows() {
     changed["T"] = (num(&row["T"]) - 1).to_string().into();
     assert_ne!(answer(&changed), changed["answer"]);
 }
+
+/// CLI-SDK-0002: a log line that prints a payment's hidden amounts holds none of them.
+#[test]
+fn amounts_print_no_value() {
+    let [n, t, f, fee] = [987_654_321; 4];
+    let leg = zether_prover::zether::MemoLeg {
+        amount: 987_654_321,
+        to_ua: [1; 32],
+    };
+    let s = format!("{:?}{leg:?}", Amounts { n, t, f, fee });
+    assert!(!s.contains("987654321"), "{s}");
+}

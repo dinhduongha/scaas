@@ -72,7 +72,7 @@ fn vk(id: u8) -> VerifyingKey {
 const FILES: [(&str, usize); 6] = [
     ("withdraw", 8),
     ("link", 3),
-    ("hidden", 7),
+    ("hidden", 8),
     ("asp", 1),
     ("exclude", 2),
     ("integrated", 2),
@@ -246,6 +246,18 @@ fn hidden_masks_differ_by_amount() {
         plus_one(a.out.wmemo),
         "the hidden withdraw's mask is keyed to the attempt"
     );
+    // the equal-change retry (ZAP-0064; re-review 5, Z-18): `w + 3` at a fee 3 lower leaves the same change, so the same leaf
+    // and mask, and the two memos differ by the public fee difference alone
+    let mut r3 = r.clone();
+    r3["amount"] = (r["amount"].as_u64().unwrap() + 3).into();
+    r3["fee"] = (r["fee"].as_u64().unwrap() - 3).into();
+    let c = vectors_withdraw_row(keys(), &r3, RowProver::Seeded([1; 32])).unwrap();
+    assert_eq!(a.out.change_leaf, c.out.change_leaf, "the change is equal");
+    assert_eq!(
+        c.out.wmemo,
+        plus_one(plus_one(plus_one(a.out.wmemo))),
+        "the memos differ by the fee difference"
+    );
 }
 
 /// ZAP-0068 (plan review U-23): two fresh proofs of one statement with a credit (its copy on) and the auditor link share
@@ -333,6 +345,42 @@ fn verified(x: &Withdrawal) {
         Ok(()),
         "circuit {}",
         x.circuit_id
+    );
+    as_named_entry(x);
+}
+
+/// The entry's named arguments are what the proof is bound to: the statement rebuilt from them has the proof's own digest and
+/// `ctx`, and the unsigned entry takes them, unchanged in its job (L4 Tasks 22, 23).
+fn as_named_entry(x: &Withdrawal) {
+    use scaas_ua::facade::zether_pool::typed::{withdraw, withdraw_hidden};
+    use scaas_ua::wallet::entries::unsigned_entry;
+    let hidden = x.out.credit.is_some();
+    let a = x.entry_args();
+    let mut f = a.as_object().unwrap().clone();
+    f.remove("proof");
+    f.remove("sigma");
+    f["w"].as_object_mut().unwrap().remove("chainUid");
+    f.insert("linkOn".into(), x.out.link.is_some().into());
+    let (d, f) = (domain(), Value::Object(f));
+    let t = if hidden {
+        withdraw_hidden(&d, &f)
+    } else {
+        withdraw(&d, &f)
+    };
+    let t = t.unwrap();
+    assert_eq!(t.statement.unwrap().digest().unwrap(), x.out.digest);
+    assert_eq!(t.ctx, Some(x.out.ctx));
+    let name = ["ZetherPoolWithdrawCtx", "ZetherPoolWithdrawHiddenCtx"][usize::from(hidden)];
+    let b = unsigned_entry(name, &d.contract, &a).unwrap();
+    let op = b.op.unwrap();
+    assert_eq!(op["args"]["w"], a["w"]);
+    assert_eq!(op["args"]["proof"], a["proof"]);
+    assert!(op.get("struct").is_none() && op.get("signature").is_none());
+    let mut short = a.clone();
+    short.as_object_mut().unwrap().remove("link");
+    assert_eq!(
+        unsigned_entry(name, &d.contract, &short).err(),
+        Some(Error::Argument)
     );
 }
 
@@ -427,6 +475,7 @@ fn args<'a>(
         index,
         from,
         pages,
+        path: None,
         opening,
         association: None,
         payout: WithdrawPayout::Public { leg: 0 },
@@ -484,6 +533,45 @@ fn own_deposit_withdrawn_change_from_the_derived_rho() {
         Some(Error::Argument),
         "a change note without its head entry"
     );
+}
+
+/// The generator that fails under the withdraw's prover is `Rng`, no fault of the withdraw.
+#[test]
+fn failed_generator_is_no_argument() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    zether_pool::sigma::fail_os_seed(true);
+    let got = h.withdraw(keys(), &args(&d, &from, &pages, 0, own(&l), false), None);
+    zether_pool::sigma::fail_os_seed(false);
+    assert_eq!(got.err(), Some(Error::Rng));
+}
+
+/// The note's path as the caller rebuilt it over leaves the handed page does not hold (L4 Task 22): proved against that
+/// tree's root; the page alone gives another root.
+#[test]
+fn own_deposit_withdrawn_by_a_path_past_its_page() {
+    use scaas_ua::facade::zether_pool::tree::{note_tree, PathFollow};
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let tree = [l.leaf, small(5), small(6)].concat();
+    let run = note_tree(&from, &[&tree[..]], Some(&PathFollow::new(0))).unwrap();
+    let path = run.path().unwrap();
+    let mut a = args(&d, &from, &pages, 0, own(&l), false);
+    a.path = Some(&path);
+    let x = h.withdraw(keys(), &a, None).unwrap();
+    verified(&x);
+    assert_eq!(x.out.root, run.root);
+    a.path = None;
+    let y = h.withdraw(keys(), &a, None).unwrap();
+    assert_ne!(y.out.root, run.root);
 }
 
 /// Task 22's rows on this call (R3-2, R4-4): the change note spent from its head entry (the form a `poolRecover` run
@@ -612,7 +700,8 @@ fn auditor_link_exactly_when_the_token_has_one() {
     assert_eq!(h.withdraw(keys(), &a, None).err(), Some(Error::Argument));
 }
 
-/// The hidden withdraw's auditor copy: always under `FULL`, under `OPTIONAL` as the caller's `auditorCopy` says.
+/// The hidden withdraw's auditor copy: always under `FULL`, under `OPTIONAL` as the caller's `auditorCopy` says. The statement
+/// names the token's auditor epoch with the copy and without it, as the contract absorbs it.
 #[test]
 fn hidden_copy_follows_auditor_copy() {
     let w = wallet();
@@ -635,7 +724,7 @@ fn hidden_copy_follows_auditor_copy() {
         a.recipient = recipient;
         a.auditor = Some(WithdrawAuditor {
             key: &y_a,
-            epoch: 0,
+            epoch: 1,
             full,
         });
         let x = h.withdraw(keys(), &a, None).unwrap();
@@ -643,6 +732,7 @@ fn hidden_copy_follows_auditor_copy() {
         let c = x.out.credit.unwrap();
         assert_eq!(c.c_wa != [0; 128], copy, "full {full}, auditorCopy {asked}");
         assert_eq!(x.statement.credit_copy, copy);
+        assert_eq!(x.statement.key_epoch, 1, "full {full}, auditorCopy {asked}");
     }
 }
 
@@ -763,8 +853,8 @@ fn withdraw_proved_again_with_the_confirmed_request() {
 /// Task 21 (spec fix B-26, C-3): the payer's resend of an in-pool transfer's change under `CREATOR`, made with no entry
 /// by a handle derived again from the seed (`v′` by the landed record's fee, `ρ′_free` over the spent note's nullifier
 /// and the request's `a_k`), imported by the payee; for the public-amount and the hidden-amount withdraw. Then the
-/// losing attempt (fee 2 beside the landed fee 5): its `v′` does not rebuild the landed change leaf, `Argument`,
-/// nothing sealed.
+/// losing attempt (fee 2 beside the landed fee 5; the plan's `resend_of_a_losing_attempt_refused`): its `v′` does not rebuild
+/// the landed change leaf, `Argument`, nothing sealed.
 #[test]
 fn resend_of_an_in_pool_change_imports() {
     use scaas_ua::wallet::{DeliveryRecord, PoolPages, ResendFrom};
@@ -815,6 +905,73 @@ fn resend_of_an_in_pool_change_imports() {
                 Some(Error::Argument),
                 "hidden {hidden}: the losing attempt's opening"
             );
+        });
+    }
+}
+
+/// Task 21 (re-review 5, Z-18): two attempts of one in-pool transfer that trade the payout against the fee, the second landed.
+/// Their change is one, so their openings are one: the landed leaf takes the resend made from either, and the payee imports
+/// it. Which one landed is told by its own record, never by the leaf: the fee, the public amount or the hidden form's memo and
+/// credit, and the delivery differ.
+#[test]
+fn resend_after_an_equal_change_retry() {
+    use scaas_ua::wallet::{DeliveryRecord, PoolPages, ResendFrom};
+    for hidden in [false, true] {
+        creator_case(hidden, |w, h, a, f| {
+            let req = checked(f);
+            let shown = TransferShown {
+                payee: terms(&req),
+                amount: CHANGE,
+            };
+            let first = WithdrawArgs {
+                payee: Some(&req),
+                ..a
+            };
+            let x = h.withdraw(keys(), &first, Some(&shown)).unwrap();
+            let retry = WithdrawArgs {
+                amount: AMOUNT + 3,
+                fee: FEE - 3,
+                ..first
+            };
+            let y = h.withdraw(keys(), &retry, Some(&shown)).unwrap();
+            verified(&y);
+            assert_eq!(x.out.nf, y.out.nf);
+            assert_eq!(x.out.change_leaf, y.out.change_leaf, "hidden {hidden}");
+            let (dx, dy) = (x.delivery.unwrap(), y.delivery.unwrap());
+            assert_ne!(dx.kem_ct, dy.kem_ct, "hidden {hidden}: a delivery reused");
+            assert_ne!(dx.sealed_note, dy.sealed_note);
+            if hidden {
+                let mut memo = x.out.wmemo;
+                for _ in 0..3 {
+                    memo = plus_one(memo);
+                }
+                assert_eq!(y.out.wmemo, memo, "the memos differ by the fee difference");
+            }
+            let NoteOpening::Deposit { label, .. } = retry.opening else {
+                unreachable!()
+            };
+            // the second landed
+            let leaves = [retry.pages[0][..32].try_into().unwrap(), y.out.change_leaf];
+            let pages = PoolPages {
+                start: 0,
+                leaves: &leaves,
+                next_index: 2,
+                deliveries: &[] as &[DeliveryRecord<'_>],
+            };
+            for nf in [x.out.nf, y.out.nf] {
+                let from = ResendFrom::Change {
+                    v: CHANGE,
+                    label,
+                    nf,
+                };
+                let r = spend(w, 0)
+                    .pool_resend(f, &kept(f), &from, 1, &pages, true)
+                    .unwrap();
+                let got = spend(w, 1)
+                    .pool_import(&r.resend, true, &pages, &[])
+                    .unwrap();
+                assert_eq!((got.note.position, got.note.v), (1, CHANGE));
+            }
         });
     }
 }

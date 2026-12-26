@@ -57,10 +57,7 @@ use super::viewkey::POOL_VIEW_KNOWN_VERSIONS_MAX;
 use super::wire::PqzPoolResend;
 use super::withdraw::Hash;
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
-use crate::wallet::{aead_open, aead_seal, bounded, Alg, Error, Result};
-use base64ct::{Base64UrlUnpadded, Encoding};
-use rand_core::{OsRng, RngCore};
-use serde_json::{json, Value};
+use crate::wallet::{aead_open, store_seal, Alg, Error, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use zeroize::Zeroizing;
 
@@ -594,9 +591,13 @@ pub enum PqzPoolRecordScope {
     },
 }
 
-/// The most plaintext bytes one record holds.
-pub const POOL_RECORD_MAX: usize = 16_384;
-const RECORD_FORM_MAX: usize = 7 + (4 * (POOL_RECORD_MAX + 16)).div_ceil(3) + 8 + 16 + 2;
+/// The most plaintext bytes one record holds. The largest is a taxed payment's: the keys of its four parties as hex, twice while a
+/// change waits for the person, 262,144 bytes of it at n2048, 294,912 at n2304, 327,680 at n2560 and 360,448 at n2816.
+pub const POOL_RECORD_MAX: usize = 1 << 20;
+const RECORD_FORM_MAX: usize = store_seal::form_len(POOL_RECORD_MAX);
+/// The record type of the index of the caller's store: no record call seals or opens one.
+pub const POOL_INDEX_RECORD: u8 = 255;
+const STORE_NAME: &[u8] = b"SCAAS-PQZ-POOL-STORE-NAME-V1";
 
 /// A record's associated data (A-4): `"pqz-pool-record" ‖ u8(type) ‖ u8(0)` for the UA's scope, `‖ u8(1) ‖ chainUid ‖ token`
 /// for a pool's. A kept entry's is `"pqz-pool-box" ‖ …`: the two never cross.
@@ -619,18 +620,8 @@ impl Leased<'_> {
     }
 
     fn record_seal(&self, kind: u8, scope: &PqzPoolRecordScope, plain: &[u8]) -> Result<String> {
-        let mut iv = [0u8; 12];
-        OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
-        let ct = aead_seal(
-            Alg::Aes256Gcm,
-            &*self.record_key()?,
-            &iv,
-            &record_aad(kind, scope),
-            plain,
-        )?;
-        Ok(json!({"iv": Base64UrlUnpadded::encode_string(&iv),
-            "ct": Base64UrlUnpadded::encode_string(&ct)})
-        .to_string())
+        let iv = store_seal::fresh_iv()?;
+        store_seal::seal_form(&*self.record_key()?, &record_aad(kind, scope), plain, &iv)
     }
 
     fn record_open(
@@ -647,33 +638,9 @@ impl Leased<'_> {
             &record_aad(kind, scope),
             ct,
         )
-        .map_err(|e| match e {
-            Error::KeyRevoked => e,
-            _ => Error::Argument,
-        })?;
+        .map_err(one_refusal)?;
         Ok(Zeroizing::new(p.to_vec()))
     }
-}
-
-/// `(iv, ct)` of a record's form: `Argument` past its bound, before any parse, and for another shape.
-fn record_form(s: &str) -> Result<([u8; 12], Vec<u8>)> {
-    if s.len() > RECORD_FORM_MAX {
-        return Err(Error::Argument);
-    }
-    let Value::Object(o) = bounded::json(s.as_bytes(), RECORD_FORM_MAX, 1)? else {
-        return Err(Error::Argument);
-    };
-    let field = |k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .and_then(|s| Base64UrlUnpadded::decode_vec(s).ok())
-            .ok_or(Error::Argument)
-    };
-    if o.len() != 2 {
-        return Err(Error::Argument);
-    }
-    let iv = field("iv")?.try_into().map_err(|_| Error::Argument)?;
-    Ok((iv, field("ct")?))
 }
 
 macro_rules! reader {
@@ -709,14 +676,14 @@ macro_rules! reader {
             }
 
             /// The SDK's own record `plain` of type `kind` and scope `scope`, sealed under this handle's box key (A-4).
-            /// `Argument` past [`POOL_RECORD_MAX`].
+            /// `Argument` past [`POOL_RECORD_MAX`] and for [`POOL_INDEX_RECORD`].
             pub fn pool_record_seal(
                 &self,
                 kind: u8,
                 scope: &PqzPoolRecordScope,
                 plain: &[u8],
             ) -> Result<String> {
-                if plain.len() > POOL_RECORD_MAX {
+                if plain.len() > POOL_RECORD_MAX || kind == POOL_INDEX_RECORD {
                     return Err(Error::Argument);
                 }
                 self.0.leased(|l| l.record_seal(kind, scope, plain))
@@ -730,10 +697,60 @@ macro_rules! reader {
                 scope: &PqzPoolRecordScope,
                 s: &str,
             ) -> Result<Zeroizing<Vec<u8>>> {
-                let (iv, ct) = record_form(s)?;
+                if kind == POOL_INDEX_RECORD {
+                    return Err(Error::Argument);
+                }
+                let (iv, ct) = store_seal::read_form(s, RECORD_FORM_MAX)?;
                 self.0.leased(|l| l.record_open(kind, scope, &iv, &ct))
             }
         }
     )*};
 }
 reader!(PqzPoolSpend, PqzPoolFull, PqzPoolIncoming);
+
+/// The index of the caller's store, as the Zether pool's ([`store_seal`]): this handle's own keys and labels.
+impl PqzPoolSpend {
+    /// The index of the caller's store (which item holds which record) in the record form, under its own type; `Argument` for
+    /// one longer than 11 MiB.
+    pub fn pool_index_seal(&self, scope: &PqzPoolRecordScope, plain: &[u8]) -> Result<String> {
+        let aad = record_aad(POOL_INDEX_RECORD, scope);
+        self.0
+            .leased(|l| store_seal::seal_index(&*l.record_key()?, &aad, plain))
+    }
+
+    /// The plaintext of an index [`Self::pool_index_seal`] sealed: one refusal (`Argument`) for any other (another wallet, UA
+    /// or scope, a record, one byte changed).
+    pub fn pool_index_open(
+        &self,
+        scope: &PqzPoolRecordScope,
+        s: &str,
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let aad = record_aad(POOL_INDEX_RECORD, scope);
+        self.0
+            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))
+            .map_err(one_refusal)
+    }
+
+    /// The name of the item of the caller's store that is found without an index, for the caller's `of`.
+    pub fn pool_store_name(&self, scope: &PqzPoolRecordScope, of: &[u8]) -> Result<[u8; 16]> {
+        let (chain_uid, token) = match scope {
+            PqzPoolRecordScope::Ua => ([0; 32], [0; 20]),
+            PqzPoolRecordScope::Pool { chain_uid, token } => (*chain_uid, *token),
+        };
+        self.0.leased(|l| {
+            l.with(|s| {
+                // a spend slot's first 32 bytes are its `poolSeed`
+                let seed = s.first_chunk::<32>().ok_or(Error::Argument)?;
+                store_seal::store_name(seed, STORE_NAME, &chain_uid, &token, of)
+            })
+        })
+    }
+}
+
+/// An open's one refusal; a revoked key keeps its name.
+fn one_refusal(e: Error) -> Error {
+    match e {
+        Error::KeyRevoked => e,
+        _ => Error::Argument,
+    }
+}

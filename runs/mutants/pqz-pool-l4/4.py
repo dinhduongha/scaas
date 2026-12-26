@@ -20,7 +20,7 @@ TASKS["4"] = [
     ),
     (
         "submit-leaves-earlier-pending",
-        [(_S, "state::put_new(&sdk, &row).await?;", "state::put(&sdk, &row).await?;")],
+        [(_S, "state::put_new(&sdk, &row, beside).await {", "state::put(&sdk, &row).await {")],
         sdk_test(_PQZ + "submit_removes_the_pending_row_of_its_lane_and_nonce"),
         "A removed",
     ),
@@ -38,7 +38,7 @@ TASKS["4"] = [
     ),
     (
         "prepare-on-committed-nonce-allowed",
-        [(_R, "if self.committed.is_some() {", "if false {"), (_R, 'if !retry && !d.name', 'if false && !retry && !d.name')],
+        [(_R, "if !self.committed.is_empty() {", "if false {"), (_R, "if !r.committed.is_empty()", "if false")],
         sdk_test(_PQZ + "prepare_on_a_committed_lane_and_nonce_refused"),
         "LaneCommitted",
     ),

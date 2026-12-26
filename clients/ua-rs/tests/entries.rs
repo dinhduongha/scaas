@@ -543,7 +543,7 @@ fn canon_unbound(kind: &str) {
     let v = ops();
     let rows = entry_rows();
     let mut checked = 0;
-    let mut seen_unbound = kind != "gov_router";
+    let mut seen_unbound = !matches!(kind, "gov_router" | "zether");
     let at_mode = |m: &Value, mode: u64, who: &str| -> Value {
         let mut m = m.clone();
         let t = if m.get("payment").is_some() {
@@ -1281,6 +1281,44 @@ fn registry_rows_equal_the_node() {
     assert_eq!(sel("registerWebAuthn"), "4fabfcbe");
     assert_eq!(sel("setKemKey"), "6a3318f9");
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
+}
+
+/// The unsigned withdraws are the node's `PLAIN` rows of those entries on the Zether kinds, both ways, and their selectors
+/// the contract's own (`selector_audit`).
+#[test]
+fn unsigned_rows_equal_the_node() {
+    use scaas_ua::wallet::entries::unsigned_rows;
+    let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
+    let head = "const PLAIN: &[(&str, &[&str], &str)] = &[";
+    let i = src.find(head).unwrap();
+    let rest = &src[i + head.len()..];
+    let theirs: BTreeMap<String, String> = tuples(&rest[..rest.find("\n];").unwrap()])
+        .into_iter()
+        .filter(|t| t[1] == "Z")
+        .map(|t| (t[0].clone(), t[2].clone()))
+        .collect();
+    let ours: BTreeMap<String, String> = unsigned_rows()
+        .into_iter()
+        .map(|r| (r.entry.to_string(), r.fields.to_string()))
+        .collect();
+    assert_eq!(ours, theirs, "both ways");
+    let audit = |c: &str| {
+        load(&format!(
+            "smartcontracts/evm/test/vectors/selector_audit/{c}.json"
+        ))
+        .to_string()
+    };
+    let (plain, regulated) = (
+        audit("NormalZetherToken"),
+        audit("NormalZetherRegulatedToken"),
+    );
+    for r in unsigned_rows() {
+        let sig = r.signature().unwrap();
+        assert!(regulated.contains(&sig), "{}: {sig}", r.entry);
+        // ZPX-0010: the taxed payment is of the regulated kinds alone
+        let taxed = r.entry == "mtxPoolPayWithTax";
+        assert_eq!(plain.contains(&sig), !taxed, "{}: {sig}", r.entry);
+    }
 }
 
 /// Every registration row of `ua/portable.json` encodes; its length is `RegisterArgs::calldata_len`'s (an independent count)

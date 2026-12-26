@@ -7,6 +7,63 @@
 //! it (spec §9.5). In a `prepare`, no pool request and no verifier request follows the facade's prove call, on success or
 //! refusal, so its requests are the same for every outcome of the decryption (CLI-SDK-0010, core-l0 T5a); a `PqzKeyHandle`
 //! call counts as a facade call. An `OFFCHAIN` PQZ debit's verdict is `submit`'s (CTR-PQZ-0081). UNAUDITED.
+/// Zether anonymity L4: the pool's calls into `scaas-ua`
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool;
+/// Zether anonymity L4 Task 8: `NAMED_ASP` lists
+#[cfg(feature = "zether-anon")]
+mod pool_asp;
+/// Zether anonymity L4 Task 27: the auditor's scan
+#[cfg(feature = "zether-anon")]
+pub mod pool_audit;
+/// Zether anonymity L4 Task 15: group custody
+#[cfg(feature = "zether-anon")]
+pub mod pool_custody;
+/// Zether anonymity L4 Task 12: the payment KEM versions dedicated to a token
+#[cfg(feature = "zether-anon")]
+pub mod pool_dedications;
+/// Zether anonymity L4 Tasks 20, 21: the deposits
+#[cfg(feature = "zether-anon")]
+pub mod pool_deposit;
+/// Zether anonymity L4 Task 17: the gas rows of the pool's entries
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_gas;
+/// Zether anonymity L4 Task 7: `zether_anon_scan`, `zether_anon_notes`, the note states
+#[cfg(feature = "zether-anon")]
+pub mod pool_notes;
+/// Zether anonymity L4 Task 24: the ragequit and the cooperative exit
+#[cfg(feature = "zether-anon")]
+pub mod pool_ragequit;
+/// Zether anonymity L4 Task 4: the pool's reads
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_read;
+/// Zether anonymity L4 Tasks 11, 13, 14: payment KEM versions, payment requests, the published request
+#[cfg(feature = "zether-anon")]
+pub mod pool_receive;
+/// Zether anonymity L4 Task 6: one scan of a final read's pages (Task 7's scan builds on it)
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_scan;
+/// Zether anonymity L4 Task 19: the reference string
+#[cfg(feature = "zether-anon")]
+pub mod pool_srs;
+/// zether-pool-tax P12, P13: the taxed payment from a note
+#[cfg(feature = "zether-anon")]
+pub mod pool_tax;
+/// Zether anonymity L4 Task 16: view keys
+#[cfg(feature = "zether-anon")]
+pub mod pool_view;
+/// Zether anonymity L4 Tasks 22, 23, 28: the withdraws
+#[cfg(feature = "zether-anon")]
+pub mod pool_withdraw;
+#[cfg(feature = "zether-anon")]
+pub use pool_notes::{
+    ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonCredit, ZetherAnonExit, ZetherAnonNote,
+    ZetherAnonNoteState, ZetherAnonNotes, ZetherAnonScanRequest, ZetherAnonTaxCredit,
+    ZetherAnonTaxDetail, ZetherAnonTaxPayment, ZetherAnonTaxReference,
+};
+/// Zether anonymity L4 Task 5: the pool's sealed records
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_store;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
@@ -21,11 +78,21 @@ pub(crate) mod read;
 mod tax_read;
 #[cfg(feature = "pqz")]
 mod tax_seller;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+mod tax_shared;
 #[cfg(feature = "pqz")]
 mod verdict;
 pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;
+#[cfg(feature = "zether")]
+mod zether_tax;
+#[cfg(feature = "zether")]
+mod zether_tax_fit;
+#[cfg(feature = "zether")]
+mod zether_tax_read;
+#[cfg(feature = "zether")]
+mod zether_tax_seller;
 
 #[cfg(feature = "pqz")]
 pub use pqz::*;
@@ -37,6 +104,8 @@ pub use pqz_tax::*;
 pub use tax_read::{PqzTaxChange, PqzTaxReread};
 #[cfg(feature = "pqz")]
 pub use tax_seller::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use tax_shared::json_bytes;
 #[cfg(feature = "pqz")]
 pub(crate) use verdict::epoch as verdict_epoch;
 #[cfg(feature = "pqz")]
@@ -47,6 +116,12 @@ pub(crate) use verdict::request as verdict_of;
 pub use verdict::PqzVerdictRequest;
 #[cfg(feature = "zether")]
 pub use zether::*;
+#[cfg(feature = "zether")]
+pub use zether_tax::*;
+#[cfg(feature = "zether")]
+pub use zether_tax_read::ZetherTaxChange;
+#[cfg(feature = "zether")]
+pub use zether_tax_seller::*;
 
 #[cfg(feature = "zether")]
 use crate::vault::OpenSeed;
@@ -111,9 +186,13 @@ pub struct ZetherBalanceRequest {
     pub bound_bits: Option<u32>,
 }
 
+// CLI-SDK-0002: a log line never holds a balance
+#[cfg(feature = "zether")]
+crate::text::name_only!(ZetherBalance);
+
 #[cfg(feature = "zether")]
 /// A decrypted balance, for the holder only.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherBalance {
@@ -161,7 +240,7 @@ pub(crate) async fn call(
     cmd: &'static str,
     req: Value,
 ) -> Result<Value, SdkError> {
-    let body = serde_json::to_vec(&req).map_err(|_| SdkError::Internal)?;
+    let body = json_bytes(&req)?;
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;
@@ -235,7 +314,7 @@ impl Confidential {
 /// verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 10] = [
+    const SOURCES: [(&str, &str); 14] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
@@ -243,9 +322,13 @@ mod order {
         ("read.rs", include_str!("read.rs")),
         ("tax_read.rs", include_str!("tax_read.rs")),
         ("tax_seller.rs", include_str!("tax_seller.rs")),
+        ("tax_shared.rs", include_str!("tax_shared.rs")),
         ("verdict.rs", include_str!("verdict.rs")),
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),
+        ("zether_tax.rs", include_str!("zether_tax.rs")),
+        ("zether_tax_read.rs", include_str!("zether_tax_read.rs")),
+        ("zether_tax_seller.rs", include_str!("zether_tax_seller.rs")),
     ];
     const FACADE: [&str; 7] = [
         "call(&sdk, key",
@@ -306,8 +389,50 @@ mod order {
         out
     }
 
+    /// The Zether pool's prepares and its scan (Zether anonymity L4 Task 29; ZAP-0078 "What a scan may read"): the facade's proof,
+    /// signature or trial over the wallet's entries, or the function that makes it.
+    const POOL_SOURCES: [(&str, &str); 4] = [
+        ("pool_notes.rs", include_str!("pool_notes.rs")),
+        ("pool_withdraw.rs", include_str!("pool_withdraw.rs")),
+        ("pool_deposit.rs", include_str!("pool_deposit.rs")),
+        ("pool_ragequit.rs", include_str!("pool_ragequit.rs")),
+    ];
+    const POOL_FACADE: [&str; 8] = [
+        "= roots_on(",
+        "match advance(",
+        "in credits_of(",
+        ".door(\"",
+        "by.sign(",
+        "= prove(",
+        "    prove(",
+        "verify(&at,",
+    ];
+    const POOL_REQUESTS: [&str; 17] = [
+        "reader.next(",
+        "head_read(",
+        "asp_window_at_head(",
+        "scanned_with_head(",
+        "terms(sdk",
+        " read::",
+        "::read::",
+        "Op::reads",
+        "with_quote(",
+        "confirmed_door(",
+        "fee0_gateways(",
+        "relayers(",
+        "scanned(",
+        "front(&at",
+        "evm(",
+        "paying(",
+        "Depositor::of(",
+    ];
+
     /// Every `(file, request)` that follows a decrypting call in its function.
     fn after_a_facade_call(sources: &[(&str, &str)]) -> Vec<(String, String)> {
+        after(sources, &FACADE, &REQUESTS)
+    }
+
+    fn after(sources: &[(&str, &str)], facade: &[&str], req: &[&str]) -> Vec<(String, String)> {
         let mut bad = vec![];
         for (name, src) in sources {
             let src = src
@@ -315,11 +440,11 @@ mod order {
                 .next()
                 .unwrap_or_default();
             for body in fns(src) {
-                let Some(at) = FACADE.iter().filter_map(|f| body.find(f)).min() else {
+                let Some(at) = facade.iter().filter_map(|f| body.find(f)).min() else {
                     continue;
                 };
                 let rest = body.get(at..).unwrap_or_default();
-                for r in REQUESTS.iter().filter(|r| rest.contains(*r)) {
+                for r in req.iter().filter(|r| rest.contains(*r)) {
                     bad.push(((*name).to_string(), (*r).to_string()));
                 }
             }
@@ -331,6 +456,30 @@ mod order {
     fn no_request_after_a_facade_call() {
         let bad = after_a_facade_call(&SOURCES);
         assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+    }
+
+    /// The same of the pool's prepares; the guard finds a read put after the proof.
+    #[test]
+    fn no_request_after_a_pool_proof() {
+        let bad = after(&POOL_SOURCES, &POOL_FACADE, &POOL_REQUESTS);
+        assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+        for (name, src) in POOL_SOURCES {
+            let calls = fns(src)
+                .iter()
+                .filter(|f| POOL_FACADE.iter().any(|c| f.contains(c)))
+                .count();
+            assert!(calls >= 1, "{name}: {calls} functions seen");
+        }
+        let src = "async fn f() {\n    let f = prove(&at).await?;\n    let t = terms(sdk, chain).await?;\n}\n";
+        assert_eq!(
+            after(&[("t.rs", src)], &POOL_FACADE, &POOL_REQUESTS).len(),
+            1
+        );
+        let src = "async fn f() {\n    let got = roots_on(&h)?;\n    let now = head_read(sdk).await?;\n}\n";
+        assert_eq!(
+            after(&[("t.rs", src)], &POOL_FACADE, &POOL_REQUESTS).len(),
+            1
+        );
     }
 
     /// The guard can fail: a head read after the prove call, as the tree before T5a had it, is found.

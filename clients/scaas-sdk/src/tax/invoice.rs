@@ -8,23 +8,12 @@ use super::TaxClassView;
 use crate::op::{hex, unhex};
 use crate::SdkError;
 use alloy::primitives::U256;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use scaas_ua::facade::pay_request as qr;
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::tax::{
     matching_classes, payment_class, public_fee_floor, StatedTax, TaxClass, TaxRefusal,
 };
-
-/// What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum InvoiceSignature {
-    /// the payee signed these fields
-    Valid,
-    /// no signature, or one of a signer this wallet cannot check
-    Unsigned,
-    /// a signature that is wrong or another's
-    Invalid,
-}
 
 /// An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -53,7 +42,93 @@ pub struct TaxInvoice {
     pub reference: Option<InvoiceReference>,
     /// unix seconds
     pub valid_until: Option<u64>,
-    pub signature: InvoiceSignature,
+}
+
+/// The payee's signature over an invoice's fields, by a key of its own.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct InvoiceSigned {
+    /// the key's kind
+    pub kind: u16,
+    /// the public key and the signature, `0x` hex
+    pub key: String,
+    pub signature: String,
+}
+
+/// An invoice as its seller hands it over. Whoever pays it checks it: nothing here says that `signed` is good.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct IssuedInvoice {
+    pub invoice: TaxInvoice,
+    /// `None`: not signed
+    pub signed: Option<InvoiceSigned>,
+}
+
+/// An issued invoice after the check of its signature (the payment request format's own, by the seller's UA).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct CheckedInvoice {
+    pub invoice: TaxInvoice,
+    /// the payee signed these fields; `false`: no signature. A wrong one is refused, never told here
+    pub signed: bool,
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl IssuedInvoice {
+    /// The invoice on the chain of `chain_id` with what its signature says, checked here. `QrSignatureInvalid`: a signature that is
+    /// wrong or not the payee's; `QrMalformed`: fields no request has.
+    pub(crate) fn checked(&self, chain_id: u64) -> Result<CheckedInvoice, SdkError> {
+        let q = request(&self.invoice, chain_id)?;
+        q.digest().map_err(|_| SdkError::QrMalformed)?;
+        if let Some(s) = &self.signed {
+            let bad = |_| SdkError::QrSignatureInvalid;
+            let key = unhex(&s.key).map_err(bad)?;
+            let sig = unhex(&s.signature).map_err(bad)?;
+            q.verify(s.kind, &key, &sig)
+                .map_err(|_| SdkError::QrSignatureInvalid)?;
+        }
+        Ok(self.taken())
+    }
+
+    /// The same once [`Self::checked`] passed it: a signature that is there is good.
+    pub(crate) fn taken(&self) -> CheckedInvoice {
+        CheckedInvoice {
+            invoice: self.invoice.clone(),
+            signed: self.signed.is_some(),
+        }
+    }
+}
+
+/// `i` as the wallet library signs and checks it. `QrMalformed`: fields no request has.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn request(i: &TaxInvoice, chain_id: u64) -> Result<qr::TaxInvoice, SdkError> {
+    let bad = SdkError::QrMalformed;
+    let small = |s: &str| u128::try_from(uint(s)?).map_err(|_| SdkError::QrMalformed);
+    let word = |s: &str| id32(&s.to_ascii_lowercase());
+    let amount = i.amount.as_deref().map(small).transpose()?;
+    let tax = match (i.tax_rate_ppm, i.tax_amount.as_deref()) {
+        (Some(r), None) => qr::InvoiceTax::Rate(r),
+        (None, Some(t)) => qr::InvoiceTax::Amount(small(t)?),
+        (None, None) => qr::InvoiceTax::Nothing,
+        _ => return Err(bad),
+    };
+    Ok(qr::TaxInvoice {
+        chain_uid: word(&i.chain_uid)?,
+        chain_id,
+        token: crate::op::addr20(&i.token.to_ascii_lowercase())?,
+        to: word(&i.to)?,
+        amount,
+        tax,
+        reference: match &i.reference {
+            Some(r) => Some((word(&r.salt)?, word(&r.pay_no)?)),
+            None => None,
+        },
+        valid_until: i.valid_until,
+        payer: i.payer.as_deref().map(word).transpose()?,
+    })
 }
 
 /// How the person pays an invoice that leaves it open.
@@ -176,9 +251,6 @@ pub(crate) fn fields(
     invoice: &TaxInvoice,
     now: u64,
 ) -> Result<(Stated, Option<U256>, Option<String>), SdkError> {
-    if invoice.signature == InvoiceSignature::Invalid {
-        return Err(SdkError::QrSignatureInvalid);
-    }
     let price = invoice.amount.as_deref().map(uint).transpose()?;
     let stated = match (invoice.tax_rate_ppm, invoice.tax_amount.as_deref()) {
         (Some(r), None) if r <= 1_000_000 => Stated::Rate(r),
@@ -259,10 +331,11 @@ impl Read {
 
 /// What `invoice` offers against `token` at `now` (unix seconds): refused by name where it can be paid in no way.
 pub fn invoice_offer(
-    invoice: &TaxInvoice,
+    checked: &CheckedInvoice,
     token: &InvoiceToken,
     now: u64,
 ) -> Result<InvoiceOffer, SdkError> {
+    let invoice = &checked.invoice;
     let r = read(invoice, token, now)?;
     let stated = r.stated()?;
     let ids = matching_classes(&r.classes, stated);
@@ -279,17 +352,18 @@ pub fn invoice_offer(
         untaxed: stated == StatedTax::Nothing,
         price: invoice.amount.clone(),
         price_fixed: matches!(stated, StatedTax::Amount { .. }),
-        signed: invoice.signature == InvoiceSignature::Valid,
+        signed: checked.signed,
     })
 }
 
 /// The one payment `choice` makes of `invoice`, or the refusal: nothing is read, encrypted, proven or signed here.
 pub fn invoice_payment(
-    invoice: &TaxInvoice,
+    checked: &CheckedInvoice,
     token: &InvoiceToken,
     choice: &InvoiceChoice,
     now: u64,
 ) -> Result<InvoicePayment, SdkError> {
+    let invoice = &checked.invoice;
     let r = read(invoice, token, now)?;
     let stated = r.stated()?;
     let price = match choice.price.as_deref().map(uint).transpose()? {
@@ -320,7 +394,7 @@ pub fn invoice_payment(
         };
         (Some(c.id), tax)
     };
-    let signed = invoice.signature == InvoiceSignature::Valid;
+    let signed = checked.signed;
     if !signed && !choice.unsigned_confirmed {
         return Err(SdkError::InvoiceUnsigned);
     }

@@ -3,6 +3,7 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../../api.dart';
 import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'account/msig.dart';
@@ -112,12 +113,13 @@ abstract class Account implements RustOpaqueInterface {
     required MsigRegister req,
   });
 
-  /// Prepares the registration of `req.key` (spec §7): the arguments and the PoP by `scaas-ua`, then the writes (the
-  /// registration, `storePqzPop` when split, `setKemKey` for a hash-committed KEM key), in the order they must land; an
-  /// already registered UA gives only what it misses. `WalletLocked`; `Argument` (a key other than a seed's UA key, a KEM
-  /// key on a kind that holds none, a chain profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
-  /// `pqz`; a PQZ key on a kind that holds none is `Argument`); `GasAboveTxCap`.
-  Future<List<ArcRegistryWrite>> prepareRegister({required Register req});
+  /// Signs what `reviewed` holds and nothing else: its writes, every byte the reviewed one outside the signatures' fields,
+  /// ready for [`Self::quote_registry_write`] in order. It reads no chain state. `PreparedUnknown`: a value this SDK's
+  /// `review_register` did not return, or one signed already, nothing signed; `WalletLocked`, `AuthenticatorRefused`: the
+  /// value stays, to be signed again.
+  Future<List<ArcRegistryWrite>> prepareRegister({
+    required ArcUnsignedRegistration reviewed,
+  });
 
   /// KEM key rotation (owner 2026-11-22): the `setKemKey(ua, version, kem, sig)` that stores `key`'s KEM key of version
   /// `version` ≥ 1 ([`set_kem_key_args`]), quoted and landed by its record (`kemKeyAt(ua, version)` non-empty) as every
@@ -210,7 +212,7 @@ abstract class Account implements RustOpaqueInterface {
   /// reverts before).
   /// `PreparedUnknown`, `GasAboveTxCap`, `GasAboveBlockShare`, `GasCountUnknown` (an `msig` above the counts measured),
   /// `FeeAboveCap`.
-  Future<SubmitQuote> quoteRegistryWrite({required ArcRegistryWrite write});
+  Future<SubmitQuote?> quoteRegistryWrite({required ArcRegistryWrite write});
 
   /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the chain profile's registry,
   /// which must be that registry; `RegistrationVerifyOnly` where it carries the kind verify-only (the home is another
@@ -233,6 +235,15 @@ abstract class Account implements RustOpaqueInterface {
   /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
   /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
   Future<List<AccountInfo>> restore({required Restore req});
+
+  /// The registration of `req.key` built and not signed (ZAP-0077, owner 2026-12-13): every write it takes with its review
+  /// rows and its gas table quote, in the order they must land; for a UA registered already, only what it misses. The PQZ
+  /// key's hedged proof is made here, once. Zero signatures, zero sends. `WalletLocked`; `Argument` (a key other than a
+  /// seed's or stored UA key, an attribute its kind does not hold, a chain profile without a registry); `FeatureMissing` (a
+  /// payment KEM family left on whose pool's signer this build lacks; a PQZ key without feature `pqz`);
+  /// `RegistryReleaseUnsupported`; `GasUnquoted` (a write with no gas table row); `GasAboveTxCap`, `GasAboveBlockShare` (a
+  /// step that fits in no split); `RegistrationPopInvalid` (registered without its proof stored, and none kept).
+  Future<ArcUnsignedRegistration> reviewRegister({required Register req});
 
   /// Whether row `id` of seed `seed` holds a key the SDK signs with (a UA, native or key row); a watch row signs nothing.
   /// `Argument`: no such row.
@@ -531,7 +542,30 @@ class KemRecord {
           kemPk == other.kemPk;
 }
 
-/// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+/// The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+/// be switched off (its key is then published at the first receive).
+class PaymentKemAttrs {
+  final bool zetherPool;
+  final bool pqzPool;
+
+  const PaymentKemAttrs({required this.zetherPool, required this.pqzPool});
+
+  static Future<PaymentKemAttrs> default_() =>
+      ScaasSdk.instance.api.scaasSdkAccountPaymentKemAttrsDefault();
+
+  @override
+  int get hashCode => zetherPool.hashCode ^ pqzPool.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PaymentKemAttrs &&
+          runtimeType == other.runtimeType &&
+          zetherPool == other.zetherPool &&
+          pqzPool == other.pqzPool;
+}
+
+/// `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 class Register {
   final KeyRef key;
@@ -611,13 +645,20 @@ class RegisterAttrs {
   final bool pqzKey;
   final bool kem;
 
-  const RegisterAttrs({required this.pqzKey, required this.kem});
+  /// the payment KEM families published with the registration (ZAP-0077): both by default
+  final PaymentKemAttrs paymentKem;
+
+  const RegisterAttrs({
+    required this.pqzKey,
+    required this.kem,
+    required this.paymentKem,
+  });
 
   static Future<RegisterAttrs> default_() =>
       ScaasSdk.instance.api.scaasSdkAccountRegisterAttrsDefault();
 
   @override
-  int get hashCode => pqzKey.hashCode ^ kem.hashCode;
+  int get hashCode => pqzKey.hashCode ^ kem.hashCode ^ paymentKem.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -625,7 +666,8 @@ class RegisterAttrs {
       other is RegisterAttrs &&
           runtimeType == other.runtimeType &&
           pqzKey == other.pqzKey &&
-          kem == other.kem;
+          kem == other.kem &&
+          paymentKem == other.paymentKem;
 }
 
 /// The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
@@ -815,6 +857,50 @@ class StepGas {
           entry == other.entry &&
           gas == other.gas &&
           regularGas == other.regularGas;
+}
+
+/// One write of an unsigned registration as its reviewer sees it.
+class UnsignedWrite {
+  final String entry;
+
+  /// every named field, a signature still to make among them as empty
+  final List<ReviewField> review;
+
+  /// the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+  final StepGas gas;
+
+  /// the most the transaction can cost, in wei, at the fees read for this review
+  final String maxCost;
+
+  /// how many signatures of the UA it takes
+  final int signatures;
+
+  const UnsignedWrite({
+    required this.entry,
+    required this.review,
+    required this.gas,
+    required this.maxCost,
+    required this.signatures,
+  });
+
+  @override
+  int get hashCode =>
+      entry.hashCode ^
+      review.hashCode ^
+      gas.hashCode ^
+      maxCost.hashCode ^
+      signatures.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnsignedWrite &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          review == other.review &&
+          gas == other.gas &&
+          maxCost == other.maxCost &&
+          signatures == other.signatures;
 }
 
 /// A `registerWebAuthn` key, named.

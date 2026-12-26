@@ -13,7 +13,8 @@
 
 use base64::Engine;
 use scaas_profile::{
-    Anchor, Core, CoreOpen, Error, Head, Manifest, ProfileKeychain, ProfilePart, Verdict,
+    Anchor, Core, CoreOpen, Error, Head, Manifest, PoolPage, PoolTree, ProfileKeychain,
+    ProfilePart, Verdict,
 };
 use scaas_ua::wallet::ProfileKeys;
 use serde_json::Value;
@@ -647,6 +648,103 @@ fn manifest_rows() {
         .and_then(|m| m.with_pruned(pruned(r)));
         assert_eq!(code(m), "ProfileFormat", "{}", r["case"]);
     }
+}
+
+fn tree(v: &Value) -> PoolTree {
+    match v.as_str().unwrap() {
+        "zether" => PoolTree::Zether,
+        "pqz" => PoolTree::Pqz,
+        o => panic!("{o}"),
+    }
+}
+
+/// CLI-UPR-0019's pinned forms: every pool page row serialises to its bytes, parses back at its id and rev (another id or
+/// rev `VaultFormat`) and has its item name; part `sdk`'s manifest with its roots (without roots: the rows of
+/// [`manifest_rows`], byte-identical); the records' part labels; every refused page `VaultFormat`.
+#[test]
+fn pool_rows() {
+    let v = rows();
+    let pages = v["pool_pages"].as_array().unwrap();
+    assert!(pages.len() >= 6);
+    for r in pages {
+        let (t, id, rev) = (
+            tree(&r["tree"]),
+            r["id"].as_str().unwrap(),
+            r["rev"].as_u64().unwrap(),
+        );
+        let children: Vec<(String, u64, String)> =
+            serde_json::from_value(r["children"].clone()).unwrap();
+        let page = PoolPage {
+            id: id.into(),
+            leaf: Manifest::from_lists(rev, list(&r["items"]), list(&r["tombstones"])).unwrap(),
+            children: children
+                .into_iter()
+                .map(|(c, rev, sha256)| (c, Head { rev, sha256 }))
+                .collect(),
+        };
+        let json = r["json"].as_str().unwrap();
+        assert_eq!(&page.json(t).unwrap()[..], json.as_bytes(), "{}", r["case"]);
+        assert!(PoolPage::parse(t, id, rev, json.as_bytes()).unwrap() == page);
+        assert_eq!(
+            code(PoolPage::parse(t, "f", rev, json.as_bytes())),
+            "VaultFormat"
+        );
+        assert_eq!(
+            code(PoolPage::parse(t, id, rev + 1, json.as_bytes())),
+            "VaultFormat"
+        );
+        assert_eq!(t.page_name(id, rev), r["item"].as_str().unwrap());
+        let file = r["file_json"].as_str().unwrap().as_bytes();
+        assert_eq!(
+            Head::of(scaas_profile::rev_of(file), file),
+            anchor_head(&r["head"])
+        );
+    }
+    for r in v["pool_manifests"].as_array().unwrap() {
+        let mut m =
+            Manifest::from_lists(r["rev"].as_u64().unwrap(), list(&r["items"]), vec![]).unwrap();
+        m.pool = serde_json::from_value(r["pool"].clone()).unwrap();
+        let json = r["json"].as_str().unwrap();
+        assert_eq!(
+            &m.json("sdk").unwrap()[..],
+            json.as_bytes(),
+            "{}",
+            r["case"]
+        );
+        assert!(Manifest::parse("sdk", m.rev, json.as_bytes()).unwrap() == m);
+        assert_eq!(
+            code(Manifest::parse("pqvault", m.rev, json.as_bytes())),
+            "VaultFormat"
+        );
+    }
+    for r in v["pool_records"].as_array().unwrap() {
+        assert_eq!(tree(&r["tree"]).label(), r["part"].as_str().unwrap());
+    }
+    let bad = v["pool_page_refusals"].as_array().unwrap();
+    assert!(bad.len() >= 13);
+    for r in bad {
+        assert_eq!(r["error"], "VaultFormat");
+        let (t, id, rev) = (
+            tree(&r["tree"]),
+            r["id"].as_str().unwrap(),
+            r["rev"].as_u64().unwrap(),
+        );
+        assert_eq!(
+            code(PoolPage::parse(
+                t,
+                id,
+                rev,
+                r["json"].as_str().unwrap().as_bytes()
+            )),
+            "VaultFormat",
+            "{}",
+            r["case"]
+        );
+    }
+}
+
+fn anchor_head(v: &Value) -> Head {
+    serde_json::from_value(v.clone()).unwrap()
 }
 
 fn anchor(v: &Value) -> Anchor {

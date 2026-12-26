@@ -49,8 +49,12 @@ pub struct Envelope {
     pub fee_recipient: Option<String>,
 }
 
+// CLI-SDK-0002: a log line never holds the salt nor the `pay_no`, which open a payment's `entryRef`. Not for [`PayBody`]:
+// `derived_salt` hashes its `Debug` text
+crate::text::name_only!(PayMeta);
+
 /// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PayMeta {
@@ -360,7 +364,8 @@ pub(crate) fn put_envelope(m: &mut Map<String, Value>, batch: &str, e: &Envelope
     m.insert("feeRecipient".into(), json!(address(&e.fee_recipient)));
 }
 
-/// `keccak256("scaas.sdk.pay.salt.v1" ‖ (len ‖ part)…)` over `context` and the meta's fields (its `Debug` form names every one).
+/// `keccak256("scaas.sdk.pay.salt.v1" ‖ (len ‖ part)…)` over `context` and the meta's fields: the `Debug` text of `pay_no` and
+/// `body` is hashed, so neither may change.
 fn derived_salt(m: &PayMeta, context: &[&str]) -> [u8; 32] {
     let fields = format!("{:?} {} {:?}", m.pay_no, m.save, m.body);
     let mut b = b"scaas.sdk.pay.salt.v1".to_vec();
@@ -1100,5 +1105,28 @@ impl Wallet {
                 Op::prepare(&sdk, d).await
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A derived salt hashes the `Debug` text of `pay_no` and of `body` ([`derived_salt`]): the value is pinned, since another text is another
+    /// pay lane for a retry. It is `keccak256` of the parts written out by hand, not this code's own answer.
+    #[test]
+    fn a_derived_salt_is_pinned() {
+        let m = PayMeta {
+            salt: None,
+            pay_no: Some("0190-7".into()),
+            save: true,
+            body: PayBody::Note {
+                note: "rent \"May\"".into(),
+            },
+        };
+        assert_eq!(
+            hex(&derived_salt(&m, &["c", "1000"])),
+            "0xdad6d7dc77bb205c86bba598da9a4faa7ac3c106f677244f157683c7ec561f40"
+        );
     }
 }

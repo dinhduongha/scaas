@@ -140,7 +140,7 @@ accepted (NFKD, lower case, single spaces, checksum checked; otherwise `Mnemonic
 wherever the seed is listed, with the advice to move funds to a 24-word seed, and every child inherits it. No passphrase is ever
 generated: the vault passphrase follows vault v1's rule for a new envelope ([CLI-SGN-0021](signers-clientkeys.md#CLI-SGN-0021);
 `VaultPassphraseWeak`), and the BIP-39 passphrase is never stored and reaches `ua-rs` as entered. A non-empty BIP-39 passphrase opens a
-session-only hidden set: nothing about it is written, emitted or logged; its operations still in flight are listed when it is locked.
+session-only hidden set: nothing about it is written, emitted or logged; its operations still in flight, its Zether pool withdraws included, are listed when it is locked.
 Removing a seed whose backup is `pending` needs a second confirmation. A seed import may check one word at a time against the BIP-39 list inside `ua-rs` (`word_in_list`, the word as `SecretBytes`); no list leaves the SDK (owner 2026-11-17).
 
 <a id="CLI-SDK-0005"></a>**CLI-SDK-0005** — **A seed set derived from a classical key is marked classical-rooted and may carry every
@@ -189,7 +189,7 @@ classical key is a leaf of a seed, tagged with its network, never exported. Ever
 key, KEM key, Zether key) uses that wallet's own account index, so no two wallets share one. An EVM account whose code is an EIP-7702
 designator carries a delegation mark and a warning; the SDK builds no type-4 transaction, so it cannot offer to clear the delegation
 ([CLI-SGN-0040](signers-clientkeys.md#CLI-SGN-0040) rule 3's offer: a recorded exception). A derived UA has no recovery
-([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009)); guardian recovery is `SmartKeyAccount`'s ([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)). Registration of a seed's UA key is BUILT (plan T13, `clients/scaas-sdk/src/account/register.rs`, `tests/account_ops.rs`, the `sdk-e2e` PQ registration): the arguments and the PoP by `ua-rs` (`registration_args`, `pop` v2), the calldata by `ua-rs` `registry_call` (the node's registry rows, both ways), each registry write an opaque value quoted and self-relayed by the user's payer, landed by its record (`isRegistered`, `pqzPopOf(…)` non-empty: the proof stored, proven or not (owner 2026-11-19, S2), `kemKeyAt`), a registration carrying its PQZ key's proof in one transaction or two (owner 2026-11-20; BUILT, `account::register::tests` `pq_registration_*`): quoted in one transaction first, in two steps (without `pqzPop`, then `storePqzPop`) when its whole gas is above half the chain's block gas limit or its regular gas above `tx_gas_cap`, each step quoted on its own and held to the same, else `GasAboveTxCap` / `GasAboveBlockShare`, nothing sent; `RegistryWrite::registration_gas` states the transactions, each step's gas and the total; the split keeps its `pqzPop` in `sdk.state` until `storePqzPop` lands, and a later prepare gives the second part only with the proof whose hash the registration committed, else `RegistrationPopInvalid` (merged-tree review M1); each registry write's gas from the gas table's rows where it has them (controller call, owner auto-run 2026-11-19; spec §13.3 "Registry writes": the regular bound the rows', the gas limit max(the estimate, the rows'); a form without a row the estimate, whole), the KEM commit's fill and repair, an ML-DSA key's expanded-key cache first where the registry caches it (owner 2026-11-19, T1: `cacheExpandedKey(kind, pk, 0)` simulated tells the cache path; each part `expandedKeyOf(ua)` shows missing its own write, landed by its pointer; `tests/account_ops.rs` `mldsa_cache_then_register`, the `sdk-e2e` `e2e_register_mldsa_cached_on_anvil`), the PQZ key attribute (feature `pqz`: the wallet's PQZ key of the same account and index, its `R_REG` proof by `ua-rs` `proveRegister` under the build set's PQZL `proofSystemId`, the PoP over both; without `pqz` `FeatureMissing`); `SmartKeyAccount` and guardian recovery are BUILT (plan T13 part 2; `clients/scaas-sdk/src/account/smart.rs`, `tests/wallet_ops.rs` `smart_execute_decoded_only`, the `sdk-e2e` `smart_account_add_key_self_relay` and `guardian_recovery_via_execute`): the counterfactual address by `ua-rs` (`smart_account_address`), one prepare per entry (`AddKey`, `RemoveKey`, `RotateKey`, `SetGuardian`, `CancelRecovery`, `CancelNonce`, `Execute`), `from` the account, signed as `AccountSig{keyIndex, …}` with the signing key's index given by the caller or read from the account (`nextKeyIndex()`, `keyAt(i)`), a signer the account does not hold `SignerNotAccountKey` (owner 2026-11-19, S3, P2); `Execute` with a decoded call only (`transfer`, `initiateRecovery`), signed under `ua-rs` `Expect::Execute`; the guardian's `initiateRecovery` is its own account's `Execute` (`prepare_initiate_recovery`); `completeRecovery` (anyone, after two days; `prepare_complete_recovery`) and the deploy (`factory.deploy`; `prepare_smart_deploy`) are native sends of the caller's EVM key (spec §8.5), quoted for review and sent by `submit_native_send` (the `sdk-e2e` tests above deploy and recover through them). Passkey and secure-element keys are BUILT (owner 2026-11-19, S1, P1; `clients/scaas-sdk/src/op/external.rs`, `src/op/tests.rs` `passkey_signs_through_the_authenticator`, `se_key_message_mode`): `create_passkey_key` and `create_se_key` store a key row (`AccountRow::Key`) beside the seed and return `KeyRef::Key{seed, id}`; an operation it signs first runs `ua-rs` `sign_scaas` through an `ExternalKey` that only refuses (the policy check passes before the user is asked; a refusal asks no device, owner 2026-11-19, T3: `src/op/tests.rs` `policy_refusal_asks_no_device`), then the SDK computes the passkey's challenge (`webauthn_challenge`) or the secure element's `ua_msg` (`ua_message`, MESSAGE mode) from `scaas_purpose(td)` and the digest, asks the `Authenticator`, and signs through an `ExternalKey` whose answer `ua-rs` verifies (`ExternalSignature` otherwise); a passkey's assertion is built and verified by `webauthn_assertion` first (`AuthenticatorRefused` for another key or UV clear). Such a row registers through `prepare_register` (owner 2026-11-19, T2): a passkey as `registerWebAuthn`, a secure element as `register` (`p256`), the PoP answered by the `Authenticator` and verified by `ua-rs` (`src/op/tests.rs` `key_rows_register`, the `sdk-e2e` `e2e_register_passkey_row_on_anvil`); it holds no KEM or PQZ key and never pays (a payer is a native key, spec §13.3). `msig` is BUILT (plan T13 part 4; `clients/scaas-sdk/src/account/msig.rs`, its tests `msig_minimal_sets` (`ua/nested.json`), `update_msig_current` (`ua/portable.json` `msigUpdates`, `msigUpdated`) and `msig_writes_landed_by_record`, the `sdk-e2e` `e2e_msig_register_accept_transfer_update_on_anvil`): `msig_structure` (members sorted by id, threshold and weights checked) and `MsigStructureArgs::ua`; `msig_state` reads the first structure (`registrationOf`), the current one (`msigOf`), `msigStateOf` and each accepted slot's `memberSigHashOf`, and shows listed, enabled and accepted apart and whether the accepted weight reaches the threshold ([CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037)); `prepare_msig_register` (`registerMsig`, the `pop` by the named slots or empty, landed by `isRegistered`), `prepare_accept_membership` (landed by the slot's bit in `msigStateOf(ua).accepted`; nothing when set) and `prepare_update_msig` (`ua-rs` `plan_msig_update`, signed by slots of the stored structure, landed when `msigStateOf(ua).version` reaches the update's, [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)) are `RegistryWrite`s; an operation signs as an `msig` through `KeyRef::Msig{ua, slots}`: the entry's check first, then every record read ahead (the `msig`'s and its `msig` members' first and current structures and bits), then `ua-rs` `msig_sig_current` (a set not minimal at either level `UAPoP`, a disabled slot refused); a slot or inner leaf not enabled and accepted on the registry is refused before anything is signed (`MsigSlotInactive`). The owner's M1–M5 of 2026-11-19 are BUILT (`ua-rs` `msig_slot_sig_current`, `msig_combine`, `registration_typed_data`; SDK `Op::member_sign`, `MsigSlot::Signed`, `msig_members_apart`): one slot signed on its own device and combined on the submitting one, a native member's `pop` slot at registration over the registration's typed data, an update landed only with its own structure, `holds_pqz_key` read, and a passkey or secure-element row as a slot through the external flow. A slot signed on another device names the operation it signed (`ua`, `purpose`, `digest`), and the submitting device combines
+([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009)); guardian recovery is `SmartKeyAccount`'s ([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)). Registration of a seed's UA key is BUILT (plan T13, `clients/scaas-sdk/src/account/register.rs`, `tests/account_ops.rs`, the `sdk-e2e` PQ registration): the arguments and the PoP by `ua-rs` (`registration_args`, `pop` v2), the calldata by `ua-rs` `registry_call` (the node's registry rows, both ways), each registry write an opaque value quoted and self-relayed by the user's payer, landed by its record (`isRegistered`, `pqzPopOf(…)` non-empty: the proof stored, proven or not (owner 2026-11-19, S2), `kemKeyAt`), a registration carrying its PQZ key's proof in one transaction or two (owner 2026-11-20; BUILT, `account::register::tests` `pq_registration_*`): quoted in one transaction first, in two steps (without `pqzPop`, then `storePqzPop`) when its whole gas is above half the chain's block gas limit or its regular gas above `tx_gas_cap`, each step quoted on its own and held to the same, else `GasAboveTxCap` / `GasAboveBlockShare`, nothing sent; `RegistryWrite::registration_gas` states the transactions, each step's gas and the total; the split keeps its `pqzPop` in `sdk.state` until `storePqzPop` lands, and a later prepare gives the second part only with the proof whose hash the registration committed, else `RegistrationPopInvalid` (merged-tree review M1); each registry write's gas from the gas table's rows where it has them (controller call, owner auto-run 2026-11-19; spec §13.3 "Registry writes": the regular bound the rows', the gas limit max(the estimate, the rows'); a form without a row the estimate, whole), the KEM commit's fill and repair, an ML-DSA key's expanded-key cache first where the registry caches it (owner 2026-11-19, T1: `cacheExpandedKey(kind, pk, 0)` simulated tells the cache path; each part `expandedKeyOf(ua)` shows missing its own write, landed by its pointer; `tests/account_ops.rs` `mldsa_cache_then_register`, the `sdk-e2e` `e2e_register_mldsa_cached_on_anvil`), the PQZ key attribute (feature `pqz`: the wallet's PQZ key of the same account and index, its `R_REG` proof by `ua-rs` `proveRegister` under the build set's PQZL `proofSystemId`, the PoP over both; without `pqz` `FeatureMissing`), and the payment KEM keys of both pools at registration ([ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077), owner 2026-12-13; BUILT in part, `clients/scaas-sdk/src/account/review.rs`, `src/account/review_tests.rs`): `review_register` returns the registration unsigned (`UnsignedRegistration`: every write in order with its review rows, its gas table quote, how many signatures it takes, and the families the registry does not list), nothing signed or sent; `prepare_register` takes that value alone, signs what its writes carry, once, and reads no chain state; `RegisterAttrs.payment_kem` switches each family, both on by default, `FeatureMissing` for one whose pool's signer the build lacks; the split's signed entries and proof are kept in `sdk.state` by chain uid and UA and taken as they are after a stop; `setPaymentKemKey` goes to the UA's holder; still SPECIFIED: the refusal check on random placeholders before a write's confirmation, the landed states of [CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Change of 2026-12-13 and its `OpStack` fee bound; `SmartKeyAccount` and guardian recovery are BUILT (plan T13 part 2; `clients/scaas-sdk/src/account/smart.rs`, `tests/wallet_ops.rs` `smart_execute_decoded_only`, the `sdk-e2e` `smart_account_add_key_self_relay` and `guardian_recovery_via_execute`): the counterfactual address by `ua-rs` (`smart_account_address`), one prepare per entry (`AddKey`, `RemoveKey`, `RotateKey`, `SetGuardian`, `CancelRecovery`, `CancelNonce`, `Execute`), `from` the account, signed as `AccountSig{keyIndex, …}` with the signing key's index given by the caller or read from the account (`nextKeyIndex()`, `keyAt(i)`), a signer the account does not hold `SignerNotAccountKey` (owner 2026-11-19, S3, P2); `Execute` with a decoded call only (`transfer`, `initiateRecovery`), signed under `ua-rs` `Expect::Execute`; the guardian's `initiateRecovery` is its own account's `Execute` (`prepare_initiate_recovery`); `completeRecovery` (anyone, after two days; `prepare_complete_recovery`) and the deploy (`factory.deploy`; `prepare_smart_deploy`) are native sends of the caller's EVM key (spec §8.5), quoted for review and sent by `submit_native_send` (the `sdk-e2e` tests above deploy and recover through them). Passkey and secure-element keys are BUILT (owner 2026-11-19, S1, P1; `clients/scaas-sdk/src/op/external.rs`, `src/op/tests.rs` `passkey_signs_through_the_authenticator`, `se_key_message_mode`): `create_passkey_key` and `create_se_key` store a key row (`AccountRow::Key`) beside the seed and return `KeyRef::Key{seed, id}`; an operation it signs first runs `ua-rs` `sign_scaas` through an `ExternalKey` that only refuses (the policy check passes before the user is asked; a refusal asks no device, owner 2026-11-19, T3: `src/op/tests.rs` `policy_refusal_asks_no_device`), then the SDK computes the passkey's challenge (`webauthn_challenge`) or the secure element's `ua_msg` (`ua_message`, MESSAGE mode) from `scaas_purpose(td)` and the digest, asks the `Authenticator`, and signs through an `ExternalKey` whose answer `ua-rs` verifies (`ExternalSignature` otherwise); a passkey's assertion is built and verified by `webauthn_assertion` first (`AuthenticatorRefused` for another key or UV clear). Such a row registers through `prepare_register` (owner 2026-11-19, T2): a passkey as `registerWebAuthn`, a secure element as `register` (`p256`), the PoP answered by the `Authenticator` and verified by `ua-rs` (`src/op/tests.rs` `key_rows_register`, the `sdk-e2e` `e2e_register_passkey_row_on_anvil`); it holds no KEM or PQZ key and never pays (a payer is a native key, spec §13.3). `msig` is BUILT (plan T13 part 4; `clients/scaas-sdk/src/account/msig.rs`, its tests `msig_minimal_sets` (`ua/nested.json`), `update_msig_current` (`ua/portable.json` `msigUpdates`, `msigUpdated`) and `msig_writes_landed_by_record`, the `sdk-e2e` `e2e_msig_register_accept_transfer_update_on_anvil`): `msig_structure` (members sorted by id, threshold and weights checked) and `MsigStructureArgs::ua`; `msig_state` reads the first structure (`registrationOf`), the current one (`msigOf`), `msigStateOf` and each accepted slot's `memberSigHashOf`, and shows listed, enabled and accepted apart and whether the accepted weight reaches the threshold ([CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037)); `prepare_msig_register` (`registerMsig`, the `pop` by the named slots or empty, landed by `isRegistered`), `prepare_accept_membership` (landed by the slot's bit in `msigStateOf(ua).accepted`; nothing when set) and `prepare_update_msig` (`ua-rs` `plan_msig_update`, signed by slots of the stored structure, landed when `msigStateOf(ua).version` reaches the update's, [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)) are `RegistryWrite`s; an operation signs as an `msig` through `KeyRef::Msig{ua, slots}`: the entry's check first, then every record read ahead (the `msig`'s and its `msig` members' first and current structures and bits), then `ua-rs` `msig_sig_current` (a set not minimal at either level `UAPoP`, a disabled slot refused); a slot or inner leaf not enabled and accepted on the registry is refused before anything is signed (`MsigSlotInactive`). The owner's M1–M5 of 2026-11-19 are BUILT (`ua-rs` `msig_slot_sig_current`, `msig_combine`, `registration_typed_data`; SDK `Op::member_sign`, `MsigSlot::Signed`, `msig_members_apart`): one slot signed on its own device and combined on the submitting one, a native member's `pop` slot at registration over the registration's typed data, an update landed only with its own structure, `holds_pqz_key` read, and a passkey or secure-element row as a slot through the external flow. A slot signed on another device names the operation it signed (`ua`, `purpose`, `digest`), and the submitting device combines
 it only over its own preparation (`PreparedStale` otherwise; review 2026-11-20, F1). Not built: a native member on a gen-2
 registry, collecting a `registerMsig` PoP slot from another device, and the local check of a slot's signatures (the registry
 checks them; PLANNED). PLANNED (review 2026-11-20, F26): SDK calls for the registry entries `setPqzKey` (a new PQZ key version),
@@ -242,7 +242,7 @@ which reverts B-4); the quote carries the figure and names both
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
 router entries since item 8), the entries it names unmeasured PLANNED;
-EVM only today, the same principle per family PLANNED; spec §13.3). `mtxExecute`'s figure is the wallet's rows plus the app's figure for the inner call (`quote_with_gas`; ruling 5). After signing and before anything is written, a self-relay's gas is recomputed from the signed calldata, for every signer kind: the signature's bytes beyond what the quote counted, at 64 gas a byte with the margin, never below the quote's figure; above `max_gas` `SignedGasAboveCap`, nothing written or sent (owner 2026-11-19, G3; `ua-rs` caps a WebAuthn assertion at 1,024 bytes of `authData` and `clientDataJSON`, `WebAuthnTooLong`, in every `UASig` builder too, Q3; clientkeys the same on `SmartKeyAccount` and NEAR / Algorand passkey assertions, Q4); a gateway operation's self-relay `resend` recomputes its gas the same way from the row's stored signed calldata (Q5), from the larger of the payer's quote and the row's own figure (its entry, kind, signer kind, lane state, stored message and arguments: PR A review, finding 2); the signed gas is held to the chain's per-transaction cap and block gas limit, `GasAboveTxCap` (finding 3). FN-DSA's verify `margin` of 1,000 is the owner's figure (G5). A row whose cost grows with a count names it (`item`: `legs`, `accounts`, `entries`, `members`, `env_items`, `orders`) with its `per_item` gas (1 to 2^24); the row's figure is at a count of 0 (`base_count` 0, any other refused), the quote adds `per_item × count`, the count read from the operation and at most 65,536 (a PQZ rollover's `entries` = min(`n`, the set's `ROLL_MAX`) + its `skip` marks, K1, P1; `env_items` the four `Env` arrays' elements together, P1; `legs` of `mtxCreateToken` its `extra.config.legs`, K2; `orders` the DEX cancel's one order, K2); a count the SDK cannot read refuses the operation, `GasCountUnknown`, on every path; the parse refuses `GasItemUnpaired` and `GasItemUnknown` by name (owner 2026-11-19, I1), and a key outside the format, at the top, on a row or in a row's part, `GasFieldUnknown` (PR A review, finding 1). A third party the entry debits counts for `ua_extra` like the signer (`mtxOperatorTransfer`'s `account`; `mtxForceTransfer`'s record holder, counted as derived: finding 4). The counted rows are measured at several counts, at the entry's bound where feasible (I1 part 2, P3; BUILT: the router's lists, wrap limits, env publishes and Wrapped creation, the DEX cancel, Zether's multi transfers to 16 legs and `mtxRollOverBatch`, PQZ `mtxRollOver` to `ROLL_MAX`); the figure is the line's intercept and `per_item` its slope: the chord from the first to the last measured point where that chord is at or above every point (P4), else the worst slope between two points; the line is at or above every measured point, and where it overshoots the largest count (P1, P2, P4) the table's assumptions state by how much. PQZ `mtxConfidentialTransfer` / `…Compact` and PQZ `mtxRollOverSigned` have no row yet (U1, owner 2026-11-19: a follow-up after this round; the multi transfers need the PQZ precompile's stand-in per auditor-group count, the signed rollover an opening token and the holder's ML-DSA authorization): such an operation is `GasUnquoted` on self-relay. `mtxSetAuditorUA`'s new auditor's consent is an attached signature like the payee fee's (I3): its row has no consent verify, the quote adds the consent's verify row by the auditor's kind (read from `extra.consent` and `newAuditor`; a stored kind's: the worst accepted kind). The PQZ single debits are measured with stand-ins for the PQZ precompile (the set's calibrated row) and the holder's ML-DSA-65, their rows marked `stand_in` (I2). Without a figure a self-relay is `GasUnquoted`; a gateway
+EVM only today, the same principle per family PLANNED; spec §13.3). `mtxExecute`'s figure is the wallet's rows plus the app's figure for the inner call (`quote_with_gas`; ruling 5). After signing and before anything is written, a self-relay's gas is recomputed from the signed calldata, for every signer kind: the signature's bytes beyond what the quote counted, at 64 gas a byte with the margin, never below the quote's figure; above `max_gas` `SignedGasAboveCap`, nothing written or sent (owner 2026-11-19, G3; `ua-rs` caps a WebAuthn assertion at 1,024 bytes of `authData` and `clientDataJSON`, `WebAuthnTooLong`, in every `UASig` builder too, Q3; clientkeys the same on `SmartKeyAccount` and NEAR / Algorand passkey assertions, Q4); a gateway operation's self-relay `resend` recomputes its gas the same way from the row's stored signed calldata (Q5), from the larger of the payer's quote and the row's own figure (its entry, kind, signer kind, lane state, stored message and arguments: PR A review, finding 2); the signed gas is held to the chain's per-transaction cap and block gas limit, `GasAboveTxCap` (finding 3). FN-DSA's verify `margin` of 1,000 is the owner's figure (G5). A row whose cost grows with a count names it (`item`: `legs`, `accounts`, `entries`, `members`, `env_items`, `orders`) with its `per_item` gas (1 to 2^24); the row's figure is at a count of 0 (`base_count` 0, any other refused), the quote adds `per_item × count`, the count read from the operation and at most 65,536 (a PQZ rollover's `entries` = min(`n`, the set's `ROLL_MAX`) + its `skip` marks, K1, P1; `env_items` the four `Env` arrays' elements together, P1; `legs` of `mtxCreateToken` its `extra.config.legs`, K2; `orders` the DEX cancel's one order, K2); a count the SDK cannot read refuses the operation, `GasCountUnknown`, on every path; the parse refuses `GasItemUnpaired` and `GasItemUnknown` by name (owner 2026-11-19, I1), and a key outside the format, at the top, on a row or in a row's part, `GasFieldUnknown` (PR A review, finding 1). A base row's optional `variant` is a part of its key: the Zether pool's entries have one row a measured variant, named by [ZAP-0080](../superpowers/specs/2026-11-30-zether-anonymity.md#ZAP-0080)'s columns in that table's order (`src/confidential/pool_gas.rs`; ZAP-0078 "The row's key"; BUILT as the lookup and the quote, carried by the pool's deposits, withdraws and ragequit, `src/op/tests.rs` `a_pool_entry_is_quoted_at_the_row_of_its_variant`); a column that is a state of the recipient's account is not read, the dearest row stands; a variant with no row has the app's figure or none. A third party the entry debits counts for `ua_extra` like the signer (`mtxOperatorTransfer`'s `account`; `mtxForceTransfer`'s record holder, counted as derived: finding 4). The counted rows are measured at several counts, at the entry's bound where feasible (I1 part 2, P3; BUILT: the router's lists, wrap limits, env publishes and Wrapped creation, the DEX cancel, Zether's multi transfers to 16 legs and `mtxRollOverBatch`, PQZ `mtxRollOver` to `ROLL_MAX`); the figure is the line's intercept and `per_item` its slope: the chord from the first to the last measured point where that chord is at or above every point (P4), else the worst slope between two points; the line is at or above every measured point, and where it overshoots the largest count (P1, P2, P4) the table's assumptions state by how much. PQZ `mtxConfidentialTransfer` / `…Compact` and PQZ `mtxRollOverSigned` have no row yet (U1, owner 2026-11-19: a follow-up after this round; the multi transfers need the PQZ precompile's stand-in per auditor-group count, the signed rollover an opening token and the holder's ML-DSA authorization): such an operation is `GasUnquoted` on self-relay. `mtxSetAuditorUA`'s new auditor's consent is an attached signature like the payee fee's (I3): its row has no consent verify, the quote adds the consent's verify row by the auditor's kind (read from `extra.consent` and `newAuditor`; a stored kind's: the worst accepted kind). The PQZ single debits are measured with stand-ins for the PQZ precompile (the set's calibrated row) and the holder's ML-DSA-65, their rows marked `stand_in` (I2). Without a figure a self-relay is `GasUnquoted`; a gateway
 quote reports the gas as unquoted and is not refused, the figure is for the user and the app only, never sent to the gateway,
 and the SDK never converts a token fee to or from gas. `submit` signs once, writes the row, then simulates the signed calldata
 (owner 2026-11-19, ruling A). A send nothing accepted leaves the row `signed` for the next `resume` (review T26 B-6: an error
@@ -368,7 +368,7 @@ operation offline. **After the facade's prove call `prepare` sends nothing**: no
 on success or on refusal, so the requests of a `prepare` are the same for every outcome of the decryption
 ([CLI-UAL-0037](ua-libraries.md#CLI-UAL-0037); checked by comparing the request traces of a covered and an uncovered
 debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Zether transfer and unshield; the
-Zether multi-transfer (`proveTransferMulti`) has no such paired comparison yet, core-l0 audit cx E-15, open). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
+Zether multi-transfer and unshield-unwrap at `afb013dca`). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
 seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
@@ -390,7 +390,7 @@ and the request are outward actions of the send's own standing: they happen only
 confirmed, and tell a source no more than the send that follows, that an operation exists. They are not reads that
 feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent to a node and the written-ahead
 operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
-written-ahead operation while it is unexpired, and an expired or stale verdict is fetched again there with no new
+written-ahead operation (a second `submit` of the prepared value is `PreparedUnknown`) while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
 **The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
 [spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
@@ -451,6 +451,100 @@ any proof. The resolved choice is the review field `auditor` (`include` or `omit
 shown before the holder signs. A burn (`unshield`, `unshield-unwrap`) never carries the auditor key. When auditor
 copies are carried, the auditor's UA is excluded from the decoy sample. Every binding and `scaas-cli` pass this one
 field by this name; none adds a spelling of its own.
+
+**The auditor a Zether transfer names** (BUILT, UNAUDITED; [CTR-GOV-0037](../decisions/CTR-GOV-0037.md), rules in the
+[auditor-by-sender spec](../superpowers/specs/2026-12-24-auditor-by-sender.md), ABS-0007, ABS-0012, ABS-0015). The three
+transfer requests also take `auditor_of` (`Sender`, the default; `Recipient`; `Listed { ua }`), `auditor_check` (the flag the
+sender signs: 0, the default, 1 or 2) and `rebuilds`. The list, the assignments and the named auditor's key are storage words
+of the build read, under the rule for a read that feeds a decryption. Refused by name before anything is proven:
+`AuditorNotListed` (a UA named itself that is not on the list), `AuditorNotAssigned` (the flag would not pass, or the
+recipients of one multi-recipient transfer resolve to several auditors). The review shows `auditor.ua`, `auditor.chosen`
+(`sender:own`, `recipient:group`, `listed`, …) and `auditor.check`; `zether_payment_auditors` gives the same before a proof,
+one row per transfer to build. The named auditor is never a decoy, and under flag 2 every decoy is of the same auditor.
+A token without a list resolves to its shared auditor.
+
+- **After a refusal** by a name that spends nothing the payment is prepared again with `rebuilds`, the refused operation's id
+  ([OPL-0005](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0005)): a new read and proof on the same nonce,
+  `auditor.was` in the review when the auditor changed. The names are the auditor's three, the taxed payments' of ZTX-0005,
+  `StaleAccSeq`, `StaleSendCounter`, `TransferExpired`, and the node's `TX_EXCEEDS_CHAIN_LIMIT`; `ProofRejected` for a taxed
+  payment alone, where the wallet's own verifier accepts the proof. It is the same payment: the payees, what each is owed before
+  tax and fee, and the payment id; the auditor's words, the tax, the fee, the relayer, the form and the deadlines may change and
+  are in the review. Any other difference, an attempt in flight, unanswered or refused otherwise, and a second rebuild beside an
+  open one are `LaneCommitted`, at the prepare and again at the `submit`.
+- **Every attempt is followed** by its own id. Once the nonce is spent the SDK reads each attempt from the chain: one landed is
+  `PaymentLanded`, none is `PaymentNonceSpent` (a cancel took the nonce), not final yet is `PreparedStale`, after a restart too.
+  Nothing is built then: a build without `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between
+  as `PreparedStale`; prepare again with the same `rebuilds`. A row knows its payment by a tag keyed from the Zether key under a
+  random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
+- **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
+  `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
+  `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
+
+**The Zether payment with a hidden tax** (BUILT, UNAUDITED; [CTR-ZTH-0054](../decisions/CTR-ZTH-0054.md), rules ZTX-0003 to
+ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md); plan Tasks Z20 to Z22;
+`src/confidential/zether_tax*.rs`, `src/tax/`), from the balance of a token of kind 10 or 11.
+
+- **Two calls make a payment.** `zether_tax_review` answers everything the person is to see (the net, the tax, the class with
+  its mode and bounds, the hidden fee, the tax account, the auditor, each envelope's reader and key version, `warning.paid`,
+  `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
+  that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
+- **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
+  `TAX_READ_UNVERIFIED`; the nodes must agree on the whole of it, the sellers of `read_with` too. A key that is not its account's is
+  `RECIPIENT_KEY_MISMATCH` where the payment credits it; a seller's of `read_with` is `TAX_READ_UNVERIFIED`, which does not say whose.
+  It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
+  `sdk.state` (an import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the
+  UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
+  seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
+  relayer), where the record is lost, and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers'
+  accounts in the first read, and `read_with` other sellers, each asked the same in one order. What changed is in `changes` until it
+  is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
+- **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)): its operations' rows say
+  what became of it, for both routes and every account of the seed, and the record never does. One landed is `PaymentLanded`. While
+  one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
+  route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
+  since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
+  review of a reference that another payment of this wallet was sent under carries `warning.paid`, also once that one's row is gone,
+  as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
+  review from a balance looks at those of the balance's own UA). A
+  review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
+  which that review writes over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes
+  over the record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with
+  nothing changed, or that no gateway can take
+  now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
+  (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
+  reports decides nothing by itself, and neither does a reverted transaction, which gives no reason and so asks for no new read;
+  the review still names it. A prepare writes nothing, not even what it sees of an earlier operation: one that landed is
+  `PaymentLanded`, a balance's spent nonce `PaymentNonceSpent`, and an expiry, or a note that another call spent, frees nothing
+  until a review writes it (`LaneCommitted` until then). Of two prepared, the `submit` of the second is `PreparedStale`. A row goes
+  only once the chain decided it, and leaves its name and how it ended; until then a decided one is kept without its proof,
+  ciphertexts and calldata.
+  `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
+- **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
+  (`other_store_payments`, in the answer of `import_words` and in `ImportReview::warnings`), and the app tells the user: what another
+  store sent is not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have
+  landed and to be past its deadline.
+- **Its limits.** With the whole of `sdk.state` lost, a payment from the balance has nothing left and its id is a new payment (one from
+  the pool still has its record in the pool's store). The same id under another seed is another payment. A hidden set writes nothing
+  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, and
+  nothing is dropped to make room.
+- **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
+  `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
+  measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
+  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
+  the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
+  counts as a first one.
+- **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
+  it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
+  signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
+  (`CheckedInvoice.signed`).
+  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
+  a table size there is none of (`Argument`) or a device out of memory (`InternalFault`) refuses the call, never a credit, and `handled` stays;
+  `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
+  one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
+  (ZTX-0004).
+- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
+  chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
+
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
 code and `psid` first, a token of another set `PqzSetMismatch` with no account word read; then the account's slots, `sendCounter`,
@@ -477,16 +571,29 @@ precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethe
 [PTX-0044](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0044); BUILT for a holder of a registry key by plan tasks
 E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `tests/confidential_tax*.rs`; UNAUDITED).
 - **The read.** Every rule word, class, account and key a payment is built from is read at one block, by one node the user or
-  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer. The first
-  read, `pqz_tax_fit`'s included, is kept with the payment; a rebuild after a refusal that named a changed value or may stand for
-  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which asks what the payment asks
-  now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
+  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer.
+  `pqz_tax_fit` is the payment's review: it makes the first read and keeps it, sealed, under a name keyed from the seed over the
+  payee and the caller's id; `prepare_pqz_tax_payment` takes that record alone and writes nothing (`TaxReadUnconfirmed` without
+  one). A rebuild after a refusal that named a changed value or may stand for
+  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which takes the signer, the id and
+  the payee, asks what the payment asks now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
   node learns and guarantee nothing.
 - **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee, the tax
-  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
-- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
-  refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
+- **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)). A payment that landed, and
+  another one under the same reference that landed or may still, is `PayIdPaid` until the person confirms. A PQZ payment with an
+  operation that may still land, one whose simulation was refused included, waits for that operation's deadline, or its nonce is
+  cancelled and the payment is made under a new id: until then every prepare of it is `LaneCommitted`, confirmed or not, and the
+  review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen
+  is `PaymentNonceSpent`, whatever was confirmed. An expiry frees nothing until a review writes it: a prepare that sees one is
+  `LaneCommitted`. `warning.record` says that what an operation was built from was lost, or
+  that the record kept does not open or is of another token or chain: the review writes over it, and a prepare before that review is
+  `TaxReadUnconfirmed`. Of two
+  prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its
+  proof.
+- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
+  signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
   record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
   whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
@@ -581,6 +688,85 @@ left, or a receipt that did not come. Both calls are in the binding list (UniFFI
 `not_now(relay_limit)` (SPECIFIED; the type carries the result and no path returns it; the SDK relay plan's); an SDK
 send of the node's plain job (not specified: the direct row is a namespace's job and no door takes it; the plan's
 open point 3 for the owner).
+
+<a id="CLI-SDK-0039"></a>**CLI-SDK-0039** — **The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet,
+a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT on branch `zether-pool-l4-build` as this
+paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's own:
+[ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077) (calls and refusals),
+[ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
+- **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
+  Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet. A scan that has a hidden
+  amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
+  scan too: give the notes request a smaller `table_bits`.
+- **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
+  each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
+  proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
+  leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
+  every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
+  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
+  answers every leg. A token of a release this SDK does not list is refused before any page, `PoolReleaseUnsupported`.
+- **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
+  `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
+  the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
+  a gateway by default, one group of attempts, an own account only on the confirmation that names the link.
+  - A gateway takes it by its announce's `fee_min.pay_with_tax` (token base units), over the public fee and what the token's
+    floor makes certain of a hidden fee paid to its `hidden_fee_ua`. One that announces no minimum of this entry is passed over.
+  - The review adds the relayer and the public fee, the change and whom it pays, what the chain will show, and `deposits`: at most
+    how many deposits can have funded the payment, from the scanned pages alone. `warning.deposits` says to wait where the wallet
+    can be sure of one only, or of fewer than `least_deposits`; it refuses nothing.
+  - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
+    the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read. While an attempt may
+    land no other note pays the same id, whether the record is lost or not.
+  - The reference gas table has five of its forms (the cheapest circuit and the dearest, two and three legs, the dearest form with
+    both envelopes); a form without a row has no figure, and nothing of it is refused for a limit.
+  - Not built: its command and binding rows (PLANNED with the pool's others).
+- **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
+  (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
+  `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no
+  signature; after a restart it is confirmed again.
+- **View keys:** export and import by tier and version, `zether_anon_view_*`; a view key issues and exports only once its
+  check is confirmed.
+- **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
+  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+- **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
+  `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
+  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
+  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
+  `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
+  confirmed choice kept sealed (an attempt sent from an own account holds its gateway until that transaction was refused before
+  it was sent, failed or was replaced; a further attempt through a gateway, after one that was sent, carries the same nullifier,
+  so that gateway can tie its client to the own account and to the payment); `Op::revise` the same with another chosen change or
+  payout, kept at its `submit` alone;
+  `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
+  operation, never an attempt.
+- **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
+  handoff held to the chain and to a local verification before the depositor signs.
+- **Issuer and auditor:** `zether_anon_exclude`, `zether_anon_set_asp_root`, `zether_anon_audit_scan` (one auditor key's epochs:
+  the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0; a table
+  size there is none of refuses the scan before anything is read).
+- **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
+  alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
+A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
+ASP root, are refused (`Argument`); an `msig` excludes, the one UA kind the contract gives `FREEZE` to. A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
+signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new
+`zether_anon_deposit_hidden` call, an operation of its own at the same `sendCounter`, so at most one of the two lands and the other reads `consumed`. The recipient warning compares the depositor's UA alone. A hidden set's
+withdraws stay in the session, its other pool entries are refused (`WalletLocked`) ([CLI-SDK-0004](#CLI-SDK-0004)). A cooperative exit, a ragequit and an ASP root are signed at `submit`, a deposit by its build; either signature leaves the process at `submit` alone.
+PLANNED: the custody confirmation of the PQZ L3 round; the hidden deposit's next attempt.
+
+<a id="CLI-SDK-0040"></a>**CLI-SDK-0040** — **A preview of a decrypting operation shows in no request and leaves nothing behind**
+(OPL-0007 of [the operation lifecycle](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md), BCF-0001, BCF-0003, BCF-0005
+and BCF-0006 of [before the confirmation](../superpowers/specs/2026-12-08-before-confirmation.md) as far as they bind today; the wider rule is the
+draft [CLI-SDK-0038](../decisions/CLI-SDK-0038.md); BUILT on branch `zether-pool-l4-build` for the Zether pool's hidden deposit, withdraws, ragequit and
+exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
+- The requests of a `prepare` are the same whether the proof is made or refused, and its review quote makes none, an L1 fee
+  included (`hidden_deposit_requests_equal_for_every_outcome`, `cooperative_exit_across_two_wallets`,
+  `change_note_exits_at_its_own_position`, `l1_fee_of_a_ragequit_is_quoted_locally`).
+- A preview that is not submitted leaves no row and no sealed record: what a payment to another owner needs later is
+  sealed at `submit`, before anything is sent (`cancelled_pool_preview_leaves_nothing`).
+- **The watch.** Natively the proof runs off the executor and a read due during a preview is made on time. On wasm32 the
+  watch issues no read from the start of such a `prepare` until `submit` or `Op::end_preview`, whatever `prepare`
+  answered. An application calls `end_preview` after each such `prepare` that it does not submit, an error included;
+  neither the return of `prepare`, nor the expiry, nor a timer ends the pause (`src/watch_tests.rs`).
 
 ## 7. App cores above the SDK
 
@@ -900,7 +1086,7 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
-`GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
+`NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
 (no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a prepare on the lane
 and nonce of a confidential operation past its commitment point, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
@@ -1250,7 +1436,7 @@ another part (`Argument`); which names it is used for is pqchat-core's closed li
 them. `accept_rollback(PqChat)` stays refused (H-2).
 
 <a id="pool-manifests"></a>
-**Pool records in a profile (CLI-UPR-0019, SPECIFIED, 2026-12-15).** Each ordinary wallet record of
+**Pool records in a profile (CLI-UPR-0019, 2026-12-15; the store's trees BUILT in `scaas-profile`, UNAUDITED: `Core::pool_get`, `pool_put_if`, `pool_delete`, `pool_list`, `pool_pages`, the re-seal; tests `tests/pool.rs` `pool_roots_survive_split_and_reseal`, `pool_records_cross_manifest_limit`, `pool_split_interrupted_reopens_previous_tree`, `pool_pages_missing_stale_substituted`, `pool_records_follow_the_item_rules`, `tests/store.rs` `pool_rows`; vectors `vectors/profile/items.json` `pool_*`; the SDK's records over them SPECIFIED).** Each ordinary wallet record of
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) or
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) remains a separate
 `SecureStore` item. Index these names in separate sealed, paged trees for Zether and PQZ. The anchored

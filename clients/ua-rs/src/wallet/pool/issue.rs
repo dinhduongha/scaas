@@ -163,10 +163,8 @@ pub(crate) trait Issuer {
     }
 
     /// [`Issuer::sign`] of a record whose `seq` is `count`, the token's current `paymentRequestCount(ua, family, token)`
-    /// as the caller read it (ZAP-0054: the record's position in the token's list), else `Argument`, nothing signed.
-    /// The PQZ pool's published record signs through it; the Zether handle's `sign_payment_request` does not take the
-    /// count yet.
-    #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+    /// as the caller read it (ZAP-0053 "One seed for both", ZAP-0054: the record's position in the token's list), else
+    /// `Argument`, nothing signed.
     fn sign_current(
         &self,
         key: &UaKey,
@@ -200,31 +198,39 @@ impl ZetherPoolSpend {
         self.issue(version, k, registered)
     }
 
-    /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r` of this
-    /// handle's UA, family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash
-    /// `registered` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075,
-    /// `Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r.seq` the
+    /// token's current `paymentRequestCount` `count` the caller read (ZAP-0054, `Argument`), `r` of this handle's UA,
+    /// family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash `registered` and
+    /// `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075, `Argument`). The UA's
+    /// own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
     pub fn sign_payment_request(
         &self,
         key: &UaKey,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered, shown)
+        self.sign_current(key, r, registered, shown, count)
     }
 }
 
 impl UaKey {
     /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
     /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
-    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). Either family.
+    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). `count`: the token's current
+    /// `paymentRequestCount` as this cosigner read it, the record's `seq` (ZAP-0054, `Argument`): a record signed for a later
+    /// position is one anybody lands later. Either family.
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
+        if r.seq != count {
+            return Err(Error::Argument);
+        }
         // a zero `registered`: no version published, `UAPaymentRequestVersion` whatever the word (B-03)
         if *registered == [0; 32] || (r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered) {
             return Err(Error::KemHashMismatch);

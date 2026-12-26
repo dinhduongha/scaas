@@ -7,8 +7,8 @@
 //!   that the SDK's `frb` adapter wraps into its traits, with a binding's `SdkConfig` (`RuntimeChoice::Own`, no clock);
 //! - the module accessors, which return `Arc<Module>` in Rust (the UniFFI convention) and the module itself here, so its
 //!   methods are callable (FRB gives an `Arc<T>` no method of `T`);
-//! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`, `SeedBackup`,
-//!   `Subscription`, `SecretBytes`);
+//! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`,
+//!   `UnsignedRegistration`, `SeedBackup`, `Subscription`, `SecretBytes`);
 //! - the error's code (`SdkError::code` returns a `&'static str`), the two `scaas-rpc` enums and the one `scaas-ua` record a
 //!   chain profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
 //!
@@ -22,7 +22,9 @@ use flutter_rust_bridge::{frb, DartFnFuture};
 /// The user profiles (plan W7).
 pub mod user_profile;
 pub use scaas_rpc::{Class, EndpointAuth, Policy};
-pub use scaas_sdk::account::{Account, RegistrationGas, RegistryWrite};
+pub use scaas_sdk::account::{
+    Account, RegistrationGas, RegistryWrite, UnsignedRegistration, UnsignedWrite,
+};
 pub use scaas_sdk::admin::Admin;
 pub use scaas_sdk::confidential::Confidential;
 pub use scaas_sdk::dex::{Dex, PreparedOrder};
@@ -456,6 +458,25 @@ pub fn registry_write_view(w: &Arc<RegistryWrite>) -> RegistryWriteView {
         calldata: w.calldata(),
         payer: w.payer(),
         registration_gas: w.registration_gas(),
+    }
+}
+
+/// A registration as the user reviews it before anything is signed (ZAP-0077).
+pub struct UnsignedRegistrationView {
+    pub chain: String,
+    pub ua: String,
+    pub writes: Vec<UnsignedWrite>,
+    /// the payment KEM families asked for that the registry does not list
+    pub families_left_out: Vec<u8>,
+}
+
+#[frb(sync)]
+pub fn unsigned_registration_view(r: &Arc<UnsignedRegistration>) -> UnsignedRegistrationView {
+    UnsignedRegistrationView {
+        chain: r.chain(),
+        ua: r.ua(),
+        writes: r.writes(),
+        families_left_out: r.families_left_out(),
     }
 }
 

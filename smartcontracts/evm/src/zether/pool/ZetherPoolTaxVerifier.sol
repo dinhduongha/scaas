@@ -193,29 +193,30 @@ contract ZetherPoolTaxVerifier is ZetherTaxRules, ZetherBls12381Curve, IZetherPo
         return LEGS + 5 * m + 2 + 4 * j;
     }
 
-    /// @dev By the points' bytes (ZPX-0004, ZPX-0007): `dW = O`, `cCpW = O`, two equal keys among the legs'; with the
-    ///      copies every `dA_j ≠ O` and no two legs share `cA` or `dA`; without them every `cA_j`, `dA_j`, `a3_j`, `a4_j` is
-    ///      `O` and every `zT_j` 0 (no equation reads these).
+    /// @dev By the points' bytes (ZPX-0004, ZPX-0007, ZAP-0036): `O` in any point the link needs (`cCpW`, `dW`, `a1`, `a5`,
+    ///      each leg's `V a2 a6 Y c`), two equal keys among the legs'; with the copies also `O` in any `a3 a4 cA dA` and one
+    ///      `cA` or `dA` on two legs; without them any of those four not `O`, or a `zT_j` not 0 (no equation reads these).
     function _refusals(Ctx memory x, bytes memory pts) private pure returns (bool) {
-        if (_isZero(_at(pts, D_W)) || _isZero(_at(pts, CCP_W))) return false;
+        uint256 a1 = LEGS + 5 * x.m;
+        if (_o(pts, CCP_W) || _o(pts, D_W) || _o(pts, a1) || _o(pts, a1 + 1)) return false;
         for (uint256 j; j < x.m; ++j) {
-            uint256 i = _is(x.m, j);
+            (uint256 v, uint256 i) = (_ia(j), _is(x.m, j));
+            if (_o(pts, v) || _o(pts, v + 1) || _o(pts, v + 4) || _o(pts, i) || _o(pts, i + 1)) return false;
+            bool on = x.aud;
+            if (_o(pts, v + 2) == on || _o(pts, v + 3) == on || _o(pts, i + 2) == on || _o(pts, i + 3) == on) {
+                return false;
+            }
+            if (!on && x.z[2 + 3 * j] != 0) return false;
             for (uint256 k; k < j; ++k) {
                 uint256 o = _is(x.m, k);
-                if (_same(pts, i, o)) return false;
-                if (x.aud && (_same(pts, i + 2, o + 2) || _same(pts, i + 3, o + 3))) return false;
-            }
-            bool noCopy = _isZero(_at(pts, i + 3));
-            if (x.aud) {
-                if (noCopy) return false;
-            } else if (
-                !noCopy || !_isZero(_at(pts, i + 2)) || !_isZero(_slice(pts, (_ia(j) + 2) * P, 2 * P))
-                    || x.z[2 + 3 * j] != 0
-            ) {
-                return false;
+                if (_same(pts, i, o) || (on && (_same(pts, i + 2, o + 2) || _same(pts, i + 3, o + 3)))) return false;
             }
         }
         return true;
+    }
+
+    function _o(bytes memory pts, uint256 i) private pure returns (bool) {
+        return _isZero(_at(pts, i));
     }
 
     function _same(bytes memory pts, uint256 i, uint256 k) private pure returns (bool) {

@@ -26,6 +26,8 @@ pub enum TaxRefusal {
     KeyRegistrationUnverified,
     EqualKeys,
     EqualOpeningKeys,
+    /// A Zether leg's key does not hash to the UA it is for (ZTX-0005).
+    RecipientKeyMismatch,
     PayEnvelopeNoKey,
     PayEnvelopeKeyUnverified,
     PayEnvelopeMeta,
@@ -52,6 +54,7 @@ impl TaxRefusal {
             Self::KeyRegistrationUnverified => "KEY_REGISTRATION_UNVERIFIED",
             Self::EqualKeys => "EQUAL_KEYS",
             Self::EqualOpeningKeys => "EQUAL_OPENING_KEYS",
+            Self::RecipientKeyMismatch => "RECIPIENT_KEY_MISMATCH",
             Self::PayEnvelopeNoKey => "PAY_ENVELOPE_NO_KEY",
             Self::PayEnvelopeKeyUnverified => "PAY_ENVELOPE_KEY_UNVERIFIED",
             Self::PayEnvelopeMeta => "PAY_ENVELOPE_META",
@@ -85,8 +88,21 @@ impl TaxWords {
     }
 }
 
+name_alone!(FeeLeg, TaxedAmounts);
+
+/// The variant alone: a stated amount is the hidden one.
+impl core::fmt::Debug for StatedTax {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            StatedTax::Rate(_) => "Rate(..)",
+            StatedTax::Amount { .. } => "Amount { .. }",
+            StatedTax::Nothing => "Nothing",
+        })
+    }
+}
+
 /// A hidden fee leg: its amount and the token's two floor words.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct FeeLeg {
     pub amount: u128,
     pub rate_lo: u32,
@@ -94,7 +110,7 @@ pub struct FeeLeg {
 }
 
 /// A payment's amounts in shielded units; `u128` so that a value past 64 bits is refused here and never cut.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct TaxedAmounts {
     pub net: u128,
     pub tax: u128,
@@ -270,7 +286,7 @@ pub fn token_accepts(
 }
 
 /// The tax an invoice states (PTX-0015).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum StatedTax {
     /// `tax_rate_ppm`
     Rate(u32),

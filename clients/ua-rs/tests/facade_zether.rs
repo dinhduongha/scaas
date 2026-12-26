@@ -186,6 +186,7 @@ fn release_has_no_raw_decrypt() {
         "recoverTransfer",
         "openDisclosure",
         "pickDecoys",
+        "auditorListPop",
     ];
     for cmd in release {
         assert!(COMMANDS.contains(&cmd), "{cmd}");
@@ -921,7 +922,8 @@ fn ua_envelope_through_the_facade() {
 
 /// Set-auditor (CTR-ZTH-0095, spec §5.2): the handle's `auditorPop` over the token's typed `AuditorConsent` of its own UA (from named
 /// fields; the digest the prover builds for that message), verifying under its `Y` and only over that digest; a caller's digest or
-/// key object is not a field of the command.
+/// key object is not a field of the command. `auditorListPop` (ABS-0006) likewise over `AuditorListConsent`, without an epoch;
+/// neither proof verifies as the other's.
 #[test]
 fn auditor_pop_from_named_fields() {
     unlock();
@@ -931,41 +933,88 @@ fn auditor_pop_from_named_fields() {
         "0x5ca00000000000000000000000000000000000a2",
         format!("0x{}", "c1".repeat(32)),
     );
-    let r =
-        json!({"curve": "bls12381", "chainId": 22779, "chainUid": uid, "token": token, "epoch": 2});
-    let out = call(&k, "auditorPop", &r).unwrap();
-    let m = json!({"token": token, "auditor": format!("0x{}", hex::encode(k.ua())), "epoch": 2, "chainUid": uid});
-    let t: Value = serde_json::from_str(
-        &zether_prover::api::call(
-            "typedDigest",
-            &json!({"op": "AuditorConsent", "chainId": 22779,
-        "chainUid": uid, "token": token, "message": m})
-            .to_string(),
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(out["digest"], t["digest"]);
+    let ua = format!("0x{}", hex::encode(k.ua()));
     let y = zether_prover::curve::decode_point::<zether_prover::curve::Bls12381>(&k.y()).unwrap();
-    let d: [u8; 32] = h(&out["digest"]).try_into().unwrap();
-    zether_prover::schnorr::verify_auditor_pop::<zether_prover::curve::Bls12381>(
-        &y,
-        &d,
-        &h(&out["pop"]),
-    )
-    .unwrap();
-    for bad in [
-        json!({"digest": t["digest"]}),
-        json!({"key": {"x": "0x01"}}),
+    let r = json!({"curve": "bls12381", "chainId": 22779, "chainUid": uid, "token": token});
+    let m = json!({"token": token, "auditor": ua, "chainUid": uid});
+    let mut made = vec![];
+    for (cmd, op, epoch) in [
+        ("auditorPop", "AuditorConsent", true),
+        ("auditorListPop", "AuditorListConsent", false),
     ] {
-        let mut x = r.clone();
-        x.as_object_mut()
-            .unwrap()
-            .extend(bad.as_object().unwrap().clone());
-        assert_eq!(
-            call(&k, "auditorPop", &x).err(),
-            Some(Error::Argument),
-            "{bad}"
-        );
+        let (mut r, mut m) = (r.clone(), m.clone());
+        if epoch {
+            r["epoch"] = json!(2);
+            m["epoch"] = json!(2);
+        } else {
+            // the auditor's UA is its key: no version of it
+            m["keyVersion"] = json!(0);
+        }
+        let out = call(&k, cmd, &r).unwrap();
+        let t: Value = serde_json::from_str(
+            &zether_prover::api::call(
+                "typedDigest",
+                &json!({"op": op, "chainId": 22779, "chainUid": uid, "token": token, "message": m})
+                    .to_string(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(out["digest"], t["digest"]);
+        made.push((h(&out["digest"]), h(&out["pop"])));
+        for bad in [
+            json!({"digest": t["digest"]}),
+            json!({"key": {"x": "0x01"}}),
+        ] {
+            let mut x = r.clone();
+            x.as_object_mut()
+                .unwrap()
+                .extend(bad.as_object().unwrap().clone());
+            assert_eq!(
+                call(&k, cmd, &x).err(),
+                Some(Error::Argument),
+                "{cmd} {bad}"
+            );
+        }
     }
+    let mut list = r;
+    list["epoch"] = json!(2);
+    let got = call(&k, "auditorListPop", &list).err();
+    assert_eq!(got, Some(Error::Argument), "the list has no epoch");
+    for (i, j) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+        let d: [u8; 32] = made[i].0.clone().try_into().unwrap();
+        let ok = zether_prover::schnorr::verify_auditor_pop::<zether_prover::curve::Bls12381>(
+            &y, &d, &made[j].1,
+        );
+        assert_eq!(ok.is_ok(), i == j, "digest {i}, proof {j}");
+    }
+}
+
+/// A payment's tag is known again by its own key and data alone, is another each time, and dies with the wallet's lock.
+#[test]
+fn payment_tag_known_to_its_key_alone() {
+    unlock();
+    let w = wallet();
+    let (k, other) = (
+        w.zether_key(60, 0, 7).unwrap(),
+        w.zether_key(60, 1, 7).unwrap(),
+    );
+    let (a, b) = (k.payment_tag(b"p").unwrap(), k.payment_tag(b"p").unwrap());
+    assert_ne!(a, b);
+    for t in [&a, &b] {
+        assert!(k.is_payment_tag(t, b"p").unwrap());
+        assert!(!k.is_payment_tag(t, b"q").unwrap());
+        assert!(!other.is_payment_tag(t, b"p").unwrap());
+        for i in [0, 15, 16, 47] {
+            let mut t = *t;
+            t[i] ^= 1;
+            assert!(!k.is_payment_tag(&t, b"p").unwrap(), "byte {i}");
+        }
+        for n in [0, 15, 16, 47] {
+            assert!(!k.is_payment_tag(&t[..n], b"p").unwrap(), "{n} bytes");
+        }
+        assert!(!k.is_payment_tag(&[&t[..], &[0]].concat(), b"p").unwrap());
+    }
+    w.lock();
+    assert!(k.is_payment_tag(&a, b"p").is_err());
 }

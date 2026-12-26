@@ -223,16 +223,6 @@ pub struct PqzPoolRecoveredLine {
     pub entry: Option<PqzPoolKept>,
 }
 
-/// Print their name alone, as a scan's note.
-macro_rules! name_alone {
-    ($($t:ident),*) => {$(
-        impl core::fmt::Debug for $t {
-            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-                f.debug_struct(stringify!($t)).finish_non_exhaustive()
-            }
-        }
-    )*};
-}
 name_alone!(PqzPoolSpentNote, PqzPoolLineNote, PqzPoolRecoveredLine);
 
 /// A run's answer: a line per deposit number, the entries that no longer rebuild, the carries of the positions still waiting.

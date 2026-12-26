@@ -144,6 +144,11 @@ use tokio::sync::{broadcast, Semaphore};
 /// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
 
+/// What the user is told where a store begins from a seed's words or from an export (OPL-0010, limit iv): what another store sent is
+/// not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have landed and to
+/// be past its deadline. A code among the `warnings` of [`vault::Vault::import_words`]'s answer and of an import's review.
+pub const OTHER_STORE: &str = "other_store_payments";
+
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.
 pub mod bits {
     pub const VAULT: u64 = 1 << 0;
@@ -187,6 +192,8 @@ pub mod bits {
     pub const USER_PROFILE: u64 = 1 << 33;
     /// user-profiles spec §7.5: the test KDF set and hooks; never in a release build nor a binding
     pub const TEST_HOOKS: u64 = 1 << 34;
+    /// Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls
+    pub const ZETHER_ANON: u64 = 1 << 35;
 }
 
 /// The load check of a binding (spec §16.3): `AbiMismatch` unless this library's `api_version` is `expect_api`, it has every
@@ -252,6 +259,7 @@ pub fn features() -> u64 {
         (cfg!(feature = "dev-chain-profiles"), DEV_CHAIN_PROFILES),
         (cfg!(feature = "user-profile"), USER_PROFILE),
         (cfg!(feature = "test-hooks"), TEST_HOOKS),
+        (cfg!(feature = "zether-anon"), ZETHER_ANON),
     ];
     on.iter()
         .filter(|(enabled, _)| *enabled)
@@ -362,6 +370,19 @@ pub struct Sdk {
     pub(crate) open: Mutex<HashMap<String, Arc<vault::OpenSeed>>>,
     /// hidden sets of this session: session id -> (its seed's id, its wallet); never written
     pub(crate) hidden: Mutex<HashMap<String, (String, Arc<vault::OpenSeed>)>>,
+    /// the Zether pool's sealed items of the hidden sets, by session id (ZAP-0078, CLI-SDK-0004): never written, dropped
+    /// when the set's seed locks
+    #[cfg(feature = "zether-anon")]
+    pub(crate) pool_session: Mutex<confidential::pool_store::Session>,
+    /// the pools opened in this session ([`confidential::pool_store::Opened`])
+    #[cfg(feature = "zether-anon")]
+    pub(crate) pool_opened: Mutex<confidential::pool_store::Opened>,
+    /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
+    #[cfg(feature = "zether-anon")]
+    pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
+    /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
+    #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
+    pub(crate) session_ops: Mutex<Vec<op::state::Row>>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
     pub(crate) store: Arc<dyn vault::SecureStore>,
@@ -372,6 +393,10 @@ pub struct Sdk {
     /// whose every handle the caller dropped can never be submitted and is pruned at the next preparation (review A2-9)
     #[cfg(all(feature = "account", feature = "evm"))]
     pub(crate) registry_writes: Mutex<HashMap<String, std::sync::Weak<account::RegistryWrite>>>,
+    /// the registrations built and not signed in this session, by id, held as `registry_writes` (ZAP-0077)
+    #[cfg(all(feature = "account", feature = "evm"))]
+    pub(crate) unsigned_registrations:
+        Mutex<HashMap<String, std::sync::Weak<account::UnsignedRegistration>>>,
     /// tokens read in this session, by (chain, address) (spec §8.2: metadata read once per session)
     #[cfg(feature = "evm")]
     pub(crate) tokens: Mutex<HashMap<(String, String), wallet::TokenInfo>>,
@@ -395,12 +420,24 @@ pub struct Sdk {
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
+    /// the watch's pause while a preview is unanswered (BCF-0006)
+    #[cfg(feature = "evm")]
+    pub(crate) preview: watch::Preview,
     /// `sdk.state`'s `rev` last seen by a poll or written by this SDK (R17)
     #[cfg(feature = "evm")]
     pub(crate) state_seen: std::sync::atomic::AtomicU64,
     /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
+    /// the tests' count of withdraw proofs asked of `ua-rs`
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) proofs: std::sync::atomic::AtomicU32,
+    /// the tests' count of the pool scans that began to try and to match what they read
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) trials: std::sync::atomic::AtomicU32,
+    /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) proved_auditor: Mutex<serde_json::Value>,
     /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance
     /// lock with it), its core read by [`Sdk::secrets_allowed`]; unset for a plain [`Sdk::open`]
     #[cfg(feature = "user-profile")]
@@ -765,11 +802,21 @@ impl Sdk {
             heavy_max: Arc::default(),
             open: Mutex::new(HashMap::new()),
             hidden: Mutex::new(HashMap::new()),
+            #[cfg(feature = "zether-anon")]
+            pool_session: Mutex::default(),
+            #[cfg(feature = "zether-anon")]
+            pool_opened: Mutex::default(),
+            #[cfg(feature = "zether-anon")]
+            receives: Mutex::default(),
+            #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
+            session_ops: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
             prepared: Mutex::new(HashMap::new()),
             #[cfg(all(feature = "account", feature = "evm"))]
             registry_writes: Mutex::new(HashMap::new()),
+            #[cfg(all(feature = "account", feature = "evm"))]
+            unsigned_registrations: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             tokens: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
@@ -783,9 +830,17 @@ impl Sdk {
             #[cfg(feature = "evm")]
             watching: Mutex::default(),
             #[cfg(feature = "evm")]
+            preview: watch::Preview::default(),
+            #[cfg(feature = "evm")]
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            proofs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            trials: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            proved_auditor: Mutex::default(),
             #[cfg(feature = "user-profile")]
             profile: std::sync::OnceLock::new(),
             #[cfg(feature = "test-hooks")]

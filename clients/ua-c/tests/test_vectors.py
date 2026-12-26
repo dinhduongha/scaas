@@ -3574,7 +3574,7 @@ class WalletPool(WalletCase):
         st_, lst = pool_json(L.pool_commands)
         self.assertEqual(st_, "")
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 53)
+        self.assertEqual(len(names), 54)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)
@@ -4366,9 +4366,9 @@ class PoolTyped(PoolRows):
         a = r["attestation"]
         att = {**a["message"], "signature": a["signature"]}
         if r["role"] == 1:
-            asked = {"deposit": {"digest": r["asked"], "payee": r.get("payee")}}
+            asked = {"deposit": {**r["record"], "payee": r.get("payee")}}
         elif r["role"] == 2:
-            asked = {"kemRecord": {"digest": r["asked"]}}
+            asked = {"kemRecord": r["record"]}
         else:
             req = next(
                 q

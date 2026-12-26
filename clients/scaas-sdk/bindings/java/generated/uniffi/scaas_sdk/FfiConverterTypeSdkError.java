@@ -139,10 +139,34 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 130 -> new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.read(buf));
             case 131 -> new SdkException.ProofNotValid(FfiConverterString.INSTANCE.read(buf));
             case 132 -> new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.read(buf));
-            case 133 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 134 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
-            case 135 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 136 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 133 -> new SdkException.AuditorNotListed(FfiConverterString.INSTANCE.read(buf));
+            case 134 -> new SdkException.AuditorNotAssigned(FfiConverterString.INSTANCE.read(buf));
+            case 135 -> new SdkException.PaymentLanded(FfiConverterString.INSTANCE.read(buf));
+            case 136 -> new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.read(buf));
+            case 137 -> new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.read(buf));
+            case 138 -> new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 139 -> new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.read(buf));
+            case 140 -> new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.read(buf));
+            case 141 -> new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.read(buf));
+            case 142 -> new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 143 -> new SdkException.AspListRefused(FfiConverterString.INSTANCE.read(buf));
+            case 144 -> new SdkException.OpeningRefused(FfiConverterString.INSTANCE.read(buf));
+            case 145 -> new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.read(buf));
+            case 146 -> new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.read(buf));
+            case 147 -> new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 148 -> new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 149 -> new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 150 -> new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.read(buf));
+            case 151 -> new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.read(buf));
+            case 152 -> new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.read(buf));
+            case 153 -> new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 154 -> new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.read(buf));
+            case 155 -> new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.read(buf));
+            case 156 -> new SdkException.StateFull(FfiConverterString.INSTANCE.read(buf));
+            case 157 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 158 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 159 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 160 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -551,17 +575,89 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.HandoffMismatch x -> {
                 buf.putInt(132);
             }
-            case SdkException.Tax x -> {
+            case SdkException.AuditorNotListed x -> {
                 buf.putInt(133);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.AuditorNotAssigned x -> {
                 buf.putInt(134);
             }
-            case SdkException.Ua x -> {
+            case SdkException.PaymentLanded x -> {
                 buf.putInt(135);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.KemKeyNotOwn x -> {
                 buf.putInt(136);
+            }
+            case SdkException.KemVersionDedicated x -> {
+                buf.putInt(137);
+            }
+            case SdkException.KemDedicationsUnconfirmed x -> {
+                buf.putInt(138);
+            }
+            case SdkException.AnonRequestForeign x -> {
+                buf.putInt(139);
+            }
+            case SdkException.AnonRequestNone x -> {
+                buf.putInt(140);
+            }
+            case SdkException.AnonRequestUnverified x -> {
+                buf.putInt(141);
+            }
+            case SdkException.KemHashMismatch x -> {
+                buf.putInt(142);
+            }
+            case SdkException.AspListRefused x -> {
+                buf.putInt(143);
+            }
+            case SdkException.OpeningRefused x -> {
+                buf.putInt(144);
+            }
+            case SdkException.CustodyAttestationRefused x -> {
+                buf.putInt(145);
+            }
+            case SdkException.AnonTierRefused x -> {
+                buf.putInt(146);
+            }
+            case SdkException.RegistryReleaseUnsupported x -> {
+                buf.putInt(147);
+            }
+            case SdkException.ViewKeyCheckUnconfirmed x -> {
+                buf.putInt(148);
+            }
+            case SdkException.AnonRecipientKeyMismatch x -> {
+                buf.putInt(149);
+            }
+            case SdkException.NoFreeRelayer x -> {
+                buf.putInt(150);
+            }
+            case SdkException.TaxRefusalStands x -> {
+                buf.putInt(151);
+            }
+            case SdkException.RollOverNeeded x -> {
+                buf.putInt(152);
+            }
+            case SdkException.PoolReleaseUnsupported x -> {
+                buf.putInt(153);
+            }
+            case SdkException.PoolIndexRefused x -> {
+                buf.putInt(154);
+            }
+            case SdkException.PaymentNonceSpent x -> {
+                buf.putInt(155);
+            }
+            case SdkException.StateFull x -> {
+                buf.putInt(156);
+            }
+            case SdkException.Tax x -> {
+                buf.putInt(157);
+            }
+            case SdkException.TxExceedsChainLimit x -> {
+                buf.putInt(158);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(159);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(160);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

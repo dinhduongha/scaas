@@ -232,6 +232,33 @@ fn args<'a>(
     }
 }
 
+/// The generator that fails under the ragequit's prover is `Rng`: the exit itself is a valid one.
+#[test]
+fn failed_generator_is_no_argument() {
+    let w = wallet();
+    let dep = ua(&w, 0);
+    let h = spend(&w, dep);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let run = || {
+        h.ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, own(&l), record(dep, &l), false),
+            &RagequitShown {
+                depositor: dep,
+                value: V,
+            },
+        )
+    };
+    zether_pool::sigma::fail_os_seed(true);
+    let got = run().err();
+    zether_pool::sigma::fail_os_seed(false);
+    assert_eq!(got, Some(Error::Rng));
+    accepted(&run().unwrap());
+}
+
 /// Each row of the two ragequit files reproduced byte for byte (its statement digest, `ctx`, leaf, nullifier and
 /// proof) through the facade's one path at the generator's seed, and accepted by `poolVerifyRagequit`; each file's count
 /// the one on `dev` (a loop over an empty list is a failure).
@@ -562,6 +589,7 @@ fn change_note_ragequit_from_the_live_index() {
                 index: 0,
                 from: &from,
                 pages: &pages,
+                path: None,
                 opening: own(&l),
                 association: None,
                 payout: WithdrawPayout::Public { leg: 0 },
@@ -755,6 +783,7 @@ fn creator_line_passed_and_the_depositors_ragequit() {
                 index,
                 from: &from,
                 pages,
+                path: None,
                 opening,
                 association: None,
                 payout: WithdrawPayout::Public { leg: 0 },
@@ -1058,6 +1087,7 @@ fn lock_waits_for_the_pools_leased_secrets() {
         index: 0,
         from: &from,
         pages: &pages,
+        path: None,
         opening: own(&l),
         association: None,
         payout: WithdrawPayout::Public { leg: 0 },
@@ -1250,6 +1280,7 @@ fn lock_waits_pool_recover() {
             next_index: 1,
             deliveries: &recs,
         },
+        words: &[],
         delivery_first: None,
         delivery_count: None,
         deposits: &[],
@@ -1409,4 +1440,75 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
         };
         assert_eq!(r, want, "lock in key_ref: {in_key_ref}");
     }
+}
+
+/// The label of a hidden deposit records a Zether UA (ZAP-0015): that UA's key signs its ragequit under
+/// `PURPOSE_ZETHER_POOL`; another Zether key, a changed term and a public deposit by it are refused.
+#[test]
+fn zether_depositor_ragequit() {
+    let w = wallet();
+    let (key, other) = (
+        w.zether_key(60, 0, 7).unwrap(),
+        w.zether_key(60, 1, 7).unwrap(),
+    );
+    let label = zether_prover::pool::label(
+        &CHAIN_UID,
+        &TOKEN,
+        &key.ua(),
+        zether_prover::pool::DepositSource::Hidden,
+        3,
+    );
+    let ragequit = json!({"label": hw(&label), "leafIndex": 5, "amount": V, "nullifier": hw(&small(9)),
+        "validUntilBlock": 1_000_000, "proof": hw(&[1; 64])});
+    let ask = |key, depositor: Word, value: u64| {
+        let v = json!({"domain": domain_json(), "ragequit": ragequit,
+            "record": {"depositor": hw(&depositor), "source": 1, "nonce": 3},
+            "shown": {"depositor": hw(&depositor), "value": value}, "by": {"zether": {}}});
+        let h = PoolHandles {
+            zether: key,
+            ..PoolHandles::default()
+        };
+        pool_call("poolSignRagequit", v.to_string().as_bytes(), &h)
+    };
+    let out: Value = serde_json::from_str(&ask(Some(&key), key.ua(), V).unwrap()).unwrap();
+    let digest = typed::ragequit(&domain(), &ragequit)
+        .unwrap()
+        .signed
+        .unwrap()
+        .digest()
+        .unwrap();
+    let message = zether_prover::schnorr::ua_message::<zether_prover::curve::Bls12381>(
+        &purpose_tag("zether-pool").unwrap(),
+        &digest,
+    );
+    let y = zether_prover::curve::decode_point::<zether_prover::curve::Bls12381>(&key.y()).unwrap();
+    let sig = bytes(&out["ua"]["signature"]);
+    zether_prover::schnorr::verify::<zether_prover::curve::Bls12381>(&y, &message, &sig).unwrap();
+    for (what, r) in [
+        ("another key", ask(Some(&other), key.ua(), V)),
+        ("another depositor", ask(Some(&key), other.ua(), V)),
+        ("another value", ask(Some(&key), key.ua(), V + 1)),
+        ("no key", ask(None, key.ua(), V)),
+    ] {
+        assert_eq!(r.err(), Some(Error::Argument), "{what}");
+    }
+    let shown = DepositShown {
+        amount: V,
+        fee: 0,
+        auditor: false,
+        payee: None,
+        group_terms: false,
+        attesting: None,
+    };
+    let args = PublicDepositArgs {
+        domain: &domain(),
+        denomination: V,
+        payee: None,
+        nonce: 0,
+        valid_until_block: 1_000_000,
+        creator: false,
+        dummy: false,
+    };
+    let r = spend(&w, key.ua()).deposit_public(&args, &shown, Some(&DepositSigner::Zether(&key)));
+    assert_eq!(r.err(), Some(Error::Argument), "a public deposit");
 }

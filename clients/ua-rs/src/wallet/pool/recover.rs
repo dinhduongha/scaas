@@ -11,23 +11,38 @@
 //! one the box or the creator memo attributes), `Unattributed` (a group UA's deposit this seed cannot attribute),
 //! `Undetermined` (a hidden deposit whose rebuild could not run: `v` above the device's bound or unknown), and a line's
 //! successor `NotFollowed` (a change another seed's `ρ′_free` took). It returns positions, values, labels, `passed`,
-//! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad. A line followed past its
-//! first spend returns its head as a kept entry (mark head), named by its root's and its own position. The received hidden
+//! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad.
+//!
+//! **How a line crosses two runs** (ZAP-0074's Change of 2026-12-22). Every line followed that ends live or waiting
+//! returns the sealed entry of its live opening, spent or not (a received note's reopenable entry; a head, at the root
+//! of an own deposit and of a followed `CREATOR` deposit too; a head of unknown value, an undetermined deposit's
+//! included), and the live note's nullifier. A later run handed that entry follows the line with no input of its root:
+//! the leaf words at the entry's position and at its spends' change indexes are named by index
+//! ([`RecoverInput::words`]), beside the page or without one. Such a line is named by its label and the entry's position
+//! ([`RecoveredLine::from`]); only a head of unknown value holds its root's position. The received hidden
 //! credits (ZAP-0053 (3)): each kind-3 spend's credit record to the UA's key, read from its storage words by
 //! zether-prover `state`'s `poolCredit` (prepared before any key, as the transfers), `w` by the Zether key, else the `w` of
-//! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller). UNAUDITED.
+//! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller).
+//!
+//! **A taxed payment** (kind 4, ZPX-0012) is followed on the note side as a kind-3 spend. Its record's words (`state`'s
+//! `poolTaxed`) give a receiver its own leg alone, `unknown` without the Zether key and never the spend's `w`, which is the
+//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A kind-4 spend on
+//! a line without its [`PoolTaxPaid`] is a taxed payment whose details are not recovered. UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
-    Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
-    POOL_MARK_REOPENABLE,
+    Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
 };
 use super::scan::{pages_ok, run_bounds, sealed, word_at, DeliveryRecord, PoolPages, Reader};
-use super::{h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
+use super::{canonical, h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
-use crate::wallet::{Error, Result};
+use crate::facade::zether_tax::{PayRef, Receiver, SentReference};
+use crate::wallet::{from_hex, Error, PaymentKemKey, Result};
 use ::zether_pool::poseidon::tag;
+use ::zether_pool::sigma::Domain;
+use ::zether_pool::tax_bytes::recover_tax_spend_bytes;
+use ::zether_pool::tax_ctx::{KemAt, LeafPage, SpendEntry, TaxedEntry};
 use ark_ff::{BigInteger, PrimeField};
 use rand_core::OsRng;
 use serde_json::Value;
@@ -35,6 +50,9 @@ use zeroize::Zeroizing;
 use zether_prover::curve::{decode_point, Bls12381};
 use zether_prover::pool::{h_pool_bytes, label, DepositSource};
 use zether_prover::state;
+use zether_prover::tax_build::{
+    open_envelope, Envelope, EnvelopeContext, Role, FAMILY_ZETHER_POOL,
+};
 
 /// A `poolDeposits` record as read (ZAP-0010): `ref` is a hidden deposit's `entryRef`, a public one's `denomination (u64)
 /// ‖ salt (16)`; `source` 1 hidden, 2 public.
@@ -56,6 +74,17 @@ pub struct PoolSpendRecord {
     pub w_memo: Word,
 }
 
+thread_local! {
+    static WORD_READS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many leaf words named by index this thread read (their count's refusal comes
+/// before any).
+#[cfg(feature = "vectors")]
+pub fn vectors_pool_word_reads() -> usize {
+    WORD_READS.with(|n| n.get())
+}
+
 /// What a recovery reads (ZAP-0056's reads): the token's ragequit mode, whether the UA is a group UA (an `msig` or a
 /// group-key UA, the registry's kind), the pages, the deposit and spend records, `poolNonce(ua)`, the own transfers,
 /// the own payment KEM versions and the kept entries handed.
@@ -71,6 +100,10 @@ pub struct RecoverInput<'a> {
     pub creator: bool,
     pub group: bool,
     pub pages: PoolPages<'a>,
+    /// Leaf words named by their index, from the pages' read (ZAP-0074's Change of 2026-12-22 (2), (4)): those at the
+    /// handed entries' positions and at the handed spend records' change indexes, at most one per entry and one per
+    /// spend record, none the pages cover. They continue lines; a root starts only in the pages.
+    pub words: &'a [(u64, Word)],
     /// The delivery input's other two parts (R6-1, R7-1): the ordinal of `pages.deliveries`' first record and the
     /// delivery count of the same read. Without either, no change position is settled by the records.
     pub delivery_first: Option<u64>,
@@ -85,15 +118,51 @@ pub struct RecoverInput<'a> {
     pub transfers: &'a [Value],
     /// The credits to the UA (ZAP-0053 (3)): each zether-prover `state`'s `poolCredit` request (the location, `nf` of a
     /// kind-3 record of `spends`, `creditWords` and, on commit-reveal, `blob`, the device's `tableBits` / `boundBits`),
-    /// its `Y_rcpt` the UA's `Y`: `R_w` is rebuilt from the slots of `poolCredits[nf]`, never taken as bytes.
+    /// its `Y_rcpt` the UA's `Y`: `R_w` is rebuilt from the slots of `poolCredits[nf]`, never taken as bytes. For the `nf` of
+    /// a kind-4 record the request is `poolTaxed`'s, of the UA's own payments and of those that pay it.
     pub credits: &'a [Value],
     pub zether_y: Option<&'a [u8]>,
     pub versions: &'a [u64],
     pub entries: &'a [String],
 }
 
+impl<'a> RecoverInput<'a> {
+    /// The leaf word at `index`: the pages', else the one named by it.
+    fn word(&self, index: u64) -> Option<&'a Word> {
+        word_at(&self.pages, index)
+            .or_else(|| self.words.iter().find(|(i, _)| *i == index).map(|(_, w)| w))
+    }
+
+    /// The words named by index and the spend records' change indexes held to the read (ZAP-0074's Change of 2026-12-22
+    /// (3), (4)): the count first, before any word; then `Argument` for a word `≥ r`, an index named twice, one the
+    /// pages cover, one at or above the leaf count, and a change at or above the leaf count.
+    fn words_ok(&self) -> Result<()> {
+        if self.words.len() > self.entries.len() + self.spends.len() {
+            return Err(Error::Argument);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for (i, w) in self.words {
+            WORD_READS.with(|n| n.set(n.get() + 1));
+            canonical(w)?;
+            if *i >= self.pages.next_index || word_at(&self.pages, *i).is_some() || !seen.insert(*i)
+            {
+                return Err(Error::Argument);
+            }
+        }
+        let beyond = |r: &PoolSpendRecord| {
+            let (kind, ci, ..) = unpack(&r.record);
+            kind != 2 && ci >= self.pages.next_index
+        };
+        if self.spends.iter().any(beyond) {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
+}
+
 /// A pool amount: known, `unknown` (the handle lacks it), `above bound` (a discrete log above the device's bound), or
-/// `unverified` (a `wMemo` amount on a line of unknown value). `Debug` prints the variant, never the amount, so no answer
+/// `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed payment's split: the payer's memo states it, and
+/// only the sum of the parts is checked). `Debug` prints the variant, never the amount, so no answer
 /// that holds one (a line, a spend, a credit, the run's output) prints it (review B0 item 1, row 16's class).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PoolAmount {
@@ -118,10 +187,15 @@ impl core::fmt::Debug for PoolAmount {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineRoot {
     Own,
-    Received { kem_version: u64 },
+    Received {
+        kem_version: u64,
+    },
     Outgoing,
     Unattributed,
     Undetermined,
+    /// A line continued from a head whose opening does not say how its root was found (its owner is none of this
+    /// seed's addresses in the versions given): the caller's record of the line keeps it.
+    Continued,
 }
 
 /// Where a line stops in the pages given.
@@ -184,27 +258,66 @@ pub struct RecoveredSpend {
     pub fee: u64,
 }
 
-/// A line: its root's position and public outputs, the spends followed, where it stops and the live note's value.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A line: its root's position and public outputs, the spends followed, where it stops, the live note's value and its
+/// nullifier.
+#[derive(Clone, PartialEq, Eq)]
 pub struct RecoveredLine {
-    pub root: u64,
-    pub label: Word,
+    /// The root's position; `None` on a line continued from a head that holds none (one of known value).
+    pub root: Option<u64>,
+    /// On a line continued from a head alone, with no root input: that entry's position.
+    pub from: Option<u64>,
+    /// `None` on a line continued from a head of unknown value, which holds its root's position instead.
+    pub label: Option<Word>,
+    /// The root's value; `Unknown` on a line continued from a head alone.
     pub v: PoolAmount,
     pub passed: bool,
     pub k: u32,
     pub outcome: LineRoot,
     pub spends: Vec<RecoveredSpend>,
     pub end: LineEnd,
+    /// The value of the live note; of the last one reached where none is live.
     pub live_v: PoolAmount,
+    /// The live note's nullifier, on a line followed that ends live or waiting and on an undetermined deposit.
+    /// Secret-derived, of `poolScan`'s class: kept sealed, matched against the spend pages locally, never logged or sent.
+    pub nullifier: Option<Word>,
 }
 
-/// A kept entry the run returns, named by public fields: its line's root, its own position and its mark.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Without the live note's nullifier (whether there is one), and without what names the line's deposit, `root`, `from` and
+/// `label`: beside the nullifiers of its spends they link the two.
+impl core::fmt::Debug for RecoveredLine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RecoveredLine")
+            .field("v", &self.v)
+            .field("passed", &self.passed)
+            .field("k", &self.k)
+            .field("outcome", &self.outcome)
+            .field("spends", &self.spends)
+            .field("end", &self.end)
+            .field("live_v", &self.live_v)
+            .field("nullifier", &self.nullifier.map(|_| ".."))
+            .finish_non_exhaustive()
+    }
+}
+
+/// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
+/// the run continued it from), its own position and its mark.
+#[derive(Clone, PartialEq, Eq)]
 pub struct KeptEntry {
-    pub root: u64,
+    pub root: Option<u64>,
+    pub from: Option<u64>,
     pub position: u64,
     pub mark: u8,
     pub entry: String,
+}
+
+/// Without its line's root, as [`RecoveredLine`].
+impl core::fmt::Debug for KeptEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("KeptEntry")
+            .field("position", &self.position)
+            .field("mark", &self.mark)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.
@@ -214,13 +327,109 @@ pub struct ReceivedCredit {
     pub w: PoolAmount,
 }
 
-/// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received.
+/// A credit of a taxed payment from the pool (ZPX-0012): the reader's own leg, and of the others only their public parties.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PoolTaxCredit {
+    pub nf: Word,
+    pub receiver: Receiver,
+    /// That leg's: `N`, `T` or `F`.
+    pub amount: PoolAmount,
+    pub payee: Word,
+    pub tax_account: Word,
+    pub fee_payee: Option<Word>,
+    pub tax_class: u8,
+    pub pay_id: Word,
+    /// The envelope sealed to this receiver with its payment KEM version: [`PaymentKemKey::open_pool_envelope`]'s.
+    pub envelope: Option<(u64, Vec<u8>)>,
+    chain_uid: Word,
+    token: [u8; 20],
+}
+
+/// The payer's own taxed payment, recovered.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PoolTaxPaid {
+    pub nf: Word,
+    pub payee: Word,
+    pub tax_account: Word,
+    pub fee_payee: Option<Word>,
+    pub tax_class: u8,
+    pub pay_id: Word,
+    /// `N`, `T`, `F` (0 without a fee leg) as the payer's memo states them, so `unverified` whatever the spend's `w` is: `unknown`
+    /// when they do not sum to it.
+    pub split: [PoolAmount; 3],
+    /// By role. A view handle opens none.
+    pub references: [SentReference; 2],
+}
+
+/// Their nullifiers alone, public.
+impl core::fmt::Debug for PoolTaxCredit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PoolTaxCredit")
+            .field("nf", &self.nf)
+            .finish_non_exhaustive()
+    }
+}
+impl core::fmt::Debug for PoolTaxPaid {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PoolTaxPaid")
+            .field("nf", &self.nf)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PaymentKemKey {
+    /// The reference in the envelope of `c`, under [`PaymentKemKey::open_zether_envelope`]'s rules.
+    pub fn open_pool_envelope(&self, c: &PoolTaxCredit) -> Result<Option<PayRef>> {
+        let at = (&c.chain_uid, &c.token);
+        let parties = [&c.payee, &c.tax_account];
+        self.open_tax_envelope(at, c.receiver, parties, &c.pay_id, c.envelope.as_ref())
+    }
+
+    /// The envelope sealed to `receiver` among `[payee, tax account]`; `Ok(None)` for every failure of the envelope itself, alike,
+    /// and `Argument` for a key of another family, UA or version than the envelope's.
+    pub(crate) fn open_tax_envelope(
+        &self,
+        (chain_uid, token): (&Word, &[u8; 20]),
+        receiver: Receiver,
+        [payee, tax_account]: [&Word; 2],
+        pay_id: &Word,
+        envelope: Option<&(u64, Vec<u8>)>,
+    ) -> Result<Option<PayRef>> {
+        let (role, recipient) = match receiver {
+            Receiver::Payee => (Role::Payee, payee),
+            Receiver::TaxAccount => (Role::TaxAccount, tax_account),
+            Receiver::FeePayee => return Err(Error::Argument),
+        };
+        let Some((kem_version, bytes)) = envelope else {
+            return Ok(None);
+        };
+        let (family, kem_version) = (FAMILY_ZETHER_POOL, *kem_version);
+        if (self.family(), self.ua(), self.version()) != (family, *recipient, kem_version) {
+            return Err(Error::Argument);
+        }
+        let c = EnvelopeContext {
+            family,
+            role,
+            chain_uid,
+            token,
+            recipient,
+            kem_version,
+            pay_id,
+        };
+        self.with_seed(|seed| open_envelope(seed, &c, bytes))
+    }
+}
+
+/// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received, those
+/// of taxed payments apart, and the own taxed payments.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecoverOut {
     pub lines: Vec<RecoveredLine>,
     pub kept: Vec<KeptEntry>,
     pub stale: Vec<u64>,
     pub credits: Vec<ReceivedCredit>,
+    pub taxed: Vec<PoolTaxCredit>,
+    pub paid: Vec<PoolTaxPaid>,
 }
 
 /// `kind`, `changeIndex`, `w`, `fee` of a spend record word.
@@ -259,7 +468,11 @@ fn hidden_value(k: &ZetherKey, p: &state::Prepared, at: &str) -> Result<PoolAmou
             .and_then(|a| a.parse().ok())
             .map_or(PoolAmount::Unknown, PoolAmount::Value),
         Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,
-        Err(_) => PoolAmount::Unknown,
+        Err(e) => match zether_prover::device_fault(&e) {
+            // nothing is known of the record: its value is not "unknown", it was not read
+            Some(e) => return Err(crate::facade::zether::prover_error(e)),
+            None => PoolAmount::Unknown,
+        },
     })
 }
 
@@ -271,18 +484,67 @@ pub(super) struct Head<'a> {
     used: bool,
 }
 
-impl Head<'_> {
-    /// The position of its line's root: a head of unknown value holds it; a known head's is its label's record's.
-    fn root(&self, input: &RecoverInput<'_>) -> u64 {
-        if self.e.mark == POOL_MARK_HEAD_UNKNOWN {
-            return self.e.note.v;
-        }
-        input
-            .deposits
-            .iter()
-            .find(|d| d.label == self.e.note.label)
-            .map_or(self.e.position, |d| d.leaf_index)
+impl<'a> Head<'a> {
+    fn known(&self) -> bool {
+        self.e.mark != POOL_MARK_HEAD_UNKNOWN
     }
+
+    /// The position of its line's root: only a head of unknown value holds it.
+    fn root(&self) -> Option<u64> {
+        (!self.known()).then_some(self.e.note.v)
+    }
+
+    /// The head of an undetermined deposit, or of any line of unknown value with no spend.
+    fn at_root(&self) -> bool {
+        self.root() == Some(self.e.position)
+    }
+
+    /// Returned as it was handed, for the line at `root` or continued `from` this entry.
+    fn as_handed(&self, root: Option<u64>, from: Option<u64>) -> KeptEntry {
+        KeptEntry {
+            root,
+            from,
+            position: self.e.position,
+            mark: self.e.mark,
+            entry: self.s.clone(),
+        }
+    }
+}
+
+/// How a handed entry stands against the read (ZAP-0074's Change of 2026-12-22 (3)).
+enum Checked {
+    Live,
+    /// Its word was not given: returned as it was, neither advanced nor stale.
+    NotGiven,
+    /// Its position holds another leaf.
+    Stale,
+    /// Its position lies at or above the leaf count.
+    PastTheTree,
+}
+
+fn recheck(input: &RecoverInput<'_>, e: &Entry) -> Result<Checked> {
+    if e.position >= input.pages.next_index {
+        return Ok(Checked::PastTheTree);
+    }
+    let Some(w) = input.word(e.position) else {
+        return Ok(Checked::NotGiven);
+    };
+    let same = if e.mark == POOL_MARK_HEAD_UNKNOWN {
+        e.note.label == *w
+    } else {
+        e.note.leaf(&e.owner)? == *w
+    };
+    Ok(if same { Checked::Live } else { Checked::Stale })
+}
+
+/// The box's entry of a line that has not moved from where the run took it up.
+pub(super) enum Rest<'a> {
+    /// The head handed, returned as it was.
+    Handed(&'a String, u8),
+    /// The root entry handed is already returned.
+    InBox,
+    /// None yet: written with this mark, or as a head of unknown value where the value is not known.
+    New(u8),
 }
 
 fn copy(n: &Note) -> Note {
@@ -305,6 +567,12 @@ pub(super) struct At {
     known: bool,
 }
 
+/// What a walk reads beside its input: `fvkSeed` and the taxed payments' records.
+pub(super) struct Cx<'a> {
+    fvk: &'a [u8],
+    taxed: &'a [state::Prepared],
+}
+
 impl ZetherPoolSpend {
     /// `poolRecover` on the spend handle (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`).
@@ -324,6 +592,9 @@ impl Recover for ZetherPoolSpend {
     fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
         self.with_seed(|ps| self.fvk(ps))
     }
+    fn payer(&self) -> Result<Option<Zeroizing<Word>>> {
+        self.with_seed(|ps| self.ask(ps)).map(Some)
+    }
 }
 
 /// The recovery of a handle that holds `fvkSeed`: the spend handle and a full view handle (ZAP-0087). Generic so that
@@ -334,6 +605,10 @@ pub(super) trait Recover: Reader {
     fn holder(&self) -> Word;
     /// `fvkSeed`.
     fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>>;
+    /// `ask`, which the payer's envelopes are sealed under; `None` on a handle without it.
+    fn payer(&self) -> Result<Option<Zeroizing<Word>>> {
+        Ok(None)
+    }
 
     /// `poolRecover` (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
@@ -346,8 +621,11 @@ pub(super) trait Recover: Reader {
         pages_ok(&input.pages)?;
         // review A-7: `scan`'s bounds and a run's records, behind the door's counts
         run_bounds(input.versions, &input.pages)?;
+        input.words_ok()?;
         if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX
             || input.spends.len() > RUN_MAX_PAGES * PAGE_MAX
+            || input.transfers.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
+            || input.credits.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
         {
             return Err(Error::Argument);
         }
@@ -374,6 +652,10 @@ pub(super) trait Recover: Reader {
         if hidden.is_some_and(|k| k.ua() != self.holder()) {
             return Err(Error::Argument);
         }
+        // a table size there is none of is the call's, never a record's `unknown`
+        for w in input.transfers.iter().chain(input.credits) {
+            state::device_bits(w).map_err(|_| Error::Argument)?;
+        }
         // the transfers' words parsed, checked and rebuilt before any key (controller call 22g: `Y` is the key's, else
         // the caller's public `zether_y`; `prepare` binds the words' `ua` and `fromUA` to it)
         let prepared = match (
@@ -391,8 +673,8 @@ pub(super) trait Recover: Reader {
                     .collect::<Result<Vec<_>>>()?
             }
         };
-        // the credits likewise, each of a kind-3 spend record given
-        let credits = match (
+        // the credits likewise, each of a kind-3 spend record given, and the taxed payments, each of a kind-4 one
+        let (taxed, credits): (Vec<_>, Vec<_>) = match (
             input.credits,
             hidden
                 .map(ZetherKey::y)
@@ -403,49 +685,59 @@ pub(super) trait Recover: Reader {
             (cs, Some(y)) => {
                 let y = decode_point::<Bls12381>(&y).map_err(|_| Error::Argument)?;
                 cs.iter()
-                    .map(|w| state::prepare("poolCredit", w, &y).map_err(|_| Error::Argument))
+                    .map(|w| {
+                        let nf = w.get("nf").and_then(Value::as_str).and_then(from_hex);
+                        let s = input
+                            .spends
+                            .iter()
+                            .find(|s| Some(&s.nf[..]) == nf.as_deref());
+                        let cmd = match s.map(|s| unpack(&s.record).0) {
+                            Some(3) => "poolCredit",
+                            Some(4) => "poolTaxed",
+                            _ => return Err(Error::Argument),
+                        };
+                        state::prepare(cmd, w, &y).map_err(|_| Error::Argument)
+                    })
                     .collect::<Result<Vec<_>>>()?
             }
-        };
-        for p in &credits {
-            let nf = p.credit().ok_or(Error::Argument)?.nf;
-            if !input
-                .spends
-                .iter()
-                .any(|s| s.nf == nf && unpack(&s.record).0 == 3)
-            {
-                return Err(Error::Argument);
-            }
         }
+        .into_iter()
+        .partition(|p| p.pool_taxed().is_some());
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
-        // the box handed: roots and outgoing entries returned as handed (never replaced); each head rechecked against
-        // the pages' word at its position (R3-2, R4-4, R5-3): at or above the leaf count, or another word there, it is
-        // stale (dropped, its line again from its root); its word not given, it is returned as it was, not advanced
-        let mut heads = Vec::new();
+        // the box handed: an outgoing entry names no position and is returned as handed; every other entry is rechecked
+        // against the word at its position (R3-2, R4-4, R5-3, ZAP-0074's Change of 2026-12-22 (3)): stale, it is
+        // dropped and nothing derived from it (its line again from its root); its word not given, it is returned as it
+        // was, not advanced. A root entry (reopenable, imported) not stale is returned as handed, never replaced
+        let (mut heads, mut roots, mut named) = (Vec::new(), Vec::new(), Vec::new());
         for (e, s) in outgoing.iter().zip(input.entries) {
+            let live = if e.mark == POOL_MARK_OUTGOING {
+                false
+            } else {
+                match recheck(input, e)? {
+                    Checked::Live => true,
+                    Checked::NotGiven => false,
+                    Checked::Stale | Checked::PastTheTree => {
+                        out.stale.push(e.position);
+                        continue;
+                    }
+                }
+            };
             if e.mark != POOL_MARK_HEAD && e.mark != POOL_MARK_HEAD_UNKNOWN {
                 out.kept.push(KeptEntry {
-                    root: e.position,
+                    root: Some(e.position),
+                    from: None,
                     position: e.position,
                     mark: e.mark,
                     entry: s.clone(),
                 });
-                continue;
-            }
-            if e.position >= input.pages.next_index {
-                out.stale.push(e.position);
-                continue;
-            }
-            let live = match word_at(&input.pages, e.position) {
-                None => false,
-                Some(w) if e.mark == POOL_MARK_HEAD && e.note.leaf(&e.owner)? == *w => true,
-                Some(w) if e.mark == POOL_MARK_HEAD_UNKNOWN && e.note.label == *w => true,
-                Some(_) => {
-                    out.stale.push(e.position);
-                    continue;
+                if live && word_at(&input.pages, e.position).is_some() {
+                    roots.push(e);
+                } else if live {
+                    named.push((e, s));
                 }
-            };
+                continue;
+            }
             heads.push(Head {
                 e,
                 s,
@@ -453,10 +745,22 @@ pub(super) trait Recover: Reader {
                 used: false,
             });
         }
+        // a root entry whose word was named by index continues its line as a head does (ZAP-0074's Change of 2026-12-22
+        // (2)), unless the box holds a later head of that line
+        named.retain(|(e, _)| {
+            let later = |h: &Head<'_>| {
+                h.known() && h.e.note.label == e.note.label && h.e.position > e.position
+            };
+            !heads.iter().any(later)
+        });
         let a0 = Reader::owner(self, 0, 0)?;
         let (c, t) = Reader::pool(self);
         let fvk = self.fvk_seed()?;
         crate::wallet::store::copied();
+        let cx = Cx {
+            fvk: &fvk,
+            taxed: &taxed,
+        };
         // (1) the own deposits: public by nonce, hidden by the own transfers to the sink
         let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (input.public_nonce_first
             ..input.public_nonce_first + input.public_nonces)
@@ -493,7 +797,7 @@ pub(super) trait Recover: Reader {
         // re-review RR1-3, FR1-4: `scan`'s open (each version's key built once, `KeyRevoked` returned)
         let mut keys = std::collections::HashMap::new();
         for d in input.pages.deliveries {
-            if out.lines.iter().any(|l| l.root == d.leaf_index) {
+            if out.lines.iter().any(|l| l.root == Some(d.leaf_index)) {
                 continue;
             }
             let (Some((ct, sn)), Some(word)) =
@@ -509,8 +813,9 @@ pub(super) trait Recover: Reader {
                 };
                 let v = PoolAmount::Value(note.v);
                 let mut l = RecoveredLine {
-                    root: d.leaf_index,
-                    label: note.label,
+                    root: Some(d.leaf_index),
+                    from: None,
+                    label: Some(note.label),
                     v,
                     passed: note.passed,
                     k: note.k,
@@ -520,6 +825,7 @@ pub(super) trait Recover: Reader {
                     spends: Vec::new(),
                     end: LineEnd::Untraversed,
                     live_v: v,
+                    nullifier: None,
                 };
                 let start = At {
                     note,
@@ -528,22 +834,25 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                let rest = if roots.iter().any(|e| e.position == d.leaf_index) {
+                    Rest::InBox
+                } else {
+                    Rest::New(POOL_MARK_REOPENABLE)
+                };
+                self.follow(input, &cx, start, rest, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
             }
         }
         // the roots the box holds (a reopenable or imported opening), each where no line starts at its position
-        for e in &outgoing {
-            if (e.mark != POOL_MARK_REOPENABLE && e.mark != POOL_MARK_IMPORTED)
-                || out.lines.iter().any(|l| l.root == e.position)
-                || word_at(&input.pages, e.position) != Some(&e.note.leaf(&e.owner)?)
-            {
+        for e in &roots {
+            if out.lines.iter().any(|l| l.root == Some(e.position)) {
                 continue;
             }
             let v = PoolAmount::Value(e.note.v);
             let mut l = RecoveredLine {
-                root: e.position,
-                label: e.note.label,
+                root: Some(e.position),
+                from: None,
+                label: Some(e.note.label),
                 v,
                 passed: e.note.passed,
                 k: e.note.k,
@@ -553,6 +862,7 @@ pub(super) trait Recover: Reader {
                 spends: Vec::new(),
                 end: LineEnd::Untraversed,
                 live_v: v,
+                nullifier: None,
             };
             let start = At {
                 note: copy(&e.note),
@@ -561,7 +871,7 @@ pub(super) trait Recover: Reader {
                 ours: true,
                 known: true,
             };
-            self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+            self.follow(input, &cx, start, Rest::InBox, &mut l, &mut out, &mut heads)?;
             out.lines.push(l);
         }
         for (src, nonce, salt, v) in own {
@@ -569,7 +879,7 @@ pub(super) trait Recover: Reader {
             let Some(r) = input.deposits.iter().find(|d| d.label == lb) else {
                 continue;
             };
-            if out.lines.iter().any(|l| l.root == r.leaf_index) {
+            if out.lines.iter().any(|l| l.root == Some(r.leaf_index)) {
                 continue;
             }
             let Some(word) = word_at(&input.pages, r.leaf_index) else {
@@ -577,8 +887,9 @@ pub(super) trait Recover: Reader {
             };
             let rho = |owner: &Word| rho_of(&fvk, &c, &t, src as u8, nonce, &salt, owner);
             let line = |v: PoolAmount, passed: bool, outcome: LineRoot| RecoveredLine {
-                root: r.leaf_index,
-                label: lb,
+                root: Some(r.leaf_index),
+                from: None,
+                label: Some(lb),
                 v,
                 passed,
                 k: 0,
@@ -586,7 +897,9 @@ pub(super) trait Recover: Reader {
                 spends: Vec::new(),
                 end: LineEnd::Untraversed,
                 live_v: v,
+                nullifier: None,
             };
+            let head = Rest::New(POOL_MARK_HEAD);
             let PoolAmount::Value(value) = v else {
                 // no rebuild ran: nothing is inferred from it (R3-3). Under CREATOR the creator memo names the owner (its
                 // key is this seed's and takes the leaf word), the amount stays as found
@@ -610,7 +923,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: false,
                     };
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -628,14 +941,25 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: false,
                 };
-                let nf = Reader::nullifier(self, &start.note, r.leaf_index, input.creator)?;
                 let mut l = line(v, false, LineRoot::Undetermined);
                 let headed = heads
                     .iter()
-                    .any(|h| h.e.mark == POOL_MARK_HEAD_UNKNOWN && h.e.note.v == r.leaf_index);
-                if headed || input.spends.iter().any(|s| Some(s.nf) == nf) {
+                    .any(|h| h.root() == Some(r.leaf_index) && !h.at_root());
+                if headed || self.spent(input, &start)? {
                     l.outcome = LineRoot::Own;
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
+                } else {
+                    let handed = heads
+                        .iter_mut()
+                        .find(|h| h.at_root() && h.e.position == r.leaf_index);
+                    let rest = match handed {
+                        Some(h) => {
+                            h.used = true;
+                            Rest::Handed(h.s, h.e.mark)
+                        }
+                        None => head,
+                    };
+                    self.stop(&mut l, &mut out, rest, &start, input)?;
                 }
                 out.lines.push(l);
                 continue;
@@ -656,7 +980,7 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
                 continue;
             }
@@ -682,7 +1006,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: true,
                     };
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -699,6 +1023,62 @@ pub(super) trait Recover: Reader {
             };
             out.lines.push(line(v, false, outcome));
         }
+        // the lines the run was handed a head of and no root: each followed from its entry alone. An undetermined
+        // deposit's head whose root started a line above is superseded by what that line found
+        let mut alone: Vec<Head<'_>> = Vec::new();
+        for (e, s) in named {
+            if !alone.iter().any(|h| h.e.position == e.position) {
+                alone.push(Head {
+                    e,
+                    s,
+                    live: true,
+                    used: false,
+                });
+            }
+        }
+        for h in heads.iter_mut().chain(&mut alone) {
+            if h.used || !h.live {
+                continue;
+            }
+            if h.at_root() && out.lines.iter().any(|l| l.root == h.root()) {
+                h.used = true;
+                continue;
+            }
+            h.used = true;
+            let start = self.resume(h, input)?;
+            let undetermined = h.at_root() && start.ours && !self.spent(input, &start)?;
+            let mut l = RecoveredLine {
+                root: h.root(),
+                from: Some(h.e.position),
+                label: h.known().then_some(h.e.note.label),
+                v: PoolAmount::Unknown,
+                passed: start.note.passed,
+                k: start.note.k,
+                outcome: match self.version_of(&start.owner, start.note.k, input.versions) {
+                    Ok(_) if undetermined => LineRoot::Undetermined,
+                    // own by the note's index: a payment KEM version may be 0 too
+                    Ok(_) if start.note.k == 0 => LineRoot::Own,
+                    Ok(kem_version) => LineRoot::Received { kem_version },
+                    Err(Error::Argument) => LineRoot::Continued,
+                    Err(e) => return Err(e),
+                },
+                spends: Vec::new(),
+                end: LineEnd::Untraversed,
+                live_v: PoolAmount::Unknown,
+                nullifier: None,
+            };
+            let rest = if matches!(h.e.mark, POOL_MARK_HEAD | POOL_MARK_HEAD_UNKNOWN) {
+                Rest::Handed(h.s, h.e.mark)
+            } else {
+                Rest::InBox
+            };
+            if undetermined {
+                self.stop(&mut l, &mut out, rest, &start, input)?;
+            } else {
+                self.walk(input, &cx, start, rest, &mut l, &mut out)?;
+            }
+            out.lines.push(l);
+        }
         // the credits received: `w` by the Zether key, else the own line's spend that made it, else unknown
         for p in &credits {
             let nf = p.credit().ok_or(Error::Argument)?.nf;
@@ -713,16 +1093,66 @@ pub(super) trait Recover: Reader {
             };
             out.credits.push(ReceivedCredit { nf, w });
         }
-        // the heads no line reached this run: returned as handed
-        for h in heads.iter().filter(|h| !h.used) {
-            out.kept.push(KeptEntry {
-                root: h.root(input),
-                position: h.e.position,
-                mark: h.e.mark,
-                entry: h.s.clone(),
+        // a taxed payment's leg by the Zether key alone: the spend's `w` is the sum of the legs, never one of them
+        for p in &taxed {
+            let t = p.pool_taxed().ok_or(Error::Argument)?;
+            let (Some(leg), [payee, tax_account, fee @ ..]) = (t.leg, t.parties.as_slice()) else {
+                continue;
+            };
+            let amount = match hidden {
+                Some(k) => hidden_value(k, p, "/amount")?,
+                None => PoolAmount::Unknown,
+            };
+            let receiver = match leg {
+                0 => Receiver::Payee,
+                1 => Receiver::TaxAccount,
+                _ => Receiver::FeePayee,
+            };
+            out.taxed.push(PoolTaxCredit {
+                nf: t.nf,
+                receiver,
+                amount,
+                payee: *payee,
+                tax_account: *tax_account,
+                fee_payee: fee.first().copied(),
+                tax_class: t.tax_class,
+                pay_id: t.pay_id,
+                envelope: t.envelopes.get(leg).cloned().flatten(),
+                chain_uid: p.chain_uid(),
+                token: p.token(),
             });
         }
+        // the heads no line reached this run: returned as handed
+        for h in heads.iter().filter(|h| !h.used) {
+            out.kept.push(h.as_handed(h.root(), None));
+        }
         Ok(out)
+    }
+
+    /// The live opening the head `h` holds.
+    fn resume(&self, h: &Head<'_>, input: &RecoverInput<'_>) -> Result<At> {
+        let n = &h.e.note;
+        let ours = match self.version_of(&h.e.owner, n.k, input.versions) {
+            Ok(_) => true,
+            Err(Error::Argument) => false,
+            Err(e) => return Err(e),
+        };
+        Ok(At {
+            note: Note {
+                v: if h.known() { n.v } else { 0 },
+                ..copy(n)
+            },
+            owner: h.e.owner,
+            at: h.e.position,
+            ours,
+            known: h.known(),
+        })
+    }
+
+    /// `n`'s nullifier is in the spend records handed.
+    fn spent(&self, input: &RecoverInput<'_>, n: &At) -> Result<bool> {
+        let nf = Reader::nullifier(self, &n.note, n.at, input.creator)?;
+        Ok(input.spends.iter().any(|s| Some(s.nf) == nf))
     }
 
     /// The creator memo of the delivery record at `at`, opened under this seed's creator memo key of `leaf`.
@@ -751,65 +1181,64 @@ pub(super) trait Recover: Reader {
     /// line's `ρ` (`CREATOR`); a zero change is a note like any other. A known value's change is rebuilt against the
     /// pages' word at its index; a line of unknown value (R4-4) goes on by its nullifiers without a rebuild, its `wMemo`
     /// amounts `unverified`; under `CREATOR` an unpassed own note's change is settled by the delivery input
-    /// ([`Self::change`]). Past its first spend the live note's head is kept (a head, or a head of unknown value).
+    /// ([`Self::change`]). The live note's entry is kept, spent or not. A root started here goes on from the head handed
+    /// for its line, if any ([`Self::walk`]); `rest`: its own entry in the box when the line does not move.
+    #[allow(clippy::too_many_arguments)]
     fn follow(
         &self,
         input: &RecoverInput<'_>,
-        fvk: &[u8],
-        mut n: At,
+        cx: &Cx<'_>,
+        n: At,
+        rest: Rest<'_>,
         line: &mut RecoveredLine,
         out: &mut RecoverOut,
         heads: &mut [Head<'_>],
     ) -> Result<()> {
-        let creator = input.creator;
         // a head handed for this line (a known one by its label, one of unknown value by its root's position): the
-        // run goes on from it, never replays the line's past
-        let mut handed = None;
+        // run goes on from it, never replays the line's past. A root whose value is now known takes no head of unknown
+        // value of its own position: it supersedes it
         if let Some(h) = heads.iter_mut().find(|h| {
             !h.used
-                && if h.e.mark == POOL_MARK_HEAD {
-                    h.e.note.label == line.label
+                && if h.known() {
+                    Some(h.e.note.label) == line.label && h.e.position >= n.at
                 } else {
-                    h.e.note.v == line.root
+                    h.root() == line.root && !(n.known && h.at_root())
                 }
         }) {
             h.used = true;
-            let known = h.e.mark == POOL_MARK_HEAD;
             if !h.live {
                 line.end = LineEnd::Live(h.e.position);
-                out.kept.push(KeptEntry {
-                    root: line.root,
-                    position: h.e.position,
-                    mark: h.e.mark,
-                    entry: h.s.clone(),
-                });
+                out.kept.push(h.as_handed(line.root, None));
                 return Ok(());
             }
-            n = At {
-                note: Note {
-                    v: if known { h.e.note.v } else { 0 },
-                    label: line.label,
-                    rho: h.e.note.rho.clone(),
-                    passed: h.e.note.passed,
-                    k: h.e.note.k,
-                },
-                owner: h.e.owner,
-                at: h.e.position,
-                ours: self
-                    .version_of(&h.e.owner, h.e.note.k, input.versions)
-                    .is_ok(),
-                known,
-            };
-            handed = Some((h.s, h.e.mark));
+            let n = self.resume(h, input)?;
+            return self.walk(input, cx, n, Rest::Handed(h.s, h.e.mark), line, out);
         }
+        self.walk(input, cx, n, rest, line, out)
+    }
+
+    /// [`Self::follow`]'s walk from the live note `n`, whose entry in the box is `rest`.
+    fn walk(
+        &self,
+        input: &RecoverInput<'_>,
+        cx: &Cx<'_>,
+        mut n: At,
+        rest: Rest<'_>,
+        line: &mut RecoveredLine,
+        out: &mut RecoverOut,
+    ) -> Result<()> {
+        let creator = input.creator;
         let nk = Reader::nk(self)?.ok_or(Error::Argument)?;
         // review A-1: one turn per spend record at most (each turn consumes a record whose change lies above the spent
         // note); a run past that is a lie of the records
         for _ in 0..=input.spends.len() {
+            if n.known {
+                line.live_v = PoolAmount::Value(n.note.v);
+            }
             let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;
             let Some(s) = input.spends.iter().find(|s| s.nf == nf) else {
                 line.end = LineEnd::Live(n.at);
-                return self.stop(line, out, handed, &n, input);
+                return self.stop(line, out, rest, &n, input);
             };
             let (kind, ci, w, fee) = unpack(&s.record);
             if kind == 2 {
@@ -827,7 +1256,7 @@ pub(super) trait Recover: Reader {
                 line.end = LineEnd::Ragequit;
                 return Ok(());
             }
-            if kind != 1 && kind != 3 {
+            if kind != 1 && kind != 3 && kind != 4 {
                 return Err(Error::Argument);
             }
             // review A-1 (ZAP-0053 (2)): the contract appends the change after the spent leaf; a record naming a change
@@ -836,12 +1265,12 @@ pub(super) trait Recover: Reader {
                 return Err(Error::Argument);
             }
             // the change's leaf word not given: deferred, the spend not followed (R7-3, R8-3)
-            let Some(cl) = word_at(&input.pages, ci) else {
+            let Some(cl) = input.word(ci) else {
                 line.end = LineEnd::Waiting(ci);
-                return self.stop(line, out, handed, &n, input);
+                return self.stop(line, out, rest, &n, input);
             };
             let nsec = Zeroizing::new(if creator { *n.note.rho } else { *nk });
-            let w = if kind == 3 {
+            let w = if kind != 1 {
                 w_of_memo(&s.w_memo, &nsec, cl)?
             } else {
                 Some(w)
@@ -867,64 +1296,158 @@ pub(super) trait Recover: Reader {
                 }
                 (false, _) => 0,
             };
-            match self.change(input, fvk, &n, &nf, ci, cl, v2)? {
+            let paid = match kind {
+                4 => self.paid(cx, s, ci, cl, &nsec)?,
+                _ => None,
+            };
+            match self.change(input, cx.fvk, &n, &nf, ci, cl, v2)? {
                 Next::Go(x) => {
                     line.spends.push(spend);
+                    out.paid.extend(paid);
                     n = x;
                 }
                 Next::NotFollowed => {
                     line.spends.push(spend);
+                    out.paid.extend(paid);
                     line.end = LineEnd::NotFollowed;
                     return Ok(());
                 }
                 Next::Wait => {
                     line.end = LineEnd::Waiting(ci);
-                    return self.stop(line, out, handed, &n, input);
+                    return self.stop(line, out, rest, &n, input);
                 }
             }
         }
         Err(Error::Argument)
     }
 
-    /// A line stops at `n` (live, or waiting): its head kept, the entry handed as it was when the run did not move past
-    /// it, else a new head (of unknown value when `v` is not known).
+    /// The taxed payment `s` of a note whose nullifier's secret is `nsec` and whose change `cl` is at `ci`; `None` when its record
+    /// was not given.
+    fn paid(
+        &self,
+        cx: &Cx<'_>,
+        s: &PoolSpendRecord,
+        ci: u64,
+        cl: &Word,
+        nsec: &Zeroizing<Word>,
+    ) -> Result<Option<PoolTaxPaid>> {
+        let at = cx.taxed.iter().find_map(|p| {
+            let t = p.pool_taxed().filter(|t| t.nf == s.nf)?;
+            Some((p, t))
+        });
+        let Some((p, t)) = at else {
+            return Ok(None);
+        };
+        let [payee, tax_account, fee @ ..] = t.parties.as_slice() else {
+            return Err(Error::Argument);
+        };
+        let recipients = [(Role::Payee, payee), (Role::TaxAccount, tax_account)];
+        let ci = u32::try_from(ci).map_err(|_| Error::Argument)?;
+        // without `ask` no envelope is re-opened, so no key of one is handed on
+        let ask = self.payer()?;
+        let (mut envelopes, mut kem) = (Vec::new(), Vec::new());
+        for (((role, ua), e), pk) in recipients.iter().zip(&t.envelopes).zip(&t.kem_pks) {
+            let Some((version, bytes)) = e else {
+                continue;
+            };
+            envelopes.push(Envelope {
+                role: *role,
+                kem_version: *version,
+                bytes: bytes.clone(),
+            });
+            if let (Some(pk), true) = (pk, ask.is_some()) {
+                kem.push(KemAt {
+                    recipient: **ua,
+                    version: *version,
+                    kem_pk: pk.clone(),
+                });
+            }
+        }
+        let entry = TaxedEntry {
+            record: t.record.clone(),
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied().unwrap_or_default(),
+            pay_id: t.pay_id,
+            tax_class: t.tax_class,
+            split_memo: t.split_memo,
+            envelopes,
+        };
+        let x = recover_tax_spend_bytes(
+            &Domain {
+                chain_uid: p.chain_uid(),
+                chain_id: p.chain_id(),
+                token: p.token(),
+            },
+            &ask.unwrap_or_default(),
+            nsec,
+            &SpendEntry {
+                nullifier: s.nf,
+                change_index: ci,
+                w_memo: s.w_memo,
+            },
+            &[LeafPage {
+                from: ci,
+                leaves: vec![*cl],
+            }],
+            &entry,
+            &kem,
+        );
+        // a `wMemo` that is not this note's: the line says so, no detail is recovered
+        let Ok(Some(x)) = x else {
+            return Ok(None);
+        };
+        let split = x.split.map(|s| s.map(PoolAmount::Unverified));
+        let reference = |role: Role| match x.references.iter().find(|r| r.0 == role) {
+            None => SentReference::NoEnvelope,
+            Some((_, None)) => SentReference::Unavailable,
+            Some((_, Some(r))) => SentReference::Opened(r.clone()),
+        };
+        Ok(Some(PoolTaxPaid {
+            nf: s.nf,
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied(),
+            tax_class: t.tax_class,
+            pay_id: t.pay_id,
+            split: split.unwrap_or([PoolAmount::Unknown; 3]),
+            references: [reference(Role::Payee), reference(Role::TaxAccount)],
+        }))
+    }
+
+    /// A line stops at `n` (live, waiting or undetermined): its nullifier, and its live opening kept: as `rest` says when
+    /// the run did not move it, else a new head (of unknown value when `v` is not known).
     fn stop(
         &self,
         line: &mut RecoveredLine,
         out: &mut RecoverOut,
-        handed: Option<(&String, u8)>,
+        rest: Rest<'_>,
         n: &At,
         input: &RecoverInput<'_>,
     ) -> Result<()> {
-        if n.known {
-            line.live_v = PoolAmount::Value(n.note.v);
-        }
-        if line.spends.is_empty() {
-            if let Some((s, mark)) = handed {
-                out.kept.push(KeptEntry {
-                    root: line.root,
-                    position: n.at,
-                    mark,
-                    entry: s.clone(),
-                });
+        line.nullifier = Reader::nullifier(self, &n.note, n.at, input.creator)?;
+        let (mark, entry) = match rest {
+            Rest::InBox if line.spends.is_empty() => return Ok(()),
+            Rest::Handed(s, mark) if line.spends.is_empty() => (mark, s.clone()),
+            _ if !n.known => {
+                let root = line.root.ok_or(Error::Argument)?;
+                (POOL_MARK_HEAD_UNKNOWN, self.keep_unknown(root, n, input)?)
             }
-        } else {
-            let entry = if n.known {
-                self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?
-            } else {
-                self.keep_unknown(line.root, n, input)?
-            };
-            out.kept.push(KeptEntry {
-                root: line.root,
-                position: n.at,
-                mark: if n.known {
-                    POOL_MARK_HEAD
-                } else {
-                    POOL_MARK_HEAD_UNKNOWN
-                },
-                entry,
-            });
-        }
+            Rest::New(mark) if line.spends.is_empty() => {
+                (mark, self.keep(mark, n.at, &n.note, &n.owner)?)
+            }
+            _ => (
+                POOL_MARK_HEAD,
+                self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?,
+            ),
+        };
+        out.kept.push(KeptEntry {
+            root: line.root,
+            from: line.from,
+            position: n.at,
+            mark,
+            entry,
+        });
         Ok(())
     }
 
@@ -1019,7 +1542,7 @@ pub(super) trait Recover: Reader {
     /// the head's position, `ρ` the line's `ρ′` under `CREATOR` (zero under `LINEAGE`: `nk` and the position give the
     /// next nullifier), `passed` and the owner the change after next takes.
     fn keep_unknown(&self, root: u64, n: &At, input: &RecoverInput<'_>) -> Result<String> {
-        let word = *word_at(&input.pages, n.at).ok_or(Error::Argument)?;
+        let word = *input.word(n.at).ok_or(Error::Argument)?;
         let held = Note {
             v: root,
             label: word,

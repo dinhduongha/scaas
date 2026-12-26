@@ -169,6 +169,8 @@ async fn setup_with(
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -2040,6 +2042,30 @@ async fn a_refused_nonce_never_given_back_is_resent() {
     sent_txs(&t, 2).await;
 }
 
+/// Review B-3 (2026-12-26): a payer nonce signed for a send whose row was not written goes back: the payer's next quote takes it
+/// again. One whose row is written stays taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_nonce_no_row_names_goes_back() {
+    let t = setup(0, |_, _| {}).await;
+    let send = |lane: &'static str| {
+        let t = &t;
+        async move {
+            let p = prepare(t, cancel(t, "token", TOKEN, lane, "0")).await;
+            let path = SubmitPath::SelfRelay { payer: payer(t) };
+            let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+            let n = q.tx_nonce;
+            (n, code(t.sdk.op().submit(p, q).await))
+        }
+    };
+    t.store.fail_state.store(true, SeqCst);
+    let (n, r) = send("5").await;
+    assert_ne!(r, "Ok");
+    t.store.fail_state.store(false, SeqCst);
+    assert!(state::rows(&t.sdk).await.unwrap().is_empty());
+    assert_eq!(send("6").await, (n, "Ok"), "given back");
+    assert_eq!(send("7").await, (n + 1, "Ok"), "taken");
+}
+
 /// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
 /// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
 #[tokio::test(flavor = "multi_thread")]
@@ -2942,7 +2968,11 @@ async fn key_rows_register() {
     for se in [false, true] {
         let dev = Arc::new(Device::default());
         let auth: Arc<dyn crate::platform::Authenticator> = dev.clone();
-        let t = setup_with(0, |p, _| p.registry = Some(REGISTRY.into()), Some(auth)).await;
+        let set = |p: &mut ChainProfile, _: &mut _| {
+            p.registry = Some(REGISTRY.into());
+            p.gas_opt_in = vec![gas::REFERENCE.into()];
+        };
+        let t = setup_with(0, set, Some(auth)).await;
         let acc = t.sdk.account();
         let key = if se {
             let policy = crate::platform::KeyPolicy {
@@ -2992,10 +3022,18 @@ async fn key_rows_register() {
             attrs,
             payer,
         };
-        let ws = acc
-            .prepare_register(req(Default::default(), payer.clone()))
-            .await
-            .unwrap();
+        use crate::account::{PaymentKemAttrs, RegisterAttrs};
+        let bare = RegisterAttrs {
+            payment_kem: PaymentKemAttrs::NONE,
+            ..Default::default()
+        };
+        let prepared = |r| {
+            let acc = &acc;
+            async move { acc.prepare_register(acc.review_register(r).await?).await }
+        };
+        let v = acc.review_register(req(bare, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 0, "asked at the review");
+        let ws = acc.prepare_register(v).await.unwrap();
         assert_eq!(dev.asked.load(SeqCst), 1, "one answer for the PoP");
         assert_eq!(ws.len(), 1);
         assert_eq!(
@@ -3027,27 +3065,47 @@ async fn key_rows_register() {
             &|_| None,
         );
         assert_eq!(ok, Ok(()), "the PoP verifies (se: {se})");
-        let kem = crate::account::RegisterAttrs {
-            pqz_key: false,
-            kem: true,
+        // its payment KEM entries, one more answer each
+        let families = PaymentKemAttrs {
+            zether_pool: cfg!(feature = "zether-anon"),
+            pqz_pool: cfg!(feature = "pqz"),
         };
+        let n = u32::from(families.zether_pool) + u32::from(families.pqz_pool);
+        t.chain.lock().unwrap().answers.push((
+            REGISTRY.into(),
+            fake_chain::keccak_hex(b"paymentKemFamilies()")[..10].to_string(),
+            format!("0x{:064x}", 0b110),
+        ));
+        let with = RegisterAttrs {
+            payment_kem: families,
+            ..Default::default()
+        };
+        prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "the PoP, one per entry");
+        // registered since without its entries: the ones signed and kept, no PoP and no further answer
+        let answers = |sig: &str, out: String| {
+            let sel = fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+            let mut c = t.chain.lock().unwrap();
+            c.answers.retain(|(_, d, _)| !d.starts_with(&sel));
+            c.answers.push((REGISTRY.into(), sel, out));
+        };
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 1));
+        let none = [96u64, 0, 224, 0, 96, 0, 0, 0].map(|n| format!("{n:064x}"));
+        let none = format!("0x{}", none.concat());
+        answers("paymentKemAt(bytes32,uint8,uint64)", none);
+        let left = prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(left.len(), n as usize);
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "nothing left to sign");
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 0));
+        let kem = RegisterAttrs { kem: true, ..bare };
+        assert_eq!(code(prepared(req(kem, payer.clone())).await), "Argument");
         assert_eq!(
-            code(acc.prepare_register(req(kem, payer.clone())).await),
-            "Argument"
-        );
-        assert_eq!(
-            code(
-                acc.prepare_register(req(Default::default(), key.clone()))
-                    .await
-            ),
+            code(prepared(req(bare, key.clone())).await),
             "Argument",
             "a key row pays nothing"
         );
         dev.wrong_key.store(true, SeqCst);
-        let refused = code(
-            acc.prepare_register(req(Default::default(), payer.clone()))
-                .await,
-        );
+        let refused = code(prepared(req(bare, payer.clone())).await);
         assert_eq!(
             refused,
             if se {
@@ -4344,7 +4402,7 @@ fn reads(t: &T) -> usize {
 async fn mark(t: &T, op: &str, s: &str) {
     let mut r = state::row(&t.sdk, op).await.unwrap();
     r.state = s.into();
-    state::put(&t.sdk, &r).await.unwrap();
+    state::force(&t.sdk, &r).await.unwrap();
 }
 
 /// A gateway operation submitted and `sent`, with its quote.
@@ -4547,6 +4605,270 @@ async fn w4_resend_after_follow() {
     assert_eq!(b[1], b[0], "the same bytes");
 }
 
+/// The rows of a pool entry's variants (Zether anonymity L4 Task 17), `(variant, gas, regular)`, on an operation this file can
+/// prepare: the lookup is by the prepared entry and what [`prepared::Typed::gas_variants`] carries.
+#[cfg(feature = "zether-anon")]
+fn variant_rows(of: &[(&str, u64, u64)]) -> crate::GasRows {
+    let mut g = gas_rows(100_000);
+    let base = g
+        .base
+        .iter()
+        .find(|b| b.key() == ("mtxCancelNonce", "token", true) && b.entry != gas::TX_ENTRY);
+    let base = base.unwrap().clone();
+    g.base.retain(|b| b.entry == gas::TX_ENTRY);
+    for (v, gas, regular) in of {
+        g.base.push(crate::GasBase {
+            variant: Some((*v).into()),
+            gas: *gas,
+            regular: Some(*regular),
+            ..base.clone()
+        });
+    }
+    g
+}
+
+#[cfg(feature = "zether-anon")]
+async fn prepare_variant(
+    t: &T,
+    e: crate::confidential::pool_gas::PoolEntry,
+    f: &crate::confidential::pool_gas::PoolFacts,
+) -> Arc<Prepared> {
+    // a used lane: a pool entry's rows are a fresh one's whatever it says
+    t.chain.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    let p = prepare(t, cancel(t, "token", TOKEN, "5", "0")).await;
+    p.t.gas_variants.set(e.variants(f).unwrap()).unwrap();
+    p
+}
+
+/// The requests of a quote, each by its method, and that none asks for an estimate.
+#[cfg(feature = "zether-anon")]
+fn quote_trace(t: &T) -> Vec<String> {
+    let mut c = t.chain.lock().unwrap();
+    let r: Vec<String> = std::mem::take(&mut c.requests);
+    assert!(!r.iter().any(|b| b.contains("eth_estimateGas")), "{r:?}");
+    let method = |b: &String| {
+        b.split("\"method\":\"")
+            .nth(1)
+            .map(|m| m.split('"').next().unwrap().to_string())
+    };
+    r.iter().filter_map(method).collect()
+}
+
+/// ZAP-0078 (round-2 review Z-9): a first `CHAIN_DERIVED` public deposit is quoted at its first insert's row, the next one at
+/// the steady row, both parts; each held to both caps, at them quoted, one above either refused, nothing signed.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_entry_is_quoted_at_the_row_of_its_variant() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let e = PoolEntry::DepositPublic { delivery: false };
+    let steady = PoolFacts {
+        association: 1,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let first = PoolFacts {
+        next_index: 0,
+        deposit_count: 0,
+        ..steady
+    };
+    let rows = |p: &mut ChainProfile| {
+        p.gas = variant_rows(&[
+            (
+                "derived.no-delivery.note-first.label-first",
+                9_000_000,
+                2_000_000,
+            ),
+            (
+                "derived.no-delivery.note-next.label-next",
+                5_000_000,
+                1_500_000,
+            ),
+        ]);
+    };
+    for (f, g, r) in [
+        (first, 9_000_000, 2_000_000),
+        (steady, 5_000_000, 1_500_000),
+    ] {
+        let t = setup(0, |p, _| rows(p)).await;
+        let p = prepare_variant(&t, e, &f).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
+        quote_trace(&t);
+        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{f:?}");
+        assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+        // the block holds regular and state together
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            t.chain.lock().unwrap().block_gas_limit = q.gas_limit - below;
+            let got = code(t.sdk.op().quote(p.clone(), path.clone()).await);
+            assert_eq!(got, wants, "the block {below} below");
+        }
+        // the per-transaction cap the regular part alone
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            let t = setup(0, |p, _| {
+                rows(p);
+                p.tx_gas_cap = Some(q.regular_gas - below);
+            })
+            .await;
+            let p = prepare_variant(&t, e, &f).await;
+            let path = SubmitPath::SelfRelay { payer: payer(&t) };
+            let got = code(t.sdk.op().quote(p, path).await);
+            assert_eq!(got, wants, "the regular cap {below} below");
+            assert_eq!(signs(&t), 0);
+        }
+        assert_eq!(signs(&t), 0);
+    }
+}
+
+/// ZAP-0078 "Quotes": the recipient's account is a state the quote does not read: a hidden withdraw makes the requests of an
+/// entry with one variant, and takes the dearest row.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_quote_reads_no_recipient() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let f = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let t = setup(0, |p, _| {
+        p.gas = variant_rows(&[
+            ("public.all.no-delivery.no-link", 4_000_000, 3_000_000),
+            (
+                "all.lineage.no-link.no-delivery.bundle.first",
+                6_800_000,
+                3_900_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.pendc",
+                6_200_000,
+                3_950_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.full",
+                5_600_000,
+                3_800_000,
+            ),
+        ]);
+    })
+    .await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let mut traces = vec![];
+    for (e, g, r) in [
+        (
+            PoolEntry::Withdraw {
+                zether: false,
+                delivery: false,
+                link: false,
+            },
+            4_000_000,
+            3_000_000,
+        ),
+        (
+            PoolEntry::WithdrawHidden {
+                delivery: false,
+                link: false,
+            },
+            6_800_000,
+            3_950_000,
+        ),
+    ] {
+        let p = prepare_variant(&t, e, &f).await;
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p, path.clone()).await.unwrap();
+        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{e:?}");
+        let mut m = quote_trace(&t);
+        m.sort();
+        traces.push(m);
+    }
+    assert!(
+        !traces[0].is_empty(),
+        "the control: a quote reads the chain"
+    );
+    assert_eq!(traces[0], traces[1]);
+}
+
+/// A variant with no row and no figure of the app's: the self-relay is refused with nothing estimated, signed or sent; the
+/// app's figure is taken and named (the control).
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_self_relay_is_gas_unquoted() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let (t, p) = unmeasured_variant(0, PoolEntry::DepositPublic { delivery: false }).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let op = t.sdk.op();
+    assert_eq!(code(op.quote(p.clone(), path.clone()).await), "GasUnquoted");
+    quote_trace(&t);
+    let q = op.quote_with_gas(p, path.clone(), 4_000_000).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::App)));
+    // the measured variant's
+    let measured = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, PoolEntry::DepositPublic { delivery: false }, &measured).await;
+    let q = t.sdk.op().quote(p, path).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// The same at a gateway: quoted, its gas marked unquoted, nothing estimated; with the app's figure the gas is shown.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_gateway_quote_is_unquoted() {
+    use crate::confidential::pool_gas::PoolEntry;
+    let (t, p) = unmeasured_variant(1, PoolEntry::DepositPublic { delivery: false }).await;
+    let q = gateway_quote(&t, &p).await;
+    assert_eq!((q.gas, q.gas_from), (None, None));
+    let q = t
+        .sdk
+        .op()
+        .quote_with_gas(p, SubmitPath::Gateway, 4_000_000)
+        .await
+        .unwrap();
+    assert!(q.gas.is_some_and(|g| g > 4_000_000));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// An operation under an ASP on a chain whose table measured `ALL` alone.
+#[cfg(feature = "zether-anon")]
+async fn unmeasured_variant(
+    gateways: usize,
+    e: crate::confidential::pool_gas::PoolEntry,
+) -> (T, Arc<Prepared>) {
+    let t = setup(gateways, |p, _| {
+        p.gas = variant_rows(&[("all.no-delivery.note-next.no-label", 3_000_000, 2_900_000)]);
+    })
+    .await;
+    let asp = crate::confidential::pool_gas::PoolFacts {
+        association: 2,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, e, &asp).await;
+    t.chain.lock().unwrap().requests.clear();
+    (t, p)
+}
+
 // --- S3 OPL-0002, OPL-0005 (a) (PQZ pool L4 Tasks 2, 4) ---
 
 /// `r` as a Pending row under the id `op`: an `OFFCHAIN` debit written ahead, no verdict attached, of another message.
@@ -4611,6 +4933,32 @@ async fn pending_row_of_another_chain_or_contract_is_kept() {
     }
 }
 
+/// OPL-0010: of two debits of one taxed payment that wait for a verdict on two lanes the later is the payment: the write of its row
+/// removes the other, as one on its own nonce. Another payment's stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_one_pending_row() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    for (op, name) in [("own", "zether:1"), ("other", "zether:2")] {
+        let mut p = pending(&base, op);
+        (p.batch, p.payment) = ("88".into(), Some(name.into()));
+        state::put(&t.sdk, &p).await.unwrap();
+    }
+    let mut new = base;
+    (new.op, new.batch, new.payment) = ("new".into(), "77".into(), Some("zether:1".into()));
+    let paying = state::Paying {
+        read_at: None,
+        name: "zether:1".into(),
+        seen: state::Past::default(),
+        record: None,
+    };
+    let put = state::put_new(&t.sdk, &new, None, Some(&paying));
+    put.await.unwrap();
+    assert!(state::row(&t.sdk, "own").await.is_err());
+    assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
 /// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another
 /// `target` is another nonce there. A token's `UARelayFee` names the call it pays for by that field, on its payer's ordinary lane.
 #[tokio::test(flavor = "multi_thread")]
@@ -4632,7 +4980,7 @@ async fn a_target_is_of_the_lane_on_a_router_alone() {
         let mut p = pending(&new, "held");
         p.message["target"] = json!(OTHER);
         state::put(&t.sdk, &p).await.unwrap();
-        state::put_new(&t.sdk, &new).await.unwrap();
+        state::put_new(&t.sdk, &new, None, None).await.unwrap();
         let held = state::row(&t.sdk, "held").await.is_ok();
         assert_eq!(held, kept, "{kind} {}", new.from);
     }
@@ -4698,9 +5046,7 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
 async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
     let t = setup(1, |_, _| {}).await;
     let (done, _) = sent_op(&t).await;
-    let read = pending(&state::row(&t.sdk, &done).await.unwrap(), "p");
-    let mut mine = read.clone();
-    mine.refusal = Some("VerdictRefused".into());
+    let base = state::row(&t.sdk, &done).await.unwrap();
     type Edit = fn(&mut state::Row);
     let edits: [(&str, Edit, state::Held); 4] = [
         (
@@ -4721,18 +5067,55 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
         ),
     ];
     for (what, edit, want) in edits {
+        // one row each: a state never goes back
+        let read = pending(&base, what);
+        let mut mine = read.clone();
+        mine.refusal = Some("VerdictRefused".into());
         let mut now = read.clone();
         edit(&mut now);
         state::put(&t.sdk, &now).await.unwrap();
         let got = state::put_held(&t.sdk, &mine, &read).await.unwrap();
         assert_eq!(got, want, "{what}");
-        let stored = state::row(&t.sdk, "p").await.unwrap();
+        let stored = state::row(&t.sdk, what).await.unwrap();
         let kept = if want == state::Held::Written {
             &mine
         } else {
             &now
         };
         assert_eq!(&stored, kept, "{what}");
+    }
+    // ZPX §6.1: a gateway that got the job meanwhile stays named
+    let read = pending(&base, "posted");
+    let mut now = read.clone();
+    now.posted = vec!["one".into()];
+    state::put(&t.sdk, &now).await.unwrap();
+    state::put_held(&t.sdk, &read, &read).await.unwrap();
+    let kept = state::row(&t.sdk, "posted").await.unwrap();
+    assert_eq!(kept.posted, ["one"], "a stale held copy");
+}
+
+/// Review E-10: a copy of a row read before a request was made never takes a later state back, whoever writes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_copy_never_takes_a_state_back() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    for (now, late, stays) in [
+        ("landed", "sent", true),
+        ("landed", "expired", true),
+        ("consumed", "sent", true),
+        ("reverted", "signed", true),
+        ("sent", "signed", true),
+        ("reverted", "landed", false),
+        ("sent", "landed", false),
+    ] {
+        let mut r = base.clone();
+        (r.op, r.state) = (format!("{now} {late}"), now.into());
+        state::put(&t.sdk, &r).await.unwrap();
+        r.state = late.into();
+        state::put(&t.sdk, &r).await.unwrap();
+        let kept = state::row(&t.sdk, &r.op).await.unwrap().state;
+        assert_eq!(kept, if stays { now } else { late }, "{}", r.op);
     }
 }
 
@@ -4744,20 +5127,53 @@ async fn a_paid_payments_salts_outlive_the_unused_reads() {
     let t = setup(1, |_, _| {}).await;
     let (op, _) = sent_op(&t).await;
     let mut r = state::row(&t.sdk, &op).await.unwrap();
-    r.message = json!({"args": {"salt": "0x5a"}});
+    r.payment = Some("a".into());
     state::put(&t.sdk, &r).await.unwrap();
-    state::keep_tax(&t.sdk, "a", &json!({"salts": ["0x5a"]}))
-        .await
-        .unwrap();
-    for i in 0..70 {
-        let v = json!({"salts": [format!("0x{i}")]});
-        state::keep_tax(&t.sdk, &format!("b{i:02}"), &v)
-            .await
-            .unwrap();
+    let names = (0..70).map(|i| format!("b{i:02}"));
+    for name in ["a".to_owned()].into_iter().chain(names) {
+        let v = json!({"salts": [&name]});
+        state::keep_tax(&t.sdk, &name, None, &v).await.unwrap();
     }
     assert!(state::kept_tax(&t.sdk, "a").await.unwrap().is_some());
     assert!(state::kept_tax(&t.sdk, "b00").await.unwrap().is_none());
     assert!(state::kept_tax(&t.sdk, "b69").await.unwrap().is_some());
+}
+
+/// OPL-0010, 4: where every kept record has a row, one whose operations are decided gives way, and none of an operation that may still
+/// land ever does: then the item holds more than its number.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_live_payments_record_never_gives_way() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    let names: Vec<String> = (0..64).map(|i| format!("b{i:02}")).collect();
+    let put = async |name: &str| {
+        let v = json!({"salts": [name]});
+        state::keep_tax(&t.sdk, name, None, &v).await.unwrap();
+    };
+    for name in &names {
+        let mut r = base.clone();
+        (r.op, r.payment) = (name.clone(), Some(name.clone()));
+        if name == "b40" {
+            r.state = "landed".into();
+        }
+        state::put(&t.sdk, &r).await.unwrap();
+        put(name).await;
+    }
+    put("c0").await;
+    let kept = async |name: &str| state::kept_tax(&t.sdk, name).await;
+    assert!(kept("b40").await.unwrap().is_none(), "decided");
+    put("c1").await;
+    assert!(kept("c0").await.unwrap().is_none(), "of no row");
+    let mut r = base.clone();
+    (r.op, r.payment) = ("c1".into(), Some("c1".into()));
+    state::put(&t.sdk, &r).await.unwrap();
+    put("c2").await;
+    for name in names.iter().map(String::as_str).chain(["c1", "c2"]) {
+        let want = name != "b40";
+        assert_eq!(kept(name).await.unwrap().is_some(), want, "{name}");
+    }
 }
 
 /// S3 §5's refused cells: `drop_unsent` of any row but a Pending one, `resend` of an ended or an imported one: `Argument`, the
@@ -4785,7 +5201,7 @@ async fn refused_cells_write_and_request_nothing() {
         if attached {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
-        state::put(&t.sdk, &r).await.unwrap();
+        state::force(&t.sdk, &r).await.unwrap();
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {
@@ -4795,8 +5211,13 @@ async fn refused_cells_write_and_request_nothing() {
         assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
     }
     assert_eq!(reads(&t), before, "no request");
-    let p = pending(&base, "row");
+    let p = pending(&base, "waits");
     state::put(&t.sdk, &p).await.unwrap();
-    t.sdk.op().drop_unsent("row".into()).await.unwrap();
-    assert_eq!(code(state::row(&t.sdk, "row").await), "Argument");
+    t.sdk.op().drop_unsent("waits".into()).await.unwrap();
+    assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
 }
+
+/// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[path = "pool_door_tests.rs"]
+mod pool_door_tests;

@@ -857,8 +857,29 @@ test("round 3zc: UASetMaxSupply, UASetMaxWrapSupply; a non-zero unbound relayer 
   );
 });
 
-// CTR-GOV-0038: the role-holder level: the level and the word are signed; a non-zero unbound relayer or fee recipient signs as 0.
-test("UASetRoleHolderLevel: the level and the chain word signed; a non-zero unbound relayer or feeRecipient signs as 0", () => {
+// CTR-GOV-0038, ZTX-0020: the rows as a relayer sends them (`unbound`): both values non-zero in the calldata, the same digest.
+test("the `unbound` rows: a non-zero unbound relayer and feeRecipient are sent and sign as 0", () => {
+  const seen = [];
+  for (const [name, r] of rows()) {
+    for (const [kind, d] of domains(r)) {
+      const u = d.unbound;
+      if (!u) continue;
+      seen.push(`${name} ${kind}`);
+      for (const k of ["relayer", "feeRecipient"]) {
+        assert.equal(r.message[k], ZERO, `${name}: ${k} of the row`);
+        assert.notEqual(u.message[k], ZERO, `${name}: ${k} is not 0`);
+        assert.ok(u.calldata.includes(u.message[k].slice(2).toLowerCase()), `${name}: ${k} is sent`);
+      }
+      assert.notEqual(u.calldata, d.calldata, name);
+      const td = builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: u.message });
+      assert.equal(hex(hashTypedData(td)), d.digest, `${name}: signed as 0`);
+    }
+  }
+  assert.deepEqual(seen.sort(), ["UASetRoleHolderLevel gov_router", "UAZetherPayWithTax zether"]);
+});
+
+// CTR-GOV-0038: the role-holder level: the level and the word are signed.
+test("UASetRoleHolderLevel: the level and the chain word signed", () => {
   const JUNK = "0x" + "ba".repeat(20);
   const name = "UASetRoleHolderLevel";
   const op = TYPED_OPS[name];
@@ -868,14 +889,6 @@ test("UASetRoleHolderLevel: the level and the chain word signed; a non-zero unbo
   const d = r.domains.gov_router;
   assert.deepEqual([r.message.mode, r.message.fee, r.message.relayer, r.message.feeRecipient], [0, "0", ZERO, ZERO]);
   const digest = (m) => hex(hashTypedData(builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: m })));
-  // the row as a relayer sends it (`unbound`): both values non-zero in the calldata, the same digest
-  const u = d.unbound;
-  for (const k of ["relayer", "feeRecipient"]) {
-    assert.notEqual(u.message[k], ZERO, `${k} is not 0`);
-    assert.ok(u.calldata.includes(u.message[k].slice(2).toLowerCase()), `${k} is sent`);
-  }
-  assert.notEqual(u.calldata, d.calldata);
-  assert.equal(digest(u.message), d.digest, "unbound: signed as 0");
   for (const [k, v] of [
     ["level", 1],
     ["target", JUNK],

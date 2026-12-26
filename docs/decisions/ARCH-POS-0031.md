@@ -523,7 +523,7 @@ controller calls 86-96 of the PQZ spec's §17; the owner may override; owner: no
 - **The split's figures** (call 92; reviews R5-P-1, R5-X-4): an `mldsa65` registration with its proof and both
   entries ≈ 4.9 M regular and ≈ 105-108 M in all on the precompile, ≈ 21.6 M regular on the cached path, which
   therefore splits by the regular cap (2^24) whatever the block [estimate from measured,
-  `clients/scaas-sdk/gas/reference.json`]; `setPaymentKemKey` ≈ 2.5 M + ≈ 1,530 a signature byte; ARCH-POS-0033's block
+  `clients/scaas-sdk/gas/reference.json`]; `setPaymentKemKey` ≈ 2.5 M + ≈ 1,530 a signature byte (measured since, with the KEM key's check of CTR-UA-0079 in each entry (`smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json`, rows `payment-kem-0x0131`, `payment-kem-two-0x0131`): ≈ 4.6 M regular and ≈ 106–109 M in all on the precompile, ≈ 21.3 M regular and ≈ 123 M in all on the cached path, `register` with its proof ≈ 9.3 M regular, each `setPaymentKemKey` 6.04 M regular and 14.23 M in all, its state ≈ 3.1 M + ≈ 1,530 a signature byte; the split by the regular cap stands); ARCH-POS-0033's block
   share cited without a figure until branch `register-split-66` merges; sent as `register`, `storePqzPop`, then one
   `setPaymentKemKey` per entry.
 - **Every `msig` payee under the majority read** (call 93; review R5-F-1): this amends call 79's version split; an

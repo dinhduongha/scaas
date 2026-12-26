@@ -69,7 +69,7 @@ SINGLE = [
     ),
     (
         "balance-auditor-epoch-not-recorded",
-        [(BAL, "        ZetherLib._auditorEntry(s, entryRef, abi.encode(t.net.cAud));\n", "")],
+        [(BAL, "        ZetherLib._auditorEntry(s, entryRef, abi.encode(t.net.cAud), auditorUA, auditorCheck);\n", "")],
         balance("ZetherTaxEffects", "test_auditorKey_ofTheLandingsEpoch"),
     ),
     (

@@ -106,6 +106,16 @@ pub(crate) fn check_cost(sdk: &Sdk, gas: u64, max_fee: u128, l1: U256) -> Result
     Ok(cost)
 }
 
+/// `getL1Fee(bytes)`: the selector, the offset 32, the length, the bytes padded to a word.
+fn l1_fee_call(unsigned: &[u8]) -> Bytes {
+    let mut data = GET_L1_FEE.to_vec();
+    data.extend_from_slice(&U256::from(32).to_be_bytes::<32>());
+    data.extend_from_slice(&U256::from(unsigned.len()).to_be_bytes::<32>());
+    data.extend_from_slice(unsigned);
+    data.resize(data.len() + (32 - unsigned.len() % 32) % 32, 0);
+    Bytes::from(data)
+}
+
 /// The L1 data fee of the unsigned transaction `unsigned` on `chain_profile`'s chain (plan T38, spec §27.3): on `L1Fee::OpStack`
 /// `GasPriceOracle.getL1Fee(unsigned)` read at one block, pinned by hash, its answer exactly one `uint256` (else the endpoint's
 /// `AnswerMalformed`); 0 and no read without the chain profile's field.
@@ -117,13 +127,7 @@ pub(crate) async fn l1_fee(
     if chain_profile.l1_fee != Some(crate::L1Fee::OpStack) {
         return Ok(U256::ZERO);
     }
-    // getL1Fee(bytes): the selector, the offset 32, the length, the bytes padded to a word
-    let mut data = GET_L1_FEE.to_vec();
-    data.extend_from_slice(&U256::from(32).to_be_bytes::<32>());
-    data.extend_from_slice(&U256::from(unsigned.len()).to_be_bytes::<32>());
-    data.extend_from_slice(unsigned);
-    data.resize(data.len() + (32 - unsigned.len() % 32) % 32, 0);
-    let data = Bytes::from(data);
+    let data = l1_fee_call(unsigned);
     let a = pool
         .read_at_block(BlockChoice::Latest, Purpose::Plain, |at| {
             let data = data.clone();
@@ -134,6 +138,52 @@ pub(crate) async fn l1_fee(
                         at.endpoint,
                         FailureKind::AnswerMalformed,
                         "getL1Fee's answer is no uint256",
+                    ))
+                })?;
+                Ok(U256::from_be_bytes(w))
+            }
+        })
+        .await?;
+    Ok(a.value)
+}
+
+/// The payer's signature and its envelope fields, at most, beside an unsigned envelope.
+const ENVELOPE_SIG: usize = 68;
+
+/// The most L1 data fee of any signed transaction whose unsigned envelope is `n` bytes, whatever its bytes (CLI-SDK-0030's
+/// Changes of 2026-12-13): on `L1Fee::OpStack`, the oracle on Fjord, `getL1FeeUpperBound(n + ⌈(n + 68) / 32⌉)` (FastLZ writes one
+/// control byte per 32 literals at most); an oracle not on Fjord prices a non-zero byte highest, `getL1Fee` of `n` bytes of
+/// `0xff`. Both reads one endpoint's at one block; no byte of the write in either. 0 without the chain profile's field.
+async fn l1_bound(
+    chain_profile: &crate::ChainProfile,
+    pool: &EvmPool,
+    n: usize,
+) -> Result<U256, SdkError> {
+    if chain_profile.l1_fee != Some(crate::L1Fee::OpStack) {
+        return Ok(U256::ZERO);
+    }
+    let selector = |sig: &[u8]| scaas_ua::keccak256(sig).get(..4).map(<[u8]>::to_vec);
+    let fjord = Bytes::from(selector(b"isFjord()").ok_or(SdkError::Internal)?);
+    let size = n.saturating_add(n.saturating_add(ENVELOPE_SIG).div_ceil(32));
+    let mut bound = selector(b"getL1FeeUpperBound(uint256)").ok_or(SdkError::Internal)?;
+    bound.extend_from_slice(&U256::from(size).to_be_bytes::<32>());
+    let (bound, flat) = (Bytes::from(bound), l1_fee_call(&vec![0xff; n]));
+    let a = pool
+        .read_at_block(BlockChoice::Latest, Purpose::Plain, |at| {
+            let (fjord, bound, flat) = (fjord.clone(), bound.clone(), flat.clone());
+            async move {
+                let on = match pool.call_at(&at, GAS_PRICE_ORACLE, fjord).await {
+                    Ok(b) => U256::try_from_be_slice(&b) == Some(U256::from(1)) && b.len() == 32,
+                    Err(ReadError::Revert { .. }) => false,
+                    Err(e) => return Err(e),
+                };
+                let call = if on { bound } else { flat };
+                let r = pool.call_at(&at, GAS_PRICE_ORACLE, call).await?;
+                let w: [u8; 32] = r.as_ref().try_into().map_err(|_| {
+                    ReadError::Failure(EndpointFailure::new(
+                        at.endpoint,
+                        FailureKind::AnswerMalformed,
+                        "the gas price oracle's answer is no uint256",
                     ))
                 })?;
                 Ok(U256::from_be_bytes(w))
@@ -192,7 +242,22 @@ pub(crate) async fn with_l1(
     value: U256,
     data: &[u8],
 ) -> Result<(), SdkError> {
-    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
+    with_l1_by(sdk, chain, q, to, value, data, false).await
+}
+
+/// [`with_l1`]; `registration`: a write of a reviewed registration, its unsigned bytes in `data` (CLI-SDK-0030's Changes of
+/// 2026-12-13, the table of the fee sources): on `OpStack` the bound of any signed transaction of that length ([`l1_bound`]),
+/// no request on `Linea`, whose fee fields are a bid.
+async fn with_l1_by(
+    sdk: &Sdk,
+    chain: &str,
+    q: &mut SubmitQuote,
+    to: Address,
+    value: U256,
+    data: &[u8],
+    registration: bool,
+) -> Result<(), SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let estimated = q
         .gas_from
         .as_ref()
@@ -211,7 +276,7 @@ pub(crate) async fn with_l1(
                 block.limit,
             )?;
         }
-        Some(crate::L1Fee::Linea) => {
+        Some(crate::L1Fee::Linea) if !registration => {
             let from: Address = q
                 .payer
                 .as_deref()
@@ -229,15 +294,35 @@ pub(crate) async fn with_l1(
         }
         _ => {}
     }
+    q.max_cost = cost_with_l1(sdk, chain, q, to, value, data, registration)
+        .await?
+        .to_string();
+    Ok(())
+}
+
+/// The most `q`'s transaction to `to` with `value` and `data` costs, its L1 data fee among it, held to the SDK's caps
+/// ([`check_cost`]): at the quote, and again of a quote handed back. `registration` as [`with_l1_by`] takes it.
+pub(crate) async fn cost_with_l1(
+    sdk: &Sdk,
+    chain: &str,
+    q: &SubmitQuote,
+    to: Address,
+    value: U256,
+    data: &[u8],
+    registration: bool,
+) -> Result<U256, SdkError> {
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let fee = q
         .max_fee_per_gas
         .parse::<u128>()
         .map_err(|_| SdkError::Argument)?;
     let unsigned =
         super::submit::evm_tx(chain_id, q, to.into_array(), value, data.to_vec())?.unsigned()?;
-    let l1 = l1_fee(&chain_profile, &pool, &unsigned).await?;
-    q.max_cost = check_cost(sdk, q.gas_limit, fee, l1)?.to_string();
-    Ok(())
+    let l1 = match registration {
+        true => l1_bound(&chain_profile, &pool, unsigned.len()).await?,
+        false => l1_fee(&chain_profile, &pool, &unsigned).await?,
+    };
+    check_cost(sdk, q.gas_limit, fee, l1)
 }
 
 /// An EIP-7702 designator: `0xef0100 ‖ address`.
@@ -278,6 +363,64 @@ pub(crate) async fn self_relay(
     relayed: bool,
     pinned: Option<super::gas::Figure>,
     offline: Option<&QuoteInputs>,
+) -> Result<SubmitQuote, SdkError> {
+    self_relay_by(
+        sdk,
+        chain,
+        payer,
+        to,
+        value,
+        data,
+        fee_to_relayer,
+        relayed,
+        pinned,
+        offline,
+        false,
+    )
+    .await
+}
+
+/// The quote of a registry write to `to` with calldata `data` and the figure `fig`; `registration`: one of a reviewed
+/// registration ([`with_l1_by`]).
+pub(crate) async fn registry_relay(
+    sdk: &Sdk,
+    chain: &str,
+    payer: &KeyRef,
+    to: Address,
+    data: Bytes,
+    fig: super::gas::Figure,
+    registration: bool,
+) -> Result<SubmitQuote, SdkError> {
+    let (value, fee) = (U256::ZERO, "0".into());
+    self_relay_by(
+        sdk,
+        chain,
+        payer,
+        to,
+        value,
+        data,
+        fee,
+        false,
+        Some(fig),
+        None,
+        registration,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn self_relay_by(
+    sdk: &Sdk,
+    chain: &str,
+    payer: &KeyRef,
+    to: Address,
+    value: U256,
+    data: Bytes,
+    fee_to_relayer: String,
+    relayed: bool,
+    pinned: Option<super::gas::Figure>,
+    offline: Option<&QuoteInputs>,
+    registration: bool,
 ) -> Result<SubmitQuote, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let from = payer_address(sdk, payer)?;
@@ -346,7 +489,7 @@ pub(crate) async fn self_relay(
     // plan T38: the chain's L1 data fee over the unsigned transaction (none without the chain profile's field)
     match offline {
         Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, o)?,
-        None => with_l1(sdk, chain, &mut q, to, value, &data).await?,
+        None => with_l1_by(sdk, chain, &mut q, to, value, &data, registration).await?,
     }
     Ok(q)
 }
@@ -442,25 +585,25 @@ pub(crate) async fn quote_inputs(
     })
 }
 
+/// A chain's own limits on one transaction (EIP-8037, EIP-7825), as one read gave them, and the verifiers it runs.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) struct Limits {
+    /// on regular gas; `None`: the chain and the SDK's own `Limits` name none
+    pub regular: Option<u64>,
+    /// on regular and state gas together
+    pub block: u64,
+    pub precompiled: Vec<u16>,
+}
+
 impl QuoteInputs {
-    /// [`crate::tax::fit::fits`] on the block's gas limit and the regular cap of this read, the chain profile's rows first.
-    #[cfg(feature = "pqz")]
-    pub(crate) fn tax_fits(
-        &self,
-        sdk: &Sdk,
-        chain_profile: &crate::ChainProfile,
-        f: &crate::tax::fit::TaxForm,
-    ) -> Result<(), SdkError> {
-        let t = crate::tax::fit::Tables {
-            entry: crate::tax::fit::ENTRY,
-            rows: &chain_profile.gas,
-            opt_in: &chain_profile.gas_opt_in,
-            registry: chain_profile.registry.as_deref(),
-            tables: &sdk.gas_tables,
-            precompiled: &self.precompiled,
-        };
-        let cap = regular_cap(&sdk.limits, chain_profile);
-        crate::tax::fit::fits(&t, f, cap, self.block_limit)
+    /// The limits of this read, the chain profile's and the SDK's own regular cap with them.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn limits(&self, sdk: &Sdk, chain_profile: &crate::ChainProfile) -> Limits {
+        Limits {
+            regular: regular_cap(&sdk.limits, chain_profile),
+            block: self.block_limit,
+            precompiled: self.precompiled.clone(),
+        }
     }
 
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
@@ -594,7 +737,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// unsigned calldata `unsigned` bytes ([`super::gas::quoted`]); shared by the quote and a gateway row's self-relay `resend`
+/// unsigned calldata `unsigned` bytes, over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -608,6 +751,7 @@ pub(crate) fn figure(
     unsigned: usize,
     members: Option<u64>,
     precompiled: &[u16],
+    variants: &[String],
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
         variant: None,
@@ -632,12 +776,13 @@ pub(crate) fn figure(
         // review X-1, KP-13: each PQ kind's verify row read on its own verifier's path
         precompiled,
     };
-    super::gas::quoted(
+    super::gas::quoted_over(
         &chain_profile.gas,
         &chain_profile.gas_opt_in,
         &sdk.gas_tables,
         app,
         key,
+        variants,
         unsigned,
         &op,
     )
@@ -785,17 +930,23 @@ impl Op {
                 }
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
+                // a pool entry's envelope names none: its relayer's is the one confirmed with it
+                let paid = prepared.t.pool.get().and_then(|p| p.paid.as_ref());
+                let paid = paid.map_or(fee.clone(), |(_, f)| f.to_string());
                 let chain = sdk.chain(&prepared.chain())?;
                 let gateways = chain.gateways.as_ref().map_or(0, |g| g.len());
                 // no signature here (ruling 1): the gas figure of the operation's key (ruling B, the gas-table rulings), on
                 // every path
                 let unsigned = super::submit::unsigned(&prepared)?;
                 let signer = signer_kind(&sdk, &prepared).await?;
-                let fresh = prepared
-                    .t
-                    .lane
-                    .as_ref()
-                    .is_some_and(|(_, _, n)| n.is_zero());
+                // a Zether pool entry: a pool's nonce is no lane, each of its rows a fresh one's
+                let variants = prepared.t.gas_variants.get();
+                let fresh = variants.is_some()
+                    || prepared
+                        .t
+                        .lane
+                        .as_ref()
+                        .is_some_and(|(_, _, n)| n.is_zero());
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
@@ -824,6 +975,7 @@ impl Op {
                     unsigned.calldata.len(),
                     members,
                     &precompiled,
+                    variants.map_or(&[], Vec::as_slice),
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,
@@ -835,7 +987,7 @@ impl Op {
                     max_fee_per_gas: "0".into(),
                     max_priority_fee_per_gas: "0".into(),
                     max_cost: "0".into(),
-                    fee_to_relayer: fee.clone(),
+                    fee_to_relayer: paid.clone(),
                     gateways: (0..gateways as u32).collect(),
                     tx_nonce: 0,
                     tx_type: 0,
@@ -844,6 +996,13 @@ impl Op {
                     SubmitPath::Gateway | SubmitPath::Auto { .. }
                         if gateways > 0 && door_a(&prepared) =>
                     {
+                        // a Zether pool entry's: where its post goes and no other
+                        if let Some(at) = super::pool_door::quoted(&sdk, &prepared).await? {
+                            return Ok(SubmitQuote {
+                                gateways: at,
+                                ..gateway()
+                            });
+                        }
                         // a decrypting operation's: every gateway of the chain profile, `submit` keeps those that
                         // announce the chain after the holder confirms
                         let kept = match offline {
@@ -866,7 +1025,7 @@ impl Op {
                     Address::from(prepared.t.entry_contract()),
                     U256::ZERO,
                     Bytes::from(unsigned.calldata),
-                    fee,
+                    paid,
                     true,
                     figure,
                     offline,

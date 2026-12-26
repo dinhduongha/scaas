@@ -94,6 +94,8 @@ async fn pq_registration_split() {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -198,9 +200,7 @@ async fn pq_registration_split() {
         "the kept proof, the one committed"
     );
     // nothing kept (another device): the new proof hashes otherwise, refused by name; the committed one itself is taken
-    crate::op::state::keep_pop(&sdk, &hex(&ua), None)
-        .await
-        .unwrap();
+    keep_pop(&sdk, "local", &ua, None).await.unwrap();
     assert!(matches!(
         writes(&sdk, "local", &payer, ua, &again, None).await,
         Err(SdkError::RegistrationPopInvalid)
@@ -230,11 +230,25 @@ fn record_offsets_added_checked() {
     assert_eq!(record_holds(Landed::PqzPop(0), &near), None);
     let len_near = [w(0x20), w(u64::MAX - 8), vec![0xaa; 32]].concat();
     assert_eq!(record_holds(Landed::PqzPop(0), &len_near), None);
-    // `(KemKey, bytes)`: the tuple's offset, its first word the scheme
-    let kem = [w(0x20), w(1)].concat();
-    assert_eq!(record_holds(Landed::Kem(0), &kem), Some(true));
-    let kem_near = [w(u64::MAX - 8), w(1)].concat();
-    assert_eq!(record_holds(Landed::Kem(0), &kem_near), None);
+    // `(KemKey, bytes)` and `(KemKey, bytes32, bytes)`: the whole answer as the ABI writes it, the key's scheme deciding
+    let words = |l: &[u64]| l.iter().flat_map(|n| w(*n)).collect::<Vec<u8>>();
+    for (landed, head) in [
+        (Landed::Kem(0), vec![0x40, 0xc0]),
+        (Landed::PaymentKem(1, 1), vec![0x60, 7, 0xe0]),
+    ] {
+        let of = |scheme: u64| words(&[&head[..], &[scheme, 0x60, 0, 0, 0]].concat());
+        assert_eq!(record_holds(landed, &of(1)), Some(true));
+        assert_eq!(record_holds(landed, &of(0)), Some(false));
+        // a word short, a word over, a scheme of more than one byte, an offset past the end or elsewhere
+        let mut bad = vec![of(1)[..of(1).len() - 32].to_vec(), [of(1), w(0)].concat()];
+        bad.push(of(0x101));
+        for off in [u64::MAX - 8, 0x20] {
+            bad.push([w(off), of(1)[32..].to_vec()].concat());
+        }
+        for (i, b) in bad.iter().enumerate() {
+            assert_eq!(record_holds(landed, b), None, "{landed:?} {i}");
+        }
+    }
     // F24: a word index whose byte offset overflows is no word (the multiplication checked), beside its control
     assert!(super::word(&ok, 1).is_some(), "control: word 1");
     assert_eq!(
@@ -372,6 +386,8 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -477,7 +493,8 @@ async fn pq_registration_one_transaction_above_2_24() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!((q.gas_limit, q.regular_gas), (whole, regular));
     assert_eq!(
         q.gas_from.as_ref().map(|f| f.base.clone()),
@@ -561,7 +578,8 @@ async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!((q.gas_limit, q.regular_gas), (95_000_000, regular));
     assert_eq!(
         q.gas_from.map(|f| f.base),
@@ -573,7 +591,8 @@ async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(91_000_000, len), fig(3_010_000, len)),
@@ -616,7 +635,8 @@ async fn pq_registration_two_steps_above_the_block_share() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(41_000_000, l1), fig(1_310_000, l1))
@@ -768,7 +788,8 @@ async fn pq_registration_resumes_the_second_step() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (Some(q.gas_limit), Some(q.regular_gas)),
         (s2.gas, s2.regular_gas)
@@ -820,7 +841,8 @@ async fn registration_regular_above_the_cap_refused() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(5_000_000, len), fig(1_000_000, len))
@@ -957,6 +979,31 @@ fn registry_write_shapes() {
         rows(shape_of("registerWebAuthn", &args("webauthn-p256"))),
         ["registerWebAuthn:ua-0x0100"]
     );
+    // a write that stores a signature beside a KEM key: its row the signer's kind's, none without the kind
+    a["attrs"]["paymentKems"] = json!([{}]);
+    assert_eq!(
+        rows(shape_of("register", &a))[2],
+        "register:payment-kem-one-0x0131"
+    );
+    a["attrs"]["paymentKems"] = json!([{}, {}]);
+    assert_eq!(
+        rows(shape_of("register", &a))[2],
+        "register:payment-kem-two-0x0131"
+    );
+    for (entry, args, want) in [
+        (
+            "setPaymentKemKey",
+            json!({"family": 1}),
+            "payment-kem-0x0133",
+        ),
+        ("setKemKey", json!({"version": 2}), "kem-0x0133"),
+    ] {
+        assert!(shape_of(entry, &args).rows.is_empty(), "{entry}: no kind");
+        let of = rows(shape_by(entry, &args, Some(0x0133)));
+        assert_eq!(of, [format!("{entry}:{want}")]);
+    }
+    let fill = shape_by("setKemKey", &json!({"version": 0}), Some(0x0131));
+    assert_eq!(rows(fill), ["setKemKey:kem"], "a fill has no signature");
     let m = shape_of("registerMsig", &args("msig-pq/n2304-kmax4096"));
     assert_eq!((m.members, m.signers.clone()), (2, vec![0x0131, 0x0131]));
     let mut n = args("msig-pq-native");
@@ -976,7 +1023,7 @@ fn registry_write_shapes() {
 }
 
 /// The round's merge review A3 (§12, CTR-UA-0065): a registry write goes where it belongs on the bound registry's line: a key
-/// write (`setKemKey`, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
+/// write (`setKemKey`, the payment KEM record and request, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
 /// it has none), `registerMsig` to the bound registry, a registration of a kind the bound registry carries verify-only
 /// refused (`RegistrationVerifyOnly`); a UA no generation holds yet the bound registry. F2 (review A-7): the line is read
 /// (generation 3 over 2 over 1); a holder or a home off it, a line that is not consecutive and a `holderOf` revert are errors,
@@ -1016,6 +1063,8 @@ async fn write_targets_follow_the_line() {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -1062,7 +1111,13 @@ async fn write_targets_follow_the_line() {
         .push((REGISTRY.into(), format!("{sel}{}", "07".repeat(32)), a));
     let g1: Address = G1.parse().unwrap();
     let g2: Address = G2.parse().unwrap();
-    for e in ["setKemKey", "acceptMembership", "updateMsig"] {
+    for e in [
+        "setKemKey",
+        "setPaymentKemKey",
+        "setPaymentRequest",
+        "acceptMembership",
+        "updateMsig",
+    ] {
         assert_eq!(t(e, None).await.unwrap(), g1, "{e}: the holder");
     }
     for e in ["storePqzPop", "setPqzKey"] {
@@ -1184,6 +1239,45 @@ fn registry_margin_on_the_data_dependent_parts_only() {
             plain(50_000 + 100_000) + m(300_000 + 900_000)
         )
     );
+}
+
+/// A signing slot of a kind without a verify row on the registry's path (an ML-DSA key on its cache) is quoted at the regular
+/// part of the kind's own registration, one check in it; with a verify row, by that row; a kind with neither has no figure.
+/// The payment KEM rows of a data-dependent kind carry the margin.
+#[test]
+fn a_slot_without_a_verify_row_by_its_registration() {
+    let v = |signer: u16, gas: u64| crate::GasVerify {
+        signer,
+        gas,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let chain = crate::op::gas::with_tx(crate::GasRows {
+        base: vec![
+            row("register", "ua-0x0131", 9_000_000, 700_000),
+            row("registerMsig", "msig", 500_000, 50_000),
+            row("setPaymentKemKey", "payment-kem-0x0132", 200_000, 20_000),
+            row("setPaymentKemKey", "payment-kem-0x0131", 200_000, 20_000),
+        ],
+        verify: vec![v(0x0133, 100_000)],
+    });
+    let q = |entry: &str, kind: &str, signers: &[u16]| {
+        let rows = [(entry.to_string(), kind.to_string())];
+        let none = &[];
+        crate::op::gas::registry_gas(&chain, none, &[], &rows, 0, signers, &[], 0)
+            .unwrap()
+            .map(|f| (f.gas, f.regular))
+    };
+    let (g, r) = q("registerMsig", "msig", &[]).unwrap();
+    let with = |k| q("registerMsig", "msig", &[k]);
+    assert_eq!(with(0x0131), Some((g + 700_000, r + 700_000)));
+    assert_eq!(with(0x0133), Some((g + 100_000, r + 100_000)));
+    assert_eq!(with(0x0134), None);
+    let pay = |k: &str| q("setPaymentKemKey", k, &[]).unwrap().0;
+    let [fixed, dependent] = ["payment-kem-0x0131", "payment-kem-0x0132"].map(pay);
+    assert_eq!(dependent, fixed + 100_000, "half the row more");
 }
 
 /// Owner 2026-11-20 (approved lowering the registry-write margin): the reference table's quote of the M20 registration (an

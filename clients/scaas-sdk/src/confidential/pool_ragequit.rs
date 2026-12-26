@@ -1,0 +1,473 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The ragequit and the cooperative exit (Zether anonymity L4 Task 24; ZAP-0077's ragequit row, ZAP-0022, ZAP-0075).
+//!
+//! What a node is asked is asked before the wallet's own notes are opened, by the token alone, and the scan's pages are
+//! everyone's (ARCH-POS-0013, ZAP-0056 "Building an entry reads nothing keyed"): the depositor, the payout source, the leaf
+//! and its position come from the scanned pages and the locally rebuilt line, a change note at its own position and never at
+//! its deposit record's. After the scan nothing is asked until `submit`.
+//!
+//! The cooperative exit has two halves on two wallets that share nothing: the note's owner proves
+//! ([`super::Confidential::zether_anon_ragequit_prove`]) and hands over public fields and the proof; the label's depositor
+//! checks each against the chain's pages and signs ([`super::Confidential::zether_anon_ragequit_sign`]). UNAUDITED.
+use super::pool::{free, json_bytes, Door as _};
+use super::pool_deposit::{At, Depositor};
+use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
+use super::pool_read::{terms, Terms, HIDDEN};
+use super::words::{be, W};
+use crate::op::pool_door::{fee0_gateways, Ends, PoolRow};
+use crate::op::{
+    dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
+};
+use crate::{Sdk, SdkError};
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
+use scaas_ua::wallet::ZetherPoolSpend;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+const ENTRY: &str = "mtxPoolRagequit";
+
+// CLI-SDK-0002: until the exit lands, the note's value is its owner's and the depositor's alone
+crate::text::name_only!(
+    ZetherAnonRagequitTerms,
+    ZetherAnonRagequitHandoff,
+    ZetherAnonRagequitSign
+);
+
+/// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonRagequit {
+    /// the pool, the UA whose note it is and how it is scanned
+    pub scan: ZetherAnonScanRequest,
+    /// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+    pub key: KeyRef,
+    pub note: ZetherAnonNoteRef,
+    pub valid_until_block: u64,
+}
+
+/// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonRagequitTerms {
+    /// the label's depositor, `0x` + 64 hex
+    pub depositor: String,
+    pub value: String,
+}
+
+/// `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonRagequitProve {
+    pub scan: ZetherAnonScanRequest,
+    pub note: ZetherAnonNoteRef,
+    pub confirmed: ZetherAnonRagequitTerms,
+    pub valid_until_block: u64,
+}
+
+/// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ZetherAnonRagequitHandoff {
+    pub label: String,
+    pub leaf_index: u64,
+    pub amount: u64,
+    pub nullifier: String,
+    pub valid_until_block: u64,
+    /// `0x` + hex
+    pub proof: String,
+}
+
+/// `zether_anon_ragequit_sign`: the depositor's half.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonRagequitSign {
+    /// the pool and the depositor's UA
+    pub scan: ZetherAnonScanRequest,
+    pub key: KeyRef,
+    pub handoff: ZetherAnonRagequitHandoff,
+    /// the value the depositor confirmed
+    pub value: String,
+}
+
+impl ZetherAnonRagequitHandoff {
+    /// The fields as `ua-rs` names them.
+    fn fields(&self) -> Result<Value, SdkError> {
+        serde_json::to_value(self).map_err(|_| SdkError::Internal)
+    }
+}
+
+/// What a fee-0 entry's signing call reads before anything of the wallet's is opened: the pool's constants, the gateways that list the entry, the
+/// quote's own inputs.
+pub(crate) async fn front(
+    at: &At<'_>,
+    key: &KeyRef,
+    entry: &str,
+) -> Result<(Terms, Reads), SdkError> {
+    let (sdk, chain) = (at.sdk, at.chain);
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    // the zero UA: a depositor's own counter is not this entry's
+    let t = terms(sdk, chain, at.token, &[0; 32], final_block(&chain_profile)).await?;
+    let to = fee0_gateways(sdk, chain, &at.token, entry).await?;
+    let reads = Op::reads(sdk, chain, "zether", key, None).await?;
+    let reads = reads.with_quote(sdk, chain, key, at.token).await?;
+    Ok((t, reads.with_listing(to)))
+}
+
+/// `{depositor, source, nonce}` of the label's deposit record.
+fn record(at: &At<'_>, now: &Now, depositor: W, label: W) -> Result<(u8, Value), SdkError> {
+    let made = now.label_source(&at.chain_uid, &at.token, &label);
+    // a record whose label its depositor cannot have made
+    let (source, nonce) = made.ok_or_else(super::pool_read::node_fault)?;
+    let v = json!({"depositor": hex(&depositor), "source": source, "nonce": nonce});
+    Ok((source, v))
+}
+
+/// The proof of the live note `note` as `shown`; `ua-rs` compares the terms with what it opens and proves only then.
+/// `Argument`: no such live note, one whose nullifier a scanned spend already has, other terms than the note's.
+async fn prove(
+    at: &At<'_>,
+    creator: bool,
+    (h, now): (ZetherPoolSpend, Arc<Now>),
+    (label, note): (W, &ZetherAnonNoteRef),
+    record: Value,
+    (depositor, value): (W, Option<u64>),
+    until: u64,
+) -> Result<ZetherAnonRagequitHandoff, SdkError> {
+    let live = now.live(note)?;
+    let (_, from, pages) = now.page(live.position).ok_or(SdkError::Internal)?;
+    let domain = at.domain();
+    let of = now.clone();
+    let out = at.sdk.heavy(move || {
+        let mut last = SdkError::Argument;
+        for (opening, v) in live.openings {
+            let shown = json!({"depositor": hex(&depositor), "value": value.unwrap_or(v)});
+            let args = json!({"domain": domain, "creator": creator, "index": live.position, "from": from,
+                "pages": pages, "opening": opening, "record": record, "validUntilBlock": until});
+            let body = json_bytes(&json!({"args": args, "shown": shown}))?;
+            match h.door("poolRagequit", &body, &PoolHandles::default()) {
+                Ok(s) => return Ok(s),
+                Err(e) => last = e.into(),
+            }
+        }
+        Err(last)
+    });
+    let out: Value = serde_json::from_str(&out.await?).map_err(|_| SdkError::Internal)?;
+    let fields = out.get("fields").cloned().ok_or(SdkError::Internal)?;
+    let f: ZetherAnonRagequitHandoff =
+        serde_json::from_value(fields).map_err(|_| SdkError::Internal)?;
+    let nf: W = word(&f.nullifier)?;
+    if of.spent(&nf) || word(&f.label)? != label {
+        return Err(SdkError::Argument);
+    }
+    // the bytes that leave are held to the contract's own checks, their fixed length first (ZAP-0036)
+    verify(at, creator, &of, &f).await?;
+    Ok(f)
+}
+
+fn word(h: &str) -> Result<W, SdkError> {
+    unhex(&h.to_ascii_lowercase())?
+        .try_into()
+        .map_err(|_| SdkError::Argument)
+}
+
+/// The proof of `f` against the statement rebuilt from its fields and the stored leaf, by the strict local verifier.
+async fn verify(
+    at: &At<'_>,
+    creator: bool,
+    now: &Now,
+    f: &ZetherAnonRagequitHandoff,
+) -> Result<(), SdkError> {
+    let (leaf, _, _) = now.page(f.leaf_index).ok_or(SdkError::Argument)?;
+    let typed = free(
+        "poolTypedRagequit",
+        &json!({"domain": at.domain(), "fields": f.fields()?}),
+    )?;
+    let ctx = typed.get("ctx").and_then(Value::as_str);
+    let public = [
+        leaf,
+        be(f.leaf_index),
+        word(&f.label)?,
+        be(f.amount),
+        word(&f.nullifier)?,
+        zether_prover::pool::pool_id(&at.chain_uid, &at.token),
+        word(ctx.ok_or(SdkError::Internal)?)?,
+    ]
+    .concat();
+    let body =
+        json!({"circuitId": 16 + u8::from(creator), "public": hex(&public), "proof": f.proof});
+    let run = at.sdk.heavy(move || free("poolVerifyRagequit", &body));
+    run.await.map(|_| ())
+}
+
+/// The depositor's signature over `f` and the prepared operation, offline.
+struct Exit<'a> {
+    at: &'a At<'a>,
+    by: &'a Depositor,
+    key: KeyRef,
+    front: (Terms, Reads),
+    now: &'a Now,
+    record: (u8, Value),
+    f: ZetherAnonRagequitHandoff,
+    /// the owner's proof came from another wallet
+    handed: bool,
+}
+
+fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
+    let (t, reads) = x.front;
+    let domain = x.at.domain();
+    let fields = x.f.fields()?;
+    let shown = json!({"depositor": hex(&x.by.ua), "value": x.f.amount});
+    let body = json_bytes(
+        &json!({"domain": domain, "ragequit": fields, "record": x.record.1, "shown": shown,
+        "by": x.by.by}),
+    )?;
+    let typed = free(
+        "poolTypedRagequit",
+        &json!({"domain": domain, "fields": fields}),
+    )?;
+    let message = typed.pointer("/signed/message").cloned();
+    let hidden = x.record.0 == HIDDEN;
+    let line = |n: &str, v: &str| field(n, v, v, Source::Derived);
+    let mut review = vec![
+        line("label", &x.f.label),
+        line("value", &x.f.amount.to_string()),
+        line(
+            "payout",
+            match hidden {
+                true => "a credit of the depositor's own Zether account",
+                false => "public units of the depositor's own account",
+            },
+        ),
+        line("depositor", &hex(&x.by.ua)),
+        line(
+            "reveals",
+            "the deposit and the note, this value, and by public data the withdraw that made a change note; earlier steps may be inferred",
+        ),
+    ];
+    if x.handed {
+        review.push(line(
+            "proof",
+            "made by the note's owner, checked on this device",
+        ));
+    }
+    let d = Draft {
+        chain: x.at.chain.to_owned(),
+        name: "ZetherPoolRagequit",
+        kind: "zether",
+        contract: x.at.token,
+        message: message.ok_or(SdkError::Internal)?,
+        extra: json!({"proof": x.f.proof}),
+        signer: x.key,
+        expect: None,
+        review,
+        touched: vec![],
+        opaque: false,
+        ids: false,
+        relay_call: None,
+        owner: None,
+        key_index: alloy::primitives::U256::ZERO,
+        target: None,
+    };
+    // signed at `submit`, once these terms are confirmed
+    let unsigned = Some((Value::Null, x.by.kind));
+    let p = Op::build(x.at.sdk, d, unsigned, reads, None)?;
+    let digest = typed.get("signedDigest").and_then(Value::as_str);
+    if Some(p.id().as_str()) != digest {
+        return Err(SdkError::Internal);
+    }
+    let variants = PoolEntry::Ragequit { hidden }.variants(&PoolFacts {
+        association: t.association,
+        creator: t.creator,
+        proof_system: t.proof_system,
+        compact: t.compact,
+        next_index: t.next_index,
+        deposit_count: t.deposit_count,
+    })?;
+    let row = PoolRow {
+        paid: None,
+        ends: Ends::Ragequit {
+            nf: x.f.nullifier.clone(),
+        },
+        from: (
+            x.now.kept.deposits.len() as u64,
+            x.now.kept.spends.len() as u64,
+        ),
+        until: x.f.valid_until_block,
+        attempt: None,
+    };
+    let kept = p.t.gas_variants.set(variants).is_ok()
+        && p.t.pool.set(row).is_ok()
+        && p.t.signs.set(("poolSignRagequit", body)).is_ok();
+    kept.then_some(p).ok_or(SdkError::Internal)
+}
+
+async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
+    super::pool_srs::ready()?;
+    let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
+    let by = Depositor::of(&at, &r.key).await?;
+    if by.ua != word(&r.scan.ua)? {
+        return Err(SdkError::Argument);
+    }
+    let front = front(&at, &r.key, ENTRY).await?;
+    let (h, now) = scanned(sdk, &r.scan).await?;
+    let now = Arc::new(now);
+    let label = now.live(&r.note)?.label;
+    // a note another deposited: its exit is the cooperative one (ZAP-0046)
+    let depositor = now.depositor(&label).filter(|d| *d == by.ua);
+    let depositor = depositor.ok_or(SdkError::Argument)?;
+    let record = record(&at, &now, depositor, label)?;
+    let f = prove(
+        &at,
+        front.0.creator,
+        (h, now.clone()),
+        (label, &r.note),
+        record.1.clone(),
+        (depositor, None),
+        r.valid_until_block,
+    )
+    .await?;
+    exit(Exit {
+        at: &at,
+        by: &by,
+        key: r.key,
+        front,
+        now: &now,
+        record,
+        f,
+        handed: false,
+    })
+}
+
+async fn ragequit_prove(
+    sdk: &Arc<Sdk>,
+    r: ZetherAnonRagequitProve,
+) -> Result<ZetherAnonRagequitHandoff, SdkError> {
+    super::pool_srs::ready()?;
+    let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
+    let depositor = word(&r.confirmed.depositor)?;
+    let value = units(&r.confirmed.value)?;
+    let (chain_profile, _, _) = evm(sdk, at.chain)?;
+    let t = terms(
+        sdk,
+        at.chain,
+        at.token,
+        &[0; 32],
+        final_block(&chain_profile),
+    )
+    .await?;
+    let (h, now) = scanned(sdk, &r.scan).await?;
+    let label = now.live(&r.note)?.label;
+    if now.depositor(&label) != Some(depositor) {
+        return Err(SdkError::Argument);
+    }
+    let (_, record) = record(&at, &now, depositor, label)?;
+    prove(
+        &at,
+        t.creator,
+        (h, Arc::new(now)),
+        (label, &r.note),
+        record,
+        (depositor, Some(value)),
+        r.valid_until_block,
+    )
+    .await
+}
+
+fn units(s: &str) -> Result<u64, SdkError> {
+    u64::try_from(dec(&json!(s))?).map_err(|_| SdkError::Argument)
+}
+
+async fn ragequit_sign(
+    sdk: &Arc<Sdk>,
+    r: ZetherAnonRagequitSign,
+) -> Result<Arc<Prepared>, SdkError> {
+    super::pool_srs::ready()?;
+    let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
+    let by = Depositor::of(&at, &r.key).await?;
+    if by.ua != word(&r.scan.ua)? {
+        return Err(SdkError::Argument);
+    }
+    let value = units(&r.value)?;
+    let front = front(&at, &r.key, ENTRY).await?;
+    let (_, _, pool) = evm(sdk, at.chain)?;
+    let (head, _) = crate::op::head(&pool).await?;
+    let (_, now) = scanned(sdk, &r.scan).await?;
+    let f = r.handoff;
+    let other = |_| SdkError::HandoffMismatch;
+    let (label, nf) = (
+        word(&f.label).map_err(other)?,
+        word(&f.nullifier).map_err(other)?,
+    );
+    let matches = now.depositor(&label) == Some(by.ua)
+        && f.leaf_index < now.kept.leaves.len() as u64
+        && !now.spent(&nf)
+        && f.amount == value
+        && f.valid_until_block > head;
+    if !matches {
+        return Err(SdkError::HandoffMismatch);
+    }
+    // a nullifier at or above `r`, a proof of another length or one that fails: the strict verifier's refusals
+    verify(&at, front.0.creator, &now, &f)
+        .await
+        .map_err(other)?;
+    let record = record(&at, &now, by.ua, label)?;
+    exit(Exit {
+        at: &at,
+        by: &by,
+        key: r.key,
+        front,
+        now: &now,
+        record,
+        f,
+        handed: true,
+    })
+}
+
+impl super::Confidential {
+    /// Prepares the ragequit of an own note (ZAP-0077), its whole live value to the account its deposit came from; proved and
+    /// signed here once the scan is done; the reference string must be loaded (`PoolTranscript`). A change note is exited at its
+    /// own position. `Argument`: no live note by that name, several of one label, a note another deposited (its exit is
+    /// the cooperative one), a key that is not the UA's; `SubmitPathNone`: no gateway lists the entry.
+    pub async fn zether_anon_ragequit(
+        &self,
+        req: ZetherAnonRagequit,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit(&sdk, req).await })
+            .await
+    }
+
+    /// The owner's half of the cooperative exit (ZAP-0022): the proof over the public fields, for the label's depositor to
+    /// sign ([`Self::zether_anon_ragequit_sign`]). The whole note goes to that depositor: `confirmed` are the terms the owner
+    /// was shown, and any others are `Argument`, nothing proved.
+    pub async fn zether_anon_ragequit_prove(
+        &self,
+        req: ZetherAnonRagequitProve,
+    ) -> Result<ZetherAnonRagequitHandoff, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit_prove(&sdk, req).await })
+            .await
+    }
+
+    /// The depositor's half: prepares the entry from the handoff alone. `HandoffMismatch`, before anything is signed: a label
+    /// this UA did not deposit, a leaf the tree does not have, a spent nullifier, another amount than the confirmed one, a
+    /// passed `validUntilBlock`, a proof that does not verify on this device.
+    pub async fn zether_anon_ragequit_sign(
+        &self,
+        req: ZetherAnonRagequitSign,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit_sign(&sdk, req).await })
+            .await
+    }
+}
+
+#[cfg(test)]
+#[path = "pool_ragequit_tests.rs"]
+mod tests;

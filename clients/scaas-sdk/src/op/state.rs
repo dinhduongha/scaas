@@ -99,6 +99,31 @@ pub(crate) struct Row {
     /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Value>,
+    /// the one gateway a relayer-bound pool entry is posted to (ZAP-0059), its [`scaas_rpc::Endpoint::source_id`]: a digest
+    /// that shows no URL. `None` on every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<String>,
+    /// the gateways a pool entry was posted to, each by its source id, written before the post: a gateway not among them never
+    /// got the job and is told nothing of it (ZPX §6.1)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posted: Vec<String>,
+    /// what a pool entry prepared by this SDK committed to and what ends it ([`super::pool_door::PoolRow`]); `None` on every
+    /// other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool: Option<super::pool_door::PoolRow>,
+    /// of a payment that may be built again ([`super::rebuild`]); absent from every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<super::rebuild::Attempt>,
+    /// of a taxed payment: its name ([`Paying::name`]), one for every try of it on either route; absent from every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payment: Option<String>,
+    /// of a Zether taxed payment: the block of the build read it was made from ([`Paying::read_at`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<u64>,
+    /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
+    /// item, announced by no event and listed when the set locks
+    #[serde(skip)]
+    pub hidden: Option<String>,
 }
 
 impl Row {
@@ -108,6 +133,42 @@ impl Row {
             self.state.as_str(),
             "landed" | "reverted" | "consumed" | "expired"
         )
+    }
+
+    /// `landed`, or past its last chance to: its nonce spent by another, or its deadline read past by the time of a block.
+    /// `None`: undecided, a reverted one too. From the pool a record on chain shows that another call spent the note, which says
+    /// that this one never lands: it binds nothing, as an expired one.
+    fn end(&self) -> Option<End> {
+        match self.state.as_str() {
+            "landed" => Some(End::Landed),
+            "consumed" if self.pool.is_some() => Some(End::Expired),
+            "consumed" => Some(End::Consumed),
+            "expired" => Some(End::Expired),
+            _ => None,
+        }
+    }
+
+    /// Whether the chain may still take it, as far as the row says: a reverted transaction spent nothing, and whoever has its
+    /// bytes may send them again.
+    pub(crate) fn may_land(&self) -> bool {
+        !self.pending() && self.end().is_none()
+    }
+
+    /// Whether it holds its lane's nonce (OPL-0005): past its commitment point, no chain fact ended it. One of a taxed payment that
+    /// a revert ended may land yet (OPL-0010).
+    pub(crate) fn holds_nonce(&self) -> bool {
+        self.may_land() && (self.payment.is_some() || !self.terminal())
+    }
+
+    /// Whether this is an operation of the taxed payment `name` that left the SDK, or may have.
+    pub(crate) fn pays(&self, name: &str) -> bool {
+        self.payment.as_deref() == Some(name) && !self.pending()
+    }
+
+    /// The attempts of one payment this row is one of ([`super::rebuild`]).
+    #[cfg(feature = "zether")]
+    pub(crate) fn group(&self) -> Option<&str> {
+        self.attempt.as_ref().map(|a| a.group.as_str())
     }
 
     /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK.
@@ -136,6 +197,24 @@ impl Row {
             && self.batch == o.batch
             && self.nonce == o.nonce
             && self.lane_target() == o.lane_target()
+    }
+
+    /// This stored row written over by `copy`, which may have been read before a post: a gateway that got the job has it, whatever the
+    /// copy says.
+    fn become_copy(&mut self, copy: &Row) {
+        let posted = std::mem::replace(self, copy.clone()).posted;
+        let new = posted.into_iter().filter(|s| !copy.posted.contains(s));
+        self.posted.extend(new);
+    }
+
+    /// Whether its own account's transaction can land no more: refused at its simulation and never sent, final and failed, or
+    /// replaced. One that was sent, or may have been, is not known to be gone by what an endpoint or a later simulation said.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn self_relay_over(&self) -> bool {
+        match self.detail.as_str() {
+            "SimRefused" => self.state == "signed",
+            d => d == "TxFinalFailed" || d == "TxReplaced",
+        }
     }
 
     /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
@@ -167,19 +246,197 @@ struct State {
     ops: Vec<Row>,
     #[serde(default)]
     cursors: std::collections::BTreeMap<String, u64>,
-    /// a split registration's `pqzPop` (`0x` hex) by its UA (`0x` hex), kept until `storePqzPop` lands: the proof is
-    /// hedged (fresh randomness each time), so only these bytes hash to the `pqzPopHash` the registration committed
-    /// (merged-tree review M1, 2026-11-20)
+    /// what a registration keeps until its writes land, by `chainUid:ua`
     #[serde(default)]
-    pops: std::collections::BTreeMap<String, String>,
-    /// a taxed payment's kept build read by the caller's id of the payment (PTX-0043): public data; one that is lost is read
-    /// again. Dropped from an import: what a payment is encrypted to comes from this SDK's own reads alone
+    registrations: std::collections::BTreeMap<String, KeptRegistration>,
+    /// an item written before `registrations`: its proofs, named by the UA alone, are not used (which chain's each is, is
+    /// not said), and not written again
+    #[serde(default, rename = "pops", skip_serializing)]
+    _pops: std::collections::BTreeMap<String, String>,
+    /// a taxed payment's kept record by the payment's name (PTX-0043, ZTX-0005); one that is lost is read again. Dropped from an
+    /// import: what a payment is encrypted to comes from this SDK's own reads alone
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     tax: std::collections::BTreeMap<String, Value>,
+    /// how each taxed payment ended some of whose rows were pruned, by its name (OPL-0010's stub). Kept for good: with its rows
+    /// gone nothing else says that a payment was made
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    payments: std::collections::BTreeMap<String, End>,
 }
 
-/// The most kept build reads: past it one gives way, and is read again at its next build.
-#[cfg(feature = "pqz")]
+/// How a pruned operation of a taxed payment ended; of several the last of these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub(crate) enum End {
+    /// it spent nothing: its deadline passed, or another call spent its note
+    #[serde(rename = "e")]
+    Expired,
+    /// the nonce of a payment from a balance is spent and its own landing was not seen
+    #[serde(rename = "c")]
+    Consumed,
+    #[serde(rename = "l")]
+    Landed,
+}
+
+impl State {
+    /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
+    /// leaves how it ended; until then a decided one is kept without what only a resend needs (OPL-0010).
+    fn prune(&mut self, now: u64, keep: u64) {
+        for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
+            if r.end().is_some() {
+                r.calldata = String::new();
+                (r.raw, r.op_json, r.extra) = (None, Value::Null, Value::Null);
+                words_only(&mut r.message);
+            }
+        }
+        let payments = &mut self.payments;
+        self.ops.retain(|r| {
+            let old = r.ended_at.is_some_and(|e| e.saturating_add(keep) <= now);
+            if !r.terminal() || !old {
+                return true;
+            }
+            let Some(name) = &r.payment else {
+                return false;
+            };
+            let Some(end) = r.end() else {
+                return true;
+            };
+            let held = payments.entry(name.clone()).or_insert(end);
+            *held = end.max(*held);
+            false
+        });
+    }
+
+    /// Gives `v` its place as the kept record `name`: past [`TAX_MAX`] another gives way, first one of no row, then one whose
+    /// operations are all decided; never one of an operation that may still land.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    fn keep_tax(&mut self, name: &str, v: &Value) {
+        while self.tax.len() >= TAX_MAX && !self.tax.contains_key(name) {
+            let ops = &self.ops;
+            let free = |any: bool| {
+                let held = |k: &str| ops.iter().any(|r| r.pays(k) && (any || r.may_land()));
+                self.tax.keys().find(|k| !held(k)).cloned()
+            };
+            let Some(k) = free(true).or_else(|| free(false)) else {
+                break;
+            };
+            self.tax.remove(&k);
+        }
+        self.tax.insert(name.to_owned(), v.clone());
+    }
+}
+
+/// Drops every text of `v` longer than a 32-byte word in hex: its proofs, ciphertexts and envelopes.
+fn words_only(v: &mut Value) {
+    let long = |v: &Value| v.as_str().is_some_and(|s| s.len() > 66);
+    match v {
+        Value::Array(a) => {
+            a.retain(|v| !long(v));
+            a.iter_mut().for_each(words_only);
+        }
+        Value::Object(o) => {
+            o.retain(|_, v| !long(v));
+            o.values_mut().for_each(words_only);
+        }
+        _ => {}
+    }
+}
+
+/// What the rows and the stub say of a taxed payment: its operations, each with its state, and what the decided ones came to, the
+/// pruned ones too. Two of them equal: no operation of the payment was sent, ended or pruned in between.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Past {
+    ops: Vec<(String, String)>,
+    ended: Option<End>,
+}
+
+impl Past {
+    fn of(name: &str, rows: &[Row], stub: Option<End>) -> Past {
+        let ours = rows.iter().filter(|r| r.pays(name));
+        Past {
+            ops: ours
+                .clone()
+                .map(|r| (r.op.clone(), r.state.clone()))
+                .collect(),
+            ended: ours.filter_map(Row::end).chain(stub).max(),
+        }
+    }
+
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn landed(&self) -> bool {
+        self.ended == Some(End::Landed)
+    }
+
+    /// This with what the chain has now of its operations `seen`, and whether that ends one that no row says is ended yet, which a
+    /// prepare does not write (OPL-0010, 3). The last of all the ends decides, whichever operation was looked at first: a landing
+    /// is no spent nonce's because another attempt on that nonce was looked at before it.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn with<'a>(
+        &self,
+        seen: impl Iterator<Item = (&'a Row, &'a super::OpState)>,
+    ) -> (Past, bool) {
+        let end = |(r, now): (&Row, &super::OpState)| match now {
+            _ if !r.may_land() => None,
+            super::OpState::Landed { .. } => Some(End::Landed),
+            super::OpState::Consumed { .. } if r.pool.is_none() => Some(End::Consumed),
+            super::OpState::Consumed { .. } | super::OpState::Expired { .. } => Some(End::Expired),
+            _ => None,
+        };
+        let new = seen.filter_map(end).max();
+        let all = Past {
+            ended: self.ended.max(new),
+            ..self.clone()
+        };
+        (all, new.is_some())
+    }
+
+    /// The nonce of an operation of it from a balance is spent and none is seen to have landed.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn spent(&self) -> bool {
+        self.ended == Some(End::Consumed)
+    }
+}
+
+/// What `submit` checks and writes in one step with the row of a taxed payment.
+#[cfg_attr(not(any(feature = "pqz", feature = "zether")), allow(dead_code))]
+pub(crate) struct Paying {
+    /// the payment's name: keyed from the seed, so that it says nothing of the caller's id
+    pub name: String,
+    /// the block of a Zether payment's build read
+    pub read_at: Option<u64>,
+    /// what its prepare was decided on
+    pub seen: Past,
+    /// the kept record of a balance's payment, this build in it; `None`: kept elsewhere
+    pub record: Option<Value>,
+}
+
+/// A registration's parts that outlive the process that signed them (ZAP-0054 as ruled; merged-tree review M1): never a
+/// built transaction.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptRegistration {
+    /// a split's `pqzPop` (`0x` hex) until `storePqzPop` lands: the proof is hedged (fresh randomness each time), so only
+    /// these bytes hash to the `pqzPopHash` the registration committed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pop: Option<String>,
+    /// the same of reviewed registrations: every proof signed under and not stored yet, none in another's place, since the
+    /// chain may still take any of the registrations
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proofs: Vec<KeptProof>,
+    /// each payment KEM entry's signature (`0x` hex) by family, version 1's, until its record is published
+    #[serde(default)]
+    pub entries: std::collections::BTreeMap<u8, String>,
+}
+
+/// One hedged proof and what it proves (`0x` hex).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptProof {
+    /// `keccak256(pqzKey || kemPk)`: the statement's keys beside the UA (`kemPk` empty: none registered)
+    pub keys: String,
+    pub proof: String,
+}
+
+/// The kept records past which others give way ([`State::keep_tax`]).
+#[cfg(any(feature = "pqz", feature = "zether"))]
 const TAX_MAX: usize = 64;
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
@@ -206,9 +463,75 @@ async fn load(sdk: &Sdk) -> Result<(Option<u64>, State), SdkError> {
     }
 }
 
-/// Every row.
+/// Every row: the item's, then those of the open hidden sets.
 pub(crate) async fn rows(sdk: &Sdk) -> Result<Vec<Row>, SdkError> {
-    Ok(load(sdk).await?.1.ops)
+    let mut all = load(sdk).await?.1.ops;
+    all.extend(session(sdk).iter().cloned());
+    Ok(all)
+}
+
+/// [`rows`] with the past of the taxed payment `name` in them, of the set `hidden` (none: a main one).
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) async fn rows_and_past(
+    sdk: &Sdk,
+    name: &str,
+    hidden: Option<&str>,
+) -> Result<(Vec<Row>, Past), SdkError> {
+    let st = load(sdk).await?.1;
+    let past = match hidden {
+        None => Past::of(name, &st.ops, st.payments.get(name).copied()),
+        Some(set) => Past::of(name, &of_set(&session(sdk), set), None),
+    };
+    let mut all = st.ops;
+    all.extend(session(sdk).iter().cloned());
+    Ok((all, past))
+}
+
+fn of_set(all: &[Row], set: &str) -> Vec<Row> {
+    let own = all.iter().filter(|r| r.hidden.as_deref() == Some(set));
+    own.cloned().collect()
+}
+
+/// What a row of `calldata` bytes and its payment's record take in the item, at most: the calldata stands there as hex and again,
+/// field by field, in the message, the arguments and a gateway's form.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) const fn row_room(calldata: usize) -> usize {
+    8 * calldata + 65_536
+}
+
+/// `StateFull` where the item has no room for `more` bytes beside what it holds: asked before a proof is made, so that none is
+/// made for an operation whose row could not be written.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) async fn room(sdk: &Sdk, more: usize) -> Result<(), SdkError> {
+    let mut st = load(sdk).await?.1;
+    st.prune(sdk.now(), sdk.limits.state_retention_secs);
+    let held = serde_json::to_vec(&st).map_err(|_| SdkError::Internal)?;
+    match held.len().saturating_add(more) > STATE_MAX {
+        true => Err(SdkError::StateFull),
+        false => Ok(()),
+    }
+}
+
+fn session(sdk: &Sdk) -> std::sync::MutexGuard<'_, Vec<Row>> {
+    sdk.session_ops
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Takes the rows of the hidden set `set` out of the session at its lock: the ids of those a chain fact has not ended. The
+/// caller holds `Sdk::hidden`, so no [`put`] comes between.
+pub(crate) fn abandon(sdk: &Sdk, set: &str) -> Vec<String> {
+    let mut all = session(sdk);
+    let gone = all.extract_if(.., |r| r.hidden.as_deref() == Some(set));
+    gone.filter(|r| !r.terminal()).map(|r| r.op).collect()
+}
+
+/// Announces the state of `row`'s operation; nothing of a hidden set's.
+pub(crate) fn announce(sdk: &Sdk, row: &Row, state: crate::events::OpState) {
+    if row.hidden.is_none() {
+        let op = row.op.clone();
+        sdk.emit(crate::events::Event::OpState { op, state });
+    }
 }
 
 /// The row of operation `op` (`Argument`: none).
@@ -220,34 +543,146 @@ pub(crate) async fn row(sdk: &Sdk, op: &str) -> Result<Row, SdkError> {
         .ok_or(SdkError::Argument)
 }
 
+/// `f` over the rows of the open hidden set `set`: `WalletLocked` once it is locked. The set is held open to the end, since a
+/// lock takes the rows under it.
+fn in_session<T>(sdk: &Sdk, set: &str, f: impl FnOnce(&mut Vec<Row>) -> T) -> Result<T, SdkError> {
+    let open = sdk
+        .hidden
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !open.contains_key(set) {
+        return Err(SdkError::Ua(scaas_ua::wallet::Error::WalletLocked));
+    }
+    Ok(f(&mut session(sdk)))
+}
+
+/// `f` over the rows `row` is written among: a hidden set's stay in the session, never the item; any other's under the item's
+/// lock at the read `rev`. `None`: nothing written.
+async fn among<T>(
+    sdk: &Sdk,
+    row: &Row,
+    mut f: impl FnMut(&mut Vec<Row>) -> Option<T>,
+) -> Result<Option<T>, SdkError> {
+    match &row.hidden {
+        Some(set) => in_session(sdk, set, f),
+        None => update_if(sdk, |st| f(&mut st.ops)).await,
+    }
+}
+
 /// Writes `row` (replacing the row of its `op`), under the lock at the read `rev`; the terminal rows past their retention are
 /// pruned in the same write, never a non-terminal one (T13b ruling 2).
-pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
-    update(sdk, |st| match st.ops.iter_mut().find(|r| r.op == row.op) {
-        Some(r) => *r = row.clone(),
-        None => st.ops.push(row.clone()),
+/// A hidden set's row stays in the session: `WalletLocked` once the set is locked, never the item.
+///
+/// `row` may be a copy read before a request was made, and a state only goes forward: `false`, nothing written, where the stored
+/// row ended since and `row` did not, or landed and `row` says another end; a stored `sent` stays over a `signed` of the same transaction.
+pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    let done = among(sdk, row, |ops| {
+        match ops.iter_mut().find(|r| r.op == row.op) {
+            Some(r) if r.terminal() && !row.terminal() => return None,
+            Some(r) if r.state == "landed" && row.state != "landed" => return None,
+            Some(r) => {
+                let sent = r.state == "sent" && row.state == "signed" && r.raw == row.raw;
+                r.become_copy(row);
+                if sent {
+                    r.state = "sent".into();
+                }
+            }
+            None => ops.push(row.clone()),
+        }
+        Some(())
+    });
+    Ok(done.await?.is_some())
+}
+
+/// `row` in the place of the one stored, back in its states too: a test's.
+#[cfg(test)]
+pub(crate) async fn force(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        st.ops.retain(|r| r.op != row.op);
+        st.ops.push(row.clone());
     })
     .await
 }
 
-/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)).
-pub(crate) async fn put_new(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
-    update(sdk, |st| {
-        st.ops
-            .retain(|r| r.op != row.op && !(r.pending() && r.same_nonce(row)));
-        st.ops.push(row.clone());
+/// Notes `why`, a relayer's word, as the last refusal of the operation of `row`, on the row as it is stored now; nothing on one
+/// that ended.
+#[cfg(feature = "zether")]
+pub(crate) async fn refuse(sdk: &Sdk, row: &Row, why: &str) -> Result<(), SdkError> {
+    let done = among(sdk, row, |ops| {
+        let now = ops.iter_mut().find(|r| r.op == row.op && !r.terminal())?;
+        now.refusal = Some(why.chars().take(REFUSAL_MAX).collect());
+        Some(())
+    });
+    done.await.map(drop)
+}
+
+/// Whether each live operation among `ops` on the lane and nonce of `row`, `own` not counted, is one of `beside`, refused.
+pub(crate) fn alone(ops: &[Row], row: &Row, own: &str, beside: &[String]) -> bool {
+    let live = |r: &&Row| r.op != own && r.holds_nonce() && r.same_nonce(row);
+    let open = |r: &Row| beside.contains(&r.op) && super::rebuild::refused(r);
+    ops.iter().filter(live).all(open)
+}
+
+/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)), and of a
+/// taxed payment those of the payment on any other, so that one of it is sent.
+/// `beside`: the refused attempts a payment is built again beside. `LaneCommitted`, nothing written: another operation holds its
+/// nonce since, or one of these is no longer refused. `paying`: the taxed payment `row` is a try of, its record written with the
+/// row; `PreparedStale`, nothing written: its past is not what the prepare saw.
+pub(crate) async fn put_new(
+    sdk: &Sdk,
+    row: &Row,
+    beside: Option<&[String]>,
+    paying: Option<&Paying>,
+) -> Result<(), SdkError> {
+    let mut stale = false;
+    let mut add = |ops: &mut Vec<Row>, now: Option<Past>| {
+        if now.as_ref() != paying.map(|p| &p.seen) {
+            stale = true;
+            return None;
+        }
+        if let Some(beside) = beside {
+            if !alone(ops, row, &row.op, beside) {
+                return None;
+            }
+        }
+        let same = |r: &Row| r.payment.is_some() && r.payment == row.payment;
+        ops.retain(|r| r.op != row.op && !(r.pending() && (r.same_nonce(row) || same(r))));
+        ops.push(row.clone());
+        Some(())
+    };
+    let done = match &row.hidden {
+        Some(set) => in_session(sdk, set, |ops| {
+            let now = paying.map(|p| Past::of(&p.name, &of_set(ops, set), None));
+            add(ops, now)
+        })?,
+        None => {
+            let write = update_if(sdk, |st| {
+                let ended = |p: &Paying| st.payments.get(&p.name).copied();
+                let now = paying.map(|p| Past::of(&p.name, &st.ops, ended(p)));
+                add(&mut st.ops, now)?;
+                #[cfg(any(feature = "pqz", feature = "zether"))]
+                if let Some((p, v)) = paying.and_then(|p| Some((p, p.record.as_ref()?))) {
+                    st.keep_tax(&p.name, v);
+                }
+                Some(())
+            });
+            write.await?
+        }
+    };
+    done.ok_or(match stale {
+        true => SdkError::PreparedStale,
+        false => SdkError::LaneCommitted,
     })
-    .await
 }
 
 /// Writes `row` over the row of its `op` if the store holds it where this call read it, `read` (OPL-0005 (a), OPL-0008: a call that
 /// held a removed row, or one another call attached or sent meanwhile, neither writes nor sends it).
 pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, SdkError> {
     let mut gone = true;
-    let done = update_if(sdk, |st| {
-        let now = st.ops.iter_mut().find(|r| r.op == row.op);
+    let done = among(sdk, row, |ops| {
+        let now = ops.iter_mut().find(|r| r.op == row.op);
         gone = now.is_none();
-        *now.filter(|now| read.unmoved(now))? = row.clone();
+        now.filter(|now| read.unmoved(now))?.become_copy(row);
         Some(())
     });
     Ok(match done.await? {
@@ -286,54 +721,58 @@ pub(crate) async fn put_cursor(sdk: &Sdk, key: &str, block: u64) -> Result<(), S
     .await
 }
 
-/// The `pqzPop` kept for the UA `ua` (`0x` hex), if any.
-pub(crate) async fn kept_pop(sdk: &Sdk, ua: &str) -> Result<Option<String>, SdkError> {
-    Ok(load(sdk).await?.1.pops.get(ua).cloned())
+/// What is kept of the registration `key` (`chainUid:ua`).
+pub(crate) async fn kept_registration(sdk: &Sdk, key: &str) -> Result<KeptRegistration, SdkError> {
+    let st = load(sdk).await?.1;
+    Ok(st.registrations.get(key).cloned().unwrap_or_default())
 }
 
-/// Keeps `pop` for the UA `ua` (`None`: drops it).
-pub(crate) async fn keep_pop(sdk: &Sdk, ua: &str, pop: Option<&str>) -> Result<(), SdkError> {
-    update(sdk, |st| match pop {
-        Some(p) => {
-            st.pops.insert(ua.to_owned(), p.to_owned());
-        }
-        None => {
-            st.pops.remove(ua);
+/// Changes what is kept of the registration `key`; nothing left of it, its row goes.
+pub(crate) async fn keep_registration(
+    sdk: &Sdk,
+    key: &str,
+    f: impl Fn(&mut KeptRegistration),
+) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        let mut r = st.registrations.remove(key).unwrap_or_default();
+        f(&mut r);
+        if r != KeptRegistration::default() {
+            st.registrations.insert(key.to_owned(), r);
         }
     })
     .await
 }
 
-/// The kept build read of the taxed payment `payment`, if any.
-#[cfg(feature = "pqz")]
+/// The kept record of the taxed payment `payment`, if any.
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, SdkError> {
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
 
-/// Keeps `read` for the taxed payment `payment`.
-#[cfg(feature = "pqz")]
-pub(crate) async fn keep_tax(sdk: &Sdk, payment: &str, read: &Value) -> Result<(), SdkError> {
-    update(sdk, |st| {
-        while st.tax.len() >= TAX_MAX && !st.tax.contains_key(payment) {
-            // one no kept row was built from goes first: the others' salts say that their payment is paid or on its way
-            let of_a_row = |v: &Value| {
-                let salts = v.get("salts").and_then(Value::as_array);
-                let salt = |r: &Row| r.message.get("args").and_then(|a| a.get("salt")).cloned();
-                salts.is_some_and(|s| st.ops.iter().filter_map(salt).any(|x| s.contains(&x)))
-            };
-            let free = st
-                .tax
-                .iter()
-                .find(|(_, v)| !of_a_row(v))
-                .map(|x| x.0.clone());
-            match free {
-                Some(id) => drop(st.tax.remove(&id)),
-                None => drop(st.tax.pop_first()),
-            }
-        }
-        st.tax.insert(payment.to_owned(), read.clone());
-    })
-    .await
+/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed.
+#[cfg(feature = "zether")]
+pub(crate) async fn kept_taxes(
+    sdk: &Sdk,
+) -> Result<(std::collections::BTreeMap<String, Value>, Vec<String>), SdkError> {
+    let st = load(sdk).await?.1;
+    let landed = st.payments.into_iter().filter(|p| p.1 == End::Landed);
+    Ok((st.tax, landed.map(|p| p.0).collect()))
+}
+
+/// Keeps `v` as the record of the taxed payment `payment` in the place of `was`, the text of the one it was made from (`None`:
+/// none was kept): compared and written under the store's lock. `PreparedStale`, nothing written: another is kept since.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) async fn keep_tax(
+    sdk: &Sdk,
+    payment: &str,
+    was: Option<&str>,
+    v: &Value,
+) -> Result<(), SdkError> {
+    let done = update_if(sdk, |st| {
+        let now = st.tax.get(payment).map(Value::to_string);
+        (now.as_deref() == was).then(|| st.keep_tax(payment, v))
+    });
+    done.await?.ok_or(SdkError::PreparedStale)
 }
 
 /// The item's `rev` (0: none written): R17's cheap read.
@@ -362,13 +801,11 @@ async fn update_if<T>(
         let Some(out) = f(&mut st) else {
             return Ok(None);
         };
-        let (now, keep) = (sdk.now(), sdk.limits.state_retention_secs);
-        st.ops
-            .retain(|r| !r.terminal() || r.ended_at.is_none_or(|e| e.saturating_add(keep) > now));
+        st.prune(sdk.now(), sdk.limits.state_retention_secs);
         st.rev = st.rev.checked_add(1).ok_or(SdkError::Argument)?;
         let bytes = serde_json::to_vec(&st).map_err(|_| SdkError::Internal)?;
         if bytes.len() > STATE_MAX {
-            return Err(SdkError::VaultIo);
+            return Err(SdkError::StateFull);
         }
         match sdk
             .store

@@ -17,6 +17,9 @@ use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/request_counts.rs"]
+mod request_counts;
+
 type Word = [u8; 32];
 
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
@@ -630,23 +633,25 @@ fn published_request_row() {
     let n0 = ua_signs();
     for (what, s) in request_changed(shown) {
         assert_eq!(
-            h.sign_payment_request(&key, &r, &reg, &s).err(),
+            h.sign_payment_request(&key, &r, &reg, &s, r.seq).err(),
             Some(Error::Argument),
             "pubreq: {what}"
         );
         assert_eq!(
-            key.cosign_payment_request(&r, &reg, &s).err(),
+            key.cosign_payment_request(&r, &reg, &s, r.seq).err(),
             Some(Error::Argument),
             "pubreq cosign: {what}"
         );
     }
     assert_eq!(ua_signs(), n0, "pubreq: nothing signed");
-    let sig = h.sign_payment_request(&key, &r, &reg, &shown).unwrap();
+    let sig = h
+        .sign_payment_request(&key, &r, &reg, &shown, r.seq)
+        .unwrap();
     assert!(
         verifies(&key, "payment-kem", &r.digest().unwrap(), &sig),
         "pubreq under payment-kem"
     );
-    assert!(key.cosign_payment_request(&r, &reg, &shown).is_ok());
+    assert!(key.cosign_payment_request(&r, &reg, &shown, r.seq).is_ok());
 }
 
 /// ZAP-0075's published-request row on a group UA (owner 2026-12-13; R4-1's positive rows): on Task 16's two `msig`
@@ -689,7 +694,7 @@ fn group_published_request_row() {
         let set = request_record(&h, reg);
         let refused = |r: &PaymentRequestRecord, s: &RequestShown, what: &str| {
             assert_eq!(
-                (sign_group_request(r, &reg, s, &by).err(), count()),
+                (sign_group_request(r, &reg, s, r.seq, &by).err(), count()),
                 (Some(Error::Argument), 0),
                 "group pubreq: {what}, native {with_native}"
             );
@@ -709,7 +714,7 @@ fn group_published_request_row() {
         let off = request_record(&h, [7; 32]);
         assert_eq!(
             (
-                sign_group_request(&off, &reg, &request_terms(&off), &by).err(),
+                sign_group_request(&off, &reg, &request_terms(&off), off.seq, &by).err(),
                 count()
             ),
             (Some(Error::KemHashMismatch), 0),
@@ -719,7 +724,7 @@ fn group_published_request_row() {
         for r in [&zero, &set] {
             assert_eq!(
                 (
-                    sign_group_request(r, &[0; 32], &request_terms(r), &by).err(),
+                    sign_group_request(r, &[0; 32], &request_terms(r), r.seq, &by).err(),
                     count()
                 ),
                 (Some(Error::KemHashMismatch), 0),
@@ -731,6 +736,17 @@ fn group_published_request_row() {
             ..set.clone()
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
+        // row 12: a `seq` that is not the token's current count
+        for at in [set.seq - 1, set.seq + 1] {
+            assert_eq!(
+                (
+                    sign_group_request(&set, &reg, &request_terms(&set), at, &by).err(),
+                    count()
+                ),
+                (Some(Error::Argument), 0),
+                "group pubreq: count {at}, native {with_native}"
+            );
+        }
         // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
         let k0 = PaymentRequestRecord {
             k: 0,
@@ -739,7 +755,7 @@ fn group_published_request_row() {
         refused(&k0, &request_terms(&k0), "k = 0");
         for r in [&zero, &set] {
             let Ok(DepositSignature::Member(m)) =
-                sign_group_request(r, &reg, &request_terms(r), &by)
+                sign_group_request(r, &reg, &request_terms(r), r.seq, &by)
             else {
                 panic!("group pubreq not signed, native {with_native}");
             };
@@ -756,6 +772,29 @@ fn group_published_request_row() {
         }
         assert_eq!(count(), 2, "group pubreq: two signed, native {with_native}");
     }
+}
+
+/// ZAP-0054 through the JSON door: an `msig` slot and a cosigner sign a request at the token's current count alone.
+#[test]
+fn group_request_at_the_count_alone() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, false);
+    let ua = derive_ua(0x0120, &kd, false).unwrap();
+    let h = w.zether_pool_spend(ua, CHAIN_UID, TOKEN).unwrap();
+    let r = request_record(&h, w.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash());
+    let index = index_of(&kd, &ua_of(&a));
+    request_counts::at_the_count_alone(&r, &kd, index, |cmd, body| {
+        let handles = PoolHandles {
+            signers: &[&a],
+            ua: Some(&a),
+            ..PoolHandles::default()
+        };
+        pool_call(cmd, body, &handles)
+    });
 }
 
 /// ZAP-0075's custody row: the `msig`, the member and the role shown besides the record decoded from the named fields;

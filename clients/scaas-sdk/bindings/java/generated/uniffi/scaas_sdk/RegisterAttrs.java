@@ -6,15 +6,22 @@ package uniffi.scaas_sdk;
 public class RegisterAttrs {
     private boolean pqzKey;
     private boolean kem;
+    /**
+     * the payment KEM families published with the registration (ZAP-0077): both by default
+     */
+    private PaymentKemAttrs paymentKem;
 
     public RegisterAttrs(
         boolean pqzKey, 
-        boolean kem
+        boolean kem, 
+        PaymentKemAttrs paymentKem
     ) {
         
         this.pqzKey = pqzKey;
         
         this.kem = kem;
+        
+        this.paymentKem = paymentKem;
     }
     
     public boolean pqzKey() {
@@ -24,11 +31,18 @@ public class RegisterAttrs {
     public boolean kem() {
         return this.kem;
     }
+    
+    public PaymentKemAttrs paymentKem() {
+        return this.paymentKem;
+    }
     public void setPqzKey(boolean pqzKey) {
         this.pqzKey = pqzKey;
     }
     public void setKem(boolean kem) {
         this.kem = kem;
+    }
+    public void setPaymentKem(PaymentKemAttrs paymentKem) {
+        this.paymentKem = paymentKem;
     }
 
     
@@ -41,7 +55,9 @@ public class RegisterAttrs {
             return (
               pqzKey == t.pqzKey && 
               
-              kem == t.kem
+              kem == t.kem && 
+              
+              java.util.Objects.equals(paymentKem, t.paymentKem)
               
             );
         };
@@ -52,6 +68,7 @@ public class RegisterAttrs {
         int result = 17;
         result = 31 * result + java.lang.Boolean.hashCode(pqzKey);
         result = 31 * result + java.lang.Boolean.hashCode(kem);
+        result = 31 * result + java.util.Objects.hashCode(paymentKem);
         return result;
     }
 

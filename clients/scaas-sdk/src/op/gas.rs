@@ -269,11 +269,12 @@ pub(crate) fn with_margin(g: u64) -> u64 {
 /// worst case), FN-DSA-512 / -1024 (the most of 64 salts plus `margin`).
 pub(crate) const DATA_DEPENDENT: [u16; 3] = [0x0102, 0x0132, 0x0135];
 
-/// A registry write's base row `kind` (`ua-<kind>`) whose measured part holds a data-dependent verify ([`DATA_DEPENDENT`]:
-/// the registration's PoP).
+/// A registry write's base row `kind` (`ua-<kind>`, `kem-<kind>`, `payment-kem-<kind>`, `payment-kem-one-<kind>`,
+/// `payment-kem-two-<kind>`) whose measured part holds a data-dependent verify ([`DATA_DEPENDENT`]: the registration's PoP,
+/// a KEM record's signature).
 fn data_dependent_row(kind: &str) -> bool {
-    kind.strip_prefix("ua-0x")
-        .and_then(|h| u16::from_str_radix(h, 16).ok())
+    kind.rsplit_once("-0x")
+        .and_then(|(_, h)| u16::from_str_radix(h, 16).ok())
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
@@ -340,7 +341,7 @@ pub(crate) struct OpGas<'a> {
     /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
     /// ([`verify_row`])
     pub precompiled: &'a [u16],
-    /// a pool entry's variant (PQP-0118)
+    /// a pool entry's variant (PQP-0118, ZAP-0078: `confidential::pool_gas`, `confidential::pqz_pool::gas`)
     pub variant: Option<&'a str>,
 }
 
@@ -728,7 +729,9 @@ pub(crate) fn base_gas(
 /// The quote's figure of a registry write whose calldata is `len` bytes (controller call, owner auto-run 2026-11-19; owner
 /// 2026-11-20): the sum of its base rows `rows` (each `(entry, kind)` by [`base_gas`] at `members`) and of each signing
 /// slot's verify row (`signers`: its kind's excess over the native reference; the slot's bytes are in the calldata already,
-/// a row counting `members` not read: no figure), plus the intrinsic cost and 64 gas a calldata byte. The margin (owner
+/// a row counting `members` not read: no figure; a kind without a verify row, an ML-DSA one on the registry's cache, the
+/// regular part of its own registration's row, which holds one check on that path), plus the intrinsic cost and 64 gas a
+/// calldata byte. The margin (owner
 /// 2026-11-20, approved lowering the registry-write margin): a registry write is measured fixed cost, so a row whose
 /// measured part has no data-dependent verify, and the intrinsic cost and the calldata (64 gas a byte, at or above what any
 /// transaction pays for it), are quoted as measured; the large margin ([`with_margin`]) stays on the parts whose gas depends
@@ -776,7 +779,12 @@ pub(crate) fn registry_gas(
             precompiled,
             false,
             &uncounted,
-        ) else {
+        )
+        .or_else(|| {
+            let kind = format!("ua-{s:#06x}");
+            let row = base_gas(chain, opt_in, tables, "register", &kind, 0);
+            row.ok().flatten().map(|(_, regular, from)| (regular, from))
+        }) else {
             return Ok(None);
         };
         add(DATA_DEPENDENT.contains(s), v, v);
@@ -936,6 +944,76 @@ pub(crate) fn quoted(
     };
     let r = lookup_in(chain, opt_in, tables, app, key, op, true)?.map_or(g, |(r, _)| r);
     Ok(Some(with_calldata(g, r, len, &tx, from)))
+}
+
+/// The measured `(regular, regular + state)` gas of a key whose unsigned calldata is `len` bytes: the parts of [`quoted`]'s figure
+/// without its margin, for a decision that is no gas limit. `None`: the key has no row; `GasUnquoted`: it has one and the
+/// signer or the transaction has none, so what is measured is no whole figure; `GasCountUnknown` as [`lookup_by`].
+#[cfg(feature = "zether")]
+pub(crate) fn measured(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    key: (&str, &str, u16, bool),
+    len: usize,
+    op: &OpGas,
+) -> Result<Option<(u64, u64)>, SdkError> {
+    let part = |regular| {
+        let g = lookup_in(chain, opt_in, tables, None, key, op, regular)?;
+        Ok::<_, SdkError>(g.map(|(g, _)| g))
+    };
+    let (Some(regular), Some(total), Some(tx)) =
+        (part(true)?, part(false)?, tx_gas(chain, opt_in, tables))
+    else {
+        let (entry, kind, _, fresh) = key;
+        let form = self::part(chain, opt_in, tables, |r| {
+            let mut rows = r.base.iter();
+            rows.any(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)
+                .then_some(())
+        });
+        return form.map_or(Ok(None), |_| Err(SdkError::GasUnquoted));
+    };
+    let bytes = u64::try_from(len).unwrap_or(u64::MAX);
+    let own = bytes
+        .saturating_mul(tx.per_byte)
+        .saturating_add(tx.intrinsic);
+    Ok(Some((
+        regular.min(total).saturating_add(own),
+        total.saturating_add(own),
+    )))
+}
+
+/// [`quoted`] of a key whose rows are told apart by variant (ZAP-0078 "The row's key"): the figure of the one of `variants`,
+/// the dearest where several may run (each part by its own largest). The first writes the most: without its row nothing
+/// bounds a state the quote does not read, and only the app's figure stands. None: a key without a variant.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn quoted_over(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    app: Option<u64>,
+    key: (&str, &str, u16, bool),
+    variants: &[String],
+    len: usize,
+    op: &OpGas,
+) -> Result<Option<Figure>, SdkError> {
+    let at = |v: Option<&str>, app| {
+        let op = OpGas { variant: v, ..*op };
+        quoted(chain, opt_in, tables, app, key, len, &op)
+    };
+    let Some((first, rest)) = variants.split_first() else {
+        return at(None, app);
+    };
+    let Some(mut out) = at(Some(first), app)? else {
+        return Ok(None);
+    };
+    for v in rest {
+        if let Some(f) = at(Some(v), None)? {
+            out.gas = out.gas.max(f.gas);
+            out.regular = out.regular.max(f.regular);
+        }
+    }
+    Ok(Some(out))
 }
 
 /// The calldata bytes a quote of signer kind `signer` counted (owner 2026-11-19, G3): the unsigned calldata (`unsigned`) plus
@@ -2127,6 +2205,14 @@ mod tests {
             let x = r.get("ua_extra");
             if native("kinds", kind) || native("entries", entry) {
                 assert!(x.is_none() && ua.is_empty(), "native-only {r}");
+                continue;
+            }
+            // ZAP-0078: a pool entry's row by variant; a derived depositor's debit is not measured yet, nothing stands for it
+            if inputs["pool_variants"].get(entry).is_some() && kind == "zether" {
+                assert!(
+                    x.is_none() && ua.is_empty(),
+                    "a derived depositor measured: {r}"
+                );
                 continue;
             }
             let listed: BTreeSet<String> = x
@@ -3411,7 +3497,7 @@ mod tests {
     #[test]
     fn reference_table_covers_every_quotable_key() {
         use super::super::prepared::{BY_VARIANT, QUOTABLE, UNMEASURED};
-        use scaas_ua::wallet::entries::entry_rows;
+        use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
             .iter()
@@ -3420,6 +3506,12 @@ mod tests {
             .chain(
                 ["token", "zether", "pqz"]
                     .map(|k| ("mtxExecuteTransfer".to_string(), k.to_string())),
+            )
+            // the pool withdraws, which nobody signs
+            .chain(
+                unsigned_rows()
+                    .iter()
+                    .map(|r| (r.entry.to_string(), "zether".to_string())),
             )
             .collect();
         preparable.sort();
@@ -3451,11 +3543,8 @@ mod tests {
             }
         }
         for (e, k) in &v {
-            let mut rows = t.rows.base.iter().filter(|b| b.entry == *e && b.kind == *k);
-            assert!(
-                rows.clone().count() > 0 && rows.all(|b| b.fresh && b.variant.is_some()),
-                "{e} {k}"
-            );
+            let rows = || t.rows.base.iter().filter(|b| b.entry == *e && b.kind == *k);
+            assert!(rows().count() > 0 && rows().all(|b| b.fresh), "{e} {k}");
         }
         for (e, k) in &u {
             assert!(

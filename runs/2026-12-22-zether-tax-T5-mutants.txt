@@ -1,0 +1,7 @@
+# T5 mutants at commit 7490ece8c (name | outcome | test)
+current-auditor-for-the-recorded | killed | cargo test --locked --features vectors --test facade_zether_state -- --exact auditor_handles_read_their_own_epoch_only
+epoch-0-for-the-recorded | killed | cargo test --locked --features vectors --test facade_zether_state -- --exact auditor_handles_read_their_own_epoch_only
+both-words-absent-accepted | killed | cargo test --locked --features vectors --test facade_zether_state -- --exact an_entry_that_names_no_auditor_or_two_is_refused
+contradictory-record-accepted | killed | cargo test --locked --features vectors --test facade_zether_state -- --exact an_entry_that_names_no_auditor_or_two_is_refused
+auditor-ua-not-its-keys | killed | cargo test --locked --features vectors --test facade_zether_state -- --exact a_payment_binds_the_auditor_it_names
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -368,10 +368,15 @@ paid through a pool is read by the shared auditor there.
   key in the same read as the other keys it encrypts to, under the node-list rule
   ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); the wallet shows the auditor and how it was chosen before
   it proves; after a refusal it reads and builds again on the same nonce, zero sends in between, and shows a
-  changed auditor before it signs again. If the rebuilt payment then meets "nonce spent", the earlier signed bytes
-  landed (ABS-0007): the SDK reports that payment as landed and never builds it on a fresh nonce, which could land
-  it twice. With the recipient's resolution on a multi-recipient transfer it makes
-  one transfer per resolved auditor. The auditor's reader (`ua-rs` `auditRead`, `proveDisclose AUDITOR`) follows
+  changed auditor before it signs again. If the rebuilt payment then meets "nonce spent", that alone does not say
+  the earlier signed bytes landed: each attempt of the payment is read from the chain
+  ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of 2026-12-25, condition (3)). One of them
+  landed: the payment is reported as landed, with the attempt that did. None landed and the nonce is spent
+  (`PaymentNonceSpent`: the nonce was cancelled, or another call took it): the SDK says so by that name. A read
+  that is not final yet decides nothing. In no case does the SDK build the payment on a fresh nonce, which could
+  land it twice: a payment on another nonce is the person's own new payment (controller call 2026-12-26; it
+  replaces "nonce spent: the earlier bytes landed"). With the recipient's resolution on a multi-recipient transfer
+  it makes one transfer per resolved auditor. The auditor's reader (`ua-rs` `auditRead`, `proveDisclose AUDITOR`) follows
   ABS-0008, its record word read under the node-list rule for a read that feeds a decryption. The holder's calls
   are built and signed by `ua-rs` like `mtxSetAuditorUA`. Byte formats and vectors change in every client at
   once.
@@ -462,8 +467,10 @@ change at a time; PQZ and Zether each have their own):
     when the service takes the shared auditor's.
 16. SDK: the defaults are flag 0 and the sender's resolution; a flag the named auditor would not pass is refused
     before proving; the recipient's resolution on a taxed payment is the main payee's; a refusal leads to a new
-    read and a new proof on the same nonce with zero sends in between; "nonce spent" on the rebuild is reported as
-    the payment landed, with no build on a fresh nonce.
+    read and a new proof on the same nonce with zero sends in between; at "nonce spent" on the rebuild each attempt
+    is read from the chain: one landed (reported as landed, with the attempt), none landed and the nonce spent by a
+    cancel or another call (`PaymentNonceSpent`), or not final yet (nothing decided); in each case no build on a
+    fresh nonce.
 17. Pins: typehashes, storage layout, selectors and allow-lists (node and contract, both directions), size gate,
     vectors read by every client.
 
@@ -489,6 +496,7 @@ the key by `keyVersion` in `AuditorListConsent` (PQZ; 0 on Zether, where the UA 
 the key; ABS-0006, 2026-12-25); `KeyReused`
 by a word per auditor key that is never cleared (PQZ); the record of ABS-0008 (today's word on a token without bit 32; with it a `shared` bit
 for the shared auditor and the UA word for a list auditor) and its three required reader inputs; a replaced
-shared auditor leaving the list unless it has an enabled entry; at most one group per UA.
+shared auditor leaving the list unless it has an enabled entry; at most one group per UA; what a spent nonce means
+at a rebuild (§7 "SDK": each attempt read from the chain, `PaymentNonceSpent`; 2026-12-26).
 
 No open point.

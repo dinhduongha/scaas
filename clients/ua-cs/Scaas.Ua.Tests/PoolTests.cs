@@ -262,7 +262,7 @@ public partial class PoolTests : IDisposable
             Assert.True(d != 0 && (d & ~15) == 0, Js(c));
         }
         Assert.Equal(names, lst.Select(c => S(c!["name"])).ToList());
-        Assert.Equal(53, names.Count);
+        Assert.Equal(54, names.Count);
     }
 
     [Fact]
@@ -932,8 +932,8 @@ public partial class PoolTests : IDisposable
             JsonObject asked;
             switch (I(r["role"]))
             {
-                case 1: asked = new() { ["deposit"] = new JsonObject { ["digest"] = C(r["asked"]), ["payee"] = C(r["payee"]) } }; break;
-                case 2: asked = new() { ["kemRecord"] = new JsonObject { ["digest"] = C(r["asked"]) } }; break;
+                case 1: asked = new() { ["deposit"] = Merge(r["record"]!, new JsonObject { ["payee"] = C(r["payee"]) }) }; break;
+                case 2: asked = new() { ["kemRecord"] = C(r["record"]) }; break;
                 default:
                     {
                         JsonNode? req = null;
