@@ -100,7 +100,6 @@ impl Op {
                 };
                 // the row's id is the operation's (`prepared.id()`, the typed digest): the signer follows it by `Op::state`
                 let row = Row {
-                    #[cfg(feature = "pqz")]
                     pqz_pool: None,
                     refusal: None,
                     op: p.id(),

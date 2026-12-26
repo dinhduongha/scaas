@@ -285,7 +285,6 @@ async fn relayer_bound_entry_posted_to_its_gateway_alone() {
         .enumerate()
     {
         let w = state::Row {
-            #[cfg(feature = "pqz")]
             pqz_pool: None,
             op: format!("w{i}"),
             entry: entry.into(),
@@ -729,7 +728,6 @@ async fn posted_at_five() -> (T, Vec<Fake>, Vec<state::Row>, SubmitQuote) {
     let mut rows = vec![row.clone()];
     for entry in ["mtxPoolWithdraw", "mtxPoolWithdrawHidden"] {
         let w = state::Row {
-            #[cfg(feature = "pqz")]
             pqz_pool: None,
             op: entry.into(),
             entry: entry.into(),

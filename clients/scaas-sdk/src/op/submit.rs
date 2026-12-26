@@ -760,6 +760,8 @@ impl Op {
                     pool: prepared.t.pool.get().cloned(),
                     #[cfg(feature = "pqz")]
                     pqz_pool: prepared.t.pqz_pool.get().map(|p| p.sent_by(&quote.path)),
+                    #[cfg(not(feature = "pqz"))]
+                    pqz_pool: None,
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
                     read_at: prepared.t.paying.get().and_then(|p| p.read_at),

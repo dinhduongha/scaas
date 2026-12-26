@@ -203,7 +203,6 @@ impl Wallet {
                     door: None,
                     posted: vec![],
                     pool: None,
-                    #[cfg(feature = "pqz")]
                     pqz_pool: None,
                     basis: None,
                     message: serde_json::Value::Null,
