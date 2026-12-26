@@ -892,6 +892,22 @@ sentence. Tests: `adapter::tests::{a_sent_job_without_a_read_never_ends_dead_on_
 a_sent_job_is_not_dead_before_the_chain_is_past_its_deadline, a_content_refusal_ends_by_what_was_sent}`,
 `{algorand,near}::tests::a_sent_job_inside_the_margin_is_not_dead`, each with the control of a job never sent.
 
+<a id="own-refusal"></a>**A job that the node's own policy refuses ends only after its nonce was read** (controller
+call 2026-12-26, passed on to this text by the writer of the code; owner: no, the owner may override; **SPECIFIED**:
+(1) is written for the EVM lane on branch `node-sui-epoch`, not committed, and the families read already for a refused
+build; (2) is not written). (1) On every lane a refusal of a job by the node's own policy (the guard, an allow-list,
+the configuration, a fee rule), before the job's simulation or after it, reads the job's nonce before it ends the job.
+Used: `consumed`, because the refusal says nothing of an operation that has executed. Read and unused: `dead`, the
+refusal its error. No reading (the contract answers none): `consumed` with `unknown: <refusal>; mtxNonce: <what came
+back>; not sent by this node`, the read named as its family names it, the one answer for every job without a reading
+([the holds](#expiry-hold), second case). A read that failed: the job goes back `queued` and is looked at again 60 s
+later, with no attempt counted and no end by time. A job sent before, or perhaps sent, keeps the rules
+[above](#sent-before-refused-build) and [the gate](#settle-sent): nothing here ends one of them `dead`. (2) A payload
+that decodes and that this node's configuration refuses (a service or a token it does not list, a fee bound to a payee
+that is no lane of it) is such a refusal, with its own name, and not `bad payload`, which stays for bytes that do not
+decode. The door's own rows read the same way at their lease ([gateway.md](gateway.md#NODE-GW-0011)): a failed read
+puts the row back as before, without the 60 s, and past the row's deadline `EXPIRY_UNREAD` holds it.
+
 <a id="settle-sent"></a>**Before a claimed job is built, its earlier transactions are asked for** (the gate
 `settle_sent`, before `build`; controller calls 2026-12-26 after the second review of branch `node-generic-lane`;
 owner: no, the owner may override; **BUILT** on branch `node-sui-epoch`, UNAUDITED). A refused build is
@@ -1087,7 +1103,8 @@ Tests: `soroban::tests::an_expired_job_that_does_not_parse_is_not_held`,
 `EXPIRY_UNREAD` (the read was not made), `EXPIRY_NOT_PAST` (a sent job, unspent, at a state not past its
 deadline) and `SEND_PENDING` (a transaction of the job sent before waits in the network).
 `dead`: `expired before submit`, `SEND_WINDOW_CLOSED`, the contract's own expiry error (a sent job
-whose refusal the read confirmed past its deadline, point 5), `simulation: <reason>`, `bad payload: <reason>`.
+whose refusal the read confirmed past its deadline, point 5), `simulation: <reason>`, `bad payload: <reason>`,
+the node's own refusal by its name ([its read](#own-refusal)).
 `consumed`: `unknown: <what>; not sent by this node` (known never sent);
 `unknown: not known whether a transaction was sent; <what>` (a source that does not declare);
 `unknown: <what>; sent <hashes>`, or `; sent before` where a restart lost the hashes (sent). `<what>` is the
