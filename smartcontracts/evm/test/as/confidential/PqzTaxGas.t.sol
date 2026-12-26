@@ -25,8 +25,8 @@ using PqzNamed for IPqzTaxedPayment;
 ///         the buyer's `mldsa65` authorization), regular and state gas apart, per form `(S, F, A)` with its envelopes or its
 ///         reference, at `n2304-kmax4096` with proofs of the lengths `R_TX_TAX` measured there. Each figure is pinned and held to
 ///         its own limit: regular gas to `2^24` (EIP-7825), the sum to a block of 100 M (EIP-8037); whether it fits a block of
-///         60 M is logged. `PQZ` op 16 costs its row of the tree's own schedule (`chain/engine-pqz.json`, provisional: not
-///         calibrated) and the input charge, `ML65` its measured 151,718; the proof and the buyer's signature are
+///         60 M is logged. `PQZ` op 16 costs its row of the tree's own schedule (`chain/engine-pqz.json`, calibrated
+///         2026-12-26) and the input charge, `ML65` its measured 151,718; the proof and the buyer's signature are
 ///         pseudo-random bytes, as real ones cost. The state measured: the buyer never debited, one shield pending; KYC off;
 ///         the payment KEM records mocked. UNAUDITED.
 contract PqzTaxGasTest is PqzTaxFixture {
@@ -52,16 +52,19 @@ contract PqzTaxGasTest is PqzTaxFixture {
     ///      (7,978,161 -> 7,978,162 to 9,539,443 -> 9,539,444).
     ///      `UAKinds.name()` compares the derived kinds first: the eight rows of S = 0, regular -377 (7,675,583 -> 7,675,206 to
     ///      9,539,444 -> 9,539,067).
+    ///      CTR-PQZ-0011 (#tax-calibration): op 16's calibrated prices for the provisional ones, the eight rows of S = 0 move by
+    ///      their row's price: S0F0A0 -381,000, S0F0A1 -281,000, S0F1A0 +1,814,000, S0F1A1 +784,000 (7,675,206 -> 7,294,190 to
+    ///      9,539,067 -> 10,323,021), less the 3 to 46 gas by which `RowBurner`'s last step ends differently; state unmoved.
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_675_206, 22_200_300);
-        r[1] = Row(false, false, true, 0, 7_977_785, 22_494_060);
-        r[2] = Row(false, false, true, 1, 8_013_465, 25_076_700);
-        r[3] = Row(false, false, true, 2, 8_048_900, 27_659_340);
-        r[4] = Row(false, true, false, 0, 8_379_729, 43_152_120);
-        r[5] = Row(false, true, true, 0, 9_452_875, 43_598_880);
-        r[6] = Row(false, true, true, 1, 9_491_725, 46_181_520);
-        r[7] = Row(false, true, true, 2, 9_539_067, 48_764_160);
+        r[0] = Row(false, false, false, 0, 7_294_190, 22_200_300);
+        r[1] = Row(false, false, true, 0, 7_696_776, 22_494_060);
+        r[2] = Row(false, false, true, 1, 7_732_456, 25_076_700);
+        r[3] = Row(false, false, true, 2, 7_767_891, 27_659_340);
+        r[4] = Row(false, true, false, 0, 10_193_726, 43_152_120);
+        r[5] = Row(false, true, true, 0, 10_236_829, 43_598_880);
+        r[6] = Row(false, true, true, 1, 10_275_679, 46_181_520);
+        r[7] = Row(false, true, true, 2, 10_323_021, 48_764_160);
         r[8] = Row(true, false, false, 0, 7_240_600, 47_512_620);
         r[9] = Row(true, false, true, 0, 7_408_536, 50_327_820);
         r[10] = Row(true, false, true, 1, 7_414_680, 50_450_220);
@@ -140,23 +143,12 @@ contract PqzTaxGasTest is PqzTaxFixture {
         (g, st) = (used.gasTotalUsed, uint256(int256(used.gasStateUsed)));
     }
 
-    /// Op 16's price of the form with `S` = 0: the row of its statement length in the schedule in force last.
+    /// Op 16's price of the form with `S` = 0.
     function _price(bool f, bool a_) internal view returns (uint256) {
-        string memory j = vm.readFile("../../pqz-core/nethermind/chain/engine-pqz.json");
-        uint256 last;
-        while (vm.keyExistsJson(j, string.concat(".schedules[", vm.toString(last + 1), "]"))) ++last;
         uint256 len = f
             ? (a_ ? PqzSet.STMT_TRANSFER_TAX_011 : PqzSet.STMT_TRANSFER_TAX_010)
             : (a_ ? PqzSet.STMT_TRANSFER_TAX_001 : PqzSet.STMT_TRANSFER_TAX_000);
-        string memory rows = string.concat(".schedules[", vm.toString(last), "].pqz[");
-        for (uint256 i;; ++i) {
-            string memory r = string.concat(rows, vm.toString(i), "]");
-            if (vm.parseJsonUint(j, string.concat(r, ".op")) != 16) continue;
-            if (vm.parseJsonUint(j, string.concat(r, ".stmtLen")) != len) continue;
-            assertEq(vm.parseJsonBytes32(j, string.concat(r, ".id")), PqzSet.PQZL_TAX_ID);
-            return vm.parseJsonUint(j, string.concat(r, ".gas"));
-        }
-        revert("no row"); // unreachable: a missing row fails the parse
+        return _schedulePrice(16, PqzSet.PQZL_TAX_ID, len);
     }
 
     function _random(uint256 n) internal pure returns (bytes memory p) {

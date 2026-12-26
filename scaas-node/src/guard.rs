@@ -22,7 +22,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
-use alloy::primitives::{Address, Bytes, B256};
+use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
 use tracing::warn;
 
@@ -34,7 +34,7 @@ use crate::chain::{BlockGas, Chain, SimError};
 use crate::config::ChainCfg;
 use crate::metatx::{Mtx, UaMtx};
 use crate::submit::Work;
-use crate::typed;
+use crate::typed::{self, Bound};
 
 pub const SEL_MTX_SETTLE: [u8; 4] = ISCaaSDex::mtxSettleCall::SELECTOR;
 /// The DEX's `mtxInvalidateNonces(address,uint256,uint256,bytes)`.
@@ -133,7 +133,25 @@ pub fn row(sel: [u8; 4], contract: &str) -> Option<&'static typed::Row> {
         .find(|r| r.sent == sel && !r.entry.is_empty() && r.contracts.contains(&contract))
 }
 
-/// The parties of a PQZ debit (group 3g, KV-7): its receivers and, with auditor copies, the token's `auditorUA()`; `None` for
+/// `w` is a payment that names its auditor (ABS-0001: the rows with `auditorCheck`), never a setter of the list.
+fn names_auditor(w: &Work) -> Option<&'static typed::Row> {
+    let t = w.typed.as_ref()?;
+    row(w.data.get(..4)?.try_into().ok()?, t.contract)
+        .filter(|r| r.fields.iter().any(|f| f.1 == "auditorCheck"))
+}
+
+/// The auditor of a PQZ debit (ABS-0012): the one the payment names; a pool job names none and has the token's `auditorUA()`.
+async fn auditor_of(chain: &Chain, w: &Work) -> Result<B256, SimError> {
+    match names_auditor(w) {
+        None => chain.call_view(w.to, IPqzToken::auditorUACall {}).await,
+        Some(r) => typed::call_values(r, &w.data)
+            .ok()
+            .and_then(|v| typed::word_of(&typed::arg_of(r, &v, "auditorUA")?.1))
+            .ok_or_else(|| SimError::Revert("BAD_PAYLOAD: no auditorUA".into())),
+    }
+}
+
+/// The parties of a PQZ debit (group 3g, KV-7): its receivers and, with auditor copies, its auditor ([`auditor_of`]); `None` for
 /// any other job.
 async fn pqz_parties(chain: &Chain, w: &Work) -> Result<Option<(Address, Vec<B256>)>, SimError> {
     let Some(t) = w
@@ -146,7 +164,7 @@ async fn pqz_parties(chain: &Chain, w: &Work) -> Result<Option<(Address, Vec<B25
     let registry = chain.call_view(w.to, IUALedger::registryCall {}).await?;
     let mut parties = t.pqz_parties.clone();
     if t.pqz_auditor {
-        parties.push(chain.call_view(w.to, IPqzToken::auditorUACall {}).await?);
+        parties.push(auditor_of(chain, w).await?);
     }
     Ok((registry != Address::ZERO).then_some((registry, parties)))
 }
@@ -295,8 +313,7 @@ async fn three_keys(chain: &Chain, w: &Work) -> Result<(), Refusal> {
         .call_view(w.to, IUALedger::registryCall {})
         .await
         .map_err(|e| tr("registry()", e))?;
-    let auditor = chain
-        .call_view(w.to, IPqzToken::auditorUACall {})
+    let auditor = auditor_of(chain, w)
         .await
         .map_err(|e| tr("auditorUA()", e))?;
     let k = chain
@@ -307,8 +324,14 @@ async fn three_keys(chain: &Chain, w: &Work) -> Result<(), Refusal> {
         .await
         .map_err(|e| tr("pqzScopedKeyOf", e))?;
     if k.ptr == Address::ZERO {
+        // review M-9: the token's list is judged only by the simulation, which needs this key
+        let listed = if names_auditor(w).is_some() {
+            "; the payment names it: one the token does not list never lands (AuditorNotListed), sign again with a listed one"
+        } else {
+            ""
+        };
         return Err(Refusal::Transport(format!("AUDITOR_KEY_MISSING: the auditor {auditor:#x} of {:#x} has no key of scope {scope:#x} \
-            (pqzScopedKeyOf): a debit with auditor copies cannot land until it registers one", w.to)));
+            (pqzScopedKeyOf): a debit with auditor copies cannot land until it registers one{listed}", w.to)));
     }
     Ok(())
 }
@@ -366,6 +389,8 @@ pub enum Verdict {
     Consumed(Option<String>),
     /// A refusal a later block may lift, by name: back in the queue, never `dead` while the op may still land.
     Requeue(String),
+    /// [`Verdict::Requeue`] of a job whose end could not be read ([`EXPIRY_UNREAD`]): the poll skips it until the second named.
+    Hold(String, u64),
     /// Never sendable as named.
     Dead(String),
 }
@@ -385,13 +410,58 @@ fn is_payment_row(data: &[u8]) -> bool {
     })
 }
 
+/// A job past its own `validUntil` whose end could not be read ([`Chain::spent_past`]; an RPC that refuses a state read by block hash,
+/// a Hedera relay before EIP-1898): never `dead` on it, looked at again after [`UNREAD_WAIT`] seconds, the poll skipping it until then.
+pub const EXPIRY_UNREAD: &str = "EXPIRY_UNREAD";
+const UNREAD_WAIT: u64 = 60;
+
+/// The end of a job past its own `validUntil` whose bytes the chain may still take: this node sends it no more.
+pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";
+
+/// [`SEND_WINDOW_CLOSED`] with how long the bytes stay valid: the deadline they sign, or that they sign none.
+pub fn window_closed(w: &Work) -> String {
+    let until = match w.enforced_until {
+        Some(until) => format!("sign the deadline {until}: they stay valid until then"),
+        None => "sign no deadline: they stay valid".into(),
+    };
+    format!(
+        "{SEND_WINDOW_CLOSED}: past the job's own validUntil; its bytes {until} or until their nonce or record is spent: \
+            sign again on the same nonce, or cancel it"
+    )
+}
+
+/// The pipelined lane's refusal of a job past its deadline by its own clock.
+pub const EXPIRED: &str = "expired before submit";
+
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
 /// (group 3l), a liftable PQZ verdict refusal (group 3f), a fee word moved (round 3t), a rotated or unknown key version
-/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`.
+/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A job past its
+/// own `validUntil` ends on one consumption read: "expired" when that block is past the deadline its bytes sign, else
+/// `SEND_WINDOW_CLOSED` (NODE-LANE-0009, submit-lanes.md#expiry-read).
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
+    // over by the runner's own clock (the job's own `validUntil`), or by the contract, which names the deadline
+    let closed = [EXPIRED, crate::adapter::EXPIRED].contains(&reason.as_str());
+    let named = crate::abi::gov_word(&reason, "MetaTxExpired", "validUntil").map(Bound::Time);
+    if closed || named.is_some() {
+        let until = named.or(w.enforced_until);
+        return match chain.spent_past(w.meta.as_ref(), until).await {
+            Ok((true, _)) => Verdict::Consumed(None),
+            Ok((false, true)) => Verdict::Dead(reason),
+            Ok((false, false)) if closed => Verdict::Dead(window_closed(w)),
+            Ok((false, false)) => {
+                Verdict::Requeue(format!("{reason}: the latest block is not past it"))
+            }
+            // a spent nonce is final at any block, also on a node that refuses the pinned read
+            Err(_) if matches!(consumed(chain, w).await, Ok(true)) => Verdict::Consumed(None),
+            Err(e) => Verdict::Hold(
+                format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
+                crate::submit::now() + UNREAD_WAIT,
+            ),
+        };
+    }
     // NODE-LANE-0023, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
     // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
     // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the
@@ -478,6 +548,25 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // setter's `GrantNotReady(31, …)`); every other auditor refusal stays `dead` by name below
     if reason.starts_with("AuditorNotReady") && auditor_op(&w.data) {
         return Verdict::Requeue(format!("AUDITOR_NOT_READY: {reason}"));
+    }
+    // ABS-0007: of a payment's auditor refusals only a signed key version below the current one is final (a version only grows);
+    // the list or an assignment may flip back and the same bytes land, until `validUntil` or a spent nonce (read above)
+    if names_auditor(w).is_some() {
+        let word = |k| crate::abi::gov_word::<u64>(&reason, "AuditorKeyMoved", k);
+        if let (Some(signed), Some(current)) = (word("signedVersion"), word("currentVersion")) {
+            let named = format!("AUDITOR_KEY_MOVED: {reason}");
+            return if signed < current {
+                Verdict::Dead(named)
+            } else {
+                Verdict::Requeue(named)
+            };
+        }
+        if ["AuditorNotListed(", "AuditorNotAssigned("]
+            .iter()
+            .any(|n| reason.starts_with(n))
+        {
+            return Verdict::Requeue(format!("AUDITOR_REFUSED: {reason}"));
+        }
     }
     // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
@@ -941,6 +1030,8 @@ pub struct RelayFee {
     pub params: crate::config::RelayParams,
     /// `relay_fee."<token>"` (NODE-JOB-0037, the fee file): the fee tokens, a rate in wei per base unit.
     pub fees: HashMap<Address, crate::config::TokenFee>,
+    /// `[[chains]] fee_recipient` (NODE-LANE-0010): an envelope's fee paid there is this node's.
+    pub fee_recipient: Option<Address>,
 }
 
 impl RelayFee {
@@ -964,6 +1055,7 @@ impl RelayFee {
             executor: router.create(1),
             params,
             fees,
+            fee_recipient: cfg.fee_recipient,
         }))
     }
 }
@@ -1022,7 +1114,7 @@ pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {
 /// token's `RelayFee` struct binds the rest: from, target, callDataHash, payee, value, validUntil, relayer = the router); the
 /// fee reaches this lane (open mode or bound to it), else the job is refused unless
 /// `relay_bound_payee` (a sponsored job). Returns the inner target, which must be bound to this chain. The gas side
-/// is [`relay_fee_covers`], after the simulation.
+/// is [`Guard::priced`], after the simulation.
 pub fn relay_call_ok(
     rf: &RelayFee,
     lane: Address,
@@ -1054,30 +1146,25 @@ pub fn relay_call_ok(
     Ok(c.target)
 }
 
-/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane, on a
-/// token whose fee-file table sets `convert = true`, must be worth, at its `rate`, at least [`relay_quote`] of the
-/// simulated call (NODE-JOB-0037). No conversion: no check for a native payer; a derived payer is refused unless its token
-/// has a `rate` and `convert = true` ([`relay_price`]). A sponsored fee (bound
-/// elsewhere, `relay_bound_payee`) is not priced. Any other call passes.
-pub fn relay_fee_covers(
-    rf: &RelayFee,
-    lane: Address,
-    data: &[u8],
-    gas: u64,
-    ceiling: u128,
-    l1_fee: u128,
-) -> Result<(), Refusal> {
-    let Some((c, price)) = relay_price(rf, lane, data)? else {
-        return Ok(());
-    };
-    let quote = relay_quote(gas, ceiling, l1_fee);
-    let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
-    if !price.covers(amount, quote) {
+/// A job this node prices: what it pays the node in token base units, one sum, and its fee rule's `rate` (NODE-JOB-0037).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Priced {
+    pub paid: U256,
+    pub rate: crate::config::Rate,
+}
+
+impl Priced {
+    /// The fee covers the lane's known cost (owner rule: the relayer never loses): `paid` at `rate`, converted once, is at
+    /// least [`relay_quote`] of the simulated call.
+    pub fn covers(&self, gas: u64, ceiling: u128, l1_fee: u128) -> Result<(), Refusal> {
+        let quote = relay_quote(gas, ceiling, l1_fee);
+        if self.rate.covers_u256(self.paid, quote) {
+            return Ok(());
+        }
         // the quote follows the fees of the moment (review minor 3): a retry, never a kill
-        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x rate {}/{} wei is below the quote \
-            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.units, price.per)));
+        Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {} x rate {}/{} wei is below the quote \
+            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", self.paid, self.rate.units, self.rate.per)))
     }
-    Ok(())
 }
 
 /// The relay-fee call and its token's rate when the job is priced (the fee reaches this lane and its token converts).
@@ -1113,6 +1200,72 @@ pub(crate) fn relay_price(
         )));
     }
     Ok(rate.map(|rate| (c, rate)))
+}
+
+/// PTX-0040: what a taxed PQZ payment with a fee leg pays this node, in token base units: the envelope's fixed fee when it goes
+/// to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee and the header's
+/// `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no ciphertext,
+/// no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays another UA
+/// than the one the rule names is `RELAY_FEE_REFUSED`.
+async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
+    let Some(r) = w
+        .typed
+        .as_ref()
+        .filter(|t| t.contract == "pqz")
+        .and_then(|_| row(w.data.get(..4)?.try_into().ok()?, "pqz"))
+        .filter(|r| r.name == "UAPqzPayWithTax")
+    else {
+        return Ok(None);
+    };
+    let vals = typed::call_values(r, &w.data).map_err(|e| Refusal::Policy(format!("{e:#}")))?;
+    let arg = |n: &str| {
+        typed::arg_of(r, &vals, n)
+            .map(|x| x.1)
+            .ok_or_else(|| Refusal::Policy(format!("BAD_PAYLOAD: no {n}")))
+    };
+    let word = |n: &str| arg(n).map(|v| typed::word_of(&v).unwrap_or_default());
+    let num = |n: &str| arg(n).map(|v| v.as_uint().map_or(U256::ZERO, |x| x.0));
+    let payee = word("args.feePayee")?;
+    if payee.is_zero() {
+        return Ok(None);
+    }
+    let default = rf.params.default.as_ref();
+    let rule = crate::config::fee_rule(&rf.fees, default, &w.to, Some(&r.signature()));
+    if let Some(ua) = rule.hidden_fee_ua.filter(|ua| *ua != payee) {
+        return Err(Refusal::Policy(format!(
+            "RELAY_FEE_REFUSED: the hidden fee goes to {payee:#x}, not to this node's hidden_fee_ua {ua:#x}"
+        )));
+    }
+    let Some(rate) = rule.rate.filter(|_| rule.convert) else {
+        return Ok(None);
+    };
+    let read = |what: &str, e: SimError| match e {
+        SimError::Transport(e) => Refusal::Transport(format!("{what}: {e}")),
+        SimError::Revert(e) => Refusal::Policy(format!("RELAY_FEE_REFUSED: {what}: {e}")),
+    };
+    // `FeeMode.FIXED` alone states an amount; the token pays it to the submitted recipient, or to the lane when that is 0
+    let to = word("feeRecipient")?;
+    let ours = [Some(Address::ZERO), Some(chain.address()), rf.fee_recipient];
+    let fixed = (num("mode")?.to::<u32>() & crate::metatx::MODE_FEE_MASK) >> 4 == 2;
+    let mut paid = if fixed && ours.into_iter().flatten().any(|a| a.into_word() == to) {
+        num("fee")?
+    } else {
+        U256::ZERO
+    };
+    if rule.hidden_fee_ua.is_some() {
+        let mut units = num("args.feeFloor")?
+            + num("args.feeRateLo")? * num("args.minAmt")? / U256::from(1_000_000);
+        if word("args.beneficiaryUA")? == payee {
+            let tx_fee = chain
+                .call_view(w.to, IPqzToken::confidentialFeeCall {})
+                .await;
+            units = units.saturating_add(tx_fee.map_err(|e| read("confidentialFee()", e))?);
+        }
+        let scale = chain.call_view(w.to, IPqzToken::shieldScaleCall {}).await;
+        let scale = scale.map_err(|e| read("shieldScale()", e))?;
+        paid = paid.saturating_add(units.saturating_mul(scale));
+    }
+    Ok(Some(Priced { paid, rate }))
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -2005,37 +2158,28 @@ impl Guard {
         relay_call(&w.data).map(|c| (subject_key(c.token, c.from), true))
     }
 
-    /// `w` is a call on this chain's relay-fee router: its fee side is [`Guard::relay_covers`].
+    /// `w` is a call on this chain's relay-fee router: its fee side is [`Guard::priced`].
     pub fn is_relay(&self, w: &Work) -> bool {
         self.relay_fee
             .as_ref()
             .is_some_and(|rf| w.meta.is_none() && w.to == rf.router)
     }
 
-    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token that
-    /// does not convert is refused.
-    pub fn relay_priced(&self, lane: Address, w: &Work) -> Result<bool, Refusal> {
-        match &self.relay_fee {
-            Some(rf) if self.is_relay(w) => Ok(relay_price(rf, lane, &w.data)?.is_some()),
-            _ => Ok(false),
+    /// What a job this node prices pays it ([`Priced`]); `None`: no price is asked of it. A relay-fee job on a token that
+    /// converts ([`relay_price`]: a derived payer on a token that does not convert is refused); a sponsored fee (bound
+    /// elsewhere, `relay_bound_payee`) is not priced. A taxed PQZ payment with a fee leg: [`tax_priced`].
+    pub async fn priced(&self, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
+        let Some(rf) = &self.relay_fee else {
+            return Ok(None);
+        };
+        if self.is_relay(w) {
+            let p = relay_price(rf, chain.address(), &w.data)?;
+            return Ok(p.map(|(c, rate)| Priced {
+                paid: c.value,
+                rate,
+            }));
         }
-    }
-
-    /// The fee side of a priced relay-fee job ([`relay_fee_covers`]) at its fee ceiling and L1 data fee.
-    pub fn relay_covers(
-        &self,
-        lane: Address,
-        w: &Work,
-        gas: u64,
-        ceiling: u128,
-        l1_fee: u128,
-    ) -> Result<(), Refusal> {
-        match &self.relay_fee {
-            Some(rf) if self.is_relay(w) => {
-                relay_fee_covers(rf, lane, &w.data, gas, ceiling, l1_fee)
-            }
-            _ => Ok(()),
-        }
+        tax_priced(rf, chain, w).await
     }
 
     /// This chain charges an OP-stack L1 data fee (`params.l1_fee = "op-stack"`).
@@ -3208,7 +3352,7 @@ pub(crate) mod tests {
             for kind in ["token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory", "gov_router", "pqchat", "pqvault", "pqchatstore"] {
                 let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
                     derived_signer: false, derived_side: false };
-                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, meta: None, entry: true, typed: Some(t) };
+                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, entry: true, typed: Some(t) };
                 let e = g.check(&chain, &w).await.unwrap_err();
                 assert!(matches!(&e, Refusal::Policy(r) if r.starts_with("CALL_TARGET_REFUSED")), "{s} on {kind}: {e:?}");
             }
@@ -3260,6 +3404,7 @@ pub(crate) mod tests {
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -3342,6 +3487,7 @@ pub(crate) mod tests {
             data: m.calldata(auth(&sig)),
             valid_until: 4_000_000_000,
             envelope_until: 4_000_000_000,
+            enforced_until: Some(typed::Bound::Time(4_000_000_000)),
             meta: Some(crate::submit::MetaRef::of_ua(token, &m, None)),
             entry: false,
             typed: Some(
@@ -3382,6 +3528,7 @@ pub(crate) mod tests {
             data: data.into(),
             valid_until: 0,
             envelope_until: 0,
+            enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
             entry,
             typed: None,
@@ -5804,6 +5951,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -6557,6 +6705,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -6686,6 +6835,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(typed::Typed {
@@ -7060,6 +7210,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         data: r.sent.to_vec().into(),
                         valid_until: 0,
                         envelope_until: 0,
+                        enforced_until: Some(typed::Bound::Time(0)),
                         meta: None,
                         entry: true,
                         typed: Some(t),
@@ -7186,6 +7337,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -7344,6 +7496,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             data: data.into(),
             valid_until: 0,
             envelope_until: 0,
+            enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
             entry: true,
             typed: Some(typed::Typed {
@@ -8076,6 +8229,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),

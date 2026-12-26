@@ -30,6 +30,9 @@
 #               floor(fee x units / 10^k) >= quote, so round a rate down.
 #   min_amount  the smallest fee, in the token's base units (integer or decimal string).                    PLANNED
 #   amount      the fixed fee of a call, a minimum like min_amount.                                          PLANNED
+#   hidden_fee_ua  (EVM, Hedera) the operator's UA, "0x" and 64 hex digits, that a taxed confidential payment's hidden
+#               fee is paid to. A taxed job whose fee leg pays another UA is RELAY_FEE_REFUSED. With convert = true
+#               the fee's public floor counts towards the gas quote; without this key only the envelope's fee does. BUILT
 # Three states: no fee (charge = false), a fixed minimum (charge = true, convert = false, min_amount or amount),
 # converted (charge = true, convert = true, rate).
 #
@@ -62,6 +65,7 @@
 # charge = true
 # convert = true
 # rate = "3/1000000000000000000"    # 3 wei per 10^18 base units
+# hidden_fee_ua = "0x<64 hex digits>"
 
 # NEAR (node.example.toml's near row): a converting token, yoctoNEAR per base unit.
 ["near:68XTWuVmYJkVmj4HM9zFwXdDiS4DE2KX7RbVBdRERiCk".relay_fee."token.test.near"]

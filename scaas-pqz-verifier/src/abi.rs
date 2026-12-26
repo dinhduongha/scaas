@@ -186,11 +186,19 @@ alloy::sol! {
         function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
             external view returns (bytes);
         function proofSystemId() external view returns (bytes32);
-        function auditorUA() external view returns (bytes32);
         // CTR-PQZ-0043: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
+    }
+
+    /// The refusals of a payment's named auditor that a later state may lift or a key's move decides (`PqzAuditorLib.landing`,
+    /// ABS-0001; `IConfidentialToken`, `IPqzToken`).
+    #[derive(Debug)]
+    interface IPqzAuditor {
+        error AuditorNotListed(bytes32 auditorUA);
+        error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+        error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
     }
 
     /// `IPqzTaxedPayment.TaxedBlobView` (PTX-0034): the record of a taxed payment's blob; `part` 0: a blob of another op.

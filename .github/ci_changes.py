@@ -62,6 +62,19 @@ JOBS = {
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     # the router's SDK gas row, which PqzPoolGas's exclusion row reads (Fable G-3)
     + ["clients/scaas-sdk/gas/reference/GovernanceRouter.json"]
+    # test_pool_ceilings.py and ragequitfit.py self-test (contract-evm-build) and what they read outside the paths above
+    + [
+        f"pqz-core/nethermind/{f}"
+        for f in (
+            "pool_ceilings.py",
+            "test_pool_ceilings.py",
+            "pool-ceilings.json",
+            "pool-prices.json",
+            "pool-evm-bounds/bounds.json",
+            "corpus.py",
+            "calibrate.sh",
+        )
+    ]
     + VENDOR,
     "contract-soroban": ["smartcontracts/soroban/"] + SC + RT,
     "contract-solana": ["smartcontracts/solana/"] + SC + RT,
@@ -72,7 +85,11 @@ JOBS = {
     "contract-sui": ["smartcontracts/move/sui/"] + SC,
     "contract-cosmos": ["smartcontracts/cosmos/"] + SC + RT,
     "contract-ton": ["smartcontracts/ton/"] + SC,
-    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"] + VENDOR + RT,
+    # its e2e builds the reference verifier and pqz-ffi's prover, and starts them; what those two build has its own jobs
+    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"]
+    + ["scaas-pqz-verifier/", "pqz-core/ffi/"]
+    + VENDOR
+    + RT,
     # the network crate and the depth scan it takes from ua-rs (json); its tests read the verdict exchange's fixture through the
     # SDK's verifier double (VWF-0011)
     "scaas-rpc": [
@@ -350,6 +367,8 @@ RUNS_READ = {
     "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
         "nethermind-plugin"
     ],
+    # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
+    "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
     # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
     # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
     # contract-evm's output
@@ -374,7 +393,8 @@ RUNS_READ = {
 # tax (rule.json, envelope.json; plans 2026-12-22-pqz-taxed-payment and 2026-12-22-zether-taxed-payment): the jobs of every
 # reader the two plans give the files, those not written yet too: the pqz job (pqzl, pqz-ffi), clientkeys (the generator's
 # --check), zether-prover, forge's taxed tests, ua-rs and the signer wrappers over it, the SDK and the node.
-FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
+# The node's e2e starts pqz-ffi's binaries and reads no pool row: a change of the rows alone stays with the other builders.
+FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes and j != "node"]
 # the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
 # pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows); the signer wrappers' pool
 # readers (Tasks 22, 23), ua-dart (Task 23b) and the wasm32 readers, which compile the rows in (Task 24)
@@ -594,6 +614,8 @@ if __name__ == "__main__":
     for p in ("pqz-core/nethermind/runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json",
               "clients/scaas-sdk/gas/reference/GovernanceRouter.json"):  # fmt: skip
         assert needed([p])["contract-evm"], p
+    for f in ("pool_ceilings.py", "test_pool_ceilings.py", "pool-ceilings.json", "pool-prices.json", "pool-evm-bounds/bounds.json"):  # fmt: skip
+        assert needed([f"pqz-core/nethermind/{f}"])["contract-evm"], f
     assert not needed(["pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md"])["contract-evm"]
     # the script tests run genesis-hash.py --check and every Python producer of chain_uid over eth.py and the genesis files
     for p in ("genesis-hash.py", "eth.py", "scaas-testnet/genesis.json", "scaas-testnet/reset4-rescue-vault.json"):
@@ -701,6 +723,7 @@ if __name__ == "__main__":
             for i in (1, 2, 3)
         ),
         "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
+        "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json",
     ):
         assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
     assert needed(["pqz-core/nethermind/chain/copy-genesis.py"])["pqz"]
@@ -779,7 +802,12 @@ if __name__ == "__main__":
         "scaas-pqz-verifier",
     }
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
-    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "docs"}
+    assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["node"]
+    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {
+        "scaas-pqz-verifier",
+        "node",
+        "docs",
+    }
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
     # zether-pool L3 Task 25b: ua-dart's own job, and frb's whose signing path reads its digests
     assert {j for j, r in needed(["clients/ua-dart/lib/src/pool.dart"]).items() if r} >= {"ua-dart", "ua-dart-frb"}
