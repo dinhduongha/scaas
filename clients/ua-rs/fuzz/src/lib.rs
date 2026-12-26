@@ -42,7 +42,7 @@ use std::fmt::Debug;
 use std::sync::OnceLock;
 
 /// `(target, length cap, depth cap)` of each JSON decoder (the crate's constants, spec §9.3).
-const TYPED: (usize, usize) = (64 * 1024, 8);
+const TYPED: (usize, usize) = (1_310_720, 8);
 const EXPECT: (usize, usize) = (16 * 1024, 4);
 const TX: (usize, usize) = (16 * 1024, 4);
 const VAULT: (usize, usize) = (2 << 20, 2);

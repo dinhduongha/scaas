@@ -55,8 +55,8 @@ pub const EXIT_LAG_MAX: u64 = 16;
 const REMOVALS_MAX: u64 = 64;
 /// The epochs of a vault read at most (ponytail: one cap; a longer history needs paging by the caller).
 const EPOCHS_MAX: u64 = 1024;
-/// The SDK's typed-data parser takes 64 KiB: a batch's typed JSON stays under it.
-const TYPED_MAX: usize = 64 * 1024;
+/// The SDK's typed-data parser takes 1.25 MiB: a batch's typed JSON stays under it.
+const TYPED_MAX: usize = 1_310_720;
 /// The recovery scan's gap limit (spec §6.1): 20 empty per-vault indexes end it.
 pub const GAP: u32 = 20;
 
@@ -1579,7 +1579,7 @@ impl PqVault {
         Ok((self.edit_from(v, latest, src, merged, payer).await?, m))
     }
 
-    /// `items` as batches sized by `limits` (each under the gas bound and the SDK's 64-KiB typed-data cap), each one record
+    /// `items` as batches sized by `limits` (each under the gas bound and the SDK's 1.25-MiB typed-data cap), each one record
     /// prepared for its review.
     pub async fn create_items(
         &self,

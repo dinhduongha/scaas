@@ -143,7 +143,7 @@ TASKS["11"] = [
     ),
     (
         "sink-not-looked-for-in-a-list",
-        [(_E, ".is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w)));", ".is_some_and(|a| a.iter().any(|x| elem.is_empty() && self.word_in(elem, x, w)));")],
+        [(_E, ".is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w, p)));", ".is_some_and(|a| a.iter().any(|x| elem.is_empty() && self.word_in(elem, x, w, p)));")],
         _SINK,
         "UAPqzTransfer/args/legs/0/ua = 0x",
     ),

@@ -22,6 +22,9 @@ pub fn app_id() -> [u8; 32] {
     keccak256(APP_ID_TAG.as_bytes())
 }
 
+/// The longest typed data of a record: 64 KiB, so a message's ciphertext is at most the 16,384-B bucket (CLI-PQC-0003).
+const TYPED_MAX: usize = 64 * 1024;
+
 /// The type strings, exactly as the specs fix them (UA-7 §4, public topics §2).
 pub const TYPE_STRINGS: &[(&str, &str)] = &[
     ("MemberKey", "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"),
@@ -159,7 +162,7 @@ fn fields(name: &str) -> Option<Value> {
 }
 
 /// The typed data of the struct `name` (a type string above) holding `message` (its fields by name, `0x` hex bytes), in
-/// `DS_C`. `Argument` for an unknown name; the message's own checks are the EIP-712 encoder's.
+/// `DS_C`. `Argument` for an unknown name or past [`TYPED_MAX`]; the message's own checks are the EIP-712 encoder's.
 pub fn typed(name: &str, message: Value) -> Result<TypedData> {
     let mut types = serde_json::Map::new();
     types.insert(
@@ -189,7 +192,11 @@ pub fn typed(name: &str, message: Value) -> Result<TypedData> {
         "domain": {"name": "SCaaS PqChat", "version": "1"},
         "message": message,
     });
-    TypedData::from_json(&serde_json::to_vec(&v).map_err(|_| Error::Argument)?)
+    let json = serde_json::to_vec(&v).map_err(|_| Error::Argument)?;
+    if json.len() > TYPED_MAX {
+        return Err(Error::Argument);
+    }
+    TypedData::from_json(&json)
 }
 
 /// `hashStruct(Wrap)`: one entry of a session's or epoch's `wrapHashes`.

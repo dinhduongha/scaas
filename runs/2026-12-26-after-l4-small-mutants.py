@@ -6,7 +6,7 @@ CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYF
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
 an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
 pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome), PROOF (the length of a `proof` argument
-and of any other `bytes`).
+and of any other `bytes`), TYPED (the length of a typed-data JSON, and work that does not grow faster than it).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -759,6 +759,49 @@ TASKS["PROOF"] = [
         [(ENTRIES, '("bytes", "proof") if', '("bytes", _) if')],
         BOUND,
         "accHint of 65537 bytes",
+    ),
+]
+
+EIP712 = "clients/ua-rs/src/wallet/eip712.rs"
+_RS = "cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline"
+ONCE = f"{_RS} --lib -- --exact wallet::eip712::tests::a_type_is_looked_up_once_per_pass"
+_LEN = "const MAX_LEN: usize = 1_310_720;"
+TASKS["TYPED"] = [
+    (
+        "typed-data-of-64-KiB-at-most",
+        [(EIP712, _LEN, "const MAX_LEN: usize = 64 * 1024;")],
+        f"{_RS} --test wallet_typed -- --exact typed_data_takes_a_pqzh_proof",
+        "a proof of 327,680 B",
+    ),
+    (
+        "typed-data-one-past-the-cap",
+        [(EIP712, _LEN, "const MAX_LEN: usize = 1_310_721;")],
+        f"{_RS} --test wallet_typed -- --exact typed_data_of_small_members_at_the_cap",
+        "left: None",
+    ),
+    (
+        "a-type-text-looked-up-for-every-value",
+        [(EIP712, "            return *s;\n", "            let _ = s;\n")],
+        ONCE,
+        "a text looked up again",
+    ),
+    (
+        "a-type-hashed-for-every-text",
+        [(EIP712, "(fields, *hash)", "(fields, (*hash, keccak256(self.encode_type_of(name).as_bytes())).1)")],
+        ONCE,
+        "a type hashed again",
+    ),
+    (
+        "a-chat-record-as-long-as-any-typed-data",
+        [
+            (
+                "clients/ua-rs/src/wallet/pqchat.rs",
+                "const TYPED_MAX: usize = 64 * 1024;",
+                "const TYPED_MAX: usize = 1_310_720;",
+            )
+        ],
+        sdk("--test pqchat_keys", "message_envelope_payload_and_content_rows"),
+        "left: Ok(32784)",
     ),
 ]
 

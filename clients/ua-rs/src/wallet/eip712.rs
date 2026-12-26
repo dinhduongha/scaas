@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! EIP-712 (spec §5.3; T4): [`TypedData`] `{types, primaryType, domain, message}` as `eth_signTypedData_v4`, read through
-//! `bounded::json` with the caps of spec §9.3 (64 KiB, JSON depth 8, ≤ 32 struct types, ≤ 64 fields each, type references acyclic
+//! `bounded::json` with the caps of spec §9.3 (1.25 MiB, JSON depth 8, ≤ 32 struct types, ≤ 64 fields each, type references acyclic
 //! and ≤ 8 deep, arrays ≤ 1,024), and one generic hasher (`encodeType` with the referenced types sorted, `hashStruct`,
 //! `0x1901 ‖ domain ‖ struct`). **The hasher is faithful** (clientkeys `hashTypedData`): it hashes the values supplied, never
 //! rewrites one; a field missing from `message` is its zero value, a field not in its type is refused, `int` is two's complement,
@@ -19,10 +19,12 @@ use super::signer::SignRequest;
 use super::{bounded, Error, Result};
 use crate::{keccak256, Domain, REGISTRY_NAME};
 use serde_json::{Map, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
-const MAX_LEN: usize = 64 * 1024;
+/// A PQZ debit's typed data holds its proof in hex: 655,362 characters at the PQZH bound of 327,680 B. The node's own cap for a
+/// job (`OP_BODY_MAX`).
+const MAX_LEN: usize = 1_310_720;
 const MAX_JSON_DEPTH: usize = 8;
 const MAX_TYPES: usize = 32;
 const MAX_FIELDS: usize = 64;
@@ -43,6 +45,18 @@ fn fill(v: Option<&Value>, n: &Cell<usize>) -> Result<()> {
     }
     Ok(())
 }
+
+/// One pass over a value: its absent values so far, and what each type's text stands for, looked up once. A struct's name and its
+/// `encodeType` are as long as the input makes them, so comparing or hashing them for every value would cost their length times
+/// the number of values. The key of `at` is where the text stands in `types`, which the pass borrows.
+#[derive(Default)]
+struct Pass<'a> {
+    absent: Cell<usize>,
+    at: RefCell<BTreeMap<(*const u8, usize), Option<Struct<'a>>>>,
+    hashes: RefCell<BTreeMap<&'a str, [u8; 32]>>,
+}
+/// A struct's fields and its type hash.
+type Struct<'a> = (&'a Fields, [u8; 32]);
 
 const DOMAIN: &str = "EIP712Domain";
 /// The `EIP712Domain` fields in EIP-712 order.
@@ -548,8 +562,29 @@ impl TypedData {
         }
     }
 
-    fn hash_struct(&self, name: &str, v: Option<&Value>, n: &Cell<usize>) -> Result<[u8; 32]> {
-        let fields = self.types.get(name).ok_or(Error::Argument)?;
+    /// The struct the type text `ty` (a part of `self`) names, `None` for an atom.
+    fn structure<'a>(&'a self, ty: &'a str, p: &Pass<'a>) -> Option<Struct<'a>> {
+        let key = (ty.as_ptr(), ty.len());
+        if let Some(s) = p.at.borrow().get(&key) {
+            return *s;
+        }
+        let s = self.types.get_key_value(ty).map(|(name, fields)| {
+            let mut hashes = p.hashes.borrow_mut();
+            let hash = hashes
+                .entry(name)
+                .or_insert_with(|| keccak256(self.encode_type_of(name).as_bytes()));
+            (fields, *hash)
+        });
+        p.at.borrow_mut().insert(key, s);
+        s
+    }
+
+    fn hash_struct<'a>(
+        &'a self,
+        (fields, type_hash): Struct<'a>,
+        v: Option<&Value>,
+        p: &Pass<'a>,
+    ) -> Result<[u8; 32]> {
         let empty = Map::new();
         let o = match v {
             None | Some(Value::Null) => &empty,
@@ -559,25 +594,30 @@ impl TypedData {
         if o.keys().any(|k| !fields.iter().any(|(n, _)| n == k)) {
             return Err(Error::Argument);
         }
-        let mut enc = keccak256(self.encode_type_of(name).as_bytes()).to_vec();
+        let mut enc = type_hash.to_vec();
         for (f, ty) in fields {
-            enc.extend_from_slice(&self.encode_value(ty, o.get(f), n)?);
+            enc.extend_from_slice(&self.encode_value(ty, o.get(f), p)?);
         }
         Ok(keccak256(&enc))
     }
 
-    fn encode_value(&self, ty: &str, v: Option<&Value>, n: &Cell<usize>) -> Result<[u8; 32]> {
-        fill(v, n)?;
+    fn encode_value<'a>(
+        &'a self,
+        ty: &'a str,
+        v: Option<&Value>,
+        p: &Pass<'a>,
+    ) -> Result<[u8; 32]> {
+        fill(v, &p.absent)?;
         if let Some((elem, len)) = outer(ty)? {
             let items = items(v, len)?;
             let mut enc = Vec::with_capacity(32 * items.len());
             for x in items {
-                enc.extend_from_slice(&self.encode_value(elem, x, n)?);
+                enc.extend_from_slice(&self.encode_value(elem, x, p)?);
             }
             return Ok(keccak256(&enc));
         }
-        if self.types.contains_key(ty) {
-            return self.hash_struct(ty, v, n);
+        if let Some(s) = self.structure(ty, p) {
+            return self.hash_struct(s, v, p);
         }
         encode_atom(ty, v)
     }
@@ -593,7 +633,11 @@ impl TypedData {
     }
     /// `hashStruct(primaryType, message)`.
     pub fn struct_hash(&self) -> Result<[u8; 32]> {
-        self.hash_struct(&self.primary_type, Some(&self.message), &Cell::new(0))
+        let p = Pass::default();
+        let s = self
+            .structure(&self.primary_type, &p)
+            .ok_or(Error::Argument)?;
+        self.hash_struct(s, Some(&self.message), &p)
     }
     /// `keccak256(0x1901 ‖ domain separator ‖ struct hash)`: the digest a signature is over.
     pub fn digest(&self) -> Result<[u8; 32]> {
@@ -616,18 +660,18 @@ impl TypedData {
     }
     /// Whether a `bytes32` of the message, a nested struct's or an array's too, has the value `w`, however its hex is spelled.
     pub(crate) fn names_word(&self, w: &[u8; 32]) -> bool {
-        self.word_in(&self.primary_type, &self.message, w)
+        self.word_in(&self.primary_type, &self.message, w, &Pass::default())
     }
-    fn word_in(&self, ty: &str, v: &Value, w: &[u8; 32]) -> bool {
+    fn word_in<'a>(&'a self, ty: &'a str, v: &Value, w: &[u8; 32], p: &Pass<'a>) -> bool {
         if let Ok(Some((elem, _))) = outer(ty) {
             return v
                 .as_array()
-                .is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w)));
+                .is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w, p)));
         }
-        match self.types.get(ty) {
-            Some(fields) => fields
+        match self.structure(ty, p) {
+            Some((fields, _)) => fields
                 .iter()
-                .any(|(n, t)| v.get(n).is_some_and(|x| self.word_in(t, x, w))),
+                .any(|(n, t)| v.get(n).is_some_and(|x| self.word_in(t, x, w, p))),
             None => ty == "bytes32" && encode_atom(ty, Some(v)).is_ok_and(|x| x == *w),
         }
     }
@@ -1761,4 +1805,43 @@ pub(crate) fn typed_data_of(
     td.validate()?;
     td.message = td.canonical(d.primary, Some(message), &Cell::new(0))?;
     Ok(td)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A digest looks each type's text up once and hashes each struct's `encodeType` once, however many values stand under it:
+    /// what the pass kept is what the next value gets, so a kept hash changed here changes the digest.
+    #[test]
+    fn a_type_is_looked_up_once_per_pass() {
+        let td = TypedData::from_value(serde_json::json!({
+            "types": {"S": [{"name": "v", "type": "T[]"}], "T": [{"name": "a", "type": "U[]"}],
+                "U": [{"name": "x", "type": "uint8"}]},
+            "primaryType": "S", "domain": {},
+            "message": {"v": vec![serde_json::json!({"a": [{"x": 1}, {"x": 2}]}); 1024]},
+        }))
+        .unwrap();
+        fn hashed<'a>(td: &'a TypedData, p: &Pass<'a>) -> [u8; 32] {
+            let s = td.structure(&td.primary_type, p).unwrap();
+            td.hash_struct(s, Some(&td.message), p).unwrap()
+        }
+        let p = Pass::default();
+        let own = hashed(&td, &p);
+        assert_eq!(own, td.struct_hash().unwrap());
+        // S, T, U and `uint8`; the hashes of the three structs
+        let kept = (p.at.borrow().len(), p.hashes.borrow().len());
+        assert_eq!(kept, (4, 3));
+        for s in p.at.borrow_mut().values_mut().flatten() {
+            s.1[0] ^= 1;
+        }
+        assert_ne!(hashed(&td, &p), own, "a text looked up again");
+        p.at.borrow_mut().clear();
+        assert_eq!(hashed(&td, &p), own);
+        p.at.borrow_mut().clear();
+        for h in p.hashes.borrow_mut().values_mut() {
+            h[0] ^= 1;
+        }
+        assert_ne!(hashed(&td, &p), own, "a type hashed again");
+    }
 }

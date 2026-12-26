@@ -2754,7 +2754,7 @@ pub extern "C" fn scaas_ua_sign_bls_multi_pop(
     })
 }
 
-/// A native EVM key's EIP-712 signature (r || s || v) of `typed_data_json` (64 KiB, depth 8), only if it is what `expect_json`
+/// A native EVM key's EIP-712 signature (r || s || v) of `typed_data_json` (1.25 MiB, depth 8), only if it is what `expect_json`
 /// (clientkeys `expectDigest` input `{check, ...}`, 16 KiB, depth 4) says the user confirmed: else SCAAS_UA_ERR_POLICY_REFUSED.
 #[no_mangle]
 pub extern "C" fn scaas_ua_sign_typed(

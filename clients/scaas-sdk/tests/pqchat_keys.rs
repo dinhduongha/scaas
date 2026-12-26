@@ -549,8 +549,8 @@ async fn message_envelope_payload_and_content_rows() {
                 text,
             )
             .await;
-        // a record whose ciphertext passes the 16,384-B bucket is refused when signed: its typed data's JSON passes the
-        // EIP-712 bound of 64 KiB (ua-rs `eip712::MAX_LEN`), so S5 sends at most 16,380 B of content
+        // a record whose ciphertext passes the 16,384-B bucket is refused when signed: its typed data's JSON passes a
+        // record's bound of 64 KiB (ua-rs `pqchat::TYPED_MAX`), so S5 sends at most 16,380 B of content
         let p = c["paddedLength"].as_u64().unwrap();
         let want = if p <= 16384 {
             Ok(p + 16)

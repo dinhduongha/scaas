@@ -296,7 +296,7 @@ pub enum Domain {
 }
 
 /// The EIP-712 JSON of `r` in `domain` (what `sign_pqvault_record` and `verify_pqvault_record` take; the SDK's typed-data
-/// parser holds it to 64 KiB, so a batch is sized by it too: `batch` below).
+/// parser holds it to 1.25 MiB, so a batch is sized by it too: `batch` below).
 pub fn typed_json<R: Record>(r: &R, domain: Domain) -> Result<String, serde_json::Error> {
     let mut types = serde_json::Map::new();
     let s = |n: &str| json!({"name": n, "type": "string"});
