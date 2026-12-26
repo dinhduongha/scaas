@@ -14,12 +14,12 @@ use std::time::Duration;
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
-use scaas_node::adapter::{index_step, lane_step, ChainAdapter};
+use scaas_node::adapter::{index_step, lane_step, ChainAdapter, TxStatus};
 use scaas_node::adapters::ton::{
     b64encode, boc_serialize, envelope_hash, Addr, Api, Builder, TonAdapter, W5,
 };
 use scaas_node::config::{ChainCfg, ExternalPullCfg, FinalityCfg};
-use scaas_node::external_pull::ExternalPull;
+use scaas_node::external_pull::{ExternalPull, Job};
 use scaas_node::keys::{lane_secret, Seed};
 use scaas_node::signer::{Curve, LocalSigner, Signer};
 use serde_json::{json, Value};
@@ -539,5 +539,84 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
             .count(),
         4,
         "mints carry no payRef: no event"
+    );
+}
+
+/// NODE-LANE-0026: a lane wallet with almost no balance. A transaction that exists has used the wallet's seqno, gas running out after
+/// the message was taken included; one that does not exist has used none.
+#[tokio::test]
+#[ignore]
+async fn a_gram_lane_transaction_uses_its_seqno_near_zero_balance() {
+    let (_shim, url) = start_shim(32002).await;
+    let st = shim(&url, "/shim/state", Value::Null).await;
+    let global_id = st["global_id"].as_i64().unwrap() as i32;
+    let master = Addr::parse(st["masters"]["A"].as_str().unwrap()).unwrap();
+    // nanoGRAM of each lane; the first is the one that builds
+    let funds: [u64; 10] = [
+        5_000_000_000,
+        500_000,
+        1_000_000,
+        1_500_000,
+        2_000_000,
+        2_500_000,
+        3_000_000,
+        4_000_000,
+        6_000_000,
+        10_000_000,
+    ];
+    let seed = Seed::from_phrase(ART24.as_bytes(), None).unwrap();
+    let lanes: Vec<u32> = (10..10 + funds.len() as u32).collect();
+    let signers: Vec<LocalSigner> = lanes
+        .iter()
+        .map(|&i| {
+            let (c, k) = lane_secret(&seed, "ton", i).unwrap();
+            LocalSigner::new(c, &k).unwrap()
+        })
+        .collect();
+    let mut params = toml::Table::new();
+    params.insert("global_id".into(), toml::Value::Integer(global_id as i64));
+    let cfg = ChainCfg {
+        family: "ton".into(),
+        network: Some("localnet".into()),
+        rpc_urls: vec![url.clone()],
+        lanes,
+        params,
+        ..Default::default()
+    };
+    let adapter = TonAdapter::new(&cfg, &signers).unwrap();
+    for (l, n) in adapter.lanes().iter().zip(funds) {
+        let to = json!({"address": l.address, "nanoton": n.to_string()});
+        shim(&url, "/shim/fund", to).await;
+    }
+    let api = Api::new(&url, None).unwrap();
+    let (alice, shop) = (subject(1, global_id), subject(2, global_id));
+    let to = json!({"master": master.raw(), "to": alice.addr.raw(), "amount": "1000"});
+    shim(&url, "/shim/mint", to).await;
+    let wallet = wallet_of(&api, &master, &alice.addr).await;
+    let (mut ran, mut refused) = (0, 0);
+    for (lane, funded) in funds.into_iter().enumerate().skip(1) {
+        let id = 100 + lane as i64;
+        let (l, r) = ([lane as u8; 32], [0xe0 + lane as u8; 32]);
+        let j = signed_pay(&alice, global_id, &wallet, &shop.addr, 1, l, r, id);
+        let j: Job = serde_json::from_value(j).unwrap();
+        // the simulation is of the contract's getters, not of the lane's wallet
+        let built = adapter.build(&j, 0).await.unwrap();
+        // twice: the first message deploys the wallet, the second finds it there
+        for round in 0..2 {
+            let before = adapter.sequence(lane).await.unwrap();
+            let signed = adapter.sign(built.clone(), lane, before).await.unwrap();
+            let sent = adapter.submit(&signed).await;
+            let status = adapter.tx_status(&signed.tx_id).await.unwrap();
+            let after = adapter.sequence(lane).await.unwrap();
+            println!("GATE lane of {funded} nanoGRAM, message {round}: seqno {before} -> {after}, {status:?}, sent {sent:?}");
+            let there = status != TxStatus::Unknown;
+            assert_eq!(after - before, u64::from(there), "{funded}: {status:?}");
+            ran += u32::from(there);
+            refused += u32::from(!there);
+        }
+    }
+    assert!(
+        ran > 0 && refused > 0,
+        "both sides of the edge: {ran} ran, {refused} refused"
     );
 }

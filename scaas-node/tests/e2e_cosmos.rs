@@ -33,6 +33,9 @@ const REST: &str = "http://127.0.0.1:31991";
 const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
     abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 
+/// The tests share the container's name and ports.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 struct Devnet;
 impl Drop for Devnet {
     fn drop(&mut self) {
@@ -443,6 +446,7 @@ fn states(o: &Arc<Mutex<FakeExternalPull>>, id: i64) -> Vec<String> {
 #[tokio::test]
 #[ignore]
 async fn cosmos_payment_lanes_finality_and_anti_lock() {
+    let _one = ONE.lock().await;
     let seed = Seed::from_words(MNEMONIC, None).unwrap();
     let signers: Vec<LocalSigner> = (0..2)
         .map(|i| {
@@ -584,4 +588,185 @@ async fn cosmos_payment_lanes_finality_and_anti_lock() {
                 && e["tx_hash"].as_str().unwrap().starts_with("0x")
         );
     }
+}
+
+/// `script` in the devnet's shell, its output's first JSON.
+fn sh(script: &str) -> Value {
+    let out = Command::new("docker")
+        .args(["exec", NAME, "sh", "-c", script])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{script}: {err}");
+    serde_json::from_str(text.trim()).unwrap_or_else(|_| json!(text.trim()))
+}
+
+/// The first field `name` anywhere in `v`, a number or its text.
+fn number(v: &Value, name: &str) -> Option<u64> {
+    let of = |x: &Value| x.as_u64().or_else(|| x.as_str()?.parse().ok());
+    match v {
+        Value::Object(o) => o
+            .get(name)
+            .and_then(of)
+            .or_else(|| o.values().find_map(|x| number(x, name))),
+        Value::Array(a) => a.iter().find_map(|x| number(x, name)),
+        _ => None,
+    }
+}
+
+async fn comet(method: &str, params: Value) -> Value {
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let r = scaas_rpc::tls::client().post(RPC).json(&body).send().await;
+    let v: Value = r.unwrap().json().await.unwrap();
+    assert!(v["error"].is_null(), "{method}: {v}");
+    v["result"].clone()
+}
+
+/// The result of `tx` in the first block above `from` that lists it, and that block; `None` within ten blocks.
+async fn listed(tx: &str, from: u64) -> Option<(u64, Value)> {
+    for h in from + 1..from + 11 {
+        while number(&comet("status", json!({})).await, "latest_block_height").unwrap() < h {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let at = json!({"height": h.to_string()});
+        let b = comet("block", at.clone()).await;
+        let txs = b["block"]["data"]["txs"].as_array().cloned();
+        let i = txs.unwrap_or_default().iter().position(|t| t == tx);
+        if let Some(i) = i {
+            let r = comet("block_results", at).await;
+            return Some((h, r["txs_results"][i].clone()));
+        }
+    }
+    None
+}
+
+/// NET-COS-0014, what leaves the sequence unused. Three transactions of one account that all pass `CheckTx`, in one block: the first sends
+/// almost all away; the second's fee is above what is left (`sdk` 5); the third can pay but signs one sequence too far (`sdk` 32). Both
+/// are listed as failed with no event of the handler, pay nothing and use no sequence, and the second's bytes land once the account
+/// holds the fee. Then one whose message runs out of gas: `tx` events, the fee paid, the sequence raised.
+#[tokio::test]
+#[ignore]
+async fn an_ante_failure_in_a_block_pays_no_fee() {
+    let _one = ONE.lock().await;
+    let _net = start(&[]).await;
+    const TX: &str = "--keyring-backend test --chain-id scaas-1 -o json";
+    let height =
+        || async { number(&comet("status", json!({})).await, "latest_block_height").unwrap() };
+    let named = |r: &Value, key: &str| {
+        let events = r["events"].as_array().cloned().unwrap_or_default();
+        events.iter().any(|e| {
+            let all = e["attributes"].as_array().cloned().unwrap_or_default();
+            e["type"] == "tx" && all.iter().any(|a| a["key"] == key)
+        })
+    };
+    let mut seen = false;
+    for n in 0..10 {
+        let who = format!("poor{n}");
+        sh(&format!(
+            "wasmd keys add {who} --keyring-backend test >/dev/null 2>&1"
+        ));
+        let addr = sh(&format!("wasmd keys show {who} -a --keyring-backend test"));
+        let addr = addr.as_str().unwrap().to_string();
+        let account = || sh(&format!("wasmd q auth account {addr} -o json"));
+        let sequence = || number(&account(), "sequence").unwrap_or(0);
+        let balance = || {
+            let b = sh(&format!("wasmd q bank balance {addr} ustake -o json"));
+            number(&b, "amount").unwrap_or(0)
+        };
+        let fund = |amount: u64| {
+            let r = sh(&format!(
+                "wasmd tx bank send deployer {addr} {amount}ustake -y {TX}"
+            ));
+            assert_eq!(r["code"], 0, "{r}");
+        };
+        let holds = |at_least: u64| async move {
+            for _ in 0..100 {
+                if balance() >= at_least {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            panic!("the account was not funded");
+        };
+        fund(1_000_000);
+        holds(1).await;
+        let id = number(&account(), "account_number").unwrap();
+        let signed = |amount: u64, fee: u64, gas: u64, sequence: u64| {
+            let f = format!("$HOME/{who}-{sequence}-{gas}");
+            let r = sh(&format!(
+                "D=$(wasmd keys show deployer -a --keyring-backend test) && \
+                 wasmd tx bank send {addr} $D {amount}ustake --fees {fee}ustake --gas {gas} --generate-only {TX} > {f} && \
+                 wasmd tx sign {f} --from {who} --offline --account-number {id} --sequence {sequence} {TX} > {f}s && \
+                 wasmd tx encode {f}s"
+            ));
+            r.as_str().unwrap().to_string()
+        };
+        let txs = [
+            signed(970_000, 10_000, 200_000, 0),
+            signed(1, 500_000, 200_000, 1),
+            signed(1, 10_000, 200_000, 2),
+        ];
+        let from = height().await;
+        let mut taken = true;
+        for tx in &txs {
+            let r = comet("broadcast_tx_sync", json!({"tx": tx})).await;
+            taken &= r["code"] == 0;
+        }
+        if !taken {
+            continue; // a block came between them: refused before the mempool
+        }
+        let mut at = vec![];
+        for tx in &txs {
+            at.push(listed(tx, from).await);
+        }
+        let [Some((h0, _)), Some((h, poor)), Some((h2, wrong))] = &at[..] else {
+            continue;
+        };
+        if h0 != h || h != h2 {
+            continue;
+        }
+        println!(
+            "GATE block {h}: {poor}; {wrong}; sequence {}, balance {}",
+            sequence(),
+            balance()
+        );
+        for (r, code) in [(poor, 5), (wrong, 32)] {
+            assert_eq!((&r["codespace"], &r["code"]), (&json!("sdk"), &json!(code)));
+            assert!(!named(r, "fee") && !named(r, "acc_seq"), "{r}");
+        }
+        assert_eq!(
+            (sequence(), balance()),
+            (1, 20_000),
+            "no sequence used, no fee paid"
+        );
+        fund(1_000_000);
+        holds(20_001).await;
+        assert_eq!(balance(), 1_020_000, "nothing owed");
+        let again = comet("broadcast_tx_sync", json!({"tx": txs[1]})).await;
+        assert_eq!(again["code"], 0, "the same bytes: {again}");
+        let (h, r) = listed(&txs[1], *h).await.expect("listed again");
+        println!("GATE block {h}: {r}");
+        assert_eq!(r["code"], 0, "the same bytes land");
+        assert_eq!(sequence(), 2);
+        // enough gas for the handler, not for the message: the first that `CheckTx` takes
+        let mut out = None;
+        for gas in (30_000..120_000).step_by(2_000) {
+            let tx = signed(1, 10_000, gas, 2);
+            let (from, before) = (height().await, balance());
+            let r = comet("broadcast_tx_sync", json!({"tx": tx})).await;
+            if r["code"] == 0 {
+                out = Some((gas, before, listed(&tx, from).await.expect("listed").1));
+                break;
+            }
+        }
+        let (gas, before, r) = out.expect("a gas limit that the handler fits");
+        println!("GATE gas limit {gas}: {r}");
+        assert_eq!((&r["codespace"], &r["code"]), (&json!("sdk"), &json!(11)));
+        assert!(named(&r, "fee") && named(&r, "acc_seq"), "{r}");
+        assert_eq!((sequence(), balance()), (3, before - 10_000));
+        seen = true;
+        break;
+    }
+    assert!(seen, "no block held the three transactions");
 }

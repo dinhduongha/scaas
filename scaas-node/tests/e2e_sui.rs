@@ -42,6 +42,9 @@ const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon 
                         abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 const SHOP: &str = "0x5e";
 
+/// The tests share the localnet's ports.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 struct Net(Child);
 impl Drop for Net {
     fn drop(&mut self) {
@@ -77,7 +80,7 @@ async fn rpc(method: &str, params: Value) -> Value {
     v["result"].clone()
 }
 
-async fn start_localnet() -> Net {
+async fn start_localnet(more: &[&str]) -> Net {
     let child = Command::new("sui")
         .args([
             "start",
@@ -86,6 +89,7 @@ async fn start_localnet() -> Net {
             "--fullnode-rpc-port",
             "31970",
         ])
+        .args(more)
         .env("RUST_LOG", "error")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -475,7 +479,8 @@ fn states_of(state: &Arc<Mutex<FakeExternalPull>>, id: i64) -> Vec<String> {
 #[ignore]
 async fn sui_payments_relay_finalize_and_never_lock_each_other() {
     let _ = tracing_subscriber::fmt().with_env_filter("warn").try_init();
-    let _net = start_localnet().await;
+    let _one = ONE.lock().await;
+    let _net = start_localnet(&[]).await;
     let root_dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../smartcontracts/move/sui");
 
     // Deployer (môi trường) và alice (chủ thể: KHÔNG bao giờ có gas).
@@ -824,4 +829,121 @@ async fn sui_payments_relay_finalize_and_never_lock_each_other() {
     assert!(tx.len() == 66 && ing[0]["block_hash"].as_str().unwrap().len() == 66);
     let shop_coins = rpc("suix_getAllBalances", json!([shop])).await;
     assert_eq!(shop_coins.as_array().unwrap().len(), 2, "{shop_coins}");
+}
+
+/// NODE-LANE-0026's open point: a failed transaction read before a checkpoint holds it, near an epoch's end. Past the epoch it is in a
+/// checkpoint with the same effects, and its gas coin has moved once. `sui start` cannot stop its checkpoints alone, so the test sends
+/// one failure after another through three epochs in place of that.
+#[tokio::test]
+#[ignore]
+async fn a_sui_failure_before_a_checkpoint_survives_the_epoch() {
+    let _one = ONE.lock().await;
+    let _net = start_localnet(&["--epoch-duration-ms", "15000"]).await;
+    let lane = LocalSigner::new(Curve::Ed25519, &sha256(b"failing")).unwrap();
+    let me = lane_address(&lane.public_key());
+    faucet(&me).await;
+    faucet(&me).await;
+    let mut params = toml::Table::new();
+    params.insert("package".into(), toml::Value::String("0x2".into()));
+    let journal = concat!(env!("CARGO_TARGET_TMPDIR"), "/sui-failing-journal");
+    let _ = std::fs::remove_dir_all(journal);
+    params.insert("lane_journal".into(), toml::Value::String(journal.into()));
+    let cfg = ChainCfg {
+        family: "sui".into(),
+        network: Some("localnet".into()),
+        rpc_urls: vec![RPC.into()],
+        lanes: vec![0],
+        params,
+        ..Default::default()
+    };
+    let adapter = scaas_node::adapters::build(&cfg, std::slice::from_ref(&lane)).unwrap();
+    let epoch = || async {
+        let n = rpc("sui_getLatestCheckpointSequenceNumber", json!([])).await;
+        let c = rpc("sui_getCheckpoint", json!([n])).await;
+        c["epoch"].as_str().unwrap().parse::<u64>().unwrap()
+    };
+    let first = epoch().await;
+    // each failure: its digest, its effects, and whether it was read before its checkpoint
+    let mut all = vec![];
+    while epoch().await < first + 3 {
+        let coins = rpc(
+            "suix_getCoins",
+            json!([addr_hex(&me), "0x2::sui::SUI", null, 50]),
+        )
+        .await;
+        let id = |i: usize| {
+            coins["data"][i]["coinObjectId"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        // more than the coin holds: the call aborts
+        let args = json!([
+            addr_hex(&me),
+            "0x2",
+            "pay",
+            "split",
+            ["0x2::sui::SUI"],
+            [id(1), "18000000000000000000"],
+            id(0),
+            "10000000"
+        ]);
+        let t = rpc("unsafe_moveCall", args).await;
+        let tx = B64.decode(t["txBytes"].as_str().unwrap()).unwrap();
+        let mut sig = vec![0u8];
+        sig.extend(lane.sign(&tx_signing_digest(&tx)).unwrap());
+        sig.extend(lane.public_key());
+        let r = rpc(
+            "sui_executeTransactionBlock",
+            json!([t["txBytes"], [B64.encode(&sig)], {"showEffects": true}, "WaitForLocalExecution"]),
+        )
+        .await;
+        assert_eq!(r["effects"]["status"]["status"], "failure", "{r}");
+        let digest = r["digest"].as_str().unwrap().to_string();
+        let hash = bs58::decode(&digest).into_vec().unwrap();
+        let hash = format!("0x{}", alloy::hex::encode(hash));
+        let early = match adapter.tx_status(&hash).await.unwrap() {
+            TxStatus::Pending => true,
+            TxStatus::Reverted {
+                height: Some(_), ..
+            } => false,
+            s => panic!("{digest}: {s:?}"),
+        };
+        all.push((digest, hash, r["effects"].clone(), early));
+    }
+    let last = epoch().await;
+    while epoch().await == last {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    let early = all.iter().filter(|t| t.3).count();
+    println!(
+        "GATE {} failures over 3 epochs, {early} read before a checkpoint",
+        all.len()
+    );
+    assert!(early > 0, "none was read before its checkpoint");
+    for (digest, hash, effects, _) in &all {
+        let now = rpc(
+            "sui_getTransactionBlock",
+            json!([digest, {"showEffects": true}]),
+        )
+        .await;
+        assert_eq!(&now["effects"], effects, "{digest}: the same effects");
+        assert!(now["checkpoint"].is_string(), "{digest}: in no checkpoint");
+        let status = adapter.tx_status(hash).await.unwrap();
+        assert!(
+            matches!(
+                status,
+                TxStatus::Reverted {
+                    height: Some(_),
+                    ..
+                }
+            ),
+            "{digest}: {status:?}"
+        );
+    }
+    // the coin's version is the last failure's: none ran again
+    let coin = &all.last().unwrap().2["gasObject"]["reference"];
+    let now = rpc("sui_getObject", json!([coin["objectId"], {}])).await;
+    let version = |v: &Value| v.to_string().trim_matches('"').to_string();
+    assert_eq!(version(&now["data"]["version"]), version(&coin["version"]));
 }

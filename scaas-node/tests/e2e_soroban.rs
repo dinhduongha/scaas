@@ -14,7 +14,7 @@ mod soroban_common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use scaas_node::adapter::{index_step, lane_step, recover_lane, ChainAdapter, Expiry};
+use scaas_node::adapter::{index_step, lane_step, recover_lane, ChainAdapter, Expiry, TxStatus};
 use scaas_node::adapters::soroban::SorobanAdapter;
 use scaas_node::external_pull::Job;
 use scaas_node::signer::LocalSigner;
@@ -336,4 +336,73 @@ async fn soroban_payments_anti_lock_fee_bump_and_finality() {
     assert!(paid
         .iter()
         .any(|e| e["tx_hash"] == y_tx && e["amount"] == "2000" && e["contract"] == json!(t2)));
+}
+
+/// NODE-LANE-0026, Protocol 30: one signed operation in the transactions of two lanes. One runs; the other fails in a ledger, and has
+/// used its lane's sequence as well.
+#[tokio::test]
+#[ignore]
+async fn a_failed_soroban_call_uses_its_sequence() {
+    let lanes = [key(20), key(21)];
+    let (deployer, payee, subject) = (key(27), key(28), key(29));
+    for k in lanes.iter().chain([&deployer, &subject]) {
+        fund(&g(k)).await;
+    }
+    let token = deploy_token(&secret(27), &g(&deployer), None);
+    cli(&[
+        "contract",
+        "invoke",
+        "--id",
+        &token,
+        "--source-account",
+        &secret(27),
+        "--",
+        "mint",
+        "--to",
+        &g(&subject),
+        "--amount",
+        "1000000",
+    ]);
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![token.clone()],
+        ..Default::default()
+    }));
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let adapter = SorobanAdapter::new(&chain_cfg(false), &lanes).unwrap();
+    recover_lane(&adapter, &external_pull, 0, "n#0")
+        .await
+        .unwrap();
+    let nonce = now() as i64;
+    let exp = latest_ledger().await as u32 + 200;
+    let x = sign_pay(&subject, &token, &g(&payee), 10, [0xF1; 32], nonce, exp, 1);
+    let job: Job = serde_json::from_value(x.job).unwrap();
+    let mut out = vec![];
+    for lane in 0..2 {
+        let built = adapter.build(&job, lane).await.unwrap();
+        let before = adapter.sequence(lane).await.unwrap();
+        out.push((before, adapter.sign(built, lane, before).await.unwrap()));
+    }
+    for (_, s) in &out {
+        adapter.submit(s).await.unwrap();
+    }
+    let mut failed = 0;
+    for (lane, (before, s)) in out.iter().enumerate() {
+        let mut status = TxStatus::Unknown;
+        for _ in 0..60 {
+            status = adapter.tx_status(&s.tx_id).await.unwrap();
+            if !matches!(status, TxStatus::Unknown | TxStatus::Pending) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        let after = adapter.sequence(lane).await.unwrap();
+        println!("GATE lane {lane}: sequence {before} -> {after}, {status:?}");
+        assert_eq!(after, before + 1, "{status:?}");
+        if let TxStatus::Reverted { height, .. } = status {
+            failed += 1;
+            let mark = adapter.op_consumed_from(&job, height.unwrap()).await;
+            assert_eq!(mark.unwrap(), Some(true));
+        }
+    }
+    assert_eq!(failed, 1, "one ran, one failed");
 }

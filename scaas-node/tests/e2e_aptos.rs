@@ -42,6 +42,8 @@ const GQL: &str = "http://127.0.0.1:32015/v1/graphql";
 const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
                         abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 const SHOP: &str = "0x5e";
+/// The tests share the deployer's account, whose sequence the CLI reads.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn dir() -> PathBuf {
     std::env::var_os("APTOS_LOCALNET_DIR").map_or_else(
@@ -407,6 +409,7 @@ fn cfg(package: &str) -> ChainCfg {
 #[tokio::test]
 #[ignore]
 async fn aptos_payments_relay_finalize_and_never_lock_each_other() {
+    let _one = ONE.lock().await;
     let _ = tracing_subscriber::fmt().with_env_filter("warn").try_init();
     let (pkg, copy, deployer) = (read("package.txt"), read("copy.txt"), read("deployer.txt"));
     let (pkg_a, copy_a) = (parse_addr(&pkg).unwrap(), parse_addr(&copy).unwrap());
@@ -720,4 +723,93 @@ async fn aptos_payments_relay_finalize_and_never_lock_each_other() {
         "gas: X {} units at {} octa",
         x_tx["gas_used"], x_tx["gas_unit_price"]
     );
+}
+
+/// NODE-LANE-0026: a committed transaction has used its lane's sequence number, one that aborted and one out of gas.
+#[tokio::test]
+#[ignore]
+async fn a_committed_aptos_failure_uses_its_sequence() {
+    let _one = ONE.lock().await;
+    let (pkg, deployer) = (read("package.txt"), read("deployer.txt"));
+    let pkg_a = parse_addr(&pkg).unwrap();
+    let asset = addr_hex(&object_address(&parse_addr(&deployer).unwrap(), b"FAIL"));
+    let bob = LocalSigner::new(Curve::Ed25519, &sha256(b"bob")).unwrap();
+    let account = account_of(&pkg_a, &lane_address(&bob.public_key()));
+    let coin = |f: &str| format!("{deployer}::coin::{f}");
+    cli(&coin("create"), &["hex:4641494c".into()]);
+    let mint = [
+        "hex:4641494c".into(),
+        format!("address:{}", addr_hex(&account)),
+        "u64:100000".into(),
+    ];
+    cli(&coin("mint"), &mint);
+    let seed = Seed::from_words(MNEMONIC, None).unwrap();
+    let signers: Vec<LocalSigner> = [2u32, 3]
+        .iter()
+        .map(|&i| {
+            let (curve, secret) = lane_secret(&seed, "aptos", i).unwrap();
+            LocalSigner::new(curve, &secret).unwrap()
+        })
+        .collect();
+    for s in &signers {
+        fund(&lane_address(&s.public_key())).await;
+    }
+    let cfg = ChainCfg {
+        lanes: vec![2, 3],
+        ..cfg(&pkg)
+    };
+    let adapter = scaas_node::adapters::build(&cfg, &signers).unwrap();
+    let ended = |tx: String| {
+        let adapter = adapter.clone();
+        async move {
+            for _ in 0..60 {
+                match adapter.tx_status(&tx).await {
+                    Ok(TxStatus::Unknown | TxStatus::Pending) => {}
+                    r => return r,
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            panic!("{tx}: no end")
+        }
+    };
+    let vu = now() + 300;
+    // one signed operation on two lanes: one runs, the other aborts on the nonce
+    let (x, _) = job(1, &bob, &pkg_a, &asset, 10, 0xb1, 0xb1, vu);
+    let x: Job = serde_json::from_value(x).unwrap();
+    let mut out = vec![];
+    for lane in 0..2 {
+        let before = adapter.sequence(lane).await.unwrap();
+        let built = adapter.build(&x, lane).await.unwrap();
+        out.push((before, adapter.sign(built, lane, before).await.unwrap()));
+    }
+    for (_, s) in &out {
+        adapter.submit(s).await.unwrap();
+    }
+    let mut aborted = 0;
+    for (lane, (before, s)) in out.iter().enumerate() {
+        let status = ended(s.tx_id.clone()).await.unwrap();
+        let after = adapter.sequence(lane).await.unwrap();
+        println!("GATE lane {lane}: sequence {before} -> {after}, {status:?}");
+        assert_eq!(after, before + 1, "{status:?}");
+        if let TxStatus::Reverted { height, .. } = status {
+            aborted += 1;
+            let mark = adapter.op_consumed_from(&x, height.unwrap()).await;
+            assert_eq!(mark.unwrap(), Some(true));
+        }
+    }
+    assert_eq!(aborted, 1, "one ran, one aborted");
+    // out of gas: signed for half of what the simulation asked
+    let (y, _) = job(2, &bob, &pkg_a, &asset, 10, 0xb2, 0xb2, vu);
+    let y: Job = serde_json::from_value(y).unwrap();
+    let before = adapter.sequence(0).await.unwrap();
+    let mut built = adapter.build(&y, 0).await.unwrap();
+    built.meta["max_gas"] = json!(built.meta["max_gas"].as_u64().unwrap() / 2);
+    let s = adapter.sign(built, 0, before).await.unwrap();
+    adapter.submit(&s).await.unwrap();
+    let e = ended(s.tx_id.clone()).await.unwrap_err();
+    let after = adapter.sequence(0).await.unwrap();
+    println!("GATE out of gas: sequence {before} -> {after}, {e:#}");
+    assert!(e.is::<Rejected>(), "{e:#}");
+    assert_eq!(after, before + 1);
+    assert_eq!(adapter.op_consumed(&y).await.unwrap(), Some(false));
 }

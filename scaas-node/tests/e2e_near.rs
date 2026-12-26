@@ -459,9 +459,14 @@ impl World {
         k["nonce"].as_u64().unwrap()
     }
 
-    /// A transaction of `signer` with the funding key (test.near, or an account the e2e created with that key), to
-    /// `FINAL`; every receipt must succeed.
-    async fn tx_as(&self, signer: &str, nonce: u64, receiver: &str, acts: Vec<Act>) -> Value {
+    /// The signed bytes of a transaction of `signer` with the funding key, and its hash.
+    async fn signed_as(
+        &self,
+        signer: &str,
+        nonce: u64,
+        receiver: &str,
+        acts: Vec<Act>,
+    ) -> (String, String) {
         let pk = self.funder.verifying_key().to_bytes();
         let block = bs58::decode(
             self.rpc("block", json!({"finality": "final"})).await["header"]["hash"]
@@ -484,11 +489,17 @@ impl World {
             tx.extend(a.borsh());
         }
         let sig = self.funder.sign(&sha(&tx)).to_bytes();
-        let signed = [tx, vec![0], sig.to_vec()].concat();
+        (b64(&[&tx[..], &[0], &sig].concat()), b58(&sha(&tx)))
+    }
+
+    /// A transaction of `signer` with the funding key (test.near, or an account the e2e created with that key), to
+    /// `FINAL`; every receipt must succeed.
+    async fn tx_as(&self, signer: &str, nonce: u64, receiver: &str, acts: Vec<Act>) -> Value {
+        let (signed, _) = self.signed_as(signer, nonce, receiver, acts).await;
         let r = self
             .rpc(
                 "send_tx",
-                json!({"signed_tx_base64": b64(&signed), "wait_until": "FINAL"}),
+                json!({"signed_tx_base64": signed, "wait_until": "FINAL"}),
             )
             .await;
         let failed: Vec<&Value> = r["receipts_outcome"]
@@ -2392,4 +2403,53 @@ async fn near_router_listed_target_ok() {
     );
     let (burnt, first, prepaid) = gas_of(w, &hash, &lane).await;
     println!("GAS router relay -> fixture.ok (ed25519 payment, 5 Tgas target): {burnt:.3} Tgas burnt in all, {first:.3} in relay, {prepaid:.0} prepaid");
+}
+
+/// NODE-LANE-0026, NET-NEAR-0025: an account emptied by its transaction just before another of it. Where a chunk holds the second as
+/// `InvalidTxError` its key's nonce is not written and nothing is charged; where the chunk's producer dropped it, no outcome exists. The
+/// sandbox offers no way to force the first: the test is no proof of it where it prints "no proof", and a congested shard cannot be
+/// made here either.
+#[tokio::test]
+#[ignore]
+async fn near_transaction_of_an_emptied_account_uses_no_nonce() {
+    let w = world().await;
+    let id = "emptied.test.near";
+    let pk = w.funder.verifying_key().to_bytes();
+    let acts = vec![Act::Create, Act::Transfer(NEAR), Act::FullKey(pk)];
+    w.funder_tx(id, acts).await;
+    let nonce = w.key_nonce(id).await;
+    let all = w.near(id).await - NEAR / 100; // the storage and the fee of one
+    let first = vec![Act::Transfer(all)];
+    let (first, _) = w.signed_as(id, nonce + 1, "test.near", first).await;
+    let second = vec![Act::Transfer(NEAR / 2)];
+    let (second, hash) = w.signed_as(id, nonce + 2, "test.near", second).await;
+    let send = |tx: String| {
+        let args = json!({"signed_tx_base64": tx, "wait_until": "NONE"});
+        rpc_try(&w.rpc, "send_tx", args)
+    };
+    let (one, two) = tokio::join!(send(first), send(second));
+    println!("GATE sent: {one:?}; {two:?}");
+    one.unwrap();
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    let args = json!({"tx_hash": hash, "sender_account_id": id, "wait_until": "NONE"});
+    let status = rpc_try(&w.rpc, "EXPERIMENTAL_tx_status", args).await;
+    let (key, left) = (w.key_nonce(id).await, w.near(id).await);
+    println!("GATE key nonce {nonce} -> {key}, {left} left, {status:?}");
+    assert_eq!(key, nonce + 1, "only the first used its nonce");
+    assert!(left > 0 && left <= NEAR / 100, "the second paid nothing");
+    let forced = status
+        .as_ref()
+        .is_ok_and(|s| !s["status"]["Failure"]["InvalidTxError"].is_null());
+    if !forced {
+        println!("GATE no proof: no chunk held the transaction as InvalidTxError, only the unit tests cover that");
+    }
+    if let Ok(s) = status {
+        let failure = &s["status"]["Failure"];
+        assert!(
+            failure.is_null()
+                || failure["InvalidTxError"].is_object()
+                || failure["InvalidTxError"].is_string(),
+            "{s}"
+        );
+    }
 }
