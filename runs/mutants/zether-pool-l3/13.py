@@ -84,7 +84,7 @@ TASKS["13"] = [
     ),
     (
         "cus-role1-payee-unbound",
-        [(_C, "deposit_record_of_digest(digest, *payee)?", "deposit_record_of_digest(digest, None)?")],
+        [(_C, "deposit_record_of_digest(&td.digest()?, *payee)?", "deposit_record_of_digest(&td.digest()?, None)?")],
         _T13,
         "role1_payee_swapped_in_the_proposal_refused",
     ),

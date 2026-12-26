@@ -137,8 +137,9 @@ TASKS["3"] = [
         [
             (
                 _KEM,
-                "    secret.self_test(id, self_test)?;\n    let recipient",
-                "    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;\n    let recipient",
+                "    kem_pk: Vec<u8>,\n) -> Result<PaymentKemKey> {\n    secret.self_test(id, self_test)?;\n",
+                "    kem_pk: Vec<u8>,\n) -> Result<PaymentKemKey> {\n    let _ = id;\n"
+                "    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;\n",
             )
         ],
         _t3("imported_kem_key_self_tested"),
