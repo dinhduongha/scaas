@@ -798,8 +798,9 @@ a PQZ payment of one id are two payments, each under its family's name.
    for a later round.
 2. **The rows decide, at the review and at the prepare.** Of the rows and the stub of the name: (a) *one landed* (a row
    Ended `landed`, or a stub that says so): the payment is made. Zether answers `PaymentLanded`; PQZ answers `PayIdPaid`
-   until the person confirms. That confirmation speaks only of payments the chain decided: it opens nothing while an
-   attempt may still land. (b) *One may still land* (a row past its commitment point that the chain has not decided (4):
+   until the person confirms. For this payment that confirmation speaks only of what the chain decided: it opens
+   nothing while an attempt of it may still land; what it says of another payment of the reference is (8). (b) *One may
+   still land* (a row past its commitment point that the chain has not decided (4):
    every row not Ended, an `imported` one included, one whose simulation was refused included, since its signed bytes
    went to an endpoint, and a `reverted` one until the chain decided it; a Pending row has sent no signed byte and binds
    nothing, OPL-0005 (a)): only a further attempt of that payment is built. From a Zether balance that is its rebuild on
@@ -930,13 +931,18 @@ a PQZ payment of one id are two payments, each under its family's name.
      caller hands back the ids it was shown, and the prepare answers `PayIdPaid` again, naming them, when one
      that warns is not among those handed back. That holds for the payment's own landed operation (2a) as for
      another payment of its reference. A payment the store knows by its stub alone has no operation id left
-     (4): it is named by its payment name, which the stub holds, and handed back so.
+     (4): it is named by its payment name, which the stub holds, and handed back so. The two differ in form, an
+     operation id being a UUID and a payment name `pqz:` or `zether:` with 32 hex digits, so neither is taken for
+     the other.
    - *Hidden sets.* A hidden set's review sees the main rows too, and its row is written to its session. Its
      `submit` compares its own set and the main rows, under the main store's lock, and writes the session
-     inside it. The other way stays a limit: a main payment is never told of a hidden one (ZAP-0078).
+     inside it. A hidden set is another seed, so no keyed name of its own equals a main row's or a main stub's:
+     against the main rows it compares by the `payId` those rows hold, also once the keyed name is built. A main
+     payment of which only a stub is left is not seen by a hidden set: a stated limit. The other way stays a
+     limit too: a main payment is never told of a hidden one (ZAP-0078).
 
-   Before the keyed name is built the rows are compared by their `payId`, and a payment whose rows were pruned
-   warns of nothing.
+   Before the keyed name is built the rows are compared by their `payId`. A payment whose rows were pruned then
+   warns of nothing on PQZ; on Zether it warns as long as its kept record, which holds the reference, is kept.
    **The lookup is over the whole store,** whatever the account, the UA and the route that paid: a payment made
    from a note held under another UA of the seed is found by its row or its stub, though its record lies in that
    UA's pool store, which this review does not open. A hidden set's rows and stubs answer in that set alone
@@ -1025,7 +1031,9 @@ goes through; another reference passes; the first payment landing between the se
 Zether's word to confirm differs for one earlier payment and for two; on PQZ a confirmation that hands back one
 id of two is `PayIdPaid` naming the other, and one that hands back both builds; a payment known by its stub
 alone is named and handed back by its payment name. A hidden set's `submit` is `PreparedStale` when a main
-payment of its reference was submitted since its prepare; a main `submit` is not, for a hidden one (the limit).
+payment of its reference was submitted since its prepare, so a hidden payment does not land beside a main one
+unwarned, also once the keyed name is built; a main `submit` is not, for a hidden one, and a hidden set does not
+see a main payment of which only a stub is left (the limits).
 
 ## 7. Tests that can fail
 
@@ -1080,7 +1088,7 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | the compare is equality of the two sets | OPL-0010 (8): the first payment landing, pruned or expired since the confirmed prepare makes the second stale |
 | the warning does not name its payments | OPL-0010 (8): one word confirms one earlier payment and two |
 | PQZ's handed-back ids are not compared with those that warn | OPL-0010 (8): a confirmation of one earlier payment builds beside two |
-| a hidden set's `submit` compares its own set alone | OPL-0010 (8): a hidden payment lands beside a main one of its reference, unwarned |
+| a hidden set's `submit` compares its own set alone, or the main rows by a keyed name of its own seed | OPL-0010 (8): a hidden payment lands beside a main one of its reference, unwarned |
 | a stub keeps the reference name of its first row | OPL-0010 (8): the landed payment's reference is paid again unwarned after the prune |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
 | `tried` keeps the last own account only, or an account without its nonce | §4, "A pool row names every own account that sent it": `pool_relayer_held_by_first_account`, the relayer is free while the first account's transaction may land |
