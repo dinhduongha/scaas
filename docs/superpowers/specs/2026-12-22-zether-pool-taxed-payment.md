@@ -180,7 +180,11 @@ L6_j   zV_j·G + zG_j·Hb           == a6_j + e·V_j
   ([ZPX-0006](#ZPX-0006)).
 - **Auditor copies:** all present or all absent by the token's `auditorMode`, as ZAP-0062 (7) and Z-R2 of part 1:
   `FULL` all, `NONE` none, `OPTIONAL` the payer's choice. Absent: every `cA_j = dA_j = a3_j = a4_j = O`, `zT_j =
-  0`, L3 and L4 skipped. Present: every `dA_j ≠ O` and no two legs share `cA` or `dA`.
+  0`, L3 and L4 skipped. Present: every `dA_j ≠ O` and no two legs share `cA` or `dA`. **The identity is refused in every point the link
+  needs**, each alone, by the verifier and by the prover's reference check alike
+  ([ZAP-0036](2026-11-30-zether-anonymity-core.md#ZAP-0036)'s row, the `O` named here apart): `cCpW`, `dW`, `a1`,
+  `a5` and each leg's `Y_j`, `c_j`, `V_j`, `a2_j`, `a6_j`; with the copies also each `a3_j`, `a4_j`, `cA_j`,
+  `dA_j` (review row C2-1).
 - **Transcript**, one row in the form of ZAP-0070's table (its byte names; init string
   `"SCAAS-ZETHER-POOL-TAXCREDIT-V1"`; each absorb is `label`: encoding, in exactly this order): `chainUid`:
   bytes32; `chainid`: u256be; `token`: addr20; `stmt`: the unreduced digest of ZPX-0003; `G`, `Hb`: G1; `M`: u8;
@@ -261,7 +265,9 @@ here is the transcript. Equations in this
 order: L1; per leg L2_j, L3_j, L4_j, L6_j; L5; then BP-1 and BP-2 of each range proof in wire order. The rules of
 CTR-ZTH-0053 hold (every untrusted point in the MSM, a zero scalar too; shared slots added mod `r`), in the
 inner-product verifier of
-[ZTX-0025](2026-12-22-zether-taxed-payment.md#ZTX-0025). The PLONK proof and the opening proof keep their own
+[ZTX-0025](2026-12-22-zether-taxed-payment.md#ZTX-0025). Its scalar rule holds too: the verifier refuses every
+response of the link (`zS`, each `zV_j`, `zT_j`, `zG_j`, `zR0`, `zR1`) and every scalar of a range proof that is
+not below `r`. The PLONK proof and the opening proof keep their own
 checks, as today.
 
 *Tests:* `zether-pool` `tax_pool_range_list` (against part 1's `tax_ranges.json`: one list for both routes,
@@ -279,8 +285,8 @@ checks returns true for the first with a test-hook proof); `ZetherPoolTaxMsm.t.s
 
 ### 3.5 Soundness and binding
 
-<a id="ZPX-0006"></a>**ZPX-0006 — The value that leaves the note is exactly `N + T + F`, each leg holds its
-bound, and no part of it can go elsewhere.**
+<a id="ZPX-0006"></a>**ZPX-0006 — The value that reaches the confidential credits is exactly `N + T + F` (the note
+loses the public `fee` beside it), each leg holds its bound, and no part of it can go elsewhere.**
 
 1. **Legs.** From L2_j, L6_j and the range proofs, as ZTX-0015 points 1 and 2: each `v_j` is one value in its
    ciphertext and in `V_j`, and `0 ≤ N, T, F < 2^65` as integers.
@@ -509,7 +515,8 @@ pool are ZAP-0062's, those of the tax PTX-0012's.
 4. `nullifier`, `changeLeaf`, `wMemo` `< r` (`NotAField`); `changeLeaf`, `root`, `aspRoot` as ZAP-0020;
    `nullifiers[nullifier] == 0` (`NullifierSpent`); `delivery` and `link` as ZAP-0020 (6).
 5. The auditor copies by `auditorMode` (`PoolAuditorCopy`); on a token with an auditor key no leg's key is that
-   key, with the copies or without them (`AuditorKeyAsParty`, part 1's ZTX-0022 step 3); `dW ≠ O`, `cCpW ≠ O`
+   key, with the copies or without them (`AuditorKeyAsParty`, part 1's ZTX-0022 step 3; the pool names no
+   auditor, [ABS-0009](2026-12-24-auditor-by-sender.md#ABS-0009), so the key is the shared auditor's); `dW ≠ O`, `cCpW ≠ O`
    (`BadCredit`); `splitMemo` 24 B and the envelopes (`BadPayload`, `PayEnvelopeLength`,
    `PayEnvelopeWithoutPayId`, `PayEnvelopeNoKey`).
 6. Regulated hooks: the relayer's as ZAP-0020 (7) and `_regFeeTo`. **The credits, per party, one rule with
@@ -521,7 +528,9 @@ pool are ZAP-0062's, those of the tax PTX-0012's.
 7. `ctx`; the PLONK proof under the token's
    hidden-withdraw key (`BadProof`, `PrecompileMissing`); the auditor link's Σ under this entry's digest
    (`BadAuditorLink`, ZPX-0003); the taxed link with the range proofs (`BadTaxSigma`); the opening proofs
-   (`BadOpeningPok`).
+   (`BadOpeningPok`). Every credit and link point is read as part 1 reads its points (ZTX-0022 step 6): the
+   canonical 128 B encoding, on the curve and in the subgroup, each through the MSM, a zero-weight one too,
+   else `BadPoint`.
 
 The entry has no gas, block or width condition on any form (ZPX-0014). *Tests:* `PoolWithdrawTax.t.sol` one
 negative per check with the state hash unchanged, each beside the passing control; **`test_creditSeats`** (part
@@ -544,7 +553,8 @@ envelope and memo in state; every reader from state.**
   store entry of its own, `poolTaxCredits[nullifier]`, appended to the pool's store, and is not written under
   `poolCredits`:** the built `poolCredit` decodes one five-point `R_w` from that entry, and given a longer record
   it would return leg 0 as if it were the withdraw's one credit. `V_j`, the link and the range proofs are proof
-  material and stay in calldata.
+  material and stay in calldata. The credit record and the tax record below are written once, at the landing
+  that spends the nullifier, and no other entry writes either.
 - **The tax record** (new; the pool's store, appended), its named fields as the taxed page returns them:
   `taxClass` (1 to 16), `feeLeg`, `auditorOn`, `envelopePayee`, `envelopeTax` (present or not), `payee`,
   `taxAccount`, `feePayee`, `payId`, `splitMemo` and the address of the envelope data
@@ -733,7 +743,8 @@ standing rulings is the owner's.
   deposit data whenever a public term of `D_min` moved (§6.2), and the checked comparison of the
   change is repeated. It warns before it pays a `payId` its own record holds as paid on either route, decides
   the fit (ZPX-0014) and submits. Its reads before a payment are those §6.2 lists, none keyed by a note, a label
-  or a nullifier. A receiver's call walks the pages. No gas figure in code. *Tests:* SDK
+  or a nullifier. Its `prepare` and its review quote make the same requests whether or not the note covers the
+  payment ([OPL-0007](2026-12-08-confidential-op-lifecycle.md#OPL-0007)). A receiver's call walks the pages. No gas figure in code. *Tests:* SDK
   `zpool_tax_confirmation_gate` (a cancel at the gate: zero proofs and zero sends; a new quote that changes `F`
   and with it the change: a second approval is asked for; a direct send without the named choice: refused; a
   `CREATOR` note: the change's recipient and amount are in what was shown; a mutant that proves before the gate

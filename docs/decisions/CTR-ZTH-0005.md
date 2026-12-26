@@ -15,3 +15,5 @@ units from `SHIELD_POOL` to the beneficiary UA; it is fee mode (b) of the taxed 
 third confidential leg to a relayer that holds a Zether account, above the token's floors under bit 33
 `RELAY_FEE_MIN`; that leg is a credit to `pending`, as a transfer leg is. Rule: [CTR-ZTH-0054](CTR-ZTH-0054.md);
 spec [ZTX-0010](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0010).
+
+Change (2026-12-26, review row S4-1, confirmed; status: BUILT `2c7a4c35f`, UNAUDITED): the refusal of the token itself as beneficiary (the Change of 2026-12-08) does not depend on the fee. At a `confidentialFee` of 0, where nothing moves, it is refused too, `TransferToSelf`, before the proof, on every entry that names a beneficiary (`mtxPoolDepositHidden`, the three confidential transfers, `mtxConfidentialPayWithTax`, `mtxUnshield`, `mtxUnshieldUnwrap` and their signed forms). The pool withdraws and `mtxPoolPayWithTax` keep `PoolPayee`, and the recipients of an unshield and of an unwrap keep their own errors.
