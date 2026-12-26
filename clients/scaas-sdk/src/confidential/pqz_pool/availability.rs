@@ -409,3 +409,7 @@ impl Confidential {
             .await
     }
 }
+
+#[cfg(test)]
+#[path = "availability_tests.rs"]
+mod tests;

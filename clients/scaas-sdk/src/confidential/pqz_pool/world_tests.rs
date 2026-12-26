@@ -38,7 +38,7 @@ use scaas_ua::facade::{pqz_ffi, pqz_pool::PqzPoolHandles};
 use scaas_ua::factory::{clone_runtime, ChainEnv};
 use scaas_ua::wallet::{SecretBytes, Wallet};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -109,6 +109,13 @@ pub(super) struct Served {
     pub nonce: usize,
     /// the version of every UA's current PQZ key, at [`KEY_PTR`]; none: no UA has one
     pub keyed: Option<u64>,
+    /// the token's auditor and with it the auditor link; its key scope, on an `OFFCHAIN` token; both also in its storage words
+    /// ([`World::audited`])
+    pub auditor: Option<W>,
+    pub scope: Option<Address>,
+    /// the link records by nullifier key, and the transactions it serves by hash
+    pub links: BTreeMap<W, PqzPoolLinkRecord>,
+    pub txs: BTreeMap<String, Value>,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -210,6 +217,7 @@ impl Served {
             poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
+                auditorLink: self.auditor.is_some(),
                 ..Default::default()
             }),
             poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
@@ -319,6 +327,15 @@ impl Served {
                 pqzPopHash: B256::ZERO,
                 proven: true,
             }),
+            pqzScopedKeyLatestCall::SELECTOR => be(1),
+            pqzScopedKeyAtCall::SELECTOR => {
+                pqzScopedKeyAtCall::abi_encode_returns(&pqzScopedKeyAtReturn {
+                    ptr: KEY_PTR,
+                    pqzPopHash: B256::ZERO,
+                    proven: true,
+                })
+            }
+            _ if sel == scaas_ua::keccak256(b"pqzScopedRotationCount(address)")[..4] => be(0),
             _ if d[..] == crate::op::nonce_call("pqz", &OWNER_UA, U256::ZERO, None)[..] => {
                 be(self.nonce)
             }
@@ -421,6 +438,11 @@ pub(super) async fn node(s: Served) -> Node {
                     let blob = || hex::encode_prefixed(vec![0; s.blob.unwrap_or(1)]);
                     Some(json!({"result": code.unwrap_or_else(blob)}))
                 }
+                "eth_getTransactionByHash" => {
+                    note("transaction".into());
+                    let t = s.txs.get(p[0].as_str()?).cloned();
+                    Some(json!({"result": t}))
+                }
                 "eth_call" => {
                     let d = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
                     let d = hex::decode(d).unwrap();
@@ -428,7 +450,7 @@ pub(super) async fn node(s: Served) -> Node {
                         // a batch of current-key words
                         let space = super::keys::KeySpace {
                             registry: REG,
-                            scope: None,
+                            scope: s.scope,
                             opening: false,
                         };
                         let n = (d.len() - space.code(&[], true).len()) / 32;
@@ -488,6 +510,17 @@ pub(super) async fn sdk_of(
     classes: &[Class],
     policy: Policy,
 ) -> Arc<Sdk> {
+    sdk_priced(store, urls, classes, policy, Default::default()).await
+}
+
+/// [`sdk_of`] over a chain with its own gas rows.
+pub(super) async fn sdk_priced(
+    store: Arc<dyn SecureStore>,
+    urls: &[&str],
+    classes: &[Class],
+    policy: Policy,
+    gas: crate::GasRows,
+) -> Arc<Sdk> {
     let endpoint = |(u, c): (&&str, &Class)| EndpointConfig {
         url: (*u).into(),
         class: *c,
@@ -511,7 +544,7 @@ pub(super) async fn sdk_of(
         router: None,
         finality: Finality::Finalized,
         tx_gas_cap: Some(1 << 24),
-        gas: Default::default(),
+        gas,
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: Policy::Failover,
@@ -641,6 +674,25 @@ impl World {
         self.logged();
         self.spends.push((key, 5));
     }
+    /// The link of `key`'s spend is `l`, landed.
+    pub(super) fn linked(&mut self, key: W, l: PqzPoolLinkRecord) {
+        self.logged();
+        self.spends.push((key, 4));
+        self.node.s.lock().unwrap().links.insert(key, l);
+    }
+    /// The token's one auditor so far is `ua`; under `scope` an `OFFCHAIN` token's.
+    pub(super) fn audited(&self, ua: W, scope: Option<Address>) {
+        let mut mode = [0u8; 32];
+        (mode[10], mode[9]) = (2, scope.is_some().into());
+        let mut c = self.node.c.lock().unwrap();
+        for (slot, w) in [(ns("disclosureMode"), mode), (ns("auditorUA"), ua)] {
+            let at = (low(TOKEN), hex::encode_prefixed(slot));
+            c.storage.insert(at, hex::encode_prefixed(w));
+        }
+        drop(c);
+        let mut s = self.node.s.lock().unwrap();
+        (s.auditor, s.scope) = (Some(ua), scope);
+    }
     fn logged(&mut self) {
         for s in &self.sim.spends {
             if !self.spends.iter().any(|(k, _)| *k == s.key) {
@@ -727,7 +779,7 @@ impl World {
                         auditorEpoch: 0,
                         consumed: self.spends.contains(&(*key, 5)),
                     },
-                    link: Default::default(),
+                    link: s.links.get(key).cloned().unwrap_or_default(),
                 }
             })
             .collect();

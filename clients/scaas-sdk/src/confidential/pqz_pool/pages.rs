@@ -135,6 +135,9 @@ const POOL_ROOT: W =
     alloy::primitives::b256!("0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100")
         .0;
 const SINK_CREDIT: u64 = 332;
+/// `spends`' and `links`' slots there, each by a nullifier key.
+const SPENDS: u64 = 129;
+const LINKS: u64 = 135;
 
 /// A pool element's 64 bytes.
 pub(crate) type El = B512;
@@ -146,6 +149,15 @@ pub(crate) fn el(d: &Digest) -> El {
 /// The slot of `sinkCredit[no]`.
 pub(crate) fn sink_slot(no: u64) -> W {
     map_slot(&be(no), &add(&POOL_ROOT, SINK_CREDIT))
+}
+
+/// The first slots of `spends[key]` and `links[key]`.
+pub(crate) fn spend_slot(key: &W) -> W {
+    map_slot(key, &add(&POOL_ROOT, SPENDS))
+}
+
+pub(crate) fn link_slot(key: &W) -> W {
+    map_slot(key, &add(&POOL_ROOT, LINKS))
 }
 
 /// A hidden deposit's step-1 credit: its word as its page's read found it, and the UA of its entry's auditor.
@@ -241,6 +253,8 @@ pub(crate) struct Facts {
     pub time: u64,
     /// the block of the read's last pin is still there
     canonical: bool,
+    /// the word of the token's modes, whole: what an auditor's read is checked against
+    pub mode: W,
     pub matrix: u8,
     pub creator: bool,
     pub association: u8,
@@ -741,6 +755,7 @@ impl Reader<'_> {
                 Some(b) if b.number <= at.number => pool.hash_at(at, b.number).await?.0 == b.hash,
                 _ => true,
             },
+            mode: slot0,
             matrix: config.hashMatrix,
             creator: config.ragequitMode == CREATOR,
             association: config.associationMode,
@@ -907,6 +922,13 @@ impl Reader<'_> {
                 let code = codes.get(&n.outBlob).or_else(|| h.codes.get(&n.outBlob));
                 let v = code.and_then(|c| blob_versions(c)).unwrap_or_default();
                 pos.recorded.extend(uas.zip(v));
+            }
+            // a landed link's auditor at the version its ciphertext is under, for every reader
+            for l in recs.iter().map(|s| &s.link).filter(|l| l.linked) {
+                if let Some(a) = f.auditors.get(l.auditorEpoch as usize) {
+                    pos.named.insert(*a);
+                    pos.recorded.insert((*a, l.keyVersion));
+                }
             }
             h.codes.extend(codes);
             h.spends.extend(recs);

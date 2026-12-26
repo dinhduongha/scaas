@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ anonymity L4 Task 33 over the scripted pool of the scan's tests: one real link proof (op 14) for the auditor's registry key
+//! or its three-key handle, read by the public calls. UNAUDITED.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::pages::abi::PqzPoolLinkRecord as Landed;
+use super::super::world::fake_chain::{hash_of, CHAIN_ID};
+use super::super::world::*;
+use super::abi::{PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzSignedVerdict};
+use super::*;
+use crate::vault::MemoryStore;
+use alloy::primitives::U256;
+use scaas_ua::facade::pqz_pool::{
+    Line, PqzPoolDomain, PqzPoolKeyRecord, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord,
+    PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, Spent,
+};
+
+/// The kind of the wallet's UA key here: a PQZ holder that signs.
+const KIND: u16 = 0x0131;
+const VERSION: u64 = 1;
+const LINK_PTR: Address = Address::repeat_byte(0x1b);
+const AT: u64 = 0x10;
+
+fn tx() -> String {
+    format!("0x{}", "7c".repeat(32))
+}
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.err().map_or("ok", |e| e.code())
+}
+
+struct Linked {
+    w: World,
+    key: KeyRef,
+    /// the nullifier's hash, and the link's own proof
+    nf_key: W,
+    built: PqzPoolLinkBuilt,
+    no: u64,
+}
+
+impl Linked {
+    /// A public withdraw of the wallet's own deposit, linked to the auditor: the wallet's own UA. `scope`: an `OFFCHAIN` token.
+    async fn new(scope: Option<Address>) -> Linked {
+        let (mut w, key) = World::signing(false, KIND).await;
+        let (ua, of, t) = (w.depositors.0, wallet(OWNER), token());
+        let me = of.pqz_pool_spend(ua).unwrap();
+        let (n, salt) = (w.sim.public(1_000), [0x5a; 16]);
+        let nf = w.sim.nf(&me, &n);
+        w.sim
+            .spend_with(&me, &n, 400, How::Public, Change::Kept, salt, None);
+        let spent = Spent {
+            chain_uid: t.chain_uid,
+            token: t.token,
+            nf,
+            salt,
+        };
+        let rho = derived(&me, &t, Line::RhoL(spent));
+        let no = [n.no.into(), 0, 0, 0, 0, 0, 0, 0];
+        let link_commit = w.sim.hist.hash().two(12, &[], &rho, &no);
+        let pk = match scope {
+            None => of.pqz_key_version(0, 0, VERSION).unwrap().pk(),
+            Some(_) => {
+                let s = KeyScope {
+                    account: 0,
+                    index: 0,
+                    ua,
+                    kind: KIND,
+                    chain_uid: t.chain_uid,
+                    token: None,
+                    version: VERSION,
+                };
+                of.pqz_scoped_key(&s).unwrap().pk()
+            }
+        };
+        let record = PqzPoolKeyRecord {
+            scope: 1,
+            version: VERSION,
+            pqz_key_hash: pqz_key_hash(&pk).unwrap(),
+            open_kem_hash: [0; 32],
+        };
+        let built = me
+            .prove_link(&PqzPoolLinkArgs {
+                token: &t,
+                domain: &PqzPoolDomain {
+                    contract: t.token,
+                    chain_id: CHAIN_ID,
+                    chain_uid: t.chain_uid,
+                },
+                rules: PqzPoolRules {
+                    creator: false,
+                    association: false,
+                    auditor_link: true,
+                    withdraw_form: 2,
+                    auditor: true,
+                    opening: false,
+                    key_scope: 1,
+                    reads_agreed: true,
+                },
+                record: &PqzPoolLinkRecord {
+                    nullifier: nf,
+                    salt,
+                    link_commit,
+                },
+                deposit_no: n.no,
+                auditor: PqzPoolReaderKey {
+                    ua,
+                    key: &pk,
+                    open_kem: None,
+                    record: &record,
+                },
+                sender: PqzPoolSender {
+                    relayer: [0xab; 20],
+                    fee_recipient: [0xfe; 32],
+                    valid_until_block: 900,
+                },
+            })
+            .unwrap();
+        let nf_key = key_of(&nf);
+        w.audited(ua, scope);
+        w.linked(
+            nf_key,
+            Landed {
+                linkCommit: digest(&link_commit),
+                blob: LINK_PTR,
+                feeL: 0,
+                auditorEpoch: 0,
+                linked: true,
+                keyVersion: VERSION,
+            },
+        );
+        {
+            let mut c = w.node.c.lock().unwrap();
+            c.code.insert(
+                low(LINK_PTR),
+                hex(&[&[0u8][..], &built.u, &built.v].concat()),
+            );
+            c.code
+                .insert(low(KEY_PTR), hex(&[&[0u8][..], &pk].concat()));
+            let nf: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+            let topic = hex(PoolLinked::SIGNATURE_HASH.as_slice());
+            c.logs.push(json!({"address": low(TOKEN), "topics": [topic], "data": hex(&nf),
+                "blockNumber": format!("{AT:#x}"), "blockHash": hash_of(AT), "transactionHash": tx(), "transactionIndex": "0x0",
+                "logIndex": "0x0", "removed": false}));
+        }
+        w.land();
+        let no = n.no.into();
+        let l = Linked {
+            w,
+            key,
+            nf_key,
+            built,
+            no,
+        };
+        l.sent(TOKEN, &l.calldata(&l.built.proof));
+        l
+    }
+
+    fn calldata(&self, proof: &[u8]) -> Vec<u8> {
+        let o = &self.built.op;
+        let b = |k: &str| crate::text::unhex(o[k].as_str().unwrap()).unwrap();
+        let w = |k: &str| {
+            U256::from_be_slice(&crate::text::unhex(o["nullifier"][k].as_str().unwrap()).unwrap())
+        };
+        mtxPoolLinkCall {
+            l: PqzPoolLinkOpen {
+                chainUid: B256::from_slice(&b("chainUid")),
+                token: Address::from_slice(&b("token")),
+                nullifier: PqzPoolDigest {
+                    w0: w("w0"),
+                    w1: w("w1"),
+                },
+                linkHash: B256::from_slice(&b("linkHash")),
+                relayer: Address::from_slice(&b("relayer")),
+                feeRecipient: B256::from_slice(&b("feeRecipient")),
+                validUntilBlock: 900,
+            },
+            link: PqzPoolLink {
+                u: self.built.u.clone().into(),
+                v: self.built.v.clone().into(),
+            },
+            proof: proof.to_vec().into(),
+            pqzVerdict: PqzSignedVerdict::default(),
+        }
+        .abi_encode()
+    }
+
+    /// The link's transaction is a call of `to` with `input`.
+    fn sent(&self, to: Address, input: &[u8]) {
+        let t = json!({"hash": tx(), "type": "0x2", "chainId": format!("{CHAIN_ID:#x}"), "nonce": "0x0", "gas": "0x5208",
+            "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": low(to), "value": "0x0",
+            "accessList": [], "input": hex(input), "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+            "from": format!("0x{}", "11".repeat(20)), "blockHash": hash_of(AT), "blockNumber": format!("{AT:#x}"),
+            "transactionIndex": "0x0"});
+        self.w.node.s.lock().unwrap().txs.insert(tx(), t);
+    }
+    fn pruned(&self) {
+        self.w.node.s.lock().unwrap().txs.clear();
+    }
+
+    fn request(&self) -> PqzAnonAuditRequest {
+        PqzAnonAuditRequest {
+            signer: self.key.clone(),
+            chain: "local".into(),
+            token: low(TOKEN),
+            from_block: 1,
+        }
+    }
+    async fn audit(&self) -> PqzAnonAudit {
+        let c = self.w.sdk.confidential();
+        c.pqz_anon_audit_scan(self.request()).await.unwrap()
+    }
+    /// The same wallet with an empty store.
+    async fn fresh(&self) -> (Arc<Sdk>, PqzAnonAuditRequest) {
+        let sdk = sdk_on(MemoryStore::new(), &[&self.w.node.url]).await;
+        let seed = words_in(&sdk, OWNER).await;
+        let signer = KeyRef::Ua {
+            seed,
+            kind: KIND,
+            account: 0,
+            index: 0,
+        };
+        let r = PqzAnonAuditRequest {
+            signer,
+            ..self.request()
+        };
+        (sdk, r)
+    }
+    fn read(&self) -> PqzAnonAuditLink {
+        PqzAnonAuditLink::Deposit {
+            deposit_no: self.no,
+        }
+    }
+}
+
+fn transactions(w: &World) -> usize {
+    w.asked().iter().filter(|l| *l == "transaction").count()
+}
+
+/// PQP-0036, PQP-0116: amounts, endpoints and the link, on both kinds of token; an `OFFCHAIN` link's transaction is asked for once,
+/// and the kept evidence reads it again where no node serves it any more.
+#[tokio::test(flavor = "multi_thread")]
+async fn auditor_reads_a_linked_withdraw() {
+    for scope in [None, Some(Address::ZERO)] {
+        let l = Linked::new(scope).await;
+        l.w.asked();
+        let got = l.audit().await;
+        assert_eq!(transactions(&l.w), usize::from(scope.is_some()));
+        let public = |n: u64| PqzAnonAuditAmount::Public {
+            amount: n.to_string(),
+        };
+        let d = &got.deposits[0];
+        assert_eq!((d.deposit_no, d.leaf_index), (l.no, Some(0)));
+        assert_eq!(d.depositor, hex(&l.w.depositors.0));
+        assert!(d.amount == public(1_000));
+        let s = &got.spends[0];
+        assert_eq!((got.deposits.len(), got.spends.len()), (1, 1));
+        assert_eq!(
+            (&s.nullifier_key, s.kind, &s.recipient, &s.fee[..]),
+            (&hex(&l.nf_key), 1, &Some(hex(&OTHER)), "11")
+        );
+        assert!(s.amount == public(400));
+        assert!(s.link == l.read(), "{:?}", s.link);
+        l.pruned();
+        l.w.later();
+        assert!(l.audit().await.spends[0].link == l.read());
+        assert_eq!(transactions(&l.w), 0);
+    }
+}
+
+/// PQP-0036: history unavailable, evidence not shown to be the landed one, a landed proof that does not verify: three names, no
+/// amount, and none of them kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_unread_case_shown_as_unread() {
+    use PqzAnonAuditLink as L;
+    let l = Linked::new(Some(Address::ZERO)).await;
+    let mut bad = l.built.proof.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    let bad = l.calldata(&bad);
+    let shown = async || l.audit().await.spends[0].link.clone();
+    l.pruned();
+    assert!(shown().await == L::HistoryUnavailable);
+    l.sent(TOKEN, &bad);
+    assert!(shown().await == L::LandedProofRefused);
+    // a batch's call may be one that did not land: nobody is blamed
+    let batch = [&[0x11; 36][..], &bad].concat();
+    l.sent(OTHER_TO, &batch);
+    assert!(shown().await == L::Mismatched);
+    // beside the one that landed, it hides nothing
+    l.sent(
+        OTHER_TO,
+        &[&batch[..], &l.calldata(&l.built.proof)].concat(),
+    );
+    assert!(shown().await == l.read());
+}
+const OTHER_TO: Address = Address::repeat_byte(0x77);
+
+/// Another auditor's link, and a link still owed, are named as that; no transaction is asked for either.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_not_this_auditors_or_not_landed() {
+    let mut l = Linked::new(Some(Address::ZERO)).await;
+    l.w.audited(OTHER, Some(Address::ZERO));
+    l.w.asked();
+    assert!(l.audit().await.spends[0].link == PqzAnonAuditLink::NotThisKey);
+    let ua = l.w.depositors.0;
+    l.w.audited(ua, Some(Address::ZERO));
+    {
+        let mut s = l.w.node.s.lock().unwrap();
+        let r = s.links.get_mut(&l.nf_key).unwrap();
+        (r.linked, r.blob, r.keyVersion) = (false, Address::ZERO, 0);
+    }
+    l.w.land();
+    let (sdk, r) = l.fresh().await;
+    let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
+    assert!(got.spends[0].link == PqzAnonAuditLink::Pending);
+    assert_eq!(transactions(&l.w), 0);
+}
+
+/// PQP-0036: an export read by another store with no history at all, kept there only once it verified.
+#[tokio::test(flavor = "multi_thread")]
+async fn exported_evidence_is_verified_then_kept() {
+    let l = Linked::new(Some(Address::ZERO)).await;
+    l.audit().await;
+    let c = l.w.sdk.confidential();
+    let b = c.pqz_anon_audit_export(l.request()).await.unwrap();
+    assert_eq!(super::import(&b).unwrap().len(), 1);
+    l.pruned();
+    let (sdk, r) = l.fresh().await;
+    let c = sdk.confidential();
+    let garbled = String::from_utf8(b.clone()).unwrap();
+    let at = garbled.find("\"proof\":\"0x").unwrap() + 11;
+    let digit = if &garbled[at..=at] == "0" { "1" } else { "0" };
+    let garbled = [&garbled[..at], digit, &garbled[at + 1..]].concat();
+    let go = async |b: &[u8]| {
+        let got = c.pqz_anon_audit_import(r.clone(), b.to_vec()).await;
+        got.map(|a| a.spends[0].link.clone())
+    };
+    assert!(go(garbled.as_bytes()).await.unwrap() == PqzAnonAuditLink::Mismatched);
+    let kept = c.pqz_anon_audit_export(r.clone()).await.unwrap();
+    assert!(super::import(&kept).unwrap().is_empty());
+    l.w.asked();
+    assert!(go(&b).await.unwrap() == l.read());
+    assert_eq!(transactions(&l.w), 0);
+    assert_eq!(c.pqz_anon_audit_export(r.clone()).await.unwrap(), b);
+    l.w.asked();
+    assert_eq!(code(go(&b[1..]).await), "Argument");
+    assert_eq!(l.w.asked(), Vec::<String>::new());
+}
+
+/// PQP-0092: an auditor's page reads are a wallet's, request for request.
+#[tokio::test(flavor = "multi_thread")]
+async fn auditor_reads_equal_a_wallets_page_reads() {
+    let l = Linked::new(None).await;
+    let (a, r) = l.fresh().await;
+    l.w.asked();
+    a.confidential().pqz_anon_audit_scan(r).await.unwrap();
+    let audit = l.w.asked();
+    // another UA's wallet: nothing in the pool is its own
+    let hash = l.w.sim.payee.payment_kem_key(1).unwrap().kem_pk_hash();
+    l.w.node.s.lock().unwrap().kems = vec![(1, hash)];
+    let wallet = sdk_on(MemoryStore::new(), &[&l.w.node.url]).await;
+    let seed = words_in(&wallet, PAYEE).await;
+    let r = request(&seed, PAYEE_UA);
+    l.w.asked();
+    wallet.confidential().pqz_anon_scan(r).await.unwrap();
+    assert!(audit.iter().any(|x| x.starts_with("spends")));
+    assert_eq!(audit, l.w.asked());
+}
+
+/// The auditor's calls take a UA key: a request that names a pool handle, or another key, is refused with nothing asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_handle_refused_for_an_audit_call() {
+    let (w, key) = World::signing(false, KIND).await;
+    let r = PqzAnonAuditRequest {
+        signer: KeyRef::Native {
+            seed: w.r.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        chain: "local".into(),
+        token: low(TOKEN),
+        from_block: 1,
+    };
+    w.asked();
+    let c = w.sdk.confidential();
+    assert_eq!(code(c.pqz_anon_audit_scan(r.clone()).await), "Argument");
+    assert_eq!(code(c.pqz_anon_audit_export(r.clone()).await), "Argument");
+    assert_eq!(w.asked(), Vec::<String>::new());
+    let good = PqzAnonAuditRequest { signer: key, ..r };
+    let mut v = serde_json::to_value(&good).unwrap();
+    assert!(serde_json::from_value::<PqzAnonAuditRequest>(v.clone()).is_ok());
+    v["view"] = "spend".into();
+    assert!(serde_json::from_value::<PqzAnonAuditRequest>(v).is_err());
+}

@@ -5,6 +5,8 @@
 use super::super::ops::Ends;
 use super::super::world::*;
 use super::*;
+use crate::vault::MemoryStore;
+use scaas_rpc::Policy;
 use std::sync::atomic::Ordering::SeqCst;
 
 const KIND: u16 = 0x0131;
@@ -52,7 +54,7 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
         assert_eq!(proofs(&w.sdk), 0, "{what}");
     }
     let p = c.pqz_anon_ragequit(ask(false)).await.unwrap();
-    assert_eq!((p.entry(), proofs(&w.sdk)), ("mtxPoolRagequit", 1));
+    assert_eq!((p.entry(), proofs(&w.sdk)), ("mtxPoolRagequit".into(), 1));
     let row = p.t.pqz_pool.get().unwrap();
     assert_eq!(row.class, Class::Ragequit);
     assert!(matches!(row.ends, Ends::Ragequit { .. }), "{:?}", row.ends);
@@ -163,4 +165,85 @@ async fn cooperative_exit_between_two_wallets_sharing_no_state() {
         "HandoffMismatch",
         "salt"
     );
+}
+
+/// PQP-0053, PQP-0116: a hidden exit that does not fit its key is refused before anything is proved, by a name that
+/// leaves the public one to the holder: its own call, its own fit, proof and key. The same chain, the key's check priced lower
+/// alone, takes the hidden one.
+#[tokio::test(flavor = "multi_thread")]
+async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call() {
+    let (mut w, _) = World::signing(false, KIND).await;
+    w.sim.public(400);
+    w.land();
+    // every shape at the figure of the measured hidden one
+    let priced = |check: u64| {
+        let file = crate::op::gas::reference_file();
+        let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
+        let hidden = |v: &Option<String>| v.as_deref().is_some_and(|v| v.contains("payout=hidden"));
+        g.base
+            .retain(|b| b.entry != "mtxPoolRagequit" || (b.kind == "pqz" && hidden(&b.variant)));
+        let row = g.base.iter().find(|b| b.entry == "mtxPoolRagequit");
+        let row = row.unwrap().clone();
+        g.base.retain(|b| b.entry != "mtxPoolRagequit");
+        for (c, u) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            for payout in ["hidden", "public"] {
+                let mut b = row.clone();
+                b.variant = Some(format!(
+                    "payout={payout},C={c},U={u},hashMatrix=mds,path=precompile"
+                ));
+                g.base.push(b);
+            }
+        }
+        g.verify.retain(|v| v.signer == KIND);
+        g.verify.truncate(1);
+        for v in &mut g.verify {
+            (v.gas, v.margin, v.line) = (check, 0, Default::default());
+        }
+        g
+    };
+    for (check, fits) in [(5_950_000, false), (100_000, true)] {
+        let mem = MemoryStore::new();
+        let named = [scaas_rpc::Class::Named];
+        let sdk = sdk_priced(mem, &[&w.node.url], &named, Policy::Failover, priced(check)).await;
+        let seed = words_in(&sdk, OWNER).await;
+        let scan = request(&seed, w.depositors.0);
+        let c = sdk.confidential();
+        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap())
+            .id
+            .clone();
+        let ask = |hidden: bool| PqzAnonRagequit {
+            scan: scan.clone(),
+            key: KeyRef::Ua {
+                seed: seed.clone(),
+                kind: KIND,
+                account: 0,
+                index: 0,
+            },
+            note: note.clone(),
+            hidden,
+            valid_blocks: 100,
+        };
+        let got = c.pqz_anon_ragequit(ask(true)).await;
+        if fits {
+            let p = got.unwrap();
+            assert_eq!(
+                (p.entry(), proofs(&sdk)),
+                ("mtxPoolRagequit".into(), 1),
+                "{check}"
+            );
+            assert_eq!(
+                p.t.message["op"]["payout"].to_string().replace('"', ""),
+                "2"
+            );
+            continue;
+        }
+        assert_eq!(code(got), "AnonExitUnfit");
+        assert_eq!(
+            proofs(&sdk),
+            0,
+            "nothing proved, the public one not started"
+        );
+        let p = c.pqz_anon_ragequit(ask(false)).await.unwrap();
+        assert_eq!((p.entry(), proofs(&sdk)), ("mtxPoolRagequit".into(), 1));
+    }
 }
