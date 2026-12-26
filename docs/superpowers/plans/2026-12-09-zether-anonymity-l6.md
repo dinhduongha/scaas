@@ -1459,7 +1459,8 @@ for an auditor, and a read through the built command would use the key for a sec
 **Files (lane S, no other writer):** `clients/zether-prover` (the command, its allow-list, its tests);
 `clients/ua-rs` (the call over it, its tests); `clients/ua-c` where it exposes the prover's commands;
 `smartcontracts/vectors/zether/state.json` through its generator, with every reader of that file green on the new
-rows in the same commit. Nothing under `clients/scaas-sdk`.
+rows in the same commit; `scripts/vector_refusals.py` and its self-test, for the file's line. Nothing under
+`clients/scaas-sdk`.
 
 **Waits for:** Task 24 (one lane). Task 25 waits for it.
 
@@ -1479,7 +1480,13 @@ rows in the same commit. Nothing under `clients/scaas-sdk`.
 - Mutants (`ZPL6_TASK=25a`): `auditor-read-makes-the-opening`, `auditor-read-tax-record-of-another-entry`,
   `auditor-read-after-the-key` (a refusal moved behind the key's first use), `auditor-read-above-bound-as-zero`.
 - Gate: the commands the header of `.github/workflows/ci.yml` lists for `zether-prover`, `ua-rs` and `ua-c`,
-  through `scripts/capped`, and the vectors' check. Everything here is **UNAUDITED**.
+  through `scripts/capped`, and the vectors' check. The other readers of `zether/state.json` change no code and
+  run their vector tests on the new rows: `ua-py`, `ua-go`, `ua-cs`, `ua-cxx`, `ua-dart-frb`, the forge side's
+  generator and check, and any other reader found at the task's base; the task's record names each with its
+  result.
+  `scripts/vector_refusals.py` has no line for that file today: the task adds one for the command's refused rows,
+  each beside its accepted twin, with the readers above, and `--check` and the script's self-test are green.
+  Everything here is **UNAUDITED**.
 - Commit `zether-pool L6 T25a: a read-only reader of an entry's auditor copies`.
 
 ### Task 25: An auditor's read of a balance entry, ordinary or taxed (ABS-0016; ZTX-0032; ARCH-POS-0013)
@@ -1642,7 +1649,7 @@ No two tasks of one lane run at once.
 | **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 8, 6, 7, 9, 10, 21, 22; 11, 12, 15; 17 |
 | **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13, once lane S has ended; 16 Step 2 |
 | **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20 (each from its Step 1); 14 once L3's wrappers are merged; 23 |
-| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c` and `smartcontracts/vectors/zether/state.json` with its generator, which no other lane writes | 24, 25a, 25 |
+| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 25a, 25 |
 
 Every task owns its own `runs/mutants/zether-pool-l6/<n>.py` and its record. Task 1 runs before lane B starts: it
 is the one task that writes in two lanes (the library's manifest and `tests/feature_tree.rs` with the CLI's). Task
