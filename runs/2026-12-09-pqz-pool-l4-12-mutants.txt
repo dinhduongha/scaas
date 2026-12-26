@@ -7,3 +7,7 @@ imported-opening-deleted | survived | ../../scripts/capped cargo test --locked -
 opening-unbounded | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks --lib pqz_pool::scan::tests::import_refused_locally
 import-of-another-note-given | survived | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks --lib pqz_pool::scan::tests::pending_imports_complete_in_reverse_order
 7 mutants, 5 killed, 2 survived (0 killed elsewhere), 0 not loaded
+# 12 mutants at commit b113fdd87 (name | outcome | test)
+imported-opening-deleted | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks --lib pqz_pool::scan::tests::replacement_at_a_reused_position
+import-of-another-note-given | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks --lib pqz_pool::scan::tests::pending_imports_complete_in_reverse_order
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
