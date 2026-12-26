@@ -17,7 +17,6 @@ use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex, PoisonError};
-use zeroize::Zeroizing;
 
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 /// The purposes a Zether UA signs a SCaaS struct under (`sign_scaas`'s choices).

@@ -3,6 +3,7 @@
 //! answers. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use super::*;
+use crate::op::row::pqz::Lane;
 
 const UNTIL: u64 = 50;
 const KEY: W = [1; 32];
