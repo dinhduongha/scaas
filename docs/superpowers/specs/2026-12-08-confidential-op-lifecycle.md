@@ -742,26 +742,26 @@ it by (6) is past its commitment point and no chain fact has ended it
 ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), at the final block). Such a row's nonce is at or above its
 lane's nonce in the block the account's state is read at; a row below it is one that a chain fact ends, and it is
 followed to that end before the answer. (2) **The account, not the lane.** The account is the chain, the contract and
-`from`. `batch` does not narrow it: the proof is bound to the account's own words, which no batch divides. Read in the
-contracts: a Zether debit proves over `accSeq` and `sendCounter` of `acct[from]` and is `StaleSendCounter` after
-another debit, `StaleAccSeq` after a roll-over (`ZetherLib._checkSeqs`); a PQZ debit's statement takes
-`sendCounter[from]`, one per UA, and the settled account from state (`PqzCore`), so a debit proved before another
-landed does not verify. A held operation in another batch makes the same stale proof. (3) **The class** is the one the
-hold has today, the debits of both families and the confidential calls without a proof, and one more: **a pool's
-hidden deposit**, which debits the account under its `sendCounter` and has no lane. It holds and is held as any debit
-is (6), its mark being that counter in place of a nonce (built for the Zether pool, where no such check stands;
-SPECIFIED for the PQZ pool). A pool's withdraw and ragequit keep their own check by the note. Which member holds which
-is (6). (4) **What stands.** The nonce an operation signs is read as today, in the pending state. An operation that is
-not confidential is built as today, at that nonce. The exceptions stand: the row's own retry (the same message), a
-rebuild that names the refused operation (the Change of 2026-12-25) and a cancel. (a) stands: a Pending row holds
-nothing. (5) **What it does not see:** an operation of the account that another wallet sent is no row here, and the
-contract's refusal stays its guard. (6) **Which pair holds.** A row holds a preparation only where one of the two
-would make the other's proof or signature stale. Read in the contracts at `1fb3756e8`, for each member of the class:
-(a) the words of the account that its landing changes; (b) the words that its proof or its signature is made over. A
-held row holds a preparation when the row's (a) meets the preparation's (b). Where no nonce orders the two (they are
-on different lanes, or one of them has none), it holds also when the preparation's (a) meets the row's (b): the
-preparation could land first, and the row's proof would be lost (this order clause is this text's call, to be
-confirmed). Every other pair is built side by side, and a pair that the contracts do not settle holds.
+`from`; a roll-over's is the UA it rolls (each one of a batch), taken from its message, not `from`. `batch` does not
+narrow it: the proof is bound to the account's own words, which no batch divides. Read in the contracts: a Zether
+debit proves over `accSeq` and `sendCounter` of `acct[from]` and is `StaleSendCounter` after another debit,
+`StaleAccSeq` after a roll-over (`ZetherLib._checkSeqs`); a PQZ debit's statement takes `sendCounter[from]`, one per
+UA, and the settled account from state (`PqzCore`), so a debit proved before another landed does not verify. A held
+operation in another batch makes the same stale proof. (3) **The class** is the one the hold has today, the debits of
+both families and the confidential calls without a proof, and one more: **a pool's hidden deposit**, which debits the
+account under its `sendCounter` and has no lane. It holds and is held as any debit is (6), its mark being that counter
+in place of a nonce (built for the Zether pool, where no such check stands; SPECIFIED for the PQZ pool). A pool's
+withdraw and ragequit keep their own check by the note. Which member holds which is (6). (4) **What stands.** The
+nonce an operation signs is read as today, in the pending state. An operation that is not confidential is built as
+today, at that nonce. The exceptions stand: the row's own retry (the same message), a rebuild that names the refused
+operation (the Change of 2026-12-25) and a cancel. (a) stands: a Pending row holds nothing. (5) **What it does not
+see:** an operation of the account that another wallet sent is no row here, and the contract's refusal stays its
+guard. (6) **Which pair holds.** A row holds a preparation only where one of the two would make the other's proof or
+signature stale. Read in the contracts at `1fb3756e8`, for each member of the class: (a) the words of the account that
+its landing changes; (b) the words that its proof or its signature is made over. A held row holds a preparation when
+the row's (a) meets the preparation's (b). Where no nonce orders the two (they are on different lanes, or one of them
+has none), it holds also when the preparation's (a) meets the row's (b): the preparation could land first, and the
+row's proof would be lost. Every other pair is built side by side, and a pair that the contracts do not settle holds.
 
 | Family | Member | (a) its landing changes | (b) it is made over |
 |---|---|---|---|
@@ -808,13 +808,16 @@ family, prepared both ways and landed on a local chain in both orders, neither r
 (`mtxPrepareAcc` and a shield to the account's own UA). Their controls: `a_held_roll_over_holds_a_debit` (both
 families; beside it one contract test, a PQZ debit whose `p` a roll-over that lands before it passes by more than
 `INLINE_MAX` is `PendingRange`) and `a_roll_over_is_held_from_another_lane_only` (a debit is held: a Zether roll-over
-or a public PQZ one on its lane is built, one in another batch is `LaneCommitted`). **Mutants:** `hold-by-equal-nonce`
-(the compare of today), `hold-by-lane` (the batch compared again), `hold-ended-at-the-head` (a row taken as ended by a
-receipt above the final block), `hold-after-the-proof` (the refusal moved behind the decryption),
-`hidden-deposit-outside-the-hold`, `hold-refuses-its-own-retry`, `hold-over-another-account`, each killed by the test
-of its name above; and for (6) `shield-holds-the-account` (the class taken by prefix, as today; killed by the two
-side-by-side tests), `roll-over-holds-nothing` (killed by `a_held_roll_over_holds_a_debit`) and
-`other-lane-roll-over-built` (killed by `a_roll_over_is_held_from_another_lane_only`).
+or a public PQZ one on its lane is built, one in another batch is `LaneCommitted`); and
+`a_roll_over_holds_the_account_it_rolls` (a store that rolls another UA's account: that UA's debit is `LaneCommitted`,
+a debit of `from`'s own account is built). **Mutants:** `hold-by-equal-nonce` (the compare of today), `hold-by-lane`
+(the batch compared again), `hold-ended-at-the-head` (a row taken as ended by a receipt above the final block),
+`hold-after-the-proof` (the refusal moved behind the decryption), `hidden-deposit-outside-the-hold`,
+`hold-refuses-its-own-retry`, `hold-over-another-account`, each killed by the test of its name above; and for (6)
+`shield-holds-the-account` (the class taken by prefix, as today; killed by the two side-by-side tests),
+`roll-over-holds-nothing` (killed by `a_held_roll_over_holds_a_debit`) `other-lane-roll-over-built` (killed by
+`a_roll_over_is_held_from_another_lane_only`) and `roll-over-account-from-the-sender` (killed by
+`a_roll_over_holds_the_account_it_rolls`).
 
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
