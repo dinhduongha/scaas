@@ -827,6 +827,7 @@ async fn update_if<T>(
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
     use super::*;
 
     /// The item as a build with `evm`, `zether` and `zether-anon` writes it: a pool payment, then a refused payment that may be
