@@ -1192,7 +1192,8 @@ async fn tax_msig_uses_checked_call() {
         let mut word = [0u8; 32];
         word[31 - 25] = 1;
         t.chain.lock().unwrap().storage.insert(slot0, hex(&word));
-        assert_eq!(sign(&td, &ex).await, refused("Argument"), "the opening");
+        let named = refused("PqzOpeningUnsupported");
+        assert_eq!(sign(&td, &ex).await, named, "the opening");
     }
 }
 

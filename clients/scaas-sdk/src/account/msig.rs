@@ -594,7 +594,8 @@ struct Asked<'a> {
 
 impl<'a> Asked<'a> {
     /// `ua`'s operation on `chain`; a shield to `ua` itself asks its token's opening of a strict majority of the chain's nodes
-    /// (the pool's codes where the list has none), and no `msig` signs one on a token with the opening here.
+    /// (the pool's codes where the list has none), and on a token with the opening it is `PqzOpeningUnsupported` before any slot
+    /// signs.
     async fn of(
         sdk: &Sdk,
         chain: &str,
@@ -618,10 +619,15 @@ impl<'a> Asked<'a> {
                 let word = pool
                     .read_at_block_agreed(BlockChoice::Depth(1), Purpose::FeedsDecryption, read)
                     .await?;
+                let token_slot0: [u8; 32] = word.value.to_be_bytes();
+                // the opening flag, the byte at offset 25 of the slot
+                if token_slot0[31 - 25] != 0 {
+                    return Err(SdkError::PqzOpeningUnsupported);
+                }
                 Some(OwnShield::NoOpening {
                     chain_uid: id32(&chain_profile.chain_uid)?,
                     token,
-                    token_slot0: word.value.to_be_bytes(),
+                    token_slot0,
                     strict_majority: true,
                 })
             }

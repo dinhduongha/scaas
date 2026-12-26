@@ -566,7 +566,8 @@ debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run o
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under
 `strict_majority` verifiers agree on the verdict apart from `validUntil` (each sets it from its own clock), and of the agreeing answers
 the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An opening token
-is `PqzOpeningUnsupported`. A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
+is `PqzOpeningUnsupported`; so is an `msig`'s shield to its own UA there, before a slot signs it
+([MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)). A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
 versions (P-T16-5, `pqz_balance_all_versions`). PLANNED (P-T16-7): an `OFFCHAIN` holder's
 debits and `PqzRollOver` through the SDK. `ua-rs` proves and signs both ([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits), BUILT);
 the SDK's reads of an opening token, its `prepare` / `submit` and its choice of `n` are not built, and until then such a holder is
