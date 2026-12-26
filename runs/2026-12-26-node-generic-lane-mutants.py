@@ -638,6 +638,34 @@ MUTANTS = [
         )
     ),
     m(
+        "billed-reverts-retried-for-ever",
+        "adapter.rs",
+        "if !again || op != Some(false) {",
+        "if !again || op != Some(true) {",
+        LANE + "a_second_billed_revert_ends_the_job",
+    ),
+    m(
+        "billed-revert-never-retried",
+        "external_pull.rs",
+        "s.billed > 1",
+        "s.billed > 0",
+        LANE + "a_second_billed_revert_ends_the_job",
+    ),
+    m(
+        "reverted-while-an-earlier-one-waits",
+        "adapter.rs",
+        "for (tx, _) in all.iter().filter(|t| t.0 != f.tx_id) {",
+        "for (tx, _) in all.iter().filter(|t| t.0 != f.tx_id && false) {",
+        LANE + "a_second_billed_revert_ends_the_job",
+    ),
+    m(
+        "expired-unreadable-row-without-its-hash",
+        "adapter.rs",
+        "match unread_claim(&external_pull.sent(&j), &why) {",
+        "match unread_claim(&sent, &why) {",
+        LANE + "an_expired_own_row_that_was_sent_is_not_dead_without_a_record",
+    ),
+    m(
         "send-not-taken-unsaid",
         "adapter.rs",
         "e.starts_with(guard::SEND_NOT_TAKEN) && !waits",
@@ -897,8 +925,8 @@ MUTANTS = [
     m(
         "followed-revert-ends-beside-another",
         "adapter.rs",
-        "Ok(_) if beside => {",
-        "Ok(_) if beside && false => {",
+        "Ok(op) if beside && !twice",
+        "Ok(op) if false && beside && !twice",
         BOTH,
     ),
     m(

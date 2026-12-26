@@ -792,6 +792,31 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
     (*sent != Sent::No).then(|| sent.unknown(&what))
 }
 
+/// Whether the revert of `f`, one of several transactions of its job, is the second one billed with the op's nonce unused, none of the
+/// others seen: nothing is left to wait for, and the subject makes the lane pay no third time. A first revert is forgotten, so its
+/// job may be built again.
+async fn twice_billed(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    f: &InFlight<'_>,
+    op: Option<bool>,
+) -> bool {
+    let again = external_pull.billed_again(f.job.id);
+    if !again || op != Some(false) {
+        external_pull.never_ran(f.job.id, f.tx_id);
+        return false;
+    }
+    let Sent::Yes(all) = external_pull.sent(f.job) else {
+        return true;
+    };
+    for (tx, _) in all.iter().filter(|t| t.0 != f.tx_id) {
+        if !matches!(adapter.tx_status(tx).await, Ok(TxStatus::Unknown)) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Before a claimed job is built: one of its transactions went out before, and another beside it could run too. A payment's nonce
 /// refuses the second; an order's fill has none (Soroban's `settle` of two UA makers, Hedera's `mtxSettle`), so a kind without a
 /// consumption read is never built again. `None`: build it. `Some`: the job is reported, as [`end`] tells.
@@ -1033,8 +1058,10 @@ async fn follow(
                         .await;
                         return None;
                     }
-                    Ok(_) if beside => {
-                        external_pull.never_ran(job, f.tx_id);
+                    // NODE-LANE-0014, NODE-GEN-0011: built again once, for the earlier one may land; the second billed revert ends
+                    // the job. Not while the earlier one is pending or unread: then this hash stays known, and the next claim
+                    // settles the job by all of them
+                    Ok(op) if beside && !twice_billed(adapter, external_pull, &f, op).await => {
                         let why = Some(format!("{} reverted: {reason}", f.tx_id));
                         let v = claim_end(adapter, external_pull, f.job, f.lane, why).await;
                         return end(external_pull, job, v).await;
@@ -2751,6 +2778,15 @@ pub(crate) mod tests {
                 None => Ok(NOT_SPENT_PAST),
             }
         }
+        async fn ops_digest(
+            &self,
+            _: &Job,
+        ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
+            match self.unreadable {
+                Some(why) => Err(SimError::Revert(why.into())),
+                None => Ok(None),
+            }
+        }
         async fn tx_fee(&self, _: &str) -> Result<Option<u128>> {
             if self.fee_unreadable {
                 anyhow::bail!("rpc down");
@@ -3119,6 +3155,65 @@ pub(crate) mod tests {
         }
     }
 
+    /// Row M5 (NODE-LANE-0014, NODE-GEN-0011): with an earlier transaction not seen and the nonce unused, a billed revert is retried once and
+    /// the second one ends the job `reverted`. Not while the earlier one is pending: the job waits, and once that is not seen
+    /// either it ends by the second revert, with no third transaction. Control: the only transaction's revert ends it at once.
+    #[tokio::test]
+    async fn a_second_billed_revert_ends_the_job() {
+        let (gone, pending) = (TxStatus::Unknown, TxStatus::Pending);
+        let failed = TxStatus::Reverted {
+            reason: "boom".into(),
+        };
+        let f = || failed.clone();
+        for (earlier, statuses, ends, signs) in [
+            (
+                true,
+                vec![gone.clone(), f(), gone.clone(), f(), gone.clone()],
+                &["queued", "reverted"][..],
+                2,
+            ),
+            (
+                true,
+                vec![
+                    gone.clone(),
+                    f(),
+                    gone.clone(),
+                    f(),
+                    pending,
+                    gone.clone(),
+                    f(),
+                    f(),
+                    gone,
+                ],
+                &["queued", "queued", "reverted"][..],
+                2,
+            ),
+            (false, vec![f()], &["reverted"][..], 1),
+        ] {
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            let job = timed_job(now() + 600);
+            if earlier {
+                pull.sent_before(&serde_json::from_value(job.clone()).unwrap(), "0x0d", 7);
+            }
+            let a = Racy {
+                reads: Mutex::new([Some(NOT_SPENT_YET)].into()),
+                ..racy(false, Some(false), &[true, true, true], &statuses)
+            };
+            for end in ends {
+                o.lock().unwrap().jobs = vec![job.clone()];
+                pull.hold(5, 0);
+                let (states, e) = claimed_from(&a, &pull, &o).await;
+                assert_eq!(states.last().unwrap(), end, "{ends:?}: {states:?} {e}");
+                assert!(e.contains("boom"), "{e}");
+            }
+            assert_eq!(a.signs.load(std::sync::atomic::Ordering::SeqCst), signs);
+        }
+    }
+
     /// Row N6, the own queue: a row put back before anything was signed was not sent, and counts no attempt: refused on its next claim
     /// it is `dead`, after a restart too.
     #[tokio::test]
@@ -3158,12 +3253,16 @@ pub(crate) mod tests {
     }
 
     /// Row N1 at the expiry step: an own row put back after a send whose outcome is unknown, its deadline past before its next lease, ends
-    /// as a claimed job: with no record to read `consumed`, with the hash, never `dead`. Control: its nonce read unused past its
-    /// deadline.
+    /// as a claimed job: with no record to read `consumed`, with the hash, never `dead`. Row M7: so does one this build can no longer
+    /// read. Control: its nonce read unused past its deadline.
     #[tokio::test]
     async fn an_expired_own_row_that_was_sent_is_not_dead_without_a_record() {
         use crate::external_pull::tests::{own_job_until, own_store};
-        for (consumed, end) in [(None, "consumed"), (Some(false), "dead")] {
+        for (consumed, unreadable, end) in [
+            (None, None, "consumed"),
+            (Some(false), Some("another release's shape"), "consumed"),
+            (Some(false), None, "dead"),
+        ] {
             let store = own_store("sui:t", "sui", "pk:aa").await;
             let until = now() + 2;
             let op = serde_json::json!({"op_kind": "pay", "valid_until": until});
@@ -3180,7 +3279,7 @@ pub(crate) mod tests {
                 None => Expiry::NoRead(crate::typed::Bound::Time(until), true, None, None),
                 Some(_) => NOT_SPENT_PAST,
             };
-            let a = Racy {
+            let mut a = Racy {
                 rejected_again: true,
                 reads: Mutex::new([Some(read)].into()),
                 ..racy(false, consumed, &[false], &[TxStatus::Unknown])
@@ -3188,6 +3287,7 @@ pub(crate) mod tests {
             claimed_from(&a, &pull, &o).await;
             let row = store.job(own).await.unwrap().unwrap();
             assert_eq!(row.state.as_str(), "queued", "{:?}", row.last_error);
+            a.unreadable = unreadable;
             tokio::time::sleep(Duration::from_secs(3)).await;
             claimed_from(&a, &pull, &o).await;
             let row = store.job(own).await.unwrap().unwrap();

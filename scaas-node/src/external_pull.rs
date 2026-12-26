@@ -34,6 +34,8 @@ struct Sends {
     earlier: bool,
     /// Hash and lane sequence of each that may have run; one shown not to have run is taken out.
     known: Vec<(String, u64)>,
+    /// How many of them ran, reverted and were billed while another's outcome was unknown.
+    billed: u32,
 }
 
 /// The most transactions of one job kept: the oldest is then sent `earlier`.
@@ -737,6 +739,7 @@ impl ExternalPull {
             let s = m.entry(job.id).or_insert(Sends {
                 earlier,
                 known: vec![],
+                billed: 0,
             });
             if !s.known.iter().any(|t| t.0 == tx) {
                 if s.known.len() == SENDS_MAX {
@@ -753,6 +756,17 @@ impl ExternalPull {
         if let Some(s) = self.sent.lock().ok().as_mut().and_then(|m| m.get_mut(&id)) {
             s.known.retain(|t| t.0 != tx);
         }
+    }
+
+    /// One more transaction of job `id` reverted and was billed: whether it is not the first (NODE-LANE-0014).
+    // ponytail: in memory, so a restart allows one more; the store's `billed_retry` (SPECIFIED) keeps it
+    pub(crate) fn billed_again(&self, id: i64) -> bool {
+        let mut m = self.sent.lock().ok();
+        let s = m.as_mut().and_then(|m| m.get_mut(&id));
+        s.is_some_and(|s| {
+            s.billed += 1;
+            s.billed > 1
+        })
     }
 
     /// Whether a transaction of job `id` other than `tx` may have run.
