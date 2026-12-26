@@ -1159,7 +1159,7 @@ pub(crate) async fn others(
         let here = r.chain == now.chain && r.contract.eq_ignore_ascii_case(&token);
         let to = || super::zether_tax::payee_of(r) == Some(now.payee);
         let account = || super::zether_tax::tax_account_of(r);
-        (of && here && to()).then(|| Some((r.from_block, account()?)))?
+        (of && here && to()).then(|| Some((r.read_at?, account()?)))?
     });
     let last = kept.chain(named).max_by_key(|r| r.0);
     Ok(Others {

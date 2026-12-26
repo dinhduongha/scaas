@@ -1081,6 +1081,7 @@ async fn prepare(
         note: None,
     });
     let paying = state::Paying {
+        read_at: Some(record.read.block),
         record: Some(sealed(&by, &p.tries.name, &record)?),
         name: p.tries.name,
         seen: p.tries.past,

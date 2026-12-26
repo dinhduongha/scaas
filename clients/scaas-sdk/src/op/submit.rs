@@ -732,6 +732,7 @@ impl Op {
                     pool: prepared.t.pool.get().cloned(),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
+                    read_at: prepared.t.paying.get().and_then(|p| p.read_at),
                 };
                 #[cfg(feature = "zether-anon")]
                 let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {

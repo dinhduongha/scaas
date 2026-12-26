@@ -126,6 +126,7 @@ impl Op {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))

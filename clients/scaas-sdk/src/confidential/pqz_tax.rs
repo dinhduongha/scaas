@@ -801,6 +801,7 @@ fn build(
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;
     record.salts.push(salt);
     let paying = state::Paying {
+        read_at: None,
         record: Some(slot.seal(&record)?),
         name: slot.name,
         seen,

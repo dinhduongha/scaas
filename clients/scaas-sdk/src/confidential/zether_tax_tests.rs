@@ -2678,6 +2678,44 @@ async fn ztax_last_account_from_the_row() {
     }
 }
 
+/// ZTX-0005: the last payment is the one read at the newest block, whichever was sent last.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_last_account_by_the_read_block() {
+    for lost in [false, true] {
+        let t = T::one().await;
+        let later = || {
+            t.all(|c| {
+                let mut c = c.lock().unwrap();
+                (c.head, c.finalized) = (c.head + 0x10, c.finalized + 0x10);
+            })
+        };
+        let (a, mut b) = (t.pay("a"), t.pay("b"));
+        b.batch = "1".into();
+        t.review(&a).await.unwrap();
+        later();
+        t.all(|c| set_tax_account(c, SELLER, RELAYER));
+        t.submit(t.both(&b).await.unwrap()).await;
+        later();
+        // its kept read stands: the review says that b's account is another, and is what the person confirms
+        let v = t.review(&a).await.unwrap();
+        assert_eq!(
+            of(&v, "warning.taxAccount"),
+            Some(hex(&ua(RELAYER))),
+            "{lost}"
+        );
+        t.submit(t.prepare(&a, &v.confirm).await.unwrap()).await;
+        if lost {
+            t.edit(|v| v["tax"] = json!({}));
+        }
+        let v = t.review(&t.pay("c")).await.unwrap();
+        assert_eq!(of(&v, "warning.taxAccount"), None, "{lost}: that of b");
+        t.all(|c| set_tax_account(c, SELLER, TAX));
+        let v = t.review(&t.pay("d")).await.unwrap();
+        let of_b = Some(hex(&ua(RELAYER)));
+        assert_eq!(of(&v, "warning.taxAccount"), of_b, "{lost}");
+    }
+}
+
 /// The longest text in `v`.
 pub(in super::super) fn longest(v: &Value) -> usize {
     match v {

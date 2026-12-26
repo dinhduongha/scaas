@@ -879,6 +879,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         statement: String::new(),
         note: c.position,
     };
+    let read_at = Some(p.record.read.block);
     let kept = Kept {
         choice: p.choice,
         ua: p.ua,
@@ -887,6 +888,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     // the record is written on its shelf, just before the row
     let paying = state::Paying {
+        read_at,
         name: p.slot.0,
         seen: p.past,
         record: None,

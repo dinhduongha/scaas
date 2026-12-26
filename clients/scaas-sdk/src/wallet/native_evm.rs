@@ -189,6 +189,7 @@ impl Wallet {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,

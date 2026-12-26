@@ -113,6 +113,9 @@ pub(crate) struct Row {
     /// of a taxed payment: its name ([`Paying::name`]), one for every try of it on either route; absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payment: Option<String>,
+    /// of a Zether taxed payment: the block of the build read it was made from ([`Paying::read_at`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<u64>,
     /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
     /// item, announced by no event and listed when the set locks
     #[serde(skip)]
@@ -352,6 +355,8 @@ impl Past {
 pub(crate) struct Paying {
     /// the payment's name: keyed from the seed, so that it says nothing of the caller's id
     pub name: String,
+    /// the block of a Zether payment's build read
+    pub read_at: Option<u64>,
     /// what its prepare was decided on
     pub seen: Past,
     /// the kept record of a balance's payment, this build in it; `None`: kept elsewhere

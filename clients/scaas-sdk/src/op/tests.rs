@@ -4948,6 +4948,7 @@ async fn taxpay_one_pending_row() {
     let mut new = base;
     (new.op, new.batch, new.payment) = ("new".into(), "77".into(), Some("zether:1".into()));
     let paying = state::Paying {
+        read_at: None,
         name: "zether:1".into(),
         seen: state::Past::default(),
         record: None,
