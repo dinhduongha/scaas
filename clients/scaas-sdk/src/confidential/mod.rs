@@ -186,9 +186,13 @@ pub struct ZetherBalanceRequest {
     pub bound_bits: Option<u32>,
 }
 
+// CLI-SDK-0002: a log line never holds a balance
+#[cfg(feature = "zether")]
+crate::text::name_only!(ZetherBalance);
+
 #[cfg(feature = "zether")]
 /// A decrypted balance, for the holder only.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherBalance {

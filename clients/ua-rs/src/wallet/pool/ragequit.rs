@@ -47,9 +47,11 @@ pub struct LabelRecord {
     pub nonce: u64,
 }
 
+name_alone!(RagequitShown);
+
 /// The terms shown (ZAP-0075): to the owner before its proof, the label's depositor as the payee of the whole note and
 /// the note's value; to the depositor before its signature, the same two.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RagequitShown {
     pub depositor: Word,
     pub value: u64,

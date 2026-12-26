@@ -29,10 +29,21 @@ fn copy_of(c: &Value) -> Result<LinkCredit> {
 
 /// The spend's auditor link: `absent` (its record all zero), or present with the matching label (`None`: no label given
 /// matches).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LinkLabel {
     Absent,
     Present(Option<Word>),
+}
+
+/// Prints the variant, never the label a spend is linked to.
+impl core::fmt::Debug for LinkLabel {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            LinkLabel::Absent => "Absent",
+            LinkLabel::Present(None) => "Present(None)",
+            LinkLabel::Present(Some(_)) => "Present(Some(..))",
+        })
+    }
 }
 
 /// An auditor copy's amount, a hidden-amount withdraw's or a hidden deposit's: `absent` (no credit record, or the copy `(O,

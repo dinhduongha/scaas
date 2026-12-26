@@ -31,11 +31,21 @@ use jf_relation::{Circuit, CircuitError, PlonkCircuit, Variable};
 
 /// One committed value of a circuit: its value, its row `j_k` (fixed by the circuit, pinned with the key) and its
 /// role (`1` v, `2` w, `3` label; ZAP-0067's opening PoK).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Committed {
     pub value: Fr,
     pub row: u32,
     pub role: u8,
+}
+
+/// Prints its place, never the value.
+impl core::fmt::Debug for Committed {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Committed")
+            .field("row", &self.row)
+            .field("role", &self.role)
+            .finish_non_exhaustive()
+    }
 }
 
 mod opening {

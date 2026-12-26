@@ -2002,8 +2002,11 @@ fn a_log_line_holds_no_hidden_value() {
     use crate::confidential::pool_ragequit::*;
     use crate::confidential::pool_withdraw::*;
     use scaas_ua::facade::pay_request::InvoiceTax;
+    use scaas_ua::facade::zether::ZetherCmd;
+    use scaas_ua::facade::zether_pool::link::LinkLabel;
     use scaas_ua::pay::PayMeta;
     use scaas_ua::tax::{FeeLeg, StatedTax, TaxedAmounts};
+    use scaas_ua::wallet::RagequitShown;
     const AMOUNT: &str = "987654321";
     let secret = crate::text::hex(&[0xe7; 32]);
     fn of<T: serde::de::DeserializeOwned + std::fmt::Debug>(v: Value) -> String {
@@ -2040,6 +2043,28 @@ fn a_log_line_holds_no_hidden_value() {
         schema: 0,
         body: vec![],
     };
+    let key = json!({"Ua": {"seed": "s", "kind": 1, "account": 0, "index": 0}});
+    let attempt = of::<ZetherAnonAttempt>(
+        json!({"op": "op-1", "state": {"Expired": {"basis": "Majority"}}, "relayer": "r-1",
+        "fee": "1", "valid_until_block": 9, "job": "dead", "job_reason": "why", "amount": AMOUNT,
+        "change": AMOUNT}),
+    );
+    let choice: Choice = serde_json::from_value(json!({"op": "o", "scan": scan,
+        "note": {"Root": {"root": 1}}, "position": 1, "payout": {"Public": "Public"},
+        "recipient": "r", "amount": 987_654_321u64, "relayers": [relayer], "request": {"v": AMOUNT},
+        "confirmed": null, "change": 987_654_321u64, "valid_blocks": 9, "rest": 987_654_321u64}))
+    .unwrap();
+    let envelope = json!({"valid_until": 1, "mode": 0, "relayer": null, "fee": "0",
+        "fee_recipient": null});
+    let leg_to = json!({"to_ua": "p", "amount": AMOUNT});
+    let transfer = json!({"seed": "s", "account": 0, "chain": "c", "token": "t", "batch": "b",
+        "to_ua": "p", "amount": AMOUNT, "valid_until_block": 9, "envelope": envelope,
+        "table_bits": null, "bound_bits": null});
+    // which legs are real, and how many are not
+    let multi = json!({"seed": "s", "account": 0, "chain": "c", "token": "t", "batch": "b",
+        "recipients": [leg_to], "decoys": 987_654_321u64, "decoy_fee": "0", "ua_signer_gas": 0,
+        "valid_until_block": 9, "envelope": envelope, "table_bits": null, "bound_bits": null});
+    let cmd = json!({"amount": AMOUNT}).to_string();
     let shown = [
         of::<ZetherAnonAmount>(known.clone()),
         of::<ZetherAnonAmount>(json!({"Unverified": {"amount": AMOUNT}})),
@@ -2066,7 +2091,36 @@ fn a_log_line_holds_no_hidden_value() {
         of::<ZetherAnonPayee>(json!({"Request": {"request": secret}})),
         of::<ZetherAnonRagequitProve>(json!({"scan": scan, "note": {"Root": {"root": 1}},
             "confirmed": terms, "valid_until_block": 9})),
-        of::<ZetherAnonRagequitHandoff>(handoff),
+        of::<ZetherAnonRagequitHandoff>(handoff.clone()),
+        of::<ZetherAnonRagequitSign>(json!({"scan": scan, "key": key, "handoff": handoff,
+            "value": AMOUNT})),
+        attempt.clone(),
+        format!("{choice:?}"),
+        format!(
+            "{:?}",
+            Roots {
+                lines: [(3, line.clone())].into(),
+                ..Roots::default()
+            }
+        ),
+        of::<super::super::ZetherBalance>(json!({"amount": AMOUNT, "block": 1, "acc_seq": 1})),
+        of::<super::super::ZetherTransfer>(transfer),
+        of::<super::super::ZetherLeg>(leg_to.clone()),
+        of::<super::super::ZetherTransferMulti>(multi),
+        format!(
+            "{:?}",
+            ZetherCmd::from_json("encrypt", cmd.as_bytes()).unwrap()
+        ),
+        format!(
+            "{:?}",
+            RagequitShown {
+                depositor: [1; 32],
+                value: 987_654_321
+            }
+        ),
+        format!("{:?}", LinkLabel::Present(Some([231; 32]))),
+        of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
+            "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),
         format!("{:?}{:?}", stated, InvoiceTax::Amount(987_654_321)),
         format!(
@@ -2097,6 +2151,41 @@ fn a_log_line_holds_no_hidden_value() {
         told.len(),
         shown.len()
     );
+    // what a log needs of an attempt that does not land
+    for told in ["op-1", "Expired", "r-1", "dead", "why"] {
+        assert!(attempt.contains(told), "{told}: {attempt}");
+    }
+}
+
+/// The same of a PQZ payment and balance: neither the amount nor how many legs are decoys.
+#[cfg(feature = "pqz")]
+#[test]
+fn a_log_line_holds_no_hidden_value_of_pqz() {
+    use super::super::{PqzBalance, PqzBalanceAll, PqzLeg, PqzTransfer, PqzTransferMulti};
+    const AMOUNT: &str = "987654321";
+    fn of<T: serde::de::DeserializeOwned + std::fmt::Debug>(v: Value) -> String {
+        format!("{:?}", serde_json::from_value::<T>(v).unwrap())
+    }
+    let balance = json!({"amount": AMOUNT, "block": 1, "p": 1, "send_counter": 1});
+    let leg = json!({"to_ua": "p", "amount": AMOUNT});
+    let mut one = json!({"signer": {"Ua": {"seed": "s", "kind": 1, "account": 0, "index": 0}},
+        "chain": "c", "token": "t", "batch": "b", "key_version": 0, "valid_until_block": 9,
+        "envelope": {"valid_until": 1, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null}});
+    let mut multi = one.clone();
+    one["to_ua"] = json!("p");
+    one["amount"] = json!(AMOUNT);
+    multi["legs"] = json!([leg]);
+    multi["decoys"] = json!(987_654_321);
+    multi["decoy_fee"] = json!("0");
+    let shown = [
+        of::<PqzBalance>(balance.clone()),
+        of::<PqzBalanceAll>(json!({"amount": AMOUNT, "versions": [balance]})),
+        of::<PqzTransfer>(one),
+        of::<PqzLeg>(leg),
+        of::<PqzTransferMulti>(multi),
+    ];
+    let told: Vec<_> = shown.iter().filter(|s| s.contains(AMOUNT)).collect();
+    assert!(told.is_empty(), "{told:#?}");
 }
 
 /// A kept record's plaintext (amounts, a request, a reference) goes to the handle as bytes, in buffers cleared on drop: a door command's
