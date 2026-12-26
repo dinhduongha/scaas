@@ -265,7 +265,9 @@ async fn fake(
             "evm_chain_number": body["evm_chain_number"], "finality_mode": "depth", "finality_depth": 0,
             "finality_quorum": 1, "indexed_block": o.indexed_block,
             "tokens": o.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<_>>(),
-            "journal_max_nonce": null, "inflight": [], "receiving_addresses": o.receiving}),
+            "journal_max_nonce": null, "inflight": [], "receiving_addresses": o.receiving,
+            // no row of this source was sent before
+            "relay_poll_sent": true}),
         ("blockchain.chain", "balance_report") => {
             let stale = body["height"].as_u64() != Some(o.indexed_block);
             o.balance_reports.push(body.clone());

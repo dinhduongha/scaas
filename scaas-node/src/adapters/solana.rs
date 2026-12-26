@@ -1787,6 +1787,15 @@ impl ChainAdapter for SolanaAdapter {
         Ok(Some(self.lane_next(&pda, lane)? > w.op.nonce))
     }
 
+    /// Its transactions sign a durable nonce, no blockhash. Mostly unused: the restart advances the nonce, which ends the job first.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let t = clock_of(self.account_data(&key(CLOCK)?, "finalized").await?);
+        Ok((
+            t.ok_or_else(|| anyhow!("no Clock"))?,
+            crate::adapter::UNREAD_S,
+        ))
+    }
+
     /// NODE-LANE-0009: the lane and the `Clock` sysvar, whose time is the programs', in one answer, so of one slot; a finalized
     /// one, which no fork takes back.
     async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
@@ -3799,6 +3808,26 @@ mod tests {
         let mut d = vec![0u8; 40];
         d[32..40].copy_from_slice(&(t as i64).to_le_bytes());
         json!({"owner": "Sysvar1111111111111111111111111111111111111", "data": [base64::engine::general_purpose::STANDARD.encode(d), "base64"]})
+    }
+
+    /// A durable nonce is signed, no blockhash: ten minutes of the finalized `Clock`; no `Clock`, unread.
+    #[tokio::test]
+    async fn the_unread_clock_is_the_finalized_sysvar() {
+        for (account, want) in [(clock_account(77), Some((77, 600))), (json!(null), None)] {
+            let url = crate::adapters::stub(move |_, b| {
+                let r = match b["method"].as_str() {
+                    Some("getGenesisHash") => json!(NETWORK),
+                    _ => {
+                        assert_eq!(b["params"][0], CLOCK);
+                        assert_eq!(b["params"][1]["commitment"], "finalized");
+                        json!({"context": {"slot": 9}, "value": account})
+                    }
+                };
+                (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
+            })
+            .await;
+            assert_eq!(adapter_on(&[&url]).unread_clock().await.ok(), want);
+        }
     }
 
     /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2 and #expiry-retention: the lane and the Clock from one finalized answer

@@ -2087,11 +2087,11 @@ impl TonAdapter {
 
     /// I1 (final review, fix round 1): the relayed call must run on its target as far as the getters show, so the relayer
     /// never pays the bounce of a call bound to fail (every other family simulates the whole relay). Locally: the envelope
-    /// (target, chain, `from` = the target's owner, valid past the relay's deadline), `relayer` none or the executor. By
+    /// (target, chain, `from` = the target's owner, valid past the relay's deadline and at most `LANE_TTL` ahead), `relayer` none or the executor. By
     /// the router's getters: `responseDestination` = `get_executor(payer, salt)` (else 741 in the router), the target's
     /// code one of `get_codes` (else 741: refused here, never retried). The jetton wallet: TON Connect only (a passkey's
     /// P-256 signature is not checkable here yet, F1), like any signed op (`simulate_signed`: lane nonce incl. a revoke at
-    /// n+1, bound or StateInit key, signature), plus its `E_TTL`, set_key (`params` hashing to `extra`, laid out as a
+    /// n+1, bound or StateInit key, signature), plus set_key (`params` hashing to `extra`, laid out as a
     /// passkey record) and cancel rules. The Mandate: an owner revoke, TON Connect-signed, at `get_lane_nonce`, verified
     /// against `get_state`'s `ownerPubkey`; a revoke of a revoked Mandate is a no-op and refused as such (owner rulings
     /// list item 6), not because it would fail.
@@ -2117,6 +2117,9 @@ impl TonAdapter {
         }
         if m.valid_until <= rc.deadline as u64 {
             return Err(refuse("the call expires before the relay's deadline"));
+        }
+        if m.valid_until > now + LANE_TTL_S {
+            return Err(refuse("the call is valid further ahead than LANE_TTL"));
         }
         if m.relayer.is_some_and(|r| r != response) {
             return Err(refuse(
@@ -2167,9 +2170,6 @@ impl TonAdapter {
         if rc.target_code.hash() == wallet {
             if matches!(auth, Auth::Passkey { .. }) {
                 return Err(refuse("a passkey-signed call is not relayed: the node cannot check its P-256 signature yet"));
-            }
-            if m.valid_until > now + LANE_TTL_S {
-                return Err(refuse("the call is valid further ahead than LANE_TTL"));
             }
             if m.op == 5
                 && m.extra != [0; 32]
@@ -2288,12 +2288,6 @@ impl TonAdapter {
             return Err(SimError::Revert(format!(
                 "the payment must stay valid more than {RELAY_DEADLINE_S} s"
             )));
-        }
-        // The payer's wallet refuses it (E_TTL) after the router escrowed it: the relayer would pay the bounce (P1).
-        if m.valid_until > now + LANE_TTL_S {
-            return Err(SimError::Revert(
-                "the payment is valid further ahead than LANE_TTL".into(),
-            ));
         }
         pay_forward_floor(m).map_err(revert)?; // the router prices the signed floor into get_relay_value
         let auth = parse_auth(op["signature"].as_str().unwrap_or_default()).map_err(revert)?;
@@ -2572,6 +2566,12 @@ impl TonAdapter {
         if hex0x(&m.digest) != s("digest").to_lowercase() {
             return Err(SimError::Revert(
                 "payload does not hash to the job digest".into(),
+            ));
+        }
+        // the longest a lane signs, whatever the kind; the jetton wallet refuses more itself (E_TTL)
+        if m.valid_until > crate::submit::now() + LANE_TTL_S {
+            return Err(SimError::Revert(
+                "the payload is valid further ahead than LANE_TTL".into(),
             ));
         }
         if op["kind"] == "relay_fee" {
@@ -2940,6 +2940,17 @@ impl ChainAdapter for TonAdapter {
         let cell = op.and_then(|p| alloy::hex::decode(p.trim_start_matches("0x")).ok());
         let m = cell.and_then(|b| boc_parse(&b).and_then(|c| parse_metaop(&c)).ok());
         m.map_or(0, |m| m.valid_until)
+    }
+
+    /// A lane message is valid no longer than the payment it carries, which the contracts take at most `LANE_TTL` ahead.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let v = self.api.get("masterchainInfo", &[]).await?;
+        let t = &v["last"]["gen_utime"];
+        let t = t.as_u64().or_else(|| t.as_str()?.parse().ok());
+        Ok((
+            t.ok_or_else(|| anyhow!("the masterchain's block names no time"))?,
+            LANE_TTL_S,
+        ))
     }
 
     /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
@@ -3869,7 +3880,7 @@ mod tests {
             );
             axum::Json(match path.as_str() {
                 "masterchainInfo" => {
-                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32])}})
+                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32]), "gen_utime": "1700000000"}})
                 }
                 // T24.6: a masterchain block's root hash (a later endpoint's identity read)
                 "blocks" => json!({"blocks": [{"root_hash": b64encode(&[0; 32])}]}),
@@ -5133,6 +5144,46 @@ mod tests {
         assert!(refused(to_router).await.contains("unknown op.kind 7"));
     }
 
+    /// No payload valid further ahead than `LANE_TTL` is signed, whatever the job's kind: refused before any getter. Control: a
+    /// minute less goes on (the mandate payment is built, the signed op asks the unreachable API).
+    #[tokio::test]
+    async fn a_payload_valid_past_the_lane_ttl_is_refused_on_every_kind() {
+        let dead = adapter("http://127.0.0.1:9");
+        let at = |kind: &str, code: u128, ahead: u64| {
+            let mut m = pay_job([3; 32], [4; 32], 0, code, json!({})).1;
+            m.valid_until = crate::submit::now() + ahead;
+            let op = metaop_cell(&m);
+            let mut job = pay_job([3; 32], [4; 32], 0, code, json!({})).0;
+            let o = job.op.as_mut().unwrap();
+            o["op_kind"] = json!(kind);
+            o["payload"] = json!(alloy::hex::encode(boc_serialize(&op)));
+            o["digest"] = json!(hex0x(&op.hash()));
+            if kind == "mandate_pay" {
+                o["signature"] = json!("5e".repeat(64));
+            }
+            job
+        };
+        for (kind, code) in [
+            ("pay", 1),
+            ("trade", 2),
+            ("revoke", 4),
+            ("set_key", 5),
+            ("mandate_pay", 3),
+        ] {
+            match dead.build(&at(kind, code, LANE_TTL_S + 600), 0).await {
+                Err(SimError::Revert(e)) => assert!(e.contains("LANE_TTL"), "{kind}: {e}"),
+                other => panic!("{kind}: {other:?}"),
+            }
+            match (kind, dead.build(&at(kind, code, LANE_TTL_S - 60), 0).await) {
+                ("mandate_pay", Ok(b)) => {
+                    assert!(b.valid_until <= crate::submit::now() + LANE_TTL_S)
+                }
+                (k, Err(SimError::Transport(_))) if k != "mandate_pay" => {}
+                (_, other) => panic!("control {kind}: {other:?}"),
+            }
+        }
+    }
+
     /// The plain pay to the router (relayer open, to = router) is refused before any getter (rule 4: never pay the router).
     #[tokio::test]
     async fn ton_plain_pay_to_router_refused() {
@@ -5777,6 +5828,11 @@ mod tests {
             "the owner's revoke",
         );
         refused_before_send(&a, &sh, md.clone(), revoke(&[3; 32]), "ownerPubkey").await;
+        let far = signed_call_at(&md.2, &[1; 32], |m| {
+            m.op = 4;
+            m.valid_until = crate::submit::now() + LANE_TTL_S + 600
+        });
+        refused_before_send(&a, &sh, md.clone(), far, "LANE_TTL").await;
         refused_before_send(
             &a,
             &sh,
@@ -6095,6 +6151,9 @@ mod tests {
         assert!(m.valid_until > 0);
         assert_eq!(a.job_valid_until(&job), m.valid_until);
         assert!(a.expiry(&job, 0).await.is_err());
+        // an unreadable job: the masterchain's time, and the furthest deadline the contracts take
+        let clock = a.unread_clock().await.unwrap();
+        assert_eq!(clock, (1_700_000_000, LANE_TTL_S));
     }
 
     /// F3: a status, `op_consumed` and the lane sequence are endpoint 0's only: with it down each is unread (asked again;

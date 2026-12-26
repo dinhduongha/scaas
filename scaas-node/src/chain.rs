@@ -548,6 +548,26 @@ impl Chain {
         Ok(read)
     }
 
+    /// The timestamp of the first endpoint's latest block. A failover endpoint's answer is unread: two endpoints are not one clock.
+    pub async fn head_time(&self) -> Result<u64> {
+        let (mark, pool) = (self.failover_answers(), &self.pool);
+        let read = pool
+            .read_at_block(
+                scaas_rpc::pool::BlockChoice::Latest,
+                scaas_rpc::Purpose::Plain,
+                |at| async move {
+                    let p = pool.endpoint(at.endpoint, at.deadline);
+                    Ok(block_head(&p, &at).await?.0)
+                },
+            )
+            .await
+            .map_err(|e| anyhow!("{e}"))?;
+        if self.failover_answers() != mark {
+            return Err(anyhow!("FAILOVER_ANSWER: the head's time read on a failover endpoint (the first endpoint did not answer); read again"));
+        }
+        Ok(read.value)
+    }
+
     /// `MetaTransactionExecuted` (a UA subject: `UAMetaTransactionExecuted`) of `(from, batch, nonce)` trong `lookback`
     /// khối gần nhất ⇒ `(digest, relayer)` (§8.5). Both events index `from`, `relayer`, `batch` alike.
     pub async fn meta_executed(

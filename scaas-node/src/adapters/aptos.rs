@@ -1377,6 +1377,13 @@ impl ChainAdapter for AptosAdapter {
         Ok(Some(self.lane_next(&w.op).await?.0 > w.op.nonce))
     }
 
+    /// The ledger's time, which the chain compares, and the most seconds a transaction of this lane is signed for.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let t = num(&self.get("").await?["ledger_timestamp"]);
+        let t = t.ok_or_else(|| anyhow!("the ledger names no time"))?;
+        Ok((t / 1_000_000, self.ttl))
+    }
+
     /// NODE-LANE-0009: the Account and its lane at endpoint 0's newest ledger version, whose time each answer names in its headers; no
     /// version is asked (the headers name the newest one then as well). An answer without that time is unread.
     async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
@@ -3164,7 +3171,7 @@ mod tests {
             let f = serde_json::from_slice::<Value>(&b).unwrap_or_default()["function"].clone();
             let f = f.as_str().unwrap_or_default().rsplit("::").next().unwrap_or_default().to_string();
             let (code, v) = match (uri.path().trim_start_matches("/v1").trim_end_matches('/'), f.as_str()) {
-                ("", _) => (200, json!({"chain_id": 4, "block_height": "3", "ledger_version": "9", "ledger_timestamp": "1"})),
+                ("", _) => (200, json!({"chain_id": 4, "block_height": "3", "ledger_version": "9", "ledger_timestamp": "7999999"})),
                 ("/estimate_gas_price", _) => (200, json!({"gas_estimate": 100})),
                 ("/view", "get_sequence_number") => (200, json!(["0"])),
                 ("/view", "exists_at") => (200, json!([open])),
@@ -3221,6 +3228,8 @@ mod tests {
         }
         let a = ledger_node(None, true, 0, "").await;
         assert!(a.expiry(&job, 0).await.is_err(), "no time");
+        // an unreadable job: the ledger's own time, and the longest expiration this lane signs
+        assert_eq!(a.unread_clock().await.unwrap(), (7, a.ttl));
         let source = include_str!("../../../smartcontracts/move/aptos/sources/meta.move");
         assert!(
             source.contains("const PRUNE_DELAY_S: u64 = 2_592_000;") && PRUNE_DELAY_S == 2_592_000

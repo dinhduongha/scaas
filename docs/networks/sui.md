@@ -334,10 +334,12 @@ transaction on ANOTHER coin (none free ⇒ wait).
 The set with its bound is BUILT on branch `node-generic-lane` (UNAUDITED) in a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
 sending). Before it the file held **one** entry per lane: job B's `sign` overwrote job A's, and a later job could sign a
-second transaction on A's coin version, an equivocation that locks the coin until the epoch ends. SPECIFIED: the store's
+second transaction on A's coin version, an equivocation that locks the coin until the epoch ends. The end of a job frees no
+coin, over restarts too, also when its payload cannot be read; `scaas_lane_reserved_coin` names each coin kept
+(BUILT on the same branch). SPECIFIED: the store's
 `outer_tx` rows (the directory does not follow the owner lock on failover) and the epoch expiration (as built `None`).
 Tests: `sui::tests::{an_ended_jobs_coin_is_not_signed_again, a_journal_entry_leaves_only_when_it_can_run_no_more,
-a_full_journal_ends_no_job_and_counts_no_attempt}`; to
+a_full_journal_ends_no_job_and_counts_no_attempt, an_ended_unreadable_jobs_coin_stays_reserved}`; to
 write with the store: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
 with the same store ⇒ no equivocation; transactions carry an epoch expiration.
 

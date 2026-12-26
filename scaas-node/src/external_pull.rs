@@ -4,6 +4,7 @@ use anyhow::{anyhow, Context, Result};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering::Relaxed;
 
 use crate::config::ExternalPullCfg;
 
@@ -19,6 +20,11 @@ pub struct ExternalPull {
     /// asks for as many rows more. ponytail: in memory, so a restart looks at each once; the pull path hands at most 50 rows, so
     /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap).
     held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
+    /// Jobs put back after a send, by id, and the second of the first refused build since ([`ExternalPull::refused_for_good`]).
+    /// ponytail: in memory, so a restart starts that minute anew and a job that ends another way leaves its row.
+    refused: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Option<u64>>>>,
+    /// The last `node_config` declared `relay_poll_sent`.
+    pub(crate) says_sent: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The most rows `relay_poll` hands (job-api.md).
@@ -59,7 +65,8 @@ pub struct QueueMem {
 
 impl OwnQueue {
     /// The lane's `Job` of a stored row: `{"id": -uid, "kind", "digest", "op": <the stored op>}`, or the fields of a
-    /// `ua_metatx` struct job as they are (`/v1/ua-metatx`), which name no `entry`.
+    /// `ua_metatx` struct job as they are (`/v1/ua-metatx`), which name no `entry`. A row claimed
+    /// before may have been sent, by its count of journaled transactions.
     fn job(r: &crate::store::JobRow) -> Result<Job> {
         let p: Value = serde_json::from_slice(r.payload.as_deref().unwrap_or_default())
             .with_context(|| format!("~gateway job {}: payload", r.uid))?;
@@ -73,6 +80,8 @@ impl OwnQueue {
             .digest
             .as_ref()
             .map(|d| format!("0x{}", alloy::hex::encode(d))));
+        let sent = r.attempt_count > 0;
+        job["sent"] = json!(sent);
         Ok(serde_json::from_value(job)?)
     }
 
@@ -354,6 +363,10 @@ pub struct NodeConfig {
     /// Ví nhận đã duyệt (drift R56). Chuỗi theo dạng chuẩn của họ mạng — EVM tự parse.
     #[serde(default)]
     pub receiving_addresses: Vec<Receiving>,
+    /// The source's `relay_poll` rows carry `sent` (job-api.md#unreadable-in-flight): without this, a row that does not say it
+    /// is one nothing is known of.
+    #[serde(default)]
+    pub relay_poll_sent: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -436,6 +449,10 @@ pub struct Job {
     pub kind: Option<String>,
     #[serde(default)]
     pub op: Option<Value>,
+    /// Whether a transaction of this job was recorded before this claim. Absent = none, from a source that declares the field
+    /// ([`NodeConfig::relay_poll_sent`]; `relay_poll_ref` writes it); `None` = the source does not say.
+    #[serde(default)]
+    pub sent: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -474,6 +491,8 @@ impl ExternalPull {
             key,
             queue: None,
             held: Default::default(),
+            refused: Default::default(),
+            says_sent: Default::default(),
         })
     }
 
@@ -529,6 +548,7 @@ impl ExternalPull {
             body["worker"] = json!(w);
         }
         let mut nc: NodeConfig = self.call("blockchain.chain", "node_config", body).await?;
+        self.says_sent.store(nc.relay_poll_sent, Relaxed);
         if let Some(q) = self.queue.as_ref().filter(|q| q.serves(&chain)) {
             let paused = nc.state.as_deref().unwrap_or("active") != "active";
             q.mem
@@ -584,7 +604,14 @@ impl ExternalPull {
             )
             .await;
         match pulled {
-            Ok(p) => own.extend(free(p, limit)),
+            Ok(mut p) => {
+                if self.says_sent.load(Relaxed) {
+                    p.iter_mut().for_each(|j| {
+                        j.sent.get_or_insert(false);
+                    });
+                }
+                own.extend(free(p, limit))
+            }
             Err(e) if own.is_empty() => return Err(e),
             Err(e) => tracing::warn!("relay_poll: {e:#}; the own queue's jobs go on"),
         }
@@ -641,6 +668,38 @@ impl ExternalPull {
         };
         let below = i64::try_from(below)?;
         Ok(q.store.drop_nonce_txs(&q.chain_key, label, below).await?)
+    }
+
+    /// Job `id` is back in the queue after a send of this process.
+    pub fn sent_before(&self, id: i64) {
+        if let Ok(mut m) = self.refused.lock() {
+            m.insert(id, None);
+        }
+    }
+
+    /// Whether a refused build ends `job`: at once when it was never sent, else a minute after the first such refusal, since one URL
+    /// may hide a node that has not seen its transaction yet.
+    pub fn refused_for_good(&self, job: &Job) -> bool {
+        let Ok(mut m) = self.refused.lock() else {
+            return false;
+        };
+        if job.sent != Some(true) && !m.contains_key(&job.id) {
+            return true;
+        }
+        let now = crate::submit::now();
+        let first = *m.entry(job.id).or_default().get_or_insert(now);
+        let over = now >= first + crate::guard::UNREAD_WAIT;
+        if over {
+            m.remove(&job.id);
+        }
+        over
+    }
+
+    /// Moves the first refusal of job `id` `by` seconds back.
+    #[cfg(test)]
+    pub fn refused_earlier(&self, id: i64, by: u64) {
+        let mut m = self.refused.lock().unwrap();
+        *m.get_mut(&id).unwrap().as_mut().unwrap() -= by;
     }
 
     #[cfg(test)]
@@ -988,9 +1047,16 @@ pub(crate) mod tests {
             q.report(uid, &rep("queued", why), &mut None).await.unwrap();
         }
         assert_eq!(attempts().await, 0);
+        // what the lane is told of an earlier send
+        assert_eq!(q.poll("n#0", 1).await.unwrap()[0].sent, Some(false));
         assert!(q.claim(uid, "n#0").await.unwrap());
         q.report(uid, &rep("signed", ""), &mut None).await.unwrap();
         assert_eq!(attempts().await, 1);
+        let back = crate::guard::EXPIRY_UNREAD;
+        q.report(uid, &rep("queued", back), &mut None)
+            .await
+            .unwrap();
+        assert_eq!(q.poll("n#0", 1).await.unwrap()[0].sent, Some(true));
     }
 
     /// NODE-GW-0011: the end of a row that the store did not take is written by a later round; a first try that was written after

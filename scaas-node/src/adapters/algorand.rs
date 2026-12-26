@@ -3359,6 +3359,11 @@ impl ChainAdapter for AlgorandAdapter {
         Ok(Some(next > w.op.nonce))
     }
 
+    /// In rounds: LastValid is at most [`MAX_TXN_LIFE`] after the round it was signed at.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        Ok((self.sequence(0).await?, MAX_TXN_LIFE))
+    }
+
     /// NODE-LANE-0009: the token's own `lane_nonce` by simulate, whose answer names the round it ran on (0 for an absent box too), then
     /// that round's block time (the contracts compare the block before theirs, NET-ALG-0022). No entry of the token deletes a lane.
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
@@ -6500,6 +6505,14 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
         assert_eq!(a.sequence(0).await.unwrap(), 5_000);
         assert_eq!(a.lane_balance(0).await.unwrap(), Some(10_000_000));
+    }
+
+    /// Rounds, not seconds: LastValid is 1,000 after the round signed at.
+    #[tokio::test]
+    async fn the_unread_clock_counts_rounds() {
+        let (a, w) = adapter(world()).await;
+        w.lock().unwrap().last_round = 5_001;
+        assert_eq!(a.unread_clock().await.unwrap(), (5_001, 1_000));
     }
 
     /// R80: the payer's lane box on the token has passed the op's nonce; a router job too (one atomic group, no refund).
