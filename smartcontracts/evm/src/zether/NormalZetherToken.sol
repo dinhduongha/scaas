@@ -316,8 +316,14 @@ interface INormalZetherTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
     error SSTORE2WriteFailed();
+    error PoolDepositLegs();
+    error PoolSinkKey();
     error BadSigma();
+    error PageTooLarge(uint256 n);
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();

@@ -406,6 +406,7 @@ interface INormalZetherRegulatedTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
@@ -413,8 +414,15 @@ interface INormalZetherRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error FeatureNotEnableable(uint8 bit);
+    error FeatureAlreadySet(uint8 bit);
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
     error SSTORE2WriteFailed();
+    error PoolDepositLegs();
+    error PoolSinkKey();
     error BadSigma();
+    error PageTooLarge(uint256 n);
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -428,7 +436,6 @@ interface INormalZetherRegulatedTokenAbi {
     error PayEnvelopeLength(uint8 role, uint256 length);
     error PayEnvelopeWithoutPayId();
     error BadTaxSigma();
-    error PageTooLarge(uint256 n);
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();

@@ -238,6 +238,7 @@ interface INormalRegulatedTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
@@ -245,6 +246,11 @@ interface INormalRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error FeatureNotEnableable(uint8 bit);
+    error FeatureAlreadySet(uint8 bit);
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
+    error DelegableRefused(uint8 bit);
 }
 
 /// @title NormalRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA

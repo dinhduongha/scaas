@@ -441,6 +441,7 @@ interface INormalPqzRegulatedTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
@@ -448,8 +449,15 @@ interface INormalPqzRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error FeatureNotEnableable(uint8 bit);
+    error FeatureAlreadySet(uint8 bit);
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
     error SSTORE2WriteFailed();
     error UAVerifyGas();
+    error SelfTestFailed(address pqz);
+    error NotPqz(address pqz, bytes32 psid);
+    error UAPqzHolder(bytes32 ua);
     error OpUnsupported();
     error RollOverSignedOnly();
     error SkipRange(uint256 index);
