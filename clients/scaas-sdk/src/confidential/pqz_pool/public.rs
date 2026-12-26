@@ -200,12 +200,15 @@ pub(super) fn batch_of(b: Option<&String>) -> Result<U256, SdkError> {
     b.map_or(Ok(U256::ZERO), |b| dec(&json!(b)))
 }
 
-/// The UA key `r` names. `Argument`: a native, a Zether or a stored external key, for which `scaas-ua` has no call of a pool
-/// struct, and an `msig`, whose members' custody check is not built here.
+/// The UA key `r` names, one the token takes a pool signature of. `Argument`: a UA of a kind that holds no PQZ key (CTR-PQZ-0012, the
+/// token's `UAPqzHolder`), a native, a Zether or a stored external key, for which `scaas-ua` has no call of a pool struct, and an
+/// `msig`, whose members' custody check is not built here.
 pub(super) async fn ua_key(sdk: &Sdk, r: &KeyRef) -> Result<(Key, W, u16), SdkError> {
     let key = crate::op::key_opened(sdk, r).await?;
     let (ua, kind) = match &key {
-        Key::Ua(_, k) => (k.ua().ok_or(SdkError::Argument)?, k.kind()),
+        Key::Ua(_, k) if scaas_ua::is_pqz_holder(k.kind()) => {
+            (k.ua().ok_or(SdkError::Argument)?, k.kind())
+        }
         _ => return Err(SdkError::Argument),
     };
     Ok((key, ua, kind))

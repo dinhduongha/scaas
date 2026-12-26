@@ -211,7 +211,13 @@ async fn incremental_read_at_one_block() {
     w.excluded.insert(1);
     w.node.s.lock().unwrap().epoch = 1;
     w.land();
+    let mut events = w.sdk.events.subscribe();
     let got = w.scan().await;
+    let e = events.try_recv().unwrap();
+    assert!(
+        matches!(&e, crate::Event::PqzAnonNoteChanged { note, change: PqzAnonNoteChange::Excluded, .. } if *note == deposit(1)),
+        "{e:?}"
+    );
     assert_eq!(
         states(&got),
         [(deposit(0), S::Spendable), (deposit(1), S::Excluded)]

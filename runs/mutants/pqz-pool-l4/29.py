@@ -78,4 +78,10 @@ TASKS["29"] = [
         _t("exclusion_direct_and_through_the_router"),
         "assertion `left == right` failed",
     ),
+    (
+        "kind-without-a-pool-signature-prepares",
+        [(_P + "public.rs", "Key::Ua(_, k) if scaas_ua::is_pqz_holder(k.kind()) => {", "Key::Ua(_, k) => {")],
+        _t("asp_root_posted"),
+        "a kind with no pool signature",
+    ),
 ]

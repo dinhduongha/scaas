@@ -475,6 +475,51 @@ mod order {
         "Depositor::of(",
     ];
 
+    /// The PQZ pool's (PQZ anonymity L4 Task 34; PQP-0117): what opens a note, a memo or a credit of the wallet's, or proves over it.
+    const PQZ_POOL_SOURCES: [(&str, &str); 8] = [
+        ("audit.rs", include_str!("pqz_pool/audit.rs")),
+        ("complete.rs", include_str!("pqz_pool/complete.rs")),
+        ("handoff.rs", include_str!("pqz_pool/handoff.rs")),
+        ("hidden.rs", include_str!("pqz_pool/hidden.rs")),
+        ("owed.rs", include_str!("pqz_pool/owed.rs")),
+        ("ragequit.rs", include_str!("pqz_pool/ragequit.rs")),
+        ("scan.rs", include_str!("pqz_pool/scan.rs")),
+        ("spend.rs", include_str!("pqz_pool/spend.rs")),
+    ];
+    const PQZ_POOL_FACADE: [&str; 9] = [
+        "held(&w",
+        "p.deposit(",
+        "p.link(",
+        "live(&w",
+        "spent(&w",
+        ".step_one(",
+        "body(&on",
+        "= prove(sdk",
+        ".heavy(",
+    ];
+    const PQZ_POOL_REQUESTS: [&str; 20] = [
+        "Tries::read(",
+        "history(",
+        "read_one(",
+        "read(&reader",
+        "reader.head(",
+        ".terms(",
+        "paid(&at",
+        "said(sdk",
+        "Fit::read(",
+        "scan(&on",
+        ".tip(",
+        ".own_key(",
+        "front(sdk",
+        "reads_of(",
+        "Op::reads(",
+        ".reads(",
+        ".with_quote(",
+        "landed(sdk",
+        "= read(",
+        ".read_at_block(",
+    ];
+
     /// Every `(file, request)` that follows a decrypting call in its function.
     fn after_a_facade_call(sources: &[(&str, &str)]) -> Vec<(String, String)> {
         after(sources, &FACADE, &REQUESTS)
@@ -504,6 +549,20 @@ mod order {
     fn no_request_after_a_facade_call() {
         let bad = after_a_facade_call(&SOURCES);
         assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+    }
+
+    #[test]
+    fn no_request_after_a_decrypting_facade_call_in_p() {
+        let of = |s: &[(&str, &str)]| after(s, &PQZ_POOL_FACADE, &PQZ_POOL_REQUESTS);
+        let bad = of(&PQZ_POOL_SOURCES);
+        assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+        for (name, src) in PQZ_POOL_SOURCES {
+            let sees = |f: &&str| PQZ_POOL_FACADE.iter().any(|c| f.contains(c));
+            assert!(fns(src).iter().any(|f| sees(&f)), "{name}: none seen");
+        }
+        let src =
+            "async fn f() {\n    let l = live(&w, n).await?;\n    let t = at.terms(b).await?;\n}\n";
+        assert_eq!(of(&[("t.rs", src)]).len(), 1);
     }
 
     /// The same of the pool's prepares; the guard finds a read put after the proof.

@@ -159,13 +159,26 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 49] = [
 ];
 
 /// The PQZ pool's, in the same place until its own L6 (PQP-0116).
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 25] = [
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 43] = [
+    ("Admin", "pqz_anon_exclude"),
+    ("Admin", "pqz_anon_post_asp_root"),
+    ("Confidential", "pqz_anon_audit_export"),
+    ("Confidential", "pqz_anon_audit_import"),
+    ("Confidential", "pqz_anon_audit_scan"),
+    ("Confidential", "pqz_anon_availability"),
     ("Confidential", "pqz_anon_dedications_confirm"),
+    ("Confidential", "pqz_anon_deposit_complete"),
+    ("Confidential", "pqz_anon_deposit_hidden"),
+    ("Confidential", "pqz_anon_deposit_public"),
     ("Confidential", "pqz_anon_import_opening"),
     ("Confidential", "pqz_anon_notes"),
+    ("Confidential", "pqz_anon_payee_terms"),
     ("Confidential", "pqz_anon_publish_kem"),
     ("Confidential", "pqz_anon_publish_request"),
     ("Confidential", "pqz_anon_published_request"),
+    ("Confidential", "pqz_anon_ragequit"),
+    ("Confidential", "pqz_anon_ragequit_prove"),
+    ("Confidential", "pqz_anon_ragequit_sign"),
     ("Confidential", "pqz_anon_receive_next"),
     ("Confidential", "pqz_anon_receive_owed"),
     ("Confidential", "pqz_anon_receive_quote"),
@@ -185,6 +198,11 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 25] = [
     ("Confidential", "pqz_anon_view_notes"),
     ("Confidential", "pqz_anon_view_request"),
     ("Confidential", "pqz_anon_view_scan"),
+    ("Confidential", "pqz_anon_withdraw"),
+    ("Confidential", "pqz_anon_withdraw_next"),
+    ("Confidential", "pqz_anon_withdraw_owed"),
+    ("Confidential", "pqz_anon_withdraw_relayers"),
+    ("Confidential", "pqz_anon_withdraw_state"),
 ];
 
 /// Whether `f` of `o` waits for its binding.

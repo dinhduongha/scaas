@@ -115,12 +115,12 @@ async fn complete(
     if let Some(op) = out(sdk, &on, no, last.await?.value).await? {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
-    let (words, key) = w.step_one(no).await?;
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
         .await?;
     // --- no read from here (CLI-SDK-0010) ---
+    let (words, key) = w.step_one(no).await?;
     let mut body = json!({
         "token": token, "domain": {"contract": hex(&at.token), "chainId": at.chain_id, "chainUid": hex(&at.chain_uid)},
         "depositNo": no, "validUntilBlock": until,

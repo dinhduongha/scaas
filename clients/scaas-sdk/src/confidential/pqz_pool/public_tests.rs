@@ -15,6 +15,7 @@ use super::super::receive::tests::{answer, pqz_token};
 use super::*;
 use crate::confidential::pool_deposit::tests::D;
 use crate::confidential::pool_read::tests::fake_chain::CHAIN_ID;
+use crate::confidential::pool_read::tests::register;
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::receive::AnonReceiveRequest;
 use crate::confidential::words::be;
@@ -26,6 +27,7 @@ use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Mutex;
 
 const FAR: u64 = 1 << 40;
+const KIND: u16 = 0x0131;
 
 /// What the pool's views answer.
 #[derive(Default)]
@@ -56,7 +58,11 @@ fn root(n: u8) -> Vec<u8> {
 impl Pub {
     /// The wallet, its token a PQZ one with a pool under `NAMED_ASP` whose ASP the wallet's UA is, and one gateway that lists `e`.
     async fn new(e: &[&str]) -> Pub {
-        let d = D::over("lineage_bundle", "final", 1).await;
+        let mut d = D::over("lineage_bundle", "final", 1).await;
+        // the depositor and the ASP: a holder of CTR-PQZ-0012, the one kind of key the token takes a pool signature of
+        let set = open_set(&d.r.s, &d.r.seed).unwrap();
+        d.r.ua = set.wallet.ua_key(KIND, 0, 0).unwrap().ua().unwrap();
+        register(&d.r.c, &d.r.ua, KIND);
         pqz_token(&d.r.c, &d.r.token, 0);
         let p = Pub {
             v: Mutex::new(Views {
@@ -134,9 +140,19 @@ impl Pub {
         say(nonce.try_into().unwrap(), &be(v.nonce));
     }
 
+    /// The key of the wallet's UA.
+    fn key(&self) -> KeyRef {
+        KeyRef::Ua {
+            seed: self.d.r.seed.clone(),
+            kind: KIND,
+            account: 0,
+            index: 0,
+        }
+    }
+
     fn root(&self, n: u8) -> PqzAnonPostAspRoot {
         PqzAnonPostAspRoot {
-            key: self.d.r.req(1).key,
+            key: self.key(),
             chain: "local".into(),
             token: self.d.r.token.clone(),
             root: hex(&root(n)),
@@ -148,7 +164,7 @@ impl Pub {
     fn deposit(&self, v: u64) -> PqzAnonDepositPublic {
         PqzAnonDepositPublic {
             seed: self.d.r.seed.clone(),
-            key: self.d.r.req(1).key,
+            key: self.key(),
             chain: "local".into(),
             token: self.d.r.token.clone(),
             denomination: v.to_string(),
@@ -187,7 +203,8 @@ impl Pub {
     fn lands(&self, p: &Arc<Prepared>) {
         let m = &p.t.message;
         let w = |v: &Value| <W>::try_from(unhex(v.as_str().unwrap()).unwrap()).unwrap();
-        let c = [w(&m["precommitment"]["w0"]), w(&m["precommitment"]["w1"])].concat();
+        let word = |k: &str| dec(&m["precommitment"][k]).unwrap().to_be_bytes::<32>();
+        let c = [word("w0"), word("w1")].concat();
         let salt: [u8; 16] = unhex(m["salt"].as_str().unwrap())
             .unwrap()
             .try_into()
@@ -253,6 +270,17 @@ async fn asp_root_posted() {
         ..own.clone()
     };
     assert_eq!(code(api.pqz_anon_post_asp_root(short).await), "Argument");
+
+    // a UA of a kind the token takes no pool signature of, the pool's own ASP: refused with nothing signed
+    let classical = PqzAnonPostAspRoot {
+        key: r.req(1).key,
+        ..own.clone()
+    };
+    let ua = open_set(&r.s, &r.seed).unwrap().wallet.ua_key(0x0101, 0, 0);
+    p.serve(|v| v.config.aspUA = ua.unwrap().ua().unwrap().into());
+    let got = api.pqz_anon_post_asp_root(classical).await;
+    assert_eq!(code(got), "Argument", "a kind with no pool signature");
+    p.serve(|v| v.config.aspUA = r.ua.into());
 
     let a = api.pqz_anon_post_asp_root(own.clone()).await.unwrap();
     let shown = |n: &str| a.review().into_iter().find(|f| f.name == n).unwrap().value;
@@ -496,10 +524,11 @@ async fn exclusion_direct_and_through_the_router() {
         k => k,
     };
     let joined = |v: &Value| {
-        let one = |d: &Value| [&d["w0"], &d["w1"]].map(|w| w.as_str().unwrap()[2..].to_owned());
+        // the message's canonical form is the decimal one
+        let word = |w: &Value| dec(w).unwrap().to_be_bytes::<32>();
+        let one = |d: &Value| [word(&d["w0"]), word(&d["w1"])];
         let l = v.as_array().unwrap().iter();
-        l.map(|d| json!(format!("0x{}", one(d).concat())))
-            .collect::<Value>()
+        l.map(|d| json!(hex(&one(d).concat()))).collect::<Value>()
     };
 
     let first = holds(&[false, false, true]);
@@ -610,6 +639,8 @@ async fn availability_names_what_does_not_fit() {
     let (bare, _) = r.peer(|c| c.gas_opt_in = vec![]).await;
     assert_eq!(code(is(&bare).await), "GasUnquoted");
 
+    // an `OFFCHAIN` step 2 is measured without an association step alone
+    answer(&r.c, &r.token, poolAssocStepCall::SELECTOR, &be(0));
     let (at, b, _) = slot_of("pqzVerifyMode");
     let mut w = get(&r.c, &r.token, &at);
     w[31 - b] = 1;

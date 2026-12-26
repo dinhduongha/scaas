@@ -36,6 +36,9 @@ pub(crate) mod scan;
 pub(crate) mod spend;
 pub(crate) mod tax;
 pub(crate) mod tip;
+#[cfg(all(test, feature = "vectors"))]
+#[path = "trace_tests.rs"]
+mod trace;
 pub(crate) mod tries;
 pub(crate) mod verifier;
 pub(crate) mod viewkey;

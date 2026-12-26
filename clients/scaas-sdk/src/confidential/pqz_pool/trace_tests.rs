@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ anonymity L4 Task 34 over the scripted pool: what a node is asked for by a prepare that proves is what it is asked for by one
+//! the wallet's own secrets refuse (CLI-SDK-0010, ARCH-POS-0013), and the review's quote asks nothing. UNAUDITED.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::owed::{PqzAnonOwed, PqzAnonOwedBy};
+use super::ragequit::{PqzAnonRagequit, PqzAnonRagequitProve, PqzAnonRagequitTerms};
+use super::scan::PqzAnonNoteId;
+use super::spend::{PqzAnonCarrier, PqzAnonPayout, PqzAnonWithdraw};
+use super::world::*;
+use crate::confidential::PqzAnonStepTwo;
+use crate::op::{Prepared, SubmitPath};
+use crate::SdkError;
+use serde_json::{json, Value};
+use std::future::Future;
+use std::sync::atomic::Ordering::SeqCst;
+use std::sync::Arc;
+
+const LANE: [u8; 20] = [0xaa; 20];
+const NONE: PqzAnonNoteId = PqzAnonNoteId::Deposit { deposit_no: 77 };
+
+fn hex(b: &[u8]) -> String {
+    crate::text::hex(b)
+}
+
+/// What the node was asked since the last call: each request's method and parameters, those of the state between two others in one
+/// order, since some are sent together.
+fn trace(w: &World) -> Vec<Value> {
+    let all = std::mem::take(&mut w.node.c.lock().unwrap().requests);
+    let one = |v: Value| match v {
+        Value::Array(a) => a,
+        v => vec![v],
+    };
+    let all = all
+        .iter()
+        .flat_map(|r| one(serde_json::from_str(r).unwrap()));
+    let mut all: Vec<Value> = all.map(|x| json!([x["method"], x["params"]])).collect();
+    let state = |x: &Value| {
+        let m = x[0].as_str().unwrap();
+        ["eth_call", "eth_getStorageAt", "eth_getCode"].contains(&m)
+    };
+    for reads in all.chunk_by_mut(|a, b| state(a) == state(b)) {
+        reads.sort_by_cached_key(Value::to_string);
+    }
+    all
+}
+
+/// `refused` and `proved` ask the same: the first refused as `Argument` with no proof, the second one proof. The refused one runs once
+/// before, for what a process reads once.
+async fn alike<T, A, B>(w: &World, refused: impl Fn() -> A, proved: B) -> T
+where
+    A: Future<Output = Result<T, SdkError>>,
+    B: Future<Output = Result<T, SdkError>>,
+{
+    let proofs = || w.sdk.proofs.load(SeqCst);
+    let was = proofs();
+    let mut asked = vec![];
+    for _ in 0..2 {
+        trace(w);
+        assert_eq!(refused().await.err().unwrap().code(), "Argument");
+        asked = trace(w);
+    }
+    assert_eq!(proofs(), was, "refused before its proof");
+    let out = proved.await.unwrap();
+    assert_eq!(proofs(), was + 1);
+    assert!(!asked.is_empty());
+    assert_eq!(asked, trace(w));
+    out
+}
+
+/// The review's quote of `p` asks the node nothing.
+async fn quoted(w: &World, p: &Arc<Prepared>, path: SubmitPath) {
+    trace(w);
+    let q = w.sdk.op().quote(p.clone(), path).await;
+    assert!(trace(w).is_empty(), "{:?}", q.map(|_| ()));
+}
+
+fn withdraw(w: &World, note: PqzAnonNoteId, amount: u64) -> PqzAnonWithdraw {
+    PqzAnonWithdraw {
+        scan: w.r.clone(),
+        note,
+        payout: PqzAnonPayout::Public {
+            recipient: hex(&OTHER),
+        },
+        amount: amount.to_string(),
+        by: PqzAnonCarrier::Own {
+            account: hex(&LANE),
+            linked: true,
+            fee_b: None,
+            fee_l: None,
+        },
+        payee: None,
+        confirmed: None,
+        change: None,
+        valid_blocks: 100,
+    }
+}
+
+/// A withdraw above its note, and one of a note this wallet has not.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_withdraw_prepare_requests_equal_for_every_outcome() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    let id = one(&w.scan().await).id;
+    let c = w.sdk.confidential();
+    let above = || c.pqz_anon_withdraw(withdraw(&w, id, 401));
+    let p = alike(&w, above, c.pqz_anon_withdraw(withdraw(&w, id, 300))).await;
+    quoted(&w, &p, SubmitPath::Gateway).await;
+    let none = || c.pqz_anon_withdraw(withdraw(&w, NONE, 300));
+    alike(&w, none, c.pqz_anon_withdraw(withdraw(&w, id, 300))).await;
+}
+
+/// A step B of a spend that is not this wallet's.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_step_b_prepare_requests_equal_for_every_outcome() {
+    let mut w = World::payee(false).await;
+    w.keyed(1);
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.land();
+    w.scan().await;
+    w.sim.theirs(&a, 300);
+    w.land();
+    let nf = one(&w.scan().await).spends[0].nullifier.clone();
+    let c = w.sdk.confidential();
+    let of = |nf: String| {
+        let by = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+        };
+        c.pqz_anon_withdraw_owed(w.r.clone(), nf, by, 100)
+    };
+    let o = alike(&w, || of(hex(&[1; 64])), of(nf.clone())).await;
+    let PqzAnonOwed::Ready { prepared } = o else {
+        panic!("{o:?}")
+    };
+    quoted(&w, &prepared, SubmitPath::Gateway).await;
+}
+
+/// A ragequit, and the owner's half of a cooperative one, of a note this wallet has not.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_ragequit_prepare_requests_equal_for_every_outcome() {
+    let (mut w, key) = World::signing(false, 0x0131).await;
+    w.sim.public(400);
+    w.land();
+    let id = one(&w.scan().await).id;
+    let c = w.sdk.confidential();
+    let of = |note| {
+        c.pqz_anon_ragequit(PqzAnonRagequit {
+            scan: w.r.clone(),
+            key: key.clone(),
+            note,
+            hidden: false,
+            valid_blocks: 100,
+        })
+    };
+    let p = alike(&w, || of(NONE), of(id)).await;
+    quoted(&w, &p, SubmitPath::Gateway).await;
+
+    let mut w = World::payee(false).await;
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    let id = one(&w.scan().await).id;
+    let c = w.sdk.confidential();
+    let of = |value: &str| {
+        c.pqz_anon_ragequit_prove(PqzAnonRagequitProve {
+            scan: w.r.clone(),
+            note: id,
+            confirmed: PqzAnonRagequitTerms {
+                depositor: hex(&w.depositors.0),
+                value: value.into(),
+            },
+            valid_blocks: 100,
+        })
+    };
+    alike(&w, || of("399"), of("400")).await;
+}
+
+/// ARCH-POS-0013: a step 2 whose credit does not open asks for what one that opens does: a node that feeds another credit learns nothing
+/// from the next request.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_step_two_prepare_requests_equal_for_every_outcome() {
+    use super::handoff::tests::{world, UNTIL};
+    let mut asked = vec![];
+    for lying in [false, true] {
+        let w = world().await;
+        if lying {
+            let blob = low(blob_ptr(0));
+            let mut c = w.node.c.lock().unwrap();
+            let mut b = crate::text::unhex(&c.code[&blob]).unwrap();
+            // inside `u`, behind the leading zero byte and the salt
+            b[40] ^= 1;
+            c.code.insert(blob, hex(&b));
+        }
+        w.scan().await;
+        trace(&w);
+        let c = w.sdk.confidential();
+        let r = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
+        asked.push(trace(&w));
+        match r {
+            Ok(PqzAnonStepTwo::Ready { prepared }) if !lying => {
+                quoted(&w, &prepared, SubmitPath::Gateway).await;
+            }
+            Err(e) if lying => assert_eq!(e.code(), "Argument"),
+            r => panic!("{r:?}"),
+        }
+    }
+    assert!(!asked[0].is_empty());
+    assert_eq!(asked[0], asked[1]);
+}

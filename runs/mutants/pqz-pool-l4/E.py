@@ -58,4 +58,16 @@ TASKS["E"] = [
         "pqz_pool_verify_request",
         "a_request_has_its_direct_call",
     ),
+    (
+        "pool-proof-held-to-the-common-bound",
+        [("clients/ua-rs/src/wallet/entries/mod.rs", "b.len() <= MAX_PROOF", "b.len() <= MAX_BYTES")],
+        _UA.format("pqz_pool_verify_request a_request_has_its_direct_call"),
+        "a_request_has_its_direct_call",
+    ),
+    (
+        "proof-without-a-bound",
+        [("clients/ua-rs/src/wallet/entries/mod.rs", "Abi::Raw(b) if b.len() <= MAX_PROOF", "Abi::Raw(b)")],
+        _UA.format("pqz_pool_verify_request a_request_has_its_direct_call"),
+        "a_request_has_its_direct_call",
+    ),
 ]

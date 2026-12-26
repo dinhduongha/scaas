@@ -200,6 +200,14 @@ async fn owed(
         PqzAnonOwedBy::Relayer => said(sdk, &r.chain, &at.token).await?,
         _ => vec![],
     };
+    // nobody signs a continuation: what is read names no account of it
+    let unsigned = KeyRef::Signed {
+        signer: r.ua.clone(),
+    };
+    let reads = Op::reads(sdk, &r.chain, "pqz", &unsigned, None)
+        .await?
+        .with_quote(sdk, &r.chain, &unsigned, at.token)
+        .await?;
     // the operation it belongs to, where this install made its first spend
     let of_key = |p: &super::ops::PoolRow| match &p.ends {
         Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
@@ -213,6 +221,7 @@ async fn owed(
         None => None,
     };
 
+    // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
     let token = token_json(&reader_, &seen.facts);
     let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
     let auditors = &seen.facts.auditors;
@@ -337,11 +346,6 @@ async fn owed(
     let group = tries.map(|t| t.id);
     drop(w);
     drop((pages, st));
-    let reads = Op::reads(sdk, &r.chain, "pqz", &signer, None)
-        .await?
-        .with_quote(sdk, &r.chain, &signer, at.token)
-        .await?;
-    // --- no read from here (CLI-SDK-0010) ---
     let built = prove(sdk, h, call, body).await?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;

@@ -353,6 +353,29 @@ async fn waiting_reason_shown_never_terminal() {
     );
 }
 
+/// BCF-0005 at the SDK: a withdraw previewed and never sent leaves no row and no sealed record; the same one submitted leaves both.
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelled_pool_preview_leaves_nothing() {
+    let o = Ops::new(false, &[2]).await;
+    let names = || {
+        let mut n: Vec<_> = o.w.mem.items().keys().cloned().collect();
+        n.sort();
+        n
+    };
+    let (was, before) = (names(), o.now().await);
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let op = o.w.sdk.op();
+    op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    op.end_preview();
+    assert_eq!(names(), was);
+    let now = o.now().await;
+    assert_eq!((now.1, now.2), (before.1.clone(), before.2));
+    o.send(&p).await;
+    assert_ne!(names(), was);
+    let now = o.now().await;
+    assert_eq!((now.1, now.2), (vec![1], before.2 + 1));
+}
+
 /// PQP-0093's chosen change: every build hands it as chosen or makes no proof; the person revises it or the payout; only a
 /// `submit` keeps a revision, sealed, for the next process too, and no public row holds it.
 #[tokio::test(flavor = "multi_thread")]

@@ -511,6 +511,12 @@ fn a_request_has_its_direct_call() {
             let got = unsigned_entry(r.name, &TOKEN, &x).err();
             assert_eq!(got, Some(Error::Argument), "{name}: no {k}");
         }
+        // a pool proof's own length, past what any other `bytes` may have
+        for (len, taken) in [(297_434, true), (512 * 1024 + 1, false)] {
+            let mut x = args.clone();
+            x["proof"] = json!(format!("0x{}", "ab".repeat(len)));
+            assert_eq!(unsigned_entry(r.name, &TOKEN, &x).is_ok(), taken, "{name}");
+        }
         // PQP-0129: the id of its job, whatever its verdict; a signed entry has none
         let call = l.iter().find(|c| c["name"] == name).unwrap();
         let Some(id) = call["intentId"].as_str() else {

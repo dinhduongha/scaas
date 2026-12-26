@@ -25,6 +25,8 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
     w.sim.public(400);
     w.land();
     let note = one(&w.scan().await).id.clone();
+    // a hidden payout is sealed to the wallet's own current key
+    w.keyed(1);
     let ask = |hidden: bool| PqzAnonRagequit {
         scan: w.r.clone(),
         key: key.clone(),
@@ -73,7 +75,7 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
 async fn cooperative_exit_between_two_wallets_sharing_no_state() {
     let (depositor, key) = World::signing(false, KIND).await;
     let mut owner = World::payee(false).await;
-    owner.depositors.1 = depositor.depositors.0;
+    owner.depositors.0 = depositor.depositors.0;
     owner.sim.paid(400, false, (1, 5));
     owner.land();
     let note = one(&owner.scan().await).id.clone();
