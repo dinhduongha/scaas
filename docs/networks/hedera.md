@@ -270,6 +270,8 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 | the relay's three names for an outcome it does not know: code `-32010` (its request timed out), code `-32603` (its internal error), a message with `Consensus node error` (BUILT on branch `node-sui-epoch`, UNAUDITED) | unknown: the bytes may have gone out | unknown | no requeue: the same bytes are sent again, as after a transport error, and the job is not put back as refused ([the gate](../node/submit-lanes.md#settle-sent)); test `hedera::tests::a_hedera_fill_is_sent_once` |
 | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_TX_FEE`: either (given before the nonce is raised, and by the execution itself after it); `MAX_GAS_LIMIT_EXCEEDED` as a precheck refusal: unused; `INVALID_ETHEREUM_TRANSACTION`: either; `INSUFFICIENT_ACCOUNT_BALANCE`, `PAYER_ACCOUNT_NOT_FOUND`: not established | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
 
+**Not implemented** (owner 2026-12-27): Hedera is not supported yet, and the paragraphs below stay SPECIFIED text with
+no code and no `solo` run; they are taken up only if Hedera becomes eligible ([NET-EVM-0020](evm.md#NET-EVM-0020)).
 **A `Reverted` row is final only under [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026)** (controller calls
 2026-12-26 and 2026-12-27; SPECIFIED, and it holds before this table is built). A failure at consensus can leave the
 lane's Ethereum nonce unused, and the same Ethereum bytes can then be wrapped again by whoever holds them. **The
