@@ -1527,12 +1527,12 @@
       "kind": "pqz",
       "variant": "A=1,C=1,L=0,U=1,hashMatrix=p2,path=precompile",
       "fresh": true,
-      "gas": 28401000,
-      "measured": 28400731,
+      "gas": 29250000,
+      "measured": 29249675,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1",
       "regular": {
-        "gas": 6886000,
-        "measured": 6885871,
+        "gas": 7735000,
+        "measured": 7734815,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1_regular"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"

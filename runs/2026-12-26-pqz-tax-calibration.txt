@@ -156,12 +156,15 @@ pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_named_A1C1L1U1 | 5,041,845 | 5,86
 # files: engine-pqz.json schedules 1 and 2, scaas-testnet/genesis.json (patch-chainspec.py; genesisHash 0xa9962a6f...86d87d and
 # chainUid 0x3bd22be9...8cb7f5 unmoved), 2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json (2026-12-13-t13-pool.py)
 # walk: 1 eligible shape, NOTE-OUT A0C0L0U1 p2 basic, 4,503,375 under its 7825-margin ceiling (5,352,375 before); 0 shapes over
-# one forge pin makes this call and is NOT YET MEASURED at the new price; it and the two generated tables that copy it
-# (clients/scaas-sdk/gas/reference/PqzToken.json, gas-8037-table.json) still hold the figures at 5,541,000:
-# pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1 (total 28,400,731) and _regular (6,885,871), expected about + 849,000
+# one forge pin makes this call; measured in a slot of its own at 415baecb3 (POOL_GAS_WRITE, SDK_GAS_WRITE), then compared, both rc 0:
+# pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1: total 28,400,731 -> 29,249,675, _regular 6,885,871 -> 7,734,815
+# (+ 848,944 each: 849,000 within one step of the stand-in's loop); _tx (the calldata floor), _state, _calldata, _calldataGas stay
+# copies: sdk_gas/PqzToken.json; by generate.py reference/PqzToken.json (gas 28,401,000 -> 29,250,000, regular 6,886,000 -> 7,735,000);
+# by gas8037_table.py the row's two entries. No other key moves, no fit changes
 # run on this tree, all rc 0: t13-pool.py --check, pool_ceilings.py --check, test_pool_ceilings.py,
 # add-schedule.py --check, patch-chainspec.py --check, genesis-hash.py --check, check-provisional-ids.py, gen_chain_uid.py --check,
-# gas-inputs.py --check, sdk_gas.py check. No forge, cargo or plugin run here: CI's
+# gas-inputs.py --check, sdk_gas.py check, generate.py --check, gas8037_table.py --check. Forge: the one test above; every other
+# forge, cargo and plugin run is CI's
 # ragequitfit.py self-test: rc 1, one FAIL, "engine(n2304-kmax4096) = engine-pqz.json's pool schedule". Not this change's: engine()
 # lacks the 16 rows of ops 16 and 17 that engine-pqz.json holds since e26dc1d5d; the same 16 rows are missing with dev's files, and
 # no other row differs before or after the raise. Fixed

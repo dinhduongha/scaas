@@ -10453,10 +10453,10 @@
   },
   {
    "row": "sdk pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1",
-   "regular": 6885871,
+   "regular": 7734815,
    "state": 21514860,
-   "total": 28400731,
-   "old": 28400731,
+   "total": 29249675,
+   "old": 29249675,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -21777,10 +21777,10 @@
   },
   {
    "row": "reference pqz mtxPoolWithdrawStepB fresh",
-   "regular": 6885871,
+   "regular": 7734815,
    "state": 21514860,
-   "total": 28400731,
-   "old": 28401000,
+   "total": 29249675,
+   "old": 29250000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
