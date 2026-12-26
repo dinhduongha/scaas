@@ -737,7 +737,7 @@ async fn tax_warns_paid_pay_id() {
     let op = sent(&w, p).await;
     let mut r = from_invoice(&w, "c", invoice());
     r.batch = "1".into();
-    assert_eq!(paid_by(&w, &r).await, [op.clone()]);
+    assert_eq!(paid_by(&w, &r).await, std::slice::from_ref(&op));
     r.paid_confirmed = vec![op.clone()];
     let p = pay(&w, r.clone()).await.unwrap();
     assert!(of(&p, "warning.paid").ends_with(&format!(": {op}")));
@@ -841,7 +841,7 @@ async fn taxpay_reference_compared_at_submit() {
     {
         edit(&w, |v| v["ops"] = json!([row])).await;
         let mut r = on(&format!("b{i}"), 3 + i);
-        assert_eq!(paid_by(&w, &r).await, [op.clone()], "{since}");
+        assert_eq!(paid_by(&w, &r).await, std::slice::from_ref(&op), "{since}");
         r.paid_confirmed = vec![op.clone()];
         let p = pay(&w, r).await.unwrap();
         edit(&w, |v| match since {
