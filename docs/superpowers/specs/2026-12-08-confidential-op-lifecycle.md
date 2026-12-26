@@ -371,7 +371,7 @@ step and who receives it. The pointers are to [scaas-sdk.md](../../clients/scaas
 | 4 | **confirm** | the app shows the review and the quote and takes the holder's word; in the SDK the confirmation **is** the call of `submit` with that quote | nothing | none | none | CLI-SDK-0009 "the user confirms it"; the CLI's `confirm_op` |
 | 5 | **submit: checks** | the quote's path and caps; freshness by the chain's head; the gateways; the final block; an earlier operation of the same message on the lane answers with its id | public reads of the send's own standing | none | — | CLI-SDK-0009 |
 | 6 | **submit: sign** | signs exactly the prepared value under its `ua-rs` check: the holder's `pqzAuth` or owner statement, then the envelope | nothing | the holder's, once | — | CLI-SDK-0008 |
-| 7 | **submit: write ahead** | writes the row (`signed`); an `OFFCHAIN` debit's row keeps the verdict request, the signatures and the quote for the row's life | a decrypting self-relay: one public read of the payer's code and nonce, **after** the confirmation and before the write. Nothing signed; a signature made before a failed write never leaves | the payer's transaction of a self-relay without a verdict, before the write | without decryption: the quote's. Decrypting, no verdict: the one read here. With a verdict: none yet (step 9) | CLI-SDK-0009 "Write ahead"; `decrypting_self_relay_payer_checked_at_submit` |
+| 7 | **submit: write ahead** | writes the row (`signed`); an `OFFCHAIN` debit's row keeps the verdict request, the signatures and the quote for the row's life | a decrypting self-relay: one public read of the payer's code and nonce, **after** the confirmation and before the write. Nothing signed; a signature made before a failed write never leaves. An L1 data fee priced before the write is asked over public bytes of the signed calldata's length, never over the signed bytes (review row SO-4; SPECIFIED: branch `after-l4-small`, not compiled). Stated exception, as built: a `Linea` chain profile's estimate runs the call and answers no fee for one that reverts, so the signed call goes to its endpoint before the row is written; closing it takes the row written before the pricing, an item of its own that no plan holds yet | the payer's transaction of a self-relay without a verdict, before the write | without decryption: the quote's. Decrypting, no verdict: the one read here. With a verdict: none yet (step 9) | CLI-SDK-0009 "Write ahead"; `decrypting_self_relay_payer_checked_at_submit` |
 | 8 | **verdict request** (`OFFCHAIN` only) | reads the token's verifier state; asks a verifier the chain profile lists | plain public reads; the request body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` to the verifier. It carries no `pqzAuth`: its receiver cannot land the operation. **SPECIFIED:** the authenticated request, direct or on a store | none | — | CLI-SDK-0010 "The verdict … belongs to `submit`"; `offchain_verdict_asked_at_submit`, `verdict_reads_are_plain`; the exchange: [verdict wire fixture](2026-12-08-verdict-wire-fixture.md) |
 | 9 | **check and attach** | checks the answer (signer and shape, epoch, `statementHash`, `proofHash`, `validUntil`); attaches it; rebuilds the job and the calldata; keeps the verdict beside the request | nothing | the **payer's** transaction of a self-relay, signed here over the new calldata. No holder signature | fresh: the endpoints' pending nonce, never below the session's floor; the floor moves | `verdict_checked_before_attach`, `deferred_self_relay_takes_a_fresh_payer_nonce` |
 | 10 | **send** | self-relay: simulates the signed calldata, then broadcasts. Gateway: posts the same body to the gateways chosen | the signed operation: **the commitment point** of an `at-send` operation | none | a refused simulation of a row never broadcast gives its nonce back | CLI-SDK-0009; CLI-SDK-0010 "What has left the client" |
@@ -832,8 +832,11 @@ a PQZ payment of one id are two payments, each under its family's name.
 3. **Nothing is written at the prepare; every write compares.** A `prepare` writes no row, record or stub. In both
    families the review writes the kept record (on PQZ `pqz_tax_fit` is the review), and a `prepare` takes the kept
    record alone: without one PQZ answers `TaxReadUnconfirmed`. The `submit` that writes the row (§4, step 7) writes it
-   only if the rows of the name, each by its operation and its state, and the stub are those the `prepare` read, else
-   `PreparedStale`, with nothing written and nothing sent; a row's display detail is not compared, since the submit
+   only if the rows of the name, each by its operation and how it ended (it may still land, it landed, its nonce
+   was spent, it spent nothing), and the stub are those the `prepare` read, else
+   `PreparedStale`, with nothing written and nothing sent. A row's state is not compared: signed to sent, or a
+   post that ended while the next attempt was proven, makes no prepare stale. A row's display detail is not
+   compared either, since the submit
    itself moves it. The balance route's record, as the build took it, goes in that same write. The pool route's record
    is put in the pool's store just before it; a stop between the two leaves a record that no row names, and it binds
    nothing. These are two stores and so two writes: where the second is refused or never made, the same build submitted
@@ -855,14 +858,19 @@ a PQZ payment of one id are two payments, each under its family's name.
    for good: the name, the reference's keyed name where the payment carried one (8) and, in one byte, how the
    payment ended: landed; a balance nonce spent, the end not proven; or
    nothing spent by it, which is an expiry and a note spent by another call alike (2c). Landed wins over the other two,
-   and the spent nonce over the third. A stub holds one reference name, that of the row its byte speaks of: a payment
-   paid anew after an expiry may carry another reference (an invoice issued again has a fresh salt), and a stronger
-   end replaces the byte and the reference name together. So a stub answers what its rows would have answered, and no
+   and the spent nonce over the third. A stub holds the set of reference names of the rows its byte speaks of: a
+   payment paid anew may carry another reference (an invoice issued again has a fresh salt), so two attempts on
+   one spent nonce leave two names, since nobody can say which was paid. An attempt that spent nothing leaves
+   none, and a stronger end replaces the byte and the set together. So a stub answers what its rows would have
+   answered, and no
    answer says more than
    is known. **A decided row is small:** once the chain decided it, a row drops its proof, its ciphertexts and its
    calldata, and keeps what the display of the operation and this rule need; a row that may still land keeps every byte
    a resend needs. The record of a payment with a row that may still land is never dropped; any other record may be, at
-   the cost of one read (5). The bound is the state item's own size, 16 MiB: at 45 bytes a stub, the estimate of its
+   the cost of one read (5). The kept records are bounded by their count (64) and by their bytes (2 MiB) in the
+   item every row shares: past either, others give way, first those of no row, then those whose operations are
+   all decided, never one of an operation that may still land. The bound is the state item's own size, 16 MiB: at 45
+   bytes a stub, the estimate of its
    stored form, that is 16,777,216 / 45, about 372,800 payments were nothing else in the item (computed from the
    lengths, not measured; a stub with a reference name, 8, is about 32 bytes longer: at 77 bytes, about 217,900),
    and fewer beside its rows and records, whose sizes the plan measures for each family and
@@ -940,9 +948,6 @@ a PQZ payment of one id are two payments, each under its family's name.
      against the main rows it compares by the `payId` those rows hold, also once the keyed name is built. A main
      payment of which only a stub is left is not seen by a hidden set: a stated limit. The other way stays a
      limit too: a main payment is never told of a hidden one (ZAP-0078).
-
-   Before the keyed name is built the rows are compared by their `payId`. A payment whose rows were pruned then
-   warns of nothing on PQZ; on Zether it warns as long as its kept record, which holds the reference, is kept.
    **The lookup is over the whole store,** whatever the account, the UA and the route that paid: a payment made
    from a note held under another UA of the seed is found by its row or its stub, though its record lies in that
    UA's pool store, which this review does not open. A hidden set's rows and stubs answer in that set alone
@@ -968,7 +973,8 @@ the payee, not to have landed and to be past its deadline.
 once). `taxpay_two_prepares_one_payment`: two prepares of one id, both confirmed, the second `submit` is `PreparedStale`
 with zero sends; the same for two first attempts on two `batch` values, for a balance and a pool build both prepared,
 for an earlier attempt that expired between the prepare and the submit, for a review that ends after a `submit`, and
-with two SDK instances on one store; a row whose display detail alone moved does not make it stale.
+with two SDK instances on one store; a row that went from signed to sent, and one whose post ended, since the
+prepare does not make it stale; a row whose display detail alone moved does not make it stale.
 `taxpay_prepare_writes_nothing`: the store is byte-equal after a prepare on each route and family; a PQZ prepare without
 a kept record is `TaxReadUnconfirmed`, and after `pqz_tax_fit` it builds. `taxpay_retry_after_prune`: a landed payment
 whose row passed its retention answers `PaymentLanded` (PQZ: `PayIdPaid`) from its stub, also after more records were
@@ -1019,7 +1025,8 @@ the prune, across a restart, after an export and its import, and with the kept r
 first payment was made from another account of the seed and, on a pool route, from a note held under another UA
 of the seed; a first payment that ended `consumed` on a balance warns as well, row and stub. One id
 paid under a first reference that expired and then under a second that landed, both rows pruned: a new id is warned
-of for the second reference and not for the first. Controls: a fresh reference, a first payment whose stub says
+of for the second reference and not for the first; two attempts of one id on one spent nonce under two
+references, both pruned: a new id is warned of for each. Controls: a fresh reference, a first payment whose stub says
 nothing was spent and a payment without a reference warn of nothing, and the confirmed second payment is built and
 lands. The reference's name of one `payId` differs under two seeds and is equal for two accounts of one seed, and
 no stub holds `payId`. A hidden set's payment warns no main review.
@@ -1090,6 +1097,9 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | PQZ's handed-back ids are not compared with those that warn | OPL-0010 (8): a confirmation of one earlier payment builds beside two |
 | a hidden set's `submit` compares its own set alone, or the main rows by a keyed name of its own seed | OPL-0010 (8): a hidden payment lands beside a main one of its reference, unwarned |
 | a stub keeps the reference name of its first row | OPL-0010 (8): the landed payment's reference is paid again unwarned after the prune |
+| a stub keeps one reference name of two attempts on one spent nonce | OPL-0010 (4, 8): the other attempt's reference is paid again unwarned |
+| the `submit` compares the rows' states | OPL-0010 (3): a row that went from signed to sent since the prepare makes the build stale |
+| a kept record of an operation that may still land gives way to the count or the byte bound | OPL-0010 (4): a rebuild of that payment reads anew what the person confirmed |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
 | `tried` keeps the last own account only, or an account without its nonce | §4, "A pool row names every own account that sent it": `pool_relayer_held_by_first_account`, the relayer is free while the first account's transaction may land |
 | the relayer is freed on the row's own word of its last transaction (final and failed, replaced, refused at its simulation) while a recorded nonce still stands, or on a nonce read with no answer | §4, the same: `pool_relayer_held_by_first_account` |
