@@ -90,5 +90,8 @@ MUTANTS = [
     m("unread-limit-an-epoch-longer", "Ok((self.epoch(true).await?, 2))", "Ok((self.epoch(true).await?, 9))", UNREAD),
 ]
 
+# one task by this name: the CI sweep cuts it into shards
+TASKS = {"one": MUTANTS}
+
 if __name__ == "__main__":
     main("node-sui-epoch", MUTANTS, prefix="2026-12-26")

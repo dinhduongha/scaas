@@ -199,5 +199,8 @@ MUTANTS = [
     ),
 ]
 
+# one task by this name: the CI sweep cuts it into shards
+TASKS = {"one": MUTANTS}
+
 if __name__ == "__main__":
     main("node-evm-door", MUTANTS, prefix="2026-12-26")
