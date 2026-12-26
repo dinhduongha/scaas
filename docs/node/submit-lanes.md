@@ -973,8 +973,10 @@ that nobody can land it later, not that nobody did.
 (2) **A refusal by content.** A payload that decodes and that this node refuses by its content (a payee-fee or
 receiver-fee field, a hex `salt` or `meta`, an entry of the other job kind (`OP_KIND_MISMATCH`), an `op.kind` of
 another release, a service or a token this node does not list, a fee bound to a payee that is no lane of it, a GRAM
-deadline past `LANE_TTL`) is such a refusal on every lane, with its own name, and not `bad payload`, which stays the
-name for bytes that this build does not decode. Its nonce is read from the signed operation alone, before this node's
+deadline past `LANE_TTL`) is such a refusal on every lane, with its own name, and not `bad payload`, the
+name for bytes that this build does not decode: those end as no reading (`unknown: bad payload: …`), or by
+their mark where this node can still tell it, and `dead` with nothing read only where the job carries no operation at
+all. The refused payload's nonce is read from the signed operation alone, before this node's
 rules, in one bounded query. Used: `consumed`. Unused and known never sent: `dead`. Unused and sent, or perhaps sent:
 `consumed` with `unknown:` as above. No reading: `consumed` with `unknown: <refusal>; <what came back>`. A failed
 read: back in the queue, held 60 s, not counted. (3) **The one default** is the "no reading" paragraph above: no
