@@ -326,19 +326,17 @@ impl Tries {
     ) -> Result<Tries, SdkError> {
         let name = slot.name.as_str();
         let (rows, ..) = state::rows_and_past(sdk, name, hidden).await?;
-        let op = Op { sdk: sdk.clone() };
         let here = |r: &Row| r.chain == chain && r.contract.eq_ignore_ascii_case(token);
         // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
         let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
-        let mut looks = vec![];
-        for r in rows.iter().filter(|r| r.pays(name) && !grouped(r)) {
-            match fresh {
-                true => drop(op.state(r.op.clone()).await?),
-                false => looks.push((r, follow::look(sdk, &r.op).await?)),
-            }
+        let own = rows.iter().filter(|r| r.pays(name) && !grouped(r));
+        let mut looks = follow::attempts(sdk, own, fresh).await?;
+        if fresh {
+            // the rows say it, read again below
+            looks.clear();
         }
         let (mut rows, past, stubs) = state::rows_and_past(sdk, name, hidden).await?;
-        ended(&past, looks.iter().map(|(r, now)| (*r, now)))?;
+        ended(&past, looks.iter().map(|(r, now, _)| (*r, now)))?;
         seen(&mut rows, hidden);
         let t = Tries {
             name: name.to_owned(),

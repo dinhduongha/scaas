@@ -89,8 +89,9 @@ async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
         return Ok(SdkError::PaymentLanded);
     }
     let mut open = false;
-    for r in rows.iter().filter(ours).filter(|r| r.holds_nonce()) {
-        match super::follow::look(sdk, &r.op).await? {
+    let live = rows.iter().filter(ours).filter(|r| r.holds_nonce());
+    for (_, now, _) in super::follow::attempts(sdk, live, false).await? {
+        match now {
             OpState::Landed { .. } => return Ok(SdkError::PaymentLanded),
             // a taxed payment's reverted attempt is one the chain has not decided (OPL-0010)
             OpState::InFlight { .. } | OpState::Reverted { .. } => open = true,

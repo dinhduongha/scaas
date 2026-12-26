@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
-REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name).
+REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -185,6 +185,25 @@ TASKS["REFNAME"] = [
     ("one-name-for-every-token", [(ZREAD, _OF, _OF.replace("token, ", "&[0; 20], "))], NAMED, "contains(&one)"),
     ("one-name-for-every-chain", [(ZREAD, _OF, _OF.replace("chain_uid, ", "&[0; 32], "))], NAMED, "contains(&one)"),
     ("a-payments-kind-of-input", [(ZREAD, _OF, _OF.replace("reference/", "payment/"))], NAMED, "payment.contains"),
+]
+
+LOOKS = sdk("--lib", "confidential::zether_tax::tests::taxpay_first_attempt_lands_between_the_looks")
+_AGAIN = "    if all.iter().any(|(_, now, _)| over(now)) {"
+
+TASKS["LOOKS"] = [
+    ("each-is-looked-at-once", [(FOLLOW, _AGAIN, "    if false && over(&all[0].1) {")], LOOKS, "PaymentNonceSpent"),
+    (
+        "a-spent-nonce-looks-no-further",
+        [(FOLLOW, "OpState::Landed { .. } | OpState::Consumed { .. });\n    if", "OpState::Landed { .. });\n    if")],
+        LOOKS,
+        "PaymentNonceSpent",
+    ),
+    (
+        "the-second-look-is-dropped",
+        [(FOLLOW, "                (*now, *at) = look(&r.op).await?;", "                look(&r.op).await?;")],
+        LOOKS,
+        "PaymentNonceSpent",
+    ),
 ]
 
 TASKS["S13"] = [

@@ -445,26 +445,19 @@ async fn before_proof(
     let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
     let lost = slot.was.is_some() && held.is_none();
     let (rows, ..) = state::rows_and_past(sdk, &slot.name, None).await?;
-    let op = Op { sdk: sdk.clone() };
-    let mut looks = vec![];
-    for own in rows.iter().filter(|x| x.pays(&slot.name)) {
-        // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
-        let now = match fresh {
-            true => op.state(own.op.clone()).await?,
-            false => follow::look(sdk, &own.op).await?,
-        };
-        looks.push((own, now));
-    }
+    // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
+    let own = rows.iter().filter(|x| x.pays(&slot.name));
+    let looks = follow::attempts(sdk, own, fresh).await?;
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
     let (mut rows, past, stubs) = state::rows_and_past(sdk, &slot.name, None).await?;
     // a hidden set's payment is shown in that set alone (ZAP-0078)
     rows.retain(|x| x.hidden.is_none());
-    let all = past.with(looks.iter().map(|(x, now)| (*x, now))).0;
+    let all = past.with(looks.iter().map(|(x, now, _)| (*x, now))).0;
     let mut paid: Vec<String> = vec![];
     if all.landed() {
         let seen = |x: &state::Row| {
-            let now = looks.iter().find(|(y, _)| y.op == x.op);
-            now.is_some_and(|(_, now)| matches!(now, OpState::Landed { .. }))
+            let now = looks.iter().find(|(y, ..)| y.op == x.op);
+            now.is_some_and(|(_, now, _)| matches!(now, OpState::Landed { .. }))
         };
         let own = rows.iter().filter(|x| x.pays(&slot.name));
         let own = own.filter(|x| x.state == "landed" || seen(x));

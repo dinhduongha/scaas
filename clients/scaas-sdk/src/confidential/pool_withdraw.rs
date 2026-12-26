@@ -299,28 +299,12 @@ pub(super) struct Group {
 
 impl Group {
     pub(super) async fn read(sdk: &Arc<Sdk>, id: &str, write: bool) -> Result<Group, SdkError> {
-        let state = async |r: &Row| match write {
-            true => follow::followed(sdk, &r.op).await,
-            false => follow::look_at(sdk, &r.op).await,
-        };
         let all = rows_of(sdk, id).await?;
         // before the rows' states, never after them
         let nonces = follow::nonces(sdk, &all).await;
-        let mut states = vec![];
-        for r in &all {
-            states.push(state(r).await?);
-        }
-        // one nullifier: an attempt whose own look came before the block that ended another one is looked at again
-        let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
-        if states.iter().any(|(st, _)| over(st)) {
-            for (r, st) in all.iter().zip(&mut states) {
-                if !st.0.is_terminal() {
-                    *st = state(r).await?;
-                }
-            }
-        }
+        let states = follow::attempts(sdk, &all, write).await?;
         let (mut rows, mut settled) = (vec![], vec![]);
-        for (r, (st, at)) in all.into_iter().zip(states) {
+        for (r, st, at) in states {
             let mut row = state::row(sdk, &r.op).await?;
             if row.own_sends_over(nonces.as_ref(), at) {
                 settled.push(row.op.clone());

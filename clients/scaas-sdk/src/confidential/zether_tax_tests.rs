@@ -2988,6 +2988,46 @@ async fn taxpay_second_attempt_landed() {
     }
 }
 
+/// OPL-0010, 2: each attempt is read at a block of its own. The first of two lands between their two looks, so the first was in
+/// flight and the second finds its nonce spent: the payment landed all the same, for the prepare and for the review.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_first_attempt_lands_between_the_looks() {
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    for fresh in [false, true] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        let mut ops = vec![];
+        for _ in 0..2 {
+            let op = t.submit(t.both(&r).await.unwrap()).await;
+            t.refused(&op, "StaleSendCounter(3, 2)").await;
+            r.envelope.valid_until += 14_400;
+            ops.push(op);
+        }
+        let v = t.review(&r).await.unwrap();
+        let first = state::row(&t.s, &ops[0]).await.unwrap().digest;
+        let asked = Arc::new(AtomicUsize::new(0));
+        t.all(|c| {
+            let (asked, first) = (asked.clone(), first.clone());
+            c.lock().unwrap().on_rpc = Some(Arc::new(move |c, r| {
+                // the second attempt's look has its block already
+                if r["method"] == "eth_getLogs" && asked.fetch_add(1, Relaxed) == 1 {
+                    (c.head, c.finalized) = (c.head + 1, c.finalized + 1);
+                    c.nonces.insert(TOKEN.into(), 1);
+                    let log = fake_chain::executed_log(TOKEN, &first, c.finalized, false);
+                    c.logs.push(log);
+                }
+                None
+            }));
+        });
+        let got = match fresh {
+            true => code(t.review(&r).await),
+            false => code(t.prepare(&r, &v.confirm).await),
+        };
+        assert_eq!(got, "PaymentLanded", "review {fresh}");
+        assert!(asked.load(Relaxed) > 2, "the first is looked at again");
+    }
+}
+
 /// OPL-0010, 5: a record that is lost is said so beside an operation it does not hold, one the chain decided too.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_lost_record_is_said() {

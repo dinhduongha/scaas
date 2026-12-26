@@ -191,17 +191,39 @@ pub(crate) async fn nonces(sdk: &Sdk, rows: &[Row]) -> Option<state::Nonces> {
     decisive(&pool, &a.members).then_some((a.number, a.value))
 }
 
-/// The state of the operation `op` as the chain has it now, for a prepare: its row stays as it is stored (OPL-0010, 3).
+/// The attempts `rows` of one payment as the chain has them now, each with the final block a pool entry's state was decided at
+/// ([`seen`]). `write`: noted on the rows, as [`Op::state`] does; else, for a prepare, a row stays as it is stored (OPL-0010, 3).
+/// Each is read at a block of its own and they share one nonce or one note, so once one is over, those that were not when they were
+/// looked at are looked at again: the landing that ended another one may be theirs.
 #[cfg(any(feature = "pqz", feature = "zether"))]
-pub(crate) async fn look(sdk: &Arc<Sdk>, op: &str) -> Result<OpState, SdkError> {
-    Ok(look_at(sdk, op).await?.0)
-}
-
-/// [`look`], with the final block a pool entry's state was decided at ([`seen`]).
-#[cfg(any(feature = "pqz", feature = "zether"))]
-pub(crate) async fn look_at(sdk: &Arc<Sdk>, op: &str) -> Result<(OpState, Option<u64>), SdkError> {
-    let (now, _, at) = seen(sdk, &state::row(sdk, op).await?).await?;
-    Ok((now, at))
+pub(crate) async fn attempts<'a>(
+    sdk: &Arc<Sdk>,
+    rows: impl IntoIterator<Item = &'a Row>,
+    write: bool,
+) -> Result<Vec<(&'a Row, OpState, Option<u64>)>, SdkError> {
+    let look = async |op: &str| match write {
+        true => followed(sdk, op).await,
+        false => {
+            let (now, _, at) = seen(sdk, &state::row(sdk, op).await?).await?;
+            Ok((now, at))
+        }
+    };
+    let rows: Vec<&Row> = rows.into_iter().collect();
+    let mut all = vec![];
+    for r in rows {
+        let (now, at) = look(&r.op).await?;
+        all.push((r, now, at));
+    }
+    let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
+    if all.iter().any(|(_, now, _)| over(now)) {
+        for (r, now, at) in &mut all {
+            // a revert ended nothing of a taxed payment
+            if !now.is_terminal() || matches!(now, OpState::Reverted { .. }) {
+                (*now, *at) = look(&r.op).await?;
+            }
+        }
+    }
+    Ok(all)
 }
 
 /// The state of the row `held` as the chain has it now, with the row that says so and, of a pool entry a decisive read followed, the
