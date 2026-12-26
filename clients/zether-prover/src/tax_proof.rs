@@ -22,7 +22,7 @@ use crate::tax_build::{
 };
 use crate::transcript::Transcript;
 use crate::zether::{
-    draw_salt, encrypt_legs, prove_sigma_multi, seal_memo, witness_bytes, Binding, Header,
+    draw_salt, encrypt_legs, prove_sigma_multi, seal_memo, witness_bytes, Header,
     MultiTransferProof, MultiTransferWitness, SigmaPoints,
 };
 use crate::ZError;
