@@ -194,7 +194,8 @@ Status: SPECIFIED.
 - **EVM rows 2–15.** The contracts, the node's EVM runner and indexer, `ua-rs`'s `EvmTx` and `scaas-rpc`'s EVM reader serve every
   EVM chain by chain profile values. Base, Celo and OP charge the OP Stack L1 data fee: the node prices it (`params.l1_fee =
   "op-stack"`) and the SDK's quote adds it (SDK plan T38: the chain profile's `l1_fee = OpStack`, `GasPriceOracle.getL1Fee` over the
-  unsigned transaction read at the quote's block, again over the signed calldata at `submit`; `FeeAboveCap` counts it); their
+  unsigned transaction read at the quote's block, again at `submit` over
+  as many public bytes as the signed calldata has; `FeeAboveCap` counts it); their
   `chain-profile.json` files carry `"l1Fee": "op-stack"`.
 - **Rows 2 and 9–11 (SDK plan T40).** `draft` chain profiles in `smartcontracts/evm/src/chains/<key>/chain-profile.json` ([evm.md](evm.md));
   `scaas-rpc` tests per chain profile (the chain pair check, a `finalized` read pinned by hash) and the SDK's (each chain profile loads, a
