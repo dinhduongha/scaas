@@ -3,9 +3,9 @@
 # tests/pqz_pool_payout.rs, run alone, with that test's own failure text. `salt-from-caller-in-release` runs in the default
 # cell (without feature vectors): the rule is that build's.
 _P = f"{UA}/src/facade/pqz_pool/prove.rs"
-# the one sealer, its errors and their tests: moved out of prove.rs by 308b20185
-_SEAL = f"{UA}/src/facade/pqz_sealer.rs"
 _DER = f"{UA}/src/facade/pqz_pool/derive.rs"
+# the one sealer, moved out of prove.rs by the opening debits
+_SEAL = f"{UA}/src/facade/pqz_sealer.rs"
 
 
 def _t12(name):
@@ -14,8 +14,8 @@ def _t12(name):
 
 
 
-def _t12lib(name, features="--features vectors ", of="pqz_pool::prove"):
-    return ua_test(f"{features}--lib -- --exact facade::{of}::tests::{name}")
+def _t12lib(name, features="--features vectors ", module="pqz_pool::prove"):
+    return ua_test(f"{features}--lib -- --exact facade::{module}::tests::{name}")
 
 
 _READ = ua_test("--test pqz_pool_payout -- --exact half_given_readers_refused")
@@ -41,11 +41,11 @@ TASKS["12"] = [
         [
             (
                 _P,
-                "let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);",
-                "let open = |role| {\n"
+                "            let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);\n",
+                "            let open = |role| {\n"
                 "                let p = if role == Role::Auditor { c.auditor.unwrap() } else { c.to };\n"
                 "                pqz_ffi::opening::seal(role, &c, &p, &leg).ok_or(Error::InternalFault)\n"
-                "            };",
+                "            };\n",
             )
         ],
         _t12("first_build_sealed_through_seal_leg"),
@@ -160,25 +160,25 @@ TASKS["12"] = [
     (
         "sealer-full-as-reuse",
         [(_SEAL, "        SealError::Full => Error::PqzSealerUnusable,\n", "        SealError::Full => Error::PqzSeedReused,\n")],
-        _t12lib("sealer_refusals_are_told_apart", of="pqz_sealer"),
+        _t12lib("sealer_refusals_are_told_apart", module="pqz_sealer"),
         "Full",
     ),
     (
         "sealer-reuse-as-argument",
         [(_SEAL, "        SealError::SeedReused => Error::PqzSeedReused,\n", "        SealError::SeedReused => Error::Argument,\n")],
-        _t12lib("sealer_refusals_are_told_apart", of="pqz_sealer"),
+        _t12lib("sealer_refusals_are_told_apart", module="pqz_sealer"),
         "SeedReused",
     ),
     (
         "sealer-fault-as-kemcheck",
         [(_SEAL, "        SealError::NodeFault | SealError::Refused => Error::InternalFault,\n", "        SealError::NodeFault => Error::InternalFault,\n        SealError::Refused => Error::KemCheck,\n")],
-        _t12lib("sealer_refusals_are_told_apart", of="pqz_sealer"),
+        _t12lib("sealer_refusals_are_told_apart", module="pqz_sealer"),
         "Refused",
     ),
     (
         "sealer-poison-ignored",
         [(_SEAL, "    m.lock().map_err(|_| Error::PqzSealerUnusable)\n", "    Ok(m.lock().unwrap_or_else(|e| e.into_inner()))\n")],
-        _t12lib("a_poisoned_sealer_is_unusable", of="pqz_sealer"),
+        _t12lib("a_poisoned_sealer_is_unusable", module="pqz_sealer"),
         "right: Some(PqzSealerUnusable)",
     ),
     (

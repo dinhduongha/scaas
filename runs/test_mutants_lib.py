@@ -213,12 +213,17 @@ sys.addaudithook(hook)
 
 class EveryListLoads(unittest.TestCase):
     """A change of the code that moves a mutated line leaves its row without a mutant, and nobody learns it until the list is run
-    again: every row of every list on the shared runner is loaded here, on every pull request (the docs job). The rows of
-    finished rounds that no longer load are named in runs/mutants-not-loading.txt, one `runner | task | row` a line; it only
-    gets shorter: a row that stops loading is pointed at the line's new place in the change that moved it."""
+    again: every row of every list on the shared runner is loaded here, on every pull request (the docs job). A change
+    that moves a mutated line points its row at the line's new place; where the list is a finished round's, or the check is gone
+    for good, it names the row in runs/mutants-not-loading.txt instead, one `runner | task | row | why` a line."""
 
     KNOWN = ROOT / "runs" / "mutants-not-loading.txt"
+    MOVED = (
+        "the code moved: point these rows at the line's new place, or, for a finished round's list or a check that is gone "
+        "for good, add each to runs/mutants-not-loading.txt with ` | <the reason>` in this commit"
+    )
     # no list on the shared `check`: a retired one, and one with a `check` of its own
+    maxDiff = None
     WITHOUT = {"runs/2026-12-01-gas8037-b4-sdk-mutants.py", "runs/2026-12-04-core-l0-mutants.py"}
     ROWS = r"""
 import json
@@ -260,8 +265,10 @@ print("\n@@" + json.dumps([[k, m[0], bool(check([m]))] for k, v in seen.items() 
         self.assertEqual({f for f, rows in got.items() if not rows}, self.WITHOUT, "a list whose rows were not read")
         self.assertGreater(sum(map(len, filter(None, got.values()))), 8000)
         now = {f"{f} | {t} | {row}" for f, rows in got.items() for t, row, stale in rows or [] if stale}
-        known = {x for x in self.KNOWN.read_text().splitlines() if not x.startswith("#")}
-        self.assertEqual(sorted(now - known), [], "the code moved: point these rows at the line's new place")
+        lines = [x.rsplit(" | ", 1) for x in self.KNOWN.read_text().splitlines() if not x.startswith("#")]
+        self.assertEqual([x for x in lines if len(x) != 2 or not x[1].strip()], [], "a line without its reason")
+        known = {x[0] for x in lines}
+        self.assertEqual(sorted(now - known), [], self.MOVED)
         self.assertEqual(sorted(known - now), [], f"these load again or are gone: take them out of {self.KNOWN.name}")
 
 

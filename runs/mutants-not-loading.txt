@@ -1,323 +1,324 @@
-# Rows of finished rounds whose text is no longer in the code (runs/test_mutants_lib.py EveryListLoads): runner | task | row.
-# Lines are only taken out.
-clients/pqchat-core/runs/2026-11-17-pqchat-core-t8-mutants.py | one | send a Matrix read receipt in a bound room
-clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | a pin that is not the build's accepted (the release data's hash)
-clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | the store written at another address than its own
-clients/pqchat-core/runs/2026-11-28-pqchat-core-confirm-mutants.py | confirm | a session's record signed when it is built
-clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | a tombstone migrated
-clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the padding not compared on read
-clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the signature chain not checked
-clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | a field of the wrong kind written
-clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | a history value read as plain
-clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | the quote reads a fresh row (never the entry's)
-clients/scaas-matrix/runs/2026-11-27-scaas-matrix-mutants.py | r1 | bound rooms not listed for a new login
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t10-mutants.py | t10 | drop the body cap
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t11-mutants.py | t11 | a refusal read as final
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t13-mutants.py | t13 | S15 no identity inside agree
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t13-mutants.py | t13 | S4 revert_data hex unchecked
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t14-mutants.py | t14 | b: the build's balance on endpoint 0 only
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t15-mutants.py | t15 | b: tx_status through failover
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t16-mutants.py | t16 | a: the block produced at the slot itself
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t16-mutants.py | t16 | b: tx_status through failover
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | a: an error's cause lost
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | b: every view through failover
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | b: the build's views on endpoint 0 only
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t18-mutants.py | t18 | a: a raw answer scanned as JSON
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t18-mutants.py | t18 | b: a failover refusal final (the counter not compared)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t19-mutants.py | t19 | a: the indexer key dropped
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t19-mutants.py | t19 | b: a failover refusal final (the counter not compared)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t2-mutants.py | t2 | the default redirect policy
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | a: each endpoint its own reference
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | a: the identity a constant
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: a failover refusal final (the counter not compared)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: the journal's status read fails over in build
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: tx_status through failover
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: a 5xx read as the endpoint's failure
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: a single URL string accepted
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: the identity a constant
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | b: a failover refusal final (the counter not compared)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | b: the router's executor through the failover
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t22-mutants.py | t22 | b: a failover refusal final (the counter not compared)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 11: Sui: the configured identifier ignored (crate)
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 12: Sui: not found read from the text
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 12: TON: 404 read from the text
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 1: the abort read from the error's text
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 1: the all-failed error carries the endpoints' text
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Algorand: every status endpoint 0's verdict
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Aptos: every status endpoint 0's verdict
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: NEAR: every error endpoint 0's verdict
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Sui: every error endpoint 0's verdict
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: TON: every status endpoint 0's verdict
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 4: Algorand: the fee-per-byte cap off
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 4: Algorand: the min-fee cap off
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 6: TON: the polled head not kept as the reference
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: Algorand: the send through the failover helper
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: Cosmos: the send through the failover helper
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: TON: the send through the failover helper
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 8: Cosmos: REST gateway 0 read unchecked
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t3-mutants.py | t3 | need = n / 2
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | a fresh Arc instead of cfg.head
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | a lane read through the failover read
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | the simulation on the 30 s clients
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t8-mutants.py | t8 | no eth_chainId check at start
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | agree replaced by failover under strict_majority
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | check in another order
-clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | the old classifier
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-c1-mutants.py | c1 | the majority compared with the signature
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-c3c4-mutants.py | c3c4 | C3 class: AuditorConsent under metatx
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | a reference row away from its source
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the base row's domain kind ignored
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the base row's lane state ignored
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the file: one base key twice
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a PQ verify row without sig_bytes (was: a verify kind unmeasured but listed as measured)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a reference per-byte part away from its source
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a reference row away from its source
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | a known second signature ignored
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | reference: a PQ verify row away from its measurement
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | reference: a sig_bytes away from its measurement
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas8-mutants.py | gas8 | a new row below its measurement
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas8-mutants.py | gas8 | the account's fresh cancel row gone from the table
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A4: the reference table's native row without sig_bytes
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A5: SLH-DSA's verify row at the valid vector
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A5: WebAuthn sig_bytes back at the first vector
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A6: a wrap-in fee_extra against the fresh row
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | an unknown attached signature's bytes added again
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the attached signature's bytes added again
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the attached signature's verify gas dropped
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the signer's own sig_bytes dropped too
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: FN-DSA-1024's row at the vector, not the worst salt
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: FN-DSA-512's margin dropped
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: ed25519's row at the vector, not the forced worst case
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | an ordinary ed25519 signature above the table (safety)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | the worst-case ed25519 cell 3,000 below the composition (upper bound)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | the worst-case ed25519 cell above the composition (lower bound)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: not put back on refusal
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: the transaction signed with the old quote
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: the verify row's sig_bytes not counted
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a measured row marked unmeasured
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a measured row's ua_extra dropped
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a native-only kind given a ua_extra
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1-mutants.py | gasI1 | the quote drops the refusal
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1-mutants.py | gasI1 | the signer's verify row reads no count
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1b-mutants.py | gasI1b | env_items not an item
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1b-mutants.py | gasI1b | orders not an item
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasQ-mutants.py | gasQ | Q5: resend not recomputed
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasQ-mutants.py | gasQ | Q5: the stored signed calldata not read
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasR-mutants.py | gasR | F2: resend ignores the row's own figure
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-m8-mutants.py | m8 | the quote's regular bound not held to the cap
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-pqc1-mutants.py | pqc1 | V1 counting a slot not accepted
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | F1: a slot signed elsewhere combined over another operation
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3, M6: the signer's key not the verifier's UA
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: a derived verifier's signature with members accepted
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's proofHash not compared
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's proofSystemId not compared
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's statementHash not compared
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T9: a derived auditor's consent under metatx
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's gas the table's alone
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's regular bound the estimate, not the table's
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's whole not held to half the block
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | generator: a fresh-only group asks for the used lane
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the quote's gas limit the table's alone
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the quote's regular bound the whole
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the whole block, not half
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t10-mutants.py | t10 | send before writing the row
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t10b-mutants.py | t10b | submit signs twice
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t11b-mutants.py | t11b | type 2 on a chain without a base fee (3)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13b-mutants.py | t13b | ruling A: no write ahead before the simulation
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13d-mutants.py | t13d | P3: no nonce floor of the session's own sends
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: a past validUntil passes
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: no window on the SDK's clock
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M1: a Signed slot under another index
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M5: the device asked over another member digest
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13msig-mutants.py | t13msig | a stale structure signed (the first, not the current)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16a-mutants.py | t16a | proofStore not checked (T16-b)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | attach an unchecked verdict
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the epoch not compared
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signature not verified
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signer's key not the registry's (T16-c)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | validUntil not compared
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16c-mutants.py | t16c | PqzAuth's op word always op 1
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20b-mutants.py | t20b | ua-rs: sign_scaas signs a native consent bare
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20b-sync-mutants.py | t20b-sync | a twin awaits on the caller's thread (no spawn)
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20c-mutants.py | t20c | the generator: the Zether domain's consent names the PQZ token again
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t21-mutants.py | t21 | sdk: prepare_app_call without the contract check
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t21-mutants.py | t21 | sdk: verify ignores the enabled bits
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24algorand-mutants.py | t24algorand | the genesis as hex, not base64
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24cosmos-mutants.py | t24cosmos | params of another family accepted
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24near-mutants.py | t24near | the genesis as hex, not base58
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24solana-mutants.py | t24solana | a program of another length read
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24solana-mutants.py | t24solana | the genesis hash as hex
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24soroban-mutants.py | t24soroban | the passphrase's hash not checked
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24sui-mutants.py | t24sui | the network identity not pinned to chain_uid
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24ton-mutants.py | t24ton | the TON policy ignored
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | 8b-8 (4): V1's records read at the bound registry, not the holder
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-3 (b): a KEM wrap of a rooted key
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-3 (b): the SDK's kem_wrap_to_key of a rooted key
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-4: a second unlock replaces the session
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A2-8: sign_scaas takes an ERC-7739 nest
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B-6: a failed send marked sent
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: an estimated send gets the L1 component again
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: the L1 component not added
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-3: no half-block share
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t4-mutants.py | t4 | open no label vault at a passphrase unlock
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | the identity check on block 0 only
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | type 2 asked without a base fee
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | type 2 taken without a base fee
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t41evm-mutants.py | t41evm | a confidential kind imported
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t7-mutants.py | t7 | drop the PRF envelope on a new import
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t8c-mutants.py | t8c | drop the unsigned pqzAuth of the debits
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t8c-mutants.py | t8c | drop the verdict of the debits
-clients/scaas-sdk/runs/2026-11-17-scaas-sdk-v9-mutants.py | v9 | an msig seat counted without its accepted bit
-clients/scaas-sdk/runs/2026-11-27-user-profiles-up3-mutants.py | up3 | the backup payload keeps the key-locked key
-clients/scaas-sdk/runs/2026-11-27-user-profiles-up4-mutants.py | up4 | test-hooks missing from the script's test features
-clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | A-2: hide sets hidden after the keychain delete
-clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | A-7: no removal of the unlock item at open
-clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | B-10: the import keeps the cursors
-clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | B-8: a credential path opened whatever its type
-clients/scaas-sdk/runs/2026-11-28-user-profiles-w3-mutants.py | w3 | the platform key kept at a passphrase change
-clients/scaas-sdk/runs/2026-11-28-user-profiles-w3-mutants.py | w3 | the platform key kept at disable
-clients/scaas-sdk/runs/2026-11-28-user-profiles-w4-mutants.py | w4 | earlier_on_lane reading an imported row (followed without the word)
-clients/scaas-sdk/runs/2026-11-28-user-profiles-w6-mutants.py | w6 | an unset credential variable read as empty
-clients/scaas-sdk/runs/2026-11-30-user-profiles-gas-mutants.py | gas | prepare_app_call ignores the rows
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-2: no registry to read, not cached
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-3: a PRECOMPILE() read that fails, not cached
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-3: a verifierOf read that fails, not cached
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-D-4: a Rust panic's message line not read as the failing line
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-X-3: only the first ML-DSA kind read
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R4-C-2: the derived rekey row's regular slope its whole (the estimate held whole)
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | X-1: the chain profile's own rows held to the cached path too
-clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | X-1: the chain's verify path ignored
-clients/scaas-sdk/runs/2026-12-03-core-l0-t5-mutants.py | t5a | a row without its verdict sent
-clients/scaas-sdk/runs/2026-12-03-core-l0-t5-mutants.py | t5a | the verdict not attached at submit
-runs/2026-11-21-avax-dot-arweave-merge-pqvault-mutants.py | merge-pqvault | sol: the PqVault line dropped
-runs/2026-11-21-avax-dot-arweave-merge-pqvault-mutants.py | merge-pqvault | sol: the PqVault line gating PqChat's kind
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 UARegistry off homeChainKinds
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 a later registry generation not gated
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 the gen-1 registry not gated
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P2-1 the chain id from the first node
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P2-1 the chain id not the resolved one
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 PqChat not gated where created
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 an unknown kind name passes (Python)
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 an unknown kind name passes (Solidity)
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 the factory not gated where created
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-2 a pair held twice elsewhere
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-2 a private genesis in a second row
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-7 the release data not the build
-runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | ZetherDeploy fix: the shared-genesis test on the rows read in their own frame
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | node: the pair compared by chain_uid only
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | node: the private-genesis check dropped
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the homeChain kind refusal dropped
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the pair compared by chainUid only
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the private-genesis check dropped
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the homeChain kind refusal dropped
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the pair compared by chainUid only
-runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the private-genesis check dropped
-runs/2026-11-21-avax-dot-arweave-t12-owner-mutants.py | t12-owner | rpc: the pinned-reads refusal dropped
-runs/2026-11-21-avax-dot-arweave-t4-mutants.py | t4 | the control's result ignored
-runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the code-hash check skipped
-runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the default policy relaying unpaid writes
-runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the pinned hash not the release data's
-runs/2026-11-23-pqchat-treekem-t4-mutants.py | t4 | a missing bound on addPathList's ctTargets
-runs/2026-11-26-pqchat-treekem-t10b-mutants.py | t10b | R2-C-5 head_confirmed always true
-runs/2026-11-26-pqchat-treekem-t10b-mutants.py | t10b | R2-D-3 unconfirmed cleared once the pin reaches the head
-runs/2026-11-26-pqchat-treekem-t4b-mutants.py | t4b | A-4 a ciphertext before its list refused as a bad hash
-runs/2026-11-26-pqchat-treekem-t8-mutants.py | t8 | the held piece's job replaced by the whole commit
-runs/2026-11-26-pqchat-treekem-t8-mutants.py | t8 | the whole set sent again where the record alone goes first
-runs/2026-11-27-treekem-pathless-p3-mutants.py | p3 | the session's bound unchecked
-runs/2026-11-27-treekem-pathless-p4-mutants.py | p4 | mode 0 accepting a bound or tag
-runs/2026-11-27-treekem-pathless-p4-mutants.py | p4 | the cap at 511
-runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 0 with a tag accepted
-runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 0 with bound 1 accepted
-runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 1 with 510 refused
-runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 1 with 511 accepted
-runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | no try counter (always a try left)
-runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | the quote without the refresh price
-runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | the try counter not moved by a signed path-less Add
-runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | JS a bound above 510 signed
-runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | PathRequired named Shape
-runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | a bound above 510 signed
-runs/2026-12-02-chain-uid-derived-t1-mutants.py | t1 | py: reader row filter
-runs/2026-12-02-chain-uid-derived-t3-mutants.py | t3 | pq_verifiers back to its own row match
-runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | Soroban compared without the derivation
-runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | a profile without its params accepted
-runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | chain id 1 instead of 0
-runs/2026-12-02-core-l0-zether-mutants.py | zether | M11: the nonce input without G, K, B, M (the 205-byte prefix before them)
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-notes-label-depositno
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-proofs-ctx-zero
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 26a | ct-pool-branch-on-beta
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 8 | cs-sbox-square
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-key-ignores-l
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-no-salt
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | final | fr-c2-no-assoc-leaf
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-cal-14
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-pool-op-13
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-11a | pc-copy-over-engine
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-fndsa-off-table
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-swap
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-6 | lk-notes-packed
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | as-rise-written
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-alloc-mldsa-only
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-keep-skipped
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-mldsa87-exempt
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-fndsa-rev10 | cs-log-only
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv1 | rv1-builder-rows-kept
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv15 | rv15-js-backend-back
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rvb | rv10-fixture-wrong-chain
-runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-digest-reduced-auditor
-runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-digest-reduced-pok-withdraw
-runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-reuse-ku-kv-auditor
-runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-digest-reduced-auditor
-runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-digest-reduced-pok-withdraw
-runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-reuse-ku-kv-auditor
-runs/2026-12-03-chain-uid-derived-t7b-mutants.py | t7b | T2-1: the CometBFT list's head-below arm (Ok(false)) removed
-runs/2026-12-04-public-wraps-mutants.py | A3 | M25-reserve-not-latest
-runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-expiry-not-checked
-runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-16-no-key-kind-unconfirmed
-runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-17-default-by-one-node
-runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-4-first-read-places-returned
-runs/2026-12-04-public-wraps-mutants.py | B2 | PR-kind5-not-asked
-runs/2026-12-04-relay-fee-per-token-mutants.py | node | rate_strict
-runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-1: the waiting orphan is not kept
-runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-2: intake ends the envelope at T
-runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-4: the probe signs any proofSystemId
-runs/2026-12-05-pqz-pool-l2-mutants.py | 20 | reg-outage-read-as-decision
-runs/2026-12-05-pqz-pool-l2-mutants.py | 26 | gas-exclude-row-keeps-stub
-runs/2026-12-05-pqz-pool-l2-mutants.py | 26 | gas-row-state-folded-into-regular
-runs/2026-12-05-pqz-pool-l2-mutants.py | 26r | verdict-psid-dropped
-runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-assoc
-runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-link
-runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-matrix
-runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-offchain
-runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-id-is-pqzl
-runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-skips-proof-hash
-runs/2026-12-05-pqz-pool-l2-mutants.py | U3 | dp-one-flag
-runs/2026-12-05-pqz-pool-l2-mutants.py | U4 | sd-0142-first
-runs/2026-12-05-pqz-pool-l2-mutants.py | review1 | n3-pqzpop-row-pin-lowered
-runs/2026-12-05-pqz-pool-l2-mutants.py | review1 | r3-deadline-ignored
-runs/2026-12-05-pqz-pool-l2-mutants.py | review2d | g6-script-ignores-its-directory
-runs/2026-12-05-pqz-pool-l2-mutants.py | review2e | g9-wraplimits-old-closure
-runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-cap-six
-runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-ck-cap-four
-runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-node-cap-four
-runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-reader-cap-four
-runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-uars-cap-four
-runs/2026-12-05-zether-pool-l2-mutants.py | 18 | z2-sink-credits-pending
-runs/2026-12-05-zether-pool-l2-mutants.py | 31 | rel-first-key-only
-runs/2026-12-05-zether-pool-l2-mutants.py | 35 | fee-beneficiary-zether-check-restored
-runs/2026-12-05-zether-pool-l2-mutants.py | 35 | inv-fee-to-native-id-refused
-runs/2026-12-05-zether-pool-l2-mutants.py | split | split-closure-dropped
-runs/2026-12-15-fndsa-multi-t21-mutants.py | t21 | the scan over the stored list only, not the call's entries
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | code-read-removed
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | edge-call-skipped
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | edge-skipped-when-present
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | present-wrapper-reprobe-skipped
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | profile-check-skipped
-runs/2026-12-21-pq-kind-path-mutants.py | 11 | reading-last-byte
-runs/2026-12-21-pq-kind-path-mutants.py | 2 | gated-site-deleted
-runs/2026-12-21-pq-kind-path-mutants.py | 21 | p3-d4-forge-genesis-unchecked
-runs/2026-12-21-pq-kind-path-mutants.py | 21 | v1-read-pair-unchecked
-runs/2026-12-21-pq-kind-path-mutants.py | 4 | chatstore-local-exemption
-smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff1-red-mutant-refused
-smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff2-clientkeys-prefix-dropped
-smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | mlib-mutant-zero-allowed
-smartcontracts/evm/runs/2026-12-06-sdk-gas-review-mutants.py | review | review-size-dir-allowed
+# Mutant rows whose text is no longer in the code (runs/test_mutants_lib.py EveryListLoads): runner | task | row | why.
+# A change that moves a mutated line repairs the row; a row is added here only where its list is a finished round's or its check
+# is gone for good. Not covered: the 206 older lists with a runner of their own instead of runs/mutants_lib.py.
+clients/pqchat-core/runs/2026-11-17-pqchat-core-t8-mutants.py | one | send a Matrix read receipt in a bound room | finished round, moved before 2026-12-27
+clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | a pin that is not the build's accepted (the release data's hash) | finished round, moved before 2026-12-27
+clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | the store written at another address than its own | finished round, moved before 2026-12-27
+clients/pqchat-core/runs/2026-11-28-pqchat-core-confirm-mutants.py | confirm | a session's record signed when it is built | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | a tombstone migrated | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the padding not compared on read | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the signature chain not checked | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | a field of the wrong kind written | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | a history value read as plain | finished round, moved before 2026-12-27
+clients/pqvault-core/runs/2026-11-27-pqvault-ui-rules-mutants.py | ui-rules | the quote reads a fresh row (never the entry's) | finished round, moved before 2026-12-27
+clients/scaas-matrix/runs/2026-11-27-scaas-matrix-mutants.py | r1 | bound rooms not listed for a new login | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t10-mutants.py | t10 | drop the body cap | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t11-mutants.py | t11 | a refusal read as final | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t13-mutants.py | t13 | S15 no identity inside agree | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t13-mutants.py | t13 | S4 revert_data hex unchecked | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t14-mutants.py | t14 | b: the build's balance on endpoint 0 only | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t15-mutants.py | t15 | b: tx_status through failover | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t16-mutants.py | t16 | a: the block produced at the slot itself | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t16-mutants.py | t16 | b: tx_status through failover | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | a: an error's cause lost | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | b: every view through failover | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t17-mutants.py | t17 | b: the build's views on endpoint 0 only | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t18-mutants.py | t18 | a: a raw answer scanned as JSON | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t18-mutants.py | t18 | b: a failover refusal final (the counter not compared) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t19-mutants.py | t19 | a: the indexer key dropped | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t19-mutants.py | t19 | b: a failover refusal final (the counter not compared) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t2-mutants.py | t2 | the default redirect policy | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | a: each endpoint its own reference | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | a: the identity a constant | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: a failover refusal final (the counter not compared) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: the journal's status read fails over in build | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t20-mutants.py | t20 | b: tx_status through failover | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: a 5xx read as the endpoint's failure | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: a single URL string accepted | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | a: the identity a constant | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | b: a failover refusal final (the counter not compared) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t21-mutants.py | t21 | b: the router's executor through the failover | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t22-mutants.py | t22 | b: a failover refusal final (the counter not compared) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 11: Sui: the configured identifier ignored (crate) | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 12: Sui: not found read from the text | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 12: TON: 404 read from the text | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 1: the abort read from the error's text | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 1: the all-failed error carries the endpoints' text | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Algorand: every status endpoint 0's verdict | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Aptos: every status endpoint 0's verdict | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: NEAR: every error endpoint 0's verdict | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: Sui: every error endpoint 0's verdict | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 3: TON: every status endpoint 0's verdict | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 4: Algorand: the fee-per-byte cap off | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 4: Algorand: the min-fee cap off | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 6: TON: the polled head not kept as the reference | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: Algorand: the send through the failover helper | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: Cosmos: the send through the failover helper | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 7: TON: the send through the failover helper | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t24-mutants.py | t24 | 8: Cosmos: REST gateway 0 read unchecked | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t3-mutants.py | t3 | need = n / 2 | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | a fresh Arc instead of cfg.head | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | a lane read through the failover read | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t5-mutants.py | t5 | the simulation on the 30 s clients | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t8-mutants.py | t8 | no eth_chainId check at start | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | agree replaced by failover under strict_majority | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | check in another order | finished round, moved before 2026-12-27
+clients/scaas-rpc/runs/2026-11-17-scaas-rpc-t9-mutants.py | t9 | the old classifier | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-c1-mutants.py | c1 | the majority compared with the signature | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-c3c4-mutants.py | c3c4 | C3 class: AuditorConsent under metatx | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | a reference row away from its source | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the base row's domain kind ignored | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the base row's lane state ignored | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas-mutants.py | gas | the file: one base key twice | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a PQ verify row without sig_bytes (was: a verify kind unmeasured but listed as measured) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a reference per-byte part away from its source | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3b-mutants.py | gas3b | a reference row away from its source | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | a known second signature ignored | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | reference: a PQ verify row away from its measurement | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas3c-mutants.py | gas3c | reference: a sig_bytes away from its measurement | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas8-mutants.py | gas8 | a new row below its measurement | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gas8-mutants.py | gas8 | the account's fresh cancel row gone from the table | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A4: the reference table's native row without sig_bytes | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A5: SLH-DSA's verify row at the valid vector | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A5: WebAuthn sig_bytes back at the first vector | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | A6: a wrap-in fee_extra against the fresh row | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | an unknown attached signature's bytes added again | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the attached signature's bytes added again | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the attached signature's verify gas dropped | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasA-mutants.py | gasA | the signer's own sig_bytes dropped too | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: FN-DSA-1024's row at the vector, not the worst salt | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: FN-DSA-512's margin dropped | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasB-mutants.py | gasB | reference: ed25519's row at the vector, not the forced worst case | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | an ordinary ed25519 signature above the table (safety) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | the worst-case ed25519 cell 3,000 below the composition (upper bound) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasC-mutants.py | gasC | the worst-case ed25519 cell above the composition (lower bound) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: not put back on refusal | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: the transaction signed with the old quote | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG-mutants.py | gasG | G3: the verify row's sig_bytes not counted | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a measured row marked unmeasured | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a measured row's ua_extra dropped | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasG2-mutants.py | gasG2 | G2: a native-only kind given a ua_extra | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1-mutants.py | gasI1 | the quote drops the refusal | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1-mutants.py | gasI1 | the signer's verify row reads no count | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1b-mutants.py | gasI1b | env_items not an item | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasI1b-mutants.py | gasI1b | orders not an item | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasQ-mutants.py | gasQ | Q5: resend not recomputed | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasQ-mutants.py | gasQ | Q5: the stored signed calldata not read | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gasR-mutants.py | gasR | F2: resend ignores the row's own figure | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-m8-mutants.py | m8 | the quote's regular bound not held to the cap | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-pqc1-mutants.py | pqc1 | V1 counting a slot not accepted | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | F1: a slot signed elsewhere combined over another operation | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3, M6: the signer's key not the verifier's UA | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: a derived verifier's signature with members accepted | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's proofHash not compared | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's proofSystemId not compared | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T3: the verdict's statementHash not compared | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r1120-mutants.py | r1120 | T9: a derived auditor's consent under metatx | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's gas the table's alone | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's regular bound the estimate, not the table's | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | a step's whole not held to half the block | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | generator: a fresh-only group asks for the used lane | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the quote's gas limit the table's alone | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the quote's regular bound the whole | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-r20reg-mutants.py | r20reg | the whole block, not half | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t10-mutants.py | t10 | send before writing the row | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t10b-mutants.py | t10b | submit signs twice | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t11b-mutants.py | t11b | type 2 on a chain without a base fee (3) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13b-mutants.py | t13b | ruling A: no write ahead before the simulation | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13d-mutants.py | t13d | P3: no nonce floor of the session's own sends | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: a past validUntil passes | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13e-mutants.py | t13e | 1: no window on the SDK's clock | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M1: a Signed slot under another index | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13m-mutants.py | t13m | M5: the device asked over another member digest | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t13msig-mutants.py | t13msig | a stale structure signed (the first, not the current) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16a-mutants.py | t16a | proofStore not checked (T16-b) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | attach an unchecked verdict | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the epoch not compared | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signature not verified | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | the signer's key not the registry's (T16-c) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16b-mutants.py | t16b | validUntil not compared | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t16c-mutants.py | t16c | PqzAuth's op word always op 1 | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20b-mutants.py | t20b | ua-rs: sign_scaas signs a native consent bare | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20b-sync-mutants.py | t20b-sync | a twin awaits on the caller's thread (no spawn) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t20c-mutants.py | t20c | the generator: the Zether domain's consent names the PQZ token again | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t21-mutants.py | t21 | sdk: prepare_app_call without the contract check | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t21-mutants.py | t21 | sdk: verify ignores the enabled bits | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24algorand-mutants.py | t24algorand | the genesis as hex, not base64 | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24cosmos-mutants.py | t24cosmos | params of another family accepted | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24near-mutants.py | t24near | the genesis as hex, not base58 | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24solana-mutants.py | t24solana | a program of another length read | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24solana-mutants.py | t24solana | the genesis hash as hex | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24soroban-mutants.py | t24soroban | the passphrase's hash not checked | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24sui-mutants.py | t24sui | the network identity not pinned to chain_uid | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24ton-mutants.py | t24ton | the TON policy ignored | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | 8b-8 (4): V1's records read at the bound registry, not the holder | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-3 (b): a KEM wrap of a rooted key | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-3 (b): the SDK's kem_wrap_to_key of a rooted key | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A-4: a second unlock replaces the session | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | A2-8: sign_scaas takes an ERC-7739 nest | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B-6: a failed send marked sent | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: an estimated send gets the L1 component again | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-1: the L1 component not added | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py | t26 | B2-3: no half-block share | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t4-mutants.py | t4 | open no label vault at a passphrase unlock | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | the identity check on block 0 only | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | type 2 asked without a base fee | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t40-mutants.py | t40 | type 2 taken without a base fee | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t41evm-mutants.py | t41evm | a confidential kind imported | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t7-mutants.py | t7 | drop the PRF envelope on a new import | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t8c-mutants.py | t8c | drop the unsigned pqzAuth of the debits | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t8c-mutants.py | t8c | drop the verdict of the debits | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-17-scaas-sdk-v9-mutants.py | v9 | an msig seat counted without its accepted bit | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-27-user-profiles-up3-mutants.py | up3 | the backup payload keeps the key-locked key | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-27-user-profiles-up4-mutants.py | up4 | test-hooks missing from the script's test features | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | A-2: hide sets hidden after the keychain delete | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | A-7: no removal of the unlock item at open | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | B-10: the import keeps the cursors | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-rv-mutants.py | rv | B-8: a credential path opened whatever its type | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-w3-mutants.py | w3 | the platform key kept at a passphrase change | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-w3-mutants.py | w3 | the platform key kept at disable | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-w4-mutants.py | w4 | earlier_on_lane reading an imported row (followed without the word) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-28-user-profiles-w6-mutants.py | w6 | an unset credential variable read as empty | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-gas-mutants.py | gas | prepare_app_call ignores the rows | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-2: no registry to read, not cached | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-3: a PRECOMPILE() read that fails, not cached | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-B-3: a verifierOf read that fails, not cached | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-D-4: a Rust panic's message line not read as the failing line | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R2-X-3: only the first ML-DSA kind read | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | R4-C-2: the derived rekey row's regular slope its whole (the estimate held whole) | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | X-1: the chain profile's own rows held to the cached path too | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py | w2fix | X-1: the chain's verify path ignored | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-12-03-core-l0-t5-mutants.py | t5a | a row without its verdict sent | finished round, moved before 2026-12-27
+clients/scaas-sdk/runs/2026-12-03-core-l0-t5-mutants.py | t5a | the verdict not attached at submit | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-merge-pqvault-mutants.py | merge-pqvault | sol: the PqVault line dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-merge-pqvault-mutants.py | merge-pqvault | sol: the PqVault line gating PqChat's kind | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 UARegistry off homeChainKinds | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 a later registry generation not gated | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P1-2 the gen-1 registry not gated | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P2-1 the chain id from the first node | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P2-1 the chain id not the resolved one | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 PqChat not gated where created | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 an unknown kind name passes (Python) | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 an unknown kind name passes (Solidity) | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-1 the factory not gated where created | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-2 a pair held twice elsewhere | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-2 a private genesis in a second row | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | P3-7 the release data not the build | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-review-mutants.py | review | ZetherDeploy fix: the shared-genesis test on the rows read in their own frame | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | node: the pair compared by chain_uid only | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | node: the private-genesis check dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the homeChain kind refusal dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the pair compared by chainUid only | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | py: the private-genesis check dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the homeChain kind refusal dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the pair compared by chainUid only | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t1-mutants.py | t1 | sol: the private-genesis check dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t12-owner-mutants.py | t12-owner | rpc: the pinned-reads refusal dropped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t4-mutants.py | t4 | the control's result ignored | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the code-hash check skipped | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the default policy relaying unpaid writes | finished round, moved before 2026-12-27
+runs/2026-11-21-avax-dot-arweave-t9-mutants.py | t9 | the pinned hash not the release data's | finished round, moved before 2026-12-27
+runs/2026-11-23-pqchat-treekem-t4-mutants.py | t4 | a missing bound on addPathList's ctTargets | finished round, moved before 2026-12-27
+runs/2026-11-26-pqchat-treekem-t10b-mutants.py | t10b | R2-C-5 head_confirmed always true | finished round, moved before 2026-12-27
+runs/2026-11-26-pqchat-treekem-t10b-mutants.py | t10b | R2-D-3 unconfirmed cleared once the pin reaches the head | finished round, moved before 2026-12-27
+runs/2026-11-26-pqchat-treekem-t4b-mutants.py | t4b | A-4 a ciphertext before its list refused as a bad hash | finished round, moved before 2026-12-27
+runs/2026-11-26-pqchat-treekem-t8-mutants.py | t8 | the held piece's job replaced by the whole commit | finished round, moved before 2026-12-27
+runs/2026-11-26-pqchat-treekem-t8-mutants.py | t8 | the whole set sent again where the record alone goes first | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p3-mutants.py | p3 | the session's bound unchecked | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p4-mutants.py | p4 | mode 0 accepting a bound or tag | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p4-mutants.py | p4 | the cap at 511 | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 0 with a tag accepted | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 0 with bound 1 accepted | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 1 with 510 refused | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p5-mutants.py | p5 | mode 1 with 511 accepted | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | no try counter (always a try left) | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | the quote without the refresh price | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p7-mutants.py | p7 | the try counter not moved by a signed path-less Add | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | JS a bound above 510 signed | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | PathRequired named Shape | finished round, moved before 2026-12-27
+runs/2026-11-27-treekem-pathless-p9-mutants.py | p9 | a bound above 510 signed | finished round, moved before 2026-12-27
+runs/2026-12-02-chain-uid-derived-t1-mutants.py | t1 | py: reader row filter | finished round, moved before 2026-12-27
+runs/2026-12-02-chain-uid-derived-t3-mutants.py | t3 | pq_verifiers back to its own row match | finished round, moved before 2026-12-27
+runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | Soroban compared without the derivation | finished round, moved before 2026-12-27
+runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | a profile without its params accepted | finished round, moved before 2026-12-27
+runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | chain id 1 instead of 0 | finished round, moved before 2026-12-27
+runs/2026-12-02-core-l0-zether-mutants.py | zether | M11: the nonce input without G, K, B, M (the 205-byte prefix before them) | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-notes-label-depositno | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-proofs-ctx-zero | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 26a | ct-pool-branch-on-beta | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 8 | cs-sbox-square | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-key-ignores-l | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-no-salt | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | final | fr-c2-no-assoc-leaf | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-cal-14 | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-pool-op-13 | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-11a | pc-copy-over-engine | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-fndsa-off-table | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-swap | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-6 | lk-notes-packed | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | as-rise-written | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-alloc-mldsa-only | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-keep-skipped | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-mldsa87-exempt | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-fndsa-rev10 | cs-log-only | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv1 | rv1-builder-rows-kept | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv15 | rv15-js-backend-back | finished round, moved before 2026-12-27
+runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rvb | rv10-fixture-wrong-chain | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-digest-reduced-auditor | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-digest-reduced-pok-withdraw | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | 12 | sig-reuse-ku-kv-auditor | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-digest-reduced-auditor | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-digest-reduced-pok-withdraw | finished round, moved before 2026-12-27
+runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-reuse-ku-kv-auditor | finished round, moved before 2026-12-27
+runs/2026-12-03-chain-uid-derived-t7b-mutants.py | t7b | T2-1: the CometBFT list's head-below arm (Ok(false)) removed | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A3 | M25-reserve-not-latest | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-expiry-not-checked | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-16-no-key-kind-unconfirmed | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-17-default-by-one-node | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-4-first-read-places-returned | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | B2 | PR-kind5-not-asked | finished round, moved before 2026-12-27
+runs/2026-12-04-relay-fee-per-token-mutants.py | node | rate_strict | finished round, moved before 2026-12-27
+runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-1: the waiting orphan is not kept | finished round, moved before 2026-12-27
+runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-2: intake ends the envelope at T | finished round, moved before 2026-12-27
+runs/2026-12-05-core-l0-afix2-mutants.py | one | cx B-4: the probe signs any proofSystemId | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 20 | reg-outage-read-as-decision | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 26 | gas-exclude-row-keeps-stub | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 26 | gas-row-state-folded-into-regular | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 26r | verdict-psid-dropped | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-assoc | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-link | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-matrix | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-offchain | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-id-is-pqzl | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-skips-proof-hash | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | U3 | dp-one-flag | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | U4 | sd-0142-first | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | review1 | n3-pqzpop-row-pin-lowered | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | review1 | r3-deadline-ignored | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | review2d | g6-script-ignores-its-directory | finished round, moved before 2026-12-27
+runs/2026-12-05-pqz-pool-l2-mutants.py | review2e | g9-wraplimits-old-closure | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-cap-six | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-ck-cap-four | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-node-cap-four | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-reader-cap-four | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-uars-cap-four | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 18 | z2-sink-credits-pending | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 31 | rel-first-key-only | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 35 | fee-beneficiary-zether-check-restored | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | 35 | inv-fee-to-native-id-refused | finished round, moved before 2026-12-27
+runs/2026-12-05-zether-pool-l2-mutants.py | split | split-closure-dropped | finished round, moved before 2026-12-27
+runs/2026-12-15-fndsa-multi-t21-mutants.py | t21 | the scan over the stored list only, not the call's entries | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | code-read-removed | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | edge-call-skipped | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | edge-skipped-when-present | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | present-wrapper-reprobe-skipped | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | profile-check-skipped | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 11 | reading-last-byte | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 2 | gated-site-deleted | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 21 | p3-d4-forge-genesis-unchecked | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 21 | v1-read-pair-unchecked | finished round, moved before 2026-12-27
+runs/2026-12-21-pq-kind-path-mutants.py | 4 | chatstore-local-exemption | finished round, moved before 2026-12-27
+smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff1-red-mutant-refused | finished round, moved before 2026-12-27
+smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff2-clientkeys-prefix-dropped | finished round, moved before 2026-12-27
+smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | mlib-mutant-zero-allowed | finished round, moved before 2026-12-27
+smartcontracts/evm/runs/2026-12-06-sdk-gas-review-mutants.py | review | review-size-dir-allowed | finished round, moved before 2026-12-27
