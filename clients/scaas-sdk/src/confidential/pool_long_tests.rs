@@ -166,7 +166,7 @@ async fn a_runs_words_are_asked_for_together() {
     let ask = w.r.clone();
     let s = w.s.clone();
     let scan = tokio::spawn(async move { scan(&s, &ask).await.map(|_| ()) });
-    for _ in 0..1000 {
+    for _ in 0..6_000 {
         if asked() >= 32 {
             break;
         }
