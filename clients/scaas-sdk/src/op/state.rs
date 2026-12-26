@@ -358,11 +358,15 @@ impl State {
         });
     }
 
-    /// Gives `v` its place as the kept record `name`: past [`TAX_MAX`] another gives way, first one of no row, then one whose
-    /// operations are all decided; never one of an operation that may still land.
+    /// Gives `v` its place as the kept record `name`: past [`TAX_MAX`] or [`TAX_BYTES`] others give way, first those of no row, then
+    /// those whose operations are all decided; never one of an operation that may still land.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     fn keep_tax(&mut self, name: &str, v: &Value) {
-        while self.tax.len() >= TAX_MAX && !self.tax.contains_key(name) {
+        let size = |v: &Value| v.to_string().len();
+        self.tax.remove(name);
+        while self.tax.len() >= TAX_MAX
+            || self.tax.values().map(size).sum::<usize>() + size(v) > TAX_BYTES
+        {
             let ops = &self.ops;
             let free = |any: bool| {
                 let held = |k: &str| ops.iter().any(|r| r.pays(k) && (any || r.may_land()));
@@ -393,11 +397,12 @@ fn words_only(v: &mut Value) {
     }
 }
 
-/// What the rows and the stub say of a taxed payment: its operations, each with its state, and what the decided ones came to, the
-/// pruned ones too. Two of them equal: no operation of the payment was sent, ended or pruned in between.
+/// What the rows and the stub say of a taxed payment: its operations, each with how it ended (`None`: it may still land), and what
+/// the decided ones came to, the pruned ones too. Two of them equal: no operation of the payment was sent, ended or pruned in
+/// between; one written as signed that its gateway took since is the same.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Past {
-    ops: Vec<(String, String)>,
+    ops: Vec<(String, Option<End>)>,
     ended: Option<End>,
 }
 
@@ -405,10 +410,7 @@ impl Past {
     fn of(name: &str, rows: &[Row], stub: Option<End>) -> Past {
         let ours = rows.iter().filter(|r| r.pays(name));
         Past {
-            ops: ours
-                .clone()
-                .map(|r| (r.op.clone(), r.state.clone()))
-                .collect(),
+            ops: ours.clone().map(|r| (r.op.clone(), r.end())).collect(),
             ended: ours.filter_map(Row::end).chain(stub).max(),
         }
     }
@@ -534,6 +536,9 @@ pub(crate) struct KeptProof {
 /// The kept records past which others give way ([`State::keep_tax`]).
 #[cfg(any(feature = "pqz", feature = "zether"))]
 const TAX_MAX: usize = 64;
+/// The same of their bytes: about twenty of PQZ's, 101 KB each, and room for the largest one. The item is shared with every row.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+const TAX_BYTES: usize = 2 << 20;
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
 /// what no operation call could load.

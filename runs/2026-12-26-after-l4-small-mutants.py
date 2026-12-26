@@ -2,7 +2,8 @@
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
 REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
-CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here).
+CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
+KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -269,6 +270,37 @@ TASKS["KEYFILE"] = [
         "its own",
     ),
     ("a-file-is-checked-at-every-use", [(PKEYS, "        self.imported.retain(|x| *x != e);\n", "")], KEYFILE, "once"),
+]
+
+BYTES = sdk("--lib", "op::tests::kept_records_are_bounded_by_their_bytes")
+LIVE = sdk("--lib", "op::tests::a_live_payments_record_never_gives_way")
+MOVED = sdk("--lib", "confidential::zether_tax::tests::taxpay_two_prepares_one_payment")
+_SUM = "            || self.tax.values().map(size).sum::<usize>() + size(v) > TAX_BYTES\n"
+
+TASKS["KEPT"] = [
+    ("by-count-alone", [(STATE, _SUM, "            || false && size(v) > TAX_BYTES\n")], BYTES, '"b"'),
+    ("by-bytes-alone", [(STATE, "while self.tax.len() >= TAX_MAX\n            ||", "while")], LIVE, "decided"),
+    (
+        "the-one-written-over-counts-twice",
+        [(STATE, "        self.tax.remove(name);\n        while", "        while")],
+        BYTES,
+        "written over",
+    ),
+    (
+        "a-post-that-ended-is-a-change",
+        [(STATE, ".map(|r| (r.op.clone(), r.end()))", ".map(|r| (r.op.clone() + &r.state, r.end()))")],
+        MOVED,
+        "signed, sent",
+    ),
+    (
+        "an-end-is-no-change",
+        [
+            (STATE, ".map(|r| (r.op.clone(), r.end()))", ".map(|r| (r.op.clone(), None))"),
+            (STATE, "ended: ours.filter_map(Row::end).chain(stub).max(),", "ended: stub,"),
+        ],
+        MOVED,
+        "sent, expired",
+    ),
 ]
 
 TASKS["S13"] = [

@@ -5303,6 +5303,41 @@ async fn a_paid_payments_salts_outlive_the_unused_reads() {
     assert!(state::kept_tax(&t.sdk, "b69").await.unwrap().is_some());
 }
 
+/// OPL-0010, 4: kept records are bounded by their bytes too: those of no row give way, never one of an operation that may land, and one
+/// written over is counted once.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_records_are_bounded_by_their_bytes() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let mut r = state::row(&t.sdk, &op).await.unwrap();
+    r.payment = Some("a".into());
+    state::put(&t.sdk, &r).await.unwrap();
+    let big = json!("x".repeat(500_000));
+    let put = async |name: &str, was: Option<&str>| {
+        state::keep_tax(&t.sdk, name, was, &big).await.unwrap();
+    };
+    let kept = async || {
+        let mut held = vec![];
+        for name in ["a", "b", "c", "d", "e", "f"] {
+            if state::kept_tax(&t.sdk, name).await.unwrap().is_some() {
+                held.push(name);
+            }
+        }
+        held
+    };
+    for name in ["a", "b", "c", "d"] {
+        put(name, None).await;
+    }
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "2,000,000 bytes fit");
+    put("d", Some(&big.to_string())).await;
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "written over");
+    put("e", None).await;
+    assert_eq!(kept().await, ["a", "c", "d", "e"]);
+    put("f", None).await;
+    assert_eq!(kept().await, ["a", "d", "e", "f"]);
+}
+
 /// OPL-0010, 4: where every kept record has a row, one whose operations are decided gives way, and none of an operation that may still
 /// land ever does: then the item holds more than its number.
 #[cfg(feature = "pqz")]

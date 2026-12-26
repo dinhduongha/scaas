@@ -2310,22 +2310,26 @@ async fn taxpay_two_prepares_one_payment() {
         assert_eq!(t.sends(), 1, "{what}");
         assert_eq!(t.kept("a").await.unwrap().unwrap().built.len(), 1);
     }
-    // an earlier attempt that ended since the prepare makes the next one stale; its display detail alone does not
-    for ended in [true, false] {
+    // an earlier attempt that ended since the prepare makes the next one stale; its display detail alone does not, nor a state in
+    // which it may land as before: its post that ended meanwhile
+    for (before, since, want) in [
+        ("sent", "expired", "PreparedStale"),
+        ("sent", "sent", "Ok"),
+        ("signed", "sent", "Ok"),
+    ] {
         let t = T::one().await;
         let r = t.pay("a");
         let op = t.submit(t.both(&r).await.unwrap()).await;
         t.refused(&op, "StaleSendCounter(3, 2)").await;
+        t.edit(|v| v["ops"][0]["state"] = json!(before));
         let two = t.both(&r).await.unwrap();
         let q = t.s.op().quote(two.clone(), SubmitPath::Gateway).await;
         t.edit(|v| {
             v["ops"][0]["detail"] = json!("TxFinalFailed");
-            if ended {
-                v["ops"][0]["state"] = json!("expired");
-            }
+            v["ops"][0]["state"] = json!(since);
         });
         let late = code(t.s.op().submit(two, q.unwrap()).await);
-        assert_eq!(late, if ended { "PreparedStale" } else { "Ok" });
+        assert_eq!(late, want, "{before}, {since}");
     }
     // a record is written over the one that was loaded alone
     let t = T::one().await;
