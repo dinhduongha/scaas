@@ -281,13 +281,11 @@ pub struct RecoveredLine {
     pub nullifier: Option<Word>,
 }
 
-/// Without the live note's nullifier: whether there is one.
+/// Without the live note's nullifier (whether there is one), and without what names the line's deposit, `root`, `from` and
+/// `label`: beside the nullifiers of its spends they link the two.
 impl core::fmt::Debug for RecoveredLine {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("RecoveredLine")
-            .field("root", &self.root)
-            .field("from", &self.from)
-            .field("label", &self.label)
             .field("v", &self.v)
             .field("passed", &self.passed)
             .field("k", &self.k)
@@ -296,19 +294,29 @@ impl core::fmt::Debug for RecoveredLine {
             .field("end", &self.end)
             .field("live_v", &self.live_v)
             .field("nullifier", &self.nullifier.map(|_| ".."))
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 /// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
 /// the run continued it from), its own position and its mark.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct KeptEntry {
     pub root: Option<u64>,
     pub from: Option<u64>,
     pub position: u64,
     pub mark: u8,
     pub entry: String,
+}
+
+/// Without its line's root, as [`RecoveredLine`].
+impl core::fmt::Debug for KeptEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("KeptEntry")
+            .field("position", &self.position)
+            .field("mark", &self.mark)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.

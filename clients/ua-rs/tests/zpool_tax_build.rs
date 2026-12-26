@@ -225,7 +225,7 @@ fn zpool_tax_envelope_kem_record_checked() {
         "no such note"
     );
     for index in [9, 0] {
-        assert_eq!(run(index, &bad), (Some(refused.clone()), 0));
+        assert_eq!(run(index, &bad), (Some(refused), 0));
     }
     assert_eq!(run(0, &good), (None, 1), "control: the good key it signed");
 }
