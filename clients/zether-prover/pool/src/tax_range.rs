@@ -75,7 +75,7 @@ pub(crate) fn prove_ranges(
 fn range_err(e: ZError) -> SigmaError {
     match e {
         ZError::Tax(name) => SigmaError::Tax(name),
-        ZError::Rng => SigmaError::Input("the random source"),
+        ZError::Rng => SigmaError::Rng,
         ZError::BadStatement(what) => SigmaError::Input(what),
         _ => SigmaError::Input("the range proofs"),
     }

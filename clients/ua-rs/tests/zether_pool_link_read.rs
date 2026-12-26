@@ -418,6 +418,10 @@ fn with_copy(s: &Set, v: &Value, copy: &[u8], mode: u8) -> Value {
     let mut m = w32(&v["modes"]);
     m[10] = mode;
     v["modes"] = json!(h32(&m));
+    // the shared auditor of its epoch; said so beside it where the token has a list (byte 26 of the modes)
+    let mut meta = w32(&v["entryAuditorMeta"]);
+    meta[31 - 5] = m[31 - 26];
+    v["entryAuditorMeta"] = json!(h32(&meta));
     let words = v["entryWords"].as_array_mut().unwrap();
     let mut r: Vec<u8> = words[1..].iter().flat_map(|w| hx(&w["word"])).collect();
     let uid = w32(&s.h["chainUid"]);
@@ -541,4 +545,27 @@ fn deposit_copy_refused_before_the_key() {
         v[k] = json!(h32(&[0; 32]));
         deposit_refused(k, &a, &v);
     }
+}
+
+/// A copy the device has no memory to read is the call's fault, never the record's refusal: the spend's and the deposit's.
+#[test]
+fn device_fault_is_no_refusal() {
+    let (s, a) = (set("bound_bundle"), auditor(X_AUD));
+    let at = s.spends().iter().position(|x| x.1 == 3).unwrap() as u64;
+    let bundle = set("lineage_bundle");
+    let i = bundle.hidden()[0];
+    let copy = copy_for(&a, 5);
+    let mut deposit = with_copy(&bundle, &bundle.deposit_req(&a, i, 0), &copy, 1);
+    // a size no test of this process holds in memory
+    deposit["tableBits"] = json!(19);
+    let mut link = s.req(&a, at, 0);
+    link["tableBits"] = json!(19);
+    zether_prover::elgamal::set_mem_available(Some(0));
+    let got = (
+        a.pool_link_read(&link, &s.labels()).err(),
+        a.pool_deposit_read(&deposit).err(),
+    );
+    zether_prover::elgamal::set_mem_available(None);
+    let fault = Some(Error::InternalFault);
+    assert_eq!(got, (fault, fault));
 }

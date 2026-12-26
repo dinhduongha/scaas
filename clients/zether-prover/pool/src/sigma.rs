@@ -53,6 +53,8 @@ const HIDDEN_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawH
 pub enum SigmaError {
     /// The call's inputs (named).
     Input(&'static str),
+    /// The operating system's generator failed: a fault of the device, never of the inputs.
+    Rng,
     /// The PLONK prover or the circuit refused.
     Prover,
     /// A derived challenge of 0 (a retry is a new call).
@@ -384,12 +386,25 @@ pub fn header_states(d: &Domain, stmt: &[u8; 32]) -> [[u8; 32]; 4] {
         .map(|init| run(init, d, stmt, vec![]).1.states[3])
 }
 
-/// Fresh seed bytes from the operating system's generator.
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    static NO_SEED: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Test only: whether the operating system's generator fails on this thread.
+#[cfg(feature = "test-hooks")]
+pub fn fail_os_seed(on: bool) {
+    NO_SEED.with(|x| x.set(on));
+}
+
 /// Fresh seed bytes from the operating system's generator, in storage wiped on drop (review CX3 C-2).
 pub(crate) fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
+    #[cfg(feature = "test-hooks")]
+    if NO_SEED.with(core::cell::Cell::get) {
+        return Err(SigmaError::Rng);
+    }
     let mut s = zeroize::Zeroizing::new([0u8; 32]);
-    getrandom::getrandom(&mut s[..])
-        .map_err(|_| SigmaError::Input("the operating system's generator"))?;
+    getrandom::getrandom(&mut s[..]).map_err(|_| SigmaError::Rng)?;
     Ok(s)
 }
 

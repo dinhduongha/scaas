@@ -132,7 +132,7 @@ fn prove(
     ]
     .concat();
     let id = 16 + u8::from(creator);
-    let proof = prover(keys.key(id)?, id, &public, wit).map_err(|_| Error::Argument)?;
+    let proof = prover(keys.key(id)?, id, &public, wit).map_err(super::withdraw::pool_error)?;
     Ok(Ragequit {
         circuit_id: id,
         fields: fields(&proof),

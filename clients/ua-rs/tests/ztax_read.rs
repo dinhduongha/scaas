@@ -96,6 +96,130 @@ fn ztax_tax_credit_reader_no_net() {
     }
 }
 
+/// A fault of the device, a table size no table has and a locked wallet are the whole call's, never a refused credit: the reader's
+/// `handled` stays before what was not read. A build and a command name them alike.
+#[test]
+fn ztax_device_fault_is_no_refusal() {
+    use zether_prover::elgamal::set_mem_available;
+    let x = world();
+    let (_, l) = paid(&x);
+    let k = &x.bob.k;
+    let walk = |table: u32| {
+        [4, 5].map(|seq| {
+            let mut w = credit_words(&x, k, seq, &l);
+            w["tableBits"] = json!(table);
+            w.to_string().into_bytes()
+        })
+    };
+    // a size no test of this process holds in memory
+    let mut own = sent_words(&x, &l, [None, None]);
+    own["tableBits"] = json!(19);
+    let mut account = x.account();
+    account["tableBits"] = json!(19);
+    let account = account.to_string();
+    set_mem_available(Some(0));
+    let got = k.read_taxed_credits(3, &walk(19)).err();
+    let mine = x.alice.recover_taxed_payment(own.to_string().as_bytes());
+    let cache = &mut scaas_ua::facade::tax_read::KemCache::default();
+    let built = x.pay_at(&debit(&account), &x.read(), &payment(&x), cache);
+    let balance = x.alice.call("balance", account.as_bytes());
+    set_mem_available(None);
+    assert_eq!(got, Some(Error::InternalFault), "no memory");
+    assert!(mine.is_ok(), "the sender's memo needs no table");
+    let fault = ZetherTaxError::Wallet(Error::InternalFault);
+    assert_eq!(built.err(), Some(fault), "the builder's");
+    assert_eq!(balance.err(), Some(Error::InternalFault), "a command's");
+    let before = vectors_key_uses();
+    let got = k.read_taxed_credits(3, &walk(99)).err();
+    assert_eq!(got, Some(Error::Argument), "no such table");
+    assert_eq!(vectors_key_uses(), before);
+    assert_eq!(k.read_taxed_credits(3, &walk(18)).unwrap().len(), 2);
+    // an amount above the device's bound is the record's own answer, and hides no other
+    let mut far = credit_words(&x, k, 4, &l);
+    far["boundBits"] = json!(2);
+    let [_, good] = walk(18);
+    let far = [far.to_string().into_bytes(), good];
+    let got = k.read_taxed_credits(3, &far).unwrap();
+    assert!(matches!(
+        &got[..],
+        [Err(Error::Argument), Ok(Some(c))] if c.credit.amount == 500
+    ));
+    x.w.lock();
+    let got = k.read_taxed_credits(3, &walk(18)).err();
+    assert_eq!(got, Some(Error::KeyRevoked), "locked");
+}
+
+/// A failed generator is `Rng` through both of the prover's doors, never a fault of the caller's values.
+#[test]
+fn ztax_failed_generator_is_no_argument() {
+    struct Failed;
+    impl rand_core::RngCore for Failed {
+        fn next_u32(&mut self) -> u32 {
+            panic!("a failed generator")
+        }
+        fn next_u64(&mut self) -> u64 {
+            panic!("a failed generator")
+        }
+        fn fill_bytes(&mut self, _: &mut [u8]) {
+            panic!("a failed generator")
+        }
+        fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_core::Error> {
+            Err(core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START)
+                .unwrap()
+                .into())
+        }
+    }
+    impl rand_core::CryptoRng for Failed {}
+    let x = world();
+    let mut transfer = x.account();
+    for (k, v) in [
+        ("yTo", json!(hw(&x.bob.y))),
+        ("amount", json!("5")),
+        ("fee", json!("0")),
+        ("beneficiary", json!(hw(&[0; 32]))),
+        ("validUntilBlock", json!("1000")),
+    ] {
+        transfer[k] = v;
+    }
+    let got = |cmd: &str, v: &Value| {
+        x.alice
+            .vectors_call(cmd, v.to_string().as_bytes(), &mut Failed)
+            .err()
+    };
+    assert_eq!(got("pop", &json!({})), Some(Error::Rng));
+    assert_eq!(got("proveTransfer", &transfer), Some(Error::Rng));
+}
+
+/// ZTX-0023: the counter's end. Nothing comes after its last value, and no other value stands for it.
+#[test]
+fn ztax_credits_at_the_counters_end() {
+    let x = world();
+    let k = &x.bob.k;
+    let last = other_credit(&x, k, u64::MAX).to_string().into_bytes();
+    let read = |handled, w: &[Vec<u8>]| k.read_taxed_credits(handled, w).map(|r| r.len());
+    assert_eq!(read(u64::MAX, &[]), Ok(0));
+    assert_eq!(read(u64::MAX - 1, &[last.clone()]), Ok(1));
+    let refused = Err(Error::Argument);
+    assert_eq!(read(u64::MAX, &[last.clone()]), refused, "read again");
+    assert_eq!(
+        read(u64::MAX - 1, &[last.clone(), last]),
+        refused,
+        "past it"
+    );
+}
+
+/// One call reads at most [`TAXED_CREDITS_MAX`] credits, counted before any is parsed.
+#[test]
+fn ztax_credits_counted_first() {
+    let x = world();
+    let k = &x.bob.k;
+    let walk: Vec<_> = (1..=65)
+        .map(|seq| other_credit(&x, k, seq).to_string().into_bytes())
+        .collect();
+    assert_eq!(k.read_taxed_credits(0, &walk[..64]).unwrap().len(), 64);
+    assert_eq!(k.read_taxed_credits(0, &walk).err(), Some(Error::Argument));
+}
+
 /// ARCH-POS-0013: words that are not this receiver's payment, whichever of them is changed.
 #[test]
 fn ztax_read_words_refused() {

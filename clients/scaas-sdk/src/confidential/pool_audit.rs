@@ -18,7 +18,7 @@ use scaas_ua::facade::zether_pool::link::{LinkCredit, LinkLabel};
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use zether_prover::state::{POOL_LAYOUT, POOL_ROOT};
+use zether_prover::state::{device_bits, POOL_LAYOUT, POOL_ROOT};
 
 /// The auditor's scan of one pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -282,11 +282,14 @@ async fn whole(sdk: &Sdk, r: &ZetherAnonAuditRequest, ua: &W) -> Result<Read, Sd
 impl Confidential {
     /// The pool of `r`'s token as its auditor sees it, from position 0 at a final block: every deposit and spend in order.
     /// A failed read fails the scan with nothing recovered; a record the auditor's key does not read is `Refused` at its
-    /// position. `WalletLocked`; the read's own refusals.
+    /// position. `Argument`: a table or a bound of a size there is none of; `WalletLocked`; the read's own refusals.
     pub async fn zether_anon_audit_scan(
         &self,
         r: ZetherAnonAuditRequest,
     ) -> Result<ZetherAnonAudit, SdkError> {
+        // the caller's own setting, before anything is asked: no record is refused by it
+        let bits = json!({"tableBits": r.table_bits, "boundBits": r.bound_bits});
+        device_bits(&bits).map_err(|_| SdkError::Argument)?;
         let key = handle(&self.sdk, &r.seed, r.account)?;
         let read = whole(&self.sdk, &r, &key.1.ua()).await?;
         // ponytail: `zetherPoolLinkRead` multiplies every label anew for each spend; a label table there if a pool is long
