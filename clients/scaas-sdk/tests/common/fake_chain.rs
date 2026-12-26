@@ -213,8 +213,8 @@ impl Default for Chain {
 pub type Fake = Arc<Mutex<Chain>>;
 
 /// The stored `row` of an operation that may land holds what the gateway got in `body`: the job, and each of its proofs,
-/// ciphertexts and envelopes in the calldata, the message's too. A later copy of the row proves nothing until this held: an
-/// earlier one from the store may be stripped already.
+/// ciphertexts and envelopes in the calldata, those of the message too where it has any. A later copy of the row proves nothing
+/// until this held: an earlier one from the store may be stripped already.
 pub fn holds_what_was_sent(row: &Value, body: &str) {
     fn long<'a>(at: String, v: &'a Value, out: &mut Vec<(String, &'a str)>) {
         match v {
@@ -238,8 +238,8 @@ pub fn holds_what_was_sent(row: &Value, body: &str) {
         let mut all = vec![];
         long(what.into(), v, &mut all);
         assert!(
-            all.iter().any(|(_, s)| s.len() > 1_000),
-            "it may land: the {what} has its proof"
+            what == "message" || all.iter().any(|(_, s)| s.len() > 1_000),
+            "it may land: the job has its proof"
         );
         for (at, s) in all {
             assert!(
