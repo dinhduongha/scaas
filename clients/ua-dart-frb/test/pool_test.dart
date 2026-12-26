@@ -1651,7 +1651,7 @@ void main() {
       eq(st5, '', 'request $hash');
       // another count than the record's `seq` signs nothing
       final (st5b, _) = await spendCmd(s, 'poolSignPaymentRequest', merge(body, {'count': 2}), h);
-      eq(st5b, 'Argument', 'another count $hash');
+      eq(st5b, 'UAArgument', 'another count $hash');
       verifies(
         'paymentRequest $hash',
         dart_ua.paymentKemPurpose,
