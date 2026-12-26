@@ -925,22 +925,22 @@ nonce is not: the call may have landed without this fee, and this relay cannot l
 refusal its error, for a job known never sent. **No mark by design** (the list: a registry write, a cancel, an
 unsigned call, of which a second one changes nothing): `dead` by the refusal, as before; there is nothing to read.
 
-**No reading** (controller calls 2026-12-26; review rows ALL-13 to ALL-18): `consumed` with `unknown: <refusal>;
-<view>: <what came back>; not sent by this node`, the one answer for every job without a reading
-([the holds](#expiry-hold), second case), never a hold and never `dead`. It covers every job whose signed operation
-decodes and whose mark this node cannot read: the contract answers none or refuses the view; the read halts within its
-gas limit; the kind is one this build does not know; the contract is one this node does not serve, or one the family
-cannot read without its configuration; the entry is archived or expired; the payload is of another network; the signed
-operation is another than the job says; the job is an operator's fill of many orders; and a job that reads well and gives no nonce (NEAR's fee router, GRAM's
-`relay_fee`). **`dead` with nothing read is the end only of bytes that do not decode to an operation**
+**No reading** (controller calls 2026-12-26; review rows ALL-13 to ALL-18): `consumed` with `unknown: <refusal>; <view>:
+<what came back>; not sent by this node`, the one answer for every job without a reading ([the holds](#expiry-hold),
+second case), never a hold and never `dead`. It covers every job whose signed operation decodes and whose mark this node
+cannot read: the contract answers none or refuses the view; the read halts within its gas limit; the kind is one this
+build does not know; the contract is one this node does not serve, or one the family cannot read without its
+configuration; the entry is archived or expired; the payload is of another network; the signed operation is another than
+the job says; the job is an operator's fill of many orders; and a job that reads well and gives no nonce (NEAR's fee
+router, GRAM's `relay_fee`). **`dead` with nothing read is the end only of bytes that do not decode to an operation**
 ([job-api.md](job-api.md#unreadable-in-flight)) and of a job with no mark by design; the adapter says either in so many
-words (`NoOperation`), and an adapter that says nothing gives no reading. This holds on every lane, Soroban included, as one default. **A read
-at a contract that the job names has a gas limit:** 1,000,000 for a mark, 10,000,000 for any other view. Out of gas
-within it, or any other halt, is the contract's answer, so such a contract keeps no other job waiting. **A read that
-got no answer** (a failed request): the job goes back `queued`, its error `<view>: <error>; <refusal>`, and is looked
-at again 60 s later, with no attempt counted and no end by time; a pull source must not count that put-back as an
-attempt, or it ends a job whose mark nobody read. That put-back has no hold's name, and `EXPIRY_UNREAD` is not a
-second name for it: the deadline is looked at first, so a job past its deadline whose read fails is under
+words (`NoOperation`), and an adapter that says nothing gives no reading. This holds on every lane, Soroban included, as
+one default. **A read at a contract that the job names has a gas limit:** 1,000,000 for a mark, 10,000,000 for any other
+view. Out of gas within it, or any other halt, is the contract's answer, so such a contract keeps no other job waiting.
+**A read that got no answer** (a failed request): the job goes back `queued`, its error `<view>: <error>; <refusal>`,
+and is looked at again 60 s later, with no attempt counted and no end by time; a pull source must not count that
+put-back as an attempt, or it ends a job whose mark nobody read. That put-back has no hold's name, and `EXPIRY_UNREAD`
+is not a second name for it: the deadline is looked at first, so a job past its deadline whose read fails is under
 `EXPIRY_UNREAD` alone ([the holds](#expiry-hold)), and one before its deadline is the put-back alone.
 
 **A job sent before, or perhaps sent, is never `dead` by a refusal before its deadline,** on every lane, the EVM lane
@@ -985,21 +985,21 @@ a_refusal_past_the_guard_reads_the_marks, a_stuck_piece_of_a_tree_set_is_not_end
 `submit::tests::{a_contract_that_does_not_answer_keeps_no_other_job_waiting,
 an_unanswered_guard_read_holds_a_job_up_to_its_deadline, a_refused_job_whose_nonce_is_used_says_by_what}`. At
 `36cfe7c4c`: `submit::tests::a_refused_job_of_a_source_that_does_not_say_is_never_dead`. At `15d068692`:
-`a_refused_<family>_job_ends_by_its_nonce` for `near`, `algorand`, `sui`, `aptos`, `solana`, `cosmos`, `gram`,
-`hedera` and `evm`; `a_content_refusal_ends_by_what_was_sent`; `a_refused_job_that_may_have_been_sent_is_never_dead`.
-At `d0d7a1a41`:
-`adapter::tests::{every_family_ends_a_refused_job_by_what_was_read, a_deadline_ends_dead_only_where_the_nonce_was_read}`,
-the first over every family with a refused job, one that does not decode (the control, `dead`) and one of another
-network; `submit::tests::{an_operation_without_a_nonce_is_never_dead, an_uncacheable_key_ends_by_the_nonce}`;
-`soroban::tests::{a_refused_soroban_job_ends_by_its_nonce, a_refused_signed_op_ends_by_the_hosts_nonce,
-a_refused_registry_write_is_dead_at_once}`; `hedera::tests::a_hedera_entry_of_another_release_is_no_reading`;
-`sui::tests::a_missing_account_is_no_reading`; `ton::tests::a_status_of_the_endpoint_is_a_failed_read`. **Mutants the rule asks for,** each killed by
-one of the tests: the refusal ending the job before the read; a used mark ending `dead`; an entry with neither a mark
-nor a reason; the fee's nonce read and the inner call's mark not; no reading held instead of `consumed`; a failed read
-counted as an attempt; the door's second read dropped; `superseded` said of an unchecked domain; a view read with no
-gas limit; `undeclared-refusal-dead`; `undeclared-job-past-its-deadline-unknown`; a sent row `dead` before its
-deadline; a decoded job without a reading ended `dead`; the unsigned `op_kind` taken for the signed operation; the
-policy check made before the mark's read. Those of `adbe12418` and later are loaded and not run.
+`a_refused_<family>_job_ends_by_its_nonce` for `near`, `algorand`, `sui`, `aptos`, `solana`, `cosmos`, `gram`, `hedera`
+and `evm`; `a_content_refusal_ends_by_what_was_sent`; `a_refused_job_that_may_have_been_sent_is_never_dead`. At
+`d0d7a1a41`: `adapter::tests::{every_family_ends_a_refused_job_by_what_was_read,
+a_deadline_ends_dead_only_where_the_nonce_was_read}`, the first over every family with a refused job, one that does not
+decode (the control, `dead`) and one of another network; `submit::tests::{an_operation_without_a_nonce_is_never_dead,
+an_uncacheable_key_ends_by_the_nonce}`; `soroban::tests::{a_refused_soroban_job_ends_by_its_nonce,
+a_refused_signed_op_ends_by_the_hosts_nonce, a_refused_registry_write_is_dead_at_once}`;
+`hedera::tests::a_hedera_entry_of_another_release_is_no_reading`; `sui::tests::a_missing_account_is_no_reading`;
+`ton::tests::a_status_of_the_endpoint_is_a_failed_read`. **Mutants the rule asks for,** each killed by one of the tests:
+the refusal ending the job before the read; a used mark ending `dead`; an entry with neither a mark nor a reason; the
+fee's nonce read and the inner call's mark not; no reading held instead of `consumed`; a failed read counted as an
+attempt; the door's second read dropped; `superseded` said of an unchecked domain; a view read with no gas limit;
+`undeclared-refusal-dead`; `undeclared-job-past-its-deadline-unknown`; a sent row `dead` before its deadline; a decoded
+job without a reading ended `dead`; the unsigned `op_kind` taken for the signed operation; the policy check made before
+the mark's read. Those of `adbe12418` and later are loaded and not run.
 
 <a id="settle-sent"></a>**Before a claimed job is built, its earlier transactions are asked for** (the gate
 `settle_sent`, before `build`; controller calls 2026-12-26 after the second review of branch `node-generic-lane`;
