@@ -149,6 +149,8 @@ pub(crate) fn ends(form: Form, op: &Value) -> Result<Ends, SdkError> {
 
 /// The transactions the spend under `key` still owes by the final read `f`, whatever became of their jobs: `link`, the token's
 /// auditor link. A zero change changes nothing here. The spending wallet alone proves them again; a view key shows them.
+// no caller now: its tests alone read it
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn obligations(f: &Final, key: &W, link: bool) -> Vec<Tx> {
     let of = |e: &[u8]| {
         let mut l = f.spends.iter().filter(|s| s.key == *key);

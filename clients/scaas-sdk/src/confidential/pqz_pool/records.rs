@@ -360,6 +360,8 @@ pub(crate) fn record(kind: Kind, key: &str) -> Name {
 }
 
 /// A caller's string (a payment id may be a seller's number) as a record's key.
+// no caller yet: a payment's id
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn hashed(s: &str) -> String {
     digits(&scaas_ua::keccak256(s.as_bytes()))
 }

@@ -304,6 +304,8 @@ pub(crate) fn next<'a>(
 
 /// Whether the fees of `o` are shown and confirmed again: they are, unless the first confirmation covered the whole list at one
 /// schedule and this is it.
+// no caller now: its tests alone read it
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn asks_again(confirmed: &Fees, whole_list: bool, o: &Offer) -> bool {
     !(whole_list && *confirmed == o.fees)
 }

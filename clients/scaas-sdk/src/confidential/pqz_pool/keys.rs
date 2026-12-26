@@ -367,6 +367,8 @@ impl Keys {
 
     /// Whether the scan may commit at this pin (PKR-0006): every cursor at its list's length, every followed UA's word confirmed,
     /// every part of the entries they name held, or missing at this read's source.
+    // no caller now: its tests alone read it
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn complete(&self, space: &KeySpace) -> bool {
         self.begun && self.at_the_ends() && self.asks().is_empty() && self.wants(space).is_empty()
     }

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The PQZ pool in the SDK (PQZ anonymity L4; PQP-0117). The SDK derives no key, opens no delivery and computes no root: every
 //! one is `scaas-ua`'s. PQZ ≠ Zether. UNAUDITED.
-// the scan (Task 10) and the operation call these; until they land only their tests do
-#![cfg_attr(not(test), allow(dead_code))]
 
 pub(crate) mod ask;
 pub(crate) mod asp;
 pub(crate) mod audit;
 pub(crate) mod availability;
+// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod carrier;
 pub(crate) mod complete;
+// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod custody;
 pub(crate) mod deposit;
 pub(crate) mod door;
@@ -36,6 +38,8 @@ pub(crate) mod request;
 mod rows_tests;
 pub(crate) mod scan;
 pub(crate) mod spend;
+// no caller yet: the taxed route out of the pool (OPL-0010)
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod tax;
 pub(crate) mod tip;
 #[cfg(all(test, feature = "vectors"))]

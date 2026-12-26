@@ -15,6 +15,8 @@ const RING: u64 = 30;
 
 impl Class {
     /// The class of a row by its domain kind and entry; `None`: no pool transaction.
+    // no caller now: its tests alone read it
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn of(kind: &str, entry: &str) -> Option<Class> {
         Some(match (kind, entry) {
             ("pqz", "mtxPoolDepositHidden") => Class::StepOne,
@@ -52,6 +54,8 @@ impl Class {
 
     /// Whether its row on an `OFFCHAIN` token is written Committed: its verdict request carries the signature that lands it
     /// (OPL-0005 (b)). Every unsigned entry is Ready from its write ahead, also while its verdict is asked.
+    // no caller now: its tests alone read it
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn commits_at_request(self) -> bool {
         self == Class::Ragequit
     }
@@ -334,6 +338,8 @@ pub(crate) fn over(rows: &[(Tx, End)], needs: &[Tx]) -> OpEnd {
 
 /// `resend` of the row `r` to `to` (S3 §5): the same bytes where the class allows them, else `Argument` with nothing sent. `door`:
 /// the gateway asked. `linked`: the display named the account that sends and what it links; `ConfirmationMissing` without it.
+// no caller now: its tests alone read it
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn resend(
     r: &PoolRow,
     to: Path,

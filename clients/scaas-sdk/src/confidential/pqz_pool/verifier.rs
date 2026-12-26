@@ -473,6 +473,8 @@ pub(crate) enum Phase {
 impl Life {
     /// `auth`: the `UASig` over the request ([`request`] of the same three), under the field VS-0003 names. `admitted`: the signers
     /// that are counted; no other is ever asked. `Argument`: an entry outside VS-0003's map, or `named` that is not the fields it names.
+    // no caller yet: a step 2's verdict of an `OFFCHAIN` token
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn new(
         a: &About,
         side: &Side,
@@ -606,6 +608,8 @@ impl Life {
 
     /// Reads on as a carrier does: the request is on its way already, so nothing is put or posted before a signer says that it does not
     /// hold it.
+    // no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) fn sent(mut self) -> Self {
         for a in &mut self.asked {
             (a.state, a.put_at) = (State::Taken, Some(0));
@@ -1029,6 +1033,8 @@ pub(super) fn class(entry: &str) -> Result<Renewal, SdkError> {
 }
 
 /// The field of a request of `entry` its authentication is under (VS-0003).
+// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
     Ok(match class(entry)? {
         Renewal::Own(f) => f,
@@ -1083,6 +1089,8 @@ impl Proofs {
 
 /// The members of a request's own signature: the first list counted at admission (PQP-0098) whose every member has signed; a contribution
 /// of a member outside it is not used. `None`: none is whole yet.
+// no caller yet: an msig that signs a request
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn signing_list(counted: &[Vec<u16>], signed: &[u16]) -> Option<Vec<u16>> {
     counted
         .iter()

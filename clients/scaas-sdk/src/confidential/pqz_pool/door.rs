@@ -30,6 +30,8 @@ pub(crate) enum Tier {
 
 /// The calls PQP-0116's last row refuses on a view handle: each proves, signs or seals for another party.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// the calls that take a seed name none: no view handle comes to them
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Restricted {
     DepositHidden,
     DepositComplete,
