@@ -20,11 +20,12 @@ use ripemd::Ripemd160;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::{LocalSigner, Signer};
+use crate::typed::Bound;
 
 // ------------------------------------------------------------------ bech32 / địa chỉ
 
@@ -82,6 +83,39 @@ pub fn account_address(prefix: &str, pk33: &[u8]) -> String {
     bech32(prefix, &Ripemd160::digest(Sha256::digest(pk33)))
 }
 
+/// The lane a `pay` job spends: the token, its `QueryMsg::Nonce` and the op's nonce; `None`: another op, whose replay guard this
+/// is not.
+fn lane_of(job: &Job) -> Result<Option<(String, Value, u64)>> {
+    let Some(op) = job.op.as_ref().filter(|o| o["op_kind"] == "pay") else {
+        return Ok(None);
+    };
+    let (_, p) = payload_of(op)?;
+    let (Some(nonce), Some(contract)) = (p["nonce"].as_u64(), p["contract"].as_str()) else {
+        return Ok(None);
+    };
+    let q = json!({"nonce": {"owner": p["from"], "lane": p["lane"]}});
+    Ok((p["op"] == "pay").then(|| (contract.to_string(), q, nonce)))
+}
+
+/// A CometBFT integer: a decimal string.
+fn dec(v: &Value) -> Option<u64> {
+    v.as_str()?.parse().ok()
+}
+
+/// The whole seconds of a block header's time, RFC 3339 in UTC (`2026-12-26T09:19:36.5Z`), as the contracts' `seconds()`.
+fn unix_seconds(s: &str) -> Option<u64> {
+    let b = s.strip_suffix('Z')?.as_bytes();
+    let n = |r: std::ops::Range<usize>| std::str::from_utf8(b.get(r)?).ok()?.parse::<u64>().ok();
+    let (y, m, d) = (n(0..4)?, n(5..7)?, n(8..10)?);
+    if y < 1970 || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    // the days since 1970-01-01, a year taken from March
+    let (y, m) = if m < 3 { (y - 1, m + 9) } else { (y, m - 3) };
+    let days = y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + d - 1 - 719_468;
+    Some(days * 86_400 + n(11..13)? * 3600 + n(14..16)? * 60 + n(17..19)?)
+}
+
 // ------------------------------------------------------------------ protobuf tối thiểu
 
 fn varint(mut v: u64, out: &mut Vec<u8>) {
@@ -108,6 +142,64 @@ fn uint_field(n: u64, v: u64, out: &mut Vec<u8>) {
     if v != 0 {
         varint(n << 3, out);
         varint(v, out);
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Pb<'a> {
+    Int(u64),
+    Bytes(&'a [u8]),
+}
+
+/// The first field `n` of a message made of varints and byte strings; `None`: absent, or bytes that are not such a message.
+fn pb(mut b: &[u8], n: u64) -> Option<Pb<'_>> {
+    fn int(b: &mut &[u8]) -> Option<u64> {
+        let mut v = 0u64;
+        for shift in (0..64).step_by(7) {
+            let (x, rest) = b.split_first()?;
+            *b = rest;
+            v |= u64::from(x & 0x7f) << shift;
+            if x & 0x80 == 0 {
+                return Some(v);
+            }
+        }
+        None
+    }
+    while !b.is_empty() {
+        let tag = int(&mut b)?;
+        let v = int(&mut b)?;
+        let field = match tag & 7 {
+            0 => Pb::Int(v),
+            2 => {
+                let (x, rest) = b.split_at_checked(usize::try_from(v).ok()?)?;
+                b = rest;
+                Pb::Bytes(x)
+            }
+            _ => return None,
+        };
+        if tag >> 3 == n {
+            return Some(field);
+        }
+    }
+    None
+}
+
+/// The sequence in a `QueryAccountResponse`: an `Any` of a `BaseAccount` (field 4, left out at 0); `None` for another account.
+fn sequence_of(answer: &[u8]) -> Option<u64> {
+    let Pb::Bytes(any) = pb(answer, 1)? else {
+        return None;
+    };
+    if pb(any, 1)? != Pb::Bytes(b"/cosmos.auth.v1beta1.BaseAccount") {
+        return None;
+    }
+    let Pb::Bytes(account) = pb(any, 2)? else {
+        return None;
+    };
+    pb(account, 1)?;
+    match pb(account, 4) {
+        Some(Pb::Int(n)) => Some(n),
+        Some(_) => None,
+        None => Some(0),
     }
 }
 
@@ -834,6 +926,20 @@ impl CosmosAdapter {
         })
     }
 
+    /// A module query in the state at `height`, of the first CometBFT endpoint, whose answer must name that height.
+    async fn state_at(&self, path: &str, request: &[u8], height: u64) -> Result<Vec<u8>> {
+        let data = alloy::hex::encode(request);
+        let path = format!("abci_query?path=%22{path}%22&data=0x{data}&height={height}");
+        let v = self.rpc(&path).await?["response"].take();
+        if dec(&v["height"]) != Some(height) {
+            bail!("the state was not read at block {height}: {}", v["height"]);
+        }
+        if v["code"].as_u64().unwrap_or(0) != 0 {
+            bail!("query at block {height}: {}", v["log"]);
+        }
+        Ok(B64.decode(v["value"].as_str().unwrap_or_default())?)
+    }
+
     /// (account_number, sequence đã commit).
     async fn account(&self, lane: usize) -> Result<(u64, u64)> {
         let addr = &self
@@ -999,20 +1105,9 @@ impl ChainAdapter for CosmosAdapter {
     /// R80: `pay` ⇒ `QueryMsg::Nonce {owner, lane}` (`NONCES[(from, lane)]` của token) so với nonce đã ký. Token =
     /// `payload.contract` (một job relay-fee gửi tới router, không phải token).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some(op) = job.op.as_ref().filter(|o| o["op_kind"] == "pay") else {
+        let Some((contract, q, nonce)) = lane_of(job)? else {
             return Ok(None);
         };
-        let payload: Value =
-            serde_json::from_slice(&hex_arg(op["payload"].as_str().unwrap_or_default())?)?;
-        let (Some(nonce), Some(contract)) =
-            (payload["nonce"].as_u64(), payload["contract"].as_str())
-        else {
-            return Ok(None);
-        };
-        if payload["op"] != "pay" {
-            return Ok(None);
-        }
-        let q = json!({"nonce": {"owner": payload["from"], "lane": payload["lane"]}});
         let q = base64::engine::general_purpose::URL_SAFE.encode(q.to_string());
         let (code, v) = self
             .rest_get(&format!("/cosmwasm/wasm/v1/contract/{contract}/smart/{q}"))
@@ -1022,6 +1117,51 @@ impl ChainAdapter for CosmosAdapter {
             .filter(|_| code == 200)
             .ok_or_else(|| anyhow!("nonce query: {code} {v}"))?;
         Ok(Some(next > nonce))
+    }
+
+    /// NODE-LANE-0009: the head's height and time (`status`), then the lane's nonce in the state at that height, both of the first
+    /// CometBFT endpoint. The REST gateway names no height, so it is not asked. A nonce is never removed. An op with no nonce of its
+    /// own: the lane key's sequence at that height.
+    async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
+        let until = self.job_valid_until(job);
+        let head = self.rpc("status").await?["sync_info"].take();
+        let height = dec(&head["latest_block_height"]).ok_or_else(|| anyhow!("no head"))?;
+        let t = head["latest_block_time"]
+            .as_str()
+            .and_then(unix_seconds)
+            .ok_or_else(|| anyhow!("the head has no time"))?;
+        let mut q = vec![];
+        let Some((contract, query, nonce)) = lane_of(job)? else {
+            let key = self.lanes.get(lane);
+            let key = key.ok_or_else(|| anyhow!("no lane {lane}"))?;
+            bytes_field(1, key.address.as_bytes(), &mut q);
+            let a = self.state_at("/cosmos.auth.v1beta1.Query/Account", &q, height);
+            let next = sequence_of(&a.await?);
+            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next));
+        };
+        bytes_field(1, contract.as_bytes(), &mut q);
+        bytes_field(2, query.to_string().as_bytes(), &mut q);
+        let a = self
+            .state_at("/cosmwasm.wasm.v1.Query/SmartContractState", &q, height)
+            .await?;
+        // field 1: the contract's JSON answer, a number
+        let Some(Pb::Bytes(json)) = pb(&a, 1) else {
+            bail!("nonce query: no answer");
+        };
+        let next: u64 = serde_json::from_slice(json)?;
+        Ok(Expiry::at(next > nonce, until, None, t))
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        let op = job.op.as_ref();
+        op.and_then(|o| payload_of(o).ok()?.1["valid_until"].as_u64())
+            .unwrap_or(0)
+    }
+
+    /// `metaop::verify`'s own words: a mandate's refusals are others.
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.contains("metaop: expired")
     }
 
     /// [`CosmosAdapter::build_on`], its REST reads failed over (scaas-rpc T21b, R4: a refusal read while a failover gateway
@@ -2513,5 +2653,119 @@ mod tests {
             Some(&1),
             "control"
         );
+    }
+
+    #[test]
+    fn a_block_time_is_read_as_unix_seconds() {
+        for (s, t) in [
+            ("1970-01-01T00:00:00Z", Some(0)),
+            ("2000-02-29T23:59:59.999999999Z", Some(951_868_799)),
+            ("2033-05-18T03:33:20.000000001Z", Some(2_000_000_000)),
+            ("2100-03-01T00:00:00Z", Some(4_107_542_400)),
+            ("2033-05-18T03:33:20", None),
+            ("2033-05-18T03:33:20+01:00", None),
+            ("2033-13-18T03:33:20Z", None),
+            ("", None),
+        ] {
+            assert_eq!(unix_seconds(s), t, "{s}");
+        }
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 1: the head's height names both the time and the state the nonce (for an
+    /// op without one, the lane key's sequence) is read in; an answer that names another height, or none, is unread. The deadline is
+    /// the payload's, not the job's own field.
+    #[tokio::test]
+    async fn the_expiry_read_names_its_block_in_both_reads() {
+        const D: u64 = 2_000_000_000;
+        // the block's time, the height the answer names, the lane's next nonce
+        async fn read(time: &'static str, named: Value, next: u64, job: &Job) -> Result<Expiry> {
+            let url = crate::adapters::stub(move |p, _| {
+                let v = match p.split_once('?') {
+                    None => json!({"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "77", "latest_block_time": time}}),
+                    Some((_, q)) => {
+                        assert!(q.ends_with("&height=77"), "{q}");
+                        let mut value = vec![];
+                        if q.contains("cosmwasm.wasm.v1.Query/SmartContractState") {
+                            let data = q.split("data=0x").nth(1).unwrap().split('&').next().unwrap();
+                            let data = alloy::hex::decode(data).unwrap();
+                            assert_eq!(pb(&data, 1), Some(Pb::Bytes(token().as_bytes())));
+                            let Some(Pb::Bytes(query)) = pb(&data, 2) else { panic!("no query") };
+                            let query: Value = serde_json::from_slice(query).unwrap();
+                            assert_eq!(query["nonce"]["owner"], bech32("wasm", &[0x33; 20]));
+                            bytes_field(1, next.to_string().as_bytes(), &mut value);
+                        } else {
+                            assert!(q.contains("cosmos.auth.v1beta1.Query/Account"), "{q}");
+                            let mut account = vec![];
+                            bytes_field(1, b"wasm1lane", &mut account);
+                            uint_field(3, 9, &mut account);
+                            uint_field(4, next, &mut account);
+                            bytes_field(1, &any_msg("/cosmos.auth.v1beta1.BaseAccount", &account), &mut value);
+                        }
+                        json!({"response": {"code": 0, "value": B64.encode(value), "height": named}})
+                    }
+                };
+                (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
+            })
+            .await;
+            adapter_rpc(&url, &["http://r"]).expiry(job, 0).await
+        }
+        let (at, past) = ("2033-05-18T03:33:20.9Z", "2033-05-18T03:33:21Z");
+        let mut pay = plain_pay();
+        pay.op.as_mut().unwrap()["valid_until"] = json!(5);
+        let until = Bound::Time(D);
+        for (time, next, want) in [
+            (past, 0, Expiry::Unspent(until, true)),
+            (at, 0, Expiry::Unspent(until, false)),
+            (past, 1, Expiry::Spent),
+        ] {
+            assert_eq!(read(time, json!("77"), next, &pay).await.unwrap(), want);
+        }
+        for named in [json!("78"), json!("0"), json!(null)] {
+            let e = read(past, named.clone(), 0, &pay).await.unwrap_err();
+            assert!(
+                e.to_string().contains("not read at block 77"),
+                "{named}: {e}"
+            );
+        }
+        assert!(read("", json!("77"), 0, &pay).await.is_err(), "no time");
+        let mut other = plain_pay();
+        other.op.as_mut().unwrap()["op_kind"] = json!("relay_fee");
+        for next in [0, 300] {
+            let r = read(past, json!("77"), next, &other).await.unwrap();
+            assert_eq!(r, Expiry::NoRead(until, true, Some(next)));
+        }
+        assert!(read(past, json!("76"), 0, &other).await.is_err());
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: a refused simulation names no height, and a wrapped call refuses with the same text: put back,
+    /// uncounted, under its own name, whatever the payment's own deadline.
+    #[tokio::test]
+    async fn an_expiry_refusal_without_a_clock_ends_nothing() {
+        use crate::guard::{Verdict, EXPIRY_NOT_PAST};
+        let mut value = vec![];
+        bytes_field(1, b"0", &mut value);
+        for (time, dead) in [
+            ("2033-05-18T03:33:20Z", false),
+            ("2033-05-18T03:33:21Z", true),
+        ] {
+            let value = B64.encode(&value);
+            let url = crate::adapters::stub(move |p, _| {
+                let v = match p.contains("abci_query") {
+                    false => json!({"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "77", "latest_block_time": time}}),
+                    true => json!({"response": {"code": 0, "value": value, "height": "77"}}),
+                };
+                (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
+            })
+            .await;
+            let a = adapter_rpc(&url, &["http://r"]);
+            let why = "execute wasm contract failed: metaop: expired";
+            match a.revert_verdict(&plain_pay(), why.into()).await {
+                Verdict::Hold(e, _) if !dead => {
+                    assert!(e.starts_with(EXPIRY_NOT_PAST) && e.contains(why), "{e}")
+                }
+                Verdict::Dead(e) if dead => assert_eq!(e, why),
+                v => panic!("{time}: {v:?}"),
+            }
+        }
     }
 }
