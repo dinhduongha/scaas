@@ -757,15 +757,19 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
         SubmitPath::Gateway,
     );
     let gateway = op.quote(p.clone(), by).await.unwrap();
-    let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
+    // a quote of this payment stays as it was prepared; the first transaction may still land, so the second takes the nonce after it
+    let mut other = q.clone();
+    other.tx_nonce += 1;
+    let id = op.submit_linked(p, q, link()).await.unwrap();
     let first = row(&id, "Sent").await;
     op.resend(id.clone(), gateway).await.unwrap();
     row(&id, "Queued").await;
-    needs(q.gas_limit * 2);
-    let again = op.resend_linked(id.clone(), q, link(), None);
+    needs(other.gas_limit * 2);
+    let again = op.resend_linked(id.clone(), other, link(), None);
     again.await.unwrap();
     let r = row(&id, "SimRefused").await;
     needs(own);
+    assert_ne!(r.tx_id, first.tx_id, "another transaction");
     assert_eq!(next(&id).await, "NoFreeRelayer", "an earlier one was sent");
     for id in [first.tx_id, r.tx_id] {
         c.lock().unwrap().receipts.insert(id.unwrap(), false);
