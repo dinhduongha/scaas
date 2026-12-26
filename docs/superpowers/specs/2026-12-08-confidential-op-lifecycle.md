@@ -679,7 +679,8 @@ and nonce while it is Pending. A lane is what the nonce view is read with: the c
 (and `target`, where the view takes one); an operation without a lane removes no row. The call that writes that
 operation's row (`submit`, or `hand_off` of a public operation) removes the Pending rows of its lane and nonce in the
 same write, as `drop_unsent` does, and a removed row is never sent: a call that held it in memory writes and sends it
-only if it is still in the store. Two Pending rows of one lane and nonce never exist. (b) An
+only if it is still in the store. Two Pending rows of one lane and nonce never exist. A taxed payment's `submit`
+makes its compares in that same write ([OPL-0010](#OPL-0010), 3 and 8). (b) An
 `at-request` row is never Pending. `commitment` is decided in `prepare` from the configuration alone, so the row is
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
@@ -839,7 +840,8 @@ a PQZ payment of one id are two payments, each under its family's name.
    wrote, opened and compared. Every other write of a record (a review's, a new read's), on both routes, is made only if
    the stored record is the one the call loaded, else `PreparedStale` with nothing written. Each compare and its write
    are one operation under the store's lock: it holds between two calls, across a restart and between two processes on
-   the same store.
+   the same store. The compare of a reference's other payments (8) is part of the `submit`'s one compare and write,
+   never a lookup made before it.
 4. **What is kept.** A taxed row is pruned only after the chain decided it (it landed, or it can never land: a block
    whose own time is past its deadline, or its nonce or nullifier spent without its own landing) and its retention time
    passed; a row the chain has not decided, or whose end could not be read, is never pruned, whatever its age. **A
@@ -896,16 +898,45 @@ a PQZ payment of one id are two payments, each under its family's name.
    nonce spent with its end not proven (2c: nobody can say that it was not paid), or, for a row, may still land.
    Only a payment that spent nothing warns of nothing (review row AL-1; the built lookups take landed and may land
    alone, and follow).
-   **The submit compares the reference too** (review row AL-2; in the code of both families today, and the first
-   item of the round after Zether L4). The lookup is made at the review, and the row is written at the `submit`;
-   between the two, the proving time, another payment of the reference may have been submitted. So the `submit`
-   that writes a row holding a reference's name writes it, under the same store write that commits the lane (3),
-   only if the other payments' rows and stubs that hold that name are those its `prepare` read; else it answers
-   `PreparedStale`, with nothing written and nothing sent. The next review then carries the warning, that the
-   reference landed or that a payment of it is under way, and the person's confirmation opens the build as for
-   every such warning. Of two payments prepared on one reference the second is so told before anything of it is
-   sent, also from two accounts, from two notes, and from a balance and a note. Before the keyed name is built the
-   rows are compared by their `payId`.
+   **The submit compares the reference too** (review row AL-2 and the builder's ten points, accepted by the
+   controller on 2026-12-26; in the code of both families today, and the first item of the round after Zether
+   L4). The lookup is made at the review, and the row is written at the `submit`; between the two, the proving
+   time, another payment of the reference may have been submitted. Of two payments prepared on one reference the
+   second is told before anything of it is sent, also from two accounts, from two notes, and from a balance and a
+   note.
+   - *What the prepare keeps.* The set of the other payments, by payment name, that warn for this chain, token
+     and `payId`. It comes from the same load of the store as the rows of the payment's own name (3), so it is the
+     set the shown warning was made from, and it goes with the prepared payment to its `submit`.
+   - *What warns.* As above: landed, a balance nonce spent, or a row that may still land; a stub by its two ends
+     that warn. A row that waits for its verdict counts here though it has sent nothing, since `resume` sends it
+     later with no second compare (no taxed payment is such a row today). A payment without a reference (`payId`
+     0) has no compare.
+   - *What the submit compares.* Inside its one compare and write (3), at the store's state that write is made
+     on, a conflict loading and comparing anew: it writes only if every other payment that warns now was in the
+     prepare's set; else `PreparedStale`, with nothing written and nothing sent. That is "none new", not equality
+     and not the rows' states: a payment already shown that lands, is rebuilt, is pruned or expires in between
+     does not make a confirmed payment stale. The payment's own name is not counted: (3) compares it.
+   - *Any route and any account of the token.* PQZ's built lookup keeps to the balance entry; that limit goes
+     before the PQZ pool's taxed payment is built, and a hidden set's rows are then left out there as Zether
+     leaves them out.
+   - *The confirmation is read at the prepare alone.* Zether's is the word over the shown fields, `warning.paid`
+     among them; PQZ's is the answer to `PayIdPaid`. A `submit` takes no confirmation and never waives the
+     compare: after `PreparedStale` the person reviews again, sees the warning, that the reference landed or that
+     a payment of it is under way, and confirms.
+   - *The warning names the payments.* A warning that is one fixed sentence gives the same word to confirm for
+     one earlier payment and for two (Zether's `warning.paid`, as built). It names each payment that warns, by
+     its operations' ids as `warning.live` does, so the word changes with the set. On PQZ the confirmation is no
+     yes or no (ruled 2026-12-26): `PayIdPaid` names the operations, as the review (`pqz_tax_fit`) does, the
+     caller hands back the ids it was shown, and the prepare answers `PayIdPaid` again, naming them, when one
+     that warns is not among those handed back. That holds for the payment's own landed operation (2a) as for
+     another payment of its reference. A payment the store knows by its stub alone has no operation id left
+     (4): it is named by its payment name, which the stub holds, and handed back so.
+   - *Hidden sets.* A hidden set's review sees the main rows too, and its row is written to its session. Its
+     `submit` compares its own set and the main rows, under the main store's lock, and writes the session
+     inside it. The other way stays a limit: a main payment is never told of a hidden one (ZAP-0078).
+
+   Before the keyed name is built the rows are compared by their `payId`, and a payment whose rows were pruned
+   warns of nothing.
    **The lookup is over the whole store,** whatever the account, the UA and the route that paid: a payment made
    from a note held under another UA of the seed is found by its row or its stub, though its record lies in that
    UA's pool store, which this review does not open. A hidden set's rows and stubs answer in that set alone
@@ -980,14 +1011,21 @@ import brought no record, and the review carries `warning.record`. `taxpay_invoi
 a second id with that reference is warned of (PQZ `PayIdPaid`, Zether `warning.paid`) while the row is kept, after
 the prune, across a restart, after an export and its import, and with the kept record dropped; the same when the
 first payment was made from another account of the seed and, on a pool route, from a note held under another UA
-of the seed; a first payment that ended `consumed` on a balance warns as well, row and stub. Two ids of one
-reference both prepared before either is submitted, from two accounts and from a balance and a note: the second
-`submit` is `PreparedStale` with zero sends, its next review carries the warning, and confirmed it is built. One id
+of the seed; a first payment that ended `consumed` on a balance warns as well, row and stub. One id
 paid under a first reference that expired and then under a second that landed, both rows pruned: a new id is warned
 of for the second reference and not for the first. Controls: a fresh reference, a first payment whose stub says
 nothing was spent and a payment without a reference warn of nothing, and the confirmed second payment is built and
 lands. The reference's name of one `payId` differs under two seeds and is equal for two accounts of one seed, and
 no stub holds `payId`. A hidden set's payment warns no main review.
+`taxpay_reference_compared_at_submit`, in each family: two ids of one reference, both prepared before either is
+submitted: the second `submit` is `PreparedStale` with zero sends; on two accounts, on two notes, on a balance and
+a note, and with two SDK instances on one store. Controls: after a new review with the confirmation the second
+goes through; another reference passes; the first payment landing between the second's confirmed prepare and its
+`submit` does not make it stale, nor does its rebuild, its prune or its expiry. The warning names its payments:
+Zether's word to confirm differs for one earlier payment and for two; on PQZ a confirmation that hands back one
+id of two is `PayIdPaid` naming the other, and one that hands back both builds; a payment known by its stub
+alone is named and handed back by its payment name. A hidden set's `submit` is `PreparedStale` when a main
+payment of its reference was submitted since its prepare; a main `submit` is not, for a hidden one (the limit).
 
 ## 7. Tests that can fail
 
@@ -1037,6 +1075,12 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | the lookup is narrowed to the paying account, UA or route | OPL-0010 (8): a reference paid from a note of another UA is paid again unwarned |
 | a payment whose balance nonce was spent warns of nothing for its reference | OPL-0010 (8): a second id of that reference is paid unwarned |
 | the `submit` compares the rows of its own name alone | OPL-0010 (8): two ids of one reference, both prepared, both land |
+| the reference's compare is a lookup before the write, outside the one compare and write | OPL-0010 (8): `taxpay_reference_compared_at_submit` with two SDK instances on one store, both land |
+| the payment's own name is counted among the other payments | OPL-0010 (8): a rebuild of the payment itself is `PreparedStale` |
+| the compare is equality of the two sets | OPL-0010 (8): the first payment landing, pruned or expired since the confirmed prepare makes the second stale |
+| the warning does not name its payments | OPL-0010 (8): one word confirms one earlier payment and two |
+| PQZ's handed-back ids are not compared with those that warn | OPL-0010 (8): a confirmation of one earlier payment builds beside two |
+| a hidden set's `submit` compares its own set alone | OPL-0010 (8): a hidden payment lands beside a main one of its reference, unwarned |
 | a stub keeps the reference name of its first row | OPL-0010 (8): the landed payment's reference is paid again unwarned after the prune |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
 | `tried` keeps the last own account only, or an account without its nonce | §4, "A pool row names every own account that sent it": `pool_relayer_held_by_first_account`, the relayer is free while the first account's transaction may land |

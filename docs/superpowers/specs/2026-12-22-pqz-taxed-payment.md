@@ -652,7 +652,9 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   full, nor that it was paid only once: two payments of any `N ≥ minAmt` under one `payId` both land. **The
   wallet warns before it pays a `payId` it has already paid**, from its own record of its payments (its sent
   entries, which it recovers from state and its seed); it adds no storage on chain, and the buyer may go on (an
-  instalment repeats a `payId`, PTX-0010).
+  instalment repeats a `payId`, PTX-0010). What warns, which operations the warning names and the caller hands
+  back, and what the `submit` compares so that two payments prepared on one reference are not both sent
+  unwarned: [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (SPECIFIED).
 - **Integrator note: a taxed seller always fills one of the two tax fields.** A request with neither leaves the
   choice, untaxed included, to the buyer.
 - **Integrator note: an order with goods of several classes** is paid as one payment per class, or under a T2

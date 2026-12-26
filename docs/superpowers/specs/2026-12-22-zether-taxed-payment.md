@@ -214,7 +214,9 @@ is 1; `90,000` is `TAX_NO_MATCHING_CLASS` with the prover never called; a `tax_a
 admit builds nothing until one is named, `TAX_CLASS_REQUIRED`; a `pay-request` that still carries `tax_class` or
 `pay_id` is `QrFieldUnknown`; mutants that take the first match, and that
 read a class id from the invoice, each turn one case red), `ztax_warns_paid_payId` (the wallet's
-warning before it pays a `payId` its own record holds as paid).
+warning before it pays a `payId` its own record holds as paid). What warns, the payments `warning.paid` names so
+that the word to confirm changes with them, and what the `submit` compares:
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (SPECIFIED).
 
 <a id="ZTX-0004"></a>**ZTX-0004 — The envelope on Zether.** PTX-0011 with `family = 1` (`zether-pool`) in the key
 derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHash`. Zether's own:
