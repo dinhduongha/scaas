@@ -265,10 +265,11 @@ on `[[chains]].tokens` (start-checked: keyless, network, lanes registered). Mine
 `InvalidTxError` leaves the access key's nonce unwritten, so that transaction never ran: it never ends its job
 `reverted`. Until the key's nonce, read at or above the block, is at or past the transaction's, or the signing block
 hash expired, the job is `broadcast` and may be built again after the lane's pause (every pause for `ShardCongested`
-and `ShardStuck`, the chain's; for `NotEnoughBalance` and `LackBalanceForState` by the lane's balance read against
-the transaction's cost: too low, the lane's cause, no attempt counted and no new job taken until the lane is funded
-(the `balance_floor` breaker, [NODE-LANE-0005](../node/submit-lanes.md#NODE-LANE-0005)), enough, the job's; once for
-any other kind, which counts as the job's until the sandbox run shows otherwise, its second such failure being the
+and `ShardStuck`, the chain's; for `NotEnoughBalance` and `LackBalanceForState` by the balance and the cost the
+failure carries: too low, the lane's cause, which holds that job alone (no attempt counted, none of the lane's places
+held, built again once the lane's balance covers it) while the lane goes on with every job its balance covers, only
+`min_relayer_balance` stopping the lane itself ([NODE-LANE-0005](../node/submit-lanes.md#NODE-LANE-0005)); enough,
+the job's; once for any other kind, which counts as the job's until the sandbox run shows otherwise, its second such failure being the
 node's own refusal); after it the mark decides, spent
 `consumed`, unspent built again. The escrow path's failed transaction the same. A `Failure` of any other kind has
 written the nonce and is `Reverted` once the mark is read at or above its block). A router

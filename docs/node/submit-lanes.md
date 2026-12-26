@@ -1133,25 +1133,31 @@ checkpoint or certified time that shows the failure.
    subject ([NODE-LANE-0015](#NODE-LANE-0015); a controller call of the same day). **A kind that a job's own fields
    may cause is not of that kind** (controller call 2026-12-26; review row ALL-11). Every other failure that leaves
    the slot unused counts as the job's, until the family's local-network run shows, per code, that no field of a job
-   can force it past the simulation. **A balance failure is decided, not guessed** (controller call 2026-12-26): where
-   the failure says that the payer's balance did not cover the transaction (NEAR's `NotEnoughBalance` and
-   `LackBalanceForState`, and the same kind on any other family), the node reads its own lane's balance, at or above
-   the failure's height, against the cost of that transaction. Too low: the cause is the lane's, no attempt is counted
-   against the job, and the lane takes no new job until it is funded, as the `balance_floor` breaker stops a lane
-   ([NODE-LANE-0005](#NODE-LANE-0005)), the floor here being that transaction's cost; the job is built again then.
-   Enough: the failure counts as the job's. A read not made decides nothing. On a family whose adapter gives the
-   breaker no lane balance (at `dev`: Hedera, where [NET-HED-0012](../networks/hedera.md#NET-HED-0012) is SPECIFIED,
-   Cosmos, Sui and GRAM) that stop is open and comes with the read. A job whose failure counts as the job's never ran,
-   so it is not `reverted` either, but it is built again once only: after another transaction of the lane used the
-   slot, or by the pause of point 3. **A job that fails the same unused-slot way again is refused by the node
-   itself:** where another transaction of the lane has used a slot since, because the lane and the chain worked
-   meanwhile; and at its second such failure in any case where the kind counts as the job's. **Two kinds are never
-   refused so** (review row ALL-13): the slot's own (a wrong nonce or sequence, the slot lost to another transaction
-   of the lane), since a stale read of the slot is likeliest just after another landing and says nothing of the job,
-   and a balance failure decided as the lane's. Their jobs are counted against nobody and stay rebuilt one a pause
-   until the deadline's read. Its mark is read first and it ends as the node's own refusals do: used, `consumed`;
-   unused and none of its bytes can land any more, `dead`, the failure its error; else `consumed` with `unknown:`. So
-   one free job costs a lane at most two fees, never one a pause.
+   can force it past the simulation. **A balance failure is decided, not guessed** (controller calls 2026-12-26;
+   review row ALL-14): where the failure says that the payer's balance did not cover the transaction (NEAR's
+   `NotEnoughBalance` and `LackBalanceForState`, and the same kind on any other family), the node decides by the
+   balance and the cost that the failure itself carries, where it carries them (NEAR's `NotEnoughBalance` does; from
+   knowledge, read at the pinned release), and else by its own lane's balance read at the failure's height against the
+   cost of that transaction, never by a later balance: a top-up between the failure and the read would show enough for
+   a failure that was the lane's. Too low: the cause is the lane's, and it holds that job alone. No attempt is
+   counted, the job holds none of the lane's places, it is built again only once the lane's balance covers it, and
+   past its deadline it ends by its mark's read, as any job never sent. The lane goes on with every job its balance
+   covers: a job's fields move its cost up to the operator's caps, so a lane that stopped for one job too dear would
+   be stopped by one free job. Only the configured floor stops the lane itself (`min_relayer_balance`, the
+   `balance_floor` breaker, [NODE-LANE-0005](#NODE-LANE-0005)). Enough: the failure counts as the job's. A read not
+   made decides nothing. Where the failure carries no figures and the adapter reads no lane balance (at `dev`: Hedera,
+   where [NET-HED-0012](../networks/hedera.md#NET-HED-0012) is SPECIFIED, Cosmos, Sui and GRAM), the decision is open
+   and comes with that read. A job whose failure counts as the job's never ran, so it is not `reverted` either, but it
+   is built again once only: after another transaction of the lane used the slot, or by the pause of point 3. **A job
+   that fails the same unused-slot way again is refused by the node itself:** where another transaction of the lane
+   has used a slot since, because the lane and the chain worked meanwhile; and at its second such failure in any case
+   where the kind counts as the job's. **Two kinds are never refused so** (review row ALL-13): the slot's own (a wrong
+   nonce or sequence, the slot lost to another transaction of the lane), since a stale read of the slot is likeliest
+   just after another landing and says nothing of the job, and a balance failure decided as the lane's. Their jobs are
+   counted against nobody: the slot's own stay rebuilt one a pause until the deadline's read, and the balance kind
+   waits for the lane's balance, as said above. Its mark is read first and it ends as the node's own refusals do:
+   used, `consumed`; unused and none of its bytes can land any more, `dead`, the failure its error; else `consumed`
+   with `unknown:`. So one free job costs a lane at most two fees, never one a pause.
 3. **Until then the job is `broadcast`,** neither `reverted` nor `dead`, and the look for the same hash goes on: a
    later inclusion that succeeds is `mined`, and a mark's read ends a job only after that look has reached the read's
    height. **The lane does not wait, and no lane stops for a deadline that a payer chose** (controller calls
@@ -1199,8 +1205,8 @@ same mark, so that at most one of the two lands, or signs after the signed deadl
 | Family | Slot | Expiry of the bytes | A failure that leaves the slot unused | What changes, and its status |
 |---|---|---|---|---|
 | EVM | the lane's nonce | none | none: a receipt exists only for a transaction that used its nonce. Beside the rule, and not changed by it: the receipt is taken at the head, so a reorganisation can bring the same bytes back; only pool jobs wait for finality | nothing. The draft profiles (Avalanche, Polkadot Hub) are not examined: UNSURE |
-| Hedera | the lane's Ethereum nonce | none for the Ethereum bytes: whoever holds them can have them wrapped again until the nonce is used | a failure at consensus with the nonce unused: `WRONG_NONCE`, the lane's (the nonce is the node's field). Which other codes leave it unused, and which of those a job's fields can force past the simulation, is UNSURE: each is forced on the local network with the nonce read after it, and until shown such a code counts as the job's (point 2); a code that names the payer's balance is decided by the lane's balance read against the transaction's cost | [NET-HED-0005](../networks/hedera.md#NET-HED-0005): a code shown to use the nonce ends under point 1. `WRONG_NONCE`, and each code shown to leave the nonce unused, never ends a job `reverted` (point 2): the mark decides, unspent is built again; for `WRONG_NONCE`, and each code shown to be beyond a job's fields, one build a pause and none past the deadline's read, and no second `WRONG_NONCE` ends a job; for a code that counts as the job's, one rebuild, then the node's own refusal. A code not shown either way is not built as `Reverted` (a controller call 2026-12-26). A relay's refusal of the send keeps the hash (point 4). SPECIFIED, before that table is built. As built only a code the list does not know, or a reason not decoded, ends `reverted` |
-| NEAR | the lane's access key nonce | the signing block hash too old | an outcome `Failure` that is an `InvalidTxError` in a chunk (not enough balance, no balance for state, a congested or stuck shard): the key's nonce is not written, and the same bytes can pass later. A failed deposit does write it. `ShardCongested` and `ShardStuck` are the chain's by what they say; `NotEnoughBalance` and `LackBalanceForState` are decided by the lane's balance read against the transaction's cost; every other kind counts as the job's until the sandbox run shows, per kind, that no field of a job forces it past the simulation (point 2) | [NET-NEAR-0025](../networks/near.md#NET-NEAR-0025): an `InvalidTxError` never used the nonce and never ends a job `reverted` (point 2). Once the key's nonce, read at or above that block, is at or past the transaction's and the status asked again at or above that height shows no other outcome of the hash (the second read is a controller call 2026-12-26; the status call names no height, so it is asked of the same node after the nonce's read and never of another, ARCH-POS-0015; a kind with no mark is not built again on these two reads, only once the hash expired), or the signing block hash expired (the latest final block more than the chain's transaction validity period above the signing block: that read is from knowledge, UNSURE), the mark decides: spent `consumed`, unspent built again; the escrow path's failed transaction the same. A `Failure` of any other kind has written the nonce and ends under point 1. SPECIFIED; as built any `Failure` is `Reverted` |
+| Hedera | the lane's Ethereum nonce | none for the Ethereum bytes: whoever holds them can have them wrapped again until the nonce is used | a failure at consensus with the nonce unused: `WRONG_NONCE`, the lane's (the nonce is the node's field). Which other codes leave it unused, and which of those a job's fields can force past the simulation, is UNSURE: each is forced on the local network with the nonce read after it, and until shown such a code counts as the job's (point 2); a code that names the payer's balance is decided by the lane's balance at the failure's height against the transaction's cost, and one decided as the lane's holds that job alone | [NET-HED-0005](../networks/hedera.md#NET-HED-0005): a code shown to use the nonce ends under point 1. `WRONG_NONCE`, and each code shown to leave the nonce unused, never ends a job `reverted` (point 2): the mark decides, unspent is built again; for `WRONG_NONCE`, and each code shown to be beyond a job's fields, one build a pause and none past the deadline's read, and no second `WRONG_NONCE` ends a job; for a code that counts as the job's, one rebuild, then the node's own refusal. A code not shown either way is not built as `Reverted` (a controller call 2026-12-26). A relay's refusal of the send keeps the hash (point 4). SPECIFIED, before that table is built. As built only a code the list does not know, or a reason not decoded, ends `reverted` |
+| NEAR | the lane's access key nonce | the signing block hash too old | an outcome `Failure` that is an `InvalidTxError` in a chunk (not enough balance, no balance for state, a congested or stuck shard): the key's nonce is not written, and the same bytes can pass later. A failed deposit does write it. `ShardCongested` and `ShardStuck` are the chain's by what they say; `NotEnoughBalance` and `LackBalanceForState` are decided by the balance and the cost the failure carries, and one decided as the lane's holds that job alone (point 2); every other kind counts as the job's until the sandbox run shows, per kind, that no field of a job forces it past the simulation (point 2) | [NET-NEAR-0025](../networks/near.md#NET-NEAR-0025): an `InvalidTxError` never used the nonce and never ends a job `reverted` (point 2). Once the key's nonce, read at or above that block, is at or past the transaction's and the status asked again at or above that height shows no other outcome of the hash (the second read is a controller call 2026-12-26; the status call names no height, so it is asked of the same node after the nonce's read and never of another, ARCH-POS-0015; a kind with no mark is not built again on these two reads, only once the hash expired), or the signing block hash expired (the latest final block more than the chain's transaction validity period above the signing block: that read is from knowledge, UNSURE), the mark decides: spent `consumed`, unspent built again; the escrow path's failed transaction the same. A `Failure` of any other kind has written the nonce and ends under point 1. SPECIFIED; as built any `Failure` is `Reverted` |
 | Cosmos | the lane account's sequence | none: no timeout height is signed | a transaction listed with a failure of the ante handler, which checks what the node builds (the fee, the signature, the sequence): the lane's | [NET-COS-0014](../networks/cosmos.md#NET-COS-0014), which says how "used by this transaction" is read: the sequence at the heights below and at the listing's block. SPECIFIED |
 | Algorand | none: no sequence and no lease | the group's `LastValid`, up to 1,000 rounds | a pool error: this node's pool dropped the group, which is no ledger outcome; the group stays valid and may sit in another node's pool | [NET-ALG-0016](../networks/algorand.md#NET-ALG-0016): a pool error is not an outcome. The job stays `broadcast` until a round past `LastValid` is read; the lane box read at that round then decides. A confirmed group is the outcome as before. A 4xx at `submit` keeps the hash until `LastValid` (point 4). A lane holds at most `max_inflight` unsettled jobs (point 3). SPECIFIED; as built a pool error is `Reverted` and a refused `submit` forgets the hash |
 | Aptos | the lane's sequence number | the transaction's expiration time | none known: a committed failure has used the sequence and a discarded transaction never enters the ledger. UNSURE, from knowledge alone | nothing until the localnet test `a_committed_aptos_failure_uses_its_sequence` (one lane transaction aborted, one out of gas; the sequence read before and after each) says otherwise. The hash of a refused send is kept until the expiration time (point 4) |
@@ -1229,20 +1235,22 @@ built again once, and its second such failure ends it after its mark's read, `de
 land, with two fees paid and no third; a job that fails again, after another transaction of the lane used a slot, with
 a kind that is not the slot's own (a Cosmos ante failure for the fee) is refused, while a Hedera `WRONG_NONCE` twice
 around another landing of the lane ends no job and is built again a pause later; two such jobs free the lane's places
-within two pauses; a NEAR `NotEnoughBalance` with the lane's balance read below the transaction's cost counts no
-attempt, the lane takes no new job, and once funded the job is built again and lands, while with the balance read
-above the cost the job is built again once and then refused; each code of Hedera's table forced on the local network,
-the lane's nonce read after it, before that table is built; an Algorand lane with `max_inflight` unsettled jobs claims
-no further one; an Algorand group refused with a 4xx at `submit` by one node and confirmed from another's pool is
-`mined`, and a refusal of the job before that does not end it `dead`; on ICP a `rejected` followed by a log block for
-the digest is `mined` or `consumed`, never `reverted`, and an envelope past its expiry with the job's `validUntil`
-ahead gives one new envelope a pause. **Mutants:** a failure final at once (as built); the mark read with no height;
-the slot having passed read as used by this transaction; the lane waiting; a rebuild with no pause; a lane with two
-unsettled jobs stopped until a deadline; an unused-slot failure ended `reverted` once its slot passed; a second
-`WRONG_NONCE` final; a kind the job's fields can cause rebuilt every pause; a balance failure counted as the job's
-while the lane's balance is below the cost; a job refused for a wrong nonce read twice around another landing; the
-second failure ended `reverted`, or with no read of the mark; a slotless lane's unsettled jobs uncapped; a refused
-send's hash forgotten; a pool error taken as an outcome; a third job claimed.
+within two pauses; a NEAR `NotEnoughBalance` whose own figures show the balance below the cost counts no attempt and
+holds none of the lane's places: a lane above its floor with one job too dear sends the cheaper job after it, and the
+dear job is built again once the balance covers it and lands, or past its deadline ends by its mark's read; with the
+figures showing enough the job is built again once and then refused; a balance read after a top-up is not taken for
+the failure's; each code of Hedera's table forced on the local network, the lane's nonce read after it, before that
+table is built; an Algorand lane with `max_inflight` unsettled jobs claims no further one; an Algorand group refused
+with a 4xx at `submit` by one node and confirmed from another's pool is `mined`, and a refusal of the job before that
+does not end it `dead`; on ICP a `rejected` followed by a log block for the digest is `mined` or `consumed`, never
+`reverted`, and an envelope past its expiry with the job's `validUntil` ahead gives one new envelope a pause.
+**Mutants:** a failure final at once (as built); the mark read with no height; the slot having passed read as used by
+this transaction; the lane waiting; a rebuild with no pause; a lane with two unsettled jobs stopped until a deadline;
+an unused-slot failure ended `reverted` once its slot passed; a second `WRONG_NONCE` final; a kind the job's fields
+can cause rebuilt every pause; a balance failure counted as the job's while the lane's balance is below the cost; the
+lane stopped by one job too dear; a later balance taken for the failure's; a job refused for a wrong nonce read twice
+around another landing; the second failure ended `reverted`, or with no read of the mark; a slotless lane's unsettled
+jobs uncapped; a refused send's hash forgotten; a pool error taken as an outcome; a third job claimed.
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
