@@ -1,0 +1,5 @@
+# r20reg mutants at commit db5e34481 (name | outcome | test)
+a-registration-step-not-held-to-half-the-block-at-its-quote | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib account::register::tests::pq_registration_two_steps_above_the_block_share
+an-acceptance-s-slot-kind-not-read | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib account::msig::tests::msig_writes_landed_by_record
+an-update-not-counted-by-its-members | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib account::msig::tests::update_msig_current
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

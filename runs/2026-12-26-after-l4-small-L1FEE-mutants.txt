@@ -1,0 +1,4 @@
+# L1FEE mutants at commit db5e34481 (name | outcome | test)
+the-signed-bytes-are-asked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib -- --exact op::tests::no_signature_leaves_for_the_l1_fee
+the-unsigned-length-is-asked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib -- --exact op::tests::no_signature_leaves_for_the_l1_fee
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

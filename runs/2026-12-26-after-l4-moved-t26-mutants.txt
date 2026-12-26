@@ -1,0 +1,5 @@
+# t26 mutants at commit db5e34481 (name | outcome | test)
+A-7-a-write-target-falls-back-on-a-failed-read | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,substrate,arweave --lib account::register::tests::write_targets_follow_the_line
+B2-1-Linea-s-fees-not-taken | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,substrate,arweave --test l1_fee linea_fees_are_linea_estimate_gas
+B-13-every-poll-scans-from-the-row-s-start | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,substrate,arweave --lib op::tests::a_poll_scans_only_the_blocks_after_the_last
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

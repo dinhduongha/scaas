@@ -1,0 +1,4 @@
+# TRACE mutants at commit db5e34481 (name | outcome | test)
+a-short-balance-asks-once-more | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib -- --exact confidential::zether_tax::tests::ztax_prepare_and_quotes_trace
+a-short-note-asks-once-more | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_prepare_and_quote_trace
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

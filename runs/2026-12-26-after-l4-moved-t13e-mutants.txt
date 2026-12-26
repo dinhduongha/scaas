@@ -1,0 +1,4 @@
+# t13e mutants at commit db5e34481 (name | outcome | test)
+2-terminal-rows-never-pruned | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib terminal_rows_pruned_after_retention
+2-a-non-terminal-row-pruned-too | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib terminal_rows_pruned_after_retention
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

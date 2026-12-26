@@ -1,0 +1,4 @@
+# t13 mutants at commit db5e34481 (name | outcome | test)
+a-registered-UA-written-again | survived | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --test account_ops registry_write_landed_by_record
+the-KEM-repair-ignores-a-stored-key | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --test account_ops kem_repair_after_commit_form
+2 mutants, 1 killed, 1 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,9 @@
+# POOLTAX mutants at commit db5e34481 (name | outcome | test)
+the-keys-before-the-class | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_refusalOrder[(]'
+the-record-before-a-live-class | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_refusalOrder[(]'
+the-recorded-fee-has-no-cap | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_recordBackstops_refused[(]'
+the-payee-may-be-the-auditor | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_recordBackstops_refused[(]'
+keys-compared-by-pointer | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_keyReused_eachPair[(]'
+the-second-envelope-lost-in-one-layout | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_everyForm_precompile[(]'
+the-floor-in-force-without-a-fee-leg | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_noFeeLeg_floorsInForce_wordsZero[(]'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

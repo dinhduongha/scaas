@@ -1,0 +1,4 @@
+# t13cache mutants at commit db5e34481 (name | outcome | test)
+the-cache-written-on-a-registry-with-the-precompile-no-probe | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --test account_ops -- --exact mldsa_cache_then_register
+a-stored-part-written-again | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --test account_ops -- --exact mldsa_cache_then_register
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

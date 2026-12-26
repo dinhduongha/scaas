@@ -1,0 +1,6 @@
+# user-profiles-w4 mutants at commit db5e34481 (name | outcome | test)
+Op-state-reading-an-imported-row | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib op::tests::w4_imported_not_read_without_the_word
+Op-state-reading-an-imported-row-an-attacker-s-import | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --features user-profile,test-hooks --test user_profile w4_attacker_export_ops_never_sent_or_read
+follow_imported-sending-instead-of-following | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib op::tests::w4_follow_then_state_reads
+resend-accepting-an-imported-row | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib op::tests::w4_resend_after_follow
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

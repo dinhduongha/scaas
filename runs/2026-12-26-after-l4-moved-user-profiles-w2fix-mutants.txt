@@ -1,0 +1,3 @@
+# user-profiles-w2fix mutants at commit db5e34481 (name | outcome | test)
+R2-B-4-a-registration-s-quote-not-held-to-half-the-block-at-submit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- pq_registration_one_transaction_above_2_24
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

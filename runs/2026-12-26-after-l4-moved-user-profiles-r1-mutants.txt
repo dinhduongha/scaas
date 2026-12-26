@@ -1,0 +1,3 @@
+# user-profiles-r1 mutants at commit db5e34481 (name | outcome | test)
+C-3-accept_rollback-does-nothing | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test review -- --exact c3_item_rollback_readable_until_accepted
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

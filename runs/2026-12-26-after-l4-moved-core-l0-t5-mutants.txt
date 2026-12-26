@@ -1,0 +1,4 @@
+# core-l0-t5 mutants at commit db5e34481 (name | outcome | test)
+CZT-7-a-burn-takes-the-auditor-key-again | killed | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_auditor_choice
+CZT-8-the-auditor-s-exclusion-dropped | killed | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_auditor_never_a_decoy
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

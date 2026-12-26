@@ -1,0 +1,3 @@
+# VAULT mutants at commit db5e34481 (name | outcome | test)
+a-batch-as-long-as-any-typed-data | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test devices -- --exact every_batch_is_a_call_the_sdk_takes
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
