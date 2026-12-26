@@ -135,8 +135,9 @@ impl OwnQueue {
                 .clone()
                 .filter(|_| matches!(to, State::Signed | State::Broadcast)),
             error: r.error.as_deref().map(crate::chain::redact_urls),
-            // PWR-0014 step 4: a public-wraps job put back between its sends counts no attempt
-            uncounted: to == State::Queued
+            // PWR-0014 step 4: a public-wraps job put back between its sends counts no attempt. From a later state the lease that sent
+            // counts: the store takes an uncounted put-back of a leased row alone
+            uncounted: (row.state, to) == (State::Leased, State::Queued)
                 && r.error.as_deref().is_some_and(|e| {
                     // a held job waits for a read, not for a better attempt (NODE-LANE-0009)
                     e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)
@@ -777,6 +778,41 @@ pub(crate) mod tests {
             "control"
         );
         assert_eq!(q.poll(1).await.unwrap()[0].sent, Some(true));
+    }
+
+    /// submit-lanes.md#expiry-hold: a job held after its send goes back in the queue from `broadcast` (and `signed`), so it is claimed
+    /// again: the lease that sent it counts, the holds after it do not.
+    #[tokio::test]
+    async fn a_hold_from_broadcast_puts_the_own_row_back() {
+        use crate::store::State;
+        for sent_as in [&["signed", "broadcast"][..], &["signed"]] {
+            let st = own_store("cosmos:t", "cosmos", "pk:aa").await;
+            let uid = own_job(&st, "cosmos:t", 8, json!({"valid_until": 4_000_000_000u64})).await;
+            let q = OwnQueue {
+                store: st.clone(),
+                chain_key: "cosmos:t".into(),
+                labels: [("n#0".to_string(), "pk:aa".to_string())].into(),
+            };
+            let to = |state: &str, error: Option<&str>| Report {
+                job_id: -uid,
+                chain_state: state.into(),
+                tx_hash: Some("0x01".into()),
+                outer_nonce: Some(3),
+                error: error.map(Into::into),
+                ..Default::default()
+            };
+            assert!(q.claim(uid, "n#0").await.unwrap());
+            for state in sent_as {
+                q.report(uid, &to(state, None)).await.unwrap();
+            }
+            for why in [crate::guard::EXPIRY_UNREAD, crate::guard::EXPIRY_NOT_PAST] {
+                q.report(uid, &to("queued", Some(why))).await.unwrap();
+                let row = st.job(uid).await.unwrap().unwrap();
+                assert_eq!((row.state, row.attempt_count), (State::Queued, 1), "{why}");
+                assert_eq!(q.poll(1).await.unwrap()[0].sent, Some(true));
+                assert!(q.claim(uid, "n#0").await.unwrap());
+            }
+        }
     }
 
     #[test]
