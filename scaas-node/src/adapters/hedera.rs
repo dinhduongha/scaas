@@ -21,12 +21,13 @@ use serde_json::{json, Value};
 
 use super::evm::EvmAdapter;
 use crate::abi::decode_revert;
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
 use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::LocalSigner;
 use crate::submit::{now, work_from_job, GAP_FILL_GAS};
+use crate::typed::Bound;
 
 /// 295 mainnet, 296 testnet, 297 previewnet, 298 localnet (hedera-local-node / solo).
 pub const CHAIN_IDS: [u64; 4] = [295, 296, 297, 298];
@@ -239,6 +240,30 @@ impl ChainAdapter for HederaAdapter {
     async fn unread_clock(&self) -> Result<(u64, u64)> {
         let t = self.inner.lane(0)?.head_time().await?;
         Ok((t, crate::adapter::UNREAD_S))
+    }
+
+    /// The EVM's pinned read (NODE-LANE-0009, submit-lanes.md#expiry-read). A job without a subject nonce, or whose bytes sign no
+    /// deadline: no record tells how a transaction of ours ended.
+    async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
+        let w = work_from_job(job, self.inner.fee_recipient)?;
+        let chain = self.inner.lane(0)?;
+        let (spent, past) = chain.spent_past(w.meta.as_ref(), w.enforced_until).await?;
+        Ok(match (spent, &w.meta, w.enforced_until) {
+            (true, ..) => Expiry::Spent,
+            (_, Some(_), Some(until)) => Expiry::Unspent(until, past),
+            (_, _, until) => {
+                Expiry::NoRead(until.unwrap_or(Bound::Time(w.valid_until)), past, None)
+            }
+        })
+    }
+
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.contains("MetaTxExpired")
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = work_from_job(job, self.inner.fee_recipient);
+        w.err().map(|e| format!("bad payload: {e:#}"))
     }
 
     /// A job names its deadline in its envelope, not in `op.valid_until`; 0 for a payload this build cannot read, which is no
@@ -472,8 +497,8 @@ mod tests {
         /// The head's own timestamp (0: the clock's), and the lane's jobs in flight at a restart (NODE-LANE-0009).
         head_time: u64,
         inflight: Value,
-        /// The source declares `relay_poll_sent`.
-        declares: bool,
+        /// The source does not declare `relay_poll_sent`.
+        undeclared: bool,
         sent: Vec<String>,
         jobs: Vec<Value>,
         reports: Vec<Value>,
@@ -683,7 +708,7 @@ mod tests {
             }
             "node_config" => {
                 json!({"evm_chain_number": 296, "finality_mode": "instant", "finality_depth": 0,
-                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null, "relay_poll_sent": n.declares,
+                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null, "relay_poll_sent": !n.undeclared,
                 "inflight": if n.inflight.is_null() { json!([]) } else { n.inflight.clone() },
                 "tokens": [{"address": format!("{:#x}", Address::repeat_byte(0x70)), "decimals": 6}]})
             }
@@ -718,7 +743,7 @@ mod tests {
         net: Net,
         first: &[&str],
     ) -> (HederaAdapter, crate::external_pull::ExternalPull, Shared) {
-        let declares = net.declares;
+        let declared = !net.undeclared;
         let s: Shared = Arc::new(Mutex::new(net));
         let app = axum::Router::new()
             .route("/", post(fake_relay))
@@ -752,7 +777,7 @@ mod tests {
         };
         let pull = crate::external_pull::ExternalPull::with_key(&oc, "k".into()).unwrap();
         pull.says_sent
-            .store(declares, std::sync::atomic::Ordering::Relaxed);
+            .store(declared, std::sync::atomic::Ordering::Relaxed);
         (a, pull, s)
     }
 
@@ -1165,11 +1190,11 @@ mod tests {
     /// `consumed` as unknown, and so does one of a source that does not declare that its rows say it. Nothing is sent.
     #[tokio::test]
     async fn an_unreadable_hedera_job_sent_before_is_never_dead() {
-        for (declares, sent, state, why) in [
-            (true, Some(true), "consumed", "unknown: its payload"),
-            (true, None, "dead", ""),
-            (false, Some(false), "dead", ""),
-            (false, None, "consumed", "unknown: not known whether"),
+        for (undeclared, sent, state, why) in [
+            (false, Some(true), "consumed", "unknown: its payload"),
+            (false, None, "dead", ""),
+            (true, Some(false), "dead", ""),
+            (true, None, "consumed", "unknown: not known whether"),
         ] {
             let mut j = job(now() + 600);
             j["kind"] = json!("of a later release");
@@ -1178,14 +1203,51 @@ mod tests {
             }
             let net = Net {
                 balance: "0x1",
-                declares,
+                undeclared,
                 ..Default::default()
             };
             let (states, s) = step_with(net, j).await;
             let e = last_error(&s);
-            assert_eq!(states, [state], "{declares} {sent:?}: {e}");
+            assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
             assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
             assert!(s.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// submit-lanes.md#sent-before-refused-build on the Hedera lane: a job sent before, past its deadline, is `dead` only on a block
+    /// past the deadline its bytes sign, and held until then; one with no subject nonce to read is `consumed` as unknown. Control:
+    /// never sent, `a_hedera_job_expires_on_a_block_past_its_deadline` and `an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`.
+    #[tokio::test]
+    async fn a_sent_hedera_job_ends_only_on_a_block_past_its_deadline() {
+        let t = now() - 600;
+        for (payload, head, nonce, state, why) in [
+            (job(t), t, 0, "queued", guard::EXPIRY_NOT_PAST),
+            (job(t), t, 1, "consumed", ""),
+            (job(t), t + 1, 0, "dead", crate::adapter::EXPIRED),
+            (open_job(t), t + 1, 0, "consumed", "unknown: expired"),
+        ] {
+            for undeclared in [false, true] {
+                let mut j = payload.clone();
+                if !undeclared {
+                    j["sent"] = json!(true);
+                }
+                let net = Net {
+                    balance: "0x1",
+                    mtx_nonce: nonce,
+                    head_time: head,
+                    undeclared,
+                    ..Default::default()
+                };
+                let (states, s) = step_with(net, j).await;
+                let e = last_error(&s);
+                assert_eq!(states, [state], "{undeclared}: {e}");
+                let why = match undeclared && why.starts_with("unknown") {
+                    true => "unknown: not known whether",
+                    false => why,
+                };
+                assert!(e.starts_with(why), "{undeclared}: {e}");
+                assert!(s.lock().unwrap().sent.is_empty());
+            }
         }
     }
 
@@ -1292,7 +1354,6 @@ mod tests {
         let (states, s) = step_with(
             Net {
                 balance: "0x1",
-                declares: true,
                 ..Default::default()
             },
             j,

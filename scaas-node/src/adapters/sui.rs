@@ -9,7 +9,9 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
 
-use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed, TxStatus,
+};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -1842,9 +1844,18 @@ impl ChainAdapter for SuiAdapter {
                 json!([addr_hex(&w.op.contract), {"showContent": true}]),
             )
             .await?;
-        let table = a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"]
-            .as_str()
-            .ok_or_else(|| anyhow!("account {} has no lanes table", addr_hex(&w.op.contract)))?;
+        // no Account there, so no lane of it was used
+        if matches!(a["error"]["code"].as_str(), Some("notExists" | "deleted")) {
+            return Ok(Some(false));
+        }
+        let table = &a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"];
+        let Some(table) = table.as_str() else {
+            let what = format!("account {} has no lanes table", addr_hex(&w.op.contract));
+            return Err(match a["data"]["content"].is_object() {
+                true => NoReading::new(what).into(),
+                false => anyhow!(what),
+            });
+        };
         let f = self
             .rpc_first(
                 "suix_getDynamicFieldObject",
@@ -1892,6 +1903,10 @@ impl ChainAdapter for SuiAdapter {
     /// code that would tell an expiry or a used lane nonce from another abort.
     fn unread_refusal(&self, reason: &str) -> bool {
         reason.starts_with(DRY_RUN)
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
     }
 
     fn job_valid_until(&self, job: &Job) -> u64 {
@@ -2346,6 +2361,8 @@ mod tests {
         /// no checkpoint is answered (503)
         no_checkpoint: bool,
         lane_next: Option<u64>,
+        /// What the payer's Account answers in place of its lanes table.
+        account: Option<Value>,
         unmoved: Vec<(Addr, u64)>,
         /// the answer for 0xaa has no object, by this code
         gas_error: Option<&'static str>,
@@ -2390,6 +2407,9 @@ mod tests {
                 "sui_getObject" if p[0] == addr_hex(&[0xaa; 32]) => {
                     let moved = f.moves_at > 0 && f.status_reads >= f.moves_at;
                     json!({"data": {"version": (f.gas_version + u64::from(moved)).to_string()}})
+                }
+                "sui_getObject" if p[1]["showContent"] == true && f.account.is_some() => {
+                    f.account.clone().unwrap()
                 }
                 "sui_getObject" if p[1]["showContent"] == true => {
                     json!({"data": {"content": {"fields": {"lanes": {"fields": {"id": {"id": "0x1a"}}}}}}})
@@ -2966,6 +2986,46 @@ mod tests {
             let a = journal_adapter(&url, &tmp_dir("expiry"));
             assert_eq!(a.job_valid_until(&job), d);
             assert_eq!(a.expiry(&job, 0).await.unwrap(), want, "{time_ms} {next:?}");
+        }
+    }
+
+    /// submit-lanes.md#expiry-hold: no Account at the address, or a deleted one, is an unused lane: past the deadline out of reach, as
+    /// any unspent Sui lane. An object that is no Account answers no reading; an answer with neither is unread.
+    #[tokio::test]
+    async fn a_missing_account_is_an_unused_lane() {
+        let error = |code: &str| json!({"error": {"code": code}});
+        let time_ms =
+            (1 + journal_adapter("http://r", &tmp_dir("none")).job_valid_until(&pay_job())) * 1000;
+        for (account, unused, no_reading) in [
+            (error("notExists"), true, false),
+            (error("deleted"), true, false),
+            (
+                json!({"data": {"content": {"dataType": "package"}}}),
+                false,
+                true,
+            ),
+            (error("displayError"), false, false),
+            (json!({}), false, false),
+        ] {
+            let (url, _f) = fake_sui(FakeSui {
+                time_ms,
+                account: Some(account.clone()),
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir("missing"));
+            let (op, read) = (
+                a.op_consumed(&pay_job()).await,
+                a.expiry(&pay_job(), 0).await,
+            );
+            if unused {
+                assert_eq!(op.unwrap(), Some(false), "{account}");
+                assert_eq!(read.unwrap(), Expiry::OutOfReach, "{account}");
+                continue;
+            }
+            for e in [op.unwrap_err(), read.unwrap_err()] {
+                assert_eq!(e.is::<NoReading>(), no_reading, "{account}: {e:#}");
+            }
         }
     }
 

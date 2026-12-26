@@ -1486,6 +1486,8 @@ impl SolanaAdapter {
             Some((d, owner)) if owner == self.program && d.len() >= 16 => {
                 Ok(u64::from_le_bytes(d[8..16].try_into().expect("8")))
             }
+            // lamports someone sent there before the lane is opened (the program takes such an account)
+            Some((d, owner)) if owner == SYSTEM && d.is_empty() => Ok(0),
             Some(_) => bail!("lane PDA {} is not this program's", b58(pda)),
         }
     }
@@ -1803,6 +1805,10 @@ impl ChainAdapter for SolanaAdapter {
         let (next, t) = self.lane_and_clock(&w.op, "finalized", None).await?;
         let spent = next > w.op.nonce;
         Ok(Expiry::at(spent, w.op.valid_until, Some(PRUNE_DELAY_S), t))
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
     }
 
     /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
@@ -3830,6 +3836,38 @@ mod tests {
         }
     }
 
+    /// An account no program of ours opened: its owner and its data.
+    fn funded(owner: Key, data: &[u8]) -> Value {
+        use base64::Engine as _;
+        let data = base64::engine::general_purpose::STANDARD.encode(data);
+        json!({"lamports": 890_880, "owner": b58(&owner), "data": [data, "base64"]})
+    }
+
+    /// Lamports sent to a lane's address before it is opened leave it an unused lane (the program opens such an account); the
+    /// account of a third program, or one with data, stays unread.
+    #[tokio::test]
+    async fn a_funded_lane_address_is_an_unused_lane() {
+        for (account, want) in [
+            (funded(SYSTEM, &[]), Some(false)),
+            (json!(null), Some(false)),
+            (funded([7; 32], &[]), None),
+            (funded(SYSTEM, &[0; 16]), None),
+        ] {
+            let answer = account.clone();
+            let url = crate::adapters::stub(move |_, b| {
+                let r = match b["method"].as_str().unwrap() {
+                    "getGenesisHash" => json!(NETWORK),
+                    "getAccountInfo" => json!({"context": {"slot": 9}, "value": answer}),
+                    m => panic!("{m}"),
+                };
+                (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
+            })
+            .await;
+            let r = adapter_on(&[&url]).op_consumed(&pay_job()).await;
+            assert_eq!(r.ok().flatten(), want, "{account}");
+        }
+    }
+
     /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2 and #expiry-retention: the lane and the Clock from one finalized answer
     /// that names its slot; a Clock not in it is unread; past the prune delay an absent lane is out of reach.
     #[tokio::test]
@@ -3871,9 +3909,14 @@ mod tests {
             (lane(nonce), last, Expiry::Unspent(until, true)),
             (json!(null), last + 1, Expiry::OutOfReach),
             (lane(nonce + 1), last + 1, Expiry::Spent),
+            (funded(SYSTEM, &[]), d + 1, Expiry::Unspent(until, true)),
         ] {
             let r = read(slot.clone(), json!([account, clock_account(t)])).await;
             assert_eq!(r.unwrap(), want, "{account} {t}");
+        }
+        for account in [funded([7; 32], &[]), funded(SYSTEM, &[0; 16])] {
+            let r = read(slot.clone(), json!([account, clock_account(d + 1)])).await;
+            assert!(r.is_err(), "{account}");
         }
         assert!(read(slot.clone(), json!([null, null])).await.is_err());
         assert!(read(slot, json!([null])).await.is_err());
@@ -3963,7 +4006,9 @@ mod tests {
             let SimError::Revert(r) = a.build(&job, 0).await.unwrap_err() else {
                 panic!("not a refusal");
             };
-            let (Verdict::Dead(e) | Verdict::Hold(e, _)) = a.revert_verdict(&job, r).await else {
+            let (Verdict::Dead(e) | Verdict::Hold(e, _)) =
+                crate::adapter::tests::refused_after_a_send(&a, &job, r).await
+            else {
                 panic!("{end}");
             };
             assert!(e.starts_with(end), "{end}: {e}");

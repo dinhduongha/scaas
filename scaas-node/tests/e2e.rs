@@ -426,7 +426,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 async fn balance(rpc: &str, token: Address, who: Address) -> U256 {

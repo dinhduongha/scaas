@@ -1641,6 +1641,22 @@ impl ChainAdapter for SorobanAdapter {
         })
     }
 
+    /// A registry write that names a relayer is judged once `relayers()` is read, by `build`.
+    fn unreadable(&self, job: &Job, lane: usize) -> Option<String> {
+        let Some(op) = &job.op else {
+            return Some("bad payload: job without op".into());
+        };
+        let listed = self.relay_fee.relayers.get().is_some();
+        if registry_write(job) && !op["args"]["relayer"].is_null() && !listed {
+            return None;
+        }
+        let lane = lane_pk(self.signer(lane).ok()?).ok()?;
+        let lane = ScAddress::from_str(&stellar_account_strkey(&lane)).ok()?;
+        let kind = job.kind.as_deref();
+        let read = job_tx(&self.network_id, kind, op, &lane, &self.relay_fee);
+        read.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     fn signs_deadline(&self, job: &Job) -> bool {
         !registry_write(job)
     }
@@ -10812,6 +10828,30 @@ mod tests {
         let (sent, state, why) = job_step(&a, &calls, j).await;
         assert_eq!((sent, state.as_str()), (0, "dead"), "{why}");
         assert!(why.starts_with(crate::guard::SEND_WINDOW_CLOSED), "{why}");
+    }
+
+    /// job-api.md#unreadable-in-flight, submit-lanes.md#expiry-hold: a job this build refuses by its content alone ends on its first
+    /// claim by what was sent, its deadline ahead or past, a `call` job whose bytes sign none as well; never held for a read that its
+    /// own content fails.
+    #[tokio::test]
+    async fn an_expired_job_that_does_not_parse_is_not_held() {
+        let (a, calls, _) = spend_adapter(void_answer(), Net::default(), false).await;
+        let mut hex = signed_on(7, CONTRACT, "pay");
+        hex["op"]["extra"]["call"] = json!("0x00");
+        for (job, why) in [
+            (
+                json!({"id": 7, "kind": "signed_op", "op": {"valid_until": 1}}),
+                "bad payload",
+            ),
+            (
+                json!({"id": 7, "kind": "call", "op": {"valid_until": 1}}),
+                "bad payload",
+            ),
+            (hex, "HEX_ARGS_REFUSED"),
+        ] {
+            crate::adapter::tests::ends_by_content(&a, &job, why).await;
+        }
+        assert_eq!(sends(&calls), 0);
     }
 
     /// A signed deadline already past is not built: on one claim `dead`, unsent, under the chain's clock. Sent, `txTOO_LATE` is `Rejected`,

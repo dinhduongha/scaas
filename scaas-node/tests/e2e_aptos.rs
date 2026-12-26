@@ -187,7 +187,7 @@ async fn fake(
         ("blockchain.chain", "node_config") => json!({
             "finality_mode": "instant", "finality_depth": 0, "finality_quorum": 1, "indexed_block": o.indexed_block,
             "tokens": o.tokens.iter().map(|a| json!({"address": a, "decimals": 6})).collect::<Vec<_>>(),
-            "journal_max_nonce": null, "inflight": std::mem::take(&mut o.inflight)}),
+            "journal_max_nonce": null, "relay_poll_sent": true, "inflight": std::mem::take(&mut o.inflight)}),
         ("blockchain.relay.job", "relay_poll") => json!(std::mem::take(&mut o.jobs)),
         ("blockchain.relay.job", "relay_claim") => {
             for id in body["job_ids"].as_array().unwrap() {
@@ -252,7 +252,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 /// Một `pay` của alice ký qua phong bì signMessage tối thiểu (ví seed R32) thành job `signed_op`.
@@ -320,6 +324,9 @@ impl ChainAdapter for Held {
     }
     fn lanes(&self) -> &[Lane] {
         self.inner.lanes()
+    }
+    fn unreadable(&self, job: &Job, lane: usize) -> Option<String> {
+        self.inner.unreadable(job, lane)
     }
     async fn build(&self, job: &Job, lane: usize) -> Result<Built, SimError> {
         self.inner.build(job, lane).await

@@ -331,7 +331,7 @@ async fn fake(
             json!({"evm_chain_number": body["evm_chain_number"], "finality_mode": "instant",
             "finality_depth": 0, "finality_quorum": 1, "indexed_block": o.indexed_block,
             "tokens": o.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<_>>(),
-            "journal_max_nonce": null, "inflight": []})
+            "journal_max_nonce": null, "relay_poll_sent": true, "inflight": []})
         }
         ("blockchain.relay.job", "relay_poll") => {
             assert_eq!(body["evm_chain_number"], "cosmos:scaas-1");
@@ -394,7 +394,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 fn cfg() -> ChainCfg {
