@@ -15,6 +15,7 @@ _PSELF = "--lib confidential::pool_withdraw::tests::self_relay_"
 _PB = "--lib confidential::zether_tax::tests::"
 _PN = "clients/scaas-sdk/src/op/rebuild.rs"
 _PW1 = "--lib op::rebuild::tests::a_refusal_is_recognised_whole"
+_PLOG = "--lib confidential::pool_notes::tests::a_log_line_holds_no_hidden_value"
 _PP = "--lib confidential::pool_tax::tests::pay::"
 _PG = "        let without = r.posted.is_empty() || *job == Job::Unknown;"
 TASKS["P"] = [
@@ -50,4 +51,7 @@ TASKS["P"] = [
     ("a-replaced-transaction-holds", [(_PS, "d => d == \"TxFinalFailed\" || d == \"TxReplaced\",", "d => d == \"TxFinalFailed\",")], sdk_test(_PSELF + "holds_its_gateway", POOL), "replaced"),
     ("a-second-own-transaction-reads-as-first", [(_PU, "                        if row.raw.is_none() {\n", "                        {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "an earlier one was sent"),
     ("a-cut-send-keeps-the-refusal", [(_PU, "                row.detail = format!(\"{:?}\", InFlight::Signed);\n                // it ended meanwhile", "                // it ended meanwhile")], sdk_test(_PSELF + "holds_its_gateway", POOL), "no Signed"),
+    ("a-decided-rows-proof-is-still-held", [(_PR, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "(names(why, REJECTED) && holds(row, b))")], sdk_test(_PB + "ztax_proof_rejected_of_a_decided_row_reads", POOL), "decided"),
+    ("a-paid-request-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "crate::text::name_only!(Paid);", "impl std::fmt::Debug for Paid {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        write!(f, \"Paid {}\", self.request)\n    }\n}")], sdk_test(_PLOG, POOL), "Paid "),
+    ("a-fee-leg-prints", [("clients/ua-rs/src/tax.rs", "name_alone!(FeeLeg, TaxedAmounts);", "name_alone!(TaxedAmounts);"), ("clients/ua-rs/src/tax.rs", "#[derive(Clone, Copy, PartialEq, Eq)]\npub struct FeeLeg {", "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct FeeLeg {")], sdk_test(_PLOG, POOL), "FeeLeg { amount"),
 ]
