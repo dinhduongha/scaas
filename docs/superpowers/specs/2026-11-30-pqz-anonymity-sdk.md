@@ -1158,10 +1158,16 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   wallet takes those from the token it names and from its own reads, and trusts nothing handed.
 - **A payer's resend (not built).** `pqz_anon_resend_opening` waits for a call of `ua-rs` that seals an own
   payment's opening again; `ua-rs` reads and imports a resend and builds none. The payee's
-  `pqz_anon_import_opening` is built.
+  `pqz_anon_import_opening` is built. The code follows the rule: the sealing call and the SDK's call over it are
+  built in the L6 round's lane S (controller call 2026-12-26; the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s
+  Task 21), and
+  PQP-0116's row stands as written.
 - **Gas rows not measured.** No chain's table has a row yet for a populated delivery, for a step 1 without an
   auditor, or for an opening token's payout parts: each is `GasUnquoted`, so a deposit for another owner is not
-  available until a row is measured (PQP-0120).
+  available until a row is measured (PQP-0120). The three rows are measured by a forge gas run once this round's
+  second part is merged, as every gas pin is (isolated, at the repository's gas limit, old → new in the commit).
+  A forge gas pin is no timing calibration, so the run waits for no word of the owner (controller call
+  2026-12-26).
 - **Where a withdraw's link is confirmed (SPECIFIED, drafted).** A self-relay binds its account as the relayer in
   the proof, so the confirmation that names the link (PQP-0093) is an input of the prepare: the person was shown
   what that account's transaction links and chose it, before anything is proven. A continuation with
@@ -1175,6 +1181,18 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   registry holds it at the head the exit is proved on. The depositor's check of a cooperative exit's handoff
   (`check_ragequit_handoff`: the statement rebuilt from the operation and the stored leaf, the proof verified over
   it) is a call of the `ua-rs` crate that the SDK makes; PQP-0115's surface has no command for it.
+- **Who signs as a depositor and as the ASP (SPECIFIED; `Argument` as drafted).** The token takes a pool
+  signature only from a holder of [CTR-PQZ-0012](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)
+  (`UAPqzHolder`): a single-key PQ UA, or an `msig` that is PQ-eligible. The drafted calls that sign as the
+  depositor (the hidden and the public deposit, the ragequit) and `admin::pqz_anon_post_asp_root` sign for a
+  single-key UA of the seed and answer `Argument` for every other key, with nothing signed and zero sends. For an
+  `msig` that is a gap: its deposits, with the group custody's attestation and check of a deposit (PQP-0090,
+  PQP-0112), its ragequit and its root as `aspUA` are to be built, `ua-rs` first and then the SDK, in the L6
+  round's lane S (controller call 2026-12-26, as the Zether pool's group custody;
+  [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md); the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 20).
+  For a native key and a Zether
+  key `Argument` is the token's own refusal met before a send: neither is a holder. A stored external key is
+  `Argument` as drafted, and nothing rules it.
 
 **The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
 direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed
