@@ -41,18 +41,30 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
 }
 
-/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`.
+/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`; and one that another process writes
+/// just after its next read, `late` its bytes.
 #[derive(Default)]
 struct Flaky {
     inner: MemoryStore,
     fail_state: AtomicBool,
     fail_sent: AtomicBool,
+    late: std::sync::Mutex<Option<Vec<u8>>>,
 }
 
 #[async_trait::async_trait]
 impl SecureStore for Flaky {
     async fn get(&self, n: String, r: String) -> Result<Option<StoredItem>, StoreError> {
-        self.inner.get(n, r).await
+        let read = self.inner.get(n.clone(), r).await?;
+        let late = match n == "sdk.state" {
+            true => self.late.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(b) = late {
+            let rev = read.as_ref().map(|i| i.rev);
+            let put = self.inner.put_if(n, rev, b, StorePolicy::default());
+            put.await?;
+        }
+        Ok(read)
     }
     async fn put_if(
         &self,
@@ -4951,12 +4963,127 @@ async fn taxpay_one_pending_row() {
         read_at: None,
         name: "zether:1".into(),
         seen: state::Past::default(),
+        told: state::Told::new(),
         record: None,
     };
     let put = state::put_new(&t.sdk, &new, None, Some(&paying));
     put.await.unwrap();
     assert!(state::row(&t.sdk, "own").await.is_err());
     assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
+/// OPL-0010, 8: a taxed payment's row is written only if every other payment of its reference was there at its prepare, by name and in
+/// whatever state since; one that spent nothing counts for nothing, nor does one of another reference, token or chain. The compare is
+/// on the state the write is made on: another process that writes such a payment after the first read is seen.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_compared_in_the_write() {
+    const STALE: &str = "PreparedStale";
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    let of = |op: String, name: String, batch: usize, id: usize| {
+        let mut r = base.clone();
+        (r.op, r.payment, r.batch) = (op, Some(name), batch.to_string());
+        (r.state, r.message["args"]) = ("signed".into(), json!({"payId": format!("0x{id:064x}")}));
+        r
+    };
+    // each case has a reference and two payments of its own
+    let pair = |i: usize, id: usize| {
+        (
+            of(format!("new{i}"), format!("zether:new{i}"), 2 * i, id),
+            of(
+                format!("other{i}"),
+                format!("zether:other{i}"),
+                2 * i + 1,
+                id,
+            ),
+        )
+    };
+    let put = async |new: &state::Row, told: &str| {
+        let name = new.payment.clone().unwrap();
+        let paying = state::Paying {
+            read_at: None,
+            seen: state::rows_and_past(&t.sdk, &name, None).await.unwrap().1,
+            name,
+            told: [(told.to_owned(), "of the review".to_owned())].into(),
+            record: None,
+        };
+        let done = code(state::put_new(&t.sdk, new, None, Some(&paying)).await);
+        let held = state::row(&t.sdk, &new.op).await.is_ok();
+        assert_eq!(held, done == "Ok", "{}: written", new.op);
+        done
+    };
+    type Edit = fn(&mut state::Row);
+    let cases: [(&str, Edit, bool, &str); 16] = [
+        ("signed", |_| {}, false, STALE),
+        ("sent", |r| r.state = "sent".into(), false, STALE),
+        ("landed", |r| r.state = "landed".into(), false, STALE),
+        ("spent", |r| r.state = "consumed".into(), false, STALE),
+        ("reverted", |r| r.state = "reverted".into(), false, STALE),
+        ("waits", |r| *r = pending(r, &r.op), false, STALE),
+        (
+            "of another account",
+            |r| r.from = OTHER.into(),
+            false,
+            STALE,
+        ),
+        ("of no payment", |r| r.payment = None, false, STALE),
+        ("told", |r| r.state = "sent".into(), true, "Ok"),
+        ("told, landed", |r| r.state = "landed".into(), true, "Ok"),
+        ("told, expired", |r| r.state = "expired".into(), true, "Ok"),
+        ("expired", |r| r.state = "expired".into(), false, "Ok"),
+        ("another token", |r| r.contract = OTHER.into(), false, "Ok"),
+        ("another chain", |r| r.chain = "far".into(), false, "Ok"),
+        (
+            "another reference",
+            |r| r.message["args"]["payId"] = json!(format!("0x{:064x}", 99)),
+            false,
+            "Ok",
+        ),
+        (
+            "of the same payment",
+            |r| r.payment = r.payment.take().map(|n| n.replace("other", "new")),
+            false,
+            "Ok",
+        ),
+    ];
+    for (i, (what, edit, told, want)) in cases.into_iter().enumerate() {
+        let (new, mut other) = pair(i, i + 1);
+        edit(&mut other);
+        state::force(&t.sdk, &other).await.unwrap();
+        let told = if told {
+            format!("zether:other{i}")
+        } else {
+            String::new()
+        };
+        assert_eq!(put(&new, &told).await, want, "{what}");
+    }
+    // no reference is no two payments' own
+    let (new, other) = pair(20, 0);
+    state::force(&t.sdk, &other).await.unwrap();
+    assert_eq!(put(&new, "").await, "Ok");
+    // the write's own read is the one that looks
+    let (new, other) = pair(21, 21);
+    let name = new.payment.clone().unwrap();
+    let get = t.store.inner.get("sdk.state".into(), String::new());
+    let i = get.await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    let ops = v["ops"].as_array_mut().unwrap();
+    ops.push(serde_json::to_value(&other).unwrap());
+    v["rev"] = json!(i.rev + 1);
+    let paying = state::Paying {
+        read_at: None,
+        name,
+        seen: state::Past::default(),
+        told: state::Told::new(),
+        record: None,
+    };
+    *t.store.late.lock().unwrap() = Some(serde_json::to_vec(&v).unwrap());
+    let done = state::put_new(&t.sdk, &new, None, Some(&paying)).await;
+    assert_eq!(code(done), STALE);
+    assert!(state::row(&t.sdk, &other.op).await.is_ok());
+    assert!(state::row(&t.sdk, &new.op).await.is_err());
 }
 
 /// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another

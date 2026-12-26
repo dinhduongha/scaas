@@ -503,7 +503,10 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
   route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
   since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
-  review of a reference that another payment of this wallet was sent under carries `warning.paid`, also once that one's row is gone,
+  review of a reference that another payment of this wallet was sent under carries `warning.paid`, which names that one's operations,
+  so that `confirm` is another word once there is one more; an earlier payment warns unless it is known to have spent nothing. Such
+  a payment sent between the prepare and the `submit` makes the `submit` `PreparedStale`, a hidden set's payment beside a main one
+  too, and what is confirmed is never asked again there. It warns also once that one's row is gone, then by the payment's own name,
   as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
   review from a balance looks at those of the balance's own UA). A
   review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
@@ -582,7 +585,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
 - **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)). A payment that landed, and
-  another one under the same reference that landed or may still, is `PayIdPaid` until the person confirms. A PQZ payment with an
+  another one under the same reference that landed, may still land or whose nonce was spent, is `PayIdPaid` until the person confirms:
+  the review's `paid` names the operations that say so (a payment of which none is left by its own name), the caller hands back in
+  `paid_confirmed` those the person was shown, and the prepare is refused as long as one is missing. Another payment of the
+  reference sent between the prepare and the `submit` makes the `submit` `PreparedStale`. A PQZ payment with an
   operation that may still land, one whose simulation was refused included, waits for that operation's deadline, or its nonce is
   cancelled and the payment is made under a new id: until then every prepare of it is `LaneCommitted`, confirmed or not, and the
   review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen

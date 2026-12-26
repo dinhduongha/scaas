@@ -13,7 +13,7 @@ use super::pqz::{holder, read};
 use super::tax_read::{build_read, Ask, Record, Slot};
 use crate::op::follow;
 use crate::op::{
-    dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, OpState, Prepared, ReviewField, Source,
 };
 use crate::tax::invoice::{fields, invoice_offer, invoice_payment};
 use crate::tax::invoice::{
@@ -123,8 +123,9 @@ pub struct PqzTaxPayment {
     /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
     /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
     pub read_agreed: bool,
-    /// the person saw that this reference, or this payment, is already paid and goes on
-    pub paid_confirmed: bool,
+    /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+    /// goes on
+    pub paid_confirmed: Vec<String>,
 }
 
 // CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
@@ -138,8 +139,13 @@ pub struct PqzTaxReview {
     /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
     pub fit: Option<crate::tax::fit::TaxFit>,
     /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+    /// `warning.paid`, what was handed back of `paid`
     pub warnings: Vec<ReviewField>,
+    /// the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+    /// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. A payment of which no
+    /// operation is left is here by its own name
+    pub paid: Vec<String>,
 }
 
 /// The payee, the amounts and the class of a payment, in shielded units.
@@ -179,16 +185,12 @@ fn salt32() -> Result<W, SdkError> {
     Ok(b)
 }
 
-/// Whether another payment than `name` of this wallet on `token` has landed or may still under the reference `pay_id`.
-fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, name: &str) -> bool {
-    let zero = hex(&[0; 32]);
-    rows.iter()
-        .filter(|r| r.entry == ENTRY && r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-        .filter(|r| (r.state == "landed" || r.may_land()) && !r.pays(name))
-        .any(|r| {
-            let arg = |k: &str| r.message.get("args").and_then(|a| a.get(k)?.as_str());
-            arg("payId").is_some_and(|p| p == pay_id && p != zero)
-        })
+/// `PayIdPaid`, naming all of `paid`, unless the person was shown each of them.
+fn told_of(paid: &[String], shown: &[String]) -> Result<(), SdkError> {
+    match paid.iter().all(|op| shown.contains(op)) {
+        true => Ok(()),
+        false => Err(SdkError::PayIdPaid(paid.to_vec())),
+    }
 }
 
 /// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: an auditor or its key
@@ -287,19 +289,25 @@ impl super::Confidential {
 
     /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
     /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
-    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`, and `PayIdPaid`, which it answers with
+    /// [`PqzTaxReview::paid`]; one carries no warning, so where this answers
     /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
     pub async fn pqz_tax_fit(&self, r: PqzTaxPayment) -> Result<PqzTaxReview, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let mut warnings = vec![];
-                let fit = match before_proof(&sdk, &r, true, &mut warnings).await {
-                    Ok(_) => None,
-                    Err(SdkError::TxExceedsChainLimit(f)) => Some(*f),
+                let (fit, paid) = match before_proof(&sdk, &r, true, &mut warnings).await {
+                    Ok(_) => (None, vec![]),
+                    Err(SdkError::TxExceedsChainLimit(f)) => (Some(*f), vec![]),
+                    Err(SdkError::PayIdPaid(ops)) => (None, ops),
                     Err(e) => return Err(e),
                 };
-                Ok(PqzTaxReview { fit, warnings })
+                Ok(PqzTaxReview {
+                    fit,
+                    warnings,
+                    paid,
+                })
             })
             .await
     }
@@ -311,6 +319,8 @@ struct Ready {
     /// the record's place under the payment's name, and the payment's operations as this build saw them
     slot: Slot,
     past: state::Past,
+    /// the other payments of its reference, each of them handed back
+    told: state::Told,
     pay: Pay,
     reference: PayReference,
     /// `(salt, payNo)`
@@ -446,10 +456,24 @@ async fn before_proof(
         looks.push((own, now));
     }
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
-    let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
+    let (mut rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
+    // a hidden set's payment is shown in that set alone (ZAP-0078)
+    rows.retain(|x| x.hidden.is_none());
     let all = past.with(looks.iter().map(|(x, now)| (*x, now))).0;
-    if all.landed() && !r.paid_confirmed {
-        return Err(SdkError::PayIdPaid);
+    let mut paid: Vec<String> = vec![];
+    if all.landed() {
+        let seen = |x: &state::Row| {
+            let now = looks.iter().find(|(y, _)| y.op == x.op);
+            now.is_some_and(|(_, now)| matches!(now, OpState::Landed { .. }))
+        };
+        let own = rows.iter().filter(|x| x.pays(&slot.name));
+        let own = own.filter(|x| x.state == "landed" || seen(x));
+        paid.extend(own.map(|x| x.op.clone()));
+        if paid.is_empty() {
+            // pruned: no operation of it is left
+            paid.push(slot.name.clone());
+        }
+        told_of(&paid, &r.paid_confirmed)?;
     }
     // its nonce is spent and no landing of it was seen: nobody can say that it was not paid
     if all.spent() {
@@ -539,8 +563,13 @@ async fn before_proof(
         None => [0; 32],
     };
     let token = hex(&t);
-    if !r.paid_confirmed && paid(&rows, &r.chain, &token, &hex(&pay_id), &slot.name) {
-        return Err(SdkError::PayIdPaid);
+    let told = state::same_reference(&rows, &slot.name, (&r.chain, &token), &hex(&pay_id));
+    paid.extend(told.iter().map(|x| x.1.clone()));
+    told_of(&paid, &r.paid_confirmed)?;
+    if !paid.is_empty() {
+        let v = paid.join(", ");
+        let v = format!("this payment or its reference is already paid, or is on its way: {v}");
+        warn("warning.paid", &v);
     }
     let reference = match (meta, r.reference.seal) {
         (None, _) => PayReference::None,
@@ -592,6 +621,7 @@ async fn before_proof(
         record,
         slot,
         past,
+        told,
         pay,
         reference,
         meta,
@@ -609,6 +639,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         record,
         slot,
         past,
+        told,
         pay,
         reference,
         meta,
@@ -686,7 +717,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     build(
         sdk,
         r,
-        (record, slot, past),
+        (record, slot, past, told),
         (pay, warnings),
         meta,
         proven,
@@ -701,7 +732,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
 fn build(
     sdk: &Arc<Sdk>,
     r: PqzTaxPayment,
-    (mut record, slot, seen): (Record, Slot, state::Past),
+    (mut record, slot, seen, told): (Record, Slot, state::Past, state::Told),
     (pay, warnings): (Pay, Vec<ReviewField>),
     meta: Option<(W, W)>,
     proven: ProvenTax,
@@ -804,6 +835,7 @@ fn build(
         record: Some(slot.seal(&record)?),
         name: slot.name,
         seen,
+        told,
     };
     p.t.paying.set(paying).map_err(|_| SdkError::Internal)?;
     Ok(p)

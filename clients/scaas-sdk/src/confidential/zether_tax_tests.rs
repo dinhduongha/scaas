@@ -588,6 +588,30 @@ impl T {
         }
     }
 
+    /// [`Self::pay`] by the seller's signed invoice, `salt` that of its reference.
+    fn invoiced(&self, id: &str, salt: u8) -> ZetherTaxPayment {
+        let reference = InvoiceReference {
+            salt: hex(&[salt; 32]),
+            pay_no: hex(&[9; 32]),
+        };
+        let invoice = TaxInvoice {
+            chain_uid: uid(),
+            token: TOKEN.into(),
+            to: hex(&ua(SELLER)),
+            payer: None,
+            amount: Some("500".into()),
+            tax_rate_ppm: Some(100_000),
+            tax_amount: None,
+            reference: Some(reference),
+            valid_until: None,
+        };
+        let (invoice, choice) = (issued(SELLER, invoice), InvoiceChoice::default());
+        ZetherTaxPayment {
+            pay: ZetherTaxPay::Invoice { invoice, choice },
+            ..self.pay(id)
+        }
+    }
+
     async fn review(&self, r: &ZetherTaxPayment) -> Result<ZetherTaxReview, SdkError> {
         let c = self.s.confidential();
         c.zether_tax_review(r.clone(), None).await
@@ -1575,24 +1599,7 @@ async fn ztax_balance_in_pending_names_rollover() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_warns_paid_pay_id_and_changed_account() {
     let t = T::one().await;
-    let mut a = t.pay("a");
-    let reference = InvoiceReference {
-        salt: hex(&[7; 32]),
-        pay_no: hex(&[9; 32]),
-    };
-    let invoice = TaxInvoice {
-        chain_uid: uid(),
-        token: TOKEN.into(),
-        to: hex(&ua(SELLER)),
-        payer: None,
-        amount: Some("500".into()),
-        tax_rate_ppm: Some(100_000),
-        tax_amount: None,
-        reference: Some(reference),
-        valid_until: None,
-    };
-    let (invoice, choice) = (issued(SELLER, invoice), InvoiceChoice::default());
-    a.pay = ZetherTaxPay::Invoice { invoice, choice };
+    let a = t.invoiced("a", 7);
     let v = t.review(&a).await.unwrap();
     assert_eq!(of(&v, "invoice"), Some("signed".into()));
     assert_eq!(of(&v, "payment.tax"), Some("50".into()));
@@ -1604,7 +1611,9 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
     };
     t.all(|c| set_tax_account(c, SELLER, RELAYER2));
     let v = t.review(&b).await.unwrap();
-    assert!(of(&v, "warning.paid").is_some());
+    assert!(of(&v, "warning.paid")
+        .unwrap()
+        .ends_with(&format!(": {op}")));
     assert_eq!(of(&v, "warning.taxAccount"), Some(hex(&ua(TAX))));
     // its own row is no warning of its own
     assert!(of(&t.review(&a).await.unwrap(), "warning.paid").is_none());
@@ -1614,14 +1623,21 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
     // its row gone and the wallet started again: its record has the reference, and how it ended says whether it was paid
     let row = state::row(&t.s, &op).await.unwrap();
     let mut t = t;
-    for (end, warns) in [("expired", false), ("landed", true)] {
+    for (end, warns) in [("expired", false), ("consumed", true), ("landed", true)] {
         state::force(&t.s, &row).await.unwrap();
         t.ended_long_ago(&op, end).await;
         assert!(state::row(&t.s, &op).await.is_err(), "{end}");
         t = t.restarted().await;
-        let paid = async |r| of(&t.review(r).await.unwrap(), "warning.paid").is_some();
-        assert_eq!(paid(&b).await, warns, "{end}");
-        assert!(!paid(&t.pay("c")).await, "{end}: another reference");
+        let paid = async |r| of(&t.review(r).await.unwrap(), "warning.paid");
+        // no operation is left to name: the payment's own name is
+        let said = paid(&b)
+            .await
+            .map(|v| v.ends_with(&format!(": {}", t.name("a"))));
+        assert_eq!(said, warns.then_some(true), "{end}");
+        assert!(
+            paid(&t.pay("c")).await.is_none(),
+            "{end}: another reference"
+        );
     }
 }
 
@@ -2301,6 +2317,82 @@ async fn taxpay_two_prepares_one_payment() {
     assert_eq!(code(b.keep(&r).await), "PreparedStale");
     assert_eq!(t.kept("a").await.unwrap().unwrap().answered, 7);
     a.keep(&r).await.unwrap();
+}
+
+/// OPL-0010, 8: of two payments of one reference prepared before either was sent the second is told: by this process or by another on
+/// the same store it is stale, and nothing of it is written or sent. Shown the other by name and confirmed it goes through, whatever
+/// became of that one since; a word given over one earlier payment is none over two.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_compared_at_submit() {
+    for other_process in [false, true] {
+        let t = T::one().await;
+        let u = t.peer().await;
+        let second = if other_process { &u } else { &t };
+        let on = |id: &str, salt, batch: &str| ZetherTaxPayment {
+            batch: batch.into(),
+            ..t.invoiced(id, salt)
+        };
+        let b = on("b", 7, "1");
+        let one = t.both(&on("a", 7, "0")).await.unwrap();
+        let two = second.both(&b).await.unwrap();
+        let free = second.both(&on("c", 8, "2")).await.unwrap();
+        let q = second.s.op().quote(two.clone(), SubmitPath::Gateway).await;
+        let op = t.submit(one).await;
+        let late = second.s.op().submit(two, q.unwrap()).await;
+        assert_eq!(
+            code(late),
+            "PreparedStale",
+            "another process {other_process}"
+        );
+        assert_eq!(state::rows(&t.s).await.unwrap().len(), 1);
+        assert_eq!(t.sends(), 1);
+        // another reference
+        second.submit(free).await;
+        // told and confirmed
+        let row = state::row(&t.s, &op).await.unwrap();
+        for (i, since) in ["", "landed", "built again", "expired", "pruned"]
+            .iter()
+            .enumerate()
+        {
+            state::force(&t.s, &row).await.unwrap();
+            let r = on(&format!("b{i}"), 7, &(3 + i).to_string());
+            let v = second.review(&r).await.unwrap();
+            assert!(of(&v, "warning.paid").unwrap().contains(&op), "{since}");
+            let p = second.prepare(&r, &v.confirm).await.unwrap();
+            let mut now = row.clone();
+            match *since {
+                "" => {}
+                "pruned" => t.ended_long_ago(&op, "landed").await,
+                "built again" => {
+                    now.op = "built again".into();
+                    state::force(&t.s, &now).await.unwrap();
+                }
+                end => {
+                    now.state = end.into();
+                    state::force(&t.s, &now).await.unwrap();
+                }
+            }
+            second.submit(p).await;
+        }
+    }
+    // the word is over the names
+    let t = T::one().await;
+    let op = t.submit(t.both(&t.invoiced("a", 7)).await.unwrap()).await;
+    let mut b = t.invoiced("b", 7);
+    b.batch = "1".into();
+    let one = t.review(&b).await.unwrap();
+    let mut other = state::row(&t.s, &op).await.unwrap();
+    (other.op, other.payment) = ("another".into(), Some(t.name("another")));
+    state::force(&t.s, &other).await.unwrap();
+    assert_eq!(
+        code(t.prepare(&b, &one.confirm).await),
+        "TaxReadUnconfirmed"
+    );
+    let two = t.review(&b).await.unwrap();
+    assert_ne!(one.confirm, two.confirm);
+    let said = of(&two, "warning.paid").unwrap();
+    assert!(said.contains(&op) && said.contains("another"), "{said}");
+    t.prepare(&b, &two.confirm).await.unwrap();
 }
 
 /// OPL-0010, 4: a pruned payment answers what its rows answered; a row the chain has not decided is never pruned.

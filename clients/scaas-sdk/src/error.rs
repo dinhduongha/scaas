@@ -17,6 +17,9 @@ macro_rules! own_codes {
             /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
             /// figures, the limits and what fits instead (PTX-0041).
             TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>),
+            /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
+            /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
+            PayIdPaid(Vec<String>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -34,6 +37,7 @@ macro_rules! own_codes {
                     $(SdkError::$v => stringify!($v),)*
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
+                    SdkError::PayIdPaid(_) => "PayIdPaid",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                 }
@@ -250,8 +254,6 @@ own_codes! {
     QrAmountNotScaled,
     /// a payment request without a signature this wallet could check: built only once the person has confirmed it
     InvoiceUnsigned,
-    /// a payment under a reference this wallet has already paid: built only once the person has confirmed it
-    PayIdPaid,
     /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
     TaxReadUnconfirmed,
     /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event

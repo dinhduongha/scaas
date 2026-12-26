@@ -434,7 +434,7 @@ pub fn payment(seed: &str, id: &str) -> PqzTaxPayment {
         envelope: env(),
         read_with: vec![],
         read_agreed: false,
-        paid_confirmed: false,
+        paid_confirmed: vec![],
     }
 }
 

@@ -214,7 +214,6 @@ fn profile_codes_appended() {
         "QrAmountNotAllowed",
         "QrAmountNotScaled",
         "InvoiceUnsigned",
-        "PayIdPaid",
         "TaxReadUnconfirmed",
         "PoolSpendEventUnknown",
         // PQP-0116, PQP-0097, PQP-0098, PQP-0104 (PQZ pool L4 Tasks 19 to 24)

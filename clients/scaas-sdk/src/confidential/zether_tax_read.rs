@@ -1114,13 +1114,14 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
 pub(crate) struct Others {
     /// [`others`]' first answer
     pub last_account: Option<W>,
-    /// the references, salt and `payNo`, of those on the same token that landed and whose rows are gone
-    pub paid: Vec<(W, W)>,
+    /// those on the same token whose rows are gone and that landed, or may have (their nonce is spent): name and reference, salt
+    /// and `payNo`
+    pub paid: Vec<(String, (W, W))>,
 }
 
 /// The tax account of this seed's latest other payment to the same seller on the same token: from whichever of its accounts; from a
 /// note of that pool, by the shelf `notes`; and by its row among `rows`, whoever of the seed owned it, its record kept or lost.
-/// With it the references of those that landed, as far as their records are kept.
+/// With it the references of those whose rows are gone and that were paid or may have been, as far as their records are kept.
 pub(crate) async fn others(
     sdk: &Sdk,
     seed: &OpenSeed,
@@ -1133,7 +1134,7 @@ pub(crate) async fn others(
     rows: &[state::Row],
 ) -> Result<Others, SdkError> {
     let mut others = vec![];
-    let (taxes, landed) = state::kept_taxes(sdk).await?;
+    let (taxes, made) = state::kept_taxes(sdk).await?;
     for (k, v) in taxes {
         let from = Sealed::deserialize(&v).ok().map(|s| unhex(&s.from));
         let from = from.and_then(|f| W::try_from(f.ok()?).ok());
@@ -1168,8 +1169,9 @@ pub(crate) async fn others(
         }
     }
     others.retain(|(_, r)| (&r.read.chain, r.read.token) == (&now.chain, now.token));
-    let paid = others.iter().filter(|(n, _)| landed.contains(n));
-    let paid = paid.filter_map(|(_, r)| r.meta).collect();
+    let paid = others.iter().filter(|(n, _)| made.contains(n));
+    let paid = paid.filter_map(|(n, r)| Some((n.clone(), r.meta?)));
+    let paid = paid.collect();
     let kept = others
         .into_iter()
         .filter(|(_, r)| !r.built.is_empty() && r.read.payee == now.payee)

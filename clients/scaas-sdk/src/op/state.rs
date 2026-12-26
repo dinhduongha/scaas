@@ -165,6 +165,13 @@ impl Row {
         self.payment.as_deref() == Some(name) && !self.pending()
     }
 
+    /// The word `k` of the terms a taxed payment's row carries, from either route.
+    pub(crate) fn term(&self, k: &str) -> Option<&str> {
+        let m = &self.message;
+        let at = [Some(m), m.get("args"), m.get("terms"), m.get("p")];
+        at.into_iter().flatten().find_map(|v| v.get(k)?.as_str())
+    }
+
     /// The attempts of one payment this row is one of ([`super::rebuild`]).
     #[cfg(feature = "zether")]
     pub(crate) fn group(&self) -> Option<&str> {
@@ -395,6 +402,31 @@ impl Past {
     }
 }
 
+/// The payments of one reference, by name, each with an operation of it.
+pub(crate) type Told = std::collections::BTreeSet<(String, String)>;
+
+/// The other payments than `name` among `rows` that carry the reference `pay_id` on (chain, token) and of which nobody can say that
+/// they were not made or will not be (OPL-0010, 8): landed, a balance's nonce spent, able to land, waiting for a verdict. Only one
+/// that spent nothing is left out. No reference (0) is nobody's.
+pub(crate) fn same_reference<'a>(
+    rows: impl IntoIterator<Item = &'a Row>,
+    name: &str,
+    (chain, token): (&str, &str),
+    pay_id: &str,
+) -> Told {
+    let id = pay_id.trim_start_matches("0x");
+    if id.bytes().all(|b| b == b'0') {
+        return Told::new();
+    }
+    rows.into_iter()
+        .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
+        .filter(|r| r.end() != Some(End::Expired) && r.term("payId") == Some(pay_id))
+        // a row that names no payment is one of its own
+        .map(|r| (r.payment.clone().unwrap_or(r.op.clone()), r.op.clone()))
+        .filter(|(of, _)| of != name)
+        .collect()
+}
+
 /// What `submit` checks and writes in one step with the row of a taxed payment.
 #[cfg_attr(not(any(feature = "pqz", feature = "zether")), allow(dead_code))]
 pub(crate) struct Paying {
@@ -404,6 +436,8 @@ pub(crate) struct Paying {
     pub read_at: Option<u64>,
     /// what its prepare was decided on
     pub seen: Past,
+    /// the other payments of its reference that its prepare saw, and the person with it
+    pub told: Told,
     /// the kept record of a balance's payment, this build in it; `None`: kept elsewhere
     pub record: Option<Value>,
 }
@@ -627,7 +661,8 @@ pub(crate) fn alone(ops: &[Row], row: &Row, own: &str, beside: &[String]) -> boo
 /// taxed payment those of the payment on any other, so that one of it is sent.
 /// `beside`: the refused attempts a payment is built again beside. `LaneCommitted`, nothing written: another operation holds its
 /// nonce since, or one of these is no longer refused. `paying`: the taxed payment `row` is a try of, its record written with the
-/// row; `PreparedStale`, nothing written: its past is not what the prepare saw.
+/// row; `PreparedStale`, nothing written: its past is not what the prepare saw, or another payment of its reference is there that
+/// was not (OPL-0010, 3 and 8). A hidden set's payment looks at the main ones too, under the item's lock.
 pub(crate) async fn put_new(
     sdk: &Sdk,
     row: &Row,
@@ -635,8 +670,16 @@ pub(crate) async fn put_new(
     paying: Option<&Paying>,
 ) -> Result<(), SdkError> {
     let mut stale = false;
-    let mut add = |ops: &mut Vec<Row>, now: Option<Past>| {
-        if now.as_ref() != paying.map(|p| &p.seen) {
+    let mut add = |ops: &mut Vec<Row>, main: &[Row], now: Option<Past>| {
+        let told = |p: &Paying| {
+            let all = ops.iter().filter(|r| r.hidden == row.hidden).chain(main);
+            let at = (row.chain.as_str(), row.contract.as_str());
+            let id = row.term("payId").unwrap_or_default();
+            let others = same_reference(all, &p.name, at, id);
+            // none new, by its name alone: one the person was told of may have landed, ended or been built again since
+            others.iter().all(|o| p.told.iter().any(|t| t.0 == o.0))
+        };
+        if now.as_ref() != paying.map(|p| &p.seen) || !paying.is_none_or(told) {
             stale = true;
             return None;
         }
@@ -651,15 +694,24 @@ pub(crate) async fn put_new(
         Some(())
     };
     let done = match &row.hidden {
-        Some(set) => in_session(sdk, set, |ops| {
-            let now = paying.map(|p| Past::of(&p.name, &of_set(ops, set), None));
-            add(ops, now)
-        })?,
+        Some(set) => {
+            let (_lock, main) = match paying {
+                Some(_) => {
+                    let lock = sdk.store.lock(STATE.into()).await.map_err(io)?;
+                    (Some(lock), load(sdk).await?.1.ops)
+                }
+                None => (None, vec![]),
+            };
+            in_session(sdk, set, |ops| {
+                let now = paying.map(|p| Past::of(&p.name, &of_set(ops, set), None));
+                add(ops, &main, now)
+            })?
+        }
         None => {
             let write = update_if(sdk, |st| {
                 let ended = |p: &Paying| st.payments.get(&p.name).copied();
                 let now = paying.map(|p| Past::of(&p.name, &st.ops, ended(p)));
-                add(&mut st.ops, now)?;
+                add(&mut st.ops, &[], now)?;
                 #[cfg(any(feature = "pqz", feature = "zether"))]
                 if let Some((p, v)) = paying.and_then(|p| Some((p, p.record.as_ref()?))) {
                     st.keep_tax(&p.name, v);
@@ -749,14 +801,14 @@ pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, 
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
 
-/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed.
+/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed or whose nonce was spent.
 #[cfg(feature = "zether")]
 pub(crate) async fn kept_taxes(
     sdk: &Sdk,
 ) -> Result<(std::collections::BTreeMap<String, Value>, Vec<String>), SdkError> {
     let st = load(sdk).await?.1;
-    let landed = st.payments.into_iter().filter(|p| p.1 == End::Landed);
-    Ok((st.tax, landed.map(|p| p.0).collect()))
+    let made = st.payments.into_iter().filter(|p| p.1 != End::Expired);
+    Ok((st.tax, made.map(|p| p.0).collect()))
 }
 
 /// Keeps `v` as the record of the taxed payment `payment` in the place of `was`, the text of the one it was made from (`None`:

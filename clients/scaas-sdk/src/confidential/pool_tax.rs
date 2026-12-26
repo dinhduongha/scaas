@@ -117,6 +117,8 @@ struct Plan {
     /// the payment's name with the record's text it was planned from, and its operations then
     slot: (String, Option<String>),
     past: state::Past,
+    /// the other payments of its reference that `fields` names
+    told: state::Told,
     hidden: bool,
 }
 
@@ -517,7 +519,7 @@ async fn plan(
         seal: r.reference.seal,
         others,
     };
-    let (reference, mut fields) = of.side()?;
+    let (reference, mut fields, told) = of.side()?;
     let delivery = request.is_some();
     let form = of.form(TaxForm {
         entry: ENTRY,
@@ -614,6 +616,7 @@ async fn plan(
         record: k,
         slot: (slot.name, slot.was),
         past: tries.past,
+        told,
         hidden: hidden.is_some(),
     }))
 }
@@ -899,6 +902,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         read_at,
         name: p.slot.0,
         seen: p.past,
+        told: p.told,
         record: None,
     };
     let set = out.t.gas_variants.set(variants).is_ok()

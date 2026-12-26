@@ -295,6 +295,8 @@ struct Plan {
     fields: Vec<ReviewField>,
     confirm: String,
     tries: Tries,
+    /// the other payments of its reference that `fields` names
+    told: state::Told,
 }
 
 /// What this wallet has sent of one payment, by either route and from every account of the seed, as its rows and the chain have it.
@@ -429,9 +431,7 @@ pub(super) fn own(k: &str, v: String) -> ReviewField {
 
 /// The word `k` of the terms a taxed payment's row carries, from either route.
 pub(super) fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
-    let m = &r.message;
-    let at = [Some(m), m.get("args"), m.get("terms"), m.get("p")];
-    at.into_iter().flatten().find_map(|v| v.get(k)?.as_str())
+    r.term(k)
 }
 
 /// The UA `r` pays by `leg`: a payment from a note names it by `word`, one from a balance by the key that the UA is the hash of.
@@ -459,17 +459,6 @@ pub(super) fn payee_of(r: &Row) -> Option<W> {
 /// The tax account of `r`.
 pub(super) fn tax_account_of(r: &Row) -> Option<W> {
     receiver(r, ("taxAccount", "tax"))
-}
-
-/// Whether another payment than `name` of this wallet on `token` has landed or may still under the reference `id`.
-fn paid(rows: &[Row], name: &str, chain: &str, token: &str, id: &str) -> bool {
-    id != hex(&[0; 32])
-        && rows
-            .iter()
-            .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-            .filter(|r| r.may_land() || r.state == "landed")
-            .filter(|r| r.payment.as_deref() != Some(name))
-            .any(|r| term(r, "payId") == Some(id))
 }
 
 /// The word for what the person is shown: over all of it, the changes too.
@@ -533,8 +522,9 @@ pub(super) struct Paying<'a> {
 }
 
 impl Paying<'_> {
-    /// The rule over the amounts, the reference to build with, and what both routes show of the payment.
-    pub(super) fn side(&self) -> Result<(PayReference, Vec<ReviewField>), SdkError> {
+    /// The rule over the amounts, the reference to build with, what both routes show of the payment, and the other payments of its
+    /// reference that this names.
+    pub(super) fn side(&self) -> Result<(PayReference, Vec<ReviewField>, state::Told), SdkError> {
         let (k, pay, r) = (self.record, self.pay, &self.record.read);
         match self.leg.map(|f| r.own_key(&f.payee)) {
             None | Some(Some(true)) => {}
@@ -619,10 +609,20 @@ impl Paying<'_> {
         }
         let token = hex(&r.token);
         let t = self.tries;
-        let gone = k.meta.is_some_and(|m| self.others.paid.contains(&m));
-        if gone || paid(&t.rows, &t.name, &r.chain, &token, &hex(&id)) {
-            let v = "a payment of this wallet already carries this reference";
-            fields.push(own("warning.paid", v.into()));
+        let mut told = state::same_reference(&t.rows, &t.name, (&r.chain, &token), &hex(&id));
+        let gone = self.others.paid.iter().filter(|p| Some(p.1) == k.meta);
+        for (name, _) in gone {
+            // no operation of it is left: by the payment's own name
+            if !told.iter().any(|x| x.0 == *name) {
+                told.insert((name.clone(), name.clone()));
+            }
+        }
+        if !told.is_empty() {
+            // each by name: the word to confirm is another once there is one more
+            let ops: Vec<_> = told.iter().map(|x| x.1.as_str()).collect();
+            let ops = ops.join(", ");
+            let v = format!("a payment of this wallet already carries this reference: {ops}");
+            fields.push(own("warning.paid", v));
         }
         if let Some(v) = self.refused_and_live(&token) {
             fields.push(own("warning.live", v));
@@ -637,7 +637,7 @@ impl Paying<'_> {
         if let Some(last) = self.others.last_account.filter(|a| *a != r.tax_account) {
             fields.push(own("warning.taxAccount", hex(&last)));
         }
-        Ok((reference, fields))
+        Ok((reference, fields, told))
     }
 
     /// The operations of this wallet to the same payee that a relayer refused and the chain may still take, with their last moment:
@@ -757,7 +757,7 @@ impl ZetherTaxPayment {
             seal: self.reference.seal,
             others,
         };
-        let (reference, fields) = of.side()?;
+        let (reference, fields, told) = of.side()?;
         let form = of.form(TaxForm {
             entry: ENTRY,
             envelopes: envelopes(&self.reference).map(u8::from).iter().sum(),
@@ -780,6 +780,7 @@ impl ZetherTaxPayment {
             fields,
             confirm,
             tries,
+            told,
         })
     }
 }
@@ -1094,6 +1095,7 @@ async fn prepare(
         record: Some(sealed(&by, &p.tries.name, &record)?),
         name: p.tries.name,
         seen: p.tries.past,
+        told: p.told,
     };
     let set = out.t.paying.set(paying);
     set.map_err(|_| SdkError::Internal)?;
