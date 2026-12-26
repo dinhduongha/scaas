@@ -1808,6 +1808,7 @@ pub(crate) fn typed_data_of(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
