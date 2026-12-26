@@ -133,40 +133,90 @@ impl Op {
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move {
-                let held = state::row(&sdk, &op).await?;
-                let (now, row) = seen(&sdk, &held).await?;
-                if now != stored(&held) {
-                    match state::put_held(&sdk, &row, &held).await? {
-                        state::Held::Written => {}
-                        // attached or sent meanwhile: the next read follows the row as it is now
-                        state::Held::Moved => return Ok(now),
-                        // removed meanwhile (OPL-0005 (a))
-                        state::Held::Gone => return Err(SdkError::Argument),
-                    }
-                    state::announce(&sdk, &row, now.clone());
-                }
-                Ok(now)
-            })
+            .spawn(async move { Ok(followed(&sdk, &op).await?.0) })
             .await
     }
+}
+
+/// [`Op::state`] of `op`, with the final block a pool entry's was decided at ([`seen`]).
+pub(crate) async fn followed(sdk: &Arc<Sdk>, op: &str) -> Result<(OpState, Option<u64>), SdkError> {
+    let held = state::row(sdk, op).await?;
+    let (now, row, at) = seen(sdk, &held).await?;
+    if now != stored(&held) {
+        match state::put_held(sdk, &row, &held).await? {
+            state::Held::Written => {}
+            // attached or sent meanwhile: the next read follows the row as it is now
+            state::Held::Moved => return Ok((now, at)),
+            // removed meanwhile (OPL-0005 (a))
+            state::Held::Gone => return Err(SdkError::Argument),
+        }
+        state::announce(sdk, &row, now.clone());
+    }
+    Ok((now, at))
+}
+
+/// Whether one read decides (CLI-RPC-0009): the agreed one, or under failover the first endpoint's where it is not `discovered`.
+fn decisive(pool: &scaas_rpc::evm::EvmPool, members: &[usize]) -> bool {
+    pool.pool().policy() == Policy::StrictMajority
+        || (members == [0] && pool.pool().class(0) != Class::Discovered)
+}
+
+/// The nonces at a final block of every own account a transaction of one of `rows`, all of one chain, went out from (ZAP-0060).
+/// `None`: there is none to ask, or no decisive answer, which settles nothing.
+#[cfg(feature = "zether-anon")]
+pub(crate) async fn nonces(sdk: &Sdk, rows: &[Row]) -> Option<state::Nonces> {
+    let live = rows.iter().filter(|r| !r.terminal());
+    let who = live.flat_map(|r| r.tried.iter().flatten());
+    let who: std::collections::BTreeSet<&String> = who.map(|(who, _)| who).collect();
+    if who.is_empty() {
+        return None;
+    }
+    let (chain_profile, _, pool) = evm(sdk, &rows.first()?.chain).ok()?;
+    let (who, of) = (&who, &pool);
+    let read = |at| async move {
+        let mut all = std::collections::BTreeMap::new();
+        for w in who {
+            // an account that is none is not answered
+            if let Ok(a) = w.parse::<Address>() {
+                all.insert((*w).clone(), of.nonce_at_block(&at, a).await?);
+            }
+        }
+        Ok::<_, ReadError>(all)
+    };
+    let choice = final_block(&chain_profile);
+    let a = pool
+        .read_at_block(choice, Purpose::Plain, read)
+        .await
+        .ok()?;
+    decisive(&pool, &a.members).then_some((a.number, a.value))
 }
 
 /// The state of the operation `op` as the chain has it now, for a prepare: its row stays as it is stored (OPL-0010, 3).
 #[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn look(sdk: &Arc<Sdk>, op: &str) -> Result<OpState, SdkError> {
-    Ok(seen(sdk, &state::row(sdk, op).await?).await?.0)
+    Ok(look_at(sdk, op).await?.0)
 }
 
-/// The state of the row `held` as the chain has it now, with the row that says so; nothing is written. A terminal one is final and
-/// not read again, but for a taxed payment's `Reverted`.
-async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row), SdkError> {
+/// [`look`], with the final block a pool entry's state was decided at ([`seen`]).
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) async fn look_at(sdk: &Arc<Sdk>, op: &str) -> Result<(OpState, Option<u64>), SdkError> {
+    let (now, _, at) = seen(sdk, &state::row(sdk, op).await?).await?;
+    Ok((now, at))
+}
+
+/// The state of the row `held` as the chain has it now, with the row that says so and, of a pool entry a decisive read followed, the
+/// final block it was read at; nothing is written. A terminal one is final and not read again, but for a taxed payment's `Reverted`.
+async fn seen(
+    sdk: &Arc<Sdk>,
+    held: &state::Row,
+) -> Result<(OpState, state::Row, Option<u64>), SdkError> {
+    let mut read_at = None;
     let mut row = held.clone();
     let was = stored(&row);
     // of a taxed payment a revert decides nothing: its bytes may be sent again (OPL-0010)
     let reverted = row.state == "reverted" && row.payment.is_some();
     if (was.is_terminal() && !reverted) || row.state == "imported" {
-        return Ok((was, row));
+        return Ok((was, row, None));
     }
     let (chain_profile, _, pool) = evm(sdk, &row.chain)?;
     let choice = final_block(&chain_profile);
@@ -175,7 +225,9 @@ async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row)
     } else if row.kind == "registry" {
         registry_state(&pool, &row, choice).await?
     } else if row.pool.is_some() {
-        pool_state(&pool, &mut row, choice).await?
+        let (now, at) = pool_state(&pool, &mut row, choice).await?;
+        read_at = at;
+        now
     } else {
         let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
         let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
@@ -255,7 +307,7 @@ async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row)
         };
         let a = read(choice).await?;
         let strict = pool.pool().policy() == Policy::StrictMajority;
-        let decisive = strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
+        let decisive = decisive(pool, &a.members);
         let ((landed, spent, ts), at) = a.value;
         // a decisive read at the final block without the event: the blocks up to it need no second look
         if decisive && landed.is_none() {
@@ -294,7 +346,7 @@ async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row)
         }
     };
     if reverted && !now.is_terminal() {
-        return Ok((was, row));
+        return Ok((was, row, read_at));
     }
     if now != was {
         if now.is_terminal() {
@@ -320,7 +372,7 @@ async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row)
             OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
         }
     }
-    Ok((now, row))
+    Ok((now, row, read_at))
 }
 
 #[cfg(not(feature = "zether-anon"))]
@@ -328,7 +380,7 @@ async fn pool_state(
     _: &scaas_rpc::evm::EvmPool,
     _: &mut Row,
     _: BlockChoice,
-) -> Result<OpState, SdkError> {
+) -> Result<(OpState, Option<u64>), SdkError> {
     Err(SdkError::FeatureMissing)
 }
 
@@ -468,13 +520,13 @@ pub(crate) fn ended(
 
 /// [`OpState`] of the pool row `row`. `Landed` names the final block that shows its record, not the block it landed in: state
 /// does not say. An ASP post out of the ring is `landed` where a node serves the `PoolAspRoot` event with its own root,
-/// else `consumed` with the reason "sequence passed".
+/// else `consumed` with the reason "sequence passed". With it the block of the read that decided; `None`: none did.
 #[cfg(feature = "zether-anon")]
 async fn pool_state(
     pool: &scaas_rpc::evm::EvmPool,
     row: &mut Row,
     choice: BlockChoice,
-) -> Result<OpState, SdkError> {
+) -> Result<(OpState, Option<u64>), SdkError> {
     use super::row::Ends;
     let p = row.pool.clone().ok_or(SdkError::Internal)?;
     let token = super::addr20(&row.contract)?;
@@ -502,10 +554,9 @@ async fn pool_state(
     // delivery may come in different runs
     let (mut e, block, hash) = loop {
         let a = read(choice_now, from).await?;
-        if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
-            return Ok(OpState::InFlight {
-                detail: tx_detail(pool, row, choice).await,
-            });
+        if !decisive(pool, &a.members) {
+            let detail = tx_detail(pool, row, choice).await;
+            return Ok((OpState::InFlight { detail }, None));
         }
         let (s, block, hash) = a.value;
         let next = s.next;
@@ -555,14 +606,15 @@ async fn pool_state(
         }
     }
     let basis = crate::events::Basis::of(strict);
-    Ok(match e {
+    let now = match e {
         Ended::Landed => OpState::Landed { block, hash },
         Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
         Ended::Expired => OpState::Expired { basis },
         Ended::Live => OpState::InFlight {
             detail: tx_detail(pool, row, choice).await,
         },
-    })
+    };
+    Ok((now, Some(block)))
 }
 
 /// An EVM native send (no operation nonce) by `tx_state`'s own terminal facts (spec §13.5): final and successful is

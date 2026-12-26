@@ -739,8 +739,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
   `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
-  confirmed choice kept sealed (an attempt sent from an own account holds its gateway until that transaction was refused before
-  it was sent, failed or was replaced; a further attempt through a gateway, after one that was sent, carries the same nullifier,
+  confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
+  past at a final block, or the attempt's last block is; one refused before it was sent holds nothing; a further attempt through a gateway, after one that was sent, carries the same nullifier,
   so that gateway can tie its client to the own account and to the payment); `Op::revise` the same with another chosen change or
   payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that

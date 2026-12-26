@@ -734,6 +734,7 @@ impl Op {
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
                     read_at: prepared.t.paying.get().and_then(|p| p.read_at),
+                    tried: prepared.t.pool.get().map(|_| Default::default()),
                 };
                 #[cfg(feature = "zether-anon")]
                 let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {
@@ -1494,7 +1495,22 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
                 Err(e) => return Err(super::sim(e)),
             }
         }
-        let sent = match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
+        let raw = unhex(raw)?;
+        // ZAP-0060: the account and its nonce kept before anything leaves; nothing goes out where that is not written
+        if row.tried.is_some() {
+            let who = row.payer.as_ref().ok_or(SdkError::Internal)?;
+            let (who, nonce) = (
+                who.to_ascii_lowercase(),
+                row.tx_nonce.ok_or(SdkError::Internal)?,
+            );
+            let mut noted = row.clone();
+            noted.sent_by(who, nonce);
+            if !state::put(sdk, &noted).await? {
+                return Ok((InFlight::Signed, None));
+            }
+            row.tried = noted.tried;
+        }
+        let sent = match pool.broadcast(&raw, Fanout::All).await? {
             BroadcastOutcome::Sent { .. } => InFlight::Sent,
             BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
         };

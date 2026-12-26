@@ -127,6 +127,7 @@ impl Op {
                     attempt: None,
                     payment: None,
                     read_at: None,
+                    tried: p.t.pool.get().map(|_| Default::default()),
                     hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))

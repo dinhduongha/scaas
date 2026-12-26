@@ -303,11 +303,65 @@ fn line(p: &Arc<Prepared>, n: &str) -> Option<String> {
 }
 
 fn payer(d: &D) -> KeyRef {
+    payer_at(d, 0)
+}
+
+fn payer_at(d: &D, index: u32) -> KeyRef {
     KeyRef::Native {
         seed: d.r.seed.clone(),
         network: "evm".into(),
-        index: 0,
+        index,
     }
+}
+
+/// The nonces the chain answers by account, `None`: that account's read has no answer. Reads at a named block alone fail: a quote's,
+/// at a tag, are answered.
+type Counts = Arc<std::sync::Mutex<std::collections::BTreeMap<String, Option<u64>>>>;
+
+/// `s` over a chain that answers each account's own nonce, 0 where [`Counts`] has none.
+fn counts(s: &Pass) -> Counts {
+    let all = Counts::default();
+    let of = all.clone();
+    s.d.r.c.lock().unwrap().on_rpc = Some(Arc::new(move |_, q| {
+        if q["method"] != "eth_getTransactionCount" {
+            return None;
+        }
+        let who = q["params"][0].as_str()?.to_ascii_lowercase();
+        let n = of.lock().unwrap().get(&who).copied().unwrap_or(Some(0));
+        Some(match (n, q["params"][1].is_object()) {
+            (None, true) => json!({"error": {"code": -32000, "message": "busy"}}),
+            (n, _) => json!({"result": format!("{:#x}", n.unwrap_or(0))}),
+        })
+    }));
+    all
+}
+
+/// The row of `id` once its send ended in `detail`.
+async fn row_at(s: &Pass, id: &str, detail: &str) -> state::Row {
+    for _ in 0..200 {
+        let r = state::row(s.sdk(), id).await.unwrap();
+        if r.detail == detail {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("no {detail}");
+}
+
+/// `p`'s quotes and the confirmation of the account `index` as its payer, with that account's address.
+async fn by_own(
+    s: &Pass,
+    p: &Arc<Prepared>,
+    index: u32,
+) -> (SubmitQuote, ConfirmPayerLink, String) {
+    let payer = payer_at(&s.d, index);
+    let from = crate::op::quote::payer_address(s.sdk(), &payer).unwrap();
+    let path = SubmitPath::SelfRelay { payer };
+    let q = s.sdk().op().quote(p.clone(), path).await.unwrap();
+    let link = ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    (q, link, format!("{from:#x}"))
 }
 
 /// ZAP-0078, CLI-SDK-0004: a hidden set's withdraw is its session's alone. Prepared, sent and followed it writes nothing to
@@ -774,7 +828,8 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     for id in [first.tx_id, r.tx_id] {
         c.lock().unwrap().receipts.insert(id.unwrap(), false);
     }
-    assert_eq!(next(&id).await, "Ok", "both failed");
+    c.lock().unwrap().tx_count = first.tx_nonce.unwrap() + 1;
+    assert_eq!(next(&id).await, "Ok", "the one that was sent failed");
 
     // refused, then cut while it is sent again: it may be out
     let p = s.prepare(ask(false, 33)).await.unwrap();
@@ -787,6 +842,166 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let cut = tokio::spawn(async move { op.resend(of, q).await });
     row(&id, "Signed").await;
     cut.abort();
+}
+
+/// ZAP-0060, review row S-13: an entry two own accounts sent holds its relayer while the first one's transaction may land, whatever
+/// became of the second's: over a restart, and where its nonce has no answer. A nonce past at a final block frees it; one record
+/// an account, of the higher nonce, which no copy of the row drops; a refused simulation leaves none. A row of an older build is
+/// held while it carries an own account's transaction.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_relayer_held_by_first_account() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let (op, c, now) = (s.sdk().op(), &s.d.r.c, counts(&s));
+    let set = |who: &str, n: Option<u64>| {
+        now.lock().unwrap().insert(who.into(), n);
+    };
+    let next = async |id: &str| code(s.next(id).await);
+
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let (q0, link0, a0) = by_own(&s, &p, 0).await;
+    let (q1, link1, a1) = by_own(&s, &p, 1).await;
+    assert_ne!(a0, a1);
+    let gateway = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    let id = op.submit_linked(p, q0.clone(), link0.clone()).await;
+    let id = id.unwrap();
+    let n0 = row_at(&s, &id, "Sent").await.tx_nonce.unwrap();
+    op.resend(id.clone(), gateway.clone()).await.unwrap();
+    row_at(&s, &id, "Queued").await;
+    let again = op.resend_linked(id.clone(), q1, link1, None);
+    again.await.unwrap();
+    let r = row_at(&s, &id, "Sent").await;
+    let n1 = r.tx_nonce.unwrap();
+    let both = std::collections::BTreeMap::from([(a0.clone(), n0), (a1.clone(), n1)]);
+    assert_eq!(r.tried, Some(both), "each account, its nonce");
+    c.lock().unwrap().receipts.insert(r.tx_id.unwrap(), false);
+    set(&a1, Some(n1 + 1));
+    assert_eq!(next(&id).await, "NoFreeRelayer", "the first one's stands");
+    let after = s.d.r.reopened().await;
+    s.scan(&after).await;
+    let api = after.confidential();
+    let r = api.zether_anon_withdraw_next(id.clone()).await;
+    assert_eq!(code(r), "NoFreeRelayer", "after a restart");
+    set(&a0, None);
+    assert_eq!(next(&id).await, "NoFreeRelayer", "no answer");
+    set(&a0, Some(n0 + 1));
+    assert_eq!(next(&id).await, "Ok", "both are past");
+
+    // the first account again, at a later nonce
+    op.resend(id.clone(), gateway).await.unwrap();
+    row_at(&s, &id, "Queued").await;
+    let mut later = q0;
+    later.tx_nonce = n0 + 1;
+    let again = op.resend_linked(id.clone(), later, link0, None);
+    again.await.unwrap();
+    let mut held = row_at(&s, &id, "Sent").await;
+    let one = std::collections::BTreeMap::from([(a0.clone(), n0 + 1), (a1.clone(), n1)]);
+    assert_eq!(held.tried, Some(one.clone()), "one record an account");
+    assert_eq!(next(&id).await, "NoFreeRelayer", "its later one stands");
+    set(&a0, Some(n0 + 2));
+    assert_eq!(next(&id).await, "Ok", "its later one is past");
+    let other = format!("0x{}", "77".repeat(20));
+    held.tried = Some([(a0.clone(), n0), (other.clone(), 7)].into());
+    assert!(state::put(s.sdk(), &held).await.unwrap());
+    let kept = state::row(s.sdk(), &id).await.unwrap().tried.unwrap();
+    let mut all = one;
+    all.insert(other, 7);
+    assert_eq!(kept, all, "what either copy holds");
+
+    // refused at its simulation
+    let p = s.prepare(ask(false, 31)).await.unwrap();
+    let (q, link, _) = by_own(&s, &p, 0).await;
+    let (sent, own) = {
+        let mut c = c.lock().unwrap();
+        let own = std::mem::replace(&mut c.gas, q.gas_limit * 2);
+        (c.sent.len(), own)
+    };
+    let id = op.submit_linked(p, q, link).await.unwrap();
+    let mut r = row_at(&s, &id, "SimRefused").await;
+    c.lock().unwrap().gas = own;
+    assert_eq!(r.tried, Some(Default::default()), "nothing went out");
+    assert_eq!(c.lock().unwrap().sent.len(), sent);
+    assert_eq!(next(&id).await, "Ok", "refused");
+    r.tried = None;
+    state::force(s.sdk(), &r).await.unwrap();
+    assert_eq!(next(&id).await, "NoFreeRelayer", "an older build's row");
+    r.raw = None;
+    state::force(s.sdk(), &r).await.unwrap();
+    assert_eq!(next(&id).await, "Ok", "no own account's transaction");
+}
+
+/// ZAP-0060: past the entry's last block no transaction of it may land, so a nonce that still stands holds its relayer no more. The
+/// group goes on by its other attempt.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_relayer_free_past_the_last_block() {
+    let s = Pass::new("lineage_bundle", &[2, 5]).await;
+    let (op, c, _now) = (s.sdk().op(), &s.d.r.c, counts(&s));
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let (q, link, _) = by_own(&s, &p, 0).await;
+    let one = op.submit_linked(p, q, link).await.unwrap();
+    let until = row_at(&s, &one, "Sent").await.pool.unwrap().until;
+    s.d.later();
+    let two = s.next(&one).await.unwrap();
+    let two = s.send(s.sdk(), &two).await;
+    assert_eq!(code(s.next(&two).await), "NoFreeRelayer", "both held");
+    {
+        let mut c = c.lock().unwrap();
+        (c.head, c.finalized) = (until + 1, until);
+    }
+    assert_eq!(code(s.next(&two).await), "NoFreeRelayer", "its last block");
+    c.lock().unwrap().finalized = until + 1;
+    assert_eq!(code(s.next(&two).await), "Ok", "past it");
+}
+
+/// ZAP-0060: the recorded nonces are read before the row's state, at no later block. A transaction that lands as they are asked
+/// for ends the operation: the relayer is never freed beside it. One that stands in that read holds the relayer, and the next
+/// call finds the row landed. An endpoint whose final block went back for the row's own read settles nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_relayer_nonces_read_before_the_row() {
+    for (case, want) in [
+        ("lands as asked", "Argument"),
+        ("stands", "NoFreeRelayer"),
+        ("behind", "NoFreeRelayer"),
+        ("past", "Ok"),
+    ] {
+        let s = Pass::new("lineage_bundle", &[2]).await;
+        let (op, c, now) = (s.sdk().op(), &s.d.r.c, counts(&s));
+        let p = s.prepare(ask(false, 30)).await.unwrap();
+        let (q, link, who) = by_own(&s, &p, 0).await;
+        let id = op.submit_linked(p.clone(), q, link).await.unwrap();
+        let n = row_at(&s, &id, "Sent").await.tx_nonce.unwrap();
+        s.d.later();
+        let before = c.lock().unwrap().storage.clone();
+        s.land(&p);
+        let landed = std::mem::replace(&mut c.lock().unwrap().storage, before);
+        let inner = c.lock().unwrap().on_rpc.clone().unwrap();
+        let (of, count) = (now.clone(), who.clone());
+        let words = landed.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |c, q| {
+            if q["method"] == "eth_getTransactionCount" && q["params"][1].is_object() {
+                match case {
+                    "stands" => (),
+                    "behind" => c.finalized -= 2,
+                    "lands as asked" => c.storage = words.clone(),
+                    _ => (),
+                }
+                if case != "stands" {
+                    of.lock().unwrap().insert(count.clone(), Some(n + 1));
+                }
+            }
+            inner(c, q)
+        }));
+        assert_eq!(code(s.next(&id).await), want, "{case}");
+        if case == "stands" {
+            c.lock().unwrap().storage = landed;
+            assert_eq!(code(s.next(&id).await), "Argument", "{case}: landed");
+        }
+        let ended = matches!(s.state(&id).await.state, OpState::Landed { .. });
+        assert_eq!(
+            ended,
+            case == "stands" || case == "lands as asked",
+            "{case}"
+        );
+    }
 }
 
 /// ZAP-0077's hidden-amount row: the key is held to the recipient's UA here, the recipient named in no read, the credit found

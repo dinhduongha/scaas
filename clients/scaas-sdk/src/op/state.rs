@@ -120,6 +120,10 @@ pub(crate) struct Row {
     /// of a Zether taxed payment: the block of the build read it was made from ([`Paying::read_at`])
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_at: Option<u64>,
+    /// of a pool entry: each own account a transaction of it went out from, with the highest nonce one carried, written right
+    /// before its broadcast and never cleared (ZAP-0060). Empty: none went out; `None`: any other row, or one of an older build
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<std::collections::BTreeMap<String, u64>>,
     /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
     /// item, announced by no event and listed when the set locks
     #[serde(skip)]
@@ -206,22 +210,37 @@ impl Row {
             && self.lane_target() == o.lane_target()
     }
 
-    /// This stored row written over by `copy`, which may have been read before a post: a gateway that got the job has it, whatever the
-    /// copy says.
+    /// This stored row written over by `copy`, which may have been read before a post or a broadcast: a gateway that got the job has
+    /// it, and an own account a transaction went out from sent it, whatever the copy says.
     fn become_copy(&mut self, copy: &Row) {
-        let posted = std::mem::replace(self, copy.clone()).posted;
-        let new = posted.into_iter().filter(|s| !copy.posted.contains(s));
+        let old = std::mem::replace(self, copy.clone());
+        let new = old.posted.into_iter().filter(|s| !copy.posted.contains(s));
         self.posted.extend(new);
+        for (who, nonce) in old.tried.into_iter().flatten() {
+            self.sent_by(who, nonce);
+        }
     }
 
-    /// Whether its own account's transaction can land no more: refused at its simulation and never sent, final and failed, or
-    /// replaced. One that was sent, or may have been, is not known to be gone by what an endpoint or a later simulation said.
+    /// Records that a transaction of it at `nonce` goes out from the own account `who`: a later nonce settles an earlier one.
+    pub(crate) fn sent_by(&mut self, who: String, nonce: u64) {
+        let held = self.tried.get_or_insert_default().entry(who).or_default();
+        *held = nonce.max(*held);
+    }
+
+    /// Whether no transaction of an own account may land any more. `read`: the block a decisive read of those accounts' nonces was
+    /// at, with them; `at`: the block the row's own state was read at, no earlier, or a transaction that landed between the two
+    /// would look settled beside a row that looks live.
     #[cfg(feature = "zether-anon")]
-    pub(crate) fn self_relay_over(&self) -> bool {
-        match self.detail.as_str() {
-            "SimRefused" => self.state == "signed",
-            d => d == "TxFinalFailed" || d == "TxReplaced",
-        }
+    pub(crate) fn own_sends_over(&self, read: Option<&Nonces>, at: Option<u64>) -> bool {
+        let Some(tried) = &self.tried else {
+            // unknown: held to the block bound if it carries an own account's transaction
+            return self.raw.is_none();
+        };
+        let past = |(block, now): &Nonces| {
+            let over = |(who, n): (&String, &u64)| now.get(who).is_some_and(|c| c > n);
+            at.is_some_and(|at| at >= *block) && tried.iter().all(over)
+        };
+        tried.is_empty() || read.is_some_and(past)
     }
 
     /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
@@ -229,6 +248,10 @@ impl Row {
         (&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)
     }
 }
+
+/// The committed nonces of own accounts, with the final block they were read at.
+#[cfg(feature = "zether-anon")]
+pub(crate) type Nonces = (u64, std::collections::BTreeMap<String, u64>);
 
 /// `target` where the nonce view takes one (CTR-GOV-0033): a router's operation of a derived id. Another struct's `target` (a
 /// `UARelayFee`'s names the call it pays for) is no part of its lane.

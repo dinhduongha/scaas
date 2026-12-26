@@ -293,32 +293,38 @@ async fn rows_of(sdk: &Sdk, group: &str) -> Result<Vec<Row>, SdkError> {
 pub(super) struct Group {
     pub id: String,
     pub rows: Vec<(Row, OpState, Job)>,
+    /// the operations of `rows` no transaction of an own account may land any more ([`Row::own_sends_over`])
+    settled: Vec<String>,
 }
 
 impl Group {
     pub(super) async fn read(sdk: &Arc<Sdk>, id: &str, write: bool) -> Result<Group, SdkError> {
-        let op = Op { sdk: sdk.clone() };
         let state = async |r: &Row| match write {
-            true => op.state(r.op.clone()).await,
-            false => follow::look(sdk, &r.op).await,
+            true => follow::followed(sdk, &r.op).await,
+            false => follow::look_at(sdk, &r.op).await,
         };
         let all = rows_of(sdk, id).await?;
+        // before the rows' states, never after them
+        let nonces = follow::nonces(sdk, &all).await;
         let mut states = vec![];
         for r in &all {
             states.push(state(r).await?);
         }
         // one nullifier: an attempt whose own look came before the block that ended another one is looked at again
         let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
-        if states.iter().any(over) {
+        if states.iter().any(|(st, _)| over(st)) {
             for (r, st) in all.iter().zip(&mut states) {
-                if !st.is_terminal() {
+                if !st.0.is_terminal() {
                     *st = state(r).await?;
                 }
             }
         }
-        let mut rows = vec![];
-        for (r, st) in all.into_iter().zip(states) {
+        let (mut rows, mut settled) = (vec![], vec![]);
+        for (r, (st, at)) in all.into_iter().zip(states) {
             let mut row = state::row(sdk, &r.op).await?;
+            if row.own_sends_over(nonces.as_ref(), at) {
+                settled.push(row.op.clone());
+            }
             let job = match st.is_terminal() || row.state == "imported" {
                 true => Job::Unasked,
                 // a gateway that left the list is not asked
@@ -342,6 +348,7 @@ impl Group {
         Ok(Group {
             id: id.to_owned(),
             rows,
+            settled,
         })
     }
 
@@ -366,17 +373,19 @@ impl Group {
 
     /// Whether a gateway may be given another attempt: none of its live ones holds a job there (ZAP-0060). One it refused at
     /// its intake left no job; the same gateway takes another only when that proof's root has left the head's window, since
-    /// any other refusal is the relayer's own (ZAP-0059).
+    /// any other refusal is the relayer's own (ZAP-0059). One an own account sent holds it until no transaction of any such
+    /// account may land, whatever the row says of the last.
     pub(super) fn free(&self, source: &str, head: &HeadRoots) -> bool {
         self.live()
             .filter(|(r, ..)| r.door.as_deref() == Some(source))
             .all(|(r, _, job)| {
                 let none = *job == Job::Unknown || *job == Job::Unasked;
                 let refused = none && r.detail == "GivenUpByEveryNode";
-                // an own account's: its gateway never got it or has no such job, and its transaction lands no more
+                // an own account's: its gateway never got it or has no such job
                 let without = r.posted.is_empty() || *job == Job::Unknown;
-                let moved = r.path == "self" && without && r.self_relay_over();
-                moved || (refused && attempt(r).is_some_and(|a| !holds(head, &a.roots)))
+                let moved = r.path == "self" && without;
+                let gone = || refused && attempt(r).is_some_and(|a| !holds(head, &a.roots));
+                self.settled.contains(&r.op) && (moved || gone())
             })
     }
 }
