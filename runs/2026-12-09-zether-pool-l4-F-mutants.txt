@@ -1,0 +1,14 @@
+# F mutants at commit f62fdeecd (name | outcome | test)
+cosign-count-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_issue -- cosigner_kem_pk_hash_word
+group-count-unchecked | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_display -- group_published_request_row
+custody-depositor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody -- check_rebuilds_the_record_it_is_asked
+custody-chain-word-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody -- check_rebuilds_the_record_it_is_asked
+custody-unconfirmed-attests | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_custody::tests::custody_attest_rows
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# CI run 51945430217, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
+# group-count-unchecked: killed by its own named test, "group pubreq: count 0, native true" (judged on the log); its
+# expected text was wrong, corrected in 8725d6c89, after this run.
+# F mutants at commit 12e1b3b14 (name | outcome | test)
+group-count-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_display -- group_published_request_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51970755967, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

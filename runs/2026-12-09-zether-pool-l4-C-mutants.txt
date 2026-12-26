@@ -21,3 +21,7 @@ full-tree-own-note-cooperative | killed | CARGO_INCREMENTAL=0 ../../scripts/capp
 19 mutants, 18 killed, 0 survived (0 killed elsewhere), 1 not loaded
 # CI run 51965803642, 2 cells; the log of every kill read: a failed test, no signal, no deadline.
 # evidence-of-the-listed-alone did not build: its edit is corrected in 9503cdb5d, after this run.
+# C mutants at commit 7cd0cfd4b (name | outcome | test)
+evidence-of-the-listed-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::state::changed_delivery_bytes_are_tried_again
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51974465923, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

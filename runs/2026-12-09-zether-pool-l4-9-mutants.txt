@@ -11,3 +11,9 @@ resend-takes-the-requests-own-hash | killed | CARGO_INCREMENTAL=0 ../../scripts/
 9 mutants, 8 killed, 0 survived (0 killed elsewhere), 1 not loaded
 # CI run 51965789233, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
 # resend-reads-the-payees-record did not build: its edit is corrected in 12e1b3b14, after this run.
+# 9 mutants at commit 12e1b3b14 (name | outcome | test)
+resend-reads-the-payees-record | not loaded | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::deposit_for_another_owner_resent_and_imported
+1 mutants, 0 killed, 0 survived (0 killed elsewhere), 1 not loaded
+# CI run 51970771444, 1 cell.
+# did not build again: the reader its edit calls is a test's alone, and cargo builds the plain library beside the tests; its edit
+# is gated the same way in 6445bc0ed, after this run.
