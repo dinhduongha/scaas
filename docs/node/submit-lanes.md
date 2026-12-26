@@ -1291,9 +1291,14 @@ checkpoint or certified time that shows the failure.
    covers: a job's fields move its cost up to the operator's caps, so a lane that stopped for one job too dear would
    be stopped by one free job. Only the configured floor stops the lane itself (`min_relayer_balance`, the
    `balance_floor` breaker, [NODE-LANE-0005](#NODE-LANE-0005)). Enough: the failure counts as the job's. A read not
-   made decides nothing. Where the failure carries no figures and the adapter reads no lane balance (at `dev`: Hedera,
-   where [NET-HED-0012](../networks/hedera.md#NET-HED-0012) is SPECIFIED, Cosmos, Sui and GRAM), the decision is open
-   and comes with that read. A job whose failure counts as the job's never ran, so it is not `reverted` either, but it
+   made decides nothing. **A job may force this kind and harms only itself** (controller call 2026-12-27): where the
+   balance is named by a text that a contract the job calls can write (Solana's log line `insufficient lamports`),
+   such a job waits alone until its deadline, stops no other job and costs no fee, so the kind may be taken from
+   that text. Where the failure carries no figures and the adapter reads no lane balance (at `dev`: Hedera,
+   where [NET-HED-0012](../networks/hedera.md#NET-HED-0012) is SPECIFIED, Sui and GRAM), the decision is open
+   and comes with that read; on Cosmos the code decides, `sdk` 5 with the sequence unused being the fee, and only the
+   wait for the lane's balance comes with that read. A job whose failure counts as the job's never ran, so it is not
+   `reverted` either, but it
    is built again once only: after another transaction of the lane used the slot, or by the pause of point 3. **A job
    that fails the same unused-slot way again is refused by the node itself:** where another transaction of the lane
    has used a slot since, because the lane and the chain worked meanwhile; and at its second such failure in any case
@@ -1322,10 +1327,14 @@ checkpoint or certified time that shows the failure.
    2026-12-27): its bytes can land no more, and a second landing would have no mark to refuse it, so it is built no
    more at that slot and waits only for the reading of its own hashes, which the lane's next jobs do not wait for.
    The lane could do nothing with its place, and two such jobs would stop it. It still ends by its record: a hash
-   that is included ends it by that outcome (`mined`, or a failure under point 1); once the bytes of every hash
-   expired with none included it never ran and is built again; where one of its hashes is kept no more, so that no
-   read tells whether that one ran, `consumed` with `unknown:`. A rebuild at the standing slot signs the same slot
-   and the same mark, so at most one transaction of the job lands. Where the family's
+   that is included ends it by that outcome (`mined`, or a failure under point 1); it never ran, and is built again,
+   once the bytes of every hash expired with none included or, where bytes do not expire, once every block since its
+   send was looked at and none lists a hash of it (Cosmos); where one of its hashes is kept no more, so that no read
+   tells whether that one ran, `consumed` with `unknown:`. Its last end is its signed deadline: where no read can
+   tell before it (bytes that do not expire and a status that shows nothing, as on Solana; a block that was not
+   looked at, after a restart or on an endpoint that keeps it no more), the job ends there, `consumed` with
+   `unknown:`. A rebuild at the standing slot signs the same slot and the same mark, so at most one transaction of
+   the job lands. Where the family's
    bytes are deterministic the rebuild is the same bytes, and that is allowed here: what the rule refuses is a resend
    with no pause. Where a node keeps refused bytes in a cache and so refuses equal bytes again (CometBFT's cache
    where `keep-invalid-txs-in-cache` is set; read at v0.38.21: a transaction that a block lists as failed leaves the
@@ -1341,7 +1350,9 @@ checkpoint or certified time that shows the failure.
    is so on Hedera (the Ethereum bytes, until the nonce is used), on Solana (the durable nonce), on Algorand (the
    group, until `LastValid`: a 4xx at `submit` from one node says nothing of another's pool), on Aptos (until the
    expiration time), and on Cosmos where the bytes went to more than one endpoint and one refused them at `CheckTx`;
-   on any other family the same condition decides (review row ALL-10). The job may be built again meanwhile, since
+   on any other family the same condition decides (review row ALL-10). An expiry that the node holds no more (one
+   kept in memory, after a restart) is not taken as passed: the job's own deadline stands in for it, later and never
+   sooner (controller call 2026-12-27). The job may be built again meanwhile, since
    both sign the same mark and at most one lands for the subject, but it is a job
    [sent before](#sent-before-refused-build): no later refusal ends it `dead` while a kept hash is unsettled
    ([the gate](#settle-sent)). As built `Rejected` forgets the hash on every family.
