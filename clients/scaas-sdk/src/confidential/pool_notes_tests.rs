@@ -841,7 +841,8 @@ async fn scan_requests_are_a_function_of_public_inputs() {
             let n = |l: &str| (0..64).filter(|i| w.read(l, *i)).collect::<Vec<u64>>();
             let (d, _) = w.ckpt().await;
             assert_eq!(n("leaves[U]"), (c.next..d.next).collect::<Vec<_>>());
-            assert_eq!(n("spends[U]"), (c.spend..d.spend).collect::<Vec<_>>());
+            let new: Vec<u64> = (c.spend..d.spend).collect();
+            assert_eq!(n("spends[U]"), new, "the new spends alone");
             assert_eq!(
                 n("deliveries[U].leafIndex"),
                 (c.delivery..d.delivery).collect::<Vec<_>>()
@@ -917,11 +918,14 @@ async fn short_delivery_pages_commit_nothing_for_every_reader() {
         let done = W1::over("creator_lines", "full").await;
         done.scan().await;
         let (d, _) = done.ckpt().await;
-        for (label, last) in [
+        let (c, _) = w.ckpt().await;
+        for (label, at) in [
             ("deliveries[U].leafIndex", d.delivery - 1),
+            // the first new one: no record before it in this read whose leaf it could fall behind
+            ("deliveries[U].leafIndex", c.delivery),
             ("spends[U]", d.spend - 1),
         ] {
-            let slot = keyed(label, &crate::confidential::words::be(last));
+            let slot = keyed(label, &crate::confidential::words::be(at));
             let word = get_word(&w.c, &w.r.token, &slot);
             assert_ne!(word, zero, "{label}");
             put_word(&w.c, &w.r.token, &slot, &zero);
@@ -950,7 +954,8 @@ async fn read_behind_the_checkpoint_changes_nothing() {
     set_words(&w.c, w.h, "unspent");
     w.c.lock().unwrap().finalized = FINAL - 2;
     let e = scan(&w.s, &w.r).await.expect_err("a read behind");
-    assert!(failed_read(&e, FailureKind::BehindHead), "{e:?}");
+    let behind = failed_read(&e, FailureKind::BehindHead);
+    assert!(behind, "said to be behind: {e:?}");
     assert_eq!(w.items(), before);
     assert_eq!(notes(&w.s, &w.r).await.unwrap(), shown);
     reorganise(&w.c, FINAL);
@@ -1325,9 +1330,9 @@ async fn incoming_handle_keeps_no_line_record() {
 }
 
 /// ZAP-0056 "matching is local", ARCH-POS-0031 "never select reads by a match", "a completed trial that finds no match
-/// counts": from one checkpoint, the page's last delivery the reader's own, or one of the same length for another UA: the
-/// same requests, the coverage past it either way, no note and no event of the foreign one. The control: the own one
-/// yields its note.
+/// counts": from one checkpoint, each new delivery the reader's own, or one of the same length for another UA: the same
+/// requests, the coverage past them either way, no note and no event of the foreign ones. The control: the own ones yield
+/// their notes.
 #[tokio::test(flavor = "multi_thread")]
 async fn foreign_delivery_reads_as_an_own_one() {
     let mut got = vec![];
@@ -1335,14 +1340,14 @@ async fn foreign_delivery_reads_as_an_own_one() {
         let w = W1::over("creator_lines", "run1").await;
         w.scan().await;
         w.moves_to("run2");
-        // the last delivery's record word: its pointer in bytes 8..28 (leaf index, then the pointer, right-aligned)
-        let slot = keyed(
-            "deliveries[U].leafIndex",
-            &crate::confidential::words::be(2),
-        );
-        let word = get_word(&w.c, &w.r.token, &slot);
-        let ptr = crate::text::hex(&word[8..28]);
-        if !own {
+        for i in [1, 2].into_iter().filter(|_| !own) {
+            // the record word's pointer in bytes 8..28 (leaf index, then the pointer, right-aligned)
+            let slot = keyed(
+                "deliveries[U].leafIndex",
+                &crate::confidential::words::be(i),
+            );
+            let word = get_word(&w.c, &w.r.token, &slot);
+            let ptr = crate::text::hex(&word[8..28]);
             let mut cc = w.c.lock().unwrap();
             let code = cc.code.get_mut(&ptr).expect("the delivery's code");
             let mut b = crate::text::unhex(code).unwrap();
@@ -1361,7 +1366,7 @@ async fn foreign_delivery_reads_as_an_own_one() {
         got.push((sent, notes(&w.s, &w.r).await.unwrap().notes));
     }
     assert_eq!(got[0].0, got[1].0, "the requests tell the match");
-    assert_eq!(got[0].1.len(), got[1].1.len() + 1, "the own one's note");
+    assert_eq!(got[0].1.len(), got[1].1.len() + 2, "the own ones' notes");
 }
 
 /// ZAP-0056 "Before showing": a note found below the checkpoint (its delivery under a version listed since) whose deposit
@@ -1427,9 +1432,9 @@ async fn view_scan_of_another_pool_or_account_refused() {
     let mut account = w.r.clone();
     account.account = Some(0);
     forget(&w.c);
-    for r in [other_ua, account] {
-        let e = scan_view(&w.s, &r, &h, None).await.unwrap_err();
-        assert!(matches!(e, SdkError::Argument), "{e:?}");
+    for (what, r) in [("another UA", other_ua), ("an account", account)] {
+        let e = scan_view(&w.s, &r, &h, None).await.expect_err(what);
+        assert!(matches!(e, SdkError::Argument), "{what}: {e:?}");
     }
     assert!(log(&w.c).is_empty());
     scan_view(&w.s, &w.r, &h, None).await.unwrap();

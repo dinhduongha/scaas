@@ -360,7 +360,8 @@ inside the `ua-rs` facades, whose requests carry no key. Every read that feeds a
 the chain profile's sources; the pinned chain pair; one block final by the chain profile's finality rule, by number and hash; storage words and code
 hashes, never views; the token catalogued by the factory, read as storage with `ua-rs`'s layout constants; the leg's registered key
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
-secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
+secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another
+source, in this run or a later one ([CLI-UAL-0037](ua-libraries.md#CLI-UAL-0037)'s Change of 2026-12-27), and the
 result goes to the holder only. A watched confidential token is read on a fixed schedule. A proof is built against the same final
 block's words; a state change after it makes the contract refuse the proof and the operation stays in flight.
 **Order of a decrypting operation (owner 2026-12-03 for the order and the verdict at submit; the review field
@@ -719,7 +720,12 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
   Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet. A scan that has a hidden
   amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
-  scan too: give the notes request a smaller `table_bits`.
+  scan too: give the notes request a smaller `table_bits`. A record or a blob of the wallet's that does not read leaves
+  its line `waiting` with no amount, the scan commits, and nothing kept makes the next scan ask for more
+  ([ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27; SPECIFIED: as
+  built a spend record refused after its match ends the scan uncommitted). `zether_anon_replay` is the user's own
+  call: an app offers it from no line's state, and it is no remedy for a line that waits, which the majority option
+  is.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
   each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
@@ -769,7 +775,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
 A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
-ASP root, are refused (`Argument`); an `msig` excludes, the one UA kind the contract gives `FREEZE` to. A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
+ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
+[CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): its members sign the exclusion `ua-rs` has checked against the review, on one device or by `Op::member_sign` on several. A deposit that lands between the devices' preparations changes the path and so the digest: the set is `PreparedStale` until every member prepares and signs again (ZAP-0025; an issuer that needs the time excludes under `PAUSE`). A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
 signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new
 `zether_anon_deposit_hidden` call, an operation of its own at the same `sendCounter`, so at most one of the two lands and the other reads `consumed`. The recipient warning compares the depositor's UA alone. A hidden set's
 withdraws stay in the session, its other pool entries are refused (`WalletLocked`) ([CLI-SDK-0004](#CLI-SDK-0004)). A cooperative exit, a ragequit and an ASP root are signed at `submit`, a deposit by its build; either signature leaves the process at `submit` alone.

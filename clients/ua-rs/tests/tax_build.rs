@@ -498,6 +498,7 @@ fn tax_payment_by_a_token_key() {
     };
     let p = pay(&plain, &PQZL_ID, &r).unwrap();
     assert!(valid(&p) && p.openings().is_empty());
+    drawn_anew("a token's key", &p, &pay(&plain, &PQZL_ID, &r).unwrap());
     let before = counters();
     let argument = Err(TaxError::Sender(Refused::Wallet(Error::Argument)));
     let mut opening = plain;
@@ -582,12 +583,33 @@ fn tax_rebuild_after_change_fresh_salt() {
     let made = [&r, &r, &moved].map(|r| b.pay(r, &payment()).unwrap());
     let t = made.each_ref().map(|p| parse_tax(p.stmt()).unwrap());
     for (i, j) in [(0, 1), (0, 2), (1, 2)] {
-        assert_ne!(t[i].header[H_SALT], t[j].header[H_SALT]);
+        assert_ne!(
+            t[i].header[H_SALT], t[j].header[H_SALT],
+            "the salts of a rebuild"
+        );
         assert_ne!(t[i].u_pay, t[j].u_pay);
         assert_ne!(t[i].u_fee, t[j].u_fee);
         assert_ne!(made[i].own_tag(), made[j].own_tag());
         assert_ne!(made[i].memo(), made[j].memo());
+        drawn_anew("the registry's key", &made[i], &made[j]);
     }
+    let (h, r) = (b.handle(SHARED), read(SHARED));
+    let [x, y] =
+        [(); 2].map(|()| pay_opening(&h, 5000, &r, &payment(), &mut KeyCache::default()).unwrap());
+    assert!(valid(&x) && valid(&y));
+    drawn_anew("a scoped handle", &x, &y);
+    assert_ne!(x.openings(), y.openings());
+}
+/// Two builds of one payment: another salt, other ciphertexts of every group, another proof.
+fn drawn_anew(by: &str, a: &ProvenTax, b: &ProvenTax) {
+    let (x, y) = (parse_tax(a.stmt()).unwrap(), parse_tax(b.stmt()).unwrap());
+    assert_ne!(
+        x.header[H_SALT], y.header[H_SALT],
+        "{by}: the salt of two builds"
+    );
+    assert_ne!(x.u_pay, y.u_pay, "{by}: the payment's group of two builds");
+    assert_ne!(x.u_fee, y.u_fee, "{by}: the fee's group of two builds");
+    assert_ne!(a.proof(), b.proof(), "{by}: the proof of two builds");
 }
 
 // ------------------------------------------------------------------------------------------------ the read

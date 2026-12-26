@@ -91,7 +91,8 @@ TASKS["RL4"] = [
                     "            Some(_) => return None,\n            None => ops.push(row.clone()),\n        }",
                 )
             ],
-        ),
+        )[:2],
+        "not written again",
     ),
     (
         "O-1-verdict-not-compared",

@@ -87,6 +87,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/pool/issue.rs", "cosign_payment_request", "a", "checked call (Task 12, RequestShown)"),
     ("wallet/pool/ragequit.rs", "sign_ragequit", "a", "checked call (Task 18, RagequitShown)"),
     ("wallet/pool/signed.rs", "sign_asp_root", "a", "checked call (Task 19, AspRootShown)"),
+    ("wallet/pool/exclusion.rs", "sign_slot", "a", "a member's of an msig, of an exclusion its family's check_exclude checked"),
     ("wallet/pool/signed.rs", "sign_exclude", "a", "checked call (Task 19, ExcludeShown)"),
     ("wallet/pool/group_record.rs", "sign_group_kem_record", "a", "checked call (Task 19, KemVersionShown)"),
     ("wallet/pool/group_record.rs", "sign_group_request", "a", "checked call (Task 19, RequestShown)"),
