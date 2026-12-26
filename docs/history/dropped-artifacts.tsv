@@ -1333,3 +1333,6 @@ verified": false	superseded	zether-read-balance output field, replaced by "sourc
 verified": null	superseded	the pasted-ciphertext result of zether-read-balance; a pasted --ct exists only under the hazmat test feature, "source": "pasted" (ARCH-POS-13, no-decryption-oracle spec §4.2, core L0 2026-12-02): contracts/zether.md (zether-read-balance paragraph)
 now ≤ valid_until + clock_skew_secs	superseded	the limit of consumption reads to a clock skew after the deadline, withdrawn 2026-12-26 (controller call): the expiry read is made past the deadline, inside the record's retention: node/submit-lanes.md#expiry-retention
 now ≤ valid_until + clock_skew	superseded	the same limit in the earlier wording, withdrawn 2026-12-26 (controller call): node/submit-lanes.md#expiry-retention
+mpsc	superseded	the gateway's in-memory channel to the EVM lane, replaced by rows of the node store (NODE-GW-0011): node/gateway.md
+gateway.rs:139-150	superseded	a source line of the same channel (NODE-GW-0011): node/gateway.md
+main.rs:139-153	superseded	a source line of the same channel (NODE-GW-0011): node/gateway.md
