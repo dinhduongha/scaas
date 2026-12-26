@@ -6194,7 +6194,7 @@ mod tests {
     }
 
     /// Row N4: a contract that answers no reading of its lane (no such getter, or a stack that holds no number) refuses the job, which
-    /// ends on its first claim by what was sent: the lane goes on. Control: an indexer that does not answer puts it back as `rpc:`.
+    /// ends on its first claim, `consumed` as unknown with what the node sent for it: the lane goes on. Control: an indexer that does not answer puts it back as `rpc:`.
     #[tokio::test]
     async fn a_contract_without_a_lane_nonce_ends_the_job() {
         let word = json!({"exit_code": 0, "stack": [{"type": "num", "value": "none"}]});
@@ -6202,10 +6202,10 @@ mod tests {
             (json!({"exit_code": 11, "stack": []}), "exit code 11"),
             (word, "no number"),
         ] {
-            for (undeclared, sent, state) in [
-                (false, None, "dead"),
-                (true, None, "consumed"),
-                (false, Some(true), "consumed"),
+            for (undeclared, sent, said) in [
+                (false, None, "; not sent by this node"),
+                (true, None, "unknown: not known whether"),
+                (false, Some(true), "; sent before"),
             ] {
                 let mut f = lane_at(0);
                 f.getters.insert("get_lane_nonce".into(), nonce.clone());
@@ -6216,8 +6216,12 @@ mod tests {
                 }
                 let a = adapter(&url);
                 let (states, e) = crate::adapter::tests::claimed(&a, job, undeclared).await;
-                assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
-                assert!(e.contains(what), "{undeclared} {sent:?}: {e}");
+                assert_eq!(states, ["consumed"], "{undeclared} {sent:?}: {e}");
+                assert!(e.starts_with("unknown: "), "{undeclared} {sent:?}: {e}");
+                assert!(
+                    e.contains(what) && e.contains(said),
+                    "{undeclared} {sent:?}: {e}"
+                );
                 assert!(f.lock().unwrap().posted.is_empty());
             }
         }

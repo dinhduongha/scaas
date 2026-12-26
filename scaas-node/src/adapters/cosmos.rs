@@ -2461,7 +2461,8 @@ mod tests {
                     v["result"] = json!({"block": {"data": {"txs": []}}});
                 } else {
                     v["result"] = json!({"node_info": {"network": "c-1"},
-                        "sync_info": {"latest_block_height": "12", "latest_block_time": "2033-05-18T03:33:20Z"}});
+                        "sync_info": {"latest_block_height": "12", "latest_block_hash": "AA".repeat(32),
+                            "latest_block_time": "2033-05-18T03:33:20Z"}});
                 }
                 (200, v)
             })
@@ -2923,7 +2924,11 @@ mod tests {
                 (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
             })
             .await;
-            let rest = crate::adapters::stub(|_, _| (500, json!({"code": 2}))).await;
+            let rest = crate::adapters::stub(|p, _| match p.ends_with("/node_info") {
+                true => (200, json!({"default_node_info": {"network": "c-1"}})),
+                false => (500, json!({"code": 2})),
+            })
+            .await;
             let a = adapter_rpc(&url, &[&rest]);
             let (read, op) = (
                 a.expiry(&plain_pay(), 0).await,

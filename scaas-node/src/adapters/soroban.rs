@@ -6094,7 +6094,7 @@ mod tests {
             let inflight = json!([{"job_id": 8, "state": "signed", "tx_hash": "0x0a", "nonce": 123456, "payload": {"id": 8, "kind": "ua_metatx", "op": ua_op(c, f, args)}}]);
             let (external_pull, o) = fake_external_pull(Fake {
                 inflight,
-                tokens: json!([]),
+                tokens: json!([{"address": CONTRACT, "decimals": 7}]),
                 ..Default::default()
             })
             .await;

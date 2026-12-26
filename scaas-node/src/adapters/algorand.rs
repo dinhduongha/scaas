@@ -4007,18 +4007,22 @@ mod tests {
             selector("verify_mbr(uint8,byte[32],byte[32],byte[])uint64"),
             76_100u64.to_be_bytes().to_vec(),
         );
-        let ts = ts_of;
         for r in [4_900u64, 5_000] {
-            let b = Mp::Map(vec![(
-                Mp::str("block"),
-                Mp::Map(vec![
-                    (Mp::str("rnd"), Mp::Int(r as i128)),
-                    (Mp::str("ts"), Mp::Int(ts(r) as i128)),
-                ]),
-            )]);
-            w.blocks.insert(r, (mp_encode(&b), [r as u8; 32]));
+            w.blocks.insert(r, block_at(r));
         }
         w
+    }
+
+    /// Round `r`'s block, its time [`ts_of`], and its hash.
+    fn block_at(r: u64) -> (Vec<u8>, [u8; 32]) {
+        let b = Mp::Map(vec![(
+            Mp::str("block"),
+            Mp::Map(vec![
+                (Mp::str("rnd"), Mp::Int(r as i128)),
+                (Mp::str("ts"), Mp::Int(ts_of(r) as i128)),
+            ]),
+        )]);
+        (mp_encode(&b), [r as u8; 32])
     }
 
     /// The mocked blocks' timestamps: 3 s per round, round 5,000 = the tests' start (fix 1 (b) reads them in build).
@@ -7097,6 +7101,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         ] {
             let mut w = world();
             w.last_round = round;
+            w.blocks.insert(round, block_at(round));
             let lane_nonce = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
             w.views.insert(lane_nonce, next.to_be_bytes().to_vec());
             let (a, _) = adapter(w).await;

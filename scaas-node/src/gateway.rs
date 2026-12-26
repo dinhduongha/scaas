@@ -1467,13 +1467,18 @@ mod tests {
         )
     }
 
-    /// A vector row on `token` under a deadline the clock never reaches, signed again by the vector's key where the row carries
+    /// A vector row on `token` under a deadline the clock never reaches, bound to the node's own lane where it is bound, signed again by the vector's key where the row carries
     /// its signature (`signature`, or `auth.signature` of a merged entry's `UASig`), so these tests do not expire.
     fn live(name: &str, v: &Value) -> Value {
         let d = &v["ops"][name]["domains"]["token"]["domain"];
         let mut op = crate::typed::testkit::op_of(name, "token", v).unwrap();
         op.as_object_mut().unwrap().remove("validUntil");
         op["envelope"]["validUntil"] = json!("4000000000");
+        if op["envelope"]["mode"].as_str().is_some_and(|m| m != "0")
+            || op["envelope"]["mode"].as_u64().is_some_and(|m| m != 0)
+        {
+            op["envelope"]["relayer"] = json!(Rows::LANE);
+        }
         let chain: u64 = d["chainId"].as_str().unwrap().parse().unwrap();
         let digest = crate::typed::Op::parse(&op, None)
             .unwrap()
@@ -2379,10 +2384,12 @@ mod ops_tests {
         format!("0x{}", "77".repeat(32))
     }
 
-    /// The passing op: every check below changes one field of it.
+    /// The passing op: every check below changes one field of it. One deadline a run: the same op posted again has the same bytes.
     fn op() -> Value {
+        static UNTIL: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        let until = *UNTIL.get_or_init(|| now() + 1_800);
         json!({"family": "soroban", "contract": TOKEN, "from": "wasm1from", "op_kind": "pay", "payload": "0x01",
-            "signature": "0x02", "public_key": null, "auth_kind": "seed", "digest": digest(), "valid_until": now() + 600})
+            "signature": "0x02", "public_key": null, "auth_kind": "seed", "digest": digest(), "valid_until": until})
     }
 
     async fn app_with(fams: Vec<(&str, Fam)>) -> (Router, crate::store::Store) {
@@ -2541,10 +2548,14 @@ mod ops_tests {
     /// NODE-GW-0011: the cap of `/v1/ops` is each chain's own: a family chain at it answers `429 QUOTA`, another chain's post is taken.
     #[tokio::test]
     async fn ops_door_cap_is_per_chain() {
-        let of = |f: Family| fam(f);
+        // a digest names its chain, so the two chains' differ
+        let cosmos = Fam {
+            digest: Some(B256::repeat_byte(0x78)),
+            ..fam(Family::Cosmos)
+        };
         let (app, _, url) = app_at(vec![
-            ("soroban:t", of(Family::Soroban)),
-            ("cosmos:t", of(Family::Cosmos)),
+            ("soroban:t", fam(Family::Soroban)),
+            ("cosmos:t", cosmos),
         ])
         .await;
         crate::external_pull::tests::sql(
@@ -2561,6 +2572,7 @@ mod ops_tests {
         assert_eq!(ops(&app, "soroban:t", &op()).await.0, StatusCode::ACCEPTED);
         let mut c = op();
         c["family"] = json!("cosmos");
+        c["digest"] = json!(format!("0x{}", "78".repeat(32)));
         let r = ops(&app, "cosmos:t", &c).await;
         assert_eq!(r.0, StatusCode::ACCEPTED, "another chain: {}", r.1);
     }

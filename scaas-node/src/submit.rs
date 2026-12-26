@@ -7250,25 +7250,38 @@ pub(crate) mod tests {
     /// the token answers no reading of the nonce, `consumed` as unknown.
     #[tokio::test]
     async fn a_refusal_on_a_failover_answer_is_requeued() {
-        refused_on_a_failover_answer(false, "dead", "CHAIN_UID_MISMATCH").await;
-        refused_on_a_failover_answer(true, "consumed", "unknown: CHAIN_UID_MISMATCH").await;
-    }
-
-    async fn refused_on_a_failover_answer(no_nonce: bool, end: &str, why: &str) {
-        let ok = || Evm {
+        let uid = |uid_err, uid| Evm {
+            uid_err,
+            uid,
             mtx_nonce: Some(0),
-            no_nonce,
             ..Default::default()
         };
-        let (first, first_rpc) = fake_evm(Evm {
-            uid_err: Some("transport"),
-            ..ok()
-        })
-        .await;
+        let ways = [uid(Some("transport"), None), uid(None, Some(0x25))];
+        let control = uid(None, Some(0x25));
+        refused_on_a_failover_answer(ways, control, "CHAIN_UID_MISMATCH", "dead", "CHAIN").await;
+        let sim = |s| Evm {
+            sim: Some(s),
+            no_nonce: true,
+            ..Default::default()
+        };
+        let ways = [sim("transport"), sim("revert")];
+        let control = sim("revert");
+        refused_on_a_failover_answer(ways, control, "MetaTxBadNonce", "consumed", "unknown: ")
+            .await;
+    }
+
+    /// The first endpoint and the failover one, the refusal `what` of the second; then the first refuses itself.
+    async fn refused_on_a_failover_answer(
+        [first, second]: [Evm; 2],
+        control: Evm,
+        what: &str,
+        end: &str,
+        why: &str,
+    ) {
+        let (first, first_rpc) = fake_evm(first).await;
         let (other, rpc) = fake_evm(Evm {
-            uid: Some(0x25),
             failover: true,
-            ..ok()
+            ..second
         })
         .await;
         let (external_pull, o) = fake_external_pull(Fake {
@@ -7301,15 +7314,15 @@ pub(crate) mod tests {
             r.len() == 1
                 && r[0].0 == "queued"
                 && r[0].1.starts_with("FAILOVER_ANSWER")
-                && r[0].1.contains("CHAIN_UID_MISMATCH"),
+                && r[0].1.contains(what),
             "{r:?}"
         );
         assert_eq!(rpc.lock().unwrap().sent.len(), 0);
         // the next job, refused on the first endpoint's own answer, ends: the count is per job (marked at its submit)
-        (
-            first_rpc.lock().unwrap().uid_err,
-            first_rpc.lock().unwrap().uid,
-        ) = (None, Some(0x25));
+        {
+            let mut e = first_rpc.lock().unwrap();
+            (e.uid_err, e.uid, e.sim) = (control.uid_err, control.uid, control.sim);
+        }
         o.lock().unwrap().jobs = vec![job(8)];
         s.poll_outbox().await;
         let r = reports();
@@ -7317,15 +7330,7 @@ pub(crate) mod tests {
             r.last().is_some_and(|x| x.0 == end && x.1.starts_with(why)),
             "{r:?}"
         );
-        let (r, _) = outcomes(
-            Evm {
-                uid: Some(0x25),
-                ..ok()
-            },
-            vec![job(7)],
-            |_| {},
-        )
-        .await;
+        let (r, _) = outcomes(control, vec![job(7)], |_| {}).await;
         assert!(r[0].0 == end && r[0].1.starts_with(why), "control: {r:?}");
     }
 
@@ -15598,7 +15603,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 bus_scope: "restricted".into(),
                 private_window_secs: 0,
             };
-            let at = 1_000 * now().min(until - 1) as i64;
+            let at = crate::store::now_ms().min(1_000 * (until as i64 - 1));
             match self.st.accept(&new, at).await.unwrap() {
                 crate::store::Accept::Created(r) => r.uid,
                 a => panic!("{a:?}"),
@@ -15668,7 +15673,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(d.hashes().is_empty(), "no row, no send");
         crate::external_pull::tests::sql(&d.db, "DROP TRIGGER t").await;
         let mut s = d.lane().await;
-        s.round().await;
+        s.poll_outbox().await;
         let sent = d.hashes();
         assert_eq!((sent.len(), d.state(uid).await.as_str()), (1, "broadcast"));
         assert_eq!(d.kept(0).await, [("operation".to_string(), sent[0])]);
@@ -15781,7 +15786,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let uid = d.put(&j, until).await;
         let mut pulled = j.clone();
         pulled["id"] = json!(7);
-        let (mut s, o) = d.lane_of(vec![pulled], Default::default(), |_| {}).await;
+        let once = |c: &mut ChainCfg| c.stuck_after_secs = 600; // no replacement
+        let (mut s, o) = d.lane_of(vec![pulled], Default::default(), once).await;
         s.round().await;
         s.round().await;
         assert_eq!(d.hashes().len(), 1, "one transaction");
@@ -15930,6 +15936,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             });
             s.track().await;
             assert_eq!(d.state(uid).await, want, "{case}: {}", d.why(uid).await);
+            s.round().await;
             assert!(d.kept(0).await.is_empty(), "{case}: settled");
         }
     }
