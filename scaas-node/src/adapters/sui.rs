@@ -1652,8 +1652,13 @@ impl SuiAdapter {
             ));
         }
         best.ok_or_else(|| {
+            // the lane's state, not the job's: no attempt is counted while its coins are kept
+            let kept = match skip.is_empty() {
+                true => String::new(),
+                false => format!("{LANE_JOURNAL_FULL}: "),
+            };
             anyhow!(
-                "lane {} has no usable SUI for gas (coins of its transactions still pending: {:?})",
+                "{kept}lane {} has no usable SUI for gas (coins of its transactions still pending: {:?})",
                 addr_hex(owner),
                 skip.iter().map(|c| addr_hex(c)).collect::<Vec<_>>()
             )
@@ -1745,6 +1750,19 @@ impl ChainAdapter for SuiAdapter {
             .and_then(|v| v.parse::<u64>().ok())
             .ok_or_else(|| anyhow!("bad lane nonce {f}"))?;
         Ok(Some(next > w.op.nonce))
+    }
+
+    /// Its transactions sign `expiration None`: the job ends, its bytes and their gas coin do not ([`Self::previous_gas`]).
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        Ok((self.checkpoint_time().await?, crate::adapter::UNREAD_S))
+    }
+
+    fn reserved_coins(&self, lane: usize) -> Vec<String> {
+        let all = self.pending(lane).unwrap_or_else(|e| {
+            tracing::warn!(chain = %self.key, lane, "lane journal: {e:#}");
+            vec![]
+        });
+        all.into_iter().map(|p| p.gas).collect()
     }
 
     /// [`SuiAdapter::build_on`], its reads failed over (scaas-rpc T20b, R4: a refusal read while a failover endpoint answered
@@ -2361,9 +2379,10 @@ mod tests {
         })
         .await;
         let a = journal_adapter(&url, &dir);
+        // the lane's state, so the job is put back without a counted attempt
         assert!(matches!(
             a.build(&pay_job(), 0).await,
-            Err(SimError::Transport(_))
+            Err(SimError::Transport(e)) if e.starts_with(LANE_JOURNAL_FULL)
         ));
         assert_eq!(f.lock().unwrap().dry_runs, 0);
     }
@@ -2429,6 +2448,57 @@ mod tests {
         f.lock().unwrap().coins[0].1 = 8;
         let c = a.build(&pay_job(), 0).await.unwrap();
         assert_eq!(gas_of(&c.body), [0xaa; 32]);
+    }
+
+    /// NODE-LANE-0014: an unreadable job of an earlier process ends after ten minutes of checkpoint time, but its bytes never expire:
+    /// its coin stays with them, by name in the lane's health, over a restart too, until the coin's version moved.
+    #[tokio::test]
+    async fn an_ended_unreadable_jobs_coin_stays_reserved() {
+        let dir = tmp_dir("unread");
+        crash_after_sign(&dir).await;
+        let (url, f) = fake_sui(FakeSui {
+            gas_version: 7,
+            time_ms: 1_000_000,
+            unmoved: vec![([0xbb; 32], 2)],
+            coins: vec![
+                ([0xaa; 32], 7, 5_000_000_000),
+                ([0xbb; 32], 2, 1_000_000_000),
+            ],
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let tx = a.pending(0).unwrap()[0].digest.clone();
+        let fake = crate::adapter::tests::Fake {
+            inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 0,
+                "payload": {"id": 5, "kind": "signed_op", "op": {"payload": "0x00"}}}]),
+            tokens: json!([]),
+            ..Default::default()
+        };
+        let (pull, o) = crate::adapter::tests::fake_external_pull(fake).await;
+        let beside = crate::adapter::recover_lane(&a, &pull, 0, "n#0");
+        let beside = beside.await.unwrap();
+        let later = async {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            assert!(o.lock().unwrap().reports.is_empty());
+            f.lock().unwrap().time_ms += 600_000;
+        };
+        let ends = async { tokio::join!(crate::adapter::rejoin(&a, &pull, 0, &beside[0]), later) };
+        let ends = tokio::time::timeout(std::time::Duration::from_secs(10), ends).await;
+        assert!(ends.is_ok(), "still open");
+        assert_eq!(o.lock().unwrap().reports[0]["chain_state"], "consumed");
+        for a in [a, journal_adapter(&url, &dir)] {
+            assert_eq!(a.reserved_coins(0), [addr_hex(&[0xaa; 32])]);
+            let b = a.build(&pay_job(), 0).await.unwrap();
+            assert_eq!(gas_of(&b.body), [0xbb; 32], "its coin is signed again");
+        }
+        // control: the coin's version moved, so its transaction can run no more
+        f.lock().unwrap().gas_version = 8;
+        f.lock().unwrap().coins[0].1 = 8;
+        let a = journal_adapter(&url, &dir);
+        let b = a.build(&pay_job(), 0).await.unwrap();
+        assert_eq!(gas_of(&b.body), [0xaa; 32]);
+        assert!(a.reserved_coins(0).is_empty());
     }
 
     /// NET-SUI-0010: an endpoint behind (an earlier version of the coin, or no coin yet) frees no coin; a deleted one can pay no more.

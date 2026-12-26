@@ -12,7 +12,7 @@ use tracing::{info, warn};
 
 use crate::breaker::Breaker;
 use crate::chain::SimError;
-use crate::external_pull::{ExternalPull, Job, Report};
+use crate::external_pull::{ExternalPull, InflightJob, Job, Report};
 use crate::finality::next_range;
 use crate::guard::{self, Verdict, EXPIRY_NOT_PAST, EXPIRY_UNREAD, NOT_PAST_WAIT, UNREAD_WAIT};
 use crate::submit::{job_digest, now, InflightSet};
@@ -179,10 +179,16 @@ pub trait ChainAdapter: Send + Sync {
     async fn filler(&self, _lane: usize) -> std::result::Result<Option<Built>, SimError> {
         Ok(None)
     }
-    /// The chain's own time, its newest block's (seconds): what [`UNREAD_FILL_S`] counts. Only a family with a [`Self::filler`]
-    /// is asked.
-    async fn head_time(&self) -> Result<u64> {
-        bail!("no head time on this family")
+    /// Where the chain stands by its own measure (its newest block's time in seconds, or its height), and how far it moves until no
+    /// transaction this lane signed before can land by the time or height it was signed with: what a sent job whose payload
+    /// cannot be read waits for (submit-lanes.md, "Cold start"). A family that signs no such bound: [`UNREAD_S`]. `Err`: unread,
+    /// and the job stays open.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        bail!("no clock for an unreadable job on this family")
+    }
+    /// The gas coins no new transaction of `lane` may take (Sui), for `/metrics`. Default: a family without them.
+    fn reserved_coins(&self, _lane: usize) -> Vec<String> {
+        vec![]
     }
     /// Review I2: the subject hold key of a claimed job and whether it is a relay-fee job (EVM / Hedera). Default: none.
     fn subject(&self, _job: &Job) -> Option<(alloy::primitives::B256, bool)> {
@@ -467,10 +473,19 @@ pub async fn lane_runner(
     }
     info!(chain = %key, lane, address = %adapter.lanes()[lane].address, "lane ready");
     backoff = BACKOFF_MIN;
-    while let Err(e) = recover_lane(adapter.as_ref(), &external_pull, lane, &worker).await {
-        warn!(chain = %key, lane, "restart recovery: {e:#}");
+    let unread = loop {
+        match recover_lane(adapter.as_ref(), &external_pull, lane, &worker).await {
+            Ok(jobs) => break jobs,
+            Err(e) => warn!(chain = %key, lane, "restart recovery: {e:#}"),
+        }
         tokio::time::sleep(backoff).await;
         backoff = (backoff * 2).min(BACKOFF_MAX);
+    };
+    // dropped, so stopped, with this lane
+    let mut beside = tokio::task::JoinSet::new();
+    for j in unread {
+        let (a, o) = (adapter.clone(), external_pull.clone());
+        beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });
     }
     backoff = BACKOFF_MIN;
     let (mut tripped, mut sampled, mut calls_held) = (None, None::<std::time::Instant>, false);
@@ -539,12 +554,15 @@ pub async fn lane_runner(
 /// (trừ họ tự journal — `resend_journaled`), nên chỉ còn hỏi `tx_status`: vào sổ ⇒ chốt; từ chối ⇒ hàng đợi;
 /// không thấy ⇒ chờ tới khi slot sequence của nó bị dùng (không bao giờ vào được nữa ⇒ hàng đợi) hoặc payload hết
 /// hạn (`dead` ⇒ payer ký lại). Dựng lại một job mà tx cũ vẫn vào sổ không trả hai lần: contract chặn replay (R30).
+/// Returned, not waited for: the sent jobs whose payload cannot be read, on a family without a gap-filler. Each may take days to
+/// end, so the lane goes on and the caller runs [`rejoin`] beside it: the chain takes one of two transactions at a slot, and the
+/// loser's job goes back to the queue.
 pub async fn recover_lane(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
     lane: usize,
     worker: &str,
-) -> Result<()> {
+) -> Result<Vec<InflightJob>> {
     adapter.resend_journaled(lane).await?;
     let address = adapter.lanes()[lane].address.clone();
     let nc = external_pull
@@ -555,8 +573,9 @@ pub async fn recover_lane(
         )
         .await?;
     adapter.refresh_tokens(&nc);
+    let mut beside = vec![];
     for j in nc.inflight {
-        let Some(tx_id) = j.tx_hash else {
+        if j.tx_hash.is_none() {
             // Chưa ký ⇒ chưa gửi gì: journal `signed` luôn có trước lần gửi đầu.
             report(
                 external_pull,
@@ -567,20 +586,35 @@ pub async fn recover_lane(
             )
             .await;
             continue;
-        };
-        info!(chain = %adapter.chain_key(), lane, job = j.job_id, tx = %tx_id, "re-checking in-flight job after restart");
-        let valid_until = adapter.job_valid_until(&j.payload);
-        let f = InFlight {
-            job: &j.payload,
-            tx_id: &tx_id,
-            valid_until,
-            lane,
-            signed: None,
-            nonce: j.nonce,
-        };
-        follow(adapter, external_pull, f, Ok(()), None).await;
+        }
+        let until = adapter.job_valid_until(&j.payload);
+        if unreadable(adapter, &j.payload, until) && !evm_rules(adapter) {
+            beside.push(j);
+            continue;
+        }
+        rejoin(adapter, external_pull, lane, &j).await;
     }
-    Ok(())
+    Ok(beside)
+}
+
+/// Follows a job an earlier process sent to its end, its bytes gone.
+pub(crate) async fn rejoin(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    j: &InflightJob,
+) {
+    let Some(tx_id) = &j.tx_hash else { return };
+    info!(chain = %adapter.chain_key(), lane, job = j.job_id, tx = %tx_id, "re-checking in-flight job after restart");
+    let f = InFlight {
+        job: &j.payload,
+        tx_id,
+        valid_until: adapter.job_valid_until(&j.payload),
+        lane,
+        signed: None,
+        nonce: j.nonce,
+    };
+    follow(adapter, external_pull, f, Ok(()), None).await;
 }
 
 /// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
@@ -610,10 +644,12 @@ fn unseen_end(tx_id: &str) -> String {
 const FILLED: &str = "expired while unseen; its slot gap-filled";
 /// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
 const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
-/// How long, in the chain's own time, the transaction of a job whose payload cannot be read (no deadline is known) stays unseen
-/// before the lane's own transfer may take its slot. Hedera's documentation: "Transactions have a valid duration of up to 180
-/// seconds" (transaction properties; the network's setting `transaction.maxValidDuration`), so past it none is on its way.
-const UNREAD_FILL_S: u64 = 600;
+/// How long, in the chain's own time, the transaction of a job whose payload cannot be read stays unseen where its signed bytes name
+/// no limit: before the lane's own transfer may take its slot (Hedera), or before the job ends (Cosmos, Sui, Solana). Hedera's
+/// documentation: "Transactions have a valid duration of up to 180 seconds" (transaction properties; the network's setting
+/// `transaction.maxValidDuration`), so past it none is on its way.
+pub(crate) const UNREAD_S: u64 = 600;
+const UNREAD_OVER: &str = "its transaction was not seen for as long as one can be on its way";
 /// Rounds a used slot waits for the receipt of the transfer sent for it (a minute), before its user counts as another.
 const FILL_ROUNDS: u32 = 120;
 /// Rounds a sent transfer stays unseen before it is sent again (5 s: consensus takes 3 to 5).
@@ -753,8 +789,10 @@ async fn follow(
         true => ("consumed", unread_end(&format!("{why}; sent {}", f.tx_id))),
         false => ("queued", why),
     };
-    // the chain's time at the first round that did not see its transaction
+    // where the chain stood ([`ChainAdapter::unread_clock`]) at the first round that did not see its transaction
     let mut since = None;
+    // rounds unseen with its bytes in hand
+    let mut held = 0;
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
@@ -873,13 +911,12 @@ async fn follow(
                 // A deadline that cannot be read (0) is no deadline: its slot settles it.
                 let grace = if family { 0 } else { EXPIRY_GRACE };
                 let expired = f.valid_until != 0 && now() > f.valid_until.saturating_add(grace);
-                // no deadline to wait for, so its slot is filled once its transaction cannot be on its way any more
-                let fill_unread = unread
-                    && !family
-                    && match adapter.head_time().await {
-                        Ok(t) => t.saturating_sub(*since.get_or_insert(t)) >= UNREAD_FILL_S,
+                // no deadline to wait for: past this its transaction cannot be on its way any more
+                let over = unread
+                    && match adapter.unread_clock().await {
+                        Ok((at, limit)) => at.saturating_sub(*since.get_or_insert(at)) >= limit,
                         Err(e) => {
-                            warn!(chain = %adapter.chain_key(), job, "payload not readable, the chain's time unread; its slot is not filled: {e:#}");
+                            warn!(chain = %adapter.chain_key(), job, "payload not readable, the chain's clock unread; asked again: {e:#}");
                             false
                         }
                     };
@@ -942,7 +979,7 @@ async fn follow(
                         }
                         v => return end(external_pull, job, v).await,
                     }
-                } else if expired || fill_unread {
+                } else if expired || (over && !family) {
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
                     // unreadable answer is asked again, never `dead`
                     let op = adapter.op_consumed(f.job).await;
@@ -1059,15 +1096,28 @@ async fn follow(
                             }
                         }
                     }
-                    Some(_) if !expired => {}
+                    // a minute unseen: another transaction may have taken its slot after the network accepted it
+                    Some(_) if !expired && held < UNSEEN_ROUNDS => held += 1,
                     _ => {
-                        used = match lost(adapter, &f).await {
+                        // Algorand's sequence is its round: it tells of no slot, only that the chain goes on
+                        let slot =
+                            adapter.family() != Family::Algorand || !(unread || f.signed.is_some());
+                        let over = over && family;
+                        used = match over || (slot && lost(adapter, &f).await) {
                             true => used + 1,
                             false => 0,
                         };
+                        if unread && family {
+                            // it may take days: the chain is asked less often
+                            pause = match used {
+                                0 => (pause * 2).min(BACKOFF_MAX),
+                                _ => STATUS_POLL,
+                            };
+                        }
                         // seen on two rounds: a receipt may lag the nonce (RC-5)
                         let end = match used {
                             0 | 1 => None,
+                            _ if over => Some(("queued", UNREAD_OVER.into())),
                             _ if !fills.is_empty() && used < FILL_ROUNDS => None,
                             _ => lost_end(adapter, &f, used).await,
                         };
@@ -1076,6 +1126,9 @@ async fn follow(
                             _ => (state, why),
                         });
                         if let Some((state, why)) = end {
+                            if consumed {
+                                return None;
+                            }
                             report(
                                 external_pull,
                                 Report {
@@ -2302,6 +2355,306 @@ pub(crate) mod tests {
     fn timed_job(until: u64) -> Value {
         serde_json::json!({"id": 5, "kind": "signed_op",
             "op": {"op_kind": "pay", "digest": DIGEST, "valid_until": until}})
+    }
+
+    /// A chain that takes one transaction at each sequence. An earlier process left `0x01` at sequence 7, for job 5, whose payload this
+    /// build cannot read.
+    struct Slots {
+        family: Family,
+        /// the committed sequence, the transactions that landed, those sent here
+        state: Mutex<(u64, Vec<String>, Vec<String>)>,
+        /// `0x01` lands as the first one is sent here, which is then taken and dropped, or refused at once
+        old_lands: Option<bool>,
+        /// `0x01`'s statuses while it has not landed, then `Unknown`
+        statuses: Mutex<std::collections::VecDeque<TxStatus>>,
+        /// `unread_clock`'s answers (`None`: unread), the last repeated
+        clock: Mutex<std::collections::VecDeque<Option<(u64, u64)>>>,
+    }
+
+    fn slots(family: Family, sequence: u64, clock: &[Option<(u64, u64)>]) -> Slots {
+        Slots {
+            family,
+            state: Mutex::new((sequence, vec![], vec![])),
+            old_lands: None,
+            statuses: Default::default(),
+            clock: Mutex::new(clock.iter().copied().collect()),
+        }
+    }
+
+    #[async_trait]
+    impl ChainAdapter for Slots {
+        async fn digest(
+            &self,
+            job: &Job,
+        ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
+            Ok(job_digest(job))
+        }
+        fn family(&self) -> Family {
+            self.family
+        }
+        fn chain_key(&self) -> &str {
+            "slots:t"
+        }
+        fn lanes(&self) -> &[Lane] {
+            static L: std::sync::OnceLock<Vec<Lane>> = std::sync::OnceLock::new();
+            L.get_or_init(|| {
+                vec![Lane {
+                    index: 0,
+                    address: "lane0".into(),
+                }]
+            })
+        }
+        async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+            Ok(Built {
+                job_id: job.id,
+                body: vec![],
+                valid_until: now() + 600,
+                meta: Value::Null,
+            })
+        }
+        async fn sign(&self, b: Built, _: usize, sequence: u64) -> Result<Signed> {
+            Ok(Signed {
+                job_id: b.job_id,
+                tx_id: format!("0x1{sequence}"),
+                raw: vec![],
+                valid_until: b.valid_until,
+                sequence,
+            })
+        }
+        async fn submit(&self, s: &Signed) -> Result<()> {
+            let mut c = self.state.lock().unwrap();
+            c.2.push(s.tx_id.clone());
+            if let (1, Some(taken)) = (c.2.len(), self.old_lands) {
+                c.0 += 1;
+                c.1.push("0x01".into());
+                return match taken {
+                    true => Ok(()),
+                    false => Err(Rejected("sequence mismatch".into()).into()),
+                };
+            }
+            assert_eq!(s.sequence, c.0);
+            c.0 += 1;
+            c.1.push(s.tx_id.clone());
+            Ok(())
+        }
+        async fn tx_status(&self, tx: &str) -> Result<TxStatus> {
+            if self.state.lock().unwrap().1.iter().any(|t| t == tx) {
+                return Ok(TxStatus::Mined {
+                    height: 1,
+                    tx_hash: None,
+                });
+            }
+            let next = match tx {
+                "0x01" => self.statuses.lock().unwrap().pop_front(),
+                _ => None,
+            };
+            Ok(next.unwrap_or(TxStatus::Unknown))
+        }
+        async fn sequence(&self, _: usize) -> Result<u64> {
+            Ok(self.state.lock().unwrap().0)
+        }
+        async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
+            Ok((job.id != 5).then_some(false))
+        }
+        async fn unread_clock(&self) -> Result<(u64, u64)> {
+            let mut q = self.clock.lock().unwrap();
+            let c = match q.len() {
+                1 => q[0],
+                _ => q.pop_front().unwrap(),
+            };
+            c.ok_or_else(|| anyhow!("no head"))
+        }
+        async fn final_head(&self) -> Result<Option<Head>> {
+            Ok(None)
+        }
+        async fn block_hash(&self, _: u64) -> Result<String> {
+            unreachable!()
+        }
+        async fn events(&self, _: u64, _: u64, _: &[String]) -> Result<Vec<Value>> {
+            unreachable!()
+        }
+    }
+
+    /// The pull source of [`Slots`]' chain: job 5 in flight, `jobs` in the queue.
+    async fn slots_pull(jobs: Vec<Value>) -> (ExternalPull, Shared) {
+        fake_external_pull(Fake {
+            jobs,
+            inflight: serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": "0x01", "nonce": 7,
+                "payload": {"id": 5, "kind": "signed_op", "op": {"payload": "0x00"}}}]),
+            tokens: serde_json::json!([]),
+            ..Default::default()
+        })
+        .await
+    }
+
+    /// The states reported for `job`, `broadcast` left out, and the last error.
+    fn reported(o: &Shared, job: i64) -> (Vec<String>, String) {
+        let o = o.lock().unwrap();
+        let of = o.reports.iter().filter(|r| r["job_id"] == job);
+        let of: Vec<_> = of.filter(|r| r["chain_state"] != "broadcast").collect();
+        let states = of.iter().map(|r| r["chain_state"].as_str().unwrap().into());
+        let e = of.last().and_then(|r| r["error"].as_str());
+        (states.collect(), e.unwrap_or_default().into())
+    }
+
+    /// NODE-LANE-0014: a job sent before a restart that this build cannot read ends `consumed` as unknown once its transaction was
+    /// unseen for the family's limit by the chain's own clock, counted anew when it was seen pending; or once its slot is used.
+    /// Algorand has no slot: a round that went on ends nothing before the limit. An unread clock ends nothing.
+    #[tokio::test]
+    async fn an_unreadable_sent_job_ends_by_its_familys_clock() {
+        let mut rows = tokio::task::JoinSet::new();
+        let at = |t, limit| Some((t, limit));
+        for (name, family, sequence, clock, statuses, end) in [
+            (
+                "under the limit",
+                Family::Cosmos,
+                7,
+                vec![at(100, 600), at(699, 600)],
+                vec![],
+                None,
+            ),
+            (
+                "at the limit",
+                Family::Cosmos,
+                7,
+                vec![at(100, 600), at(700, 600)],
+                vec![],
+                Some(UNREAD_OVER),
+            ),
+            (
+                "seen pending",
+                Family::Cosmos,
+                7,
+                vec![at(100, 600), at(700, 600)],
+                vec![TxStatus::Unknown, TxStatus::Pending],
+                None,
+            ),
+            ("no clock", Family::Near, 7, vec![None], vec![], None),
+            (
+                "its slot used",
+                Family::Ton,
+                8,
+                vec![at(100, 2_592_000)],
+                vec![],
+                Some(LOST),
+            ),
+            (
+                "a round on",
+                Family::Algorand,
+                8,
+                vec![at(8, 1_000), at(1_007, 1_000)],
+                vec![],
+                None,
+            ),
+            (
+                "past LastValid",
+                Family::Algorand,
+                8,
+                vec![at(8, 1_000), at(1_008, 1_000)],
+                vec![],
+                Some(UNREAD_OVER),
+            ),
+        ] {
+            rows.spawn(async move {
+                let mut a = slots(family, sequence, &clock);
+                a.statuses = Mutex::new(statuses.into());
+                let (pull, o) = slots_pull(vec![]).await;
+                let beside = recover_lane(&a, &pull, 0, "n#0");
+                let beside = tokio::time::timeout(Duration::from_secs(3), beside).await;
+                let beside = beside.expect("the lane waits for it").unwrap();
+                assert_eq!(beside.len(), 1, "{name}");
+                let run = rejoin(&a, &pull, 0, &beside[0]);
+                let ended = tokio::time::timeout(Duration::from_secs(5), run).await;
+                let (states, why) = reported(&o, 5);
+                assert_eq!(ended.is_ok(), end.is_some(), "{name}: {why}");
+                match end {
+                    None => assert!(states.is_empty(), "{name}: {states:?}"),
+                    Some(end) => {
+                        assert_eq!(states, ["consumed"], "{name}");
+                        assert!(
+                            why.starts_with("unknown")
+                                && why.contains(end)
+                                && why.ends_with("sent 0x01"),
+                            "{name}: {why}"
+                        );
+                    }
+                }
+            });
+        }
+        while let Some(r) = rows.join_next().await {
+            r.unwrap();
+        }
+        // control: Hedera's lane fills the slot, so it waits
+        let a = slots(Family::Hedera, 7, &[at(100, 600)]);
+        let (pull, _o) = slots_pull(vec![]).await;
+        let run = recover_lane(&a, &pull, 0, "n#0");
+        assert!(tokio::time::timeout(Duration::from_secs(1), run)
+            .await
+            .is_err());
+    }
+
+    /// The lane goes on beside such a job, at the same sequence. The new transaction lands, so the old one can no more.
+    #[tokio::test]
+    async fn an_unreadable_sent_job_does_not_hold_its_lane() {
+        let a = Arc::new(slots(Family::Cosmos, 7, &[Some((100, 600))]));
+        let mut job = timed_job(now() + 600);
+        job["id"] = serde_json::json!(6);
+        let (pull, o) = slots_pull(vec![job]).await;
+        let breaker = Breaker::new(crate::config::BreakerCfg::default());
+        let run = lane_runner(
+            a.clone(),
+            pull,
+            0,
+            "n#0".into(),
+            Duration::from_millis(50),
+            Arc::new(Mutex::new(breaker)),
+            InflightSet::default(),
+        );
+        let _ = tokio::time::timeout(Duration::from_secs(6), run).await;
+        assert_eq!(reported(&o, 6).0, ["signed", "mined"]);
+        let (states, why) = reported(&o, 5);
+        assert_eq!(states, ["consumed"], "{why}");
+        assert!(why.starts_with("unknown") && why.contains(LOST), "{why}");
+        assert_eq!(a.state.lock().unwrap().2, ["0x17"]);
+    }
+
+    /// The old transaction lands first: the new job, refused at once or taken and dropped, goes back to the queue and is sent again
+    /// once, at the next sequence; never `dead`.
+    #[tokio::test]
+    async fn a_new_job_that_loses_its_slot_is_sent_again_once() {
+        for taken in [false, true] {
+            let mut a = slots(Family::Cosmos, 7, &[Some((100, 600))]);
+            a.old_lands = Some(taken);
+            let mut job = timed_job(now() + 600);
+            job["id"] = serde_json::json!(6);
+            let (pull, o) = slots_pull(vec![job]).await;
+            let beside = recover_lane(&a, &pull, 0, "n#0").await.unwrap();
+            let inflight = InflightSet::default();
+            let steps = async {
+                let mut again = None;
+                for _ in 0..2 {
+                    if let Some(j) = again.take() {
+                        o.lock().unwrap().jobs.push(j);
+                    }
+                    let queued = o.lock().unwrap().jobs.clone();
+                    let step = step_once(&a, &pull, 0, "n#0", None, &inflight).await;
+                    if matches!(step.unwrap(), Step::Retry(_)) {
+                        again = queued.into_iter().next();
+                    }
+                }
+            };
+            let both = async { tokio::join!(rejoin(&a, &pull, 0, &beside[0]), steps) };
+            let both = tokio::time::timeout(Duration::from_secs(15), both).await;
+            assert!(both.is_ok(), "{taken}: {:?}", reported(&o, 6));
+            let (states, why) = reported(&o, 6);
+            assert_eq!(
+                states,
+                ["signed", "queued", "signed", "mined"],
+                "{taken}: {why}"
+            );
+            assert_eq!(a.state.lock().unwrap().2, ["0x17", "0x18"], "{taken}");
+            assert_eq!(reported(&o, 5).0, ["mined"], "{taken}");
+        }
     }
 
     /// NODE-LANE-0009 on the families (submit-lanes.md#expiry-family-read): a claimed job past its deadline by the node's clock is

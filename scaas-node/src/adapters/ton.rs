@@ -2942,6 +2942,17 @@ impl ChainAdapter for TonAdapter {
         m.map_or(0, |m| m.valid_until)
     }
 
+    /// A lane message is valid no longer than the payment it carries, which the contracts take at most `LANE_TTL` ahead.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let v = self.api.get("masterchainInfo", &[]).await?;
+        let t = &v["last"]["gen_utime"];
+        let t = t.as_u64().or_else(|| t.as_str()?.parse().ok());
+        Ok((
+            t.ok_or_else(|| anyhow!("the masterchain's block names no time"))?,
+            LANE_TTL_S,
+        ))
+    }
+
     /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
     /// là còn chờ) và mandate không trả lời (review M6).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
@@ -3869,7 +3880,7 @@ mod tests {
             );
             axum::Json(match path.as_str() {
                 "masterchainInfo" => {
-                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32])}})
+                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32]), "gen_utime": "1700000000"}})
                 }
                 // T24.6: a masterchain block's root hash (a later endpoint's identity read)
                 "blocks" => json!({"blocks": [{"root_hash": b64encode(&[0; 32])}]}),
@@ -6095,6 +6106,9 @@ mod tests {
         assert!(m.valid_until > 0);
         assert_eq!(a.job_valid_until(&job), m.valid_until);
         assert!(a.expiry(&job, 0).await.is_err());
+        // an unreadable job: the masterchain's time, and the furthest deadline the contracts take
+        let clock = a.unread_clock().await.unwrap();
+        assert_eq!(clock, (1_700_000_000, LANE_TTL_S));
     }
 
     /// F3: a status, `op_consumed` and the lane sequence are endpoint 0's only: with it down each is unread (asked again;

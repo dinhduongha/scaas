@@ -21,6 +21,8 @@ def m(name, file, old, new, test):
 LANE = "adapter::tests::"
 FOREIGN = "solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized"
 UNREAD = "hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot"
+CLOCK = LANE + "an_unreadable_sent_job_ends_by_its_familys_clock"
+COIN = "sui::tests::an_ended_unreadable_jobs_coin_stays_reserved"
 MUTANTS = [
     m(
         "family-expired-by-the-node-clock",
@@ -256,22 +258,22 @@ MUTANTS = [
     m(
         "hedera-unread-slot-filled-before-ten-minutes",
         "adapter.rs",
-        "const UNREAD_FILL_S: u64 = 600;",
-        "const UNREAD_FILL_S: u64 = 500;",
+        "pub(crate) const UNREAD_S: u64 = 600;",
+        "pub(crate) const UNREAD_S: u64 = 500;",
         UNREAD,
     ),
     m(
         "hedera-unread-slot-filled-after-longer",
         "adapter.rs",
-        "const UNREAD_FILL_S: u64 = 600;",
-        "const UNREAD_FILL_S: u64 = 700;",
+        "pub(crate) const UNREAD_S: u64 = 600;",
+        "pub(crate) const UNREAD_S: u64 = 700;",
         UNREAD,
     ),
     m(
         "hedera-unread-slot-by-the-node-clock",
         "adapter.rs",
-        "Ok(t) => t.saturating_sub(*since.get_or_insert(t)) >= UNREAD_FILL_S,",
-        "Ok(_) => now().saturating_sub(*since.get_or_insert(now())) >= UNREAD_FILL_S,",
+        "Ok((at, limit)) => at.saturating_sub(*since.get_or_insert(at)) >= limit,",
+        "Ok((_, limit)) => now().saturating_sub(*since.get_or_insert(now())) >= limit,",
         UNREAD,
     ),
     m(
@@ -361,6 +363,103 @@ MUTANTS = [
         "match job.sent {",
         "match false && job.sent {",
         "submit::tests::an_unreadable_job_sent_before_is_never_dead",
+    ),
+    m(
+        "unread-family-job-holds-its-lane",
+        "adapter.rs",
+        "if unreadable(adapter, &j.payload, until) && !evm_rules(adapter) {",
+        "if false && unreadable(adapter, &j.payload, until) && !evm_rules(adapter) {",
+        CLOCK,
+    ),
+    m(
+        "unread-hedera-job-beside-its-lane",
+        "adapter.rs",
+        "if unreadable(adapter, &j.payload, until) && !evm_rules(adapter) {",
+        "if unreadable(adapter, &j.payload, until) {",
+        CLOCK,
+    ),
+    m(
+        "unread-family-job-never-ends",
+        "adapter.rs",
+        "let over = over && family;",
+        "let over = false && over && family;",
+        CLOCK,
+    ),
+    m(
+        "unread-family-job-back-in-the-queue",
+        "adapter.rs",
+        """                        let end = end.map(|(state, why)| match state {
+                            "queued" => back(why),""",
+        """                        let end = end.map(|(state, why)| match state {
+                            "queued" if !family => back(why),""",
+        CLOCK,
+    ),
+    m(
+        "unread-count-kept-over-pending",
+        "adapter.rs",
+        "Ok(TxStatus::Pending) => since = None,",
+        "Ok(TxStatus::Pending) => {}",
+        CLOCK,
+    ),
+    m(
+        "unread-algorand-round-taken-for-a-slot",
+        "adapter.rs",
+        "adapter.family() != Family::Algorand || !(unread",
+        "true || adapter.family() != Family::Algorand || !(unread",
+        CLOCK,
+    ),
+    m(
+        "unread-job-not-followed-beside",
+        "adapter.rs",
+        "beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });",
+        "beside.spawn(async move { let _ = (a, o, j); });",
+        LANE + "an_unreadable_sent_job_does_not_hold_its_lane",
+    ),
+    m(
+        "lost-slot-waits-for-the-deadline",
+        "adapter.rs",
+        "Some(_) if !expired && held < UNSEEN_ROUNDS => held += 1,",
+        "Some(_) if !expired => held += 1,",
+        LANE + "a_new_job_that_loses_its_slot_is_sent_again_once",
+    ),
+    m(
+        "near-validity-period-assumed",
+        "adapters/near.rs",
+        'let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;',
+        "let limit = limit.unwrap_or(86_400);",
+        "near::tests::the_unread_clock_takes_the_chains_validity_period",
+    ),
+    m(
+        "algorand-unread-clock-shorter",
+        "adapters/algorand.rs",
+        "Ok((self.sequence(0).await?, MAX_TXN_LIFE))",
+        "Ok((self.sequence(0).await?, MAX_TXN_LIFE - 1))",
+        "algorand::tests::the_unread_clock_counts_rounds",
+    ),
+    m(
+        "sui-coin-freed-at-the-jobs-end",
+        "adapters/sui.rs",
+        "        Ok((self.checkpoint_time().await?, crate::adapter::UNREAD_S))",
+        """        let t = self.checkpoint_time().await?;
+        if t >= 1_600 {
+            self.write_pending(0, &[])?;
+        }
+        Ok((t, crate::adapter::UNREAD_S))""",
+        COIN,
+    ),
+    m(
+        "sui-reserved-coins-not-named",
+        "adapters/sui.rs",
+        "all.into_iter().map(|p| p.gas).collect()",
+        "all.into_iter().map(|p| p.gas).filter(|_| false).collect()",
+        COIN,
+    ),
+    m(
+        "sui-reserved-coins-count-an-attempt",
+        "adapters/sui.rs",
+        "let kept = match skip.is_empty() {",
+        "let kept = match skip.is_empty() || true {",
+        "sui::tests::restart_resends_the_journaled_tx_and_never_reuses_its_coin",
     ),
 ]
 

@@ -2922,6 +2922,16 @@ impl ChainAdapter for NearAdapter {
         Ok(Some(u64_of(b)? > w.op.nonce))
     }
 
+    /// A transaction names a final block and lives the chain's own `transaction_validity_period` after it, in blocks: read, never
+    /// assumed (customer chains set it).
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let q = json!({"finality": "final"});
+        let pc = self.read("EXPERIMENTAL_protocol_config", q.clone()).await?;
+        let limit = pc["transaction_validity_period"].as_u64();
+        let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;
+        Ok((header(&self.rpc("block", q).await?)?.0, limit))
+    }
+
     /// NODE-LANE-0009: the newest final block's time, then the lane in the state of that block, named by its hash. A lane is never
     /// removed.
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
@@ -3586,6 +3596,8 @@ mod tests {
         auto_relay: bool,
         /// `EXPERIMENTAL_protocol_config` without `transaction_costs` (ruling B: the node must not start).
         no_fees: bool,
+        /// `transaction_validity_period` (`None`: not in the answer).
+        validity: Option<u64>,
         /// `create_account_cost.execution` (0 = protocol 88's 7.2 Tgas).
         create_exec: u64,
     }
@@ -3616,7 +3628,7 @@ mod tests {
                 Ok(json!({"runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string()}}))
             }
             "EXPERIMENTAL_protocol_config" => Ok(
-                json!({"runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string(),
+                json!({"transaction_validity_period": w.validity, "runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string(),
                 "transaction_costs": {"action_receipt_creation_config": fee_item(PINNED.receipt),
                     "action_creation_config": {"function_call_cost": fee_item(PINNED.function_call),
                         "function_call_cost_per_byte": fee_item(PINNED.per_byte), "transfer_cost": fee_item(115_123_062_500),
@@ -3796,6 +3808,23 @@ mod tests {
             NearAdapter::new(&cfg(&url, relay_fee), &[lane0()]).unwrap(),
             w,
         )
+    }
+
+    /// The limit of a transaction this lane signed is the chain's own, in blocks; a node that does not tell it is unread.
+    #[tokio::test]
+    async fn the_unread_clock_takes_the_chains_validity_period() {
+        for validity in [Some(600), Some(86_400), None] {
+            let (a, _) = adapter(
+                World {
+                    validity,
+                    ..world()
+                },
+                "",
+            )
+            .await;
+            let r = a.unread_clock().await.ok();
+            assert_eq!(r, validity.map(|v| (100, v)));
+        }
     }
 
     /// A landed tx's fee; a tx not found is an `Err`, counted by the runner, never a silent zero.

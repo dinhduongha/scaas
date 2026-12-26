@@ -1119,6 +1119,17 @@ impl ChainAdapter for CosmosAdapter {
         Ok(Some(next > nonce))
     }
 
+    /// Its transactions sign no `timeout_height`.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let v = self.rpc("status").await?;
+        let t = v["sync_info"]["latest_block_time"].as_str();
+        let t = t.and_then(unix_seconds);
+        Ok((
+            t.ok_or_else(|| anyhow!("the head has no time"))?,
+            crate::adapter::UNREAD_S,
+        ))
+    }
+
     /// NODE-LANE-0009: the head's height and time (`status`), then the lane's nonce in the state at that height, both of the first
     /// CometBFT endpoint. The REST gateway names no height, so it is not asked. A nonce is never removed. An op with no nonce of its
     /// own: the lane key's sequence at that height.
@@ -2668,6 +2679,24 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(unix_seconds(s), t, "{s}");
+        }
+    }
+
+    /// No `timeout_height` is signed: ten minutes of the head's own time; no time, unread.
+    #[tokio::test]
+    async fn the_unread_clock_is_the_heads_time() {
+        for (time, want) in [
+            ("2033-05-18T03:33:20.9Z", Some((2_000_000_000, 600))),
+            ("", None),
+        ] {
+            let url = crate::adapters::stub(move |_, _| {
+                let v =
+                    json!({"sync_info": {"latest_block_height": "77", "latest_block_time": time}});
+                (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
+            })
+            .await;
+            let r = adapter_rpc(&url, &["http://r"]).unread_clock().await;
+            assert_eq!(r.ok(), want, "{time}");
         }
     }
 

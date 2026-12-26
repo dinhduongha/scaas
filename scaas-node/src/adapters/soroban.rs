@@ -1574,6 +1574,12 @@ impl ChainAdapter for SorobanAdapter {
         }
     }
 
+    /// By the ledger's close time, which the network compares with `max_time`.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let at = self.lane_at(0).await?.0;
+        Ok((self.net.close_time_at(0, at).await?, max_valid_for()))
+    }
+
     /// NODE-LANE-0009 (submit-lanes.md#expiry-retention): the record's own answer names its ledger, whose close time is the time. A
     /// `signed_op`: the host's nonce entry, kept to its own expiration ledger, then the payment's ref, persistent.
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
@@ -11654,6 +11660,9 @@ mod tests {
             a.expiry(&job, 0).await.unwrap(),
             Expiry::Unspent(until, true)
         );
+        // an unreadable job: the same ledger's close time, and the longest `max_time` this lane signs
+        let clock = a.unread_clock().await.unwrap();
+        assert_eq!(clock, (signed + 1, max_valid_for()));
         let (c, f, args) = ops.iter().find(|o| o.1 == "settle").cloned().unwrap();
         let job = ua_job(c, f, args);
         let seq = a.sequence(0).await.unwrap();

@@ -236,8 +236,9 @@ impl ChainAdapter for HederaAdapter {
         }))
     }
 
-    async fn head_time(&self) -> Result<u64> {
-        self.inner.lane(0)?.head_time().await
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let t = self.inner.lane(0)?.head_time().await?;
+        Ok((t, crate::adapter::UNREAD_S))
     }
 
     /// A job names its deadline in its envelope, not in `op.valid_until`; 0 for a payload this build cannot read, which is no
