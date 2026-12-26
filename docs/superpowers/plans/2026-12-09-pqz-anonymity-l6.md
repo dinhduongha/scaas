@@ -1819,8 +1819,9 @@ C's next join, and Task 13 starts from the join that carries Task 25.
 
 Every task waits for L4 in `dev` (PQP-0107; owner 2026-12-09, Q1), which on 2026-12-26 it is not: the draft is a
 branch, and on 2026-12-27 it still is. Task 26's commits `T26-0` and `T26-1` read only what `41467b71c` holds (the
-eight commands, the CLI's file bound and the fake chain) and nothing of the pool; whether they start before the pull
-request is in `dev` is the owner's rule above and the controller's word, not this plan's. Lane S starts with the
+eight commands, the CLI's file bound and the fake chain) and nothing of the pool, and still they do not start early
+(controller call 2026-12-27): they follow the Zether plan's Task 19 Step 0, which builds the frame they add their
+commands to. Lane S starts with the
 round, since lane C's last cells run through it: 20 before the custody check, the attestation and every cell of an
 `msig`; 21 before the resend's command; 23 and 24 before Task 10 ends. While a cell of lane C waits for lane S, the
 lane goes on with its next task and returns to the cell at the join. With the Zether pool's round:
