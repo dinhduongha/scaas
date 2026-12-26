@@ -708,10 +708,10 @@ class Sweep(unittest.TestCase):
         self.cells("a", names="$(id)", ok=False)
         self.cells("a", timeout="1h", ok=False)
 
-    def summary(self, cells, results):
+    def summary(self, cells, results, flat=False):
         shutil.rmtree(self.tmp / "out", ignore_errors=True)
         for (t, i), (rc, rows) in results.items():
-            d = self.tmp / "out" / f"mutants-task-{t}-{i}"
+            d = self.tmp / "out" / ("" if flat else f"mutants-task-{t}-{i}")
             d.mkdir(parents=True)
             (d / "result.json").write_text(json.dumps({"task": t, "rc": rc, "local_only": None, "records": ["r.txt"]}))
             k = sum(o.startswith("killed") for _, o in rows)
@@ -742,6 +742,20 @@ class Sweep(unittest.TestCase):
         self.assertIn("(failed cells: 1)", log)
         late = {**good, ("a", 1): (0, [(n, "killed (timeout 9 s)") for n, _ in good["a", 1][1]])}
         self.assertIn("(ended by the deadline alone: ", self.summary(cells, late)[1])
+
+    def test_summary_of_a_single_artifact(self):
+        """download-artifact extracts a pattern's only artifact into `out/`: read there for a plan of one cell, and for no other."""
+        one = self.cells("a", names="m1")
+        for flat in (True, False):
+            rc, log = self.summary(one, {("a", 1): (0, [("m1", "killed")])}, flat)
+            self.assertEqual(rc, 0, log)
+            self.assertIn("1 | a | 1 | 0 | 0\n", log)
+        self.assertEqual(self.summary(one, {("a", 1): (1, [("m1", "survived")])}, True)[0], 1, "a survivor")
+        self.assertEqual(self.summary(one, {("a", 1): (0, [("m2", "killed")])}, True)[0], 1, "another mutant's row")
+        self.assertEqual(self.summary(one, {})[0], 1, "no result")
+        two = self.cells("a", shards="2")
+        rows = [(n, "killed") for n in two[0]["names"]]
+        self.assertEqual(self.summary(two, {("a", 1): (0, rows)}, True)[0], 1, "one artifact of two cells")
 
 
 class LanesControls(unittest.TestCase):

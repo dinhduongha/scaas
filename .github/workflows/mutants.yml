@@ -279,9 +279,12 @@ jobs:
           from pathlib import Path
 
           rows = {}
-          for c in json.loads(os.environ["CELLS"]):
+          cells = json.loads(os.environ["CELLS"])
+          for c in cells:
               t = c["task"]
               d = Path("out") / f"mutants-task-{t}-{c['shard']}"
+              if len(cells) == 1 and not d.exists():
+                  d = Path("out")  # download-artifact puts a pattern's only artifact into `path` itself
               r = json.loads((d / "result.json").read_text()) if (d / "result.json").exists() else None
               k = s = None
               ran, late = [], []
