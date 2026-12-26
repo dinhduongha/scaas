@@ -248,7 +248,10 @@ and the SDK never converts a token fee to or from gas. `submit` signs once, writ
 (owner 2026-11-19, ruling A). A send nothing accepted leaves the row `signed` for the next `resume` (review T26 B-6: an error
 before any post, a simulation that failed in transport, every gateway unreachable; only a revert or more gas than the quote is
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
-sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
+sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Once the chain decided it at a final block (landed,
+its nonce spent, or expired) a row is kept its 90 days without its proof, ciphertexts, calldata and verdict: texts of a word or less
+stay, and no relay fee is prepared for it any more (`Argument`); one that may land, or that reverted, keeps every byte
+([CLI-SDK-0030](../decisions/CLI-SDK-0030.md), Change of 2026-12-27). Before
 `submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
 caps it is `FeeAboveCap` (the maximum cost is the whole gas limit, regular + EIP-8037 state gas, times the maximum fee per gas), and
 the caps come from the SDK's configuration, never from the answering endpoint. **Two gas caps** (owner 2026-11-30, the EIP-8037 gas ruling, its decisions entry on branch `gas-8037`;
