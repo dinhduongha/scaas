@@ -13,3 +13,4 @@ rule; `key_sets` one record per token. Status: BUILT (`b35de637`, `b872a831`).
 **Why.** One shape with the other adapters; algod simulate is exact, so the node checks only what simulate cannot.
 **Cost if wrong.** A field rename is a client and ERP connector change.
 **Source.** near-algorand Task 17 report (choices 1–16).
+Change (2026-12-26, controller call; owner: no, the owner may override; status: SPECIFIED, no code): **a pool error is not an outcome** ([NODE-LANE-0026](NODE-LANE-0026.md)). The group stays valid until its `LastValid` and may sit in another node's pool, so the job stays `broadcast` until a round past `LastValid` is read, and the lane box read at that round then decides; a confirmed group is the outcome as before. As built a pool error is `Reverted`, never requeued.

@@ -335,8 +335,10 @@ block's; a listed transaction sent again; an unspent nonce ended `consumed`; a f
 <a id="NET-COS-0014"></a>**NET-COS-0014** — **A transaction that a block holds but that failed before its sequence was
 used is not settled, and one that lost its sequence to another transaction of the lane is built again** (controller
 calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**, no code: as built every failure in a block is
-final `Reverted` and billed). A transaction that fails in the ante handler is listed in its block, uses no sequence,
-and the same bytes can be included again, sent by anyone, until the lane account's sequence moves. So a listed
+final `Reverted` and billed). It is the Cosmos case of the common rule,
+[NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026). A transaction that fails in the ante handler is listed in
+its block, uses no sequence, and the same bytes can be included again, sent by anyone, until the lane account's
+sequence moves. So a listed
 transaction that did not succeed (its result a failure, or its block's results not answered,
 [NET-COS-0013](#NET-COS-0013)) ends its job only after the lane account's sequence, read at a height at or above the
 block's, is above the sequence `s` the transaction signs. Until then the job's state is `broadcast`, neither

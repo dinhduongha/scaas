@@ -6,3 +6,4 @@
 **Why.** A failure in the ante handler uses no sequence and pays no fee; the same bytes can be included again, by anyone, until the lane's sequence moves. A job reported `reverted` could then execute.
 **Cost if wrong.** A payment reported failed that lands later, and is paid twice by a client that signed again; or a job that never ran reported failed and billed, its subject scored.
 **Source.** Found while NET-COS-0013 was written; controller calls 2026-12-26; review row ALL-1 of the same day (the sequence having passed does not say which transaction used it).
+Change (2026-12-26, controller call; owner: no, the owner may override; status: SPECIFIED, no code): this rule is the Cosmos case of the common rule [NODE-LANE-0026](NODE-LANE-0026.md); nothing of it changes.

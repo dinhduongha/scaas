@@ -243,6 +243,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-LANE-0024](decisions/NODE-LANE-0024.md) | Per-lane in-flight depth: tunable default 16 | current | yes |
 | [NODE-LANE-0025](decisions/NODE-LANE-0025.md) | Breaker per (from, selector) for self-calls | current | no |
 | [NODE-LANE-0080](decisions/NODE-LANE-0080.md) | Six-member Family enum | superseded | no |
+| [NODE-LANE-0026](decisions/NODE-LANE-0026.md) | A failed transaction ends its job only once the chain shows that it can never land again | current | no |
 
 ## 6. Node — Indexer and feeds
 

@@ -268,6 +268,14 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 | the relay's three names for an outcome it does not know: code `-32010` (its request timed out), code `-32603` (its internal error), a message with `Consensus node error` (BUILT on branch `node-sui-epoch`, UNAUDITED) | unknown: the bytes may have gone out | no requeue: the same bytes are sent again, as after a transport error, and the job is not put back as refused ([the gate](../node/submit-lanes.md#settle-sent)); test `hedera::tests::a_hedera_fill_is_sent_once` |
 | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
 
+**A `Reverted` row is final only under [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026)** (controller call
+2026-12-26; SPECIFIED, and it holds before this table is built). A failure at consensus can leave the lane's Ethereum
+nonce unused (`WRONG_NONCE` does; which of the other codes do is not known and is found by forcing each on the local
+network and reading the nonce), and the same Ethereum bytes can then be wrapped again by whoever holds them. So every
+`Reverted` of the table, the second `WRONG_NONCE` among them, ends its job only after the lane's Ethereum nonce, read
+after the failure, is past the transaction's, and after the subject's mark was read at or after it; until then the job
+is `broadcast`. A relay's refusal of the send keeps the hash the same way.
+
 Every "yes" row feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). A "yes" row whose
 consumption read shows the subject nonce not moved
 feeds the `from` subject's grief score ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)); one reported

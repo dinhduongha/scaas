@@ -1097,6 +1097,79 @@ as `broadcast` ([above](#send-not-taken)). On Cosmos a job in flight whose trans
 results are not answered says `RESULTS_UNREAD: block <h>` once, as `broadcast`, and ends a minute later by its nonce
 ([NET-COS-0013](../networks/cosmos.md#NET-COS-0013)).
 
+<a id="final-failure"></a><a id="NODE-LANE-0026"></a>**NODE-LANE-0026** — **A failed transaction ends its job only
+once the chain shows that it can never land again** (controller call 2026-12-26; owner: no, the owner may override;
+**SPECIFIED**, no code: as built every family ends a failure by its own arm of `tx_status`, and the families' runner
+reads the subject's mark at the latest state of its first endpoint, with no height asked). One rule on every family
+and on ICP; [NET-COS-0014](../networks/cosmos.md#NET-COS-0014) is its Cosmos case, written first. The harm it closes:
+after `reverted` the payer may sign again, and on another lane or under a new salt both payments can land. Three
+words. The **slot** is what the chain lets one transaction of a sender use once: an account's sequence or nonce, an
+access key's nonce, a durable nonce, a wallet's seqno, an object's version. The **expiry of the bytes** is the chain
+fact after which the signed transaction is refused for ever: a last valid round, a block hash too old, an ingress
+expiry, a time bound. The **failure's height** is the block, round, ledger, checkpoint or certified time that shows
+the failure.
+
+1. **Final only on two reads.** A failure (a failed execution, a refusal a block records, an error of a node's pool)
+   ends its job `reverted` only once (a) a read at or above the failure's height shows the transaction's slot used by
+   this transaction, or its bytes expired, and (b) the subject's mark (the one-shot record of what
+   the subject signed, read on the families by `op_consumed`) was read at or above that height too. Spent:
+   `consumed`, since the failure says nothing of
+   an operation another sender landed. Unspent: `reverted`. A kind that declares no mark ends on (a) alone. A read
+   that answers for a lower height, or names none, is unread, and an unread read ends nothing: the job is asked again,
+   with no timer and no attempt counted.
+2. **A transaction that lost its slot is built again.** Where another transaction of the lane used the slot, this one
+   was never executed and its bytes can never land. Its job is not `reverted`, not billed and counted against nobody:
+   the mark is read as in 1, spent is `consumed`, unspent goes back to `queued` with no attempt counted and is built
+   again. The slot having passed does not say which transaction used it, since a lane's next transaction signs the
+   standing slot too: the family's row says how that is read, and where the reads do not tell which of two of the
+   lane's transactions used it, neither is `reverted` and the fee is the lane's cost, booked to no subject
+   ([NODE-LANE-0015](#NODE-LANE-0015)).
+3. **Until then the job is `broadcast`,** neither `reverted` nor `dead`, and the look for the same hash goes on: a
+   later inclusion that succeeds is `mined`, and a mark's read ends a job only after that look has reached the read's
+   height. **The lane does not wait.** One such job would stop a lane until a deadline that its payer chose. On a
+   family with a slot the lane's next job is built at the standing slot, and whichever of the two takes it, the other
+   can never land; a family without one has nothing to wait for. The node does not send the failed bytes again. A lane
+   holds at most two unsettled jobs: a second failure that leaves the slot unused is the lane's fault (its balance,
+   its key, its configuration) and no job's, and the lane claims nothing further until the slot moves or one of the
+   two is settled. With no next job the unsettled one is left to [the read at its deadline](#expiry-family-read).
+4. **A refusal at the send keeps the hash.** Where a node refuses the bytes at the send and another node may still
+   hold them (the table), the refusal is no outcome: the hash stays with the job until the slot is used or the bytes
+   expired. The job may be built again meanwhile, since both sign the same mark and at most one lands for the subject,
+   but it is a job [sent before](#sent-before-refused-build): no later refusal ends it `dead` while a kept hash is
+   unsettled ([the gate](#settle-sent)). As built `Rejected` forgets the hash on every family.
+5. **Billing follows the slot.** A failure that used its slot is billed as today ([NODE-LANE-0014](#NODE-LANE-0014)).
+   One that left it unused is billed only what the chain is shown to have charged: nothing where the family's row says
+   so, and that is shown on the family's local network before the code relies on it.
+
+| Family | Slot | Expiry of the bytes | A failure that leaves the slot unused | What changes, and its status |
+|---|---|---|---|---|
+| EVM | the lane's nonce | none | none: a receipt exists only for a transaction that used its nonce | nothing. The draft profiles (Avalanche, Polkadot Hub) are not examined: UNSURE |
+| Hedera | the lane's Ethereum nonce | none for the Ethereum bytes: whoever holds them can have them wrapped again until the nonce is used | a failure at consensus with the nonce unused: `WRONG_NONCE`; which other codes leave it unused is UNSURE, each forced on the local network with the nonce read after it | [NET-HED-0005](../networks/hedera.md#NET-HED-0005)'s `Reverted` rows end a job only under this rule; SPECIFIED, before that table is built. As built only a code the list does not know, or a reason not decoded, ends `reverted` |
+| NEAR | the lane's access key nonce | the signing block hash too old | an outcome `Failure` that is an `InvalidTxError` in a chunk (not enough balance, no balance for state, a congested or stuck shard): the key's nonce is not written, and the same bytes can pass later. A failed deposit does write it | [NET-NEAR-0025](../networks/near.md#NET-NEAR-0025): such a failure ends only after the key's nonce, read at or above that block, is at or past the transaction's, or the block hash expired; the escrow path's failure the same. SPECIFIED; as built any `Failure` is `Reverted` |
+| Cosmos | the lane account's sequence | none: no timeout height is signed | a transaction listed with a failure of the ante handler | [NET-COS-0014](../networks/cosmos.md#NET-COS-0014), which says how "used by this transaction" is read: the sequence at the heights below and at the listing's block. SPECIFIED |
+| Algorand | none: no sequence and no lease | the group's `LastValid`, up to 1,000 rounds | a pool error: this node's pool dropped the group, which is no ledger outcome; the group stays valid and may sit in another node's pool | [NET-ALG-0016](../networks/algorand.md#NET-ALG-0016): a pool error is not an outcome. The job stays `broadcast` until a round past `LastValid` is read; the lane box read at that round then decides. A confirmed group is the outcome as before. SPECIFIED; as built a pool error is `Reverted` |
+| Aptos | the lane's sequence number | the transaction's expiration time | none known: a committed failure has used the sequence and a discarded transaction never enters the ledger. UNSURE, from knowledge alone | nothing until the localnet test `a_committed_aptos_failure_uses_its_sequence` (one lane transaction aborted, one out of gas; the sequence read before and after each) says otherwise |
+| Sui | the gas coin's version | the epoch the transaction is signed for | none in one epoch: a failed execution moves the gas coin's version and is charged. A `failure` whose effects are in no checkpoint is pending, as [sui.md](../networks/sui.md#relayer) says; as built it is taken at once, a departure the code corrects. Open and UNSURE: effects in no checkpoint at the epoch's end may be undone and the bytes run again | the pending arm now; the open point by the localnet test `a_sui_failure_before_a_checkpoint_survives_the_epoch` (a failed lane transaction, checkpoints stopped, an epoch change forced, the coin's version compared) |
+| Solana | the lane's durable nonce | none | none: the nonce advances when execution fails; a rebuild after a transaction-level error signs the same durable nonce, so at most one lands | nothing; the hash of a refused send is kept (point 4) |
+| Soroban | the lane's sequence | the time bound | only bytes that can never land again: the sequence is skipped for `txBAD_SEQ` and `txNO_ACCOUNT` alone | nothing. The localnet check `a_failed_soroban_call_uses_its_sequence` shows it at Protocol 30 |
+| GRAM | the lane wallet's seqno | the external message's `valid_until` | none: the wallet stores `seqno + 1` and commits before its actions. Left over and UNSURE: gas running out between accept and commit on a lane with almost no balance | nothing; the sandbox check reads `seqno` on such a lane |
+| ICP | none for a lane; a call is its request id | the envelope's `ingress_expiry`; the subject's signed operation stays good until its `valid_until`, in a new envelope by any caller | `rejected`, or `replied` with an `Err`: the lane nonce is unspent | [NET-ICP-0014](../networks/icp.md#NET-ICP-0014), [NET-ICP-0015](../networks/icp.md#NET-ICP-0015). SPECIFIED, text only |
+
+**Where the facts were read.** NEAR's from `near-primitives` 0.38.1. Hedera's `WRONG_NONCE`, Cosmos's listing and
+Solana's nonce from this repository's own pages. Algorand's pool error, Soroban's sequence, GRAM's wallet and ICP's
+statuses from each upstream's default branch on 2026-12-26, not from the release this node pins: each is read again at
+that release before code relies on it. Rows marked UNSURE rest on knowledge alone until their test runs. **Tests,** on
+the families' runner with a mock chain, and each family's own on its local network: a failure whose slot reads unused
+stays `broadcast` and the lane's next job is built; the same job ends `reverted` once the slot reads used by its
+transaction and the mark unspent at or above the failure's height; a mark read below that height ends nothing; a
+transaction that lost its slot is back in the queue, unbilled, and lands; a failed transaction that is included later
+is `mined`; a send refused by one node and landed by another is `mined`, and a refusal of the job meanwhile does not
+end it `dead`; an Algorand pool error followed by the group's confirmation is `mined`, and one followed by a round
+past `LastValid` ends by the lane box; a NEAR `InvalidTxError` with the lane drained between acceptance and inclusion
+is not `reverted` while the key's nonce stands. **Mutants:** a failure final at once (as built); the mark read with no
+height; the slot having passed read as used by this transaction; the lane waiting; the failed bytes sent again; a
+refused send's hash forgotten; a pool error taken as an outcome; a third job claimed.
+
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
 get fewer fresh rows once more than 40 jobs are held there, and none behind 50 held ones; the node's own queue has no

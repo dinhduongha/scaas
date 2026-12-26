@@ -478,15 +478,37 @@ through the job API only (not on the mesh in this round):
 - **Submit.** One update call; the same signed envelope may go to several endpoints (the request id is the transaction
   id, `0x` + 64 hex). A lane has any number of calls in flight ([NET-ALL-0003](README.md#NET-ALL-0003): no head-of-line by
   construction; the anti-lock test still runs). A nonce-ahead refusal in a reply is retried as at build.
-- **Outcome.** Every conclusion follows the evidence rule of [NET-ICP-0015](#NET-ICP-0015). Mined: a certified
-  `request_status` of `replied` with an `Ok`, or a log block for the digest under a tip certificate. Reverted: `replied`
-  with an `Err`, or `rejected`. `dead`: a `read_state` certificate whose own time is past the envelope's
-  `ingress_expiry` shows no status for the request, **and** the log blocks from the tip the node held at submission to
-  a tip certified at or after that time hold no block for the digest. Until both hold the job may still land. A call
-  that was refused after its status was pruned looks the same (a refusal writes no block): the job is `dead`, nothing
-  but the lane's credit changed, and `tx_fee` is unknown for it; the credit meter shows the charge.
+- **Outcome.** Every conclusion follows the evidence rule of [NET-ICP-0015](#NET-ICP-0015) and the common rule of a
+  failed transaction, [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026) (controller call 2026-12-26 for what
+  follows the first sentence; SPECIFIED). **Mined:** a certified `request_status` of `replied` with an `Ok`, or a log
+  block for the digest under a tip certificate. **A refusal** (`replied` with an `Err`, or `rejected`) is `reverted`
+  only after `op_consumed` was read to a tip certified at or after the time of the certificate that showed the
+  refusal. Spent: `consumed`, since an `Err` that says the nonce is spent follows a payment that went through
+  ([NET-ICP-0009](#NET-ICP-0009)), and a reject says nothing of how far the call got. Unspent: `reverted`. **`done`**
+  says that the call ended and not how: a subnet may turn `replied` or `rejected` into `done` at any time, before
+  `ingress_expiry` too. It is never `mined` or `reverted` by itself. The log is read to a tip certified at or after
+  the time of the certificate that showed `done`: a block for the digest is `mined`; a block that spent the nonce,
+  `consumed`; neither, `reverted`, with `tx_fee` unknown. **No status:** an envelope can never land once a
+  `read_state` certificate whose own time is past its `ingress_expiry` shows no status for the request, **and** the
+  log, searched as `op_consumed` searches it, holds no block for the digest up to a tip certified at or after the time
+  of that certificate. The expiry alone is not that time: a call that began before the expiry may end after it, and a
+  block written between the two would be missed and a paid job ended. Until both hold the envelope may still land. A
+  call that was refused after its status was pruned looks the same (a refusal writes no block): nothing but the lane's
+  credit changed, and `tx_fee` is unknown for it; the credit meter shows the charge. **An envelope that can never land
+  does not end the job.** It lives at most five minutes; the subject's signed operation stays good until its
+  `valid_until`, and any caller may send it when `relayer` is empty. So the job ends by the one rule of every job's
+  end by time ([submit-lanes.md](../node/submit-lanes.md#expiry-deadline)): before the job's own `validUntil` a new
+  envelope is built; past it the job is `dead` with `SEND_WINDOW_CLOSED` and the signed deadline named, and "expired"
+  only on a certified time past the signed `valid_until`; a nonce found spent is `consumed` at any point. No end is
+  taken while another envelope of the job is unsettled: each has its own request id and its own status. **No
+  certificate, no outcome:** an HTTP error, or one replica's reject without a certificate, concludes nothing, since
+  another endpoint may take the same envelope. A frozen canister answers no query ([NET-ICP-0011](#NET-ICP-0011)), so
+  its log cannot be read: its jobs are held, never `dead`.
 - **`op_consumed`.** From the log blocks under the same rule: a block for the digest, or a block that spent the same
-  `(ua, lane, nonce)`. The view `lane_nonce` is a plain query for the simulation and decides nothing.
+  `(ua, lane, nonce)`. The search covers the node's whole index of the canister's log and then the blocks up to a tip
+  certified at or after the time the conclusion needs, not only the blocks after the tip the node held at submission:
+  a nonce that another relayer spent before that tip lies below it. The view `lane_nonce` is a plain query for the
+  simulation and decides nothing.
 - **Quote.** The entry's charge from `charges()`, the registry's part included, in cycles; `tx_fee` reports the credit
   debited where the reply is seen.
 
@@ -501,8 +523,10 @@ serves verifies under the chain profile's root key ([CLI-RPC-0003](../clients/sc
   `op_consumed`, the index, the controllers and module hash of the gate and the start checks. An endpoint can withhold
   them and cannot forge them; it can serve a true but older one, and a lagging node does so without any malice. So:
   (a) a status of "unknown" counts only in a certificate whose own `/time` is past the request's `ingress_expiry`;
-  (b) "no block" counts only when read from the blocks themselves, from the tip the node held to a tip certificate
-  whose own `/time` is at or after the time the conclusion needs, never from `op_block`; (c) a second `h` of the index
+  (b) "no block" counts only when read from the blocks themselves, the node's whole index of the canister's log and
+  then on to a tip certificate whose own `/time` is at or after the time the conclusion needs, never from `op_block`;
+  that time is the `/time` of the certificate that carried the status the conclusion starts from (a refusal, `done`,
+  or no status), never the envelope's `ingress_expiry` alone; (c) a second `h` of the index
   is closed for a canister only by a tip certificate whose own `/time` is past `h`; (d) as on EVM, a failover
   endpoint whose certified time is behind the newest the first endpoint served is a transport error for that read (it
   passes once its time has moved on; (a) to (c) carry the safety).
@@ -525,7 +549,8 @@ serves verifies under the chain profile's root key ([CLI-RPC-0003](../clients/sc
   hash trees, Candid). One positive vector per certificate shape and one negative per property; the task reads the
   specification's current text first.
 
-Writes send the same signed envelope to one or more endpoints.
+Writes send the same signed envelope to one or more endpoints. An answer that carries no certificate (an HTTP error,
+a single replica's reject) is no evidence of an outcome ([NET-ICP-0014](#NET-ICP-0014)).
 
 ## 9. Finality and events
 

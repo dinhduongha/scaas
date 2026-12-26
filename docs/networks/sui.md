@@ -292,7 +292,9 @@ BUILT.
   pays with its own SUI coin (no sponsorship needed).
 - **Simulation**: `sui_dryRunTransactionBlock`; `failure` ⇒ `Revert` (job dies); network error ⇒ `Transport`. A
   `failure` after inclusion in a checkpoint is final `Reverted` (bounded by `max_attempts`,
-  [NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)).
+  [NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)); a `failure` in no checkpoint yet is pending, as a success
+  is ([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026); as built the adapter takes it at once, a
+  departure of the code).
 - **Signing**: `blake2b256([0,0,0] ‖ tx_bytes)` (intent TransactionData) with the lane's ed25519 `Signer`; serialized
   `0x00 ‖ sig ‖ pk`. `tx_id` = the Sui digest (`blake2b256("TransactionData::" ‖ tx_bytes)`) as `0x` + hex; the RPC uses
   base58.
