@@ -228,8 +228,8 @@ impl T {
         c.answers.insert(0, answer);
     }
 
-    /// The accounts asked for their payment KEM key since the log was forgotten, sorted: a run's calls go out side by side.
-    fn kem_calls(&self) -> Vec<W> {
+    /// The payment KEM keys asked for since the log was forgotten, by UA and version, sorted: a run's calls go out side by side.
+    fn kem_calls(&self) -> Vec<(W, u64)> {
         let sel = hex(&paymentKemAtCall::SELECTOR);
         let calls = log(&self.d.r.c)
             .into_iter()
@@ -239,9 +239,16 @@ impl T {
                 let i = i.get("input").or_else(|| i.get("data"))?;
                 Some(i.as_str()?.to_owned())
             });
-        let mut out: Vec<W> = calls
+        let word = |i: &[u8], n: usize| -> W { i[4 + 32 * n..][..32].try_into().unwrap() };
+        let mut out: Vec<(W, u64)> = calls
             .filter(|i| i.starts_with(&sel))
-            .map(|i| unhex(&i).unwrap()[4..36].try_into().unwrap())
+            .map(|i| unhex(&i).unwrap())
+            .map(|i| {
+                (
+                    word(&i, 0),
+                    u64::from_be_bytes(i[4 + 88..][..8].try_into().unwrap()),
+                )
+            })
             .collect();
         out.sort();
         out
@@ -512,7 +519,8 @@ async fn zpool_tax_recovery_pages_only() {
         nf.push(hex(&p.out.nf));
     }
     let (payee, tax) = (t.of(PAYEE).ua, t.of(TAX).ua);
-    let mut asked = [payee, tax, payee, payee];
+    // the version each envelope names, a recipient asked again for each
+    let mut asked = [payee, tax, payee, payee].map(|ua| (ua, 1));
     asked.sort();
     forget(&t.d.r.c);
     let paid = t.paid().await;
@@ -620,7 +628,7 @@ async fn zpool_tax_recovery_trace_equal() {
     // held warm: the same read, call for call
     assert_eq!(traced().await.0, sent);
     let calls = t.kem_calls();
-    let mut asked = [t.of(PAYEE).ua, t.of(TAX).ua];
+    let mut asked = [t.of(PAYEE).ua, t.of(TAX).ua].map(|ua| (ua, 1));
     asked.sort();
     assert_eq!(calls, asked);
     // the payee's key is another than the envelope was sealed to; the tax account's is not answered
