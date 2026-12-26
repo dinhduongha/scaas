@@ -2253,14 +2253,17 @@ impl Guard {
         let Some(d) = d else {
             return Ok(());
         };
+        let domain = match wrap_order(&w.data) {
+            true => format!("the underlying {:#x}'s", t.domain_of),
+            false => t.contract.to_string(),
+        };
         if typed::recovers(d, sig, *who) {
             return Ok(());
         }
         match chain.is_contract_at(*who).await {
             Ok(true) => Ok(()),
             Ok(false) => Err(Refusal::Policy(format!(
-                "BAD_SIGNATURE: not {who:#x}'s over the typed digest {d:#x} ({} domain)",
-                t.contract
+                "BAD_SIGNATURE: not {who:#x}'s over the typed digest {d:#x} ({domain} domain)"
             ))),
             Err(e) => Err(Refusal::Transport(format!("eth_getCode: {e:#}"))),
         }
@@ -2542,6 +2545,20 @@ impl Guard {
             want => Err(Refusal::Policy(format!(
                 "CONTRACT_KIND_MISMATCH: contract {contract:?} signs in {want:?}, {to:#x}'s domain is {name:?}"))),
         }
+    }
+
+    /// The digest of `w` is in the domain that its contract has: the chain and the kind that the job names are read on it. A landing
+    /// of another digest is another operation only then.
+    pub async fn own_domain(&self, chain: &Chain, w: &Work) -> bool {
+        let Some(t) = &w.typed else { return false };
+        // these two take the name from the contract (`fill_digest`)
+        let read = t.contract == "service" || wrap_order(&w.data);
+        self.require_bound(chain, t.domain_of).await.is_ok()
+            && (read
+                || self
+                    .require_kind(chain, t.domain_of, t.contract)
+                    .await
+                    .is_ok())
     }
 
     async fn require_bound(&self, chain: &Chain, to: Address) -> Result<(), Refusal> {
@@ -5930,7 +5947,8 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 }
                 false => {
                     assert!(
-                        matches!(&read, Err(Refusal::Policy(r)) if r.starts_with("BAD_SIGNATURE")),
+                        matches!(&read, Err(Refusal::Policy(r)) if r.starts_with("BAD_SIGNATURE")
+                            && r.contains("(the underlying 0x")),
                         "{kind} over {underlying}: {read:?}"
                     );
                     assert_ne!(digest, theirs, "{kind} over {underlying}");

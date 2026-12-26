@@ -58,11 +58,31 @@ pub struct Chain {
 /// is the Zether pool's `poolAspRoots`: 31 cold slots, about 65,000 gas; the others read one record. A contract that needs more gives no reading; it is not an endpoint that does not answer.
 const NONCE_GAS: u64 = 1_000_000;
 
-fn starved(answer: &str) -> bool {
-    ["out of gas", "gas required exceeds allowance"]
-        .iter()
-        .any(|t| answer.contains(t))
+/// The gas of any other view ([`Chain::call_view`]): the dearest of ours is a tree commit's `pathListOf`, 512 hashes and their targets,
+/// about 1,300,000.
+const VIEW_GAS: u64 = 10_000_000;
+
+/// `answer` says that the EVM halted: the contract's fault within the gas it had, not the endpoint's. The names are geth's, Anvil's and
+/// Nethermind's.
+fn halted(answer: &str) -> bool {
+    let answer = answer.to_lowercase();
+    HALTS.iter().any(|t| answer.contains(t))
 }
+const HALTS: &[&str] = &[
+    "out of gas",
+    "gas required exceeds allowance",
+    "gas uint64 overflow",
+    // Anvil and Reth, before every halt's own name
+    "evm error",
+    "invalid opcode",
+    "invalid instruction",
+    "invalid jump destination",
+    "stack underflow",
+    "stack limit reached",
+    "write protection",
+    "return data out of bounds",
+    "max call depth exceeded",
+];
 
 fn failover_read(view: &str) -> anyhow::Error {
     anyhow!("FAILOVER_ANSWER: {view} read on a failover endpoint (the first endpoint did not answer); read again")
@@ -308,19 +328,38 @@ impl Chain {
         Ok(Some(a))
     }
 
-    /// A view call; a revert is the contract's answer (`SimError::Revert`), anything else the transport's.
+    /// One read of a contract that a job may have chosen, at most `gas`: a revert, or a halt within that gas ([`halted`]), is the
+    /// contract's answer (`SimError::Revert`), the answering endpoint's; anything else the transport's.
+    async fn bounded(
+        &self,
+        to: Address,
+        data: Bytes,
+        gas: u64,
+    ) -> std::result::Result<Bytes, SimError> {
+        let tx = TransactionRequest::default()
+            .with_to(to)
+            .with_input(data)
+            .with_gas_limit(gas);
+        let out = self.pool.raw_read(|p| {
+            let tx = tx.clone();
+            async move {
+                match p.call(tx).await.map_err(|e| classify(&e)) {
+                    // an answer: the next endpoint is not asked, and no other's failure hides it
+                    Err(SimError::Transport(r)) if halted(&r) => Ok(Err(r)),
+                    out => out.map(Ok),
+                }
+            }
+        });
+        out.await?.map_err(SimError::Revert)
+    }
+
+    /// A view call within [`VIEW_GAS`], as [`Chain::bounded`] answers.
     pub async fn call_view<C: SolCall>(
         &self,
         to: Address,
         call: C,
     ) -> std::result::Result<C::Return, SimError> {
-        let out = self
-            .call_tx(
-                TransactionRequest::default()
-                    .with_to(to)
-                    .with_input(call.abi_encode()),
-            )
-            .await?;
+        let out = self.bounded(to, call.abi_encode().into(), VIEW_GAS).await?;
         C::abi_decode_returns(&out).map_err(|e| SimError::Revert(format!("decode: {e}")))
     }
 
@@ -474,14 +513,9 @@ impl Chain {
 
     /// One bounded read of a contract that the job names: `Err` of the inner result when the contract gives none.
     async fn record_read(&self, to: Address, data: Bytes) -> Result<Result<Bytes, String>> {
-        let tx = TransactionRequest::default()
-            .with_to(to)
-            .with_input(data)
-            .with_gas_limit(NONCE_GAS);
-        match self.call_tx(tx).await {
+        match self.bounded(to, data, NONCE_GAS).await {
             Ok(out) => Ok(Ok(out)),
             Err(SimError::Revert(r)) => Ok(Err(r)),
-            Err(SimError::Transport(r)) if starved(&r) => Ok(Err(r)),
             Err(e) => Err(anyhow!("{e}")),
         }
     }
@@ -495,7 +529,6 @@ impl Chain {
                 let h = crate::guard::order_digest(self, m.at, *hash, *dex).await;
                 let h = h.map_err(|e| match e {
                     crate::guard::Refusal::Policy(r) => none(r).into(),
-                    crate::guard::Refusal::Transport(r) if starved(&r) => none(r).into(),
                     crate::guard::Refusal::Transport(r) => anyhow!("{r}"),
                 })?;
                 IToken::pulledCall { orderHash: h }.abi_encode().into()
@@ -566,7 +599,7 @@ impl Chain {
                     let used = match out.map_err(|e| classify(&e)) {
                         Ok(out) => m.used(&out),
                         Err(SimError::Revert(r)) => Err(r),
-                        Err(SimError::Transport(r)) if starved(&r) => Err(r),
+                        Err(SimError::Transport(r)) if halted(&r) => Err(r),
                         Err(SimError::Transport(e)) => return Err(read_failed(&at, &e)),
                     };
                     Ok((used, past))
@@ -1307,8 +1340,10 @@ pub(crate) mod tests {
             }
         }
         let (loops, _) = fake_rpc(|r| answer(r, "out of gas")).await;
+        // `eth_call` of `0xfe` on Anvil 1.9.0
+        let (halts, _) = fake_rpc(|r| answer(r, "EVM error InvalidFEOpcode")).await;
         let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
-        for (url, read) in [(&loops, false), (&down, true)] {
+        for (url, read) in [(&loops, false), (&halts, false), (&down, true)] {
             let c = chain_of(&[url]);
             let now = c.mark_used(&Mark::nonce(&m)).await.unwrap_err();
             let past = c
@@ -1318,6 +1353,46 @@ pub(crate) mod tests {
                 assert_eq!(!e.is::<NoReading>(), read, "{e:#}");
             }
         }
+    }
+
+    /// Every view names its gas, and a halt within it is the contract's answer, of the endpoint that gave it: the next one is not asked. An
+    /// answer from a failover endpoint is known as one. Control: an endpoint's own failure.
+    #[tokio::test]
+    async fn a_view_that_halts_is_the_contracts_answer() {
+        fn answer(r: &Value, why: &str) -> Value {
+            let gas = json!(format!("{VIEW_GAS:#x}"));
+            match r["method"] == "eth_call" && r["params"][0]["gas"] == gas {
+                true => json!({"error": {"code": -32000, "message": why}}),
+                false => json!({"result": "0x10"}),
+            }
+        }
+        let view = |c: Chain| async move {
+            let read = c.call_view(Address::ZERO, IToken::chainUidCall {}).await;
+            (read.unwrap_err(), c.failover_answers())
+        };
+        let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
+        let (ok, _) = fake_rpc(|_| json!({"result": "0x10"})).await;
+        for (rpc, why) in [
+            (fake_rpc(|r| answer(r, "out of gas")).await, "out of gas"),
+            (
+                fake_rpc(|r| answer(r, "invalid opcode: INVALID")).await,
+                "invalid opcode: INVALID",
+            ),
+            (
+                fake_rpc(|r| answer(r, "EVM error OutOfGas")).await,
+                "EVM error OutOfGas",
+            ),
+        ] {
+            let url = rpc.0;
+            let first = view(chain_of(&[&url, &ok])).await;
+            assert_eq!(first, (SimError::Revert(why.into()), 0));
+            let second = view(chain_of(&[&down, &url])).await;
+            assert_eq!(second, (SimError::Revert(why.into()), 1));
+            let both = view(chain_of(&[&url, &down])).await;
+            assert_eq!(both, (SimError::Revert(why.into()), 0));
+        }
+        let (e, _) = view(chain_of(&[&down])).await;
+        assert!(matches!(e, SimError::Transport(_)), "{e:?}");
     }
 
     /// An ASP root's nonce is of the UA that the pool names: `poolConfig()` first, then that UA's nonce. A token without a pool gives no

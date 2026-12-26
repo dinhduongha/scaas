@@ -1172,7 +1172,7 @@ impl Submitter {
                 }
                 Err(e) => {
                     let why = format!("{}: {e:#}", w.mark_view());
-                    return self.requeue(&w, why).await;
+                    return self.unanswered(&w, why).await;
                 }
             }
         }
@@ -1198,7 +1198,7 @@ impl Submitter {
                 };
             }
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
-            Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,
+            Err(Refusal::Transport(reason)) => return self.unanswered(&w, reason).await,
         }
         // PWR-0014: a direct public-wraps job runs the lane's own steps (its sends are the lane's rows; its deadline waits for them)
         if let Some(call) = public_wraps_call(&w) {
@@ -1248,14 +1248,14 @@ impl Submitter {
             return match self.consumed(&w).await {
                 Ok(Some(used)) => self.report_consumed(&w, used).await,
                 Ok(None) => self.requeue(&w, reason).await,
-                Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
+                Err(e) => self.unanswered(&w, format!("mtxNonce: {e:#}")).await,
             };
         }
         match guard::fill_digest(&self.chain, &mut w).await {
             Ok(()) => {}
             Err(SimError::Revert(r)) => return self.fail(&w, r).await,
             Err(SimError::Transport(r)) => {
-                return self.requeue(&w, format!("chain_uid: {r}")).await
+                return self.unanswered(&w, format!("chain_uid: {r}")).await
             }
         }
         let guard = match flight_keys(&w) {
@@ -1714,7 +1714,7 @@ impl Submitter {
             }
             Err(SimError::Revert(reason)) => return self.refused(&w, reason).await,
             Err(SimError::Transport(reason)) => {
-                return self.requeue(&w, format!("simulate: {reason}")).await
+                return self.unanswered(&w, format!("simulate: {reason}")).await
             }
         };
         self.dispatch(w, guard, gas, None, None).await;
@@ -2574,13 +2574,16 @@ impl Submitter {
     }
 
     /// §8.5 — chỉ là nhãn cho `last_error` ở ExternalPull; `landed_elsewhere` do indexer quyết khi `final`.
-    async fn classify(&self, m: &MetaRef, to: Address) -> &'static str {
+    /// `superseded` tells the payer that this operation did not happen: only of a digest in a domain that was checked.
+    async fn classify(&self, m: &MetaRef, w: &Work) -> &'static str {
         match self.chain.meta_executed(m, CLASSIFY_LOOKBACK).await {
-            Ok(Some((d, r))) if Some(d) == m.digest && ours(m, to, r, self.chain.address()) => {
+            Ok(Some((d, r))) if Some(d) == m.digest && ours(m, w.to, r, self.chain.address()) => {
                 "landed"
             }
             Ok(Some((d, _))) if Some(d) == m.digest => "landed_elsewhere",
-            Ok(Some(_)) if m.digest.is_some() => "superseded",
+            Ok(Some(_)) if m.digest.is_some() && self.guard.own_domain(&self.chain, w).await => {
+                "superseded"
+            }
             _ => "unknown",
         }
     }
@@ -2597,7 +2600,7 @@ impl Submitter {
             }
             return;
         };
-        let kind = self.classify(m, w.to).await;
+        let kind = self.classify(m, &w).await;
         warn!(job = ?w.job_id, from = %m.from, nonce = %m.nonce, kind, "meta-tx nonce consumed");
         if let Some(id) = w.job_id {
             self.report(id, "consumed", None, None, Some(kind.into()))
@@ -2635,6 +2638,16 @@ impl Submitter {
         if let Some(id) = w.job_id {
             self.report(id, "dead", None, None, Some(reason)).await;
         }
+    }
+
+    /// A read at a contract that `w` names got no answer: past its deadline the job ends all the same; before, it is held as
+    /// [`Submitter::fail`] holds one, so that jobs no endpoint answers for do not take every poll.
+    async fn unanswered(&self, w: &Work, reason: String) {
+        if w.envelope_until < now() {
+            return self.refused(w, guard::EXPIRED.into()).await;
+        }
+        let next = now() + guard::UNREAD_WAIT;
+        self.end(w, guard::Verdict::Hold(reason, next)).await
     }
 
     async fn requeue(&self, w: &Work, reason: String) {
@@ -2981,6 +2994,14 @@ impl Submitter {
             Some((s.orphan?, s.hashes[..own].contains(&h)))
         });
         let own = self.inflight.get(&n).and_then(|s| s.own);
+        let tracked = |s: &Sent| Some((format!("{:#x}", s.hashes.first()?), n));
+        let tracked = SentBefore::Yes(
+            self.inflight
+                .get(&n)
+                .and_then(tracked)
+                .into_iter()
+                .collect(),
+        );
         let filler = self.inflight.get(&n).and_then(|s| {
             let (own, why) = s.refused.as_ref()?;
             (!s.hashes[..*own].contains(&h)).then(|| why.clone())
@@ -3070,17 +3091,16 @@ impl Submitter {
                 // no payload, no consumption read: another relayer may have landed the same call, so neither `dead` nor sent again
                 Some((id, its_own)) if read.is_none() => {
                     let why = match its_own {
-                        true => format!("ours reverted: {h:#x}"),
-                        false => "its transaction was not seen; its nonce gap-filled".into(),
+                        true => crate::adapter::unread_end(&format!("ours reverted: {h:#x}")),
+                        false => tracked.unknown("its payload cannot be read here; its transaction was not seen; its nonce gap-filled"),
                     };
-                    let why = crate::adapter::unread_end(&why);
                     _ = self.report(id, "consumed", None, None, Some(why)).await;
                 }
                 Some((id, _)) => {
                     let why =
                         "not re-signed after a restart (refused by the guard); nonce gap-filled";
                     let (state, why) = match unread {
-                        Some(e) => ("consumed", format!("unknown: {why}; {e}")),
+                        Some(e) => ("consumed", tracked.unknown(&format!("{why}; {e}"))),
                         None => ("dead", why.into()),
                     };
                     _ = self.report(id, state, None, None, Some(why)).await;
@@ -3500,6 +3520,8 @@ pub(crate) mod tests {
         sim_err: Option<Vec<u8>>,
         /// `mtxNonce(bytes32, batch)` of these contracts, before `mtx_nonce`; `None`: the contract has none (`TARGET`: nor a domain).
         nonce_at: HashMap<Address, Option<u64>>,
+        /// What the endpoint says to a call of `TARGET`'s `eip712Domain()`.
+        target_domain: Option<&'static str>,
         /// The whole answer of the view with this selector; `None`: it reverts.
         record: Option<([u8; 4], Option<Vec<u8>>)>,
         /// zether-tax Z23: the view of this selector does not answer (`revert`, `empty`, or a transport error).
@@ -4027,6 +4049,8 @@ pub(crate) mod tests {
                         Ok(json!(format!("0x{}", alloy::hex::encode(out))))
                     } else if sel == IToken::supportedModesCall::SELECTOR {
                         Ok(word(U256::from(0xF3)))
+                    } else if let Some(why) = e.target_domain.filter(|_| to == Some(TARGET) && sel == IToken::eip712DomainCall::SELECTOR) {
+                        Err(err(-32000, why, None))
                     } else if sel == IToken::eip712DomainCall::SELECTOR && to == Some(TARGET) && at == Some(None) {
                         Err(err(3, "execution reverted", Some("0x".into())))
                     } else if sel == IToken::eip712DomainCall::SELECTOR {
@@ -14426,7 +14450,15 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// The same, on a contract that answers no reading of the nonce: the gap-filler of a job this node refuses is no `dead`.
     #[tokio::test]
     async fn a_refused_tracked_job_without_a_reading_is_consumed() {
-        for (no_nonce, want) in [(true, "consumed"), (false, "dead")] {
+        for (no_nonce, readable, want) in [
+            (true, true, "consumed"),
+            (false, true, "dead"),
+            (false, false, "consumed"),
+        ] {
+            let mut payload = job(7);
+            if !readable {
+                payload["kind"] = json!("of a later release");
+            }
             let (url, rpc) = fake_evm(Evm {
                 mtx_nonce: Some(0),
                 no_nonce,
@@ -14438,7 +14470,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             let (external_pull, o) = fake_external_pull(Fake {
                 tokens: toks(),
                 inflight: json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
-                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": job(7)}]),
+                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": payload}]),
                 ..Default::default()
             })
             .await;
@@ -14451,7 +14483,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             assert_eq!(states(&o), [want]);
             let r = o.lock().unwrap().reports.last().cloned().unwrap();
             let e = r["error"].as_str().unwrap_or_default();
-            assert_eq!(e.starts_with("unknown: "), no_nonce, "{e}");
+            assert_eq!(e.starts_with("unknown: "), want == "consumed", "{e}");
+            // the operator looks for the transaction that the job was tracked by
+            let ours = format!("; sent {:#x}", B256::repeat_byte(0x77));
+            assert_eq!(e.ends_with(&ours), want == "consumed", "{e}");
         }
     }
 
@@ -15854,8 +15889,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// more, then the new row is leased. The put-backs count no attempt.
     #[tokio::test]
     async fn ten_waiting_rows_do_not_hold_the_window() {
+        // a freeze goes straight back; a simulation without an answer is held out of the window
         let d = Door::new(Evm {
-            sim: Some("transport"),
+            sim: Some("frozen"),
             ..unspent()
         })
         .await;
@@ -16231,23 +16267,39 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// The report of a nonce used before a refusal says by what: the digest is computed for it though the guard refused first. The job's
-    /// own by another relayer, another operation (a cancel), or no log seen.
+    /// own by another relayer, another operation (a cancel), or no log seen. The token is a PQZ token, so its events carry digests of the
+    /// PQZ domain. `superseded`, on which a payer signs again, is said only where the job names that kind and the token is of this chain:
+    /// the very payment of a job that leaves its `contract` out reads `unknown`.
     #[tokio::test]
     async fn a_refused_job_whose_nonce_is_used_says_by_what() {
-        let j = transfer(1, now() + 600);
-        let w = work_from_job(&serde_json::from_value(j.clone()).unwrap(), None).unwrap();
-        let uid = B256::from(U256::from(UID));
-        let ours = w.typed.unwrap().digest_on(31337, uid).unwrap();
-        let by = Address::repeat_byte(0x99);
-        for (executed, want) in [
-            (Some((ours, by)), "landed_elsewhere"),
-            (Some((B256::repeat_byte(0xdd), by)), "superseded"),
-            (None, "unknown"),
+        let mut named = transfer(1, now() + 600);
+        named["contract"] = json!("pqz");
+        // not in the node's token list: the guard refuses before it asks for kind or chain
+        named["token"] = json!(format!("{:#x}", Address::repeat_byte(0x4e)));
+        let mut unnamed = named.clone();
+        unnamed.as_object_mut().unwrap().remove("contract");
+        let w = work_from_job(&serde_json::from_value(named.clone()).unwrap(), None).unwrap();
+        let theirs = |uid: u64| {
+            let t = w.typed.as_ref().unwrap();
+            let name = "SCaaS PqzToken";
+            t.digest_in(name, 31337, B256::from(U256::from(uid)))
+                .unwrap()
+        };
+        let other = B256::repeat_byte(0xdd);
+        for (j, uid, executed, want) in [
+            (&named, UID, Some(theirs(UID)), "landed_elsewhere"),
+            (&named, UID, Some(other), "superseded"),
+            (&named, UID, None, "unknown"),
+            (&unnamed, UID, Some(theirs(UID)), "unknown"),
+            (&unnamed, UID, Some(other), "unknown"),
+            // a token of another chain
+            (&named, UID + 1, Some(theirs(UID + 1)), "unknown"),
         ] {
             let e = Evm {
                 mtx_nonce: Some(1),
                 domain: Some("SCaaS PqzToken"),
-                executed,
+                uid: Some(uid),
+                executed: executed.map(|d| (d, Address::repeat_byte(0x99))),
                 ..Default::default()
             };
             let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
@@ -16329,17 +16381,80 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// The refusals past the guard: a relay fee's price, its L1 data fee, and the digest of an order whose underlying names no domain.
-    #[tokio::test]
-    async fn a_refusal_past_the_guard_reads_the_marks() {
-        let mut op = {
-            let v = crate::typed::testkit::vectors();
-            crate::typed::testkit::op_of("UAWrapOrder", "token", &v).unwrap()
-        };
+    /// `UA`'s wrap order over `TARGET`, a contract of the job's own choice.
+    fn wrap_job(id: i64) -> Value {
+        let v = crate::typed::testkit::vectors();
+        let mut op = crate::typed::testkit::op_of("UAWrapOrder", "token", &v).unwrap();
         op["token"] = json!(format!("{TOKEN:#x}"));
         op["args"]["from"] = json!(format!("{UA:#x}"));
         op["args"]["underlying"] = json!(format!("{TARGET:#x}"));
-        let order = json!({"id": 1, "kind": "ua_metatx", "op": op});
+        op["args"]["nonce"] = json!(id.to_string());
+        json!({"id": id, "kind": "ua_metatx", "op": op})
+    }
+
+    /// Orders whose underlying loops, as many as a poll takes and the oldest: each ends at its first look, and the job behind them is sent.
+    /// The same while the endpoint does not answer for that contract: each is held, and the polls read past it.
+    #[tokio::test]
+    async fn a_contract_that_does_not_answer_keeps_no_other_job_waiting() {
+        for (why, want) in [
+            ("out of gas", "consumed"),
+            ("EVM error InvalidFEOpcode", "consumed"),
+            ("upstream timeout", "queued"),
+        ] {
+            let d = Door::new(Evm {
+                target_domain: Some(why),
+                ..unused()
+            })
+            .await;
+            let mut orders = vec![];
+            for i in 1..=i64::from(WINDOW) {
+                orders.push(d.put(&wrap_job(i), now() + 600).await);
+            }
+            let good = d.put(&transfer(1, now() + 600), now() + 600).await;
+            let mut s = d.lane().await;
+            s.poll_outbox().await;
+            for uid in &orders {
+                assert_eq!(d.state(*uid).await, want, "{why}: {}", d.why(*uid).await);
+                assert_eq!(s.external_pull.held_until(-uid).is_some(), want == "queued");
+            }
+            s.poll_outbox().await;
+            assert_eq!(
+                d.state(good).await,
+                "broadcast",
+                "{why}: {}",
+                d.why(good).await
+            );
+            // a pulled order meets the read in the guard's or the digest's place, not at its lease
+            let (mut s, o) = d
+                .lane_of(vec![wrap_job(99)], Default::default(), |_| {})
+                .await;
+            s.poll_outbox().await;
+            assert_eq!(states(&o), [want], "{why}");
+            assert_eq!(s.external_pull.held_until(99).is_some(), want == "queued");
+        }
+    }
+
+    /// A read of the guard that gets no answer: the job is held, but one past its deadline ends.
+    #[tokio::test]
+    async fn an_unanswered_guard_read_holds_a_job_up_to_its_deadline() {
+        for (until, want) in [(now() + 600, "queued"), (now() - 10, "dead")] {
+            let d = Door::new(Evm {
+                uid_err: Some("transport"),
+                ..unused()
+            })
+            .await;
+            let jobs = vec![transfer(1, until)];
+            let (mut s, o) = d.lane_of(jobs, Default::default(), |_| {}).await;
+            s.poll_outbox().await;
+            assert_eq!(states(&o), [want]);
+            assert_eq!(s.external_pull.held_until(1).is_some(), want == "queued");
+        }
+    }
+
+    /// The refusals past the guard: a relay fee's price, its L1 data fee, and the digest of an order whose underlying names no domain.
+    #[tokio::test]
+    async fn a_refusal_past_the_guard_reads_the_marks() {
+        let order = wrap_job(1);
         let relay = call_job(9, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000));
         for (at, j, why) in [
             ("price", &relay, "has no rate in the fee file"),
