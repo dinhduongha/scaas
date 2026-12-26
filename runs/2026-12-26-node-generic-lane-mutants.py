@@ -195,7 +195,7 @@ MUTANTS = [
         "algorand-answer-without-a-height-counted",
         "adapters/algorand.rs",
         'round.ok_or_else(|| anyhow!("the lane was read at no named round"))?;',
-        "round.unwrap_or(p.last);",
+        "round.unwrap_or(p.last_round);",
         "algorand::tests::the_lane_is_read_by_simulation_with_its_round",
     ),
     m(

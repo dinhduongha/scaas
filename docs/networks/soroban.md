@@ -341,7 +341,7 @@ signer), so a job cancelled by a 0-unit pay ends `consumed`; an answer with no
 the ref read for `pay`, `pay_to_ua`, `pay_meta` and the router's `relay`, never for a payer other than the signer nor for a
 `relay` off the configured router. At a job's end by time an absent nonce entry counts only inside its retention, and a root with no
 `valid_until` and no ref first read after the read entry's expiration ledger is `consumed` with `unknown`
-([NODE-LANE-0009](../node/submit-lanes.md#expiry-retention); SPECIFIED).
+([NODE-LANE-0009](../node/submit-lanes.md#expiry-retention); BUILT on branch `node-generic-lane`, UNAUDITED).
 
 <a id="NET-SOR-0008"></a>**NET-SOR-0008** — **A Soroban token address is a per-family string.** The token configuration
 holds the address as the family's own string (`TokenCfg.address`, `config.rs:302-306`) and `index_step` passes it
