@@ -97,6 +97,13 @@ fn value(v: u64) -> ZetherAnonAmount {
     }
 }
 
+/// A part of a split, as the payer's memo states it.
+fn stated(v: u64) -> ZetherAnonAmount {
+    ZetherAnonAmount::Unverified {
+        amount: v.to_string(),
+    }
+}
+
 /// `(net, tax, hidden fee)`.
 type Split = (u64, u64, u64);
 
@@ -520,7 +527,7 @@ async fn zpool_tax_recovery_pages_only() {
     );
     assert_eq!(
         (&d.net, &d.tax, &d.hidden_fee),
-        (&value(500), &value(50), &value(5))
+        (&stated(500), &stated(50), &stated(5))
     );
     assert_eq!((&d.payee, &d.tax_account), (&hex(&payee), &hex(&tax)));
     assert_eq!((&d.fee_payee, d.tax_class), (&Some(hex(&t.of(FEE).ua)), 1));
@@ -625,7 +632,7 @@ async fn zpool_tax_recovery_trace_equal() {
         d.tax_reference,
         ZetherAnonTaxReference::Opened { .. }
     ));
-    assert_eq!(d.net, value(500), "the split needs no envelope");
+    assert_eq!(d.net, stated(500), "the split needs no envelope");
     // a wallet of another UA, whose pool holds no note: the reads of the pages are the same, the calls too
     forget(&t.d.r.c);
     let none = t.scan(&t.d.scan_of(&t.of(AUDITOR).ua)).await;
@@ -698,7 +705,7 @@ async fn zpool_tax_late_note_below_checkpoint() {
     let d = whole.paid[0].detail.as_ref().expect("recovered");
     assert_eq!(
         (&d.net, &d.tax, &d.hidden_fee),
-        (&value(500), &value(50), &value(5))
+        (&stated(500), &stated(50), &stated(5))
     );
     assert_eq!(whole.notes, late.notes);
 }

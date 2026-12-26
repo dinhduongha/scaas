@@ -172,7 +172,8 @@ const NAMED_ASP: u64 = 2;
 const SPENDS_MAX: usize = 1_024;
 
 /// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
-/// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value).
+/// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
+/// payment's total, [`ZetherAnonTaxDetail`]).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonAmount {
     Value { amount: String },
@@ -337,6 +338,7 @@ pub struct ZetherAnonTaxDetail {
     pub fee_payee: Option<String>,
     pub tax_class: u8,
     pub pay_id: String,
+    /// the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
     pub net: ZetherAnonAmount,
     pub tax: ZetherAnonAmount,
     pub hidden_fee: ZetherAnonAmount,

@@ -206,7 +206,7 @@ fn zpool_tax_recovery_pages_only() {
         let [paid] = out.paid.as_slice() else {
             panic!("one payment")
         };
-        assert_eq!(paid.split, [500, 50, 5].map(PoolAmount::Value));
+        assert_eq!(paid.split, [500, 50, 5].map(PoolAmount::Unverified));
         assert_eq!(
             (paid.payee, paid.tax_account, paid.fee_payee),
             (x.bob.ua, x.dave.ua, Some(x.erin.ua))
@@ -229,7 +229,7 @@ fn zpool_tax_recovery_pages_only() {
         for r in &out.paid[0].references {
             assert!(*r == SentReference::Unavailable);
         }
-        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Value));
+        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Unverified));
 
         for (who, amount, receiver, kem) in [
             (&x.bob, 500, Receiver::Payee, Some(0)),
@@ -286,7 +286,7 @@ fn zpool_tax_recover_payer_as_payee() {
         let w = [own_words(&x, &p)];
         let out = pool.read(&h, &x.alice, with_key, &w).unwrap();
         assert_eq!(out.lines[0].spends[0].w, PoolAmount::Value(555));
-        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Value));
+        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Unverified));
         let [c] = out.taxed.as_slice() else {
             panic!("one credit")
         };
@@ -387,8 +387,8 @@ fn zpool_tax_recover_mixed_history() {
         assert_eq!(line.end, LineEnd::Ragequit);
         let splits: Vec<_> = out.paid.iter().map(|p| (p.nf, p.split)).collect();
         let want = [
-            (p1.out.nf, [500, 50, 5].map(PoolAmount::Value)),
-            (p2.out.nf, [200, 20, 0].map(PoolAmount::Value)),
+            (p1.out.nf, [500, 50, 5].map(PoolAmount::Unverified)),
+            (p2.out.nf, [200, 20, 0].map(PoolAmount::Unverified)),
         ];
         assert_eq!(splits, want[..given]);
     }

@@ -650,7 +650,7 @@ async fn zpool_tax_confirmation_gate() {
     assert!(s.landed(&id).await);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
     let paid = s.t.paid().await;
-    assert_eq!(paid[0].detail.as_ref().unwrap().net, value(500));
+    assert_eq!(paid[0].detail.as_ref().unwrap().net, stated(500));
 }
 
 /// Under `CREATOR` the change may pay another owner, shown and confirmed, and the calldata the fit prices is the entry's.

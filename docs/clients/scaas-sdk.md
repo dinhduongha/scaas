@@ -692,7 +692,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
   Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
-  each taxed payment made from the wallet's notes (the split, the parties, `payId` and what each envelope holds), `taxed` each
+  each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
+  proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
   leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
   every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
   shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
