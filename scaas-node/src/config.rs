@@ -2040,7 +2040,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn chain_pair_and_private_genesis_at_start() {
         const AVAX: &str = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b";
-        const SCAAS: &str = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2";
+        const SCAAS: &str = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d";
         let w = |g: &str, id: u64| {
             format!(
                 "{:#x}",
@@ -2120,7 +2120,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .to_string();
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
         check_resolved_pair("hedera:4242", 4242, B256::repeat_byte(0xa8)).unwrap(); // twin: another word
-        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+        let scaas: B256 = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
             .parse()
             .unwrap();
         let w = |id: u64| B256::from(scaas_ua::chain_uid(&scaas.0, id));

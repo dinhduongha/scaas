@@ -2399,9 +2399,9 @@ through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_k
 `Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
 **The contract and deploy side** (FP-6, FP-9, FP-11, FP-16: `FndsaVerifier` on a precompile, `DeployBase`'s one
 decider, the flag `FNDSA_PRECOMPILE`) is BUILT on branch `pqz-pool-l2-u`, UNAUDITED; its rule, files and tests are in
-[accounts.md](accounts.md#fndsa-precompile-path). No chain profile lists a Falcon address, so no verifier deployed on a
-listed chain calls these addresses and both Falcon kinds stay on the Solidity path there; the path has run on a local
-copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
+[accounts.md](accounts.md#fndsa-precompile-path). The SCaaS testnet's chain profile alone lists the Falcon addresses, for the
+genesis of its next reset; on every other listed chain both Falcon kinds stay on the Solidity path. The path has run on a
+local copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
 the published gas rows.
 
 ### 9.3 Gas model
@@ -2525,7 +2525,9 @@ allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active sche
 unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
 fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000,
 `poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
-([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The pool self-test, op 15, is not a row either
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The taxed payments' rows, ops 16 and 17, are
+calibrated since 2026-12-26 at `n2304-kmax4096` (4,836,000 to 11,105,000,
+[tax-calibration](../decisions/CTR-PQZ-0011.md#tax-calibration)). The pool self-test, op 15, is not a row either
 ([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
 input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
 digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the

@@ -108,7 +108,7 @@ lanes = [0, 1, 2, 3]                  # 4 relayer accounts: hold gas only, never
 # private_key = { env = "SCAAS_RELAYER_KEY_SCAAS_TESTNET" }   # alternative: one raw key = one lane
 finality = { mode = "depth", depth = 1, quorum = 1 }
 # dex = "0x..."                                  # SCaaSDex ("scaas_dex" in smartcontracts/evm/deployments/scaas-testnet.json)
-chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19" # derived (evm/chain-uids.json
+chain_uid = "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5" # derived (evm/chain-uids.json
 # chainUid, NET-ALL-0022): a lane whose RPC block 0 does not derive it never starts (NODE-GW-0007)
 # account_factory = "0x..."                      # SmartKeyAccountFactory: the only `deploy` call target (unset: refused)
 # token_factory = "0x..."                        # the token factory (OpenFactory): never a call target; its infoOf

@@ -362,7 +362,7 @@ chain_uid = keccak256( "scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)
 ```
 
 On EVM and Hedera `genesisHash` is block 0's hash as the RPC reports it and `chainId` the EIP-155 chain id; the SCaaS testnet's
-known answer (`genesisHash` `0x4fae5254…1ab2`, chain id 22779) is `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19`, and
+known answer (`genesisHash` `0xa9962a6f…d87d`, chain id 22779) is `0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5`, and
 the vector file `smartcontracts/vectors/chainuid/chain_uid.json` (BUILT) pins the rows ([spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §3).
 Two chains that share a genesis and differ in chain id (Ethereum and ETC, Avalanche C-Chain and Fuji) have different words. On EVM and Hedera every SCaaS
 contract that checks a signature or binds a digest to a chain exposes it as `chainUid()`, from one of two sources, the same on

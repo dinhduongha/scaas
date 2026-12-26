@@ -520,7 +520,8 @@ refused by `_checkGen1Kinds`. KP-19: the existing `ZetherNoEip2537.t.sol`. Mutan
 
 **Status: BUILT data, unchanged by this spec.** The table is in [evm.md](../../networks/evm.md#pq-paths). In short: no
 row declares `pqPaths`; the SCaaS testnet stays on `ownPrecompiles` and the two flags, so its two deploy sets keep
-working; no row lists a Falcon precompile. The table's path column is the rule's result where a deploy is taken:
+working; since 2026-12-26 that row also lists both Falcon precompiles, for the chain of its next reset, and no other row
+lists one. The table's path column is the rule's result where a deploy is taken:
 a chain whose profile says `cancun` or `osaka`, or that has no profile file, takes none
 (`FORKCHECK_SET_FORK`, `FORKCHECK_PROFILE`; [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)). Every profile with `eip2537: false` (Avalanche, Polkadot Hub) is one of
 those, so the fork gate refuses it before any Zether question. BNB Smart Chain has no `chain-profile.json` and lists

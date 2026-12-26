@@ -1420,10 +1420,10 @@ state, relayed 13.9 M regular + 21.2 M state; both fit 2^24 regular gas, and the
 under the copy's 200 M block gas limit: a chain includes them only with a block gas limit above the sum (EIP-8037). Three `mldsa65` signers (a relayed debit whose envelope signer is `mldsa65` too)
 check 3 × 5,950,000 = 17,850,000 at the caps, above 2^24: a third known limit of the same kind as (2) above.
 
-**No live chain runs the Falcon precompile path.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
-addresses and no Falcon address (its chain spec carries no Falcon key, `test_profile_matches_testnet_chainspec`), so a
-deploy there installs both Falcon kinds on the Solidity verifier until a schedule of that chain carries the Falcon keys
-and the row lists them.
+**No live chain runs the Falcon precompile path yet.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
+and the two Falcon addresses, as the chain spec of its next reset carries their keys
+(`test_profile_matches_testnet_chainspec`): a deploy on that chain, once reset, installs both Falcon kinds on the
+precompile path under `FNDSA_PRECOMPILE=on`. No other row lists a Falcon address.
 
 <a id="CTR-UA-0039"></a>**CTR-UA-0039** — **`mldsa87` (0x0134), ML-DSA-87 (FIPS 204, NIST level V): a precompile where one verifies it, else the
 registry's three-part expanded-key cache** (owner 2026-11-04; Change 2026-11-15 below; [decisions.md](../decisions.md)). BUILT on the EVM (branch `mldsa87`) and on
@@ -1469,8 +1469,9 @@ Solidity verifier described above; over a candidate whose probe passed it calls 
 flag `FNDSA_PRECOMPILE`. The cap is 5,250,000 on both paths (the probe overhead is 88,000, so the wrapper probes under
 5,162,000); a lower cap on the precompile path waits for its measurement. The formats, the verify rule and "no NTT-key
 cache" do not change. Tests: `test/ua/FnDsaVectors.t.sol` (the `fndsa1024` rows on both paths, `test_cap_property`),
-`test/ua/UADeploy.t.sol`. No chain's profile lists a Falcon address today, so `0x0135` is on the Solidity verifier on
-every listed chain; its precompile path has run on a local copy only (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`).
+`test/ua/UADeploy.t.sol`. The SCaaS testnet's row alone lists a Falcon address, for its next reset; on every other listed
+chain `0x0135` is on the Solidity verifier. The precompile path has run on a local copy only
+(`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`).
 
 Multi-transaction verification with stored partial state and chunked verify are rejected (resumable state is a new replay/griefing surface and a second
 audit target for no gain while the estimates fit). The ML-DSA expanded-key cache (P6c) is neither: each part is derived

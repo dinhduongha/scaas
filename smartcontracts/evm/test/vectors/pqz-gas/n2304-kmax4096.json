@@ -159,12 +159,12 @@
   "TRANSFER": {
    "input": 140015,
    "proof": 46698,
-   "row": 3888000
+   "row": 4716000
   },
   "TRANSFER0": {
    "input": 121078,
    "proof": 46321,
-   "row": 3552000
+   "row": 4019000
   }
  },
  "set": "n2304-kmax4096",
