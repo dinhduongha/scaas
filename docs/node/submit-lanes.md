@@ -1103,11 +1103,11 @@ once the chain shows that it can never land again** (controller call 2026-12-26;
 reads the subject's mark at the latest state of its first endpoint, with no height asked). One rule on every family
 and on ICP; [NET-COS-0014](../networks/cosmos.md#NET-COS-0014) is its Cosmos case, written first. The harm it closes:
 a job reported `reverted` whose bytes land later is paid twice, once its payer signed again on another lane or under a
-new salt. The rule speaks of this node's bytes; another holder of the signed operation is
-[the client's sentence](#final-failure-client). Three words. The **slot** is what the chain lets one transaction of a sender use
-once: an account's sequence or nonce, an access key's nonce, a durable nonce, a wallet's seqno, an object's version.
-The **expiry of the bytes** is the chain fact after which the signed transaction is refused for ever: a last valid
-round, a block hash too old, an ingress expiry, a time bound. The **failure's height** is the block, round, ledger,
+new salt. The rule speaks of this node's bytes; another holder of the signed operation is the client's sentence,
+[below](#final-failure-client). Three words. The **slot** is what the chain lets one transaction of a sender use once:
+an account's sequence or nonce, an access key's nonce, a durable nonce, a wallet's seqno, an object's version. The
+**expiry of the bytes** is the chain fact after which the signed transaction is refused for ever: a last valid round,
+a block hash too old, an ingress expiry, a time bound. The **failure's height** is the block, round, ledger,
 checkpoint or certified time that shows the failure.
 
 1. **Final only on two reads.** A failure (a failed execution, a refusal a block records, an error of a node's pool)
