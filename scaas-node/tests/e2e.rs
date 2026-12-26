@@ -4640,22 +4640,15 @@ fn zether_cli(cmd: &str, req: &Value) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-/// CTR-ZTH-0051 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
-/// (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the payer's padded id), relayed as the named merged entry `mtxUnshield(UAEnvelope, …,
-/// UASig)` (`UAZetherUnshield`) in a `ua_metatx` job at fee 0: the payer signs with its own key, the proof is the Zether UA's.
-/// The binding the client computes equals the token's `envelopeBinding`; the node's digest equals `zether-cli namedCall`'s.
-#[tokio::test]
-#[ignore]
-async fn relayed_zether_proof_under_the_ua_tag() {
-    let chain_id = 31913;
-    let (_anvil, rpc) = start_anvil(chain_id, 31913).await;
-    let deployer = key(DEPLOYER);
-    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
-    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
-    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
-    let registry: Address = dep["zether_registry"].as_str().unwrap().parse().unwrap();
-    // the Zether UA of a test key x (< r), its portable PoP from clientkeys, registered by the deployer
-    let mut x = keccak256(b"scaas.e2e.node.zether.x");
+/// A Zether UA of the test key keccak256(`seed`) (its top byte 0: < r), its portable PoP from clientkeys, registered by
+/// `deployer`: the key, the UA, the public key's 128 bytes in hex.
+async fn zether_ua(
+    rpc: &str,
+    registry: Address,
+    deployer: &PrivateKeySigner,
+    seed: &[u8],
+) -> (B256, B256, String) {
+    let mut x = keccak256(seed);
     x.0[0] = 0;
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let js = format!("import {{ zetherPop }} from '{root}/clients/clientkeys/src/zether.js'; import {{ fromHex }} from '{root}/clients/clientkeys/src/bytes.js';\
@@ -4675,8 +4668,8 @@ async fn relayed_zether_proof_under_the_ua_tag() {
     };
     let ua: B256 = p["UA"].as_str().unwrap().parse().unwrap();
     send(
-        &rpc,
-        &deployer,
+        rpc,
+        deployer,
         registry,
         registerCall {
             kind: 0x0141,
@@ -4698,6 +4691,24 @@ async fn relayed_zether_proof_under_the_ua_tag() {
         .abi_encode(),
     )
     .await;
+    (x, ua, p["Y"].as_str().unwrap().to_string())
+}
+
+/// CTR-ZTH-0051 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
+/// (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the payer's padded id), relayed as the named merged entry `mtxUnshield(UAEnvelope, …,
+/// UASig)` (`UAZetherUnshield`) in a `ua_metatx` job at fee 0: the payer signs with its own key, the proof is the Zether UA's.
+/// The binding the client computes equals the token's `envelopeBinding`; the node's digest equals `zether-cli namedCall`'s.
+#[tokio::test]
+#[ignore]
+async fn relayed_zether_proof_under_the_ua_tag() {
+    let chain_id = 31913;
+    let (_anvil, rpc) = start_anvil(chain_id, 31913).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let registry: Address = dep["zether_registry"].as_str().unwrap().parse().unwrap();
+    let (x, ua, _) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.node.zether.x").await;
     // a NORMAL_ZETHER token (BUNDLE, no auditor, scale 1), 1234 shielded to the UA and rolled over
     let c = TokenConfig {
         name: "Zether Node E2E".into(),
@@ -5519,6 +5530,7 @@ mod pqz3f {
         function setConfTaxClass(uint8 taxClass, uint8 taxMode, uint32 rateMinPpm, uint32 rateMaxPpm, bool capped, uint64 floor,
             bytes32 chainUid_) external;
         function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
+        function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
         // group 3h (T58, T63): the debit record's view
         struct DebitRecordView { address prevBlob; uint64 p; uint16 deltaP; uint8 proofStore; uint64 shieldIn; uint64 keyVersion;
             uint64 prevCounter; bool hasPrev; }
@@ -6955,6 +6967,241 @@ async fn pqz_taxed_payment_on_anvil() {
         last(3)
     );
     assert_eq!(paid().await, U256::from(2 * VF));
+}
+
+/// ZTX-0021, ZTX-0031 on a real token of kind 10, with a real proof: a taxed Zether payment with a hidden fee is priced by its
+/// public floor for the node whose `hidden_fee_ua` is the UA the registry gave the fee leg's key. The same job is refused by a
+/// node that names another UA and by one whose quote the floor does not reach, nothing sent; then it is mined, and that key opens
+/// the hidden fee. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn zether_taxed_payment_on_anvil() {
+    let chain_id = 31966;
+    let (_anvil, rpc) = start_anvil(chain_id, 31966).await;
+    let deployer = key(DEPLOYER);
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let admin = Address::repeat_byte(0xad); // a contract (CTR-GOV-0023)
+    let _: Value = pr
+        .raw_request("anvil_setCode".into(), (admin, "0x00"))
+        .await
+        .unwrap();
+    let admin = format!("{:#x}", admin.into_word());
+    let dep = deploy_env(
+        &rpc,
+        chain_id,
+        deployer.address(),
+        true,
+        &[("DEPLOY_REGULATED", "true"), ("COMPLIANCE_ADMIN", &admin)],
+    );
+    let at = |k: &str| -> Address { dep[k].as_str().unwrap().parse().unwrap() };
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let registry = at("zether_registry");
+    let (x, from, _) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.from").await;
+    let (_, net, y_net) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.net").await;
+    let (_, tax, y_tax) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.tax").await;
+    let (x_fee, fee, y_fee) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.fee").await;
+    let own = deployer.address().into_word();
+    let c = TokenConfig {
+        name: "Zether Tax E2E".into(),
+        symbol: "zTAX".into(),
+        decimals: 6,
+        // PAYABLE, TAX (23), RELAY_FEE_MIN (33), TAX_ACCOUNT (34)
+        features: U256::from(1u64 | 1 << 23 | 1 << 33 | 1 << 34),
+        owner: own,
+        roles: Roles {
+            issuer: own,
+            ..Default::default()
+        },
+        reg: RegulatedParams {
+            termsHash: B256::repeat_byte(0x7e),
+            taxRecipient: Address::repeat_byte(0x7a).into_word(),
+            ..Default::default()
+        },
+        initialSupply: U256::from(1_000_000u64),
+        initialHolder: deployer.address(),
+        conf: ConfidentialConfig {
+            shieldScale: U256::from(1u8),
+            maxShielded: U256::from(1u64 << 40),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let t = create(
+        &rpc,
+        &deployer,
+        at("token_factory"),
+        createTokenCall {
+            kind: 10,
+            version: 1,
+            initArgs: c.abi_encode().into(),
+            salt: B256::repeat_byte(0x5a),
+        }
+        .abi_encode(),
+    )
+    .await;
+    for data in [
+        pqz3f::setConfTaxAccountCall {
+            account: tax,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfTaxClassCall {
+            taxClass: 1,
+            taxMode: 1,
+            rateMinPpm: 80_000,
+            rateMaxPpm: 0,
+            capped: false,
+            floor: 0,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfMinAmtCall {
+            minAmt: 10,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::grantRoleCall {
+            bit: 33,
+            holder: own,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfFeeFloorsCall {
+            feeRatePpm: 0,
+            feeFloor: 5,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        mtxShieldCall {
+            toUA: from,
+            amount: U256::from(1_000u64),
+        }
+        .abi_encode(),
+        mtxRollOverCall {
+            ua: from,
+            n: U256::from(1u8),
+        }
+        .abi_encode(),
+    ] {
+        send(&rpc, &deployer, t, data).await;
+    }
+    // the payment: 500, its tax of 8 %, a hidden fee of 7 over the floor of 5; signed by an EOA, proven by the Zether key
+    let payer = small_key(0xEE10);
+    let st = view(&rpc, t, accountStateCall { ua: from }).await;
+    let until = U256::from(now() + 3_600);
+    let m = ZetherEnvelope {
+        from: payer.address().into_word(),
+        data: Bytes::new(),
+        batch: U256::ZERO,
+        nonce: U256::ZERO,
+        validUntil: until,
+        mode: 0,
+        relayer: Address::ZERO,
+        fee: U256::ZERO,
+        feeRecipient: Address::ZERO,
+    };
+    let binding = view(&rpc, t, envelopeBindingCall { m }).await;
+    let last_block = pr.get_block_number().await.unwrap() + 100_000;
+    let hx = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
+    let leg = |ua: B256, y: &str, amount: u64| json!({"ua": format!("{ua:#x}"), "yTo": y, "amount": amount.to_string()});
+    let b = zether_cli(
+        "proveTax",
+        &json!({"curve": "bls12381", "key": {"x": format!("{x:#x}")}, "chainId": chain_id, "chainUid": format!("{uid:#x}"),
+        "token": format!("{t:#x}"), "envelopeBinding": format!("{binding:#x}"), "sendCounter": st.sendCounter, "accSeq": st.accSeq,
+        "validUntilBlock": last_block, "acc": {"C": hx(&st.accC), "D": hx(&st.accD)}, "balance": "1000", "taxClass": 1,
+        "terms": {"taxRateLo": "80000", "taxFloor": "0", "taxRateHi": "80000", "taxCap": "0", "minAmt": "10", "feeRateLo": "0",
+            "feeFloor": "5"},
+        "net": leg(net, &y_net, 500), "tax": leg(tax, &y_tax, 40), "relayFee": leg(fee, &y_fee, 7), "auditor": false}),
+    );
+    let g1 = |v: &Value| {
+        let w = &v.as_str().unwrap()[2..];
+        assert_eq!(w.len(), 256, "a point is four words");
+        json!({"x0": format!("0x{}", &w[..64]), "x1": format!("0x{}", &w[64..128]), "y0": format!("0x{}", &w[128..192]),
+            "y1": format!("0x{}", &w[192..])})
+    };
+    let sent = |j: usize| {
+        let l = &b["legs"][j];
+        json!({"yTo": g1(&l["yTo"]), "cOut": g1(&l["cOut"]), "cAud": g1(&l["cAud"]), "dAud": g1(&l["dAud"])})
+    };
+    let z = format!("{:#x}", B256::ZERO);
+    let a0 = format!("{:#x}", Address::ZERO);
+    let args = json!({"accSeq": st.accSeq.to_string(), "sendCounter": st.sendCounter.to_string(),
+        "validUntilBlock": last_block.to_string(), "salt": b["salt"], "beneficiaryUA": z, "yFrom": g1(&b["yFrom"]),
+        "dOut": g1(&b["dOut"]), "cDeb": g1(&b["cDeb"]), "sealedMemo": format!("0x{}", &b["memo"].as_str().unwrap()[34..]),
+        "net": sent(0), "tax": sent(1), "relayFee": sent(2), "taxClass": 1, "taxRateLo": 80_000, "taxFloor": "0", "taxRateHi": 80_000,
+        "taxCap": "0", "minAmt": "10", "feeRateLo": 0, "feeFloor": "5", "payId": z, "envelopePayee": "0x", "kemVersionPayee": "0",
+        "envelopeTax": "0x", "kemVersionTax": "0"});
+    let op = json!({"entry": "mtxConfidentialPayWithTax", "contract": "zether", "token": format!("{t:#x}"),
+        "envelope": {"from": format!("{:#x}", payer.address().into_word()), "batch": "0", "nonce": "0", "validUntil": until.to_string(),
+            "mode": 0, "relayer": a0, "fee": "0", "feeRecipient": a0},
+        "args": {"args": args, "auditorUA": z, "auditorCheck": 0, "proof": b["proof"]}});
+    let op = signed_op(&payer, op, chain_id, uid);
+    // the job on a node of its own, which converts at `rate` wei per base unit and names `hidden` as its UA
+    let node = |hidden: B256, rate: u128| {
+        let (rpc, op) = (rpc.clone(), op.clone());
+        let router = dep["relay_fee_router"].clone();
+        async move {
+            let state = Arc::new(Mutex::new(FakeExternalPull {
+                tokens: vec![format!("{t:#x}")],
+                jobs: vec![json!({"id": 1, "kind": "ua_metatx", "op": op})],
+                ..Default::default()
+            }));
+            let external_pull = external_pull_at(start_fake(state.clone()).await);
+            let mut cfg = chain_cfg(chain_id, &rpc, None);
+            cfg.max_gas_per_tx = 16_000_000;
+            cfg.params = toml::toml! { relay_fee = {} };
+            let rf = cfg.params["relay_fee"].as_table_mut().unwrap();
+            rf.insert("router".into(), router.as_str().unwrap().into());
+            let rule = toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), rate.to_string().into()),
+                ("hidden_fee_ua".to_string(), format!("{hidden:#x}").into()),
+            ]);
+            rf.insert(format!("{t:#x}"), rule.into());
+            let mut s = Submitter::start(
+                Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
+                external_pull,
+                cfg,
+                format!("e2e-ztax-{rate}-{hidden:#x}"),
+                Default::default(),
+            )
+            .await
+            .unwrap();
+            run_outbox(&mut s).await;
+            report(&state, 1)
+        }
+    };
+    let relayer = key(RELAYER).address();
+    let n0 = pr.get_transaction_count(relayer).await.unwrap();
+    const RICH: u128 = 1_000_000_000_000_000_000; // the floor of 5 is worth 5 coins
+    for (hidden, rate, why) in [
+        (net, RICH, "not to this node's hidden_fee_ua"),
+        (fee, 1, "fee 5 x rate 1/1 wei is below the quote"),
+    ] {
+        let r = node(hidden, rate).await;
+        assert!(r["tx_hash"].is_null(), "{why}: {r}");
+        let e = r["error"].as_str().unwrap();
+        assert!(e.contains("RELAY_FEE_REFUSED") && e.contains(why), "{r}");
+    }
+    assert_eq!(
+        pr.get_transaction_count(relayer).await.unwrap(),
+        n0,
+        "nothing sent"
+    );
+    let r = node(fee, RICH).await;
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    let got = view(&rpc, t, accountStateCall { ua: fee }).await;
+    let opened = zether_cli(
+        "decrypt",
+        &json!({"curve": "bls12381", "key": {"x": format!("{x_fee:#x}")},
+        "ct": {"C": hx(&got.pendingC), "D": hx(&got.pendingD)}, "tableBits": 18, "boundBits": 32}),
+    );
+    assert_eq!(
+        opened["amount"].to_string().trim_matches('"'),
+        "7",
+        "the operator's key opens its fee"
+    );
 }
 
 /// Group 3h (pqz-proof-path spec §3.2, §10, T63), on anvil (the 3f `OFFCHAIN` stack: no PQZ precompile here): a PQZ debit job

@@ -295,25 +295,31 @@ per-function entries **PLANNED**, except for the pool entries, where it is **SPE
   `RELAY_FEE_REFUSED` unless its token has a `rate` and `convert = true` (owner 2026-12-04, until per-job fee enforcement
   is built). A function entry's `convert` is PLANNED
   like the rest of the function rules, except for the taxed payment below.
-- <a id="taxed-payment-price"></a>*A taxed PQZ payment's price* (BUILT on EVM, `guard.rs` `tax_priced`; UNAUDITED; the
-  taxed-payment spec's [PTX-0040](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0040)). A
-  `mtxConfidentialPayWithTax` job of `pqz` is priced from its public words alone; no ciphertext and no opening is read
-  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), and the verifier's fee is never counted. Its rule is the one its
-  function's entry resolves to (the function's entry, the token's table, `default`).
+- <a id="taxed-payment-price"></a>*A taxed confidential payment's price* (BUILT on EVM, `guard.rs` `tax_priced`; UNAUDITED; for PQZ
+  [PTX-0040](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0040), for Zether
+  [ZTX-0031](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0031)). A
+  `mtxConfidentialPayWithTax` job of `pqz` or of `zether` is priced from its public words alone; no ciphertext and no opening is read
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), and the verifier's fee of PQZ is never counted. Its rule is the one its
+  function's entry resolves to (the function's entry, the token's table, `default`; the two families' functions are two
+  entries). The **fee payee** is `args.feePayee` of a PQZ job; a Zether job names no such field: it is the UA of the fee leg's
+  key `args.relayFee.yTo`, and a leg whose key is all zero is no fee leg.
 
   | The job | The rule | What the node does |
   |---|---|---|
-  | no fee leg (`args.feePayee` is 0) | any | no price is asked: it is relayed, under a converting rule too |
-  | a fee leg whose `args.feePayee` is not the rule's `hidden_fee_ua` | `hidden_fee_ua` set, converting or not | `RELAY_FEE_REFUSED`, `dead`, zero sends: the fee goes to another UA than this node's |
+  | no fee leg (the fee payee is 0; Zether: the key is all zero) | any | no price is asked: it is relayed, under a converting rule too |
+  | a fee leg whose fee payee is not the rule's `hidden_fee_ua` | `hidden_fee_ua` set, converting or not | `RELAY_FEE_REFUSED`, `dead`, zero sends: the fee goes to another UA than this node's |
   | a fee leg | does not convert (`convert = false`, or no `rate`) | no price is asked |
   | a fee leg | converts | what it pays this node, in token base units, is one sum: the envelope's fixed fee when the fee mode is `FIXED` and `feeRecipient` is 0, the lane or the chain's `fee_recipient`; and, when `hidden_fee_ua` is set, `shieldScale()` × (the hidden fee's public floor `args.feeFloor + args.feeRateLo × args.minAmt / 1,000,000`, plus the token's `confidentialFee()` when `args.beneficiaryUA` is that same UA). That sum at the rule's `rate` must reach the quote above; below it `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees) |
 
   Without `hidden_fee_ua` only the envelope's fee counts. `shieldScale()` and `confidentialFee()` are read from the token at
   each pricing; a read that fails in transport leaves the job `queued`, a view that reverts is `RELAY_FEE_REFUSED`, `dead`.
-  The quote on the generic lane holds no L1 data fee of an OP-stack chain, as a relay fee's there. A Zether taxed payment is
-  not priced (PLANNED). Tests: `submit::tests::tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`,
+  The quote on the generic lane holds no L1 data fee of an OP-stack chain, as a relay fee's there. The taxed payment from
+  a pool (`mtxPoolPayWithTax`) is not priced and its two fee fields are not announced (PLANNED, with the node's pool intake:
+  the Zether plan's Task P16). Tests: `submit::tests::tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`,
   `tax_fee_pub_reaches_operator`, `tax_fee_floor_reads_current_min_amt`, `tax_fee_payee_not_operator_refused`,
-  `tax_no_fee_leg_relayed_under_converting_rule`, `tax_relay_ignores_opening`.
+  `tax_no_fee_leg_relayed_under_converting_rule`, each with its Zether twin `ztax_…`; `tax_relay_ignores_opening`,
+  `ztax_relay_ignores_fee_leg`; `tax_fee_floor_rule_rows` (the floors of `vectors/tax/rule.json`, both families); on anvil
+  with a real proof, `zether_taxed_payment_on_anvil`.
 - *Refusals at load, by name.* `RELAY_FEE_OLD_KEY` (`relay_fee.min_amount`, `min_wei_value`, `min_ton_value`,
   `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`: the shape before this rule), `FEE_KEY_IN_NODE_TOML` (a
   token or `default` table in `node.toml`), `FEE_FILE_MISSING` (the named file cannot be read), `FEE_FILE_UNKNOWN_CHAIN` (a
@@ -420,7 +426,7 @@ Values: `uint` as canonical decimal strings (`uint8`, `uint16`, `uint32` may be 
 | Wrapped | `mtxWrap`, `mtxWrapLeg`, `mtxAddReserve`, `mtxWrapToUA` (an `Envelope`, `signature`); `mtxUnwrap`, `mtxUnwrapLeg`, `mtxUnwrapToUA` (a `UAEnvelope`, `auth`) |
 | Orders | `mtxWrapOrder` (`token` = wrapper; `args` = the whole `UAWrapOrder` + `underlying`; the digest is in the **underlying's** domain), `mtxCancelOrder` (`args.order`; `CancelUAOrder` / `CancelUAWrapOrder`), `mtxInvalidateNonces` (`token`: `UAInvalidateNonces`, `from` an id; `dex`: `InvalidateNonces`, `from` an address; `args`: `from`, `batch`, `minNonce`), `mtxCancelOrders` on `dex` |
 | Pays ([above](#paymeta-relayfee-jobs)) | `mtxPay` (the envelope; `args`: `to`, `value`, `entryRef`, `meta`), `mtxPayWithPayeeFee` (`args`: `payment` (the `UAMetaTransfer`), `payerSig` (`UASig`), `fee`, `feeRecipient`, `validUntil`, `meta`; `auth` is the payee's), `mtxPayWithTax` (kinds 8–13; `args`: `payment`, `taxMode`, `tax`, `meta`; `auth` is the payer's) |
-| Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch`; the taxed payment `mtxConfidentialPayWithTax`. The three transfers and the taxed payment also take `args.auditorUA` and `args.auditorCheck`, both 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001) |
+| Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch`; the taxed payment `mtxConfidentialPayWithTax` (row `UAZetherPayWithTax`, on kinds 10 and 11 alone; BUILT, UNAUDITED: `args.args` names every field of the contract's `ZetherTaxPay` in Solidity's spelling, the legs `net`, `tax` and `relayFee` each `{yTo, cOut, cAud, dAud}`, a point `{x0, x1, y0, y1}`; a field the row does not name is `BAD_PAYLOAD`; [its price](#taxed-payment-price); test `submit::tests::ztax_job_reproduces_calldata`). The three transfers and the taxed payment also take `args.auditorUA` and `args.auditorCheck`, both 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001) |
 | PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); the taxed payment `mtxConfidentialPayWithTax` (row `UAPqzPayWithTax`; BUILT, UNAUDITED: `args.args` names every field of the contract's `PqzPayWithTaxArgs` in Solidity's spelling, `payee`, `taxAccount`, `feePayee`, `taxClass`, `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor`, `payId`, the envelopes, the ciphertexts and the five `PqzOpening` objects among them; a field the row does not name is `BAD_PAYLOAD`; its verdict is built under `proofSystemIdTax()`; [its price](#taxed-payment-price); tests `submit::tests::tax_job_fields`, `tax_verdict_tax_id`, `tax_relay`). The four transfers and the taxed payment also take `args.auditorUA`, `args.auditorKeyVersion` and `args.auditorCheck` (0, 1 or 2; above 2 `BAD_PAYLOAD`), all 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-0022](#NODE-JOB-0022)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-0023](#NODE-JOB-0023)); every debit names `ownTag` ([below](#pqz-owntag)) |
 | PQZ pool (`pqz`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030) (SPECIFIED) |
 | Zether pool (`zether`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030)'s Zether rows (SPECIFIED) |
@@ -459,14 +465,14 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `BAD_PAYLOAD` | a field missing, unknown, or not its type (the path is named) |
 | `MANDATE_LANE` | above |
 | `BAD_SIGNATURE` | above |
-| `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name` |
+| `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name`; or a taxed entry (`mtxConfidentialPayWithTax`, `mtxPoolPayWithTax`) on a token whose `kind()` is not one of its family's regulated kinds, 10 and 11 for `zether`, 12 and 13 for `pqz` (BUILT, `submit::tests::ztax_kind2_token_refused`; a `kind()` that does not answer leaves the job `queued`) |
 | `CALL_TARGET_REFUSED` / `TOKEN_NOT_SERVED` | the target does not meet the kind's rule ([call table](#call-table)); `TOKEN_NOT_SERVED` also a Soroban mandate job's `token` ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029)) |
 | `UNSIGNED_WRITE_NOT_PAID` | an unsigned `PqChat` write, neither a relay fee's call nor under `relay_unsigned_pqchat` ([call table](#pqchat-calls)); a `PqChatStore` write not under `relay_unsigned_pqchat`; `PqVault`'s `addVaultWraps` under `relay_unsigned_pqvault` ([PqVault calls](#pqvault-calls)); `OpenFactory`'s `createPublicWraps` not under `relay_unsigned_public_wraps` ([public wraps](#public-wraps-calls)) |
 | `PUBLIC_WRAP_ADDRESS_MISMATCH` | lane, not an intake code: a direct `createPublicWraps` job whose `publicWraps` answer holds a non-zero place that is not PWR-0004's address (or is not six address words); nothing simulated or sent, the job stays `queued` ([public wraps](#public-wraps-calls)) |
 | `CHATSTORE_CODE_HASH` | a `pqchatstore` job whose target's runtime code hash at the final block is not `PqChatStore`'s release ([call table](#pqchatstore-calls)) |
 | `CHATSTORE_ADDRESS` | a `pqchatstore` job (or a relay fee's `storeMessage`) whose target is not `PqChatStore`'s release address |
 | `CHATSTORE_NOT_FINAL` | transport class, retried: no code at the store's address at the lane's final block yet |
-| `HEX_ARGS_REFUSED` | a struct sent as hex where the entry names its fields: a `PqChat` or `PqVault` job's `args`, record, list or `sig` ([call table](#pqchat-calls), [PqVault calls](#pqvault-calls)), a pay's `meta.body`, a PQZ verdict, a PQZ debit's `args`, `pqzAuth` or `auth`, or a record or a list at any level of one of them (the verdict's `auth` and its `members` too), given as one hex string (BUILT, `submit::tests::tax_hex_args_refused`) |
+| `HEX_ARGS_REFUSED` | a struct sent as hex where the entry names its fields: a `PqChat` or `PqVault` job's `args`, record, list or `sig` ([call table](#pqchat-calls), [PqVault calls](#pqvault-calls)), a pay's `meta.body`, a PQZ verdict, a PQZ debit's `args`, `pqzAuth` or `auth`, the `args` or `auth` of a taxed entry of `zether` or `pqz` (`mtxConfidentialPayWithTax`, `mtxPoolPayWithTax`), or a record or a list at any level of one of them (the verdict's `auth` and its `members` too), given as one hex string (BUILT, `submit::tests::tax_hex_args_refused`, `ztax_hex_args_refused`) |
 
 <a id="NODE-JOB-0022"></a><a id="pqz-verdict"></a>**NODE-JOB-0022** — **A PQZ debit's verdict is a named sub-object; the node rebuilds
 the `PqzVerdict` and never signs one** (group 3f, spec `2026-11-06-attested-verify.md` §11.1, owner-approved 2026-11-06 with its

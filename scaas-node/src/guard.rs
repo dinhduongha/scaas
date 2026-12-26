@@ -1202,18 +1202,18 @@ pub(crate) fn relay_price(
     Ok(rate.map(|rate| (c, rate)))
 }
 
-/// PTX-0040: what a taxed PQZ payment with a fee leg pays this node, in token base units: the envelope's fixed fee when it goes
-/// to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee and the header's
-/// `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no ciphertext,
-/// no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays another UA
-/// than the one the rule names is `RELAY_FEE_REFUSED`.
+/// PTX-0040, ZTX-0031: what a taxed PQZ or Zether payment with a fee leg pays this node, in token base units: the envelope's
+/// fixed fee when it goes to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee
+/// and the header's `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no
+/// ciphertext, no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays
+/// another UA than the one the rule names is `RELAY_FEE_REFUSED`. A Zether job names no fee payee: it is the UA of the leg's key,
+/// and a leg whose key is `O` is none (`ZetherTaxLib._feeLeg`).
 async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
     let Some(r) = w
         .typed
         .as_ref()
-        .filter(|t| t.contract == "pqz")
-        .and_then(|_| row(w.data.get(..4)?.try_into().ok()?, "pqz"))
-        .filter(|r| r.name == "UAPqzPayWithTax")
+        .and_then(|t| row(w.data.get(..4)?.try_into().ok()?, t.contract))
+        .filter(|r| r.entry == "mtxConfidentialPayWithTax")
     else {
         return Ok(None);
     };
@@ -1225,7 +1225,10 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
     };
     let word = |n: &str| arg(n).map(|v| typed::word_of(&v).unwrap_or_default());
     let num = |n: &str| arg(n).map(|v| v.as_uint().map_or(U256::ZERO, |x| x.0));
-    let payee = word("args.feePayee")?;
+    let payee = match typed::arg_of(r, &vals, "args.relayFee.yTo") {
+        Some((_, key)) => zether_ua(&key.abi_encode()),
+        None => word("args.feePayee")?,
+    };
     if payee.is_zero() {
         return Ok(None);
     }
@@ -1266,6 +1269,35 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
         paid = paid.saturating_add(units.saturating_mul(scale));
     }
     Ok(Some(Priced { paid, rate }))
+}
+
+/// The Zether UA of a public key's 128 bytes (`ZetherTypes.toUA`, CTR-UA-0022); 0 for the key `O`.
+fn zether_ua(key: &[u8]) -> B256 {
+    if key.iter().all(|b| *b == 0) {
+        return B256::ZERO;
+    }
+    let tag = alloy::primitives::keccak256("scaas.ua.zether-bls12381.v1");
+    alloy::primitives::keccak256([&tag[..], key].concat())
+}
+
+/// ZTX-0020, ZPX-0013, PTX-0030: the taxed entries are on the regulated confidential kinds alone (10 and 11, 12 and 13), which
+/// share their family's domain with the plain kinds: the token's own `kind()` tells them. One that does not answer is asked again.
+async fn taxed_kind_ok(chain: &Chain, to: Address, row: &typed::Row) -> Result<(), Refusal> {
+    let own = match row.contracts {
+        _ if !typed::taxed(row) => return Ok(()),
+        ["zether"] => [10, 11],
+        _ => [12, 13],
+    };
+    match chain.call_view(to, IToken::kindCall {}).await {
+        Ok(k) if own.contains(&k) => Ok(()),
+        Ok(k) => Err(Refusal::Policy(format!(
+            "CONTRACT_KIND_MISMATCH: {} is an entry of the token kinds {own:?}, {to:#x} is kind {k}",
+            row.entry
+        ))),
+        Err(SimError::Revert(e) | SimError::Transport(e)) => {
+            Err(Refusal::Transport(format!("kind(): {e}")))
+        }
+    }
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -2081,6 +2113,7 @@ impl Guard {
             }
             self.require_bound(chain, w.to).await?;
             self.require_kind(chain, w.to, contract).await?;
+            taxed_kind_ok(chain, w.to, row).await?;
             // R44 (step 7a): only a derived `from` or `to` needs the UA ledger; an all-native merged entry runs at `registry() == 0`
             if w.typed.as_ref().is_some_and(|t| t.derived_side) {
                 self.require_ua_ledger(chain, w.to).await?;
@@ -2167,7 +2200,7 @@ impl Guard {
 
     /// What a job this node prices pays it ([`Priced`]); `None`: no price is asked of it. A relay-fee job on a token that
     /// converts ([`relay_price`]: a derived payer on a token that does not convert is refused); a sponsored fee (bound
-    /// elsewhere, `relay_bound_payee`) is not priced. A taxed PQZ payment with a fee leg: [`tax_priced`].
+    /// elsewhere, `relay_bound_payee`) is not priced. A taxed payment with a fee leg: [`tax_priced`].
     pub async fn priced(&self, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
         let Some(rf) = &self.relay_fee else {
             return Ok(None);

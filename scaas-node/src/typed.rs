@@ -2606,8 +2606,8 @@ impl Op {
             }
         }
         // PTX-0040: a PQZ debit's `args`, a record or a list at any level of it, of `pqzAuth` or of `auth` as one hex string is
-        // refused alike (the verdict's below)
-        if verdict_slot(row).is_some() {
+        // refused alike (the verdict's below); ZTX-0021, ZPX-0015: a taxed Zether entry's too
+        if verdict_slot(row).is_some() || taxed(row) {
             let args = o.get("args");
             let of =
                 |(t, n): (&str, &str)| args.and_then(|a| a.get(n)).is_some_and(|v| hexed(t, v));
@@ -3121,10 +3121,15 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
     row.plan.iter().position(|t| *t == Tok::Verdict)
 }
 
+/// A taxed payment of a confidential family, from a balance or from a pool.
+pub fn taxed(row: &Row) -> bool {
+    matches!(row.entry, "mtxConfidentialPayWithTax" | "mtxPoolPayWithTax")
+}
+
 /// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field; `a.b`: member
 /// `b` of the struct `a`) with its type.
 pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
-    if let Some((head, member)) = name.split_once('.') {
+    if let Some((head, member)) = name.rsplit_once('.') {
         let (ty, v) = arg_of(row, vals, head)?;
         let f = nested(&ty)?;
         let i = pos(f, member)?;
@@ -3175,20 +3180,21 @@ pub mod testkit {
     use super::*;
 
     /// Fable E N-6: a fake RPC's answer to `eip712Domain()` (`input`, `0x` hex) on `to`: the vector's token kinds by address
-    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; `None` for another call.
+    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; and to `kind()`, that family's regulated kind;
+    /// `None` for another call.
     pub fn domain_answer(input: &str, to: Address) -> Option<String> {
-        let sel = format!(
-            "0x{}",
-            alloy::hex::encode(crate::abi::IToken::eip712DomainCall::SELECTOR)
-        );
-        if !input.starts_with(&sel) {
+        let asks = |sel: [u8; 4]| input.starts_with(&format!("0x{}", alloy::hex::encode(sel)));
+        let (kind, number) = match to.0[19] {
+            0xa2 if to.0[0] == 0x5c => ("zether", 10),
+            0xa3 if to.0[0] == 0x5c => ("pqz", 12),
+            _ => ("token", 8),
+        };
+        if asks(crate::abi::IToken::kindCall::SELECTOR) {
+            return Some(format!("{:#x}", B256::from(U256::from(number))));
+        }
+        if !asks(crate::abi::IToken::eip712DomainCall::SELECTOR) {
             return None;
         }
-        let kind = match to.0[19] {
-            0xa2 if to.0[0] == 0x5c => "zether",
-            0xa3 if to.0[0] == 0x5c => "pqz",
-            _ => "token",
-        };
         let r = crate::abi::IToken::eip712DomainReturn {
             fields: alloy::primitives::FixedBytes([0x1f]),
             name: domain_name(kind).expect("a token kind").into(),

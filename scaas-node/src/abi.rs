@@ -208,6 +208,8 @@ sol! {
     #[derive(Debug)]
     interface IToken {
         function mtxNonce(address from, uint256 batch) external view returns (uint256);
+        /// `TokenKind`, a constant of the implementation.
+        function kind() external view returns (uint8);
         /// The chain's own digests: a live oracle for the local ones (`tests/e2e.rs`); the node reads neither to run a job.
         function mtxDigest(MetaTransaction m) external view returns (bytes32);
         function mtxTransferDigest(MetaTransfer t) external view returns (bytes32);

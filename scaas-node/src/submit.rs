@@ -3231,6 +3231,8 @@ pub(crate) mod tests {
         words: HashMap<[u8; 4], U256>,
         /// pqz-tax F3: the simulation reverts with this data.
         sim_err: Option<Vec<u8>>,
+        /// zether-tax Z23: the token's `kind()` does not answer (`revert`, or a transport error).
+        kind_err: Option<&'static str>,
     }
 
     /// PWR-0014 (public wraps plan A7): `OpenFactory`'s public wraps of one underlying and kind at `factory`, as the lane reads,
@@ -3710,6 +3712,13 @@ pub(crate) mod tests {
                     let sel = alloy::hex::decode(&input[2..10]).unwrap();
                     if e.no_pinned_reads && p[1].is_object() {
                         Err(json!({"code": -32602, "message": "Unknown parameter 'requireCanonical'"}))
+                    } else if sel == IToken::kindCall::SELECTOR && !e.words.contains_key(&sel[..]) {
+                        match e.kind_err {
+                            Some("revert") => Err(err(3, "execution reverted", Some("0x".into()))),
+                            Some(_) => Err(err(-32000, "upstream timeout", None)),
+                            // a regulated token of the family its domain names
+                            None => Ok(word(U256::from(if e.domain == Some("SCaaS ZetherToken") { 10 } else { 12 }))),
+                        }
                     } else if let Some(v) = e.words.get(&sel[..]) {
                         Ok(word(*v))
                     } else if sel == IToken::mtxSelectorsCall::SELECTOR {
@@ -9647,14 +9656,20 @@ pub(crate) mod tests {
 
     /// A PQZ debit job from typed_ops.json's row `name`, its subject a derived UA (no local signature check), on `TOKEN`.
     fn pqz_job_of(name: &str, id: i64) -> Value {
+        let mut j = conf_job_of(name, "pqz", id);
+        // round 3t: the proved fee word, the fake statement's word 256 (it is 40 bytes: 0)
+        j["op"]["args"]["pqz_fee"] = json!("0");
+        j
+    }
+
+    /// The vector's `name` of a confidential kind as a job on `TOKEN`.
+    fn conf_job_of(name: &str, contract: &str, id: i64) -> Value {
         let v = crate::typed::testkit::vectors();
-        let row = crate::typed::testkit::row_of(name, "pqz");
-        let (env, mut args, sig) = crate::typed::testkit::split(row, name, "pqz", &v);
+        let row = crate::typed::testkit::row_of(name, contract);
+        let (env, args, sig) = crate::typed::testkit::split(row, name, contract, &v);
         let mut env = env.unwrap();
         env["from"] = json!(format!("{:#x}", B256::repeat_byte(0xab)));
-        // round 3t: the proved fee word, the fake statement's word 256 (it is 40 bytes: 0)
-        args["pqz_fee"] = json!("0");
-        json!({"id": id, "kind": "ua_metatx", "op": {"entry": row.entry, "contract": "pqz", "token": format!("{TOKEN:#x}"),
+        json!({"id": id, "kind": "ua_metatx", "op": {"entry": row.entry, "contract": contract, "token": format!("{TOKEN:#x}"),
             "envelope": env, "args": args, "auth": sig.unwrap()}})
     }
 
@@ -11560,20 +11575,42 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
 
     // ------------------------------------------------------------------ pqz-tax F2 (PTX-0040): what a taxed job pays its operator
 
-    /// The operator's hidden-fee UA of these tests.
-    const HIDDEN: B256 = B256::repeat_byte(0x5f);
+    /// The operator's hidden-fee UA of these tests: the Zether UA of [`hidden_key`] (`ZetherTypes.toUA`), which a PQZ job names
+    /// as it is.
+    const HIDDEN: B256 = alloy::primitives::b256!(
+        "b46ed3f4b3e9de2e0abc44db754a59ffb1157cbfeed181ec2f9f33ab7b2e7bca"
+    );
 
-    /// A taxed job whose fee leg pays `HIDDEN` a public floor of `floor` shielded units, with no public fee.
-    fn tax_fee_job(floor: u64) -> Value {
-        let mut j = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
-        let zero = json!(format!("{:#x}", B256::ZERO));
+    fn hidden_key() -> Value {
+        let w = |b: u8| format!("{:#x}", B256::repeat_byte(b));
+        json!({"x0": w(0x51), "x1": w(0x52), "y0": w(0x53), "y1": w(0x54)})
+    }
+
+    /// `j`, a taxed payment of either family, with a public floor of `floor` shielded units and no public fee.
+    fn with_floor(mut j: Value, floor: u64) -> Value {
         let a = &mut j["op"]["args"]["args"];
-        a["feePayee"] = json!(format!("{HIDDEN:#x}"));
-        a["beneficiaryUA"] = zero;
+        a["beneficiaryUA"] = json!(format!("{:#x}", B256::ZERO));
         a["feeRateLo"] = json!(0);
         a["feeFloor"] = json!(floor.to_string());
         j
     }
+
+    /// A taxed PQZ job whose fee leg pays `HIDDEN` that floor.
+    fn tax_fee_job(floor: u64) -> Value {
+        let mut j = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
+        j["op"]["args"]["args"]["feePayee"] = json!(format!("{HIDDEN:#x}"));
+        with_floor(j, floor)
+    }
+
+    /// Its Zether twin: the fee payee is the hash of its leg's key, no field of the job (ZTX-0021).
+    fn ztax_fee_job(floor: u64) -> Value {
+        let mut j = conf_job_of("UAZetherPayWithTax", "zether", 7);
+        j["op"]["args"]["args"]["relayFee"]["yTo"] = hidden_key();
+        with_floor(j, floor)
+    }
+
+    /// A taxed job of one family with its public floor.
+    type TaxJob = fn(u64) -> Value;
 
     /// `j` with an envelope fee of `fee` token base units, `fee_mode` (0 none, 2 fixed), to `to` (bound when it names one).
     fn with_env_fee(mut j: Value, fee: u64, fee_mode: u32, to: Option<Address>) -> Value {
@@ -11599,7 +11636,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         )
     }
 
-    /// An `OFFCHAIN` token with `shieldScale()` and `confidentialFee()`.
+    /// A regulated token of the job's family (an `OFFCHAIN` one of PQZ) with `shieldScale()` and `confidentialFee()`.
     fn tax_evm(scale: U256, tx_fee: u64) -> Evm {
         use crate::abi::IPqzToken as P;
         Evm {
@@ -11607,6 +11644,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 (P::shieldScaleCall::SELECTOR, scale),
                 (P::confidentialFeeCall::SELECTOR, U256::from(tx_fee)),
             ]),
+            domain: None, // the job's
             ..offchain()
         }
     }
@@ -11650,10 +11688,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
 
     /// PTX-0040: on the lane, a taxed job whose public floor is worth one wei less than the quote (the gas limit at its fee
     /// ceiling) is `RELAY_FEE_REFUSED`, back in the queue, nothing sent; at the quote it is relayed.
-    #[tokio::test]
-    async fn tax_fee_floor_below_quote_refused() {
+    async fn fee_floor_below_quote_refused(job: TaxJob) {
         let go = |floor: u64| async move {
-            outcomes(tax_evm(U256::from(1), 0), vec![tax_fee_job(floor)], |c| {
+            outcomes(tax_evm(U256::from(1), 0), vec![job(floor)], |c| {
                 relay_params(c, &[converting("1")])
             })
             .await
@@ -11679,39 +11716,31 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
+    #[tokio::test]
+    async fn tax_fee_floor_below_quote_refused() {
+        fee_floor_below_quote_refused(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_fee_floor_below_quote_refused() {
+        fee_floor_below_quote_refused(ztax_fee_job).await;
+    }
+
     /// PTX-0040 "The units", "One rounding, on the sum": the floor is scaled once by `shieldScale`, its rate part taken at
     /// `minAmt`, the whole sum converted once; the spec's worked examples.
-    #[tokio::test]
-    async fn tax_fee_floor_scale() {
+    async fn fee_floor_scale(job: TaxJob) {
         let evm = |s: u64| tax_evm(U256::from(s), 0);
         for (scale, rate, quote, j, taken) in [
-            (1_000_000, "1", 5_000_000, tax_fee_job(5), true),
-            (1_000_000, "1", 5_000_000, tax_fee_job(4), false),
-            (100, "5/10", 75, tax_fee_job(1), false),
-            (100, "5/10", 75, tax_fee_job(2), true),
-            (
-                100,
-                "5/10",
-                75,
-                with_env_fee(tax_fee_job(1), 100, 2, None),
-                true,
-            ),
-            (
-                100,
-                "5/10",
-                75,
-                with_env_fee(tax_fee_job(0), 100, 2, None),
-                false,
-            ),
-            (
-                100,
-                "5/1000",
-                1,
-                with_env_fee(tax_fee_job(1), 100, 2, None),
-                true,
-            ),
-            (100, "0", 1, tax_fee_job(u64::MAX), false),
-            (100, "0", 0, tax_fee_job(1), true),
+            (1_000_000, "1", 5_000_000, job(5), true),
+            (1_000_000, "1", 5_000_000, job(4), false),
+            (100, "5/10", 75, job(1), false),
+            (100, "5/10", 75, job(2), true),
+            (100, "5/10", 75, with_env_fee(job(1), 100, 2, None), true),
+            (100, "5/10", 75, with_env_fee(job(0), 100, 2, None), false),
+            (100, "5/1000", 1, with_env_fee(job(1), 100, 2, None), true),
+            (100, "0", 1, job(u64::MAX), false),
+            (100, "0", 0, job(1), true),
         ] {
             assert_eq!(
                 tax_taken(evm(scale), j.clone(), converting(rate), quote).await,
@@ -11722,7 +11751,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         // the rate part: floor 1 + 50 % of `minAmt`
         for (min, taken) in [(2, true), (1, false)] {
-            let mut j = tax_fee_job(1);
+            let mut j = job(1);
             j["op"]["args"]["args"]["feeRateLo"] = json!(500_000);
             j["op"]["args"]["args"]["minAmt"] = json!(min.to_string());
             assert_eq!(
@@ -11734,20 +11763,30 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         // 10^39 token base units, above 2^128: the sum is never cut
         let big = tax_evm(U256::from(10).pow(U256::from(39)), 0);
         let rate = format!("1/1{}", "0".repeat(38));
-        assert!(tax_taken(big, tax_fee_job(1), converting(&rate), 4).await);
+        assert!(tax_taken(big, job(1), converting(&rate), 4).await);
+    }
+
+    #[tokio::test]
+    async fn tax_fee_floor_scale() {
+        fee_floor_scale(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_fee_floor_scale() {
+        fee_floor_scale(ztax_fee_job).await;
     }
 
     /// PTX-0040 "Only what reaches the operator is counted": the worked example (a floor worth 50 against 75) with a second part
     /// of 100 token base units that reaches the operator, or does not.
-    #[tokio::test]
-    async fn tax_fee_pub_reaches_operator() {
+    async fn fee_pub_reaches_operator(job: TaxJob) {
         let scale = U256::from(100);
         let to = |ua: B256| {
-            let mut j = tax_fee_job(1);
+            let mut j = job(1);
             j["op"]["args"]["args"]["beneficiaryUA"] = json!(format!("{ua:#x}"));
             j
         };
-        let env = |mode, to| with_env_fee(tax_fee_job(1), 100, mode, to);
+        let env = |mode, to| with_env_fee(job(1), 100, mode, to);
         let other = Address::repeat_byte(0x99);
         for (tx_fee, j, taken, why) in [
             (1, to(HIDDEN), true, "txFee to the operator's UA"),
@@ -11781,21 +11820,31 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             stmt_fee: Some(1),
             ..tax_evm(scale, 0)
         };
-        assert!(!tax_taken(vf, tax_fee_job(1), converting("5/10"), 75).await);
+        assert!(!tax_taken(vf, job(1), converting("5/10"), 75).await);
         // a converting rule that names no UA counts neither hidden part; the envelope's fee still counts
         let none = || tax_table("charge = true\nconvert = true\nrate = \"5/10\"", None);
         let mut j = to(HIDDEN);
         j["op"]["args"]["args"]["feeFloor"] = json!("1000000");
         assert!(!tax_taken(tax_evm(scale, 1_000_000), j, none(), 75).await);
-        let j = with_env_fee(tax_fee_job(0), 150, 2, None);
+        let j = with_env_fee(job(0), 150, 2, None);
         assert!(tax_taken(tax_evm(scale, 0), j, none(), 75).await);
     }
 
-    /// PTX-0040: `minAmt` is each job's own at its send, never the one before it.
     #[tokio::test]
-    async fn tax_fee_floor_reads_current_min_amt() {
+    async fn tax_fee_pub_reaches_operator() {
+        fee_pub_reaches_operator(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_fee_pub_reaches_operator() {
+        fee_pub_reaches_operator(ztax_fee_job).await;
+    }
+
+    /// PTX-0040: `minAmt` is each job's own at its send, never the one before it.
+    async fn fee_floor_reads_current_min_amt(job: TaxJob) {
         let at = |min: u64| {
-            let mut j = tax_fee_job(0);
+            let mut j = job(0);
             j["op"]["args"]["args"]["feeRateLo"] = json!(10_000);
             j["op"]["args"]["args"]["minAmt"] = json!(min.to_string());
             j
@@ -11813,13 +11862,25 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    #[tokio::test]
+    async fn tax_fee_floor_reads_current_min_amt() {
+        fee_floor_reads_current_min_amt(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_fee_floor_reads_current_min_amt() {
+        fee_floor_reads_current_min_amt(ztax_fee_job).await;
+    }
+
     /// PTX-0040: under a rule that names the operator's hidden-fee UA a job whose fee leg pays another is `RELAY_FEE_REFUSED`,
     /// `dead`, zero sends, converting or not; the function's entry decides over its token's value. A rule that names none, and
     /// a node without a policy, take it.
-    #[tokio::test]
-    async fn tax_fee_payee_not_operator_refused() {
+    async fn fee_payee_not_operator_refused(job: TaxJob) {
         let other = B256::repeat_byte(0x61);
-        let f = crate::typed::testkit::row_of("UAPqzPayWithTax", "pqz").signature();
+        let f = work_of_op(Some(7), &job(1)["op"], None).unwrap().0;
+        let f = crate::guard::row(f.data[..4].try_into().unwrap(), f.typed.unwrap().contract);
+        let f = f.unwrap().signature();
         let over = |token: B256, function: B256| {
             let (k, mut v) = tax_table("", Some(token));
             let own = toml::Table::from_iter([(f.clone(), tax_table("", Some(function)).1)]);
@@ -11845,15 +11906,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (Some(over(HIDDEN, other)), false),
         ] {
             let why = format!("{table:?}");
-            let (r, rpc) = outcomes(
-                tax_evm(U256::from(1), 0),
-                vec![tax_fee_job(u64::MAX)],
-                |c| {
-                    if let Some(t) = table {
-                        relay_params(c, &[t]);
-                    }
-                },
-            )
+            let (r, rpc) = outcomes(tax_evm(U256::from(1), 0), vec![job(u64::MAX)], |c| {
+                if let Some(t) = table {
+                    relay_params(c, &[t]);
+                }
+            })
             .await;
             if relayed {
                 assert_eq!(states_of(&r), ["signed", "broadcast"], "{why}: {r:?}");
@@ -11867,15 +11924,33 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    #[tokio::test]
+    async fn tax_fee_payee_not_operator_refused() {
+        fee_payee_not_operator_refused(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_fee_payee_not_operator_refused() {
+        fee_payee_not_operator_refused(ztax_fee_job).await;
+    }
+
     /// PTX-0040: a taxed job without a fee leg takes no decision, as the built rows: a fee of 0 is relayed under a converting
     /// rule; the same job with a fee leg worth less than the quote is not.
-    #[tokio::test]
-    async fn tax_no_fee_leg_relayed_under_converting_rule() {
-        let mut bare = tax_fee_job(0);
-        bare["op"]["args"]["args"]["feePayee"] = json!(format!("{:#x}", B256::ZERO));
+    async fn no_fee_leg_relayed_under_converting_rule(job: TaxJob) {
+        let mut bare = job(0);
+        let zero = json!(format!("{:#x}", B256::ZERO));
+        let a = &mut bare["op"]["args"]["args"];
+        match a.get_mut("relayFee").and_then(Value::as_object_mut) {
+            // no leg: every point of it `O`
+            Some(leg) => leg
+                .values_mut()
+                .for_each(|p| *p = json!({"x0": zero, "x1": zero, "y0": zero, "y1": zero})),
+            None => a["feePayee"] = zero,
+        }
         for (j, states) in [
             (bare, vec!["signed", "broadcast"]),
-            (tax_fee_job(1), vec!["queued"]),
+            (job(1), vec!["queued"]),
         ] {
             let (r, _) = outcomes(tax_evm(U256::from(1), 0), vec![j], |c| {
                 relay_params(c, &[converting("1")])
@@ -11885,12 +11960,22 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    #[tokio::test]
+    async fn tax_no_fee_leg_relayed_under_converting_rule() {
+        no_fee_leg_relayed_under_converting_rule(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_no_fee_leg_relayed_under_converting_rule() {
+        no_fee_leg_relayed_under_converting_rule(ztax_fee_job).await;
+    }
+
     // ------------------------------------------------------------------ pqz-tax F3 (PTX-0040, PTX-0041, PTX-0009)
 
     /// PTX-0041: the fit is the connected chain's own block gas limit, read, never a literal: the same job is refused under one
     /// limit and relayed under another, at two sizes.
-    #[tokio::test]
-    async fn tax_exceeds_chain_limit_two_limits() {
+    async fn exceeds_chain_limit_two_limits(job: TaxJob) {
         for (est, limit, fits) in [
             (31_200_000, 30_000_000, false),
             (31_200_000, 40_000_000, true),
@@ -11901,9 +11986,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 Evm {
                     estimate: Some(est),
                     block_gas: Some(limit),
+                    domain: None,
                     ..offchain()
                 },
-                vec![tax_fee_job(1)],
+                vec![job(1)],
                 |c| c.max_gas_per_tx = 100_000_000,
             )
             .await;
@@ -11927,10 +12013,20 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    #[tokio::test]
+    async fn tax_exceeds_chain_limit_two_limits() {
+        exceeds_chain_limit_two_limits(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_exceeds_chain_limit_two_limits() {
+        exceeds_chain_limit_two_limits(ztax_fee_job).await;
+    }
+
     /// PTX-0009, PTX-0040 "Simulation": the refusals of the terms are named and terminal, zero sends; the consumption check goes
     /// first (a spent nonce is `consumed`, an unreadable one `queued`); a job already sent is never `dead` for one.
-    #[tokio::test]
-    async fn tax_terms_mismatch_terminal() {
+    async fn terms_mismatch_terminal(job: TaxJob) {
         use crate::abi::IConfidentialTax as T;
         use alloy::sol_types::SolError;
         let w = B256::repeat_byte(0x33);
@@ -11964,9 +12060,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     Evm {
                         mtx_nonce: nonce,
                         sim_err: Some(data.clone()),
+                        domain: None,
                         ..offchain()
                     },
-                    vec![tax_fee_job(1)],
+                    vec![job(1)],
                     |_| {},
                 )
                 .await;
@@ -11978,9 +12075,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             }
         }
         // sent, then the terms move: the sent transaction may still land
-        let (url, rpc) = fake_evm(offchain()).await;
+        let sent = job(1);
+        let (url, rpc) = fake_evm(Evm {
+            domain: crate::typed::domain_name(sent["op"]["contract"].as_str().unwrap()),
+            ..offchain()
+        })
+        .await;
         let (external_pull, o) = fake_external_pull(Fake {
-            jobs: vec![tax_fee_job(1)],
+            jobs: vec![sent],
             tokens: toks(),
             ..Default::default()
         })
@@ -12005,30 +12107,27 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    #[tokio::test]
+    async fn tax_terms_mismatch_terminal() {
+        terms_mismatch_terminal(tax_fee_job).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment.
+    #[tokio::test]
+    async fn ztax_terms_mismatch_terminal() {
+        terms_mismatch_terminal(ztax_fee_job).await;
+    }
+
     /// PTX-0040 "Never an oracle" (ARCH-POS-0013), through the lane: two jobs equal in every public word, each with its own
     /// ciphertexts, sealed openings, memo, proof and signature, get one decision, at the quote (relayed) and one unit below it
     /// (`RELAY_FEE_REFUSED`), and each relayed call carries its own job's bytes unchanged. The node checks neither proof nor opening
     /// (the token and the verifier do), so the parts are test bytes, not a prover's: the test shows that nothing here depends on
     /// them, not that the jobs would land.
-    #[tokio::test]
-    async fn tax_relay_ignores_opening() {
-        const SECRET: [&str; 15] = [
-            "uPay",
-            "vNet",
-            "vTax",
-            "vNetAuditor",
-            "vTaxAuditor",
-            "uFee",
-            "vFee",
-            "vFeeAuditor",
-            "sealedMemo",
-            "ownTag",
-            "openingPayee",
-            "openingTax",
-            "openingAuditor",
-            "openingFeePayee",
-            "openingFeeAuditor",
-        ];
+    async fn relay_ignores_opening(
+        taxed: TaxJob,
+        secret: &[&str],
+        (name, contract, of): (&str, &str, &str),
+    ) {
         /// Every byte of each hex string in `v` xored with `k`.
         fn other(v: &mut Value, k: u8) {
             match v {
@@ -12041,9 +12140,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             }
         }
         let job = |floor: u64, k: u8| {
-            let mut j = tax_fee_job(floor);
+            let mut j = taxed(floor);
             let args = &mut j["op"]["args"];
-            SECRET.iter().for_each(|f| other(&mut args["args"][*f], k));
+            secret
+                .iter()
+                .for_each(|f| other(args["args"].pointer_mut(f).unwrap(), k));
             other(&mut args["proof"], k);
             other(&mut j["op"]["auth"]["signature"], k);
             j
@@ -12066,7 +12167,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         };
         let quote = go(job(u64::MAX, 0)).await.2.expect("relayed");
         let quote = u64::try_from(quote).unwrap();
-        let row = crate::typed::testkit::row_of("UAPqzPayWithTax", "pqz");
+        let row = crate::typed::testkit::row_of(name, contract);
         for (floor, states) in [
             (quote, &["signed", "broadcast"][..]),
             (quote - 1, &["queued"][..]),
@@ -12083,7 +12184,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             for (j, sent) in [(&a, &sent_a), (&b, &sent_b)] {
                 for data in sent {
                     let vals = crate::typed::call_values(row, data).unwrap();
-                    for (ty, n) in [("PqzPayWithTaxArgs", "args"), ("bytes", "proof")] {
+                    for (ty, n) in [(of, "args"), ("bytes", "proof")] {
                         assert_eq!(
                             crate::typed::arg_of(row, &vals, n).map(|x| x.1),
                             Some(crate::typed::parse(ty, &j["op"]["args"][n], n).unwrap()),
@@ -12093,6 +12194,226 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 }
             }
             assert!(sent_a.is_empty() || sent_a != sent_b);
+        }
+    }
+
+    #[tokio::test]
+    async fn tax_relay_ignores_opening() {
+        let secret = [
+            "/uPay",
+            "/vNet",
+            "/vTax",
+            "/vNetAuditor",
+            "/vTaxAuditor",
+            "/uFee",
+            "/vFee",
+            "/vFeeAuditor",
+            "/sealedMemo",
+            "/ownTag",
+            "/openingPayee",
+            "/openingTax",
+            "/openingAuditor",
+            "/openingFeePayee",
+            "/openingFeeAuditor",
+        ];
+        let row = ("UAPqzPayWithTax", "pqz", "PqzPayWithTaxArgs");
+        relay_ignores_opening(tax_fee_job, &secret, row).await;
+    }
+
+    /// ZTX-0031: the same on a taxed Zether payment: the hidden fee's ciphertexts (`relayFee`, its key aside) change nothing.
+    #[tokio::test]
+    async fn ztax_relay_ignores_fee_leg() {
+        let secret = [
+            "/dOut",
+            "/cDeb",
+            "/sealedMemo",
+            "/net/cOut",
+            "/net/cAud",
+            "/net/dAud",
+            "/tax/cOut",
+            "/tax/cAud",
+            "/tax/dAud",
+            "/relayFee/cOut",
+            "/relayFee/cAud",
+            "/relayFee/dAud",
+        ];
+        let row = ("UAZetherPayWithTax", "zether", "ZetherTaxPay");
+        relay_ignores_opening(ztax_fee_job, &secret, row).await;
+    }
+
+    /// PTX-0013, ZTX-0031: the public floor of every row of the shared vectors is what the node prices, in both families: taken
+    /// at a quote of that floor, refused one above it.
+    #[tokio::test]
+    async fn tax_fee_floor_rule_rows() {
+        let v: Value =
+            serde_json::from_str(include_str!("../../smartcontracts/vectors/tax/rule.json"))
+                .unwrap();
+        let rows = v["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 51);
+        for job in [tax_fee_job as TaxJob, ztax_fee_job] {
+            for r in rows {
+                let mut j = job(0);
+                for k in ["minAmt", "feeRateLo", "feeFloor"] {
+                    j["op"]["args"]["args"][k] = r["words"][k].clone();
+                }
+                let floor: u128 = r["publicFeeFloor"].as_str().unwrap().parse().unwrap();
+                for (quote, taken) in [(floor, true), (floor + 1, false)] {
+                    let e = tax_evm(U256::from(1), 0);
+                    assert_eq!(
+                        tax_taken(e, j.clone(), converting("1"), quote).await,
+                        taken,
+                        "{} {} at a quote of {quote}",
+                        j["op"]["contract"],
+                        r["id"]
+                    );
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ zether-tax Z23 (ZTX-0021, ZTX-0031): the taxed Zether rows
+
+    /// ZTX-0031 "Row": the named fields are the calldata's, which is the wallet's byte for byte (the vector clientkeys wrote); a
+    /// field the row does not name, at any level, and a missing one are `BAD_PAYLOAD`, zero sends.
+    #[tokio::test]
+    async fn ztax_job_reproduces_calldata() {
+        let v = crate::typed::testkit::vectors();
+        let op = crate::typed::testkit::op_of("UAZetherPayWithTax", "zether", &v).unwrap();
+        let (w, _) = work_of_op(Some(7), &op, None).unwrap();
+        let want = &v["ops"]["UAZetherPayWithTax"]["domains"]["zether"]["calldata"];
+        assert_eq!(json!(format!("0x{}", alloy::hex::encode(&w.data))), *want);
+        let good = conf_job_of("UAZetherPayWithTax", "zether", 7);
+        let (r, rpc) = outcomes(tax_evm(U256::from(1), 0), vec![good.clone()], |_| {}).await;
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
+        let row = crate::typed::testkit::row_of("UAZetherPayWithTax", "zether");
+        let vals = crate::typed::call_values(row, &rpc.lock().unwrap().sent[0].2).unwrap();
+        for (ty, n) in [
+            ("ZetherTaxPay", "args"),
+            ("bytes32", "auditorUA"),
+            ("uint8", "auditorCheck"),
+            ("bytes", "proof"),
+        ] {
+            assert_eq!(
+                crate::typed::arg_of(row, &vals, n).map(|x| x.1),
+                Some(crate::typed::parse(ty, &good["op"]["args"][n], n).unwrap()),
+                "{n}"
+            );
+        }
+        for at in ["/op", "/op/args", "/op/args/args", "/op/args/args/relayFee"] {
+            let mut j = good.clone();
+            j.pointer_mut(at).unwrap()["tax_request"] = json!("0x01");
+            let (r, rpc) = outcomes(tax_evm(U256::from(1), 0), vec![j], |_| {}).await;
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.contains("tax_request: unknown field"),
+                "{at}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+        for k in good["op"]["args"]["args"].as_object().unwrap().keys() {
+            let mut op = good["op"].clone();
+            op["args"]["args"].as_object_mut().unwrap().remove(k);
+            let e = work_of_op(Some(7), &op, None).err().unwrap().to_string();
+            assert!(
+                e.starts_with(&format!("BAD_PAYLOAD: args.args.{k}: missing")),
+                "{k}: {e}"
+            );
+        }
+    }
+
+    /// ZTX-0021, ZPX-0015: on every taxed entry a record given as one hex string, at any level, is `HEX_ARGS_REFUSED`; the crypto
+    /// objects, each `bytes`, stay hex.
+    #[test]
+    fn ztax_hex_args_refused() {
+        let token = Address::repeat_byte(0x5c);
+        let pool = |c: &str| crate::typed::testkit::factory_kind_op(c, "mtxPoolPayWithTax", token);
+        for (op, at) in [
+            (
+                ztax_fee_job(1)["op"].clone(),
+                &[
+                    "/args",
+                    "/args/args",
+                    "/args/args/yFrom",
+                    "/args/args/relayFee",
+                    "/args/args/net/cOut",
+                    "/auth",
+                ][..],
+            ),
+            (
+                pool("zether"),
+                &[
+                    "/args",
+                    "/args/p",
+                    "/args/credit",
+                    "/args/sigma",
+                    "/args/link",
+                ],
+            ),
+            (
+                pool("pqz"),
+                &["/args", "/args/b", "/args/out", "/args/b/nullifier"],
+            ),
+        ] {
+            work_of_op(Some(7), &op, None).unwrap();
+            for at in at {
+                let mut o = op.clone();
+                *o.pointer_mut(at).unwrap() = json!("0x1234");
+                let e = work_of_op(Some(7), &o, None).err().unwrap().to_string();
+                assert!(
+                    e.starts_with("HEX_ARGS_REFUSED: "),
+                    "{} {at}: {e}",
+                    op["contract"]
+                );
+            }
+        }
+    }
+
+    /// ZTX-0020, ZTX-0031, PTX-0030: a taxed entry is the regulated kinds' of its family alone (10 and 11, 12 and 13): on a token of
+    /// another kind `CONTRACT_KIND_MISMATCH`, `dead`, zero sends; a `kind()` that does not answer leaves the job queued.
+    #[tokio::test]
+    async fn ztax_kind2_token_refused() {
+        let pool = |c: &str| {
+            let op = crate::typed::testkit::factory_kind_op(c, "mtxPoolPayWithTax", TOKEN);
+            json!({"id": 7, "kind": "call", "op": op})
+        };
+        for (j, own) in [
+            (ztax_fee_job(1), [10, 11]),
+            (tax_fee_job(1), [12, 13]),
+            (pool("zether"), [10, 11]),
+            (pool("pqz"), [12, 13]),
+        ] {
+            let why = format!("{} {}", j["op"]["contract"], j["op"]["entry"]);
+            for kind in 0..14u64 {
+                let mut e = tax_evm(U256::from(1), 0);
+                e.words.insert(IToken::kindCall::SELECTOR, U256::from(kind));
+                let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
+                let sent = rpc.lock().unwrap().sent.len();
+                if own.contains(&kind) {
+                    assert!(
+                        !r.iter().any(|x| x.1.contains("CONTRACT_KIND_MISMATCH")),
+                        "{why} on {kind}: {r:?}"
+                    );
+                    continue;
+                }
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "dead"
+                        && r[0].1.starts_with("CONTRACT_KIND_MISMATCH")
+                        && sent == 0,
+                    "{why} on {kind}: {r:?}"
+                );
+            }
+            for how in ["revert", "transport"] {
+                let e = Evm {
+                    kind_err: Some(how),
+                    ..tax_evm(U256::from(1), 0)
+                };
+                let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
+                assert!(
+                    r.len() == 1 && r[0].0 == "queued" && r[0].1.contains("kind()"),
+                    "{why}, {how}: {r:?}"
+                );
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
         }
     }
 
@@ -12729,7 +13050,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// operator's cap.
     #[tokio::test]
     async fn a_renewed_taxed_debit_stays_under_its_fee_ceiling() {
-        let (url, rpc) = fake_evm(tax_evm(U256::from(1), 0)).await;
+        let e = Evm {
+            domain: offchain().domain,
+            ..tax_evm(U256::from(1), 0)
+        };
+        let (url, rpc) = fake_evm(e).await;
         let (external_pull, o) = fake_external_pull(Fake {
             jobs: vec![tax_fee_job(u64::MAX)],
             tokens: toks(),

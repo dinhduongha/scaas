@@ -2330,12 +2330,18 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn tax_hidden_fee_ua_config() {
         let (a, b) = ("5f".repeat(32), "60".repeat(32));
-        let row = |n: &str| {
-            let r = crate::typed::rows().iter().find(|r| r.name == n);
-            r.unwrap().signature()
+        // the taxed entries of both families, from the balance and from the pool
+        let taxed = || {
+            crate::typed::rows()
+                .iter()
+                .filter(|r| r.entry.ends_with("PayWithTax") && r.name != "UAPayWithTax")
         };
-        let (own, inherits) = (row("UAPqzPayWithTax"), row("UAPqzTransferSingle"));
-        for t in [FEE_TOKEN, "default"] {
+        assert_eq!(taxed().count(), 4);
+        let inherits = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz").signature();
+        for (t, own) in [FEE_TOKEN, "default"]
+            .iter()
+            .flat_map(|t| taxed().map(move |r| (*t, r.signature())))
+        {
             let p = fee_chain(
                 "evm",
                 &format!(
