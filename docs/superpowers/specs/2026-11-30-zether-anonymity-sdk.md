@@ -388,7 +388,9 @@ given the job or holds none of it, the relayer is free again (review rows S-10, 
 Where transactions of the attempt went out from more than one own account, that holds for each of them: the row
 keeps one record per such account with the highest nonce it sent, written right before the broadcast, and the
 relayer is free only when every recorded nonce is past at a final block, read no later than the row's own
-state, or at the row's block bound; the row's own words on its last transaction then decide nothing
+state, or at the row's block bound; the row's own words on its last transaction then decide nothing; a row
+with no record, on the self path and still `signed`, holds its relayer until its first send, unless its last
+simulation was refused
 ([the lifecycle's §4](2026-12-08-confidential-op-lifecycle.md#4-steps), "A pool row names every own
 account that sent it"; review row S-13; SPECIFIED, not built). With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing, and `Op::revise` answers `NoFreeRelayer` with
