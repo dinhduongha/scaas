@@ -683,6 +683,18 @@ pub(crate) fn unread_end(why: &str) -> String {
     format!("unknown: its payload cannot be read here; {why}")
 }
 
+/// The end of a claimed job whose payload cannot be read (job-api.md#unreadable-in-flight): `None`, `dead`, only where none of
+/// its transactions was recorded; from a source that does not say, it is not known whether one was sent.
+pub(crate) fn unread_claim(job: &Job, why: &str) -> Option<String> {
+    match job.sent {
+        Some(false) => None,
+        Some(true) => Some(unread_end(why)),
+        None => Some(format!(
+            "unknown: not known whether a transaction was sent; its payload cannot be read here; {why}"
+        )),
+    }
+}
+
 /// What a job whose slot is used, its transaction not seen, is reported as. On Hedera (NODE-LANE-0009, RC-3) the subject's nonce
 /// decides: spent `consumed`, unspent back in the queue, and without such a read what is known, never sent again; `None`:
 /// unread, asked again. The other families: back in the queue, where the contract's replay guard answers; an op with no record to
@@ -1334,9 +1346,10 @@ pub(crate) async fn step_once(
         Ok(b) => b,
         // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
-            let v = match job.sent && unreadable(adapter, &job, until) {
-                true => Verdict::Consumed(Some(unread_end(&r))),
-                false => match adapter.revert_verdict(&job, r).await {
+            let unread = unreadable(adapter, &job, until).then(|| unread_claim(&job, &r));
+            let v = match unread.flatten() {
+                Some(e) => Verdict::Consumed(Some(e)),
+                None => match adapter.revert_verdict(&job, r).await {
                     // sent before, and not seen as done: a node behind may answer so; the attempt counts, the poll goes past it
                     Verdict::Dead(e) if !external_pull.refused_for_good(&job) => {
                         Verdict::Hold(format!("sent before; {e}"), now() + UNREAD_WAIT)
@@ -1701,6 +1714,8 @@ pub(crate) mod tests {
         /// `dex_book_load`'s rows and `dex_markets`'s answer (Null = the generic reply).
         pub dex_book: Value,
         pub dex_markets: Value,
+        /// The source does not declare `relay_poll_sent`.
+        pub undeclared: bool,
     }
     pub(crate) type Shared = Arc<std::sync::Mutex<Fake>>;
 
@@ -1726,7 +1741,7 @@ pub(crate) mod tests {
             Json(match method.as_str() {
                 "node_config" => {
                     serde_json::json!({"finality_mode": "instant", "finality_depth": 0, "finality_quorum": 1,
-                    "indexed_block": 0, "tokens": o.tokens, "journal_max_nonce": null,
+                    "indexed_block": 0, "tokens": o.tokens, "journal_max_nonce": null, "relay_poll_sent": !o.undeclared,
                     "inflight": if o.inflight.is_null() { serde_json::json!([]) } else { o.inflight.clone() }})
                 }
                 // the client's own clamp on `limit`
@@ -1772,7 +1787,13 @@ pub(crate) mod tests {
             relay_api_key_env: String::new(),
             indexer_api_key_env: String::new(),
         };
-        (ExternalPull::with_key(&cfg, "k".into()).unwrap(), s)
+        let external_pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+        // as after the start's `node_config`
+        let declared = !s.lock().unwrap().undeclared;
+        external_pull
+            .says_sent
+            .store(declared, std::sync::atomic::Ordering::Relaxed);
+        (external_pull, s)
     }
 
     /// Review H1+M1: tập contract đến từ ExternalPull (địa chỉ dạng chuẩn của họ, không phải EVM), và khi tập rỗng

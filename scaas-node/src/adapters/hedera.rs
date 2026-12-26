@@ -472,6 +472,8 @@ mod tests {
         /// The head's own timestamp (0: the clock's), and the lane's jobs in flight at a restart (NODE-LANE-0009).
         head_time: u64,
         inflight: Value,
+        /// The source declares `relay_poll_sent`.
+        declares: bool,
         sent: Vec<String>,
         jobs: Vec<Value>,
         reports: Vec<Value>,
@@ -681,7 +683,7 @@ mod tests {
             }
             "node_config" => {
                 json!({"evm_chain_number": 296, "finality_mode": "instant", "finality_depth": 0,
-                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null,
+                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null, "relay_poll_sent": n.declares,
                 "inflight": if n.inflight.is_null() { json!([]) } else { n.inflight.clone() },
                 "tokens": [{"address": format!("{:#x}", Address::repeat_byte(0x70)), "decimals": 6}]})
             }
@@ -716,6 +718,7 @@ mod tests {
         net: Net,
         first: &[&str],
     ) -> (HederaAdapter, crate::external_pull::ExternalPull, Shared) {
+        let declares = net.declares;
         let s: Shared = Arc::new(Mutex::new(net));
         let app = axum::Router::new()
             .route("/", post(fake_relay))
@@ -747,11 +750,10 @@ mod tests {
             relay_api_key_env: String::new(),
             indexer_api_key_env: String::new(),
         };
-        (
-            a,
-            crate::external_pull::ExternalPull::with_key(&oc, "k".into()).unwrap(),
-            s,
-        )
+        let pull = crate::external_pull::ExternalPull::with_key(&oc, "k".into()).unwrap();
+        pull.says_sent
+            .store(declares, std::sync::atomic::Ordering::Relaxed);
+        (a, pull, s)
     }
 
     async fn step_with(mut net: Net, job: Value) -> (Vec<String>, Shared) {
@@ -1160,13 +1162,14 @@ mod tests {
     }
 
     /// A claimed job whose payload cannot be read: `dead` when no transaction of it was recorded; one put back after a send ends
-    /// `consumed` as unknown. Nothing is sent.
+    /// `consumed` as unknown, and so does one of a source that does not declare that its rows say it. Nothing is sent.
     #[tokio::test]
     async fn an_unreadable_hedera_job_sent_before_is_never_dead() {
-        for (sent, state, why) in [
-            (Some(true), "consumed", "unknown: "),
-            (Some(false), "dead", ""),
-            (None, "dead", ""),
+        for (declares, sent, state, why) in [
+            (true, Some(true), "consumed", "unknown: its payload"),
+            (true, None, "dead", ""),
+            (false, Some(false), "dead", ""),
+            (false, None, "consumed", "unknown: not known whether"),
         ] {
             let mut j = job(now() + 600);
             j["kind"] = json!("of a later release");
@@ -1175,11 +1178,12 @@ mod tests {
             }
             let net = Net {
                 balance: "0x1",
+                declares,
                 ..Default::default()
             };
             let (states, s) = step_with(net, j).await;
             let e = last_error(&s);
-            assert_eq!(states, [state], "{sent:?}: {e}");
+            assert_eq!(states, [state], "{declares} {sent:?}: {e}");
             assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
             assert!(s.lock().unwrap().sent.is_empty());
         }
@@ -1288,6 +1292,7 @@ mod tests {
         let (states, s) = step_with(
             Net {
                 balance: "0x1",
+                declares: true,
                 ..Default::default()
             },
             j,

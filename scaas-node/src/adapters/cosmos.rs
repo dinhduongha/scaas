@@ -2690,8 +2690,8 @@ mod tests {
             ("", None),
         ] {
             let url = crate::adapters::stub(move |_, _| {
-                let v =
-                    json!({"sync_info": {"latest_block_height": "77", "latest_block_time": time}});
+                let v = json!({"node_info": {"network": "c-1"},
+                    "sync_info": {"latest_block_height": "77", "latest_block_time": time}});
                 (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
             })
             .await;

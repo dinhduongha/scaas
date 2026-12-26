@@ -3025,9 +3025,9 @@ impl Submitter {
                 Ok(w) => self.submit(w).await,
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
-                    let (state, why) = match job.sent {
-                        true => ("consumed", crate::adapter::unread_end(&why)),
-                        false => ("dead", why),
+                    let (state, why) = match crate::adapter::unread_claim(&job, &why) {
+                        Some(e) => ("consumed", e),
+                        None => ("dead", why),
                     };
                     let _ = self.report(job.id, state, None, None, Some(why)).await;
                 }
@@ -14095,13 +14095,17 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// A claimed job whose payload cannot be read: `dead` when no transaction of it was recorded; one put back after a send ends
-    /// `consumed`, unknown. Nothing is sent.
+    /// `consumed`, unknown, and so does one of a source that does not declare in `node_config` that its rows say it. Nothing is
+    /// sent.
     #[tokio::test]
     async fn an_unreadable_job_sent_before_is_never_dead() {
-        for (sent, state, why) in [
-            (Some(true), "consumed", "unknown: "),
-            (Some(false), "dead", "bad payload"),
-            (None, "dead", "bad payload"),
+        let unsaid = "unknown: not known whether a transaction was sent";
+        for (undeclared, sent, state, why) in [
+            (false, Some(true), "consumed", "unknown: its payload"),
+            (false, Some(false), "dead", "bad payload"),
+            (false, None, "dead", "bad payload"),
+            (true, Some(true), "consumed", "unknown: its payload"),
+            (true, None, "consumed", unsaid),
         ] {
             let (url, rpc) = fake_evm(Evm::default()).await;
             let mut j = job(7);
@@ -14112,12 +14116,16 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             let (external_pull, o) = fake_external_pull(Fake {
                 tokens: toks(),
                 jobs: vec![j],
+                undeclared,
                 ..Default::default()
             })
             .await;
+            // the start's read is what counts, whatever the client held before
+            external_pull.says_sent.store(undeclared, Ordering::Relaxed);
+            external_pull.node_config(1, None).await.unwrap();
             let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
             s.poll_outbox().await;
-            assert_eq!(states(&o), [state], "{sent:?}");
+            assert_eq!(states(&o), [state], "{undeclared} {sent:?}");
             let r = o.lock().unwrap().reports.last().cloned().unwrap();
             let e = r["error"].as_str().unwrap_or_default().to_string();
             assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
