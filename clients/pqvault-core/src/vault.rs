@@ -55,8 +55,9 @@ pub const EXIT_LAG_MAX: u64 = 16;
 const REMOVALS_MAX: u64 = 64;
 /// The epochs of a vault read at most (ponytail: one cap; a longer history needs paging by the caller).
 const EPOCHS_MAX: u64 = 1024;
-/// The SDK's typed-data parser takes 1.25 MiB: a batch's typed JSON stays under it.
-const TYPED_MAX: usize = 1_310_720;
+/// A batch's typed JSON stays under this. The SDK takes a call's arguments up to 128 KiB (`quote_app_call`, `prepare_app_call`):
+/// the batch, whose JSON is no longer there than here, leaves half of it to its signature.
+const TYPED_MAX: usize = 64 * 1024;
 /// The recovery scan's gap limit (spec §6.1): 20 empty per-vault indexes end it.
 pub const GAP: u32 = 20;
 
@@ -1579,7 +1580,7 @@ impl PqVault {
         Ok((self.edit_from(v, latest, src, merged, payer).await?, m))
     }
 
-    /// `items` as batches sized by `limits` (each under the gas bound and the SDK's 1.25-MiB typed-data cap), each one record
+    /// `items` as batches sized by `limits` (each under the gas bound and 64 KiB of typed data), each one record
     /// prepared for its review.
     pub async fn create_items(
         &self,
@@ -2009,7 +2010,7 @@ fn readable_by(v: &Unlocked, members: &[B32]) -> BTreeSet<B32> {
     out
 }
 
-/// Whether `b` fits one transaction under `limits` and its typed JSON the SDK's cap.
+/// Whether `b` fits one transaction under `limits` and its typed JSON [`TYPED_MAX`].
 fn fits(b: &BatchRecord, v: &Unlocked, limits: &ChainLimits) -> bool {
     let bytes: u64 = b.items.iter().map(|i| i.ciphertext.0.len() as u64).sum();
     let gas = limits
