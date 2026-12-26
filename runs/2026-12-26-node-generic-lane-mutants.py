@@ -27,6 +27,13 @@ def m(name, file, old, new, test):
     return (name, [(S + file, old, new)], run, test.split("::")[-1])
 
 
+def relay(name, new, test):
+    """A mutant of the Hedera relay's receipt read, in the RPC client."""
+    old = "Err(e) if e.as_error_resp().is_some_and(|r| r.code == NO_RECEIPT) => Ok(Value::Null),"
+    row = m(name, "", old, new, test)
+    return (name, [("clients/scaas-rpc/src/hedera.rs", old, new)], *row[2:])
+
+
 LANE = "adapter::tests::"
 FOREIGN = "solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized"
 UNREAD = "hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot"
@@ -562,6 +569,96 @@ MUTANTS = [
         LANE + "a_sent_job_without_a_read_never_ends_dead_on_its_next_claim",
     ),
     m(
+        "pruned-blocks-hold-a-status",
+        "adapters/cosmos.rs",
+        "let low = lowest_height(&e.to_string()).ok_or(e)?;",
+        "let low = lowest_height(&e.to_string()).filter(|_| false).ok_or(e)?;",
+        "cosmos::tests::a_cosmos_status_whose_blocks_are_pruned_is_not_seen",
+    ),
+    m(
+        "every-block-error-read-as-pruned",
+        "adapters/cosmos.rs",
+        "let low = lowest_height(&e.to_string()).ok_or(e)?;",
+        "let low = lowest_height(&e.to_string()).unwrap_or(height + 1);",
+        "cosmos::tests::a_cosmos_status_whose_blocks_are_pruned_is_not_seen",
+    ),
+    m(
+        "never-ran-by-the-nodes-clock",
+        "adapter.rs",
+        "if *next == f.nonce && *t > f.valid_until =>",
+        "if *next == f.nonce && *t > 0 =>",
+        LANE + "a_transaction_is_never_run_only_by_a_state_past_its_bound",
+    ),
+    m(
+        "never-ran-without-a-signed-bound",
+        "adapter.rs",
+        "Ok(Expiry::NoRead(until, false, next, Some(t)))\n                            if *next == f.nonce && *t > f.valid_until =>",
+        "Ok(Expiry::NoRead(until, false, next, t))\n                            if *next == f.nonce && t.is_none_or(|t| t > f.valid_until) =>",
+        LANE + "a_transaction_is_never_run_only_by_a_state_past_its_bound",
+    ),
+    m(
+        "soroban-state-time-not-given",
+        "adapters/soroban.rs",
+        "Expiry::NoRead(until, past, next, Some(t))",
+        "Expiry::NoRead(until, past, next, Some(t).filter(|_| false))",
+        "soroban::tests::an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound",
+    ),
+    m(
+        "cosmos-state-time-given",
+        "adapters/cosmos.rs",
+        "Expiry::NoRead(Bound::Time(until), t > until, next, None)",
+        "Expiry::NoRead(Bound::Time(until), t > until, next, Some(t))",
+        "cosmos::tests::the_expiry_read_names_its_block_in_both_reads",
+    ),
+    m(
+        "near-every-invalid-transaction-rejected",
+        "adapters/near.rs",
+        "Some(why) if NEVER_PASSES.contains(&why) =>",
+        "_ if true =>",
+        "near::tests::submit_errors_are_classified",
+    ),
+    m(
+        "near-no-invalid-transaction-rejected",
+        "adapters/near.rs",
+        "Some(why) if NEVER_PASSES.contains(&why) =>",
+        "Some(why) if false && NEVER_PASSES.contains(&why) =>",
+        "near::tests::submit_errors_are_classified",
+    ),
+    *(
+        relay(f"hedera-receipt-{name}", new, "hedera::tests::an_unseen_hedera_transaction_gives_its_slot_to_a_filler")
+        for name, new in (
+            (
+                "of-a-rejected-record-unread",
+                "Err(e) if e.as_error_resp().is_some_and(|r| r.code == NO_RECEIPT && false) => Ok(Value::Null),",
+            ),
+            (
+                "of-any-refusal-none",
+                "Err(e) if e.as_error_resp().is_some_and(|r| r.code != 0) => Ok(Value::Null),",
+            ),
+        )
+    ),
+    m(
+        "send-not-taken-unsaid",
+        "adapter.rs",
+        "e.starts_with(guard::SEND_NOT_TAKEN) && !waits",
+        "e.starts_with(guard::SEND_NOT_TAKEN) && waits",
+        LANE + "a_send_not_taken_names_its_cause_and_goes_out_again",
+    ),
+    m(
+        "fee-of-another-lane-dead",
+        "adapter.rs",
+        "match r.contains(FEE_NOT_OURS) && another_lanes(adapter, &job, lane).await {",
+        "match r.contains(FEE_NOT_OURS) && false && another_lanes(adapter, &job, lane).await {",
+        LANE + "a_fee_bound_to_another_lane_goes_back_for_it",
+    ),
+    m(
+        "fee-of-a-stranger-requeued",
+        "adapter.rs",
+        "match r.contains(FEE_NOT_OURS) && another_lanes(adapter, &job, lane).await {",
+        "match r.contains(FEE_NOT_OURS) || another_lanes(adapter, &job, lane).await {",
+        LANE + "a_fee_bound_to_another_lane_goes_back_for_it",
+    ),
+    m(
         "no-reading-held",
         "adapter.rs",
         '(Some(e), _) => Some(format!("{e:#}")),',
@@ -862,13 +959,43 @@ MUTANTS = [
             ("hedera", "hedera::tests::a_hedera_token_without_code_holds_no_lane"),
             ("evm", "submit::tests::a_contract_without_a_nonce_holds_no_job"),
         )
+        # back at the runner a refusal requeued for the unread nonce ends the same way
+        if (where, kind) != ("requeued", "hedera")
     ),
     m(
         "no-nonce-dead-after-a-send",
         "guard.rs",
-        "(why, _) => Verdict::Consumed(Some(sent.unknown(&why))),",
-        "(why, _) => Verdict::Dead(why),",
+        "(why, Some(sent)) => Verdict::Consumed(Some(sent.unknown(&why))),",
+        "(why, Some(sent)) if *sent == Sent::No => Verdict::Consumed(Some(sent.unknown(&why))),\n        (why, Some(_)) => Verdict::Dead(why),",
         "submit::tests::a_contract_without_a_nonce_holds_no_job",
+    ),
+    m(
+        "no-nonce-dead-when-never-sent",
+        "guard.rs",
+        "(why, Some(sent)) => Verdict::Consumed(Some(sent.unknown(&why))),",
+        "(why, Some(Sent::No)) => Verdict::Dead(why),\n        (why, Some(sent)) => Verdict::Consumed(Some(sent.unknown(&why))),",
+        "submit::tests::a_contract_without_a_nonce_holds_no_job",
+    ),
+    m(
+        "no-nonce-dead-on-hedera",
+        "guard.rs",
+        "(why, None) => Verdict::Requeue(why),",
+        "(why, None) => Verdict::Dead(why),",
+        "hedera::tests::a_hedera_token_without_code_holds_no_lane",
+    ),
+    m(
+        "no-nonce-hedera-send-forgotten",
+        "adapters/evm.rs",
+        "&w, reason, None)",
+        "&w, reason, Some(&crate::external_pull::Sent::No))",
+        "hedera::tests::a_hedera_token_without_code_holds_no_lane",
+    ),
+    m(
+        "no-nonce-ended-on-a-failover-refusal",
+        "submit.rs",
+        'if why.starts_with("unknown: ")\n',
+        "if false\n",
+        "submit::tests::a_refusal_on_a_failover_answer_is_requeued",
     ),
     m(
         "evm-claim-not-remembered",

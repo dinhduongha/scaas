@@ -600,6 +600,15 @@ fn broadcast_outcome(http: u16, v: &Value) -> Result<()> {
     }
 }
 
+/// The lowest block an endpoint that pruned the one asked still has (CometBFT: `height 3 is not available, lowest height is 9`).
+fn lowest_height(error: &str) -> Option<u64> {
+    let (_, low) = error.split_once(" is not available, lowest height is ")?;
+    low.split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
 /// Trạng thái tx `tx_id` (= sha256 bytes) nếu nó nằm trong khối (`block` + `block_results` của RPC CometBFT).
 pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStatus> {
     let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
@@ -1198,7 +1207,8 @@ impl ChainAdapter for CosmosAdapter {
             bytes_field(1, key.address.as_bytes(), &mut q);
             let a = self.state_at("/cosmos.auth.v1beta1.Query/Account", &q, height);
             let next = sequence_of(&a.await?);
-            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next));
+            // its transaction signs no timeout: no time proves that it did not run
+            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next, None));
         };
         let next = self.nonce_at(&contract, &query, height).await?;
         Ok(Expiry::at(next > nonce, until, None, t))
@@ -1336,7 +1346,18 @@ impl ChainAdapter for CosmosAdapter {
                 return Ok(TxStatus::Unknown);
             };
             for height in from..=head.height.min(from + 50) {
-                let b = self.rpc(&format!("block?height={height}")).await?;
+                let b = match self.rpc(&format!("block?height={height}")).await {
+                    Ok(b) => b,
+                    // the endpoint keeps no block so old, now or later: the look goes on at its lowest, and the job's own reads
+                    // tell what the lost ones held
+                    Err(e) => {
+                        let low = lowest_height(&e.to_string()).ok_or(e)?;
+                        if let Ok(mut m) = self.scan_from.lock() {
+                            m.insert(tx_id.to_string(), low);
+                        }
+                        return Ok(TxStatus::Unknown);
+                    }
+                };
                 if b["block"]["data"]["txs"]
                     .as_array()
                     .is_some_and(|t| !t.is_empty())
@@ -2424,6 +2445,39 @@ mod tests {
         adapter_rpc("http://r", rest)
     }
 
+    /// Row M4: the blocks since a send, pruned, answer an error for ever: the transaction reads as not seen, so its job is held by no
+    /// status, and the look goes on at the lowest block kept. Control: an error that names no lowest height stays unread.
+    #[tokio::test]
+    async fn a_cosmos_status_whose_blocks_are_pruned_is_not_seen() {
+        for (text, seen) in [
+            ("height 3 is not available, lowest height is 9", true),
+            ("upstream unavailable", false),
+        ] {
+            let url = crate::adapters::stub(move |p, _| {
+                let mut v = json!({"jsonrpc": "2.0", "id": -1});
+                if p.contains("height=3") {
+                    v["error"] = json!({"code": -32603, "message": "Internal error", "data": text});
+                } else if p.contains("block") {
+                    v["result"] = json!({"block": {"data": {"txs": []}}});
+                } else {
+                    v["result"] = json!({"node_info": {"network": "c-1"},
+                        "sync_info": {"latest_block_height": "12", "latest_block_time": "2033-05-18T03:33:20Z"}});
+                }
+                (200, v)
+            })
+            .await;
+            let a = adapter_rpc(&url, &[DOWN]);
+            let tx = format!("0x{}", "11".repeat(32));
+            a.scan_from.lock().unwrap().insert(tx.clone(), 3);
+            for next in [9, 13] {
+                let st = a.tx_status(&tx).await;
+                assert_eq!(matches!(st, Ok(TxStatus::Unknown)), seen, "{text}: {st:?}");
+                let at = a.scan_from.lock().unwrap()[&tx];
+                assert_eq!(at, if seen { next } else { 3 }, "{text}");
+            }
+        }
+    }
+
     /// [`adapter_on`] with the CometBFT endpoint `rpc`.
     fn adapter_rpc(rpc: &str, rest: &[&str]) -> CosmosAdapter {
         let rest: Vec<String> = rest.iter().map(|u| format!("\"{u}\"")).collect();
@@ -2821,7 +2875,7 @@ mod tests {
         other.op.as_mut().unwrap()["op_kind"] = json!("relay_fee");
         for next in [0, 300] {
             let r = read(past, json!("77"), next, &other).await.unwrap();
-            assert_eq!(r, Expiry::NoRead(until, true, Some(next)));
+            assert_eq!(r, Expiry::NoRead(until, true, Some(next), None));
         }
         assert!(read(past, json!("76"), 0, &other).await.is_err());
     }

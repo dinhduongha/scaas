@@ -2510,8 +2510,16 @@ impl Submitter {
             // signed since its claim, or found at a restart
             _ => SentBefore::Yes(vec![]),
         };
-        match guard::revert_verdict(&self.chain, w, reason, &sent).await {
+        match guard::revert_verdict(&self.chain, w, reason, Some(&sent)).await {
             guard::Verdict::Consumed(None) => self.report_consumed(w).await,
+            // no reading of the nonce: the refusal alone ends the job, so one of a failover endpoint is asked again (`fail`)
+            guard::Verdict::Consumed(Some(why))
+                if why.starts_with("unknown: ")
+                    && self.chain.failover_answers() != self.failover_mark =>
+            {
+                self.requeue(w, crate::adapters::evm::failover_answer(&why))
+                    .await
+            }
             guard::Verdict::Consumed(Some(label)) => {
                 if let Some(id) = w.job_id {
                     self.report(id, "consumed", None, None, Some(label)).await;
@@ -3137,7 +3145,8 @@ impl Submitter {
                 continue;
             }
             self.failover_mark = self.chain.failover_answers();
-            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into(), &sent).await;
+            let v =
+                guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into(), Some(&sent)).await;
             let behind = self.chain.failover_answers() != self.failover_mark;
             match v {
                 // unread: no write, the step and the lease pass it until then
@@ -3274,7 +3283,7 @@ pub(crate) mod tests {
 
     /// Of a job never sent: whether it was changes only what a contract that answers no reading of its nonce ends in.
     async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> guard::Verdict {
-        guard::revert_verdict(chain, w, reason, &SentBefore::No).await
+        guard::revert_verdict(chain, w, reason, Some(&SentBefore::No)).await
     }
 
     /// Proposed NODE-JOB-0025: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
@@ -7237,11 +7246,18 @@ pub(crate) mod tests {
 
     /// Fable recheck 4 R4-1: a refusal read while a failover endpoint answered is no verdict: the first endpoint answers
     /// `chainUid()` with a transport error, the failover one (of this chain, at the head) with another chain's uid: the job is
-    /// back in the queue (`FAILOVER_ANSWER`), nothing sent. Control: the same answer from the first endpoint is `dead`.
+    /// back in the queue (`FAILOVER_ANSWER`), nothing sent. Control: the same answer from the first endpoint is `dead`; where
+    /// the token answers no reading of the nonce, `consumed` as unknown.
     #[tokio::test]
     async fn a_refusal_on_a_failover_answer_is_requeued() {
+        refused_on_a_failover_answer(false, "dead", "CHAIN_UID_MISMATCH").await;
+        refused_on_a_failover_answer(true, "consumed", "unknown: CHAIN_UID_MISMATCH").await;
+    }
+
+    async fn refused_on_a_failover_answer(no_nonce: bool, end: &str, why: &str) {
         let ok = || Evm {
             mtx_nonce: Some(0),
+            no_nonce,
             ..Default::default()
         };
         let (first, first_rpc) = fake_evm(Evm {
@@ -7289,7 +7305,7 @@ pub(crate) mod tests {
             "{r:?}"
         );
         assert_eq!(rpc.lock().unwrap().sent.len(), 0);
-        // the next job, refused on the first endpoint's own answer, is `dead`: the count is per job (marked at its submit)
+        // the next job, refused on the first endpoint's own answer, ends: the count is per job (marked at its submit)
         (
             first_rpc.lock().unwrap().uid_err,
             first_rpc.lock().unwrap().uid,
@@ -7298,8 +7314,7 @@ pub(crate) mod tests {
         s.poll_outbox().await;
         let r = reports();
         assert!(
-            r.last()
-                .is_some_and(|x| x.0 == "dead" && x.1.starts_with("CHAIN_UID_MISMATCH")),
+            r.last().is_some_and(|x| x.0 == end && x.1.starts_with(why)),
             "{r:?}"
         );
         let (r, _) = outcomes(
@@ -7311,10 +7326,7 @@ pub(crate) mod tests {
             |_| {},
         )
         .await;
-        assert!(
-            r[0].0 == "dead" && r[0].1.starts_with("CHAIN_UID_MISMATCH"),
-            "control: {r:?}"
-        );
+        assert!(r[0].0 == end && r[0].1.starts_with(why), "control: {r:?}");
     }
 
     /// Review T4 I3: the guard's chain facts — binding (mismatch never cached, a revert or no `chainUid()` unbound, a
@@ -14339,21 +14351,39 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// Row N3, submit-lanes.md#expiry-hold: a contract that has no `mtxNonce` answers no reading of it, before and past the deadline: never
-    /// sent, the refusal stands; sent, or perhaps sent, unknown. Neither is held or queued. Control: an RPC that does not answer.
+    /// Row N3, submit-lanes.md#expiry-hold: a contract that has no `mtxNonce` answers no reading of it, before and past the deadline: the
+    /// job is `consumed` as unknown, never sent or not, and neither held nor queued: `dead` says that the nonce is unused. Controls: a
+    /// nonce read unused is `dead` by the refusal; an RPC that does not answer.
     #[tokio::test]
     async fn a_contract_without_a_nonce_holds_no_job() {
         for (past, refusal) in [(false, ""), (true, guard::EXPIRED)] {
-            for (undeclared, sent, no_nonce, state, why) in [
-                (false, None, true, "dead", refusal),
-                (true, None, true, "consumed", "unknown: not known whether"),
-                (false, Some(true), true, "consumed", "unknown: "),
-                (false, None, false, "queued", ""),
+            let never = "; not sent by this node";
+            for (undeclared, sent, no_nonce, state, why, ends) in [
+                (false, None, true, "consumed", "unknown: ", never),
+                (
+                    true,
+                    None,
+                    true,
+                    "consumed",
+                    "unknown: not known whether",
+                    "",
+                ),
+                (
+                    false,
+                    Some(true),
+                    true,
+                    "consumed",
+                    "unknown: ",
+                    "; sent before",
+                ),
+                (false, None, false, "dead", refusal, ""),
+                (false, None, false, "queued", "", ""),
             ] {
                 let (url, _) = fake_evm(Evm {
                     no_nonce,
                     sim: Some("revert"),
-                    no_pinned_reads: !no_nonce,
+                    no_pinned_reads: state == "queued",
+                    mtx_nonce: (state == "dead").then_some(0),
                     ..Default::default()
                 })
                 .await;
@@ -14378,7 +14408,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 let e = r["error"].as_str().unwrap_or_default();
                 let of = format!("{past} {undeclared} {sent:?} {no_nonce}: {e}");
                 assert_eq!(states(&o), [state], "{of}");
-                assert!(e.starts_with(why), "{of}");
+                assert!(e.starts_with(why) && e.ends_with(ends), "{of}");
             }
         }
     }

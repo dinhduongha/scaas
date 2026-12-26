@@ -424,6 +424,9 @@ pub const NOT_PAST_WAIT: u64 = 10;
 /// A transaction of a claimed job sent before waits in the network: nothing is built, the job is looked at again after
 /// [`NOT_PAST_WAIT`] seconds, no attempt counted.
 pub const SEND_PENDING: &str = "SEND_PENDING";
+/// The network did not take a sent transaction, for a cause that may pass (NEAR: the lane is short of balance, a shard is congested):
+/// the job stays `broadcast` under this name and the cause, and the same bytes go out again until its deadline.
+pub const SEND_NOT_TAKEN: &str = "SEND_NOT_TAKEN";
 /// A lane whose journal holds as many unresolved transactions as it may (Sui, NET-SUI-0010) signs no more: the job goes back to
 /// `queued`, no attempt counted, and the lane waits.
 pub const LANE_JOURNAL_FULL: &str = "LANE_JOURNAL_FULL";
@@ -454,18 +457,20 @@ pub const EXPIRED: &str = "expired before submit";
 /// own `validUntil` ends on one consumption read: "expired" when that block is past the deadline its bytes sign, else
 /// `SEND_WINDOW_CLOSED` (NODE-LANE-0009, submit-lanes.md#expiry-read).
 ///
-/// A contract that answers no reading of the nonce ([`NoReading`]) answers none later: the refusal stands for a job never sent, one
-/// that was, or may have been (`sent`), is `consumed` as unknown.
+/// A contract that answers no reading of the nonce ([`NoReading`]) answers none later: the job is `consumed` as unknown, never sent
+/// or not, for `dead` says that the nonce is unused. No refusal read past that point is an exception: a stale key or a spent grant
+/// shows that the bytes cannot land any more, not that nobody landed them before. `sent`: whether one of ours went out; `None`: the
+/// runner knows (`claim_end`), so the refusal goes back to it.
 pub(crate) async fn revert_verdict(
     chain: &Chain,
     w: &Work,
     reason: String,
-    sent: &Sent,
+    sent: Option<&Sent>,
 ) -> Verdict {
     use crate::abi::PqzRefusal;
     let unanswered = |e: anyhow::Error| match (format!("{reason}; {e:#}"), sent) {
-        (why, Sent::No) => Verdict::Dead(why),
-        (why, _) => Verdict::Consumed(Some(sent.unknown(&why))),
+        (why, Some(sent)) => Verdict::Consumed(Some(sent.unknown(&why))),
+        (why, None) => Verdict::Requeue(why),
     };
     // over by the runner's own clock (the job's own `validUntil`), or by the contract, which names the deadline
     let closed = [EXPIRED, crate::adapter::EXPIRED].contains(&reason.as_str());

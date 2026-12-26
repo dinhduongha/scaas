@@ -1838,6 +1838,28 @@ impl std::fmt::Display for RpcError {
 
 impl std::error::Error for RpcError {}
 
+/// nearcore's `InvalidTxError`s that stay true for the same bytes. Not here: `NotEnoughBalance`, `LackBalanceForState`,
+/// `ShardCongested`, `ShardStuck`, `StorageError`, `InvalidChain`, and any this list does not know.
+const NEVER_PASSES: [&str; 10] = [
+    "InvalidNonce",
+    "Expired",
+    "InvalidSignature",
+    "InvalidSignerId",
+    "InvalidReceiverId",
+    "InvalidTransactionVersion",
+    "InvalidNonceIndex",
+    "ActionsValidation",
+    "TransactionSizeExceeded",
+    "CostOverflow",
+];
+
+/// The `InvalidTxError` an `INVALID_TRANSACTION` answer names: a string, or an object's one key.
+fn invalid_tx(error: &Value) -> Option<&str> {
+    let e = error.pointer("/data/TxExecutionError/InvalidTxError")?;
+    e.as_str()
+        .or_else(|| e.as_object()?.keys().next().map(String::as_str))
+}
+
 fn cause_of(e: &anyhow::Error) -> Option<&str> {
     e.downcast_ref::<RpcError>().map(|r| r.cause.as_str())
 }
@@ -2949,7 +2971,7 @@ impl ChainAdapter for NearAdapter {
             let next = v["nonce"].as_u64().map(|n| n + 1);
             let next = next.filter(|_| v["block_hash"] == *hash);
             let until = w.op.valid_until;
-            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next));
+            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next, None));
         }
         let q = json!({"request_type": "call_function", "block_id": hash, "account_id": w.op.contract,
                        "method_name": "lane_nonce", "args_base64": b64(&lane_args(&w.op))});
@@ -3016,7 +3038,9 @@ impl ChainAdapter for NearAdapter {
         })
     }
 
-    /// `INVALID_TRANSACTION` (nonce, balance, expired block hash, signature…): the same bytes never pass ⇒ `Rejected`.
+    /// `INVALID_TRANSACTION`: nearcore checks the bytes again on every round of its wait, so the answer does not tell whether they are in
+    /// the pool. `Rejected` only for a cause that stays true for them ([`NEVER_PASSES`]); any other may pass while they wait there:
+    /// the same bytes again, the job `broadcast` under `SEND_NOT_TAKEN` and the cause.
     /// T19: `wait_until = INCLUDED` (one block): with `NONE` the RPC accepts a stale nonce and drops the transaction
     /// silently (near-sandbox 2.14), so `Rejected` never comes and the lane waits for the payload to expire.
     async fn submit(&self, signed: &Signed) -> Result<()> {
@@ -3028,10 +3052,16 @@ impl ChainAdapter for NearAdapter {
             .await
         {
             Ok(_) => Ok(()),
-            Err(e) if cause_of(&e) == Some("INVALID_TRANSACTION") => {
-                Err(Rejected(format!("{e:#}")).into())
-            }
-            Err(e) => Err(e),
+            Err(e) => Err(match e.downcast_ref::<RpcError>() {
+                Some(r) if r.cause == "INVALID_TRANSACTION" => match invalid_tx(&r.body) {
+                    Some(why) if NEVER_PASSES.contains(&why) => Rejected(format!("{e:#}")).into(),
+                    why => {
+                        let why = why.unwrap_or("no cause named");
+                        anyhow!("{}: {why}: {e:#}", crate::guard::SEND_NOT_TAKEN)
+                    }
+                },
+                _ => e,
+            }),
         }
     }
 
@@ -3620,6 +3650,13 @@ mod tests {
 
     fn rpc_err(name: &str) -> Value {
         json!({"name": "HANDLER_ERROR", "cause": {"name": name, "info": {}}, "code": -32000, "message": "Server error"})
+    }
+
+    /// nearcore's `INVALID_TRANSACTION` with its `InvalidTxError`.
+    fn invalid_tx_err(why: Value) -> Value {
+        let mut e = rpc_err("INVALID_TRANSACTION");
+        e["data"] = json!({"TxExecutionError": {"InvalidTxError": why}});
+        e
     }
 
     fn answer(w: &mut World, method: &str, p: &Value) -> std::result::Result<Value, Value> {
@@ -5060,15 +5097,41 @@ mod tests {
             sequence: 0,
         };
         a.submit(&signed).await.unwrap();
-        w.lock().unwrap().send_err = Some(rpc_err("INVALID_TRANSACTION"));
-        assert!(
-            a.submit(&signed)
-                .await
-                .unwrap_err()
-                .downcast_ref::<Rejected>()
-                .is_some(),
-            "same bytes never pass"
-        );
+        // row M2: the answer is the same before and after the bytes were pooled, so only a cause that stays true refuses them
+        for (why, never) in [
+            (
+                json!({"InvalidNonce": {"tx_nonce": 1, "ak_nonce": 2}}),
+                true,
+            ),
+            (json!("Expired"), true),
+            (json!("InvalidSignature"), true),
+            (
+                json!({"NotEnoughBalance": {"signer_id": "r.near", "balance": "0", "cost": "1"}}),
+                false,
+            ),
+            (
+                json!({"LackBalanceForState": {"signer_id": "r.near", "amount": "1"}}),
+                false,
+            ),
+            (
+                json!({"ShardCongested": {"shard_id": 1, "congestion_level": 1.0}}),
+                false,
+            ),
+            (
+                json!({"ShardStuck": {"shard_id": 1, "missed_chunks": 9}}),
+                false,
+            ),
+            (json!({"StorageError": "x"}), false),
+            (json!("InvalidChain"), false),
+            (json!("AnotherOne"), false),
+            (Value::Null, false),
+        ] {
+            w.lock().unwrap().send_err = Some(invalid_tx_err(why.clone()));
+            let e = a.submit(&signed).await.unwrap_err();
+            assert_eq!(e.is::<Rejected>(), never, "{why}: {e:#}");
+            let named = e.to_string().starts_with(crate::guard::SEND_NOT_TAKEN);
+            assert_eq!(named, !never, "{why}: {e:#}");
+        }
         w.lock().unwrap().send_err = Some(rpc_err("TIMEOUT_ERROR"));
         assert!(
             a.submit(&signed)
@@ -7970,7 +8033,7 @@ mod tests {
             let until = Bound::Time(d);
             for (t, next) in [(d + 1, op.nonce), (d, op.nonce), (d + 1, op.nonce + 1)] {
                 let want = match routed {
-                    true => Expiry::NoRead(until, t > d, Some(next + 1)),
+                    true => Expiry::NoRead(until, t > d, Some(next + 1), None),
                     false if next > op.nonce => Expiry::Spent,
                     false => Expiry::Unspent(until, t > d),
                 };
@@ -7979,7 +8042,7 @@ mod tests {
             for at in [json!("other"), json!(null)] {
                 let r = read(d + 1, op.nonce, Some(at)).await;
                 match routed {
-                    true => assert_eq!(r.unwrap(), Expiry::NoRead(until, true, None)),
+                    true => assert_eq!(r.unwrap(), Expiry::NoRead(until, true, None, None)),
                     false => assert!(r.unwrap_err().to_string().contains("not read at block")),
                 }
             }

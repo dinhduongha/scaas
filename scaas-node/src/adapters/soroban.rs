@@ -1621,11 +1621,9 @@ impl ChainAdapter for SorobanAdapter {
         let until = bound(time, ledger);
         let Some(record) = record else {
             let (at, next) = self.lane_at(lane).await?;
-            return Ok(Expiry::NoRead(
-                until,
-                self.past(at, time, ledger).await?,
-                next,
-            ));
+            let past = self.past(at, time, ledger).await?;
+            let t = self.net.close_time_at(0, at).await?;
+            return Ok(Expiry::NoRead(until, past, next, Some(t)));
         };
         let (spent, at) = self.record_at(&record).await?;
         if spent == Some(true) {
@@ -10925,7 +10923,7 @@ mod tests {
             ),
             (hex, "HEX_ARGS_REFUSED"),
         ] {
-            crate::adapter::tests::ends_by_content(&a, &job, why).await;
+            crate::adapter::tests::ends_by_content(&*a, &job, why).await;
         }
         assert_eq!(sends(&calls), 0);
     }
@@ -11784,7 +11782,7 @@ mod tests {
         let seq = a.sequence(0).await.unwrap();
         let r = a.expiry(&job, 0).await.unwrap();
         assert!(
-            matches!(r, Expiry::NoRead(_, _, Some(n)) if n == seq),
+            matches!(r, Expiry::NoRead(_, _, Some(n), Some(t)) if n == seq && t == signed + 1),
             "{r:?}"
         );
     }

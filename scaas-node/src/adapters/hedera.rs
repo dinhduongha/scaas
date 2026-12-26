@@ -172,7 +172,7 @@ pub fn submit_outcome(r: Result<()>) -> Result<()> {
     };
     // the relay's own names for "outcome unknown": its request timed out, or the consensus node's connection dropped, after the
     // bytes went out (`handleSubmissionError`, `rpcMethodDispatcher.ts` of its public source): the same bytes again, as after
-    // a transport error
+    // a transport error. -32603 is also a failure before the send (the relay's own pool): the same bytes again cost nothing
     let msg = resp.message.to_string();
     if [-32010, -32603].contains(&resp.code) || msg.contains("Consensus node error") {
         return Err(e);
@@ -257,9 +257,12 @@ impl ChainAdapter for HederaAdapter {
         Ok(match (spent, &w.meta, w.enforced_until) {
             (true, ..) => Expiry::Spent,
             (_, Some(_), Some(until)) => Expiry::Unspent(until, past),
-            (_, _, until) => {
-                Expiry::NoRead(until.unwrap_or(Bound::Time(w.valid_until)), past, None)
-            }
+            (_, _, until) => Expiry::NoRead(
+                until.unwrap_or(Bound::Time(w.valid_until)),
+                past,
+                None,
+                None,
+            ),
         })
     }
 
@@ -545,6 +548,8 @@ mod tests {
         send_errors: std::collections::VecDeque<Value>,
         /// The chain's DEX is [`DEX`].
         dex: bool,
+        /// A receipt that is none is this JSON-RPC error, not `null`.
+        no_receipt: Option<i64>,
     }
     const DEX: Address = Address::repeat_byte(0xd0);
     type Shared = Arc<Mutex<Net>>;
@@ -702,15 +707,20 @@ mod tests {
             }
             "eth_getTransactionReceipt" => {
                 n.receipt_reads += 1;
-                match (n.fill_lands, &n.filled) {
+                let found = match (n.fill_lands, &n.filled) {
                     (Some(status), Some(h))
                         if b["params"][0] == h.as_str() && n.receipt_reads > n.receipt_late =>
                     {
-                        ok(receipt(status, ""))
+                        receipt(status, "")
                     }
-                    _ if n.receipt_reads <= n.receipt_late => ok(Value::Null),
-                    _ if n.receipt_after_fill && n.sent.is_empty() => ok(Value::Null),
-                    _ => ok(n.receipt.clone()),
+                    _ if n.receipt_reads <= n.receipt_late => Value::Null,
+                    _ if n.receipt_after_fill && n.sent.is_empty() => Value::Null,
+                    _ => n.receipt.clone(),
+                };
+                match n.no_receipt.filter(|_| found.is_null()) {
+                    Some(code) => json!({"jsonrpc": "2.0", "id": id, "error":
+                        {"code": code, "message": "Transaction rejected", "data": "WRONG_NONCE"}}),
+                    None => ok(found),
                 }
             }
             "eth_getTransactionByHash" => ok(Value::Null),
@@ -1011,7 +1021,8 @@ mod tests {
     /// RC-2 (NODE-LANE-0009): a transaction in flight that never reached consensus. Inside the job's deadline it is only waited for.
     /// Past it the lane sends the 0-value self-transfer at that slot, at the lane's own fee rule, whatever the bytes sign and also on
     /// a relay that refuses a state read by block hash; its receipt, landed or reverted, puts the job back in `queued`, where its
-    /// next look ends it, and the lane goes on. A nonce spent by another sender ends it `consumed` with no transfer.
+    /// next look ends it, and the lane goes on. A nonce spent by another sender ends it `consumed` with no transfer. Row M3: the same
+    /// where the relay answers the receipt of a transaction consensus rejected with -32003; another error is no answer.
     #[tokio::test]
     async fn an_unseen_hedera_transaction_gives_its_slot_to_a_filler() {
         use alloy::consensus::Transaction;
@@ -1036,6 +1047,8 @@ mod tests {
                 false,
                 Some("queued"),
             ),
+            ("rejected record", job(t), 0, "0x1", false, Some("queued")),
+            ("another error", job(t), 0, "0x1", false, None),
             ("spent elsewhere", job(t), 1, "0x1", false, Some("consumed")),
             ("in time", job(now() + 600), 0, "0x1", false, None),
         ] {
@@ -1044,6 +1057,11 @@ mod tests {
                 mtx_nonce: nonce,
                 fill_lands: Some(lands),
                 receipt_late: if name == "receipt behind" { 12 } else { 0 },
+                no_receipt: match name {
+                    "rejected record" => Some(-32003),
+                    "another error" => Some(-32000),
+                    _ => None,
+                },
                 no_pinned_reads,
                 ..Default::default()
             };
@@ -1102,22 +1120,26 @@ mod tests {
     }
 
     /// F-1: a transfer the relay took is not sent again at once. The relay then refuses its resend, since it landed in between. The hash it took is still asked for its
-    /// receipt, so a job with no consumption read is back in the queue, never `consumed` "unknown".
+    /// receipt, so a job with no consumption read is back in the queue, never `consumed` "unknown". Row M3: the same where the relay
+    /// answers -32003 in place of a receipt.
     #[tokio::test]
     async fn a_refused_resend_keeps_the_hedera_filler_sent_before() {
-        let net = || Net {
+        let net = |no_receipt| Net {
             balance: "0x1",
             fill_lands: Some("0x1"),
             fill_races: true,
+            no_receipt,
             ..Default::default()
         };
-        let (_, _, sent) = recovered(open_job(now() - 600), net(), 2_500).await;
+        let (_, _, sent) = recovered(open_job(now() - 600), net(None), 2_500).await;
         assert_eq!(sent.len(), 1, "not each round");
-        let (ended, got, sent) = recovered(open_job(now() - 600), net(), 15_000).await;
-        let last = got.last().expect("a report");
-        assert!(ended && last.0 == "queued", "{got:?}");
-        assert!(last.1.contains("gap-filled"), "{got:?}");
-        assert_eq!(sent.len(), 2, "one resend");
+        for none in [None, Some(-32003)] {
+            let (ended, got, sent) = recovered(open_job(now() - 600), net(none), 15_000).await;
+            let last = got.last().expect("a report");
+            assert!(ended && last.0 == "queued", "{got:?}");
+            assert!(last.1.contains("gap-filled"), "{got:?}");
+            assert_eq!(sent.len(), 2, "one resend");
+        }
     }
 
     /// RC-1: a job in flight at a restart whose payload this build cannot read (an upgrade that changed a job shape) has no deadline
@@ -1282,19 +1304,35 @@ mod tests {
         }
     }
 
-    /// Row N3, submit-lanes.md#expiry-hold: a token without code answers no reading of a nonce, before and past the deadline: never sent,
-    /// the refusal stands; sent, or perhaps sent, unknown. Neither is held. Control: a relay that does not serve the read holds it
-    /// (`an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`).
+    /// Row N3, submit-lanes.md#expiry-hold: a token without code answers no reading of a nonce, before and past the deadline: the
+    /// job is `consumed` as unknown, never sent or not, and never held. Controls: a nonce read unused is `dead`; a relay that does not
+    /// serve the read holds it (`an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`).
     #[tokio::test]
     async fn a_hedera_token_without_code_holds_no_lane() {
         for (until, refusal) in [
             (now() + 600, "TOKEN_NOT_SERVED"),
             (now() - 600, crate::adapter::EXPIRED),
         ] {
-            for (undeclared, sent, state, why) in [
-                (false, None, "dead", refusal),
-                (true, None, "consumed", "unknown: not known whether"),
-                (false, Some(true), "consumed", "unknown: "),
+            let never = "; not sent by this node";
+            for (undeclared, sent, no_nonce, state, why, ends) in [
+                (false, None, true, "consumed", "unknown: ", never),
+                (
+                    true,
+                    None,
+                    true,
+                    "consumed",
+                    "unknown: not known whether",
+                    "",
+                ),
+                (
+                    false,
+                    Some(true),
+                    true,
+                    "consumed",
+                    "unknown: ",
+                    "; sent before",
+                ),
+                (false, None, false, "dead", refusal, ""),
             ] {
                 let mut j = job(until);
                 j["token"] = json!(format!("{:#x}", Address::repeat_byte(0x71)));
@@ -1303,14 +1341,14 @@ mod tests {
                 }
                 let net = Net {
                     balance: "0x1",
-                    no_nonce: true,
+                    no_nonce,
                     undeclared,
                     ..Default::default()
                 };
                 let (states, s) = step_with(net, j).await;
                 let e = last_error(&s);
                 assert_eq!(states, [state], "{refusal} {undeclared} {sent:?}: {e}");
-                assert!(e.starts_with(why), "{refusal}: {e}");
+                assert!(e.starts_with(why) && e.ends_with(ends), "{refusal}: {e}");
                 assert!(s.lock().unwrap().sent.is_empty());
             }
         }

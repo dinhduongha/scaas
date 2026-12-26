@@ -118,7 +118,7 @@ MUTANTS = [
     m(
         "expired-row-dead-without-the-consumption-read",
         "submit.rs",
-        "            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into(), &sent).await;\n            let behind",
+        "            let v =\n                guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into(), Some(&sent)).await;\n            let behind",
         "            let v = guard::Verdict::Dead(guard::EXPIRED.into());\n            _ = &sent;\n            let behind",
         LN + "expired_row_never_leased_ends_dead_or_consumed",
     ),

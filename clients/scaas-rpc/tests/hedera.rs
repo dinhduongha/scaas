@@ -51,6 +51,27 @@ async fn the_relay_receipt_is_read_raw_from_the_first_endpoint() {
     assert_eq!(pool(&[&u]).first_gas_price().await.unwrap(), 0xca900a7c00);
 }
 
+/// The Relay answers a transaction consensus rejected, or one it lost sight of (`provisional`), with -32003 in place of a receipt: none
+/// yet. Control: another code is a failed read.
+#[tokio::test]
+async fn a_rejected_record_is_no_receipt_yet() {
+    for (code, data, none) in [
+        (-32003, json!("WRONG_NONCE"), true),
+        (-32003, json!({"provisional": true}), true),
+        (-32000, json!("WRONG_NONCE"), false),
+    ] {
+        let (u, _) = fake_dyn(Arc::new(move |r: &Value| match r["method"].as_str() {
+            Some("eth_getTransactionReceipt") => {
+                json!({"error": {"code": code, "message": "Transaction rejected", "data": data}})
+            }
+            _ => json!({"error": {"code": -32601, "message": "no such method"}}),
+        }))
+        .await;
+        let read = pool(&[&u]).first_relay_receipt(ID).await;
+        assert_eq!(read.ok(), none.then_some(Value::Null), "{code}");
+    }
+}
+
 /// F3: a status and the gas price are endpoint 0's only: with it down, an error, and endpoint 1 is never asked. Control: endpoint
 /// 0 up answers.
 #[tokio::test]

@@ -256,8 +256,9 @@ pub enum Expiry {
     /// Not spent, inside the time the chain keeps the record; the deadline its bytes sign, and whether the state read is past it.
     Unspent(crate::typed::Bound, bool),
     /// An op with no record to read, the deadline as above; the lane key's next sequence in that state decides for a transaction of
-    /// ours not seen (submit-lanes.md#expiry-family-read, 4).
-    NoRead(crate::typed::Bound, bool, Option<u64>),
+    /// ours not seen (submit-lanes.md#expiry-family-read, 4). Last, only of a family whose transaction signs its own time bound
+    /// (Soroban): the time of that state, which alone proves that a transaction past its bound did not run.
+    NoRead(crate::typed::Bound, bool, Option<u64>, Option<u64>),
     /// The chain may have removed the record since, or it cannot be read (submit-lanes.md#expiry-retention).
     OutOfReach,
 }
@@ -292,13 +293,13 @@ async fn expiry_verdict(
         (Ok(Expiry::Unspent(..) | Expiry::NoRead(..)), None) if !adapter.signs_deadline(job) => {
             Verdict::Dead(guard::window_closed(None))
         }
-        (Ok(Expiry::Unspent(_, true) | Expiry::NoRead(_, true, _)), r) => {
+        (Ok(Expiry::Unspent(_, true) | Expiry::NoRead(_, true, ..)), r) => {
             Verdict::Dead(r.unwrap_or_else(|| guard::EXPIRED.into()))
         }
-        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, _)), None) => {
+        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, ..)), None) => {
             Verdict::Dead(guard::window_closed(Some(until)))
         }
-        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, _)), Some(r)) => {
+        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, ..)), Some(r)) => {
             let why = format!("{EXPIRY_NOT_PAST}: {r}: the state read is not past {until}");
             // the deadline far ahead: most likely a wrapped call's own expiry, under the same text (Cosmos)
             let left = match until {
@@ -499,7 +500,19 @@ pub fn relay_fee_ours(
     if open || payee_is_lane || p.relay_bound_payee {
         return Ok(());
     }
-    anyhow::bail!("the fee is bound to another payee, not this lane (params.relay_fee.relay_bound_payee is false)")
+    anyhow::bail!("{FEE_NOT_OURS} (params.relay_fee.relay_bound_payee is false)")
+}
+const FEE_NOT_OURS: &str = "the fee is bound to another payee, not this lane";
+
+/// Whether another lane of this node takes the fee that `lane` was refused as bound to another payee: the job is that lane's to send.
+async fn another_lanes(adapter: &dyn ChainAdapter, job: &Job, lane: usize) -> bool {
+    for l in (0..adapter.lanes().len()).filter(|l| *l != lane) {
+        let built = adapter.build(job, l).await;
+        if !matches!(built, Err(SimError::Revert(r)) if r.contains(FEE_NOT_OURS)) {
+            return true;
+        }
+    }
+    false
 }
 
 const STATUS_POLL: Duration = Duration::from_millis(500);
@@ -1068,6 +1081,17 @@ async fn follow(
                 warn!(chain = %adapter.chain_key(), job, "tx_status unread; asked again: {e:#}")
             }
             Ok(TxStatus::Unknown) => {
+                // the network's answer leaves the outcome open and names a cause the operator can lift: said once
+                let open = sent.as_ref().err().map(|e| format!("{e:#}"));
+                let open = open.filter(|e| e.starts_with(guard::SEND_NOT_TAKEN) && !waits);
+                if let Some(why) = open {
+                    waits = true;
+                    let r = Report {
+                        error: Some(why),
+                        ..rep(job, "broadcast")
+                    };
+                    report(external_pull, r).await;
+                }
                 // Hỏi trạng thái TRƯỚC: bị từ chối khi gửi lại có thể vì tx lần trước đã vào khối.
                 if let Some(r) = sent
                     .as_ref()
@@ -1109,7 +1133,13 @@ async fn follow(
                     // a new one is built, at the same sequence number
                     let ahead = match &read {
                         Ok(Expiry::Unspent(until, false)) => Some(until),
-                        Ok(Expiry::NoRead(until, false, next)) if *next == f.nonce => Some(until),
+                        // no record would refuse a second one: its slot is free in a state itself past the bound its bytes sign,
+                        // whatever the node's clock says of an endpoint that lags
+                        Ok(Expiry::NoRead(until, false, next, Some(t)))
+                            if *next == f.nonce && *t > f.valid_until =>
+                        {
+                            Some(until)
+                        }
                         _ => None,
                     };
                     let shorter = ahead.is_some_and(|until| match until {
@@ -1118,7 +1148,6 @@ async fn follow(
                         crate::typed::Bound::Block(_) => true,
                     });
                     if shorter && now() > f.valid_until.saturating_add(EXPIRY_GRACE) {
-                        // its slot is free in a state past its bound
                         if matches!(read, Ok(Expiry::NoRead(..))) {
                             external_pull.never_ran(job, f.tx_id);
                         }
@@ -1136,7 +1165,7 @@ async fn follow(
                     // nothing yet says how it ends: the chain unread, or a kind with no record whose slot is used
                     let open = match &read {
                         Err(_) => true,
-                        Ok(Expiry::NoRead(_, true, next)) => match (next, f.nonce) {
+                        Ok(Expiry::NoRead(_, true, next, _)) => match (next, f.nonce) {
                             (Some(next), Some(n)) => *next > n,
                             _ => true,
                         },
@@ -1435,7 +1464,13 @@ async fn end_expired(
             // in flight on another path, which may still land
             Ok(j) if job_digest(&j).is_some_and(|d| inflight.contains(&d)) => continue,
             Ok(j) => match adapter.ops_digest(&j).await {
-                Err(SimError::Revert(e)) => bad(format!("bad payload: {e}")),
+                Err(SimError::Revert(e)) => {
+                    let why = format!("bad payload: {e}");
+                    match unread_claim(&external_pull.sent(&j), &why) {
+                        Some(e) => Verdict::Consumed(Some(e)),
+                        None => Verdict::Dead(why),
+                    }
+                }
                 _ if sent != Sent::No => {
                     if external_pull.relay_claim(&[id], worker).await? == [id] {
                         let ended = settle_sent(adapter, external_pull, &j, lane, breaker).await;
@@ -1607,7 +1642,10 @@ pub(crate) async fn step_once(
         Ok(b) => b,
         // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
-            let v = claim_end(adapter, external_pull, &job, lane, Some(r)).await;
+            let v = match r.contains(FEE_NOT_OURS) && another_lanes(adapter, &job, lane).await {
+                true => Verdict::Requeue(r),
+                false => claim_end(adapter, external_pull, &job, lane, Some(r)).await,
+            };
             let back = end(external_pull, job.id, v).await;
             return Ok(back.map_or(Step::Done, Step::Retry));
         }
@@ -2533,6 +2571,10 @@ pub(crate) mod tests {
         signs: std::sync::atomic::AtomicU32,
         /// The lane's sequence moves on, by another transaction, at this many sends.
         moves_at: Option<u32>,
+        /// `submit`'s failure is one the operator can lift ([`guard::SEND_NOT_TAKEN`]).
+        not_taken: bool,
+        /// `build` takes its fee on this lane only, of two.
+        fee_of: Option<usize>,
     }
 
     fn racy(
@@ -2566,6 +2608,8 @@ pub(crate) mod tests {
             status_errors: Default::default(),
             signs: Default::default(),
             moves_at: None,
+            not_taken: false,
+            fee_of: None,
         }
     }
 
@@ -2588,14 +2632,21 @@ pub(crate) mod tests {
         }
         fn lanes(&self) -> &[Lane] {
             static L: std::sync::OnceLock<Vec<Lane>> = std::sync::OnceLock::new();
-            L.get_or_init(|| {
-                vec![Lane {
-                    index: 0,
-                    address: "0xlane".into(),
-                }]
-            })
+            let all = L.get_or_init(|| {
+                let address = "0xlane".to_string();
+                let lane = |index| Lane {
+                    index,
+                    address: address.clone(),
+                };
+                vec![lane(0), lane(1)]
+            });
+            &all[..1 + usize::from(self.fee_of.is_some())]
         }
-        async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+        async fn build(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
+            if self.fee_of.is_some_and(|l| l != lane) {
+                let e = relay_fee_ours(false, false, &Default::default()).unwrap_err();
+                return Err(SimError::Revert(format!("bad payload: {e:#}")));
+            }
             self.builds
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if self.build_revert {
@@ -2640,6 +2691,7 @@ pub(crate) mod tests {
             }
             match self.sends.lock().unwrap().pop_front() {
                 Some(true) => Ok(()),
+                _ if self.not_taken => Err(anyhow!("{}: NotEnoughBalance", guard::SEND_NOT_TAKEN)),
                 _ => Err(anyhow::anyhow!("timeout")),
             }
         }
@@ -2849,7 +2901,12 @@ pub(crate) mod tests {
     /// which is past its deadline, ends `consumed` with the hash, not built. Control: never sent, `dead`.
     #[tokio::test]
     async fn a_sent_job_without_a_read_never_ends_dead_on_its_next_claim() {
-        let slot_used = Some(Expiry::NoRead(crate::typed::Bound::Time(9), true, Some(1)));
+        let slot_used = Some(Expiry::NoRead(
+            crate::typed::Bound::Time(9),
+            true,
+            Some(1),
+            None,
+        ));
         for refused in [true, false] {
             let next = Racy {
                 reads: Mutex::new([slot_used].into()),
@@ -2999,7 +3056,7 @@ pub(crate) mod tests {
         let failed = TxStatus::Reverted {
             reason: "boom".into(),
         };
-        let free = Expiry::NoRead(bound, true, Some(8));
+        let free = Expiry::NoRead(bound, true, Some(8), None);
         for (status, consumed, read, earlier, end, why) in [
             (
                 failed.clone(),
@@ -3120,7 +3177,7 @@ pub(crate) mod tests {
             let (pull, o) = fake_external_pull(Fake::default()).await;
             let pull = pull.with_queue(queue);
             let read = match consumed {
-                None => Expiry::NoRead(crate::typed::Bound::Time(until), true, None),
+                None => Expiry::NoRead(crate::typed::Bound::Time(until), true, None, None),
                 Some(_) => NOT_SPENT_PAST,
             };
             let a = Racy {
@@ -3244,6 +3301,33 @@ pub(crate) mod tests {
         }
     }
 
+    /// Row M8: a fee bound to another lane of this node, claimed by this one, was never sent and is that lane's to send: back in the
+    /// queue. Controls: bound to no lane of it, `dead`; to this one, sent.
+    #[tokio::test]
+    async fn a_fee_bound_to_another_lane_goes_back_for_it() {
+        for (fee_of, end) in [(1, "queued"), (2, "dead"), (0, "mined")] {
+            let a = Racy {
+                fee_of: Some(fee_of),
+                ..racy(
+                    false,
+                    Some(false),
+                    &[true],
+                    &[TxStatus::Mined {
+                        height: 7,
+                        tx_hash: None,
+                    }],
+                )
+            };
+            let (states, e) = claimed(&a, timed_job(now() + 600), false).await;
+            assert_eq!(
+                states.last().map(|s| s.as_str()),
+                Some(end),
+                "{fee_of}: {e}"
+            );
+            assert_eq!(e.contains(FEE_NOT_OURS), fee_of != 0, "{fee_of}: {e}");
+        }
+    }
+
     /// The controller's ruling of 2026-12-26: a refused simulation of a job its source says nothing of ends at once, neither `dead`
     /// nor held; a source that wants `dead` declares `relay_poll_sent`.
     #[tokio::test]
@@ -3268,6 +3352,7 @@ pub(crate) mod tests {
                     [Some(Expiry::NoRead(
                         crate::typed::Bound::Time(9),
                         false,
+                        None,
                         None,
                     ))]
                     .into(),
@@ -3632,7 +3717,7 @@ pub(crate) mod tests {
             Ok(match self.op_consumed(job).await? {
                 Some(true) => Expiry::Spent,
                 Some(false) => Expiry::Unspent(until, past),
-                None => Expiry::NoRead(until, past, None),
+                None => Expiry::NoRead(until, past, None, None),
             })
         }
         async fn unread_clock(&self) -> Result<(u64, u64)> {
@@ -4006,7 +4091,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent() {
         use crate::typed::Bound;
-        let slot = |next, past| Some(Expiry::NoRead(Bound::Time(9), past, Some(next)));
+        let slot = |next, past| Some(Expiry::NoRead(Bound::Time(9), past, Some(next), None));
         for (sent, read, end, why) in [
             (
                 false,
@@ -4061,6 +4146,66 @@ pub(crate) mod tests {
             let (states, _, pull) = race_job(&a, &InflightSet::default(), None, job).await;
             assert_eq!(states, ["signed", "broadcast", end], "{until}");
             assert_eq!(pull.held_until(5), None, "{until}: built again at once");
+        }
+    }
+
+    /// Row M1: with no record to read, a transaction past its own bound is taken as never run only on a free slot in a state itself past
+    /// that bound. A state behind it (an endpoint that lags) or a family whose transaction signs no bound (Cosmos: no time) keeps the
+    /// hash, and no second one is signed. Control: a state past the bound, built again.
+    #[tokio::test]
+    async fn a_transaction_is_never_run_only_by_a_state_past_its_bound() {
+        use crate::typed::Bound;
+        let (bound, ahead) = (now() - 600, Bound::Time(now() + 60));
+        for (time, kept) in [(Some(bound), true), (None, true), (Some(bound + 60), false)] {
+            let reads = [
+                Some(Expiry::NoRead(ahead, false, Some(0), time)),
+                Some(Expiry::NoRead(ahead, true, Some(1), time)),
+            ];
+            let a = Racy {
+                reads: std::sync::Mutex::new(reads.into()),
+                expired: true,
+                ..racy(false, None, &[true], &[TxStatus::Unknown])
+            };
+            let job = timed_job(now() + 600);
+            let (states, o, _) = race_job(&a, &InflightSet::default(), None, job).await;
+            let end = if kept { "consumed" } else { "queued" };
+            assert_eq!(states, ["signed", "broadcast", end], "{time:?}");
+            let e = o.lock().unwrap().reports[2]["error"].clone();
+            let e = e.as_str().unwrap();
+            assert_eq!(e.ends_with("sent 0x0f"), kept, "{time:?}: {e}");
+            assert_eq!(a.signs.load(std::sync::atomic::Ordering::SeqCst), 1);
+        }
+    }
+
+    /// Row M2: bytes the network did not take for a cause that may pass (a lane short of balance) are sent again, and the job says the
+    /// cause once. Control: a send with no answer names none.
+    #[tokio::test]
+    async fn a_send_not_taken_names_its_cause_and_goes_out_again() {
+        for not_taken in [true, false] {
+            let mined = TxStatus::Mined {
+                height: 7,
+                tx_hash: None,
+            };
+            let unknown = TxStatus::Unknown;
+            let a = Racy {
+                not_taken,
+                ..racy(
+                    false,
+                    Some(false),
+                    &[false, false, true],
+                    &[unknown.clone(), unknown.clone(), unknown, mined],
+                )
+            };
+            let (states, o) = race(&a, &InflightSet::default()).await;
+            let named = |r: &&Value| {
+                let e = r["error"].as_str().unwrap_or_default();
+                e.starts_with(guard::SEND_NOT_TAKEN)
+            };
+            let said = o.lock().unwrap().reports.iter().filter(named).count();
+            assert_eq!(said, usize::from(not_taken), "{states:?}");
+            assert_eq!(states.last().unwrap(), "mined", "{states:?}");
+            assert_eq!(a.signs.load(std::sync::atomic::Ordering::SeqCst), 1);
+            assert!(a.submits.load(std::sync::atomic::Ordering::SeqCst) > 1);
         }
     }
 
@@ -4120,28 +4265,28 @@ pub(crate) mod tests {
         let unknown = TxStatus::Unknown;
         for (read, statuses, end) in [
             (
-                Some(Expiry::NoRead(bound, true, Some(0))),
+                Some(Expiry::NoRead(bound, true, Some(0), None)),
                 vec![unknown.clone()],
                 "dead",
             ), // the slot of `race` is 0
             (
-                Some(Expiry::NoRead(bound, true, Some(1))),
+                Some(Expiry::NoRead(bound, true, Some(1), None)),
                 vec![unknown.clone()],
                 "consumed",
             ),
             (
-                Some(Expiry::NoRead(bound, true, None)),
+                Some(Expiry::NoRead(bound, true, None, None)),
                 vec![unknown.clone()],
                 "consumed",
             ),
             (None, vec![unknown.clone()], "consumed"),
             (
-                Some(Expiry::NoRead(bound, true, Some(1))),
+                Some(Expiry::NoRead(bound, true, Some(1), None)),
                 vec![unknown.clone(), mined.clone()],
                 "mined",
             ),
             (
-                Some(Expiry::NoRead(bound, false, Some(1))),
+                Some(Expiry::NoRead(bound, false, Some(1), None)),
                 vec![unknown.clone(), mined.clone()],
                 "mined",
             ),
