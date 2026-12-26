@@ -1621,6 +1621,38 @@ and never written, as ZAP-0078 states it. **An unlock within the session** (the 
 ruling; owner: no, the owner may override): no restart; the step is signed at the unlock with no new
 confirmation.
 
+**Change (2026-12-27): nothing that a key decided decides a request** (controller calls; owner: no, the owner may
+override; SPECIFIED; under [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) and
+[CLI-UAL-0037](../../clients/ua-libraries.md#CLI-UAL-0037)'s Change of this day; the review of this pool's reads, its
+rows 7 to 11 and the mechanism it calls `doubt`). (1) **A refusal after a key was used is final for that run** and is
+never the ground for a request, in that run or a later one. A flag, a list or a checkpoint kept in the store that
+changes what is asked next counts as a request: no scan is marked to start again, at position 0 or at another source,
+because something of the wallet's did not read. (2) **A record or a blob that does not read is that line's own state:**
+`waiting`, the name a matched line has already, with no amount and no balance, and no second name that tells which check
+failed; an audit row has its unread result. The scan goes on, commits, and its checkpoint advances as for any reader.
+Only public words lead to asking again (a length, a version, a public key, a missing key version, an op-14 proof checked
+before the key), and only where the check is made on every record of the read alike: a public check of the records that
+this wallet holds or has just matched is a check after the key. (3) **No second source for a blob.** A lying node is
+answered by the strict-majority option of [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md), whose comparison ends
+before a key is used; failover stays the default, and under it one source can keep a payment unread until a reread.
+Where false words do read, the residual is the source's ([CLI-UAL-0038](../../clients/ua-libraries.md#CLI-UAL-0038)).
+(4) **A full reread is the user's own call** (this pool has none yet; the Zether pool's is `zether_anon_replay`): one
+call per pool scope, for a wallet's handle and for an audit that keeps a position, that drops what a discarded
+checkpoint drops and reads every list from position 0 at one final block, with the requests of a fresh wallet,
+whatever the store
+holds. It takes its source as any scan does, by the read policy, never "another than last time": a source chosen after a
+refusal follows the outcome. Neither the SDK nor an app starts, schedules or offers it from a line's state. **What it
+gives away:** its source sees that this reader read everything again, and a source that served a word that did not read
+learns from it that it did not: one answer a reread. So a reread is no remedy for a line that waits, since the same
+source gives the same words; the remedy is the majority option or another list of sources, settings chosen with no
+regard to a line. A user who rereads at each refusal answers a lying source once each time, and 288 answers recover a
+PQZ key: that is within the trust of CLI-UAL-0038, and no code may do it for the user. (5) **`ua-rs`:** the public
+checks are a call that takes no key, whose failure may lead to a request; after the key there is one refusal. (6)
+**Test,** per reader (a spend or full handle, each view handle, the audit, an import): the requests of this run and of
+the next one are equal for a word that reads and for one that does not, each word of a record and of a blob altered in
+turn. Mutants: the checkpoint held back after a refusal; a kept flag that starts the next scan at 0; the public check
+made only on the wallet's own records.
+
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table
 rule; with no measured row, CLI-SDK-0009's estimate rule (the app's figure and the margin), never a figure in SDK code,

@@ -1184,6 +1184,19 @@ case); the stored bytes after the review's confirmation hold no confirmation. Mu
 restart, killed by the restart case; the confirmation written to the record, killed by the restart case too.
 [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's.
 
+**Change (2026-12-27): nothing that a key decided decides a request** (controller calls; owner: no, the owner may
+override; SPECIFIED). [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day binds here, points 1 to
+6, in this pool's terms. A spend record whose nullifier matched a line and whose words the recovery then refuses leaves
+that line `waiting` at the record's ordinal, as a line returned waiting twice is; the scan commits and its checkpoint
+advances. As built in `dev` one such refusal ends the scan with nothing committed (a `changeIndex` at or below the spent
+leaf, refused `Argument` after the match), so the next scan starts at the old checkpoint and a node that alters one
+spend's record learns whether it is this wallet's (the review's row 1). The checkpoint that "What a scan may read" names
+is the one every reader of the same read would hold, never one that an outcome held back. Every list from position 0
+follows the store's condition alone, cases (a) to (d): a kept head compared with a word of this run's read is no such
+condition. `zether_anon_replay` is point 4's full reread and asks what a fresh wallet asks; the audit scan keeps no
+position and is whole each time. Tests: point 6's, per reader of this pool; a resumed read with each of its words
+altered in turn makes no list start at 0.
+
 **A per-version view handle's requests** (owner 2026-12-14; owner: yes; ZAP-0087's Change of that day). Tests: a
 per-version view handle of version 2 for token T whose bytes carry T → 2, its `check` confirmed, issues a request
 (the positive control); a per-version handle of version 2 for token U whose bytes carry no entry for U refused
