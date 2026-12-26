@@ -17,12 +17,13 @@ TASKS["E3"] = [
         [
             (
                 _INVOICE,
-                "if invoice.signature == InvoiceSignature::Invalid {",
-                "if invoice.signature == InvoiceSignature::Invalid && now == u64::MAX {",
+                "q.verify(s.kind, &key, &sig)\n                .map_err(|_| SdkError::QrSignatureInvalid)?;",
+                "if q.verify(s.kind, &key, &sig).is_err() {\n                let invoice = self.invoice.clone();\n"
+                "                return Ok(CheckedInvoice { invoice, signed: false });\n            }",
             )
         ],
-        _invoice("tax_invoice"),
-        "tax_invoice",
+        sdk("--test confidential_tax -- --exact taxpay_invoice_checked_by_review"),
+        "taxpay_invoice_checked_by_review",
     ),
     (
         "price-of-a-stated-tax-edited",

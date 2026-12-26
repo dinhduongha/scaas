@@ -680,7 +680,7 @@ TASKS["rv"] += [
 TASKS["rv"] += [
     (
         "cxf5-contract-unchecked",
-        [(_CUS, "            || d.contract != self.token\n", "")],
+        [(_CUS, " || d.contract != self.token || ", " || ")],
         ua_test("--features zether,vectors,fam-evm --test zether_pool_custody attesting_rows"),
         "role1/another-contract",
     ),
