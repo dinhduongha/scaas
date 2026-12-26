@@ -25,12 +25,13 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
 use crate::addresses::near as near_id;
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::{LocalSigner, Signer};
+use crate::typed::Bound;
 
 pub use super::aptos::{meta_pay_id, pay_lane};
 
@@ -1845,6 +1846,40 @@ fn transport(e: anyhow::Error) -> SimError {
     SimError::Transport(format!("{e:#}"))
 }
 
+/// A `call_function` answer's bytes.
+fn view_bytes(method: &str, v: &Value) -> Result<Vec<u8>> {
+    if let Some(e) = v.get("error").and_then(Value::as_str) {
+        return Err(RpcError {
+            cause: "CONTRACT_EXECUTION_ERROR".into(),
+            body: json!(e),
+        }
+        .into());
+    }
+    v["result"]
+        .as_array()
+        .ok_or_else(|| anyhow!("view {method}: no result"))?
+        .iter()
+        .map(|x| {
+            x.as_u64()
+                .and_then(|n| u8::try_from(n).ok())
+                .ok_or_else(|| anyhow!("view {method}: bad result byte"))
+        })
+        .collect()
+}
+
+/// `lane_nonce`'s arguments of the op's payer and lane, and its answer.
+fn lane_args(op: &MetaOp) -> Vec<u8> {
+    let mut args = Vec::new();
+    op.from.write(&mut args);
+    args.extend_from_slice(&op.lane);
+    args
+}
+
+fn u64_of(b: Vec<u8>) -> Result<u64> {
+    let b = b.try_into().map_err(|_| anyhow!("bad lane_nonce result"))?;
+    Ok(u64::from_le_bytes(b))
+}
+
 /// A view's own failure (the contract panicked) kills the job; anything else is retried.
 /// Fix 1 m7: a view stopped by the RPC's own `max_gas_burnt_view` (`GasLimitExceeded`) is the RPC's limit, not the
 /// job's: retried (the relayer's RPC must allow ≥ 300 Tgas, module doc).
@@ -2059,9 +2094,6 @@ impl NearAdapter {
         let w = self
             .work(job)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
-        if w.op.valid_until <= now() {
-            return Err(SimError::Revert("payload expired".into()));
-        }
         let lane_id = self
             .lanes
             .get(lane)
@@ -2278,6 +2310,18 @@ impl NearAdapter {
     }
 
     /// A view on the first endpoint only (`first`: F3, the follow-ups, the start checks) or failed over (`build`).
+    /// The query of a lane key's nonce at the block `at` names.
+    fn access_key(&self, lane: usize, mut at: Value) -> Result<Value> {
+        let pk = self
+            .pks
+            .get(lane)
+            .ok_or_else(|| anyhow!("no lane {lane}"))?;
+        at["request_type"] = json!("view_access_key");
+        at["account_id"] = json!(self.lanes[lane].address);
+        at["public_key"] = json!(format!("ed25519:{}", bs58::encode(pk).into_string()));
+        Ok(at)
+    }
+
     async fn view_at(
         &self,
         first: bool,
@@ -2292,23 +2336,7 @@ impl NearAdapter {
         } else {
             self.read("query", q).await?
         };
-        if let Some(e) = v.get("error").and_then(Value::as_str) {
-            return Err(RpcError {
-                cause: "CONTRACT_EXECUTION_ERROR".into(),
-                body: json!(e),
-            }
-            .into());
-        }
-        v["result"]
-            .as_array()
-            .ok_or_else(|| anyhow!("view {method}: no result"))?
-            .iter()
-            .map(|x| {
-                x.as_u64()
-                    .and_then(|n| u8::try_from(n).ok())
-                    .ok_or_else(|| anyhow!("view {method}: bad result byte"))
-            })
-            .collect()
+        view_bytes(method, &v)
     }
 
     /// `None` = no such account; `Some(code deployed)`.
@@ -2888,12 +2916,51 @@ impl ChainAdapter for NearAdapter {
         if matches!(w.entry, Entry::FeeRouter { .. }) {
             return Ok(None);
         }
-        let mut args = Vec::new();
-        w.op.from.write(&mut args);
-        args.extend_from_slice(&w.op.lane);
-        let b = self.view(&w.op.contract, "lane_nonce", &args).await?;
-        let next = u64::from_le_bytes(b.try_into().map_err(|_| anyhow!("bad lane_nonce result"))?);
-        Ok(Some(next > w.op.nonce))
+        let b = self
+            .view(&w.op.contract, "lane_nonce", &lane_args(&w.op))
+            .await?;
+        Ok(Some(u64_of(b)? > w.op.nonce))
+    }
+
+    /// NODE-LANE-0009: the newest final block's time, then the lane in the state of that block, named by its hash. A lane is never
+    /// removed.
+    async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
+        let w = self.work(job)?;
+        let b = self.rpc("block", json!({"finality": "final"})).await?;
+        let (hash, ns) = (&b["header"]["hash"], &b["header"]["timestamp"]);
+        let (Some(hash), Some(ns)) = (hash.as_str(), ns.as_u64()) else {
+            bail!("a final block without hash or time");
+        };
+        let t = ns / 1_000_000_000;
+        // a router job's outcome is its escrow's: no lane tells it, the lane key's nonce may
+        if matches!(w.entry, Entry::FeeRouter { .. }) {
+            let q = self.access_key(lane, json!({"block_id": hash}))?;
+            let v = self.rpc("query", q).await?;
+            let next = v["nonce"].as_u64().map(|n| n + 1);
+            let next = next.filter(|_| v["block_hash"] == *hash);
+            let until = w.op.valid_until;
+            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next));
+        }
+        let q = json!({"request_type": "call_function", "block_id": hash, "account_id": w.op.contract,
+                       "method_name": "lane_nonce", "args_base64": b64(&lane_args(&w.op))});
+        let v = self.rpc("query", q).await?;
+        if v["block_hash"] != *hash {
+            bail!("the lane was not read at block {hash}: {}", v["block_hash"]);
+        }
+        let next = u64_of(view_bytes("lane_nonce", &v)?)?;
+        Ok(Expiry::at(next > w.op.nonce, w.op.valid_until, None, t))
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job).map_or(0, |w| w.op.valid_until)
+    }
+
+    /// The token's "expired" is the op's; an order's and a mandate's say whose they are.
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.contains("expired")
+            && !reason.contains("order expired")
+            && !reason.contains("mandate expired")
     }
 
     /// The §5 checks, then the entry's `*_check` view as the lane (`Revert` = the job dies with the contract's reason),
@@ -3000,12 +3067,8 @@ impl ChainAdapter for NearAdapter {
 
     /// The lane's next nonce: its access key's nonce + 1.
     async fn sequence(&self, lane: usize) -> Result<u64> {
-        let pk = self
-            .pks
-            .get(lane)
-            .ok_or_else(|| anyhow!("no lane {lane}"))?;
-        let v = self.rpc("query", json!({"request_type": "view_access_key", "finality": "optimistic",
-            "account_id": self.lanes[lane].address, "public_key": format!("ed25519:{}", bs58::encode(pk).into_string())})).await?;
+        let q = self.access_key(lane, json!({"finality": "optimistic"}))?;
+        let v = self.rpc("query", q).await?;
         v["nonce"]
             .as_u64()
             .and_then(|n| n.checked_add(1))
@@ -3509,6 +3572,8 @@ mod tests {
         txs: HashMap<String, Value>,
         blocks: Vec<Value>,
         chunks: HashMap<String, Value>,
+        /// The block a query's answer names; `None`: the one asked.
+        answers_at: Option<Value>,
         send_err: Option<Value>,
         calls: Vec<(String, Value)>,
         /// `status.sync_info.earliest_block_height` (the RPC's oldest kept block).
@@ -3603,7 +3668,8 @@ mod tests {
                         json!({"keys": if k { json!([{"public_key": "ed25519:x", "access_key": {"nonce": 1, "permission": "FullAccess"}}]) } else { json!([]) }}),
                     )
                 }
-                "view_access_key" => Ok(json!({"nonce": w.nonce, "permission": "FullAccess"})),
+                "view_access_key" => Ok(json!({"nonce": w.nonce, "permission": "FullAccess",
+                    "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
                 "call_function" if w.auto_relay && s("method_name") == "relay_check" => {
                     let a = base64::engine::general_purpose::STANDARD
                         .decode(s("args_base64"))
@@ -3623,7 +3689,8 @@ mod tests {
                     )
                 }
                 "call_function" => match w.views.get(&(s("account_id"), s("method_name"))) {
-                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": 1})),
+                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": 1,
+                        "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
                     None => Err(rpc_err("CONTRACT_EXECUTION_ERROR")),
                 },
                 _ => Err(rpc_err("UNKNOWN")),
@@ -7827,5 +7894,75 @@ mod tests {
             "1234567",
             "at the cap"
         );
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 1 and 4: the final block's hash names the state the lane (for a router job,
+    /// which has none, the lane key's nonce) is read in; an answer of another block, or that names none, is unread.
+    #[tokio::test]
+    async fn the_expiry_read_names_its_block_in_both_reads() {
+        const HASH: &str = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
+        let (router_op, router) = router_job("router_short", "50000000000000", "0");
+        for (o, op, routed) in [
+            (o_of("pay", json!({})), op_of("pay"), false),
+            (router, router_op, true),
+        ] {
+            let (job, d) = (job(o), op.valid_until);
+            let read = |t: u64, next: u64, at: Option<Value>| {
+                let mut w = world();
+                w.blocks = vec![
+                    json!({"header": {"height": 100, "hash": HASH, "timestamp": t * 1_000_000_000 + 999_999_999}}),
+                ];
+                w.views.insert(
+                    (op.contract.clone(), "lane_nonce".into()),
+                    next.to_le_bytes().to_vec(),
+                );
+                w.nonce = next;
+                w.answers_at = at;
+                let job = &job;
+                async move {
+                    let (a, w) = adapter(w, &sponsored_cfg()).await;
+                    assert_eq!(a.job_valid_until(job), d);
+                    let r = a.expiry(job, 0).await;
+                    let calls = w.lock().unwrap().calls.clone();
+                    // the endpoint's identity first
+                    let calls: Vec<_> = calls.into_iter().filter(|c| c.0 != "status").collect();
+                    assert_eq!(
+                        calls[0],
+                        ("block".to_string(), json!({"finality": "final"}))
+                    );
+                    assert_eq!(calls[1].1["block_id"], HASH);
+                    r
+                }
+            };
+            let until = Bound::Time(d);
+            for (t, next) in [(d + 1, op.nonce), (d, op.nonce), (d + 1, op.nonce + 1)] {
+                let want = match routed {
+                    true => Expiry::NoRead(until, t > d, Some(next + 1)),
+                    false if next > op.nonce => Expiry::Spent,
+                    false => Expiry::Unspent(until, t > d),
+                };
+                assert_eq!(read(t, next, None).await.unwrap(), want, "{t} {next}");
+            }
+            for at in [json!("other"), json!(null)] {
+                let r = read(d + 1, op.nonce, Some(at)).await;
+                match routed {
+                    true => assert_eq!(r.unwrap(), Expiry::NoRead(until, true, None)),
+                    false => assert!(r.unwrap_err().to_string().contains("not read at block")),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_tokens_own_expiry_starts_the_expiry_read() {
+        let a = NearAdapter::new(&cfg("http://r", &sponsored_cfg()), &[lane0()]).unwrap();
+        for (reason, own) in [
+            ("Smart contract panicked: expired", true),
+            ("order expired", false),
+            ("mandate expired", false),
+            ("lane nonce", false),
+        ] {
+            assert_eq!(a.says_expired(reason), own, "{reason}");
+        }
     }
 }
