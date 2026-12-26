@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The second fixer's rows of the code review of 2026-12-26: S3-1 to S3-3, S-10, S-11, R4-01, R4-02, R5-09, R5-20, R6-16, S2-01, S2-02.
+# The second fixer's rows of the code review of 2026-12-26: S3-1 to S3-3, S-10, S-11, R4-01, R4-02, R5-09, R5-20, R6-16, S2-01, S2-02; F3-3, F3-4, F3-6, F3-9 of its second look.
 _PD = "clients/scaas-sdk/src/op/pool_door.rs"
 _PS = "clients/scaas-sdk/src/op/state.rs"
 _PU = "clients/scaas-sdk/src/op/submit.rs"
@@ -13,8 +13,8 @@ _POD = "--lib op::tests::pool_door_tests::status_asks_the_gateways_that_got_the_
 _PHELD = "--lib op::tests::a_held_copy_is_written_over_an_unmoved_row_alone"
 _PSELF = "--lib confidential::pool_withdraw::tests::self_relay_"
 _PB = "--lib confidential::zether_tax::tests::"
-_PN = "clients/scaas-sdk/src/op/rebuild.rs"
-_PW1 = "--lib op::rebuild::tests::a_refusal_is_recognised_whole"
+_PN = "clients/scaas-sdk/src/op/row.rs"
+_PW1 = "--lib op::row::tests::a_refusal_is_recognised_whole"
 _PLOG = "--lib confidential::pool_notes::tests::a_log_line_holds_no_hidden_value"
 _PP = "--lib confidential::pool_tax::tests::pay::"
 _PG = "        let without = r.posted.is_empty() || *job == Job::Unknown;"
@@ -35,9 +35,10 @@ TASKS["P"] = [
     ("a-bare-revert-reads-from-a-note", [(_PR, "                r.refusal.clone().filter(|why| changed(why, r, b))\n", "                let bare = (r.state == \"reverted\").then(String::new);\n                r.refusal.clone().filter(|why| changed(why, r, b)).or(bare)\n")], sdk_test(_PP + "zpool_tax_bare_revert_reads_nothing", POOL), "a bare revert"),
     ("a-bare-revert-reads-on-pqz", [(_PQ, "                    && changed(row)\n", "                    && (row.state == \"reverted\" || changed(row))\n")], sdk_test("--test confidential_tax tax_bare_revert_reads_nothing", POOL)),
     ("the-paid-seller-alone-is-checked", [(_PR, "let batch = |u: &W| assigned.iter().any(|(s, a)| s == u || a == u);", "let batch = |u: &W| paid.contains(u);")], sdk_test(_PB + "ztax_batch_refused_hides_the_payee", POOL), "keyless"),
-    ("another-sellers-mismatch-is-named", [(_PR, "let named = |p: &PartyKept| paid.contains(&p.ua) && !p.key.is_empty();", "let named = |p: &PartyKept| !p.key.is_empty();")], sdk_test(_PB + "ztax_batch_refused_hides_the_payee", POOL)),
+    ("another-sellers-mismatch-is-named", [(_PR, "let named = |p: &PartyKept| paid.contains(&p.ua) && !p.key.is_empty();", "let named = |p: &PartyKept| !p.key.is_empty();")], sdk_test(_PB + "ztax_batch_refused_hides_the_payee", POOL), "another's key: true, 3 paid"),
     ("nodes-are-compared-on-the-paid-alone", [(_PR, "    Ok(Raw::Answer(Box::new(kept), (shared, list, assigned)))\n}\n\nimpl Kept", "    let _ = kept.cut(ask, &assigned);\n    Ok(Raw::Answer(Box::new(kept), (shared, list, assigned)))\n}\n\nimpl Kept"), (_PR, "    let kept = Kept {\n        chain", "    let mut kept = Kept {\n        chain")], sdk_test(_PB + "ztax_batch_agreed_whole", POOL), "differ"),
-    ("pqz-batch-is-kept-whole", [(_PY, "    kept.parties.retain(|p| party(&p.ua));", "    kept.parties.retain(|p| party(&p.ua) || true);")], sdk_test("--test confidential_tax_read tax_batch_", POOL)),
+    ("pqz-batch-is-kept-whole", [(_PY, "    kept.parties.retain(|p| party(&p.ua));", "    kept.parties.retain(|p| party(&p.ua) || true);")], sdk_test("--test confidential_tax_read tax_batch_", POOL), "[true, true, true]"),
+    ("pqz-batch-kems-are-kept-whole", [(_PY, "    kept.kems.retain(|k| sealed(&k.ua));", "    kept.kems.retain(|k| sealed(&k.ua) || true);")], sdk_test("--test confidential_tax_read tax_batch_", POOL), "[true, true, true]"),
     ("a-mismatch-is-a-missing-key", [(_PR, "                true => TaxRefusal::RecipientKeyMismatch.into(),\n                false => TaxRefusal::ReadUnverified.into(),", "                true => TaxRefusal::ReadUnverified.into(),\n                false => TaxRefusal::ReadUnverified.into(),")], sdk_test(_PB + "ztax_recipient_key_mismatch_named", POOL), "RECIPIENT_KEY_MISMATCH"),
     ("a-fee-payees-mismatch-is-built", [(_PZ, "            Some(Some(false)) => return Err(TaxRefusal::RecipientKeyMismatch.into()),", "            Some(Some(false)) => {}")], sdk_test(_PB + "ztax_recipient_key_mismatch_named", POOL), "account 3"),
     ("an-added-payees-mismatch-is-kept", [(_PR, "        false => Err(TaxRefusal::RecipientKeyMismatch.into()),\n    }\n}", "        false => Err(TaxRefusal::ReadUnverified.into()),\n    }\n}")], sdk_test(_PB + "ztax_recipient_key_mismatch_named", POOL), "added at a retry"),
@@ -54,4 +55,9 @@ TASKS["P"] = [
     ("a-decided-rows-proof-is-still-held", [(_PR, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "(names(why, REJECTED) && holds(row, b))")], sdk_test(_PB + "ztax_proof_rejected_of_a_decided_row_reads", POOL), "decided"),
     ("a-paid-request-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "crate::text::name_only!(Paid);", "impl std::fmt::Debug for Paid {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        write!(f, \"Paid {}\", self.request)\n    }\n}")], sdk_test(_PLOG, POOL), "Paid "),
     ("a-fee-leg-prints", [("clients/ua-rs/src/tax.rs", "name_alone!(FeeLeg, TaxedAmounts);", "name_alone!(TaxedAmounts);"), ("clients/ua-rs/src/tax.rs", "#[derive(Clone, Copy, PartialEq, Eq)]\npub struct FeeLeg {", "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct FeeLeg {")], sdk_test(_PLOG, POOL), "FeeLeg { amount"),
+    ("a-pqz-transfer-prints", [("clients/scaas-sdk/src/confidential/pqz_debit.rs", "crate::text::name_only!(PqzTransfer, PqzLeg, PqzTransferMulti);", "crate::text::name_only!(PqzLeg, PqzTransferMulti);"), ("clients/scaas-sdk/src/confidential/pqz_debit.rs", "#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\n#[cfg_attr(feature = \"uniffi\", derive(uniffi::Record))]\n#[serde(deny_unknown_fields)]\npub struct PqzTransfer {", "#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\n#[cfg_attr(feature = \"uniffi\", derive(uniffi::Record))]\n#[serde(deny_unknown_fields)]\npub struct PqzTransfer {")], sdk_test(_PLOG + "_of_pqz", POOL), "PqzTransfer { signer"),
+    ("an-attempt-prints-its-change", [(_PW, ".field(\"job_reason\", &self.job_reason)", ".field(\"job_reason\", &self.job_reason)\n            .field(\"change\", &self.change)")], sdk_test(_PLOG, POOL), "ZetherAnonAttempt { op"),
+    ("a-pay-body-prints-otherwise", [("clients/scaas-sdk/src/wallet/ops.rs", "format!(\"{:?} {} {:?}\", m.pay_no, m.save, m.body)", "format!(\"{:?} {} {:#?}\", m.pay_no, m.save, m.body)")], sdk_test("--lib wallet::ops::tests::a_derived_salt_is_pinned", POOL), "0xdad6d7dc"),
+    ("a-notes-label-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "        f.debug_struct(\"ZetherAnonNote\")\n", "        f.debug_struct(\"ZetherAnonNote\")\n            .field(\"label\", &self.label)\n")], sdk_test(_PLOG, POOL), "ZetherAnonNote { label"),
+    ("a-recovered-lines-root-prints", [("clients/ua-rs/src/wallet/pool/recover.rs", "        f.debug_struct(\"RecoveredLine\")\n", "        f.debug_struct(\"RecoveredLine\")\n            .field(\"root\", &self.root)\n")], sdk_test(_PLOG, POOL), "RecoveredLine { root"),
 ]

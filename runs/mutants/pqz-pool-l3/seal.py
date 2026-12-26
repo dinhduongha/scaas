@@ -40,5 +40,5 @@ TASKS["seal"] = [
     ("name-without-its-pool", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, of]")], _NAMES, "assertion `left != right` failed"),
     ("name-without-its-item", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, chain_uid, token]")], _NAMES, "assertion `left != right` failed"),
     ("tag-without-a-fresh-prefix", [(_SEAL, "    let mut r = [0u8; 16];\n    OsRng.try_fill_bytes(&mut r).map_err(|_| Error::Rng)?;\n    tag(", "    let r = [0u8; 16];\n    tag(")], _TAG, "assertion `left != right` failed"),
-    ("tag-prefix-unbound", [(_SEAL, "&[&r[..], data].concat()", "data")], _TAG, "assertion `left != right` failed"),
+    ("tag-prefix-unbound", [(_SEAL, "&Zeroizing::new([&r[..], data].concat())", "data")], _TAG, "assertion `left != right` failed"),
 ]

@@ -336,12 +336,12 @@ async fn pool_state(
 /// device's, may share the nullifier and some of them.
 #[cfg(feature = "zether-anon")]
 fn own_record(
-    e: &super::pool_door::Ends,
+    e: &super::row::Ends,
     s: &crate::confidential::pool_read::Since,
     i: usize,
 ) -> Result<bool, SdkError> {
     use crate::confidential::pool_read::KIND_TAX;
-    let super::pool_door::Ends::Withdraw {
+    let super::row::Ends::Withdraw {
         leaf,
         fee,
         amount,
@@ -394,11 +394,12 @@ pub(crate) enum Ended {
 /// `s` holds every record since the prepare: one of a part would take a record not read yet for one that is not there.
 #[cfg(feature = "zether-anon")]
 pub(crate) fn ended(
-    p: &super::pool_door::PoolRow,
+    p: &super::row::PoolRow,
     s: &crate::confidential::pool_read::Since,
     block: u64,
 ) -> Result<Ended, SdkError> {
-    use super::pool_door::{Ends, ASP_RING};
+    use super::pool_door::ASP_RING;
+    use super::row::Ends;
     let w = |h: &str| <[u8; 32]>::try_from(unhex(h)?).map_err(|_| SdkError::Internal);
     let absent = match &p.ends {
         Ends::Deposit {
@@ -474,7 +475,7 @@ async fn pool_state(
     row: &mut Row,
     choice: BlockChoice,
 ) -> Result<OpState, SdkError> {
-    use super::pool_door::Ends;
+    use super::row::Ends;
     let p = row.pool.clone().ok_or(SdkError::Internal)?;
     let token = super::addr20(&row.contract)?;
     let ua: [u8; 32] = match &p.ends {
@@ -786,7 +787,7 @@ async fn registry_state(
 #[cfg(all(test, feature = "zether-anon"))]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod ended_tests {
-    use super::super::pool_door::{Ends, PoolRow};
+    use super::super::row::{Ends, PoolRow};
     use super::{ended, Ended};
     use crate::confidential::pool_read::Since;
     use crate::op::hex;

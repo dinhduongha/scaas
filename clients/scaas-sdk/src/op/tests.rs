@@ -4095,16 +4095,9 @@ fn closed_url() -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-/// Waits (≤ 5 s) until row `op` has the state `want`.
+/// Waits until row `op` has the state `want`.
 async fn row_state(sdk: &Arc<Sdk>, op: &str, want: &str) -> state::Row {
-    for _ in 0..100 {
-        let r = state::row(sdk, op).await.unwrap();
-        if r.state == want && !r.detail.is_empty() {
-            return r;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    state::row(sdk, op).await.unwrap()
+    state::when(sdk, op, |r| r.state == want && !r.detail.is_empty()).await
 }
 
 /// Review T26 B-5 (spec §13.3): `resend` of a self-relayed operation on the gateway path posts its operation to the gateways;

@@ -1291,7 +1291,7 @@ static void state_read() {
             ++sets;
         }
     }
-    EQ(json::array({st["histories"].size(), sets, handles, notes}), json::array({17, 28, 118, 1061}), "counts");
+    EQ(json::array({st["histories"].size(), sets, handles, notes}), json::array({19, 30, 126, 1061}), "counts");
 }
 
 // --- the proving keys (each ctest test is its own process: keys_through_the_abi's refusals see an empty slot) ---

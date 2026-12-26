@@ -15,7 +15,7 @@ use crate::dex::*;
 use crate::op::*;
 use crate::platform::*;
 #[cfg(feature = "pqz")]
-use crate::tax::{fit::*, invoice::*, seller::*};
+use crate::tax::{invoice::*, seller::*};
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;

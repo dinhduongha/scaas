@@ -13,7 +13,7 @@ use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
 use crate::confidential::pool_ragequit::front;
 use crate::confidential::pool_read::exclusion_path;
 use crate::confidential::ZETHER_KIND;
-use crate::op::pool_door::{Ends, PoolRow};
+use crate::op::row::{Ends, PoolRow};
 use crate::op::{addr20, dec, evm, field, hex, Draft, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{id32, Envelope};
 use crate::wallet::{NativeQuote, NativeSend};

@@ -12,31 +12,52 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'invoice.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Read`, `Stated`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// What `invoice` offers against `token` at `now` (unix seconds): refused by name where it can be paid in no way.
 Future<InvoiceOffer> invoiceOffer({
-  required TaxInvoice invoice,
+  required CheckedInvoice checked,
   required InvoiceToken token,
   required BigInt now,
 }) => ScaasSdk.instance.api.scaasSdkTaxInvoiceInvoiceOffer(
-  invoice: invoice,
+  checked: checked,
   token: token,
   now: now,
 );
 
 /// The one payment `choice` makes of `invoice`, or the refusal: nothing is read, encrypted, proven or signed here.
 Future<InvoicePayment> invoicePayment({
-  required TaxInvoice invoice,
+  required CheckedInvoice checked,
   required InvoiceToken token,
   required InvoiceChoice choice,
   required BigInt now,
 }) => ScaasSdk.instance.api.scaasSdkTaxInvoiceInvoicePayment(
-  invoice: invoice,
+  checked: checked,
   token: token,
   choice: choice,
   now: now,
 );
+
+/// An issued invoice after the check of its signature (the payment request format's own, by the seller's UA).
+class CheckedInvoice {
+  final TaxInvoice invoice;
+
+  /// the payee signed these fields; `false`: no signature. A wrong one is refused, never told here
+  final bool signed;
+
+  const CheckedInvoice({required this.invoice, required this.signed});
+
+  @override
+  int get hashCode => invoice.hashCode ^ signed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CheckedInvoice &&
+          runtimeType == other.runtimeType &&
+          invoice == other.invoice &&
+          signed == other.signed;
+}
 
 /// What the buyer chose and confirmed.
 class InvoiceChoice {
@@ -170,16 +191,32 @@ class InvoiceReference {
           payNo == other.payNo;
 }
 
-/// What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
-enum InvoiceSignature {
-  /// the payee signed these fields
-  valid,
+/// The payee's signature over an invoice's fields, by a key of its own.
+class InvoiceSigned {
+  /// the key's kind
+  final int kind;
 
-  /// no signature, or one of a signer this wallet cannot check
-  unsigned,
+  /// the public key and the signature, `0x` hex
+  final String key;
+  final String signature;
 
-  /// a signature that is wrong or another's
-  invalid,
+  const InvoiceSigned({
+    required this.kind,
+    required this.key,
+    required this.signature,
+  });
+
+  @override
+  int get hashCode => kind.hashCode ^ key.hashCode ^ signature.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InvoiceSigned &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          key == other.key &&
+          signature == other.signature;
 }
 
 /// What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
@@ -220,6 +257,27 @@ class InvoiceToken {
           shieldScale == other.shieldScale;
 }
 
+/// An invoice as its seller hands it over. Whoever pays it checks it: nothing here says that `signed` is good.
+class IssuedInvoice {
+  final TaxInvoice invoice;
+
+  /// `None`: not signed
+  final InvoiceSigned? signed;
+
+  const IssuedInvoice({required this.invoice, this.signed});
+
+  @override
+  int get hashCode => invoice.hashCode ^ signed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IssuedInvoice &&
+          runtimeType == other.runtimeType &&
+          invoice == other.invoice &&
+          signed == other.signed;
+}
+
 @freezed
 sealed class TaxChoice with _$TaxChoice {
   const TaxChoice._();
@@ -250,7 +308,6 @@ class TaxInvoice {
 
   /// unix seconds
   final BigInt? validUntil;
-  final InvoiceSignature signature;
 
   const TaxInvoice({
     required this.chainUid,
@@ -262,7 +319,6 @@ class TaxInvoice {
     this.taxAmount,
     this.reference,
     this.validUntil,
-    required this.signature,
   });
 
   @override
@@ -275,8 +331,7 @@ class TaxInvoice {
       taxRatePpm.hashCode ^
       taxAmount.hashCode ^
       reference.hashCode ^
-      validUntil.hashCode ^
-      signature.hashCode;
+      validUntil.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -291,6 +346,5 @@ class TaxInvoice {
           taxRatePpm == other.taxRatePpm &&
           taxAmount == other.taxAmount &&
           reference == other.reference &&
-          validUntil == other.validUntil &&
-          signature == other.signature;
+          validUntil == other.validUntil;
 }

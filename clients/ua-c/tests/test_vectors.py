@@ -4756,7 +4756,7 @@ class PoolStateRead(PoolRows):
                     self.assertEqual(len(kept), len(got_notes), f)
                     handles, notes = handles + 1, notes + len(e["notes"])
                 sets += 1
-        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (17, 28, 118, 1061))
+        self.assertEqual((len(self.S["histories"]), sets, handles, notes), (19, 30, 126, 1061))
 
 
 # pqz-pool L3 Task 22 (PQP-0115): the PQZ pool's rows through the C ABI, the reader shared with ua-py (pqz_pool_rows.py).

@@ -17,7 +17,14 @@ def _ua(test, name):
     return f"cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors,zether --test {test} {name}"
 
 
+_QE = sdk_test(
+    "--lib op::state::tests::a_stored_pool_row_and_payment_are_kept_by_every_build",
+    "user-profile,test-hooks --no-default-features",
+)
 TASKS["Q"] = [
+    # a row is read whole by every build: a field the build without `evm` has not, or does not read
+    ("attempt-is-of-the-build-with-evm", [(_QS, "    pub attempt: Option<super::row::Attempt>,", "    #[cfg(feature = \"evm\")]\n    pub attempt: Option<super::row::Attempt>,")], _QE, "a stored item is read"),
+    ("pool-row-is-of-the-build-with-evm", [(_QS, "    pub pool: Option<super::row::PoolRow>,", "    #[cfg_attr(not(feature = \"evm\"), serde(skip))]\n    pub pool: Option<super::row::PoolRow>,")], _QE, "a stored item is read"),
     # C3-1: the registry's hash of a key
     ("kem-hash-not-compared", [(_QU, "    if r.version != latest || !hashed || (", "    let _ = hashed;\n    if r.version != latest || (")], _ua("ztax_build", "ztax_kem_cache_fresh_hash")),
     # S1-01: two attempts that leave one change
@@ -42,7 +49,7 @@ TASKS["Q"] = [
     ("balance-row-has-no-parties", [(_QT, "    scaas_ua::derive_ua(ZETHER_KIND, &y?.concat(), false).ok()\n", "    let _ = y;\n    None\n")], sdk_test(_QB + "ztax_last_account_from_the_row", POOL)),
     ("last-account-by-the-signing-block", [(_QD, "Some((r.read_at?, account()?))", "Some((r.from_block, account()?))")], sdk_test(_QB + "ztax_last_account_by_the_read_block", POOL)),
     # S1-04: a Zether key moved names its own refusal
-    ("moved-auditor-key-opens-a-rebuild", [("clients/scaas-sdk/src/op/rebuild.rs", "    \"TransferExpired(uint256)\",\n", "    \"TransferExpired(uint256)\",\n    \"AuditorKeyMoved(bytes32,uint64,uint64)\",\n"), ("clients/scaas-sdk/src/op/rebuild.rs", "const MOVED: [&str; 3] = [", "const MOVED: [&str; 4] = [")], sdk_test("--test confidential zether_rebuild_after_a_named_refusal_only", POOL)),
+    ("moved-auditor-key-opens-a-rebuild", [("clients/scaas-sdk/src/op/row.rs", "    \"TransferExpired(uint256)\",\n", "    \"TransferExpired(uint256)\",\n    \"AuditorKeyMoved(bytes32,uint64,uint64)\",\n"), ("clients/scaas-sdk/src/op/row.rs", "const MOVED: [&str; 3] = [", "const MOVED: [&str; 4] = [")], sdk_test("--test confidential zether_rebuild_after_a_named_refusal_only", POOL)),
     # S1-05: the class's mode in the review
     ("mode-not-shown", [(_QT, "            own(\"payment.taxMode\", mode.to_string()),\n", ""), (_QT, "        let mode = mode.and_then(|c| c.mode)", "        let _ = mode.and_then(|c| c.mode)")], sdk_test(_QB + "ztax_shown_then_built", POOL)),
     # S-7: the chain halves, and the second submit across tokens

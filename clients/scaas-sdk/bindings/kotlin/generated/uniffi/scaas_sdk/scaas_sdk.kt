@@ -1477,6 +1477,8 @@ external fun uniffi_scaas_sdk_checksum_method_importreview_seeds(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_importreview_settings(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_warnings(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_reveal(
@@ -1776,13 +1778,13 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_balance_all(`ptr`: Long
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(`ptr`: Long,`chain`: RustBuffer.ByValue,`buyer`: RustBuffer.ByValue,`invoice`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(`ptr`: Long,`payment`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(`ptr`: Long,`signer`: RustBuffer.ByValue,`payment`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(`ptr`: Long,`payment`: RustBuffer.ByValue,`feePayee`: RustBuffer.ByValue,
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(`ptr`: Long,`signer`: RustBuffer.ByValue,`payment`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,`feePayee`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(`ptr`: Long,`received`: RustBuffer.ByValue,`invoice`: RustBuffer.ByValue,`opened`: RustBuffer.ByValue,
 ): Long
@@ -2241,6 +2243,8 @@ external fun uniffi_scaas_sdk_fn_method_importreview_name(`ptr`: Long,uniffi_out
 external fun uniffi_scaas_sdk_fn_method_importreview_seeds(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
 external fun uniffi_scaas_sdk_fn_method_importreview_settings(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_importreview_warnings(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_clone_seedbackup(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
@@ -2886,19 +2890,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != 48493) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != 32639) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != 51230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != 21236) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != 47628) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != 26539) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != 25403) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received() != 18153) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread() != 5577) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread() != 2530) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match() != 5346) {
@@ -2991,10 +2995,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != 5198) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != 26140) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != 56755) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != 20830) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match() != 6770) {
@@ -3487,6 +3491,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_warnings() != 43297) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
@@ -7199,15 +7206,15 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzBalanceAll`(`r`: PqzBalanceRequest): PqzBalanceAll
     
-    suspend fun `pqzInvoiceOffer`(`chain`: kotlin.String, `buyer`: kotlin.String, `invoice`: TaxInvoice): InvoiceOffer
+    suspend fun `pqzInvoiceOffer`(`chain`: kotlin.String, `buyer`: kotlin.String, `invoice`: IssuedInvoice): InvoiceOffer
     
-    suspend fun `pqzTaxConfirm`(`payment`: kotlin.String, `confirm`: kotlin.String)
+    suspend fun `pqzTaxConfirm`(`signer`: KeyRef, `payment`: kotlin.String, `payee`: kotlin.String, `confirm`: kotlin.String)
     
-    suspend fun `pqzTaxFit`(`r`: PqzTaxPayment): TaxFit?
+    suspend fun `pqzTaxFit`(`r`: PqzTaxPayment): PqzTaxReview
     
     suspend fun `pqzTaxReceived`(`r`: PqzTaxReceivedRequest): List<TaxReceived>
     
-    suspend fun `pqzTaxReread`(`payment`: kotlin.String, `feePayee`: kotlin.String?): PqzTaxReread
+    suspend fun `pqzTaxReread`(`signer`: KeyRef, `payment`: kotlin.String, `payee`: kotlin.String, `feePayee`: kotlin.String?): PqzTaxReread
     
     suspend fun `pqzTaxSellerMatch`(`received`: TaxReceived, `invoice`: TaxInvoice, `opened`: TaxOpened?): TaxSellerMatch
     
@@ -7269,9 +7276,9 @@ public interface ConfidentialInterface {
     
     suspend fun `zetherTaxCredits`(`r`: ZetherTaxCreditsRequest): ZetherTaxCredits
     
-    suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest): ZetherTaxInvoice
+    suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest): IssuedInvoice
     
-    suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: ZetherTaxInvoice): TaxInvoice
+    suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: IssuedInvoice): CheckedInvoice
     
     suspend fun `zetherTaxMatch`(`credit`: ZetherTaxReceived, `meant`: ZetherTaxMeant): ZetherTaxMatch
     
@@ -7424,12 +7431,12 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzInvoiceOffer`(`chain`: kotlin.String, `buyer`: kotlin.String, `invoice`: TaxInvoice) : InvoiceOffer {
+    override suspend fun `pqzInvoiceOffer`(`chain`: kotlin.String, `buyer`: kotlin.String, `invoice`: IssuedInvoice) : InvoiceOffer {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(
                 uniffiHandle,
-                FfiConverterString.lower(`chain`),FfiConverterString.lower(`buyer`),FfiConverterTypeTaxInvoice.lower(`invoice`),
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`buyer`),FfiConverterTypeIssuedInvoice.lower(`invoice`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -7445,12 +7452,12 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzTaxConfirm`(`payment`: kotlin.String, `confirm`: kotlin.String) {
+    override suspend fun `pqzTaxConfirm`(`signer`: KeyRef, `payment`: kotlin.String, `payee`: kotlin.String, `confirm`: kotlin.String) {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(
                 uniffiHandle,
-                FfiConverterString.lower(`payment`),FfiConverterString.lower(`confirm`),
+                FfiConverterTypeKeyRef.lower(`signer`),FfiConverterString.lower(`payment`),FfiConverterString.lower(`payee`),FfiConverterString.lower(`confirm`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
@@ -7467,7 +7474,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzTaxFit`(`r`: PqzTaxPayment) : TaxFit? {
+    override suspend fun `pqzTaxFit`(`r`: PqzTaxPayment) : PqzTaxReview {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit(
@@ -7479,7 +7486,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
-        { FfiConverterOptionalTypeTaxFit.lift(it) },
+        { FfiConverterTypePqzTaxReview.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -7509,12 +7516,12 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzTaxReread`(`payment`: kotlin.String, `feePayee`: kotlin.String?) : PqzTaxReread {
+    override suspend fun `pqzTaxReread`(`signer`: KeyRef, `payment`: kotlin.String, `payee`: kotlin.String, `feePayee`: kotlin.String?) : PqzTaxReread {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(
                 uniffiHandle,
-                FfiConverterString.lower(`payment`),FfiConverterOptionalString.lower(`feePayee`),
+                FfiConverterTypeKeyRef.lower(`signer`),FfiConverterString.lower(`payment`),FfiConverterString.lower(`payee`),FfiConverterOptionalString.lower(`feePayee`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -8160,7 +8167,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest) : ZetherTaxInvoice {
+    override suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest) : IssuedInvoice {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice(
@@ -8172,7 +8179,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
-        { FfiConverterTypeZetherTaxInvoice.lift(it) },
+        { FfiConverterTypeIssuedInvoice.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -8181,19 +8188,19 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: ZetherTaxInvoice) : TaxInvoice {
+    override suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: IssuedInvoice) : CheckedInvoice {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(
                 uniffiHandle,
-                FfiConverterString.lower(`chain`),FfiConverterTypeZetherTaxInvoice.lower(`i`),
+                FfiConverterString.lower(`chain`),FfiConverterTypeIssuedInvoice.lower(`i`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
         { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
-        { FfiConverterTypeTaxInvoice.lift(it) },
+        { FfiConverterTypeCheckedInvoice.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -10117,6 +10124,11 @@ public interface ImportReviewInterface {
      */
     fun `settings`(): List<ReviewItem>
     
+    /**
+     * What the user is told before the import, by code.
+     */
+    fun `warnings`(): List<kotlin.String>
+    
     companion object
 }
 
@@ -10294,6 +10306,22 @@ open class ImportReview: Disposable, AutoCloseable, ImportReviewInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What the user is told before the import, by code.
+     */override fun `warnings`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_warnings(
         it,
         _status)
 }
@@ -18521,6 +18549,50 @@ public object FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSetting
 
 
 /**
+ * An issued invoice after the check of its signature (the payment request format's own, by the seller's UA).
+ */
+data class CheckedInvoice (
+    var `invoice`: TaxInvoice
+    , 
+    /**
+     * the payee signed these fields; `false`: no signature. A wrong one is refused, never told here
+     */
+    var `signed`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCheckedInvoice: FfiConverterRustBuffer<CheckedInvoice> {
+    override fun read(buf: ByteBuffer): CheckedInvoice {
+        return CheckedInvoice(
+            FfiConverterTypeTaxInvoice.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CheckedInvoice) = (
+            FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`) +
+            FfiConverterBoolean.allocationSize(value.`signed`)
+    )
+
+    override fun write(value: CheckedInvoice, buf: ByteBuffer) {
+            FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+            FfiConverterBoolean.write(value.`signed`, buf)
+    }
+}
+
+
+
+/**
  * `delete`'s name typed again (spec §10), compared by `name_key`.
  */
 data class ConfirmDeleteProfile (
@@ -20847,6 +20919,58 @@ public object FfiConverterTypeInvoiceReference: FfiConverterRustBuffer<InvoiceRe
 
 
 /**
+ * The payee's signature over an invoice's fields, by a key of its own.
+ */
+data class InvoiceSigned (
+    /**
+     * the key's kind
+     */
+    var `kind`: kotlin.UShort
+    , 
+    /**
+     * the public key and the signature, `0x` hex
+     */
+    var `key`: kotlin.String
+    , 
+    var `signature`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceSigned: FfiConverterRustBuffer<InvoiceSigned> {
+    override fun read(buf: ByteBuffer): InvoiceSigned {
+        return InvoiceSigned(
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoiceSigned) = (
+            FfiConverterUShort.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`signature`)
+    )
+
+    override fun write(value: InvoiceSigned, buf: ByteBuffer) {
+            FfiConverterUShort.write(value.`kind`, buf)
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterString.write(value.`signature`, buf)
+    }
+}
+
+
+
+/**
  * What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
  */
 data class InvoiceToken (
@@ -20900,6 +21024,50 @@ public object FfiConverterTypeInvoiceToken: FfiConverterRustBuffer<InvoiceToken>
             FfiConverterString.write(value.`buyer`, buf)
             FfiConverterSequenceTypeTaxClassView.write(value.`classes`, buf)
             FfiConverterString.write(value.`shieldScale`, buf)
+    }
+}
+
+
+
+/**
+ * An invoice as its seller hands it over. Whoever pays it checks it: nothing here says that `signed` is good.
+ */
+data class IssuedInvoice (
+    var `invoice`: TaxInvoice
+    , 
+    /**
+     * `None`: not signed
+     */
+    var `signed`: InvoiceSigned?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeIssuedInvoice: FfiConverterRustBuffer<IssuedInvoice> {
+    override fun read(buf: ByteBuffer): IssuedInvoice {
+        return IssuedInvoice(
+            FfiConverterTypeTaxInvoice.read(buf),
+            FfiConverterOptionalTypeInvoiceSigned.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: IssuedInvoice) = (
+            FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`) +
+            FfiConverterOptionalTypeInvoiceSigned.allocationSize(value.`signed`)
+    )
+
+    override fun write(value: IssuedInvoice, buf: ByteBuffer) {
+            FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+            FfiConverterOptionalTypeInvoiceSigned.write(value.`signed`, buf)
     }
 }
 
@@ -23867,6 +24035,54 @@ public object FfiConverterTypePqzTaxReread: FfiConverterRustBuffer<PqzTaxReread>
 
 
 /**
+ * What a taxed payment comes to before anything of it is proven.
+ */
+data class PqzTaxReview (
+    /**
+     * its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
+     */
+    var `fit`: TaxFit?
+    , 
+    /**
+     * what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
+     * seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+     */
+    var `warnings`: List<ReviewField>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview> {
+    override fun read(buf: ByteBuffer): PqzTaxReview {
+        return PqzTaxReview(
+            FfiConverterOptionalTypeTaxFit.read(buf),
+            FfiConverterSequenceTypeReviewField.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzTaxReview) = (
+            FfiConverterOptionalTypeTaxFit.allocationSize(value.`fit`) +
+            FfiConverterSequenceTypeReviewField.allocationSize(value.`warnings`)
+    )
+
+    override fun write(value: PqzTaxReview, buf: ByteBuffer) {
+            FfiConverterOptionalTypeTaxFit.write(value.`fit`, buf)
+            FfiConverterSequenceTypeReviewField.write(value.`warnings`, buf)
+    }
+}
+
+
+
+/**
  * `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
  * version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
  */
@@ -26664,8 +26880,6 @@ data class TaxInvoice (
      * unix seconds
      */
     var `validUntil`: kotlin.ULong?
-    , 
-    var `signature`: InvoiceSignature
     
 ){
     
@@ -26691,7 +26905,6 @@ public object FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalTypeInvoiceReference.read(buf),
             FfiConverterOptionalULong.read(buf),
-            FfiConverterTypeInvoiceSignature.read(buf),
         )
     }
 
@@ -26704,8 +26917,7 @@ public object FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             FfiConverterOptionalUInt.allocationSize(value.`taxRatePpm`) +
             FfiConverterOptionalString.allocationSize(value.`taxAmount`) +
             FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`) +
-            FfiConverterOptionalULong.allocationSize(value.`validUntil`) +
-            FfiConverterTypeInvoiceSignature.allocationSize(value.`signature`)
+            FfiConverterOptionalULong.allocationSize(value.`validUntil`)
     )
 
     override fun write(value: TaxInvoice, buf: ByteBuffer) {
@@ -26718,7 +26930,6 @@ public object FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             FfiConverterOptionalString.write(value.`taxAmount`, buf)
             FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
             FfiConverterOptionalULong.write(value.`validUntil`, buf)
-            FfiConverterTypeInvoiceSignature.write(value.`signature`, buf)
     }
 }
 
@@ -34903,7 +35114,7 @@ public object FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield>
  */
 data class ZetherTaxChange (
     /**
-     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
      */
     var `item`: kotlin.String
     , 
@@ -35077,55 +35288,6 @@ public object FfiConverterTypeZetherTaxCreditsRequest: FfiConverterRustBuffer<Ze
             FfiConverterULong.write(value.`handled`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
-    }
-}
-
-
-
-/**
- * An invoice as its seller hands it over.
- */
-data class ZetherTaxInvoice (
-    var `invoice`: TaxInvoice
-    , 
-    /**
-     * the seller's Zether key `Y` and its signature, `0x` hex; both or neither
-     */
-    var `key`: kotlin.String?
-    , 
-    var `signature`: kotlin.String?
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeZetherTaxInvoice: FfiConverterRustBuffer<ZetherTaxInvoice> {
-    override fun read(buf: ByteBuffer): ZetherTaxInvoice {
-        return ZetherTaxInvoice(
-            FfiConverterTypeTaxInvoice.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: ZetherTaxInvoice) = (
-            FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`) +
-            FfiConverterOptionalString.allocationSize(value.`key`) +
-            FfiConverterOptionalString.allocationSize(value.`signature`)
-    )
-
-    override fun write(value: ZetherTaxInvoice, buf: ByteBuffer) {
-            FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
-            FfiConverterOptionalString.write(value.`key`, buf)
-            FfiConverterOptionalString.write(value.`signature`, buf)
     }
 }
 
@@ -35379,7 +35541,8 @@ data class ZetherTaxPayment (
     var `envelope`: Envelope
     , 
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+     * them is paid; nothing of them is kept
      */
     var `readWith`: List<kotlin.String>
     , 
@@ -35716,7 +35879,8 @@ data class ZetherTransfer (
     var `auditorCheck`: kotlin.UByte = 0u 
     , 
     /**
-     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+     * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
     
@@ -35842,7 +36006,8 @@ data class ZetherTransferMulti (
     var `auditorCheck`: kotlin.UByte = 0u 
     , 
     /**
-     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+     * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
     
@@ -38368,53 +38533,6 @@ public object FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
 
 
 /**
- * What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
- */
-
-enum class InvoiceSignature {
-    
-    /**
-     * the payee signed these fields
-     */
-    VALID,
-    /**
-     * no signature, or one of a signer this wallet cannot check
-     */
-    UNSIGNED,
-    /**
-     * a signature that is wrong or another's
-     */
-    INVALID;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeInvoiceSignature: FfiConverterRustBuffer<InvoiceSignature> {
-    override fun read(buf: ByteBuffer) = try {
-        InvoiceSignature.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: InvoiceSignature) = 4UL
-
-    override fun write(value: InvoiceSignature, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
-/**
  * A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
  * authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
  */
@@ -39544,7 +39662,7 @@ sealed class PqzTaxPay {
      * a seller's invoice and what the buyer chose of it
      */
     data class Invoice(
-        val `invoice`: uniffi.scaas_sdk.TaxInvoice, 
+        val `invoice`: uniffi.scaas_sdk.IssuedInvoice, 
         val `choice`: uniffi.scaas_sdk.InvoiceChoice) : PqzTaxPay()
         
     {
@@ -39576,7 +39694,7 @@ public object FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
                 FfiConverterUByte.read(buf),
                 )
             2 -> PqzTaxPay.Invoice(
-                FfiConverterTypeTaxInvoice.read(buf),
+                FfiConverterTypeIssuedInvoice.read(buf),
                 FfiConverterTypeInvoiceChoice.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -39598,7 +39716,7 @@ public object FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
-                + FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`)
+                + FfiConverterTypeIssuedInvoice.allocationSize(value.`invoice`)
                 + FfiConverterTypeInvoiceChoice.allocationSize(value.`choice`)
             )
         }
@@ -39616,7 +39734,7 @@ public object FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
             }
             is PqzTaxPay.Invoice -> {
                 buf.putInt(2)
-                FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+                FfiConverterTypeIssuedInvoice.write(value.`invoice`, buf)
                 FfiConverterTypeInvoiceChoice.write(value.`choice`, buf)
                 Unit
             }
@@ -40708,6 +40826,12 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PaymentNonceSpent(message: String) : SdkException(message)
         
     /**
+     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+     * `limits.state_retention_secs`.
+     */
+        class StateFull(message: String) : SdkException(message)
+        
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
         class Tax(message: String) : SdkException(message)
@@ -40896,10 +41020,11 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             153 -> SdkException.PoolReleaseUnsupported(FfiConverterString.read(buf))
             154 -> SdkException.PoolIndexRefused(FfiConverterString.read(buf))
             155 -> SdkException.PaymentNonceSpent(FfiConverterString.read(buf))
-            156 -> SdkException.Tax(FfiConverterString.read(buf))
-            157 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            158 -> SdkException.Ua(FfiConverterString.read(buf))
-            159 -> SdkException.Rpc(FfiConverterString.read(buf))
+            156 -> SdkException.StateFull(FfiConverterString.read(buf))
+            157 -> SdkException.Tax(FfiConverterString.read(buf))
+            158 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            159 -> SdkException.Ua(FfiConverterString.read(buf))
+            160 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -41531,20 +41656,24 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(155)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.StateFull -> {
                 buf.putInt(156)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.Tax -> {
                 buf.putInt(157)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(158)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.Ua -> {
                 buf.putInt(159)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(160)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -43175,7 +43304,7 @@ sealed class ZetherTaxPay {
      * a seller's invoice and what the buyer chose of it
      */
     data class Invoice(
-        val `invoice`: uniffi.scaas_sdk.TaxInvoice, 
+        val `invoice`: uniffi.scaas_sdk.IssuedInvoice, 
         val `choice`: uniffi.scaas_sdk.InvoiceChoice) : ZetherTaxPay()
         
     {
@@ -43207,7 +43336,7 @@ public object FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay
                 FfiConverterUByte.read(buf),
                 )
             2 -> ZetherTaxPay.Invoice(
-                FfiConverterTypeTaxInvoice.read(buf),
+                FfiConverterTypeIssuedInvoice.read(buf),
                 FfiConverterTypeInvoiceChoice.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -43229,7 +43358,7 @@ public object FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
-                + FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`)
+                + FfiConverterTypeIssuedInvoice.allocationSize(value.`invoice`)
                 + FfiConverterTypeInvoiceChoice.allocationSize(value.`choice`)
             )
         }
@@ -43247,7 +43376,7 @@ public object FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay
             }
             is ZetherTaxPay.Invoice -> {
                 buf.putInt(2)
-                FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+                FfiConverterTypeIssuedInvoice.write(value.`invoice`, buf)
                 FfiConverterTypeInvoiceChoice.write(value.`choice`, buf)
                 Unit
             }
@@ -43923,6 +44052,38 @@ public object FfiConverterOptionalTypeInvoiceReference: FfiConverterRustBuffer<I
         } else {
             buf.put(1)
             FfiConverterTypeInvoiceReference.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeInvoiceSigned: FfiConverterRustBuffer<InvoiceSigned?> {
+    override fun read(buf: ByteBuffer): InvoiceSigned? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeInvoiceSigned.read(buf)
+    }
+
+    override fun allocationSize(value: InvoiceSigned?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeInvoiceSigned.allocationSize(value)
+        }
+    }
+
+    override fun write(value: InvoiceSigned?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeInvoiceSigned.write(value, buf)
         }
     }
 }

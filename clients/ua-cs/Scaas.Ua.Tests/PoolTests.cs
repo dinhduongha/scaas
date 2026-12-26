@@ -1215,6 +1215,6 @@ public partial class PoolTests : IDisposable
                 sets++;
             }
         }
-        Eq("counts", A(Rows(st["histories"]).Count, sets, handles, notes), A(17, 28, 118, 1061));
+        Eq("counts", A(Rows(st["histories"]).Count, sets, handles, notes), A(19, 30, 126, 1061));
     }
 }

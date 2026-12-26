@@ -329,9 +329,12 @@ pub async fn world_with(
 ) -> World {
     let mut nodes = vec![];
     let mut rpc: Vec<EndpointConfig> = vec![];
+    // one chain: a block hash has one time, whatever second each node is made in
+    let at = now();
     for _ in 0..n {
         let c = fake();
         tax_state(&c);
+        c.lock().unwrap().timestamp = at;
         let mut e = endpoint(&serve(c.clone()).await);
         e.class = class;
         rpc.push(e);

@@ -9,7 +9,7 @@ _NT_READ = "clients/scaas-sdk/src/confidential/zether_tax_read.rs"
 _NC = "--test confidential zether_rebuild_"
 _NT = "--lib confidential::zether_tax::tests::"
 TASKS["N"] = [
-    ("any-refusal-opens", [(_NR, "known.into_iter().any(|e| names(why, e))", "known.into_iter().count() > 0")], sdk_test(_NC + "after_a_named_refusal_only", POOL), "Paused"),
+    ("any-refusal-opens", [("clients/scaas-sdk/src/op/row.rs", "known.into_iter().any(|e| names(why, e))", "known.into_iter().count() > 0")], sdk_test(_NC + "after_a_named_refusal_only", POOL), "Paused"),
     ("lost-answer-keeps-the-refusal", [(_NU, "if row.attempt.is_some()\n        && row.refusal.take()", "if row.attempt.is_none()\n        && row.refusal.take()")], sdk_test(_NC + "after_a_named_refusal_only", POOL), "LaneCommitted"),
     ("tag-not-compared", [(_NR, "a.group == self.group && same(&a.tag)?", "a.group == self.group && same(&a.tag).is_ok()")], sdk_test(_NC + "is_the_same_payment", POOL), "amount"),
     ("tag-without-the-amount", [(_NZ, "map(|(u, a)| (hex(u), a))", "map(|(u, _)| (hex(u), 0))")], sdk_test(_NC + "is_the_same_payment", POOL), "amount"),

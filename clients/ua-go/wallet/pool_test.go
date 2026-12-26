@@ -1211,7 +1211,7 @@ func TestPoolStateRead(t *testing.T) {
 			sets++
 		}
 	}
-	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{17, 28, 118, 1061})
+	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{19, 30, 126, 1061})
 }
 
 // --- the proving keys (loaded once a process: after TestPoolKeysThroughTheABI) ---

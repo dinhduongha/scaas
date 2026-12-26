@@ -8,8 +8,8 @@ TASKS["12s"] = [
         [
             (
                 f"{UA}/src/wallet/pool/issue.rs",
-                "        if r.seq != count {\n            return Err(Error::Argument);\n        }\n",
-                "",
+                "        if r.seq != count {\n            return Err(Error::Argument);\n        }\n        self.sign(",
+                "        let _ = count;\n        self.sign(",
             )
         ],
         ua_test("--features zether --test zether_pool_issue published_record_signed_only_at_the_current_count"),

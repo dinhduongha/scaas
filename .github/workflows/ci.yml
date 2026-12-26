@@ -2406,15 +2406,15 @@ jobs:
           python3 -I gas/generate.py --check
           python3 -I gas/test_generate.py
       - name: cargo test (full feature set)
-        run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+        run: cargo test --locked --no-fail-fast --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
       # Zether anonymity L4 (plan "Gate recipes", G-sdk): the two pool cells, the full set with `zether-anon`, without and with
       # the profile store and its test hooks (the pool's profile-backed records)
       - name: the Zether pool's cells (zether-anon)
         run: |
           P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
-          cargo test --locked --features "$P"
+          cargo test --locked --no-fail-fast --features "$P"
           cargo clippy --locked --all-targets --features "$P" -- -D warnings
-          cargo test --locked --features "$P,user-profile,test-hooks"
+          cargo test --locked --no-fail-fast --features "$P,user-profile,test-hooks"
           cargo clippy --locked --all-targets --features "$P,user-profile,test-hooks" -- -D warnings
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors --test pqchat_keys --test app_core_vault_rows
@@ -2523,7 +2523,7 @@ jobs:
       - name: cargo test (the release build)
         run: cargo test --locked
       - name: cargo test (dev-chain-profiles)
-        run: cargo test --locked --features dev-chain-profiles
+        run: cargo test --locked --no-fail-fast --features dev-chain-profiles
       - name: cargo clippy
         run: cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings
 

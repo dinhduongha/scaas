@@ -202,7 +202,7 @@ fn tax_sizes_refused_before_decoding() {
     let vk = vk(9);
     assert_eq!(verify_tax_withdraw_bytes(&vk, 9, &st, &good), Ok(()));
     type Edit = fn(&mut TaxWithdrawStmtBytes, &mut TaxWithdrawBytes);
-    let edits: [(&str, Edit); 11] = [
+    let edits: [(&str, Edit); 12] = [
         ("keys: count", |s, _| s.keys.extend([[0xff; 128]; 1000])),
         ("keys: count", |s, _| s.keys.truncate(2)),
         ("legs: count", |_, o| {
@@ -220,6 +220,10 @@ fn tax_sizes_refused_before_decoding() {
         ("envelope: length", |_, o| o.envelopes[1].bytes.push(0)),
         ("envelope: length", |_, o| o.envelopes[0].bytes.clear()),
         ("proof: length", |_, o| o.proof.push(0)),
+        // one role twice, side by side
+        ("envelopes: count", |_, o| {
+            o.envelopes[1] = o.envelopes[0].clone()
+        }),
     ];
     for (i, (what, edit)) in edits.into_iter().enumerate() {
         let (mut s, mut o) = (st.clone(), good.clone());

@@ -118,7 +118,7 @@ pub(crate) struct Typed {
     /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
-    pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
+    pub pool: std::sync::OnceLock<super::row::PoolRow>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
     /// of a taxed payment: what `submit` checks and writes in one step with its row

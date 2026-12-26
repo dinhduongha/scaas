@@ -268,7 +268,7 @@ TASKS["22"] += [
     ),
     (
         "rec-credit-not-a-spend",
-        [(_R, "                .any(|s| s.nf == nf && unpack(&s.record).0 == 3)", "                .any(|s| s.nf == nf || unpack(&s.record).0 == 3)")],
+        [(_R, '                            Some(4) => "poolTaxed",\n                            _ => return Err(Error::Argument),', '                            Some(4) => "poolTaxed",\n                            _ => "poolCredit",')],
         _T22,
         "no kind-3 record names its nf",
     ),

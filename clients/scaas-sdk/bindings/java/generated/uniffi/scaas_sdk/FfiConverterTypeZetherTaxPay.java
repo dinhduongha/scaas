@@ -12,7 +12,7 @@ public enum FfiConverterTypeZetherTaxPay implements FfiConverterRustBuffer<Zethe
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterByte.INSTANCE.read(buf)
           );
-        case 2 -> new ZetherTaxPay.Invoice(FfiConverterTypeTaxInvoice.INSTANCE.read(buf),
+        case 2 -> new ZetherTaxPay.Invoice(FfiConverterTypeIssuedInvoice.INSTANCE.read(buf),
           FfiConverterTypeInvoiceChoice.INSTANCE.read(buf)
           );
         default ->
@@ -31,7 +31,7 @@ public enum FfiConverterTypeZetherTaxPay implements FfiConverterRustBuffer<Zethe
             + FfiConverterByte.INSTANCE.allocationSize(_class));
           case ZetherTaxPay.Invoice(var invoice, var choice) ->
             (4L
-            + FfiConverterTypeTaxInvoice.INSTANCE.allocationSize(invoice)
+            + FfiConverterTypeIssuedInvoice.INSTANCE.allocationSize(invoice)
             + FfiConverterTypeInvoiceChoice.INSTANCE.allocationSize(choice));
         };
     }
@@ -48,7 +48,7 @@ public enum FfiConverterTypeZetherTaxPay implements FfiConverterRustBuffer<Zethe
         }
         case ZetherTaxPay.Invoice(var invoice, var choice) -> {
           buf.putInt(2);
-          FfiConverterTypeTaxInvoice.INSTANCE.write(invoice, buf);
+          FfiConverterTypeIssuedInvoice.INSTANCE.write(invoice, buf);
           FfiConverterTypeInvoiceChoice.INSTANCE.write(choice, buf);
         }
       };

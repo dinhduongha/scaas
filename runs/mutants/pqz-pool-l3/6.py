@@ -84,7 +84,13 @@ TASKS["6"] = [
     ),
     (
         "issue-seq-unchecked",
-        [(_ISSUE, "if r.seq != count {", "if false {")],
+        [
+            (
+                _ISSUE,
+                "        if r.seq != count {\n            return Err(Error::Argument);\n        }\n        self.sign(",
+                "        let _ = count;\n        self.sign(",
+            )
+        ],
         _t6("issue_refused_seq_not_current_count"),
         "seq not the count",
     ),
