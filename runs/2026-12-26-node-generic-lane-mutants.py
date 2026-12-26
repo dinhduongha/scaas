@@ -502,12 +502,12 @@ MUTANTS = [
     m(
         "sui-coin-freed-at-the-jobs-end",
         "adapters/sui.rs",
-        "        Ok((self.checkpoint_time().await?, crate::adapter::UNREAD_S))",
-        """        let t = self.checkpoint_time().await?;
-        if t >= 1_600 {
+        "        Ok((self.epoch(true).await?, 2))",
+        """        let e = self.epoch(true).await?;
+        if e >= 414 {
             self.write_pending(0, &[])?;
         }
-        Ok((t, crate::adapter::UNREAD_S))""",
+        Ok((e, 2))""",
         COIN,
     ),
     m(

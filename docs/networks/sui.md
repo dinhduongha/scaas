@@ -320,14 +320,16 @@ lane's largest SUI coin (re-read per job), `gas_price = suix_getReferenceGasPric
 <a id="lane-journal"></a><a id="NET-SUI-0010"></a>**NET-SUI-0010** — **The Sui lane journal is the set of every unresolved
 transaction per lane, kept in the node store; no second transaction is ever signed on one gas-coin version.** Each
 lane keeps **every** signed, non-final `(gas coin, version, tx bytes, signature, digest)` — final = included in a
-checkpoint, or the coin is at a **later** version or deleted, so the transaction can run no more; an earlier version, or
-no such object, is an endpoint that is behind and frees nothing. Entries are never overwritten and never dropped for
+checkpoint, or the coin is at a **later** version or deleted, or the epoch it was signed for ended while it was in no
+checkpoint, so the transaction can run no more; an earlier version, or no such object, is an endpoint that is behind and frees nothing. Entries are never overwritten and never dropped for
 their age or number; coin selection skips **every** coin
 in the set (`gas_coin` selection); an entry is deleted only when its transaction is final. The set has a bound, 16 per
 lane: a lane at it signs nothing more, its jobs `queued` under `LANE_JOURNAL_FULL`, no attempt counted, until an entry is resolved. The set is the store's `outer_tx` rows (signed
 bytes + object ref + version), written in the `leased → signed` transaction, so it follows the owner lock on failover
 ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)); `pay_tx` sets `TransactionExpiration::Epoch(current epoch + 1)`,
-so a held-back transaction never surfaces after one epoch. `build()` processes the journal first: landed, or the coin
+so a held-back transaction never surfaces after one epoch: validators refuse it from the epoch after the one it names
+(`TransactionExpired`; Sui source `mainnet-v1.81.1`, `sui-types/src/transaction.rs`, `validity_check`, read 2026-12-26).
+Its job then goes back to `queued` and its coin is free. `build()` processes the journal first: landed, or the coin
 moved on (the old transaction can never run) ⇒ delete; still pending ⇒ resend the identical bytes and build the new
 transaction on ANOTHER coin (none free ⇒ wait).
 
@@ -337,11 +339,20 @@ sending). Before it the file held **one** entry per lane: job B's `sign` overwro
 second transaction on A's coin version, an equivocation that locks the coin until the epoch ends. The end of a job frees no
 coin, over restarts too, also when its payload cannot be read; `scaas_lane_reserved_coin` names each coin kept
 (BUILT on the same branch). SPECIFIED: the store's
-`outer_tx` rows (the directory does not follow the owner lock on failover) and the epoch expiration (as built `None`).
+`outer_tx` rows (the directory does not follow the owner lock on failover).
+
+The epoch expiration is on branch `node-sui-epoch` (UNAUDITED, not compiled). The epoch is the latest checkpoint's; the
+journal entry keeps the one signed (`expires`). An unseen transaction has ended when the first endpoint's checkpoint is of a
+later epoch and the transaction, asked again after that, is still not found. An entry an earlier build wrote names no
+epoch: its bytes never expire and its coin stays reserved as before. A job whose payload cannot be read ends once its
+transaction was unseen until the end of the next epoch, counted in checkpoint epochs. Not yet run on a network. Tests:
+`sui::tests::{pay_tx_bytes_vector, a_transaction_whose_epoch_ended_frees_its_coin_and_its_job,
+a_job_whose_transactions_epoch_ended_is_queued_at_the_restart, an_ended_unreadable_jobs_coin_stays_reserved}`.
+
 Tests: `sui::tests::{an_ended_jobs_coin_is_not_signed_again, a_journal_entry_leaves_only_when_it_can_run_no_more,
 a_full_journal_ends_no_job_and_counts_no_attempt, an_ended_unreadable_jobs_coin_stays_reserved}`; to
 write with the store: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
-with the same store ⇒ no equivocation; transactions carry an epoch expiration.
+with the same store ⇒ no equivocation.
 
 <a id="NET-SUI-0013"></a>**NET-SUI-0013** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op

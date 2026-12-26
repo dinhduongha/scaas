@@ -652,7 +652,7 @@ const FILLED: &str = "expired while unseen; its slot gap-filled";
 /// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
 const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
 /// How long, in the chain's own time, the transaction of a job whose payload cannot be read stays unseen where its signed bytes name
-/// no limit: before the lane's own transfer may take its slot (Hedera), or before the job ends (Cosmos, Sui, Solana). Hedera's
+/// no limit: before the lane's own transfer may take its slot (Hedera), or before the job ends (Cosmos, Solana). Hedera's
 /// documentation: "Transactions have a valid duration of up to 180 seconds" (transaction properties; the network's setting
 /// `transaction.maxValidDuration`), so past it none is on its way.
 pub(crate) const UNREAD_S: u64 = 600;
