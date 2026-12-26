@@ -484,7 +484,13 @@ through the job API only (not on the mesh in this round):
   block for the digest under a tip certificate. **A refusal** (`replied` with an `Err`, or `rejected`) is `reverted`
   only after `op_consumed` was read to a tip certified at or after the time of the certificate that showed the
   refusal. Spent: `consumed`, since an `Err` that says the nonce is spent follows a payment that went through
-  ([NET-ICP-0009](#NET-ICP-0009)), and a reject says nothing of how far the call got. Unspent: `reverted`. **`done`**
+  ([NET-ICP-0009](#NET-ICP-0009)), and a reject says nothing of how far the call got. Unspent: `reverted`, but for a
+  `rejected` whose code names a passing state of the system (`SYS_TRANSIENT`; from the interface specification by
+  knowledge, read at the pinned release): that is no outcome of the operation, and a new envelope is built as for
+  one that can never land. `reverted` voids nothing the subject signed: the operation stays good until its
+  `valid_until`, and any caller may send it when `relayer` is empty, so a client that pays again signs on the same
+  `(ua, lane, nonce)`, or after `valid_until`
+  ([for a client](../node/submit-lanes.md#final-failure-client)). **`done`**
   says that the call ended and not how: a subnet may turn `replied` or `rejected` into `done` at any time, before
   `ingress_expiry` too. It is never `mined` or `reverted` by itself. The log is read to a tip certified at or after
   the time of the certificate that showed `done`: a block for the digest is `mined`; a block that spent the nonce,
@@ -498,7 +504,9 @@ through the job API only (not on the mesh in this round):
   does not end the job.** It lives at most five minutes; the subject's signed operation stays good until its
   `valid_until`, and any caller may send it when `relayer` is empty. So the job ends by the one rule of every job's
   end by time ([submit-lanes.md](../node/submit-lanes.md#expiry-deadline)): before the job's own `validUntil` a new
-  envelope is built; past it the job is `dead` with `SEND_WINDOW_CLOSED` and the signed deadline named, and "expired"
+  envelope is built, one a pause at most (the lane's setting of NODE-LANE-0026, point 3), so that an endpoint which
+  withholds a refusal's status costs the lane one envelope a pause and not one a look;
+  past it the job is `dead` with `SEND_WINDOW_CLOSED` and the signed deadline named, and "expired"
   only on a certified time past the signed `valid_until`; a nonce found spent is `consumed` at any point. No end is
   taken while another envelope of the job is unsettled: each has its own request id and its own status. **No
   certificate, no outcome:** an HTTP error, or one replica's reject without a certificate, concludes nothing, since

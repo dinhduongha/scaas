@@ -262,9 +262,11 @@ base58, chain key `near:<b58>`; job `payload` = hex of label ‖ Borsh `MetaOp`,
 on `[[chains]].tokens` (start-checked: keyless, network, lanes registered). Mined or reverted only at
 `final_execution_status == FINAL`; any failure is `Reverted` (gas is pinned, a retry would fail the same way; as built.
 **SPECIFIED** change, [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026): a `Failure` that is an
-`InvalidTxError` leaves the access key's nonce unwritten, so it ends the job only after that nonce, read at or above
-the block, is at or past the transaction's, or the signing block hash expired; the escrow path's failed transaction
-the same). A router
+`InvalidTxError` leaves the access key's nonce unwritten, so that transaction never ran: it never ends its job
+`reverted`. Until the key's nonce, read at or above the block, is at or past the transaction's, or the signing block
+hash expired, the job is `broadcast` and may be built again after the lane's pause; after it the mark decides, spent
+`consumed`, unspent built again. The escrow path's failed transaction the same. A `Failure` of any other kind has
+written the nonce and is `Reverted` once the mark is read at or above its block). A router
 job is mined when `on_settle` returns `true`; else the router's `pending(ref)` decides: gone → reverted ("refunded");
 present → pending, and past the deadline the relaying lane sends `relay_timeout(ref)` (also while the relay is still in
 flight, `INCLUDED_FINAL` with status `Started`; `wait_until = INCLUDED`; retried every 120 s); 3,600 s past the
