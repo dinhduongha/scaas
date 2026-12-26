@@ -22,7 +22,7 @@ use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::btree_map::{BTreeMap, Entry};
 use zether_prover::schnorr::entry_ref;
 use zether_prover::state::{device_bits, SentReference, TaxedSent};
 use zether_prover::tax_build::ENVELOPE_LEN;
@@ -137,7 +137,9 @@ fn sealed(record: &W, envelopes: &[u8], blob: &[u8]) -> [Option<(W, u64)>; 2] {
     let mut stored = envelopes
         .get(1..)
         .unwrap_or_default()
-        .chunks_exact(ENVELOPE_LEN + 8);
+        .as_chunks::<{ ENVELOPE_LEN + 8 }>()
+        .0
+        .iter();
     [(4, 0), (8, 1)].map(|(on, leg)| {
         if flags & on == 0 {
             return None;
@@ -222,9 +224,9 @@ async fn fetch(
             .zip(sealed(&record[0].1, &bytes(&envelopes), &bytes(&blob)))
         {
             let Some((ua, version)) = to else { continue };
-            if !kem.contains_key(&(ua, version)) {
+            if let Entry::Vacant(e) = kem.entry((ua, version)) {
                 let read = payment_kem_at(pool, at, registry, &ua, FAMILY, version).await?;
-                kem.insert((ua, version), read);
+                e.insert(read);
             }
             *k = kem.get(&(ua, version)).cloned().flatten();
         }

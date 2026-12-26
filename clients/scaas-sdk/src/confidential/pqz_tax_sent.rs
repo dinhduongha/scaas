@@ -28,7 +28,7 @@ use scaas_ua::facade::pqz::{
 use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
 use scaas_ua::wallet::Error;
-use std::collections::BTreeMap;
+use std::collections::btree_map::{BTreeMap, Entry};
 
 /// The most counters one call reads.
 const SENT_MAX: usize = 64;
@@ -250,7 +250,7 @@ impl Place<'_> {
         for ((out, ua), version) in out.iter_mut().zip(parties).zip(versions) {
             let Some(v) = version else { continue };
             let of = (group, ua, v);
-            if !seen.contains_key(&of) {
+            if let Entry::Vacant(e) = seen.entry(of) {
                 let (pool, at, reg) = (self.pool, self.at, self.registry);
                 let key = match group {
                     true => self.pqz_key(&ua, v).await?,
@@ -259,7 +259,7 @@ impl Place<'_> {
                         k.unwrap_or_default()
                     }
                 };
-                seen.insert(of, key);
+                e.insert(key);
             }
             *out = seen.get(&of).cloned().unwrap_or_default();
         }
@@ -389,7 +389,7 @@ struct Holder {
 }
 
 enum Key {
-    Registry(PqzKey),
+    Registry(Box<PqzKey>),
     Opening(Box<PqzKeyHandle>),
 }
 
@@ -398,7 +398,7 @@ impl Holder {
     fn key(&self, version: u64) -> Result<Key, Error> {
         let (w, account, index) = (&self.seed.wallet, self.account, self.index);
         Ok(match self.class {
-            Class::Registry => Key::Registry(w.pqz_key_version(account, index, version)?),
+            Class::Registry => Key::Registry(Box::new(w.pqz_key_version(account, index, version)?)),
             Class::Opening { own } => Key::Opening(Box::new(w.pqz_scoped_key(&Scope {
                 account,
                 index,
@@ -573,10 +573,11 @@ async fn sent(sdk: &Sdk, r: &PqzTaxSentRequest) -> Result<PqzTaxSent, SdkError> 
         let mut keys: BTreeMap<u64, Key> = BTreeMap::new();
         let (payments, refused) = opened(&words, |s| {
             let v = s.version.ok_or(Error::Argument)?;
-            if !keys.contains_key(&v) {
-                keys.insert(v, holder.key(v)?);
-            }
-            holder.open(keys.get(&v).ok_or(Error::InternalFault)?, s)
+            let key = match keys.entry(v) {
+                Entry::Occupied(e) => e.into_mut(),
+                Entry::Vacant(e) => e.insert(holder.key(v)?),
+            };
+            holder.open(key, s)
         })?;
         Ok(PqzTaxSent {
             payments,
