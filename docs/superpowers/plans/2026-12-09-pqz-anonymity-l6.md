@@ -503,24 +503,32 @@ value's largest allowed size from the rule's bound (the SDK's constant or the se
 `n2304-kmax4096`, not a number written in the test) and fails both ways: a call whose largest allowed value exceeds
 a limit has a command, or a call excluded "by the limit" whose values all fit. §28.9 names the values to compute:
 a handoff with its proof as an input (186,808 to 202,856 B at the design set) and as an output, a three-job
-group's handoff, 1,024 dedication entries, `pqz_anon_audit_import`'s largest value (≈ 200 KB a link, the contract
+group's handoff, one dedication entry, `pqz_anon_audit_import`'s largest value (≈ 200 KB a link, the contract
 spec's auditor link; review P-9); an ASP root's leaf list is not among them: the scan takes it from files (§28.9
 "The ASP lists", Task 4); the test's
 figures are compared with §28.9's, and a figure that differs is a finding (stop and report both numbers). The list
 is the same in every build. An output with no rule's bound (a wallet's notes) is not a reason to exclude: it keeps
 `OutputTooLarge`, nothing printed. Each excluded row's reason names the value and question 3.
 
+**A list is held by its entry** (changed 2026-12-27, controller call; the Zether plan's Task 3 the same). The CLI
+takes a list as one flag repeated, one entry an argument (`flex.rs`), so the test holds each entry's largest size
+to the limit and never the list's sum. The two dedication confirms are therefore commands (Tasks 5 and 9, class
+`sign`), with no exception row: without them a wallet restored through the CLI could never confirm its
+dedications (`KemDedicationsUnconfirmed`). The handoffs and the auditor's import are single values and stay as
+the test finds them. Mutant `limit-by-the-list` (the list's sum measured against one argument's limit), killed by
+the test.
+
 **As drafted (2026-12-26).** The values to compute are the records' as the draft has them: the submitter's handoff
 with its statement and proof (`pqz_anon_request_auth`'s input), the cooperative exit's handoff as
-`pqz_anon_ragequit_prove`'s output and `pqz_anon_ragequit_sign`'s input, 1,024 dedication entries as the input of the
-two confirms, and the audit's evidence as `pqz_anon_audit_export`'s output and `pqz_anon_audit_import`'s input. A
+`pqz_anon_ragequit_prove`'s output and `pqz_anon_ragequit_sign`'s input, one dedication entry of the two confirms'
+lists, and the audit's evidence as `pqz_anon_audit_export`'s output and `pqz_anon_audit_import`'s input. A
 limit is held against what the command would take or print: a proof is hex text in a record, twice its bytes (the
 draft's note on the evidence says about 400 KB a link where §28.9 counts about 200 KB of bytes), so the test computes
 the text's length from the set's `max_proof_len`. A view key never passes an argument or the output (Task 9), so it is
 not among them.
 
 - [ ] **Step 1: test** as above, with its control (a bounded call that fits has its command). Red: the calls
-  carrying a handoff, an auditor's import or the dedication entries are neither.
+  carrying a handoff or an auditor's import are neither, and the dedication confirms have no command yet.
 - [ ] **Steps 2–4:** the rows; green; G-cli. The task's commit body lists the excluded calls and each value's
   largest size, so the owner sees what question 3 costs (open point 4).
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `limit-row-dropped` (one limit-excluded call given a command),
@@ -605,7 +613,8 @@ same user profile, and both outputs of the second case hold no line that names a
 **Waits for:** L4 Tasks 13, 14, 15; Tasks 2, 3.
 
 **Required properties:** commands for `pqz_anon_request`, `pqz_anon_publish_request`, `pqz_anon_publish_kem` and
-`pqz_anon_dedications_confirm` (unless Task 3 excluded it); the registration command that exists gains the
+`pqz_anon_dedications_confirm` (class `sign`; its entries one flag repeated, Task 3);
+the registration command that exists gains the
 `payment_kem.pqz_pool` switch as the struct's named field, its default the SDK's (the shared registration row:
 built once by whichever pool round comes first, here only PQZ's field and test); the first-receive path of a
 request (version 1's `setPaymentKemKey` sent first) passes the confirm with PQP-0114's row before anything is
@@ -660,7 +669,7 @@ again; `pqz_anon_receive_resume` sends it only on the confirmation the same proc
 it is `ConfirmationMissing` and the user goes through the next step's command. Where the text above says the SDK's
 second confirmation of a republication, read: the next step's plan, shown and confirmed. A request with a hidden
 payout on a UA without a key at the token's scope is `PayoutBundleNotCurrent`. `pqz_anon_dedications_confirm` refuses
-1,025 entries by `Argument`; Task 3's row is unchanged. The registration's commands exist: this task reads the tree
+1,025 entries by `Argument`, passed as 1,025 flags. The registration's commands exist: this task reads the tree
 first and adds only what its tests show missing, the `payment_kem.pqz_pool` switch among it. Tests: the two refusals
 by name, each beside its control; a next step in a second process: the resume refused with zero sends, the next step
 shown, asked and sent; in a session, the same step by the resume in the process that submitted the call: sent (the
@@ -1607,6 +1616,13 @@ their names; `pqz-tax-sent`, the holder's list of its own taxed payments, PTX-00
   the answer goes to the sink named above; a token with its own key and no opening is `PqzOpeningUnsupported`
   with the request record empty; after the read the command makes no request, the record equal for a payment whose
   reference opens and one whose does not.
+- **The review and the build's confirm carry a `salt` too** (controller call 2026-12-27; the Zether plan's Part E
+  frame the same). The PQZ review's fields hold `reference.salt` (`pqz_tax.rs`), and the build's confirm shows them
+  again: both print every field but the salt and say that there is one; the whole answer goes to the sink named
+  above, or to standard output when asked for by name; with neither it is written nowhere, which is no refusal.
+  What is signed does not change. Mutants `review-prints-the-salt`, `confirm-prints-the-salt`,
+  `review-salt-in-json`, each killed by a test that finds the salt's hex only in the sink asked for, beside the
+  control that the signed bytes are equal with a sink and without one.
 - **A reference already paid** (as built at `41467b71c`): the review's `paid` names the operations, the prepare is
   `PayIdPaid` naming them until the payment's `paid_confirmed` holds each, and the CLI passes the list the caller
   gives in the record and fills none itself. Zero proofs and sends on `PayIdPaid`.
@@ -1847,7 +1863,8 @@ points the plan found.
   list holds under either.
 - **Q3 values longer than one argument:** a file form for a public value. **Answered for the ASP lists**
   (controller call 2026-12-13, the owner may override; review P-7): one file per posted root's whole leaf list,
-  Task 4. For the handoffs, the dedications and the auditor's import: Task 3's `EXCLUDED` rows until answered.
+  Task 4. For the handoffs and the auditor's import: Task 3's `EXCLUDED` rows until answered. The dedications are
+  answered (controller call 2026-12-27): no file form, their calls are commands.
 - **Q4 the view key's file:** PQP-0122 now refuses an existing path and a symlink (review P-1), built by Task 9;
   the question left is whether an explicit option may allow overwriting.
 - **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight; `ua-dart` with no secret in Dart, its
