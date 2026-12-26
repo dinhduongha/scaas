@@ -2101,7 +2101,7 @@ fn a_log_line_holds_no_hidden_value() {
             "amount": AMOUNT, "payee": {"Request": {"request": secret}}, "valid_until_block": 9,
             "relayer": relayer}),
         ),
-        of::<ZetherAnonPayee>(json!({"Request": {"request": secret}})),
+        of::<crate::confidential::AnonPayee>(json!({"Request": {"request": secret}})),
         of::<ZetherAnonRagequitProve>(json!({"scan": scan, "note": {"Root": {"root": 1}},
             "confirmed": terms, "valid_until_block": 9})),
         of::<ZetherAnonRagequitHandoff>(handoff.clone()),

@@ -17,6 +17,7 @@ use crate::confidential::pool::{on_handle, open_set, spend, view_import};
 pub(crate) use crate::confidential::pool_shelf::testing::Recording;
 use crate::confidential::pool_shelf::testing::{holds, open, sec, PASS};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
+use crate::Sdk;
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;

@@ -3,6 +3,7 @@
 //! or none by the fixture wallet's items, which nothing but a test reads. The checkpoint in clear in place of a handle's seal.
 use super::super::pool::open_set;
 use super::*;
+use crate::Sdk;
 
 pub(crate) use super::found::{is_index, is_item};
 

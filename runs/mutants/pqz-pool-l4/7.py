@@ -13,7 +13,7 @@ TASKS["7"] = [
     ),
     (
         'scan-at-head',
-        [(_D + 'pages.rs', 'BlockChoice::Finalized', 'BlockChoice::Latest')],
+        [(_D + 'pages.rs', 'read_at_block_from(BlockChoice::Finalized,', 'read_at_block_from(BlockChoice::Latest,')],
         _t('two_wallets_with_different_matches_make_equal_reads'),
         'assertion `left == right` failed',
     ),

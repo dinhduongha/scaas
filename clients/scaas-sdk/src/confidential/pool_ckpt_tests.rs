@@ -26,7 +26,7 @@ use crate::vault::{
     io, FileStore, ImportWords, MemoryStore, SecureStore, StoreError, StoreLock, StorePolicy,
     StoredItem, Unlock,
 };
-use crate::{Limits, RuntimeChoice, SdkConfig};
+use crate::{Limits, RuntimeChoice, Sdk, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};

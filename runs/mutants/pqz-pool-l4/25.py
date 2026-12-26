@@ -52,10 +52,10 @@ TASKS["25"] = [
         "signed_form_row_carries_signed_form_over_empty_acc_hint",
     ),
     _t25(
-        "store-only-signer-asked-in-abi",
+        "store-row-of-an-abi-signer-in-json",
         _V,
-        "abi: paths.endpoints.contains_key(&s.ua),",
-        "abi: true,",
+        "Encoding::Abi => (pqz_request_row_abi(&row)?, verify::Encoding::Abi),",
+        "Encoding::Abi => (row.to_string().into_bytes(), verify::Encoding::Json),",
         "a_webauthn_signer_is_counted_and_asked_in_abi",
     ),
     _t25(

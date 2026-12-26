@@ -67,7 +67,7 @@ async fn a_step_b_is_proved_from_the_scan_and_again_after_a_rotation() {
         let p = ready(w.owed(&nf, own(true)).await.unwrap());
         assert_eq!(
             (p.entry(), w.owed_proofs()),
-            ("mtxPoolWithdrawStepB", proofs)
+            ("mtxPoolWithdrawStepB".into(), proofs)
         );
         let m = &p.t.message;
         assert_eq!(text(&m["recipientKeyVersion"]), version.to_string());
@@ -138,8 +138,8 @@ fn a_record_says_what_it_owes() {
     let of = |s: &Spend| Parent::of(s, "0x", 5, &[[1; 32], [2; 32]]);
     let p = of(&s);
     let (cw, _, to, fee) = p.pays.unwrap();
-    assert_eq!((cw, to, fee), (digest(el(&d(7))), [3; 32], 9));
-    assert_eq!(p.link, Some((digest(el(&d(20))), 4)));
+    assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
+    assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));
     assert_eq!((p.auditor, p.until, p.deposit_no), (Some([2; 32]), None, 5));
     s.link.linked = true;
     assert!(of(&s).link.is_none() && of(&s).pays.is_some());

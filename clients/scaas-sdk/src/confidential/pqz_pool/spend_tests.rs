@@ -58,7 +58,7 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
     w.land();
     let id = one(&w.scan().await).id.clone();
     let p = w.spends(w.withdraw(&id, 300)).await.unwrap();
-    assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdraw", 1));
+    assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdraw".into(), 1));
     let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
     let m = &p.t.message;
     assert_eq!(text(&m["amount"]), "300");

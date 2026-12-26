@@ -276,7 +276,7 @@ fn a_public_deposit_is_signed_as_shown() {
         else {
             panic!("a public deposit's")
         };
-        assert_eq!((depositor, nonce), (s.at.ua, s.at.nonce));
+        assert_eq!((depositor, nonce), (s.at.ua, s.at.nonce.to_be_bytes()));
         let mut other = shown.clone();
         other["denomination"] = 1.into();
         let got = public(&s.h, Tier::Spend, &s.key, &p, &other);
