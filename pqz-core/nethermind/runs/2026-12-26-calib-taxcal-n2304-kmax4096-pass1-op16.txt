@@ -1,0 +1,20 @@
+# P6f calibration (2026-12-26-calib-taxcal-n2304-kmax4096-pass1-op16) 2026-12-26 05:45:45Z  host f3dfc1d1a03e  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343; n = 1000 per set; cold self-test 0 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.022, n 10000) ⇒ 0.374 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 6: op 1 pqzl 93312; op 1 pqzl 74752; op 16 pqzl_tax 149504; op 16 pqzl_tax 130688; op 16 pqzl_tax 112384; op 16 pqzl_tax 93696
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | pqzl | 93312 | TRANSFER | 22 (20 fresh) | 7.615 | 9.941 | 11.575 | 12.622 | proof bit flips (1000) | 12.622 | 4,716,000 | 6,695,056 (140,020 B) |
+| 1 | pqzl | 74752 | TRANSFER0 | 22 (20 fresh) | 7.325 | 8.687 | 9.864 | 10.756 | proof bit flips (1000) | 10.756 | 4,019,000 | 5,750,591 (121,110 B) |
+| 16 | pqzl_tax | 149504 | TRANSFER-TAX | 21 (20 fresh) | 11.518 | 13.783 | 15.594 | 17.677 | negative.json (30) | 17.677 | 6,604,000 | 9,654,483 (217,481 B) |
+| 16 | pqzl_tax | 130688 | TRANSFER-TAX | 21 (20 fresh) | 10.970 | 12.366 | 13.951 | 17.823 | proof bit flips (1000) | 17.823 | 6,659,000 | 9,443,597 (197,445 B) |
+| 16 | pqzl_tax | 112384 | TRANSFER-TAX | 21 (20 fresh) | 8.479 | 11.322 | 12.733 | 13.827 | proof bit flips (1000) | 13.827 | 5,166,000 | 7,455,443 (163,100 B) |
+| 16 | pqzl_tax | 93696 | TRANSFER-TAX | 21 (20 fresh) | 8.425 | 11.473 | 12.945 | 12.252 | stmt last word (21) | 12.945 | 4,836,000 | 6,870,983 (143,759 B) |
+
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; selftestGas = the smallest row = 4,019,000 (D6, R3)
+
+sanity: every t_row ≤ 60 ms; every honest and MAX_PROOF input fits a direct transaction
+# image scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096-calib sha256:0607a808072de0793388c45b360c8b72efca9194f905ded03f448a48a18462e1; host load before: 2.86 9.70 16.19, after: 4.44 6.95 13.79
+# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load 2.86; capped slots held at the start: none; at the end: none

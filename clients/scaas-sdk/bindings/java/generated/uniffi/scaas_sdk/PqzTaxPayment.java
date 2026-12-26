@@ -33,9 +33,10 @@ public class PqzTaxPayment {
      */
     private boolean readAgreed;
     /**
-     * the person saw that this reference, or this payment, is already paid and goes on
+     * the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+     * goes on
      */
-    private boolean paidConfirmed;
+    private java.util.List<java.lang.String> paidConfirmed;
 
     public PqzTaxPayment(
         KeyRef signer, 
@@ -52,7 +53,7 @@ public class PqzTaxPayment {
         Envelope envelope, 
         java.util.List<java.lang.String> readWith, 
         boolean readAgreed, 
-        boolean paidConfirmed
+        java.util.List<java.lang.String> paidConfirmed
     ) {
         
         this.signer = signer;
@@ -142,7 +143,7 @@ public class PqzTaxPayment {
         return this.readAgreed;
     }
     
-    public boolean paidConfirmed() {
+    public java.util.List<java.lang.String> paidConfirmed() {
         return this.paidConfirmed;
     }
     public void setSigner(KeyRef signer) {
@@ -187,7 +188,7 @@ public class PqzTaxPayment {
     public void setReadAgreed(boolean readAgreed) {
         this.readAgreed = readAgreed;
     }
-    public void setPaidConfirmed(boolean paidConfirmed) {
+    public void setPaidConfirmed(java.util.List<java.lang.String> paidConfirmed) {
         this.paidConfirmed = paidConfirmed;
     }
 
@@ -227,7 +228,7 @@ public class PqzTaxPayment {
               
               readAgreed == t.readAgreed && 
               
-              paidConfirmed == t.paidConfirmed
+              java.util.Objects.equals(paidConfirmed, t.paidConfirmed)
               
             );
         };
@@ -250,7 +251,7 @@ public class PqzTaxPayment {
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(readWith);
         result = 31 * result + java.lang.Boolean.hashCode(readAgreed);
-        result = 31 * result + java.lang.Boolean.hashCode(paidConfirmed);
+        result = 31 * result + java.util.Objects.hashCode(paidConfirmed);
         return result;
     }
 

@@ -26,8 +26,8 @@ use super::zether_tax::{
 };
 use super::zether_tax_fit::TaxForm;
 use super::zether_tax_read::{
-    others, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place, Record,
-    Slot,
+    last_account, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place,
+    Record, Slot,
 };
 use crate::op::pool_door::{tax_doors, Door, Job, TaxDoor};
 use crate::op::row::{Counted, Ends, PoolAttempt, PoolRow};
@@ -116,6 +116,8 @@ struct Plan {
     /// the payment's name with the record's text it was planned from, and its operations then
     slot: (String, Option<String>),
     past: state::Past,
+    /// the other payments of its reference that `fields` names
+    told: state::Told,
     hidden: bool,
 }
 
@@ -496,7 +498,7 @@ async fn plan(
         (k.meta, k.deposits) = (known, Some(counts.clone()));
         slot.keep(&k).await?;
     }
-    let others = others(
+    let last_account = last_account(
         sdk,
         &set,
         Some((&shelf, &h)),
@@ -514,9 +516,10 @@ async fn plan(
         auditor: auditor.as_ref(),
         auditor_check: 0,
         seal: r.reference.seal,
-        others,
+        last_account,
+        by: (&*set, at.chain_uid),
     };
-    let (reference, mut fields) = of.side()?;
+    let (reference, mut fields, told) = of.side()?;
     let delivery = request.is_some();
     let form = of.form(TaxForm {
         entry: ENTRY,
@@ -613,6 +616,7 @@ async fn plan(
         record: k,
         slot: (slot.name, slot.was),
         past: tries.past,
+        told,
         hidden: hidden.is_some(),
     }))
 }
@@ -898,6 +902,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         read_at,
         name: p.slot.0,
         seen: p.past,
+        told: p.told,
         record: None,
     };
     let set = out.t.gas_variants.set(variants).is_ok()

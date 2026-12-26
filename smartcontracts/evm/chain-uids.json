@@ -11,8 +11,8 @@
       "network": "testnet",
       "testnet": true,
       "private": true,
-      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
-      "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19",
+      "genesisHash": "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d",
+      "chainUid": "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5",
       "genesisTimestamp": null,
       "keepsOwnPrecompiles": true,
       "ownPrecompiles": {
@@ -26,13 +26,21 @@
         },
         "mldsa87": {
           "address": "0x000000000000000000000000000000005caa0014",
-          "activation": 1794801450
+          "activation": 0
+        },
+        "fndsa512": {
+          "address": "0x000000000000000000000000000000005caa0015",
+          "activation": 1797164400
+        },
+        "fndsa1024": {
+          "address": "0x000000000000000000000000000000005caa0016",
+          "activation": 1797164400
         }
       },
       "sources": [
-        "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-11-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
+        "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-12-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
       ],
-      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b\u20265b13. Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab\u20263164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448\u2026 in the genesis alloc, EIP-7702 off), 0xa17faef4\u20262ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb\u2026c464 as a fixed constant (owner 2026-10-22)"
+      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b\u20265b13; the RescueVault of 2026-12-03 in its alloc since 2026-12-26 (before it 0x4fae5254\u20261ab2, never a chain's). Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab\u20263164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448\u2026 in the genesis alloc, EIP-7702 off), 0xa17faef4\u20262ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb\u2026c464 as a fixed constant (owner 2026-10-22)"
     },
     {
       "key": "ethereum-mainnet",

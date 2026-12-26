@@ -2279,7 +2279,9 @@ in no field but the commitments and the proof.
 **Tests** (`SDK/tests/confidential_pool_tax.rs`): `pool_tax_one_confirmation`, `pool_tax_fit_before_stepA`,
 `pool_tax_fit_capRead`, `pool_tax_fit_link`, `pool_tax_fit_envelopeCounts`, `pool_tax_warns_untaxed_unfit`,
 `pool_tax_warns_verifier_revocable`, `pool_tax_resplit_prompt`, `pool_tax_never_untaxed_silently`,
-`pool_tax_invoice_nothing_onchain`, `pool_tax_defaults`, `pool_tax_stepA_same_as_untaxed`. The SDK's gas rows per
+`pool_tax_invoice_nothing_onchain`, `pool_tax_defaults`, `pool_tax_stepA_same_as_untaxed`. On the pool a `consumed`
+row spent nothing (OPL-0010, 2c), so the spent operations that `PayIdPaid` names (`spent` in `pqz_tax.rs`) must ask for
+a balance row too, with a consumed pool attempt beside a landed one as the test. The SDK's gas rows per
 chain profile for the entry (`SDK/gas/inputs.json`), provisional where they rest on the provisional price.
 
 - [ ] **Red / Green:** R-sdk; the anvil cases with `--test e2e -- --ignored`. **Mutants** (`TAX_TASK=PE2`): the

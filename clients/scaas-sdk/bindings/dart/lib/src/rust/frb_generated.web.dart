@@ -1065,6 +1065,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzTaxSentAmounts dco_decode_box_autoadd_pqz_tax_sent_amounts(dynamic raw);
+
+  @protected
+  PqzTaxSentRequest dco_decode_box_autoadd_pqz_tax_sent_request(dynamic raw);
+
+  @protected
   PqzTransfer dco_decode_box_autoadd_pqz_transfer(dynamic raw);
 
   @protected
@@ -1508,6 +1514,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ZetherTaxReceived dco_decode_box_autoadd_zether_tax_received(dynamic raw);
 
   @protected
+  ZetherTaxSentRequest dco_decode_box_autoadd_zether_tax_sent_request(
+    dynamic raw,
+  );
+
+  @protected
   ZetherTransfer dco_decode_box_autoadd_zether_transfer(dynamic raw);
 
   @protected
@@ -1846,6 +1857,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzTaxChange> dco_decode_list_pqz_tax_change(dynamic raw);
 
   @protected
+  List<PqzTaxSentPayment> dco_decode_list_pqz_tax_sent_payment(dynamic raw);
+
+  @protected
   Uint16List dco_decode_list_prim_u_16_strict(dynamic raw);
 
   @protected
@@ -1915,6 +1929,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<ZetherTaxReceived> dco_decode_list_zether_tax_received(dynamic raw);
+
+  @protected
+  List<ZetherTaxSentPayment> dco_decode_list_zether_tax_sent_payment(
+    dynamic raw,
+  );
 
   @protected
   ListedDex dco_decode_listed_dex(dynamic raw);
@@ -2088,6 +2107,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzHiddenFee? dco_decode_opt_box_autoadd_pqz_hidden_fee(dynamic raw);
 
   @protected
+  PqzTaxSentAmounts? dco_decode_opt_box_autoadd_pqz_tax_sent_amounts(
+    dynamic raw,
+  );
+
+  @protected
   ProfileUnlock? dco_decode_opt_box_autoadd_profile_unlock(dynamic raw);
 
   @protected
@@ -2232,6 +2256,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzTaxSeal dco_decode_pqz_tax_seal(dynamic raw);
+
+  @protected
+  PqzTaxSent dco_decode_pqz_tax_sent(dynamic raw);
+
+  @protected
+  PqzTaxSentAmounts dco_decode_pqz_tax_sent_amounts(dynamic raw);
+
+  @protected
+  PqzTaxSentPayment dco_decode_pqz_tax_sent_payment(dynamic raw);
+
+  @protected
+  PqzTaxSentRequest dco_decode_pqz_tax_sent_request(dynamic raw);
 
   @protected
   PqzTransfer dco_decode_pqz_transfer(dynamic raw);
@@ -2421,6 +2457,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   TaxSellerMatch dco_decode_tax_seller_match(dynamic raw);
+
+  @protected
+  TaxSentReference dco_decode_tax_sent_reference(dynamic raw);
 
   @protected
   TokenBalance dco_decode_token_balance(dynamic raw);
@@ -2805,6 +2844,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherTaxSeal dco_decode_zether_tax_seal(dynamic raw);
+
+  @protected
+  ZetherTaxSent dco_decode_zether_tax_sent(dynamic raw);
+
+  @protected
+  ZetherTaxSentPayment dco_decode_zether_tax_sent_payment(dynamic raw);
+
+  @protected
+  ZetherTaxSentRequest dco_decode_zether_tax_sent_request(dynamic raw);
 
   @protected
   ZetherTransfer dco_decode_zether_transfer(dynamic raw);
@@ -3729,6 +3777,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzTaxSentAmounts sse_decode_box_autoadd_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentRequest sse_decode_box_autoadd_pqz_tax_sent_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzTransfer sse_decode_box_autoadd_pqz_transfer(SseDeserializer deserializer);
 
   @protected
@@ -4328,6 +4386,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherTaxSentRequest sse_decode_box_autoadd_zether_tax_sent_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherTransfer sse_decode_box_autoadd_zether_transfer(
     SseDeserializer deserializer,
   );
@@ -4714,6 +4777,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  List<PqzTaxSentPayment> sse_decode_list_pqz_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint16List sse_decode_list_prim_u_16_strict(SseDeserializer deserializer);
 
   @protected
@@ -4799,6 +4867,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<ZetherTaxReceived> sse_decode_list_zether_tax_received(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ZetherTaxSentPayment> sse_decode_list_zether_tax_sent_payment(
     SseDeserializer deserializer,
   );
 
@@ -5004,6 +5077,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzTaxSentAmounts? sse_decode_opt_box_autoadd_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProfileUnlock? sse_decode_opt_box_autoadd_profile_unlock(
     SseDeserializer deserializer,
   );
@@ -5172,6 +5250,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzTaxSeal sse_decode_pqz_tax_seal(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSent sse_decode_pqz_tax_sent(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSentAmounts sse_decode_pqz_tax_sent_amounts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentPayment sse_decode_pqz_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxSentRequest sse_decode_pqz_tax_sent_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PqzTransfer sse_decode_pqz_transfer(SseDeserializer deserializer);
@@ -5371,6 +5467,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   TaxSellerMatch sse_decode_tax_seller_match(SseDeserializer deserializer);
+
+  @protected
+  TaxSentReference sse_decode_tax_sent_reference(SseDeserializer deserializer);
 
   @protected
   TokenBalance sse_decode_token_balance(SseDeserializer deserializer);
@@ -5825,6 +5924,19 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherTaxSeal sse_decode_zether_tax_seal(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxSent sse_decode_zether_tax_sent(SseDeserializer deserializer);
+
+  @protected
+  ZetherTaxSentPayment sse_decode_zether_tax_sent_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherTaxSentRequest sse_decode_zether_tax_sent_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ZetherTransfer sse_decode_zether_transfer(SseDeserializer deserializer);
@@ -7057,6 +7169,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_sent_request(
+    PqzTaxSentRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_transfer(
     PqzTransfer self,
     SseSerializer serializer,
@@ -7828,6 +7952,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_zether_tax_sent_request(
+    ZetherTaxSentRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_zether_transfer(
     ZetherTransfer self,
     SseSerializer serializer,
@@ -8300,6 +8430,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_pqz_tax_sent_payment(
+    List<PqzTaxSentPayment> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_16_strict(
     Uint16List self,
     SseSerializer serializer,
@@ -8425,6 +8561,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_list_zether_tax_received(
     List<ZetherTaxReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_zether_tax_sent_payment(
+    List<ZetherTaxSentPayment> self,
     SseSerializer serializer,
   );
 
@@ -8676,6 +8818,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_profile_unlock(
     ProfileUnlock? self,
     SseSerializer serializer,
@@ -8881,6 +9029,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_pqz_tax_seal(PqzTaxSeal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_sent(PqzTaxSent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_sent_amounts(
+    PqzTaxSentAmounts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_sent_payment(
+    PqzTaxSentPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_sent_request(
+    PqzTaxSentRequest self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_pqz_transfer(PqzTransfer self, SseSerializer serializer);
@@ -9113,6 +9282,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_tax_seller_match(
     TaxSellerMatch self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_tax_sent_reference(
+    TaxSentReference self,
     SseSerializer serializer,
   );
 
@@ -9724,6 +9899,21 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_zether_tax_seal(ZetherTaxSeal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_sent(ZetherTaxSent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_tax_sent_payment(
+    ZetherTaxSentPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_tax_sent_request(
+    ZetherTaxSentRequest self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_zether_transfer(

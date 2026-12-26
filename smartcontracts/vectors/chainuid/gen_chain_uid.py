@@ -34,8 +34,8 @@ WIDTH = (
 
 # Computed outside the helper (cast keccak, pycryptodome, eth_hash; spec §3): the file is anchored to them.
 LITERALS = {
-    ("0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2", 22779): (
-        "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
+    ("0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d", 22779): (
+        "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5"
     ),
     ("0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3", 1): (
         "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053"

@@ -7,6 +7,7 @@
 #   PASS=3 ... calibrate.sh pqz1 --fndsa-multi                     only the FNDSA_MULTI rows (plan 2026-12-13-fndsa-multi-l01
 #                                                                    Task 14): ...-fndsa-multi-engine-pqz.json holds the seven
 #                                                                    rows and fndsaMultiSelftestGas, for add-schedule.py --fndsa-multi
+#   PASS=1 STEP=op16 [RUNS=<dir>] ... calibrate.sh <label> <args>  a named part of a pass: ...-pass1-op16*, in <dir> (default runs)
 # A pass writes only its run directory (fndsa-precompile FP-10): chain/engine-pqz.json changes only through the reset step
 # or add-schedule.py, never by a copy of a pass's output. PASS (a number) is the pass id in every output's name; a pass
 # is never overwritten on the same day. The output label holds the image label (the Merkle hash plan's Task 11,
@@ -30,16 +31,19 @@ case " $* " in
     *" --fndsa-multi "*) SEL=-fndsa-multi ;;
     *) SEL=${1:+-ops$(echo "$*" | tr -cd 0-9)} ;;
 esac
+[ -z "${STEP:-}" ] || SEL=-$STEP
 D=$(date +%F)-calib-$L-pass$P$SEL
-mkdir -p runs
-for f in "runs/$D.txt" "runs/$D-pq.json" "runs/$D-engine-pqz.json"; do
+R=${RUNS:-runs}
+mkdir -p "$R"
+R=$(cd "$R" && pwd)
+for f in "$R/$D.txt" "$R/$D-pq.json" "$R/$D-engine-pqz.json"; do
     if [ -e "$f" ]; then
         echo "$f exists: a pass is never overwritten on the same day (another PASS)" >&2
         exit 2
     fi
 done
 PRE="load before: $(cut -d" " -f1-3 /proc/loadavg)"
-docker run --rm --memory 4g --cpus 4 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$(pwd)/runs:/out" "$TAG" \
+docker run --rm --memory 4g --cpus 4 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$R:/out" "$TAG" \
     run /opt/pqz-calibrate/data/corpus.jsonl /opt/pqz-calibrate/data/fresh.jsonl /opt/pqz-calibrate/data/ua /out --label "$D" "$@"
-echo "# image $TAG $(docker image inspect "$TAG" --format '{{.Id}}'); host $PRE, after: $(cut -d" " -f1-3 /proc/loadavg)" >>"runs/$D.txt"
-tail -1 "runs/$D.txt"
+echo "# image $TAG $(docker image inspect "$TAG" --format '{{.Id}}'); host $PRE, after: $(cut -d" " -f1-3 /proc/loadavg)" >>"$R/$D.txt"
+tail -1 "$R/$D.txt"

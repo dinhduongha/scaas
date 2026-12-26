@@ -1,0 +1,9 @@
+# C1 mutants at commit 133f02c9c (name | outcome | test)
+bp2-of-the-fifth-proof-left-out | killed | forge test --match-path 'test/zether/ZetherTaxMsm.t.sol' --match-test '^test_rangeEquationsAloneRefused_tax\('
+the-point-S-left-out | killed | forge test --match-path 'test/zether/ZetherTaxDifferential.t.sol' --match-test '^test_differential_narrow\('
+a-changed-last-R-taken | killed | forge test --match-path 'test/zether/ZetherTaxDifferential.t.sol' --match-test '^test_differential_narrow\('
+the-taxed-decoder-without-its-tag | killed | forge test --match-path 'test/zether/ZetherTaxVerifier.t.sol' --match-test '^test_oneIdOrTagChanged_refused\('
+the-taxed-decoder-without-its-id | killed | forge test --match-path 'test/zether/ZetherTaxVerifier.t.sol' --match-test '^test_oneIdOrTagChanged_refused\('
+the-built-decoder-without-its-tag | killed | forge test --match-path 'test/zether/ZetherTaxVerifier.t.sol' --match-test '^test_oneIdOrTagChanged_refused\('
+the-built-decoder-without-its-id | killed | forge test --match-path 'test/zether/ZetherTaxVerifier.t.sol' --match-test '^test_oneIdOrTagChanged_refused\('
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

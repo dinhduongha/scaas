@@ -14,7 +14,7 @@ TASKS["15"] = [
     # with none kept the attested member shown as verified
     ("cust-unverified-approves", [(_C, "let mut member = ask(None)?;", 'let mut member = ask(None)?.or(a.get("member").and_then(Value::as_str).map(str::to_owned));')], _ROWS, "role3/none-kept"),
     # a record this seed did not build: the refusal swallowed, an answer given
-    ("cust-attests-foreign-record", [(_C, 'let out = h.door("poolCustodyAttest", &b, &handles)?;', 'let out = h.door("poolCustodyAttest", &b, &handles).unwrap_or_else(|_| "{}".into());')], _ATT, "called `Result::unwrap_err()`"),
+    ("cust-attests-foreign-record", [(_C, 'let out = h.door("poolCustodyAttest", &b, &handles)?;', 'let out = h.door("poolCustodyAttest", &b, &handles).unwrap_or_else(|_| "{}".into());')], _ATT, "role1/own: {}"),
     # the kept attestation held to its own record, not to the registered one
     ("cust-ignores-registered-hash", [(_C, '"registered": hex(registered)', '"registered": record.get("kemPkHash").cloned().unwrap_or(json!(hex(registered)))')], _KEPT, "the losing proposal's approval"),
     ("cust-role1-payee-unchecked", [(_C, "                1,\n                verdict(g, &q, a)?,", '                1,\n                verdict(g, &q, a).or_else(|_| Ok::<_, SdkError>(a.get("member").and_then(Value::as_str).map(str::to_owned)))?,')], _PAYEE, "another payee"),

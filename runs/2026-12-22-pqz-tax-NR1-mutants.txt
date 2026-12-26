@@ -1,0 +1,72 @@
+# NR1 mutants at commit 3d2663012 (name | outcome | test)
+m1-the-ceiling-ends-with-the-verdict | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+m1-the-gap-fill-keeps-the-ceiling | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+m4-the-auth-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
+m4-the-verdict-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
+m2-rows-before-a-gap-kept | killed | ../scripts/capped cargo test --lib -- auditor_index_answers_after_changes_and_a_reorg
+m11-the-gap-filler-read-as-the-job | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m11-an-earlier-replacement-read-as-the-gap-filler | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m11-dead-by-the-clock | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m3-the-agreed-block-not-checked-again | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_one_source_at_one_block
+m3-a-record-read-at-the-head | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+m5-the-creation-flag-of-one-family-only | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+m5-another-byte-of-the-slot | killed | ../scripts/capped cargo test --lib -- auditor_list_is_the_pinned_byte
+m8-the-index-follows-the-feeds-range | killed | ../scripts/capped cargo test --lib -- auditor_index_failure_does_not_stop_the_feed
+m12-back-in-the-queue-at-start | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
+m12-a-nonce-used-by-another-read-as-consumed | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
+m13-the-nonce-read-at-latest | killed elsewhere | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-nodes-clock | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-header-of-another-node | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-deadline-exclusive | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-submit-ends-by-the-clock | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-send-ends-by-the-clock | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-the-contracts-own-expiry-read-at-latest | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-a-stuck-job-let-go | killed | ../scripts/capped cargo test --lib -- an_expired_stuck_job_waits_for_its_nonce
+m12-an-orphans-revert-without-a-read | killed | ../scripts/capped cargo test --lib -- a_refused_tracked_job_is_judged_by_its_nonce
+send-past-the-job-deadline | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_ends_and_names_the_signed_one
+the-enforced-deadline-narrowed | killed | ../scripts/capped cargo test --lib -- a_job_deadline_never_outlives_the_signed_one
+block-number-deadline-judged-on-time | killed | ../scripts/capped cargo test --lib -- a_block_number_deadline_is_judged_on_the_block_number
+a-settlement-ends-with-its-last-leg | killed | ../scripts/capped cargo test --lib -- a_plan_ends_on_the_earliest_deadline_of_its_legs
+a-batch-ends-with-its-first-settlement | killed | ../scripts/capped cargo test --lib -- a_dex_call_ends_with_the_orders_it_carries
+held-job-in-the-poll | killed elsewhere | ../scripts/capped cargo test --lib -- held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting
+held-jobs-take-the-polls-places | killed | ../scripts/capped cargo test --lib -- held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting
+no-deadline-job-dead-as-expired | killed | ../scripts/capped cargo test --lib -- a_job_without_a_signed_deadline_ends_send_window_closed
+expired-by-the-node-clock | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_ends_and_names_the_signed_one
+job-held-for-a-deadline | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_ends_and_names_the_signed_one
+send-window-reason-without-the-deadline | not loaded | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_ends_and_names_the_signed_one
+an-unread-expiry-is-dead | killed | ../scripts/capped cargo test --lib -- an_expired_hedera_job_waits_on_a_relay_without_pinned_reads
+block-number-from-the-smaller-header-word | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+the-l1-block-number-not-read | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+used-nonce-without-the-second-ask | killed | ../scripts/capped cargo test --lib -- an_expired_stuck_job_waits_for_its_nonce
+used-nonce-job-dropped-unreported | killed | ../scripts/capped cargo test --lib -- an_expired_stuck_job_waits_for_its_nonce
+used-nonce-job-without-a-read-queued | killed | ../scripts/capped cargo test --lib -- a_refused_tracked_job_is_judged_by_its_nonce
+used-nonce-tree-job-consumed | killed | ../scripts/capped cargo test --lib -- a_refused_tracked_job_is_judged_by_its_nonce
+a-price-ends-a-tracked-job | killed | ../scripts/capped cargo test --lib -- a_tracked_priced_relay_job_is_rechecked_after_a_restart
+hedera-fill-before-the-deadline | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-slot-never-filled | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-job-dead-before-its-slot-is-taken | killed | ../scripts/capped cargo test --lib -- an_unreadable_hedera_job_in_flight_waits_for_its_slot
+hedera-a-refused-fill-unsaid | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-refused-fill-not-signed-again | survived | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-fill-from-an-unfunded-lane | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-lower-nonce-is-a-used-slot | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-used-slot-without-a-read-queued | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-slot-used-on-one-round | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+an-exchange-ends-with-its-last-order | killed | ../scripts/capped cargo test --lib -- a_dex_call_ends_with_the_orders_it_carries
+an-exchange-batch-ends-with-its-first-plan | killed | ../scripts/capped cargo test --lib -- a_dex_call_ends_with_the_orders_it_carries
+54 mutants, 50 killed, 3 survived (2 killed elsewhere), 1 not loaded
+# NR1 mutants at commit 3ca776e7c (name | outcome | test)
+m13-the-nonce-read-at-latest | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+held-job-in-the-poll | killed | ../scripts/capped cargo test --lib -- held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting
+send-window-reason-without-the-deadline | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_ends_and_names_the_signed_one
+hedera-fill-before-the-deadline | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-slot-never-filled | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-job-dead-before-its-slot-is-taken | killed | ../scripts/capped cargo test --lib -- an_unreadable_hedera_job_in_flight_waits_for_its_slot
+hedera-a-refused-fill-unsaid | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-refused-fill-sent-again-as-it-was | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-sent-fill-forgotten | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-sent-fill-read-as-another | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-fill-from-an-unfunded-lane | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-lower-nonce-is-a-used-slot | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-used-slot-without-a-read-queued | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-slot-used-on-one-round | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded

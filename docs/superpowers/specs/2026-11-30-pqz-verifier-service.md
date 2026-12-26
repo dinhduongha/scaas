@@ -227,6 +227,43 @@ for this entry alone:
   relayer restriction of the signed form's envelope: one signed with `MODE_RESTRICT_RELAYER` is landed by the
   relayer it names and by no one else (`MetaTxUnauthorizedRelayer`), on this entry as on every built debit.
 
+**Change (2026-12-25; auditor by sender, [ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010) and
+[ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012); SPECIFIED on the routes of this spec, which are not served, so
+nothing is migrated; UNAUDITED): a payment names its auditor in three fields of `op`.** The signed payment carries
+`auditorUA`, `auditorKeyVersion` and `auditorCheck` since ABS-0010, and ABS-0012 asks them of the verifier service as
+named inputs; the request of VS-0001 had no field for them. For the entries of op 1, op 7 and op 16
+(`mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`, `mtxConfidentialPayWithTax`), and for no
+other entry:
+
+- **Fields.** `op.auditorUA` (bytes32, the auditor the sender names), `op.auditorKeyVersion` (uint64, that auditor's key
+  version the sender encrypted to) and `op.auditorCheck` (uint8: 0 no check, 1 the sender's auditor, 2 the recipient's;
+  [ABS-0015](2026-12-24-auditor-by-sender.md#ABS-0015)). All three are required; a payment without the auditor copy
+  states them as 0, as the token takes them. One of them missing is `BAD_REQUEST`; `auditorCheck` above 2 is
+  `BAD_REQUEST` (no state lifts it). On any other entry their presence is `BAD_REQUEST` (VS-0001). In the binary form they are
+  inside a payment's `<Args>` ([the Change of 2026-12-26](#vs-payment-auditor)), so inside `requestId` (VS-0002): a
+  request that names another auditor is another request.
+- **The digests.** `authDigest` is the token's typed digest of `PqzAuth` and `taxAuthDigest` of `PqzTaxAuth`; both
+  structs end, after `proofHash`, with the words `bytes32 auditorUA`, `uint64 auditorKeyVersion`, `uint8 auditorCheck`
+  (ABS-0010). The verifier takes these three words from `op` and everything before them as stated above (the op byte
+  from the map, the header words, for op 16 the block words and `taxClass`, `bodyHash`, `proofHash`). A `pqzAuth`
+  signed over other values of the three is `SUBJECT_SIG_INVALID`. `poolAuth` and `requestDigest` do not change: no pool
+  entry names an auditor ([ABS-0009](2026-12-24-auditor-by-sender.md#ABS-0009)).
+- **The statement** (VS-0018 step 6). The token's statement view takes the three fields beside `op.args` and
+  `op.binding` (`transferSingleStatement`, `transferStatement` and the taxed statement view, each
+  `(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`) and holds them against the chain as the landing does. A
+  refusal there is the contract's, answered by name with the contract's error and its words (public state only):
+  `AUDITOR_REFUSED` for `AuditorNotListed` and `AuditorNotAssigned` (the list or the assignment may flip back: ask
+  again), `AUDITOR_KEY_MOVED` for `AuditorKeyMoved` (final only when `signedVersion` is below `currentVersion`); any
+  other revert stays `STATEMENT_VIEW_REVERTED`. The statement's format does not change: the auditor's key is bound through
+  `bodyHash`.
+- **The key** (VS-0018 step 7). With `auditorOn` the auditor's key that passes CTR-PQZ-0030 is the **named**
+  auditor's record at `auditorKeyVersion`, at the token's scope: never the key of the token's `auditorUA()` of the
+  current epoch. A pool entry and a disclosure are unchanged (the token's shared auditor of the recorded epoch; the
+  entry's auditor, `auditorUAOf(entryRef)`).
+- **The code.** The kept route `POST /v1/pqz-verdict` of the reference service takes the same three names in `op` and
+  applies the statement and key rules above (BUILT, UNAUDITED; its README). The request of VS-0001 and VS-0007, the
+  digests the service builds for `pqzAuth` and both transports of this spec: SPECIFIED.
+
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
 `VALID_UNTIL_RANGE`. Both caps are service configuration; a client learns them by refusal or from the operator.

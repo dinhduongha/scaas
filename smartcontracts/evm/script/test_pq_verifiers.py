@@ -462,7 +462,7 @@ def sender_runtime_profile_confined():
     wrapper simulation and no send. The control, the same content keyed to a test chain id, simulates and sends every
     creation."""
     tn = TESTNET["genesisHash"]
-    listed = Chain(chain_id=22779, block0=tn, ts=1000, code=[addr(0), addr(1)])  # the row's two active kinds there
+    listed = Chain(chain_id=22779, block0=tn, ts=1000, code=[addr(0), addr(1), addr(2)])  # the row's three active kinds
     for what, chain, e in (
         ("another block 0", Chain(), env(genesis="0x" + "b1" * 32)),
         ("a listed chain", listed, env(chain_id=22779, genesis=tn)),

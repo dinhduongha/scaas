@@ -14,3 +14,7 @@ address-matrix-from-caller | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 # 6 mutants at commit 2526e736c (name | outcome | test)
 request-signed-before-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact published_request_ak_of_other_seed_not_signed
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 6 mutants at commit 4d88d6e08 (name | outcome | test)
+issue-seq-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refused_seq_not_current_count
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933539093, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

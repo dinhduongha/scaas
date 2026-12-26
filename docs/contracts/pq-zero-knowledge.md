@@ -2399,9 +2399,9 @@ through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_k
 `Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
 **The contract and deploy side** (FP-6, FP-9, FP-11, FP-16: `FndsaVerifier` on a precompile, `DeployBase`'s one
 decider, the flag `FNDSA_PRECOMPILE`) is BUILT on branch `pqz-pool-l2-u`, UNAUDITED; its rule, files and tests are in
-[accounts.md](accounts.md#fndsa-precompile-path). No chain profile lists a Falcon address, so no verifier deployed on a
-listed chain calls these addresses and both Falcon kinds stay on the Solidity path there; the path has run on a local
-copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
+[accounts.md](accounts.md#fndsa-precompile-path). The SCaaS testnet's chain profile alone lists the Falcon addresses, for the
+genesis of its next reset; on every other listed chain both Falcon kinds stay on the Solidity path. The path has run on a
+local copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
 the published gas rows.
 
 ### 9.3 Gas model
@@ -2525,7 +2525,9 @@ allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active sche
 unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
 fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000,
 `poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
-([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The pool self-test, op 15, is not a row either
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The taxed payments' rows, ops 16 and 17, are
+calibrated since 2026-12-26 at `n2304-kmax4096` (4,836,000 to 11,105,000,
+[tax-calibration](../decisions/CTR-PQZ-0011.md#tax-calibration)). The pool self-test, op 15, is not a row either
 ([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
 input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
 digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the
@@ -2937,7 +2939,11 @@ only if it is an EIP-1167 proxy of a configured release whose code names the pin
 length and word 32 (the token's own `proofSystemId`: `PQZL_SPLIT_ID` with the sealed opening, K3-0004), the token's own view
 rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`, which the precompile never serves)
 answers `…01`, and every named key passes [CTR-PQZ-0030](#CTR-PQZ-0030) on its scoped record (class 2 scope 0, class 3 the
-token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. The probe signs only the fixed 27-byte probe statement (every statement a token
+token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. A payment's auditor key is the named auditor's at the named
+version (`op.auditorUA`, `op.auditorKeyVersion`; ABS-0001), never the token's shared `auditorUA()`; its list entry, version and
+assignment are judged by the token's statement view, before any proof is run (tests `named_list_auditor_signs`,
+`named_auditor_refusals`, `named_auditor_key_checked`; what each refusal means for an operator:
+[ops.md](../node/ops.md#pqz-verifier-auditor-refusals)). The probe signs only the fixed 27-byte probe statement (every statement a token
 hashes is at least 640 bytes, so a real debit refuses it `PqzVerdictMismatch(3)`), for an `OFFCHAIN` token naming this verifier,
 or, as a `proposal` probe (§4.2's typo guard of `next`), naming another verifier or none. Reads follow
 [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) by failover (one node, one block per request, the block by number), or with

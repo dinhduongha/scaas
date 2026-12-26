@@ -1,0 +1,46 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 1,
+          "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+          "stmtLen": 93312,
+          "gas": 4716000
+        },
+        {
+          "op": 1,
+          "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+          "stmtLen": 74752,
+          "gas": 4019000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 149504,
+          "gas": 6604000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 130688,
+          "gas": 6659000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 112384,
+          "gas": 5166000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 93696,
+          "gas": 4836000
+        }
+      ],
+      "selftestGas": 4019000
+    }
+  ]
+}

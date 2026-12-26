@@ -328,7 +328,7 @@ fn negative_int_two_complement() {
     assert_eq!(one("int8", json!("")).err(), Some(Error::Argument));
 }
 
-/// The caps of spec §9.3 (typed data): 64 KiB, JSON depth 8, 32 struct types, 64 fields, type references 8 deep, arrays of
+/// The caps of spec §9.3 (typed data): 1.25 MiB, JSON depth 8, 32 struct types, 64 fields, type references 8 deep, arrays of
 /// 1,024; each at its cap passes, one past it is `Argument`.
 #[test]
 fn typed_data_bounds() {
@@ -349,8 +349,8 @@ fn typed_data_bounds() {
         assert_eq!(b.len(), n);
         TypedData::from_json(&b).map(|_| ())
     };
-    assert!(sized(64 * 1024).is_ok());
-    assert_eq!(sized(64 * 1024 + 1).err(), Some(Error::Argument));
+    assert!(sized(1_310_720).is_ok());
+    assert_eq!(sized(1_310_721).err(), Some(Error::Argument));
     // JSON depth: a value nested in arrays of the message ([[..]] inside {"message": {"v": ...}})
     let deep = |n: usize| {
         let ty = format!("uint8{}", "[]".repeat(n));
@@ -456,6 +456,76 @@ fn typed_data_bounds() {
     assert!(huge.len() < 200);
     let t = TypedData::from_json(huge).unwrap();
     assert_eq!(t.digest().err(), Some(Error::Argument));
+}
+
+/// Typed data at the cap made of the smallest members, under a struct whose type text is half of it: read and hashed (each type
+/// looked up and hashed once per digest: work of the length, not of the length times the members); one character more refused.
+#[test]
+fn typed_data_of_small_members_at_the_cap() {
+    let cap = 1_310_720;
+    // {td {message {v [ [ { [ : 7 deep; 1,024 items at most in each array
+    let long = "x".repeat(cap / 2);
+    let text = |items: usize| {
+        let row = |n: usize| format!("[{}]", vec![r#"{"a":[]}"#; n].join(","));
+        let mut rows = vec![row(1024); items / 1024];
+        rows.push(row(items % 1024));
+        format!(
+            r#"{{"types":{{"S":[{{"name":"v","type":"T[][]"}}],"T":[{{"name":"a","type":"U[]"}}],"U":[{{"name":"{long}","type":"uint8"}}]}},"primaryType":"S","domain":{{}},"message":{{"v":[{}]}}}}"#,
+            rows.join(",")
+        )
+    };
+    let items = (cap - text(0).len()) / 9 - 128;
+    let mut b = text(items).into_bytes();
+    assert!(
+        items > 70_000 && b.len() <= cap,
+        "{items} items, {} B",
+        b.len()
+    );
+    b.resize(cap, b' ');
+    let t = TypedData::from_json(&b).unwrap();
+    let hash = |types: &str, words: &[[u8; 32]]| {
+        keccak256(&[&keccak256(types.as_bytes())[..], &words.concat()].concat())
+    };
+    let u = format!("U(uint8 {long})");
+    let one = hash(&format!("T(U[] a){u}"), &[keccak256(b"")]);
+    let row = |n: usize| keccak256(&vec![one; n].concat());
+    let mut rows = vec![row(1024); items / 1024];
+    rows.push(row(items % 1024));
+    let want = hash(
+        &format!("S(T[][] v)T(U[] a){u}"),
+        &[keccak256(&rows.concat())],
+    );
+    assert_eq!(t.struct_hash().unwrap(), want);
+    b.push(b' ');
+    assert_eq!(TypedData::from_json(&b).err(), Some(Error::Argument));
+}
+
+/// A PQZ debit with a proof of the PQZH bound (327,680 B, 655,362 characters) is read from its JSON to the digest of the builder.
+#[test]
+fn typed_data_takes_a_pqzh_proof() {
+    let t = load("typed/typed_ops.json");
+    let op = &t["ops"]["UAPqzTransferSingle"];
+    let d = &op["domains"].as_object().unwrap().values().next().unwrap()["domain"];
+    let build = |message: &Value| {
+        scaas_typed_data(
+            "UAPqzTransferSingle",
+            d["name"].as_str(),
+            &b20(&d["verifyingContract"]),
+            chain_id(&d["chainId"]),
+            &b32(&d["salt"]),
+            message,
+        )
+        .unwrap()
+    };
+    let mut m = op["message"].clone();
+    m["proof"] = format!("0x{}", "5a".repeat(327_680)).into();
+    let built = build(&m);
+    let text = built.to_value().to_string();
+    assert!(text.len() > 655_362);
+    let read = TypedData::from_json(text.as_bytes()).expect("a proof of 327,680 B");
+    assert_eq!(read.digest().unwrap(), built.digest().unwrap());
+    let other = build(&op["message"]).digest().unwrap();
+    assert_ne!(read.digest().unwrap(), other, "the proof is in the digest");
 }
 
 /// The `EIP712Domain` type is the fields present in `domain`, in EIP-712 order: a supplied `EIP712Domain` in another order, or

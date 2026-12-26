@@ -70,7 +70,8 @@ secp256k1 `m/44'/60'/0'/0/i`; mesh v1 yes. Contracts, relay and index are BUILT 
 ([chain-support.md](chain-support.md)). Exceptions are named in the Notes. **Tier** per [NET-EVM-0020](evm.md#NET-EVM-0020): **tier 1**
 supports Glamsterdam and deploys today; tier 2 deploys once the chain raises its code size; *tier 3* is not yet eligible. A chain
 profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-0019](evm.md#NET-EVM-0019)
-(`smartcontracts/evm/src/chains/<key>/`).
+(`smartcontracts/evm/src/chains/<key>/`). The four short columns at the end of the table summarise
+[chain-support.md §3.2.1](chain-support.md#pq-confidential-evm).
 
 | Chain | Chain id(s) | Tier | Chain profile | PQ signatures | PQZ | PQZ pool | Zether pool | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -94,6 +95,8 @@ profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-001
 | Sei | to survey | not classified | PLANNED, not surveyed | n/s | n/s | n/s | n/s | runs an EVM and CosmWasm side by side (owner 2026-12-05); see Cosmos in [§1.2](#families-non-evm) |
 
 ### <a id="families-non-evm"></a>1.2 Non-EVM
+
+The four short columns at the end of the table summarise [chain-support.md §3.2.2](chain-support.md#pq-confidential-non-evm).
 
 | Family | Chains | Meta-tx mechanism | Subject signature | Relayer lane key | Mesh v1 | Status | PQ signatures | PQZ | PQZ pool | Zether pool |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -362,7 +365,7 @@ chain_uid = keccak256( "scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)
 ```
 
 On EVM and Hedera `genesisHash` is block 0's hash as the RPC reports it and `chainId` the EIP-155 chain id; the SCaaS testnet's
-known answer (`genesisHash` `0x4fae5254…1ab2`, chain id 22779) is `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19`, and
+known answer (`genesisHash` `0xa9962a6f…d87d`, chain id 22779) is `0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5`, and
 the vector file `smartcontracts/vectors/chainuid/chain_uid.json` (BUILT) pins the rows ([spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §3).
 Two chains that share a genesis and differ in chain id (Ethereum and ETC, Avalanche C-Chain and Fuji) have different words. On EVM and Hedera every SCaaS
 contract that checks a signature or binds a digest to a chain exposes it as `chainUid()`, from one of two sources, the same on

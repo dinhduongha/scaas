@@ -1,10 +1,10 @@
 # PQZ taxed confidential payment, part 2: from the PQZ anonymous pool, `R_NOTE_OUT_TAX`
 
 **Status:** SPECIFIED; built, UNAUDITED: the relation and its statement (L0, plan Tasks PA1 to PA7), op 17 in the Nethermind plugin at
-provisional prices (L1, B1), the token entry on kinds 12 and 13 (L2, PC1 to PC6) and, in `ua-rs`, the checked build, the confirmation's values and the readers (L3, PD1 to PD3), with the blob's
+the calibrated prices of `n2304-kmax4096` (L1, B1; [CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration)), the token entry on kinds 12 and 13 (L2, PC1 to PC6) and, in `ua-rs`, the checked build, the confirmation's values and the readers (L3, PD1 to PD3), with the blob's
 reader in `clientkeys`; the L4 SDK (PE1 to PE3), the node's job (PF1, PF2; its allow-lists hold the entry) and the verifier service's row
 (PV1) are not built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
-(§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and by Codex in three runs
+(§10); the transaction's gas by `PqzPoolTaxGas.t.sol`, op 17's prices by the calibration of 2026-12-26. Reviewed once by Fable in two areas and by Codex in three runs
 (the relation and its keys, the contract side, the wallet and privacy) and three closing runs, each P1 and P2 verified
 before its fix (ARCH-POS-0037); not re-reviewed since the third closing run's fixes. Every relation, derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether pool's taxed payment is its own later spec and is never
@@ -1775,7 +1775,8 @@ Each layer has its row here or a PLANNED reason. Build order is the layer order.
   the length is one of that tag's at the set, every field word `< q`, `1 ≤ len(proof) ≤ MAX_PROOF_PQZH`.
 - **Prices:** one chainspec row per `(17, id, stmtLen)` from the calibration of verify
   ([PQP-0053](2026-11-30-pqz-anonymity-verify.md#PQP-0053)); the owner schedules the timing run, and no agent
-  runs it. Until then §10's ceilings are the information.
+  runs it. `n2304-kmax4096`: run and installed on 2026-12-26 ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration)). `n2048-kmax1024` and
+  `n2560-kmax16384`: not measured, §10's ceilings are the information.
 - **The schedule check: op 17's rows belong to the one complete pool row set** (ruled, P12). `pqz-stmt` exports
   op 17's lengths in the pool length table of PQP-0052, and "complete" of
   [PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051) covers them as it covers every other pool row: a
@@ -2207,8 +2208,8 @@ form that no taxed blob equals an op 1 blob's length.
 
 Every figure in this spec is one of: **[measured]**, by the research spike, proved and verified, sizes and counts
 only; **[derived]**, with its working where it stands; or an **[estimate]**. All of this section is for
-`n2304-kmax4096`, the auditor on, the Cauchy matrix (P7). **No time, no gas and no price was measured, and this
-spec ran no measurement.**
+`n2304-kmax4096`, the auditor on, the Cauchy matrix (P7). **This spec ran no measurement of
+time, gas or price**; op 17's prices are the calibration's of 2026-12-26 (below).
 
 **The circuit** (`pqz-core/research/pool-spike/runs/2026-12-22-note-out-tax.txt`, research code, UNAUDITED):
 
@@ -2252,9 +2253,15 @@ example block limit; the decision is PTX-0041's, from the chain's own limits.
 - **Not in the table** [derived]: an envelope adds 1,688 stored bytes, 2,582,640 state gas
   and about 0.11 M regular; the sealed reference 80 B, 122,400 and about 0.006 M; a word of the struct this spec
   has beyond the 48 counted, 2,048 regular each. The forms that fit keep more than 1.8 M under `2^24` and 15 M under 60 M, so none of these decides a fit.
-- **The precompile price is unknown** until a calibration. On a registry-key token the calldata floor stays the
-  larger side up to a price of 9,435,284 (two legs) and 9,476,471 (three legs, one group), against 5,900,000 for
-  today's op 11 row [derived with today's entry work, 1,110,000; the taxed entry's own work is not measured].
+- **The precompile price decides no form's gas** at this set. On a registry-key token the calldata floor stays the
+  larger side up to a price of 9,435,284 (two legs) and 9,476,471 (three legs, one group) [derived with the untaxed
+  entry's work, 1,110,000]; the calibrated prices ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration)) are at most 6,596,000 and 7,448,000 there with the auditor on, 6,870,000
+  and 6,905,000 with it off, and `PqzPoolTaxGas.t.sol` measures each registry-key form at its floor with them. The
+  two-group rows (10,188,000 to 11,105,000) are read by no token at this set: only an opening token has the fee leg's
+  own group here (`S_AUD` = 3), and it makes no precompile call. The dearest form a registry-key token admits, three
+  legs with two envelopes, is 14,650,264 regular, 2,126,952 under `2^24`; the dearest that fits on an opening token, two
+  legs with the reference, 14,701,464, 2,075,752 under. At `n2048-kmax1024` (`S_AUD` = 2) a registry-key token with the
+  auditor does read a two-group row; its price is not measured.
 - **`(1, 1, 2)` exceeds both limits** at this set: the form is specified, the token accepts it, and the SDK and
   the node refuse it by name where the chain's limits do not hold it (P4, PTX-0041). It needs a per-transaction
   cap above 18.7 M and a block above 74.5 M [derived].
@@ -2266,7 +2273,7 @@ example block limit; the decision is PTX-0041's, from the chain's own limits.
 
 **To measure before the plan is fixed** (timing and gas runs are asked for before they start):
 
-1. Verify time and the verifier's peak memory of op 17 per shape, set and matrix, and from them the price rows
+1. (Done at `n2304-kmax4096`, 2026-12-26.) Verify time and the verifier's peak memory of op 17 per shape, set and matrix, and from them the price rows
    (the owner's calibration, [PQP-0053](2026-11-30-pqz-anonymity-verify.md#PQP-0053)); each price against the
    ceilings above.
 2. Prover time and peak memory per shape, native and wasm32: the second group nearly doubles the rows.

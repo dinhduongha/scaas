@@ -19,3 +19,7 @@ door-gone-gateway-admitted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 door-withdraw-payee-pointer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::withdraw_path_by_its_statement
 door-status-fails-on-an-unread-announce | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::job_status_ends_no_row
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 18 mutants at commit 622e8ab3f (name | outcome | test)
+door-status-fails-on-an-unread-announce | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::job_status_ends_no_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51924647722, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

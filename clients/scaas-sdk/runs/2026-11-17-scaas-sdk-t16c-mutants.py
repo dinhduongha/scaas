@@ -32,8 +32,8 @@ MUTANTS = [
      [(D, 'let hash = d.name.ends_with("Compact") || sfield', 'let hash = sfield')],
      T + "pqz_transfer_single_pairs"),
     ("the proof on the async worker",
-     [(Q, "    let out = sdk\n        .heavy(move || {\n            let (_seed, k) = key;\n            Ok(k.call(cmd, &body)?)\n        })\n        .await?;",
-       "    let out = (move || -> Result<String, SdkError> {\n            let (_seed, k) = key;\n            Ok(k.call(cmd, &body)?)\n        })()?;")],
+     [(Q, "    let out = sdk\n        .heavy(move || {\n            let (_seed, k) = key;\n            Ok(zeroize::Zeroizing::new(k.call(cmd, &body)?))\n        })\n        .await?;",
+       "    let out = (move || -> Result<zeroize::Zeroizing<String>, SdkError> {\n            let (_seed, k) = key;\n            Ok(zeroize::Zeroizing::new(k.call(cmd, &body)?))\n        })()?;")],
      T + "proof_runs_off_the_async_workers"),
     # removed 2026-11-20 (review T5): "a PQZ debit through the gateway": a PQZ debit is gateway-relayable since 9f3e640dd (NODE-GW-08); nothing to mutate
     ("P-T16-4: an opening token is a set mismatch",

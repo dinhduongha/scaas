@@ -17,7 +17,7 @@ the chain id moves the derived chainUid.
 
 --check: the committed scaas-testnet/genesis.json (chain id 22779) gives its pinned hash; with the extraData nonce
 zeroed and reset 4's RescueVault account (scaas-testnet/reset4-rescue-vault.json) in place of today's vault (rebuilt
-2026-11-29, owner) it gives 0x9ae9…5b13, the hash the SCaaS testnet's RPC reported after reset 4 (2026-11-15, the same
+2026-12-03, owner) it gives 0x9ae9…5b13, the hash the SCaaS testnet's RPC reported after reset 4 (2026-11-15, the same
 header and alloc) -- the positive control; the pinned hash at chain id 22779 derives chain_uid.json's KAT word; one storage
 value changed gives another hash; a shape outside the validated one is refused.
 
@@ -33,11 +33,12 @@ from eth import keccak256, rlp  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 GENESIS = os.path.join(HERE, "scaas-testnet", "genesis.json")
 RESET4_VAULT = os.path.join(HERE, "scaas-testnet", "reset4-rescue-vault.json")
-# scaas-testnet/genesis.json, chain id 22779: 0x9693692c…5be86 (2026-11-26) -> this (2026-11-29, the rebuilt RescueVault)
-PINNED = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+# scaas-testnet/genesis.json, chain id 22779: 0x9693692c…5be86 (2026-11-26) -> 0x4fae5254…1ab2 (2026-11-29, the rebuilt
+# RescueVault) -> this (2026-12-26, the RescueVault of 2026-12-03)
+PINNED = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
 RESET4 = "0x9ae9048bfd6165d6b25290fa9295ad14e38c3e158371b80049d9a554341e5b13"  # reset 4's block 0 as the live chain answered it
 # smartcontracts/vectors/chainuid/chain_uid.json: PINNED at chain id 22779
-PINNED_UID = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
+PINNED_UID = "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5"
 EMPTY = keccak256(rlp(b""))
 
 

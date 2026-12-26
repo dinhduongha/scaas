@@ -19,6 +19,10 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
   carries; the keys checked are the sender's, the payee's, the tax account's, a fee payee's and, when on, the auditor's
   ([VS-0003](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s Change of 2026-12-22, on this route:
   no `pqzAuth` in the request, the token checks it);
+- a payment (op 1, op 7, op 16) names its auditor in three required fields, `op.auditorUA`, `op.auditorKeyVersion` and
+  `op.auditorCheck` ([ABS-0010](../docs/superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0010)); the token's statement
+  view holds them against the chain as the landing does, and the key checked is the named auditor's at the named version,
+  never the token's `auditorUA()`;
 - every key the statement names passes spec §6 per key version (3g KV-12): its `pqzPop` bytes are stored and hash to
   its `pqzPopHash`, its `R_REG` proof verifies over that version's message, and no other UA or version owns it. The
   keys of an `OFFCHAIN` token are scoped records (CTR-UA-0043): scope 0 (class 2) or, with `pqzOwnKey`, the token
@@ -126,8 +130,8 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
 
 ## Interface
 
-- `POST /v1/pqz-verdict` `{token, chainId, op: {entry, args, binding, amount?, recipient?, unwrap?}, statement, proof,
-  pqzVerifierEpoch}` → `{pqzVerdict, pqzVerdictSig}`; `entry` one of the PQZ proof-carrying entries
+- `POST /v1/pqz-verdict` `{token, chainId, op: {entry, args, binding, amount?, recipient?, unwrap?, auditorUA?,
+  auditorKeyVersion?, auditorCheck?}, statement, proof, pqzVerifierEpoch}` → `{pqzVerdict, pqzVerdictSig}`; `entry` one of the PQZ proof-carrying entries
   (`mtxConfidentialTransfer[Compact]`, `mtxConfidentialTransferSingle[Compact]`, `mtxUnshield`, `mtxUnshieldUnwrap`,
   `mtxConfidentialPayWithTax`;
   `binding` 0 for a direct call, the envelope's binding for a relayed one) or `verifyTransferAmount`. `args` is the entry's
@@ -135,6 +139,11 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
   `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)`,
   of a taxed payment by the entry's record (`taxedEntry`, PTX-0034: leg 2 in the fee blob, kind 2's owner the record's
   `auditorUA`), under the token's ordinary `proofSystemId`.
+  A named auditor the chain refuses is a named refusal (422) before any proof is run, its `detail` the contract's error with its
+  words, public state only: `AUDITOR_REFUSED` (`AuditorNotListed`, `AuditorNotAssigned`): ask again later, the list or the
+  assignment may flip back; `AUDITOR_KEY_MOVED` (`AuditorKeyMoved`): final when `signedVersion` is below `currentVersion`, else
+  ask again. They are the node's two classes for the same errors. A flag above 2 is `BAD_REQUEST`; an auditor named on a statement
+  without the auditor's copy is `STATEMENT_VIEW_REVERTED`.
 - `POST /v1/pqz-verdict/probe` `{token, chainId, proposal?}`: a verdict over the fixed probe statement
   `SCAAS-PQZ-VERIFIER-PROBE-V1` and an empty proof, for an `OFFCHAIN` token of the pinned chain, registry and `chainUid`
   that names this verifier (else `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER`; what the node's `refuse_shield_when_unserved`

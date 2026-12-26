@@ -744,6 +744,115 @@ impl Backend for SqliteStore {
         .await?)
     }
 
+    async fn index_auditors(
+        &self,
+        chain_key: &str,
+        from: i64,
+        to: i64,
+        rows: &[(Vec<u8>, AuditorRows)],
+    ) -> Result<()> {
+        let mut tx = self.begin().await?;
+        for (contract, r) in rows {
+            // a gap (`from` past the last block read) starts the line again: what lies before it is not known to be complete
+            sqlx::query("INSERT INTO auditor_line (chain_key, contract, from_block, to_block) VALUES (?, ?, ?, ?) \
+                         ON CONFLICT (chain_key, contract) DO UPDATE SET to_block = excluded.to_block, from_block = \
+                         CASE WHEN excluded.from_block > to_block + 1 THEN excluded.from_block \
+                         ELSE min(from_block, excluded.from_block) END")
+                .bind(chain_key).bind(contract).bind(from).bind(to).execute(&mut *tx).await?;
+            // the range's blocks are read again; what lies below the line (before a gap) is no longer answered
+            for table in ["auditor_event", "auditor_entry"] {
+                sqlx::query(AssertSqlSafe(format!(
+                    "DELETE FROM {table} WHERE chain_key = ?1 AND contract = ?2 AND (block >= ?3 OR block < \
+                     (SELECT from_block FROM auditor_line WHERE chain_key = ?1 AND contract = ?2))"
+                )))
+                .bind(chain_key)
+                .bind(contract)
+                .bind(from)
+                .execute(&mut *tx)
+                .await?;
+            }
+            for (block, log, c) in &r.changes {
+                let (kind, subject, value, eta) = c.row();
+                sqlx::query("INSERT INTO auditor_event (chain_key, contract, kind, subject, block, log_index, value, eta) \
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+                    .bind(chain_key).bind(contract).bind(kind).bind(subject).bind(block).bind(log).bind(value).bind(eta)
+                    .execute(&mut *tx).await?;
+            }
+            for e in &r.entries {
+                sqlx::query("INSERT INTO auditor_entry (chain_key, contract, auditor, block, log_index, entry_ref, shared, \
+                             auditor_check, epoch, recorded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .bind(chain_key).bind(contract).bind(&e.auditor).bind(e.block).bind(e.log_index).bind(&e.entry_ref)
+                    .bind(e.shared).bind(e.auditor_check).bind(e.epoch).bind(e.recorded)
+                    .execute(&mut *tx).await?;
+            }
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn auditor_line(&self, chain_key: &str, contract: &[u8]) -> Result<Option<(i64, i64)>> {
+        Ok(sqlx::query_as(
+            "SELECT from_block, to_block FROM auditor_line WHERE chain_key = ? AND contract = ?",
+        )
+        .bind(chain_key)
+        .bind(contract)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
+    async fn auditor_subjects(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        group: Option<u32>,
+        after: &[u8],
+        limit: i64,
+    ) -> Result<Vec<(Vec<u8>, i64)>> {
+        let (kind, value) = match group {
+            None => (0, vec![1]),
+            // no UA belongs to group 0: its rows are the UAs taken out of one
+            Some(0) => return Err(StoreError::Invalid("group 0 has no members".into())),
+            Some(g) => (1, g.to_be_bytes().to_vec()),
+        };
+        Ok(sqlx::query_as(
+            "SELECT e.subject, e.eta FROM auditor_event e WHERE e.chain_key = ?1 AND e.contract = ?2 AND e.kind = ?3 \
+             AND e.value = ?4 AND e.subject > ?5 AND NOT EXISTS (SELECT 1 FROM auditor_event n WHERE n.chain_key = ?1 \
+             AND n.contract = ?2 AND n.kind = ?3 AND n.subject = e.subject AND (n.block, n.log_index) > (e.block, e.log_index)) \
+             ORDER BY e.subject LIMIT ?6",
+        )
+        .bind(chain_key)
+        .bind(contract)
+        .bind(kind)
+        .bind(value)
+        .bind(after)
+        .bind(limit.clamp(1, AUDITOR_PAGE))
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    async fn auditor_entries(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        auditor: &[u8],
+        after: (i64, i64),
+        limit: i64,
+    ) -> Result<Vec<AuditorEntry>> {
+        Ok(sqlx::query_as(
+            "SELECT auditor, block, log_index, entry_ref, shared, auditor_check, epoch, recorded FROM auditor_entry \
+             WHERE chain_key = ? AND contract = ? AND auditor = ? AND (block, log_index) > (?, ?) \
+             ORDER BY block, log_index LIMIT ?",
+        )
+        .bind(chain_key)
+        .bind(contract)
+        .bind(auditor)
+        .bind(after.0)
+        .bind(after.1)
+        .bind(limit.clamp(1, AUDITOR_PAGE))
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     async fn release_auditor(&self, chain_key: &str, job_id: i64) -> Result<()> {
         let mut tx = self.begin().await?;
         sqlx::query("DELETE FROM auditor_hold WHERE chain_key = ? AND job_id = ?")

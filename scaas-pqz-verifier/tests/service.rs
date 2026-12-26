@@ -5,7 +5,7 @@
 
 #![recursion_limit = "256"] // `json!` of the taxed payment's 41 fields
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
@@ -14,7 +14,7 @@ use alloy::primitives::hex;
 use alloy::primitives::{address, b256, keccak256, Address, Bytes, Signature, B256, U256};
 use alloy::signers::local::PrivateKeySigner;
 use alloy::signers::SignerSync;
-use alloy::sol_types::{Eip712Domain, SolCall, SolStruct, SolValue};
+use alloy::sol_types::{Eip712Domain, SolCall, SolInterface, SolStruct, SolValue};
 use async_trait::async_trait;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -24,8 +24,8 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 use scaas_pqz_verifier::abi::{
-    tax_statement_call, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R, KemKey,
-    PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
+    tax_statement_call, IPqzAuditor, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R,
+    KemKey, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
 };
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 use scaas_pqz_verifier::{
@@ -63,6 +63,8 @@ const B: B256 = B256::repeat_byte(0xb2);
 const C: B256 = B256::repeat_byte(0xc3);
 const D: B256 = B256::repeat_byte(0xd4);
 const AUD: B256 = B256::repeat_byte(0xad);
+/// An auditor of the token's list beside the shared one (ABS-0003).
+const LISTED: B256 = B256::repeat_byte(0xae);
 const EPOCH: u32 = 3;
 /// A debit's `ownTag` (group 3h): a named field of every debit's args.
 const TAG: B256 = B256::repeat_byte(0x7a);
@@ -171,6 +173,9 @@ struct World {
     verifier: B256,
     epoch: u32,
     auditor: B256,
+    /// the enabled entries of the token's auditor list, and the auditor assigned to a UA (ABS-0002, ABS-0003)
+    listed: HashSet<B256>,
+    assigned: HashMap<B256, B256>,
     /// what every statement view of the token answers
     statement: Vec<u8>,
     keys: HashMap<(B256, u64), Key>,
@@ -211,6 +216,53 @@ struct World {
 }
 
 struct Fake(Mutex<World>);
+
+/// `abi.encodeWithSelector` of an error of static words.
+fn reverted(error: &str, words: &[B256]) -> ChainError {
+    let sel = &keccak256(error)[..4];
+    ChainError::Revert([sel, &words.concat()].concat().into())
+}
+
+impl World {
+    /// `PqzCore._auditor` and `PqzAuditorLib.landing` (ABS-0001, ABS-0015) of a payment's statement view, in their order: without the
+    /// copies no auditor is named; with them the named one is on the list, at its current key version, and under flag 1 or 2 the
+    /// auditor of `from` or of every UA of `to`.
+    fn landing(&self, named: (B256, u64, u8), from: B256, to: &[B256]) -> Result<(), ChainError> {
+        let (ua, signed, check) = named;
+        let word = |v: u64| B256::from(U256::from(v));
+        if st_word(&self.statement, stmt::H_AUDITOR_ON).is_zero() {
+            return match named {
+                (B256::ZERO, 0, 0) => Ok(()),
+                _ => Err(reverted("AuditorForbidden()", &[])),
+            };
+        }
+        if ua != self.auditor && !self.listed.contains(&ua) {
+            return Err(reverted("AuditorNotListed(bytes32)", &[ua]));
+        }
+        let current = self.current.get(&ua).copied().unwrap_or(0);
+        if signed != current {
+            let words = [ua, word(signed), word(current)];
+            return Err(reverted("AuditorKeyMoved(bytes32,uint64,uint64)", &words));
+        }
+        let side = match check {
+            0 => &[][..],
+            1 => &[from][..],
+            2 => to,
+            _ => return Err(reverted("BadAuditorCheck(uint8)", &[word(check.into())])),
+        };
+        for x in side {
+            let a = self.assigned.get(x).filter(|a| self.listed.contains(*a));
+            let resolved = *a.unwrap_or(&self.auditor);
+            if resolved != ua {
+                return Err(reverted(
+                    "AuditorNotAssigned(bytes32,bytes32)",
+                    &[ua, resolved],
+                ));
+            }
+        }
+        Ok(())
+    }
+}
 
 fn ptr(ua: B256, v: u64) -> Address {
     Address::from_word(keccak256((ua, v).abi_encode()))
@@ -342,6 +394,10 @@ impl Chain for Fake {
             // struct's head) or the binding gives are the call's, the rest state
             if sel == hex!("08a51b58") {
                 let at = |i: usize| &data[4 + 32 * i..4 + 32 * (i + 1)];
+                let n = |i: usize| U256::from_be_slice(at(i)).to::<u64>();
+                let ua = |i: usize| B256::from_slice(at(i));
+                // the sender (field 3); the payee (field 11), never the tax account or the fee payee
+                w.landing((ua(1), n(2), n(3) as u8), ua(5 + 3), &[ua(5 + 11)])?;
                 let mut s = w.statement.clone();
                 s[32 * stmt::H_ENVELOPE..32 * (stmt::H_ENVELOPE + 1)].copy_from_slice(at(4));
                 for (word, f) in [
@@ -362,6 +418,17 @@ impl Chain for Fake {
             }
             if sel == X::taxedEntryCall::SELECTOR && w.record.is_none() {
                 return Err(ChainError::Revert(w.record_revert.clone().into()));
+            }
+            if sel == T::transferSingleStatementCall::SELECTOR {
+                let c = T::transferSingleStatementCall::abi_decode(&data).unwrap();
+                let named = (c.auditorUA, c.auditorKeyVersion, c.auditorCheck);
+                w.landing(named, c.t.fromUA, &[c.t.toUA])?;
+            }
+            if sel == T::transferStatementCall::SELECTOR {
+                let c = T::transferStatementCall::abi_decode(&data).unwrap();
+                let to: Vec<B256> = c.t.legs.iter().map(|l| l.ua).collect();
+                let named = (c.auditorUA, c.auditorKeyVersion, c.auditorCheck);
+                w.landing(named, c.t.fromUA, &to)?;
             }
             answer! { sel, data;
                 X::proofSystemIdTaxCall => |_| w.tax_psid.unwrap_or(tax_id(w.opening)),
@@ -384,7 +451,6 @@ impl Chain for Fake {
                     Bytes::from(s)
                 },
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
-                T::auditorUACall => |_| w.auditor,
                 T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
                 T::pqzEntryBlobCall => |_| Bytes::from(w.blob.clone()),
                 T::pqzVerifyConfigCall => |_| PqzVerifyConfig { pqzVerifyMode: w.mode, verifier: w.verifier, fixed_: false,
@@ -539,7 +605,7 @@ fn request(op: Value, st: &[u8], proof: &[u8]) -> Value {
     json!({"token": TOKEN, "chainId": CHAIN_ID, "op": op, "statement": hx(st), "proof": hx(proof), "pqzVerifierEpoch": EPOCH})
 }
 
-/// `op` with the auditor a payment names (ABS-0001): the shared one, or none (all 0).
+/// `op` with the auditor a payment names (ABS-0001): the shared one at key version 0, or none (all 0).
 fn naming(mut op: Value, aud: bool) -> Value {
     op["auditorUA"] = json!(if aud { AUD } else { B256::ZERO });
     op["auditorKeyVersion"] = json!(0);
@@ -547,12 +613,13 @@ fn naming(mut op: Value, aud: bool) -> Value {
     op
 }
 
+/// op 1 as the TRANSFER row's statement holds it: with the auditor's copy, the shared auditor named.
 fn single(from: B256, kv: u64, to: B256) -> Value {
     let op = json!({"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0",
         "fromUA": from, "keyVersion": kv, "toUA": to, "beneficiaryUA": B256::ZERO, "salt": hx(&[0; 16]), "ownTag": TAG, "u": "0x",
         "vTo": "0x", "vFrom": "0x", "vAuditor": "0x", "uFrom": "0x", "sealedMemo": "0x", "openingTo": NO_OPENING.clone(),
         "openingAuditor": NO_OPENING.clone()}});
-    naming(op, false)
+    naming(op, true)
 }
 
 /// op 7 to `legs`, the parts at their real sizes (`G` groups of `u`, a `v` and `vAuditor` per leg, the memo)
@@ -2355,7 +2422,9 @@ fn tax_op(st: &[u8], opening: bool) -> Value {
         "vFeeAuditor": part(fee && aud, v), "openingPayee": open(opening), "openingTax": open(opening),
         "openingAuditor": open(opening && aud), "openingFeePayee": open(opening && fee),
         "openingFeeAuditor": open(opening && fee && aud)}});
-    naming(op, aud)
+    let mut op = naming(op, aud);
+    op["auditorKeyVersion"] = json!(if aud { 3 } else { 0 }); // the current one in `tax_world`
+    op
 }
 
 /// The production entry (the split id is served there only), `R_REG` accepted.
@@ -2387,6 +2456,291 @@ async fn named_auditor_fields() {
         burn[k] = good[k].clone();
         assert_refused(&verdict(&s, &ask(burn)).await, "BAD_REQUEST");
     }
+}
+
+// ------------------------------------------------------------------ the auditor the sender names (ABS-0001, ABS-0007, ABS-0010)
+
+/// A payment of `op` (1, 7 or 16) by real vectors that names `LISTED` at key version 4 with flag 0: the request's `op`, the statement, the
+/// proof, the verdict's `proofSystemId`, and a world where the statement's auditor key is `LISTED`'s and the shared auditor holds
+/// another key at the same version.
+fn audited(op: u8) -> (Value, Vec<u8>, Vec<u8>, B256, World) {
+    let (mut o, (st, proof), psid, mut w, held) = match op {
+        1 => {
+            let v = vector("TRANSFER", None);
+            let w = world(&v.0, &[A, B, AUD]);
+            (single(A, 0, B), v, stmt::PQZL_ID.into(), w, 0)
+        }
+        7 => {
+            let v = vector("TRANSFER-MULTI", Some("M2-on"));
+            let w = world(&v.0, &[A, C, D, AUD]);
+            (multi(A, &[C, D], true), v, stmt::PQZL_ID.into(), w, 0)
+        }
+        _ => {
+            let v = tax_vector("S0F1A1");
+            let w = tax_world(&v.0, false);
+            (tax_op(&v.0, false), v, tax_id(false), w, 3)
+        }
+    };
+    let k = w.keys.remove(&(AUD, held)).unwrap();
+    w.keys.insert((LISTED, 4), k);
+    w.keys.insert((AUD, 4), key(&[5; PK], &[0x5a; 8]));
+    w.current.extend([(LISTED, 4), (AUD, 4)]);
+    w.listed.insert(LISTED);
+    o["auditorUA"] = json!(LISTED);
+    o["auditorKeyVersion"] = json!(4);
+    (o, st, proof, psid, w)
+}
+
+/// `w` under one of the two read policies.
+fn under(strict: bool, w: World, pqz: Pqz) -> Svc {
+    if strict {
+        strict_service(w, pqz)
+    } else {
+        service(w, pqz)
+    }
+}
+
+/// ABS-0010: op 1, op 7 and op 16 that name an auditor of the list get their verdict, by the real proofs, whatever the shared auditor's key
+/// is: another one, or none stored at all.
+#[tokio::test]
+async fn named_list_auditor_signs() {
+    for op in [1, 7, 16] {
+        for strict in [false, true] {
+            for shared_has_a_key in [true, false] {
+                let (o, st, proof, psid, mut w) = audited(op);
+                if !shared_has_a_key {
+                    w.keys.remove(&(AUD, 4));
+                }
+                let r = verdict(&under(strict, w, real_offchain()), &request(o, &st, &proof)).await;
+                assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+            }
+        }
+    }
+}
+
+/// ABS-0001, ABS-0007: words that do not match the chain are refused by the contract's name, in the node's two classes: `AUDITOR_REFUSED`
+/// (the list or an assignment may flip back) and `AUDITOR_KEY_MOVED` with both versions (final only when the signed one is below the
+/// current one). Nothing is signed and no proof is run; the text is the error alone, public state. Beside each, the same request signed
+/// once the state is right.
+#[tokio::test]
+async fn named_auditor_refusals() {
+    let not_listed = format!("AuditorNotListed(AuditorNotListed {{ auditorUA: {LISTED:?} }})");
+    let not_assigned = format!(
+        "AuditorNotAssigned(AuditorNotAssigned {{ auditorUA: {LISTED:?}, resolved: {AUD:?} }})"
+    );
+    let moved = |signed: u64, current: u64| {
+        format!(
+            "AuditorKeyMoved(AuditorKeyMoved {{ auditorUA: {LISTED:?}, signedVersion: {signed}, currentVersion: {current} }})"
+        )
+    };
+    type Set = fn(&mut World, &[B256]);
+    let none: Set = |_, _| {};
+    // the flag, the signed version, the state that refuses, the refusal, the state that signs (`None`: no state does for these words)
+    type Row = (u8, u64, Set, &'static str, String, Option<Set>);
+    let rows: [Row; 7] = [
+        (
+            0,
+            4,
+            |w, _| w.listed.clear(),
+            "AUDITOR_REFUSED",
+            not_listed.clone(),
+            Some(none),
+        ),
+        (
+            0,
+            4,
+            |w, _| {
+                w.current.insert(LISTED, 5);
+            },
+            "AUDITOR_KEY_MOVED",
+            moved(4, 5),
+            Some(none),
+        ),
+        (0, 5, none, "AUDITOR_KEY_MOVED", moved(5, 4), None),
+        (
+            1,
+            4,
+            // the recipients' assignment does not answer for the sender
+            |w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED))),
+            "AUDITOR_REFUSED",
+            not_assigned.clone(),
+            Some(|w, p| {
+                w.assigned.insert(p[0], LISTED);
+            }),
+        ),
+        (
+            2,
+            4,
+            |w, p| {
+                w.assigned.insert(p[0], LISTED);
+            },
+            "AUDITOR_REFUSED",
+            not_assigned.clone(),
+            Some(|w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED)))),
+        ),
+        (
+            2,
+            4,
+            // every recipient but the last
+            |w, p| {
+                w.assigned
+                    .extend(p[1..p.len() - 1].iter().map(|u| (*u, LISTED)))
+            },
+            "AUDITOR_REFUSED",
+            not_assigned,
+            Some(|w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED)))),
+        ),
+        (
+            2,
+            4,
+            |w, p| {
+                w.assigned.extend(p.iter().map(|u| (*u, LISTED)));
+                w.listed.clear();
+            },
+            "AUDITOR_REFUSED",
+            not_listed,
+            Some(|w, p| w.assigned.extend(p.iter().map(|u| (*u, LISTED)))),
+        ),
+    ];
+    for op in [1, 7, 16] {
+        for strict in [false, true] {
+            for (i, (check, signed, bad, error, detail, good)) in rows.iter().enumerate() {
+                let (mut o, st, proof, psid, mut w) = audited(op);
+                let parties = match op {
+                    1 => vec![A, B],
+                    7 => vec![A, C, D],
+                    _ => vec![st_word(&st, stmt::H_FROM), st_word(&st, 20)],
+                };
+                (o["auditorCheck"], o["auditorKeyVersion"]) = (json!(check), json!(signed));
+                let req = request(o, &st, &proof);
+                bad(&mut w, &parties);
+                let runs = Arc::new(AtomicUsize::new(0));
+                let r2 = runs.clone();
+                let pqz: Pqz = Arc::new(move |_: &[u8]| {
+                    r2.fetch_add(1, SeqCst);
+                    Ok(VALID)
+                });
+                let r = verdict(&under(strict, w, pqz), &req).await;
+                assert_refused(&r, error);
+                assert_eq!(r.0, 422);
+                assert_eq!(r.1["detail"], *detail, "op {op}, row {i}");
+                assert_eq!(runs.load(SeqCst), 0, "op {op}, row {i}: a proof was run");
+                if let Some(good) = good {
+                    let mut w = audited(op).4;
+                    good(&mut w, &parties);
+                    let r = verdict(&under(strict, w, all_valid()), &req).await;
+                    assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+                }
+            }
+        }
+    }
+}
+
+/// ABS-0015, ABS-0001: a flag above 2 is the request's fault, refused before any read; an auditor named on a statement without the
+/// auditor's copy is the view's refusal (`AuditorForbidden`), and a payment that names none there is signed.
+#[tokio::test]
+async fn named_auditor_shape() {
+    for op in [1, 7, 16] {
+        let (mut o, st, proof, _, w) = audited(op);
+        o["auditorCheck"] = json!(3);
+        let s = service(w, all_valid());
+        assert_refused(&verdict(&s, &request(o, &st, &proof)).await, "BAD_REQUEST");
+        assert!(
+            s.world().seen.is_empty(),
+            "op {op}: refused before any read"
+        );
+    }
+    let (st, proof) = vector("TRANSFER-MULTI", Some("M2-off"));
+    let off = multi(A, &[C, D], false);
+    let ask = |k: &str, v: Value| {
+        let mut o = off.clone();
+        o[k] = v;
+        request(o, &st, &proof)
+    };
+    let s = || {
+        let mut w = world(&st, &[A, C, D]);
+        w.listed.insert(LISTED);
+        service(w, all_valid())
+    };
+    for (k, v) in [
+        ("auditorUA", json!(LISTED)),
+        ("auditorKeyVersion", json!(1)),
+        ("auditorCheck", json!(1)),
+    ] {
+        let r = verdict(&s(), &ask(k, v)).await;
+        assert_refused(&r, "STATEMENT_VIEW_REVERTED");
+    }
+    let r = verdict(&s(), &request(off.clone(), &st, &proof)).await;
+    assert_signed(&r, keccak256(&st), keccak256(&proof));
+}
+
+/// Spec §6 on the named auditor's own scoped key, at the version it was named with: its proof bytes stored and right, its record the
+/// statement's key, no other owner. Each refusal names the auditor.
+#[tokio::test]
+async fn named_auditor_key_checked() {
+    type Set = fn(&mut World, &[u8]);
+    let rows: [(Set, &str); 4] = [
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pop.clear(),
+            "POP_NOT_STORED",
+        ),
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pop = vec![9; 8],
+            "POP_HASH",
+        ),
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pk[0] ^= 1,
+            "KEY_MISMATCH",
+        ),
+        (
+            |w, pk| {
+                w.owner.insert(pqz_key_hash(pk), AUD);
+            },
+            "KEY_OWNED_ELSEWHERE",
+        ),
+    ];
+    for op in [1, 7, 16] {
+        for (bad, error) in rows {
+            let (o, st, proof, psid, mut w) = audited(op);
+            let pk = w.keys[&(LISTED, 4)].pk.clone();
+            bad(&mut w, &pk);
+            let req = request(o, &st, &proof);
+            let r = verdict(&service(w, all_valid()), &req).await;
+            assert_refused(&r, error);
+            if error != "KEY_OWNED_ELSEWHERE" {
+                let d = r.1["detail"].as_str().unwrap();
+                assert!(d.contains(&LISTED.to_string()), "op {op}: {d}");
+            }
+            let r = verdict(&service(audited(op).4, all_valid()), &req).await;
+            assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+        }
+    }
+}
+
+/// The three refusals the service reads by name are the contracts' own: each selector is one declared in the interfaces' sources.
+#[test]
+fn auditor_errors_are_the_contracts() {
+    let src = ["confidential/IConfidentialToken", "pqz/IPqzToken"]
+        .map(|f| std::fs::read_to_string(format!("{DIR}../../evm/src/{f}.sol")).unwrap())
+        .concat();
+    let declared: HashSet<[u8; 4]> = src
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("error ")?.strip_suffix(");"))
+        .filter_map(|e| e.split_once('('))
+        .map(|(name, args)| {
+            let types: Vec<&str> = args
+                .split(',')
+                .filter_map(|a| a.split_whitespace().next())
+                .collect();
+            keccak256(format!("{name}({})", types.join(",")))[..4]
+                .try_into()
+                .unwrap()
+        })
+        .collect();
+    assert!(declared.len() > 40, "{}", declared.len());
+    let ours: Vec<[u8; 4]> = IPqzAuditor::IPqzAuditorErrors::selectors().collect();
+    assert_eq!(ours.len(), 3);
+    assert!(ours.iter().all(|s| declared.contains(s)), "{ours:?}");
 }
 
 /// PTX-0021, VS-0003's Change: a verdict per tax id, by the real proofs, carries that id; the length is checked before the id

@@ -498,6 +498,7 @@ fn tax_payment_by_a_token_key() {
     };
     let p = pay(&plain, &PQZL_ID, &r).unwrap();
     assert!(valid(&p) && p.openings().is_empty());
+    drawn_anew("a token's key", &p, &pay(&plain, &PQZL_ID, &r).unwrap());
     let before = counters();
     let argument = Err(TaxError::Sender(Refused::Wallet(Error::Argument)));
     let mut opening = plain;
@@ -582,12 +583,33 @@ fn tax_rebuild_after_change_fresh_salt() {
     let made = [&r, &r, &moved].map(|r| b.pay(r, &payment()).unwrap());
     let t = made.each_ref().map(|p| parse_tax(p.stmt()).unwrap());
     for (i, j) in [(0, 1), (0, 2), (1, 2)] {
-        assert_ne!(t[i].header[H_SALT], t[j].header[H_SALT]);
+        assert_ne!(
+            t[i].header[H_SALT], t[j].header[H_SALT],
+            "the salts of a rebuild"
+        );
         assert_ne!(t[i].u_pay, t[j].u_pay);
         assert_ne!(t[i].u_fee, t[j].u_fee);
         assert_ne!(made[i].own_tag(), made[j].own_tag());
         assert_ne!(made[i].memo(), made[j].memo());
+        drawn_anew("the registry's key", &made[i], &made[j]);
     }
+    let (h, r) = (b.handle(SHARED), read(SHARED));
+    let [x, y] =
+        [(); 2].map(|()| pay_opening(&h, 5000, &r, &payment(), &mut KeyCache::default()).unwrap());
+    assert!(valid(&x) && valid(&y));
+    drawn_anew("a scoped handle", &x, &y);
+    assert_ne!(x.openings(), y.openings());
+}
+/// Two builds of one payment: another salt, other ciphertexts of every group, another proof.
+fn drawn_anew(by: &str, a: &ProvenTax, b: &ProvenTax) {
+    let (x, y) = (parse_tax(a.stmt()).unwrap(), parse_tax(b.stmt()).unwrap());
+    assert_ne!(
+        x.header[H_SALT], y.header[H_SALT],
+        "{by}: the salt of two builds"
+    );
+    assert_ne!(x.u_pay, y.u_pay, "{by}: the payment's group of two builds");
+    assert_ne!(x.u_fee, y.u_fee, "{by}: the fee's group of two builds");
+    assert_ne!(a.proof(), b.proof(), "{by}: the proof of two builds");
 }
 
 // ------------------------------------------------------------------------------------------------ the read
@@ -879,20 +901,32 @@ fn tax_key_cache() {
         gone.vectors_party(&PAYEE, &mut cache),
         tax(TaxRefusal::KeyRegistrationUnverified)
     );
-    // one word of a kept entry changed, its key bytes among them: not used
-    type Bend = fn(&mut scaas_ua::facade::pqz::KeyEntry);
-    let bends: [(&str, Bend); 4] = [
-        ("the key", |e| e.key[0] ^= 1),
-        ("the key's hash", |e| e.pqz_key_hash[0] ^= 1),
-        ("the message", |e| e.message[0] ^= 1),
-        ("the proof system", |e| e.proof_system_id[0] ^= 1),
-    ];
-    for (what, f) in bends {
-        let mut e = cache.entries().to_vec();
-        f(&mut e[0]);
-        assert!(!KeyCache::from_entries(e).holds(&r, &PAYEE), "{what}");
+    // an entry of a file is checked here once, by the read's own key and proof, whoever wrote it. Another key under every word of the
+    // record, its own hash and message right, is one that only the proof tells
+    let kept = cache.entries().to_vec();
+    let mut x = r.clone();
+    x.parties[0] = registered(PAYEE, SHARED, 0x55, 1);
+    let mut other = KeyCache::default();
+    x.vectors_party(&PAYEE, &mut other).unwrap();
+    let mut forged = other.entries().to_vec();
+    assert_ne!(forged[0].key, kept[0].key);
+    (forged[0].ptr, forged[0].pop_hash) = (kept[0].ptr, kept[0].pop_hash);
+    for (what, file) in [("its own", kept.clone()), ("forged", forged)] {
+        let mut c = KeyCache::from_entries(file);
+        assert!(!c.holds(&r, &PAYEE), "{what}");
+        assert_eq!(
+            hit.vectors_party(&PAYEE, &mut c),
+            tax(TaxRefusal::ReadUnverified),
+            "{what}: the read must bring the bytes"
+        );
+        let n = verifies();
+        for _ in 0..2 {
+            let got = r.vectors_party(&PAYEE, &mut c);
+            assert_eq!(got, Ok((1, key.clone())), "{what}");
+            assert_eq!(verifies(), n + 1, "{what}: once");
+        }
+        assert!(c.holds(&r, &PAYEE) && c.entries() == kept, "{what}");
     }
-    assert!(KeyCache::from_entries(cache.entries().to_vec()).holds(&r, &PAYEE));
 
     // nothing is written of a failed check, nor of a key the registry verified itself
     let mut bad = r.clone();

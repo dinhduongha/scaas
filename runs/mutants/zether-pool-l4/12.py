@@ -24,7 +24,7 @@ TASKS["12"] = [
     ("ded-version-for-another-token", [(_D, "(its.peek().is_some() && !its.any(here))", "false")], _ISS, "another token under its version"),
     ("ded-version-per-chain", [(_D, "self.rows.iter().filter(|r| r.version == version).peekable();", "self.rows.iter().filter(|r| r.version == version && r.chain_uid == *chain_uid).peekable();")], _ISS, "another chain under its version"),
     ("ded-shared-version-dedicated-later", [(_D, "if !shared && !out.rows", "if (!shared || true) && !out.rows")], _ISS, "dedication_decides_the_issuance"),
-    ("ded-confirmation-replaces-the-list", [(_D, "|l: Held| l.confirm(entries, listed)", "|_: Held| Held::default().confirm(entries, listed)")], _KEPT, "dedications_confirmed_and_kept"),
+    ("ded-confirmation-replaces-the-list", [(_D, "|l: Held| l.confirm(entries, listed)", "|_: Held| Held::default().confirm(entries, listed)")], _KEPT, "the first entry kept"),
     ("ded-point-always-named", [(_D, "on.points.get(&e.version).copied()", "Some(on.points.get(&e.version).copied().unwrap_or_default())")], _POINT, "dedication_point_is_display_data"),
     ("notice-pending-shown-as-published", [(_E, "published: f.latest(),", "published: f.latest().or(pending.first().map(|p| p.version)),")], _NOTE, "signed, not landed"),
     ("notice-pending-after-landing", [(_E, "u64::from(p.seq) < count {", "u64::from(p.seq) + 1 < count {")], _NOTE, "landed"),

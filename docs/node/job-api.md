@@ -94,8 +94,8 @@ outer transaction.
 origin.producer, origin.key, origin.generation)`, plus `payload_hash` = SHA-256 of **RFC 8785 (JCS)** of the parsed
 `payload`, **computed by the node** (shared KAT `jcs_kat.json`). Same key + same hash ⇒ `200` with the job's current
 snapshot; different hash ⇒ `409 IDEMPOTENCY_MISMATCH` carrying the existing `uid`; lower generation live ⇒
-`409 PREVIOUS_GENERATION_LIVE` with its `uid`. `generation` increments on operator requeue, or on door A's re-post of a `dead` PQZ debit
-([NODE-JOB-0022](#NODE-JOB-0022)). A cancel by origin may
+`409 PREVIOUS_GENERATION_LIVE` with its `uid`. `generation` increments on operator requeue, or on a door-A post that
+[NODE-JOB-0022](#NODE-JOB-0022) makes a first post (the one rule of that moment). A cancel by origin may
 create a **tombstone** under the key ([NODE-JOB-0007](#NODE-JOB-0007), bounded by [NODE-JOB-0011](#NODE-JOB-0011)). A client
 sends a stable `scope` (e.g. `"<database uuid>:<legal entity id>"`) matching its own unique outbox key. A mismatch
 means "the node holds a job under this key", never "dead".
@@ -136,7 +136,7 @@ means "the node holds a job under this key", never "dead".
 | `origin.scope` | Client-chosen, stable: e.g. `"<database uuid>:<legal entity id>"` |
 | `origin.producer` | Business object type that produced the job (e.g. `payment.request`, `purchase.tender`) |
 | `origin.key` | Natural key of the business event (e.g. the payment `entryRef`, `invoice:42:attempt:1`) |
-| `origin.generation` | `0` initially; `+1` on an operator requeue of a dead job, or on door A's re-post of a `dead` PQZ debit ([NODE-JOB-0022](#NODE-JOB-0022)) |
+| `origin.generation` | `0` initially; `+1` on an operator requeue of a dead job, or on a door-A post that [NODE-JOB-0022](#NODE-JOB-0022) makes a first post |
 | `client_ref` | Echoed in feeds; for the client's own lookup |
 | `kind` | below |
 | `payload.digest` / `op.digest` | Optional; if present must equal the node's digest, never the key. `POST /v1/ops` takes only the families whose node computes the digest (Soroban today; the others `FAMILY_NOT_SUPPORTED`, [gateway.md](gateway.md#routes)) |
@@ -178,7 +178,9 @@ Payload by kind:
   (`FEE_HEADROOM` = 2 × the max fee per gas of its first send) + 2 × the L1 data fee on an OP-stack chain
   (`params.l1_fee = "op-stack"`: `GasPriceOracle.getL1Fee` of the signed transaction at `0x420…0F`; an oracle that does not
   answer refuses the job). Below the quote ⇒ `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees
-  of the moment: a retry, never a kill). Every replacement of a stuck send stays at or under the ceiling; at it the lane
+  of the moment: a retry, never a kill). The price is judged last: a debit's verdict is asked for before it, since the quote
+  is taken from the simulation's gas, and the simulation needs the verdict; an underpaid job costs the verifier one proof
+  check. Every replacement of a stuck send stays at or under the ceiling; at it the lane
   waits, and an expired job's nonce is gap-filled at the operator's cap (the gap-fill runs no job). After a restart a tracked
   priced job is re-checked at its tracked transaction's max fee (now its ceiling) before it is ever re-signed; uncovered,
   unknown, or on an OP-stack chain ⇒ gap-fill only. No conversion (no table, `default` without it, or `convert = false`)
@@ -248,7 +250,8 @@ Payload by kind:
 <a id="NODE-JOB-0037"></a>**NODE-JOB-0037** — **Relay-fee settings per token, in a fee file: an operator rate, never a market price**
 (owner rulings 2026-12-04). Status: the file, its shape and every refusal at load **BUILT**; the conversion check **BUILT**
 on the families that compute a quote; the enforcement of `enabled`, `charge`, `min_amount`, `amount` and of the
-per-function entries **PLANNED**. **UNAUDITED.**
+per-function entries **PLANNED**, except for the pool entries, where it is **SPECIFIED** with the pool round
+([NODE-JOB-0030](#pool-fee-rule), owner 2026-12-25). **UNAUDITED.**
 
 - *Where.* `node.toml` names the file once, `fee_file = "node.fee.toml"` (a relative path resolves from `node.toml`'s
   directory; example [`node.fee.example.toml`](../../scaas-node/node.fee.example.toml)). The file holds, per chain key
@@ -261,11 +264,15 @@ per-function entries **PLANNED**. **UNAUDITED.**
 - *Shape, one on every family.* A token's table is keyed by the token's id on its family (an EVM address, a NEAR account,
   an Algorand app id, a Soroban contract, a TON master, a Solana mint, a Move or Cosmos address); `default` is the table of
   every token without its own. Each table, and each `functions."<function>"` entry under it, takes:
-  `enabled` (default true; false = the token, or the function with it, is no fee token), `charge` (default false: no fee
+  `enabled` (default true; false = the token, or the function with it, is no fee token: for a pool entry, taken at fee 0
+  and refused with a fee above 0, [NODE-JOB-0030](#pool-fee-rule)), `charge` (default false: no fee
   is required, any fee is accepted, 0 too), `convert` (default false), `rate` (native base units per token base unit:
   an integer, a decimal string, or `"<units>/<10^k>"` per 10^k base units; the conversion holds when
-  `floor(fee × units / 10^k) >= quote`, so round a rate down), `min_amount` (the smallest fee, in base units) and
-  `amount` (the fixed fee of a call, a minimum like `min_amount`). An entry is in one of three states: no fee
+  `floor(fee × units / 10^k) >= quote`, so round a rate down), `min_amount` (the smallest fee, in base units),
+  `amount` (the fixed fee of a call, a minimum like `min_amount`) and, on EVM and Hedera only, `hidden_fee_ua` (the
+  operator's UA a taxed confidential payment's hidden fee is paid to: `0x` and 64 hex digits, not zero; unset by default;
+  in a token's table, in `default` or in a function's entry, which inherits it like every field; BUILT,
+  `config::tests::tax_hidden_fee_ua_config`; [its use](#taxed-payment-price)). An entry is in one of three states: no fee
   (`charge = false`), a fixed minimum (`charge = true`, `convert = false`, `min_amount` / `amount`), or converted
   (`charge = true`, `convert = true`, `rate`). A rate is the operator's own, never read from a market. The defaults above
   are a token's or `default`'s; an unset field of a `functions` entry takes its token's (or `default`'s) value, so under a
@@ -287,7 +294,26 @@ per-function entries **PLANNED**. **UNAUDITED.**
   first-use rent, Algorand); no conversion ⇒ no check, except on EVM and Hedera: a derived payer is refused
   `RELAY_FEE_REFUSED` unless its token has a `rate` and `convert = true` (owner 2026-12-04, until per-job fee enforcement
   is built). A function entry's `convert` is PLANNED
-  like the rest of the function rules.
+  like the rest of the function rules, except for the taxed payment below.
+- <a id="taxed-payment-price"></a>*A taxed PQZ payment's price* (BUILT on EVM, `guard.rs` `tax_priced`; UNAUDITED; the
+  taxed-payment spec's [PTX-0040](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0040)). A
+  `mtxConfidentialPayWithTax` job of `pqz` is priced from its public words alone; no ciphertext and no opening is read
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)), and the verifier's fee is never counted. Its rule is the one its
+  function's entry resolves to (the function's entry, the token's table, `default`).
+
+  | The job | The rule | What the node does |
+  |---|---|---|
+  | no fee leg (`args.feePayee` is 0) | any | no price is asked: it is relayed, under a converting rule too |
+  | a fee leg whose `args.feePayee` is not the rule's `hidden_fee_ua` | `hidden_fee_ua` set, converting or not | `RELAY_FEE_REFUSED`, `dead`, zero sends: the fee goes to another UA than this node's |
+  | a fee leg | does not convert (`convert = false`, or no `rate`) | no price is asked |
+  | a fee leg | converts | what it pays this node, in token base units, is one sum: the envelope's fixed fee when the fee mode is `FIXED` and `feeRecipient` is 0, the lane or the chain's `fee_recipient`; and, when `hidden_fee_ua` is set, `shieldScale()` × (the hidden fee's public floor `args.feeFloor + args.feeRateLo × args.minAmt / 1,000,000`, plus the token's `confidentialFee()` when `args.beneficiaryUA` is that same UA). That sum at the rule's `rate` must reach the quote above; below it `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees) |
+
+  Without `hidden_fee_ua` only the envelope's fee counts. `shieldScale()` and `confidentialFee()` are read from the token at
+  each pricing; a read that fails in transport leaves the job `queued`, a view that reverts is `RELAY_FEE_REFUSED`, `dead`.
+  The quote on the generic lane holds no L1 data fee of an OP-stack chain, as a relay fee's there. A Zether taxed payment is
+  not priced (PLANNED). Tests: `submit::tests::tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`,
+  `tax_fee_pub_reaches_operator`, `tax_fee_floor_reads_current_min_amt`, `tax_fee_payee_not_operator_refused`,
+  `tax_no_fee_leg_relayed_under_converting_rule`, `tax_relay_ignores_opening`.
 - *Refusals at load, by name.* `RELAY_FEE_OLD_KEY` (`relay_fee.min_amount`, `min_wei_value`, `min_ton_value`,
   `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`: the shape before this rule), `FEE_KEY_IN_NODE_TOML` (a
   token or `default` table in `node.toml`), `FEE_FILE_MISSING` (the named file cannot be read), `FEE_FILE_UNKNOWN_CHAIN` (a
@@ -295,6 +321,7 @@ per-function entries **PLANNED**. **UNAUDITED.**
   a key that is no token id of the family, a `node.toml` key such as `targets`, a token the chain does not serve where
   the family has a static list, a file that is no TOML, reported by path and error kind only),
   `RELAY_FEE_NO_RATE` (`convert = true` without a `rate`), `RELAY_FEE_CONFIG` (an unknown field, a malformed value,
+  a `hidden_fee_ua` that is not `0x` and 64 hex digits, is 32 zero bytes, or stands on another family than EVM and Hedera,
   `convert = true` with `charge = false`, one token under two spellings, tables without `router` on EVM),
   `RELAY_FEE_CONVERT_UNSUPPORTED` (`convert = true` on a family that computes no quote: Soroban, Cosmos, Sui, Aptos). An
   error inside a merged table names the fee file's path,
@@ -351,7 +378,7 @@ JSON; the struct names are the vector file's keys.
 | `args` | The struct's other fields under their struct names, plus what the entry takes unsigned; exactly these keys, nested structs as objects, arrays as arrays. An entry with no envelope has its whole struct here |
 | `signature` | Hex, an address entry that takes `bytes` (the wraps, `SmartKeyAccount`'s `mtxCancelNonce`, the DEX's outside-leg cancel and invalidation) |
 | `auth` | The object: `UASig` `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}` on a merged entry and the Zether owner statements ([below](#member-sig-shape)), `AccountSig` `{keyIndex, proof, signature}` on the account's own entries; a `bls12381-multi` group's `UASig` `{signature, signers}` ([below](#bls-multi-sig-shape)) |
-| `validUntil` | Job deadline, decimal string: required when nothing else gives one (an owner rollover, `mtxCancelOrders`, a plain entry without its own). It narrows a deadline the chain enforces, never extends it: the job's deadline is the minimum. A cancel has none, so there it stands alone (else the order's) |
+| `validUntil` | Job deadline, decimal string: required when nothing else gives one (an owner rollover, `mtxCancelOrders`, a plain entry without its own). It narrows a deadline the chain enforces, never extends it: the node sends the job until the minimum. Past it the job is sent no more and ends ([NODE-LANE-0009](submit-lanes.md#expiry-deadline)): as expired when the latest block is past the deadline its bytes sign, else `dead` `SEND_WINDOW_CLOSED`, that deadline named, the signed bytes still valid (BUILT for the EVM and Hedera lanes). A cancel has none, so there it stands alone (else the order's) |
 
 <a id="member-sig-shape"></a>**A slot of `MemberSig` (operators: the job shape changed, EVM, branch `msig-nested`, [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038)).** An `msig` slot in EVM job JSON, `pop`, `sig`, `auth`, `pqzAuth`, `ownerSig`, `memberSig`, is
 `{index, members, sig}`, no longer `{index, keyData, sig}`: a signing member `{"index": 1, "members": [], "sig": "0x…"}`, an `msig` member `{"index": 0, "members": [{"index": 0, "sig": "0x…"}], "sig": "0x"}`.
@@ -394,7 +421,7 @@ Values: `uint` as canonical decimal strings (`uint8`, `uint16`, `uint32` may be 
 | Orders | `mtxWrapOrder` (`token` = wrapper; `args` = the whole `UAWrapOrder` + `underlying`; the digest is in the **underlying's** domain), `mtxCancelOrder` (`args.order`; `CancelUAOrder` / `CancelUAWrapOrder`), `mtxInvalidateNonces` (`token`: `UAInvalidateNonces`, `from` an id; `dex`: `InvalidateNonces`, `from` an address; `args`: `from`, `batch`, `minNonce`), `mtxCancelOrders` on `dex` |
 | Pays ([above](#paymeta-relayfee-jobs)) | `mtxPay` (the envelope; `args`: `to`, `value`, `entryRef`, `meta`), `mtxPayWithPayeeFee` (`args`: `payment` (the `UAMetaTransfer`), `payerSig` (`UASig`), `fee`, `feeRecipient`, `validUntil`, `meta`; `auth` is the payee's), `mtxPayWithTax` (kinds 8–13; `args`: `payment`, `taxMode`, `tax`, `meta`; `auth` is the payer's) |
 | Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch`; the taxed payment `mtxConfidentialPayWithTax`. The three transfers and the taxed payment also take `args.auditorUA` and `args.auditorCheck`, both 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001) |
-| PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-0022](#NODE-JOB-0022)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-0023](#NODE-JOB-0023)); every debit names `ownTag` ([below](#pqz-owntag)) |
+| PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); the taxed payment `mtxConfidentialPayWithTax` (row `UAPqzPayWithTax`; BUILT, UNAUDITED: `args.args` names every field of the contract's `PqzPayWithTaxArgs` in Solidity's spelling, `payee`, `taxAccount`, `feePayee`, `taxClass`, `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor`, `payId`, the envelopes, the ciphertexts and the five `PqzOpening` objects among them; a field the row does not name is `BAD_PAYLOAD`; its verdict is built under `proofSystemIdTax()`; [its price](#taxed-payment-price); tests `submit::tests::tax_job_fields`, `tax_verdict_tax_id`, `tax_relay`). The four transfers and the taxed payment also take `args.auditorUA`, `args.auditorKeyVersion` and `args.auditorCheck` (0, 1 or 2; above 2 `BAD_PAYLOAD`), all 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-0022](#NODE-JOB-0022)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-0023](#NODE-JOB-0023)); every debit names `ownTag` ([below](#pqz-owntag)) |
 | PQZ pool (`pqz`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030) (SPECIFIED) |
 | Zether pool (`zether`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030)'s Zether rows (SPECIFIED) |
 | `MandateWallet` (`wallet`) | `mtxSetMandate`, `mtxSetPayee`, `mtxRevokeMandate`, `mtxPayUnderMandate` (+ `args.meta`, last and unsigned, bound by the signed `entryRef`), `mtxDelegateRevoke`, `mtxExecute` (`args.data` is `bytes`), `mtxCancelNonce`; owner and delegate are ids. The flat builders and `mtxExecuteAsOwner(Raw)` are in legacy (MD-11 (a), `legacy/ua-mtx-merge/typed.rs`) |
@@ -439,7 +466,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `CHATSTORE_CODE_HASH` | a `pqchatstore` job whose target's runtime code hash at the final block is not `PqChatStore`'s release ([call table](#pqchatstore-calls)) |
 | `CHATSTORE_ADDRESS` | a `pqchatstore` job (or a relay fee's `storeMessage`) whose target is not `PqChatStore`'s release address |
 | `CHATSTORE_NOT_FINAL` | transport class, retried: no code at the store's address at the lane's final block yet |
-| `HEX_ARGS_REFUSED` | a struct sent as hex where the entry names its fields: a `PqChat` or `PqVault` job's `args`, record, list or `sig` ([call table](#pqchat-calls), [PqVault calls](#pqvault-calls)), a pay's `meta.body`, a PQZ verdict |
+| `HEX_ARGS_REFUSED` | a struct sent as hex where the entry names its fields: a `PqChat` or `PqVault` job's `args`, record, list or `sig` ([call table](#pqchat-calls), [PqVault calls](#pqvault-calls)), a pay's `meta.body`, a PQZ verdict, a PQZ debit's `args`, `pqzAuth` or `auth`, or a record or a list at any level of one of them (the verdict's `auth` and its `members` too), given as one hex string (BUILT, `submit::tests::tax_hex_args_refused`) |
 
 <a id="NODE-JOB-0022"></a><a id="pqz-verdict"></a>**NODE-JOB-0022** — **A PQZ debit's verdict is a named sub-object; the node rebuilds
 the `PqzVerdict` and never signs one** (group 3f, spec `2026-11-06-attested-verify.md` §11.1, owner-approved 2026-11-06 with its
@@ -492,14 +519,16 @@ node's, for every consumer. **UNAUDITED.**
   `VerifierFeeSet` of the job's token since intake (the `PQZ_KEY_ROTATED` window) that moved the fee (`previous != next`; a cancel
   `(cur, cur)` is no move) is `PQZ_FEE_MISMATCH: <error> after VerifierFeeSet`, back in the queue; without that event
   `AuthRejected` stays `dead`; an unreadable log is `PQZ_FEE_LOG_UNREAD: <rpc error>; <error>`, back in the queue, never counted as
-  a move. A stuck debit runs the same check before each replacement: refused, its nonce is gap-filled and the job reported by
-  its class (test `a_stuck_pqz_debit_runs_the_fee_check_before_its_replacement`). **Operator note:** a job shape change for
+  a move. A stuck debit runs the same check before each replacement: refused, its nonce is gap-filled and the job waits for the
+  receipt at it, as under "Deadline" below (test `a_stuck_pqz_debit_runs_the_fee_check_before_its_replacement`). **Operator note:** a job shape change for
   `OFFCHAIN` tokens: a consumer on the old shape gets `BAD_PAYLOAD: no pqz_fee`.
 - **Deadline.** A PQZ debit keeps two deadlines: its envelope's, and the one it is sent under, the sooner of the envelope's and
   its verdict's `validUntil`. A renewed verdict (a stuck replacement re-runs the fill) moves the second up to the envelope's, so
   the tracked work always ends with the transaction it sent. While a transaction of the job may still land, the job is never
   `dead` for its verdict: a stuck transaction past its verdict is re-filled with a fresh verdict and re-sent, or (the re-fill
-  refused by any rule, or renewing nothing) its nonce is gap-filled and the job is back in the queue; a job waiting to be sent is
+  refused by any rule, or renewing nothing) its nonce takes gap-fillers alone and the job stays `broadcast`, past its envelope's
+  deadline too, until a receipt at that nonce: one of the job's own transactions settles it (`mined`, `reverted`, `consumed`), the
+  gap-filler's puts it back in the queue under the refusal's name (review M-11); a job waiting to be sent is
   requeued `PQZ_VERDICT_EXPIRED`. At intake a fill refusal is reported only after the subject nonce is read: a debit that
   landed (its first transaction won over the gap-filler, another relayer) is `consumed`. With nothing in flight, on a node without endpoints
   a job whose own verdict ran out is requeued `PQZ_VERDICT_EXPIRED` and waits; a `~gateway` job: unchanged, `dead`. Past the envelope's deadline the job is `dead` "expired before submit" before the fill (`consumed` if it landed)
@@ -600,10 +629,14 @@ node's, for every consumer. **UNAUDITED.**
   origin key. So a post of a proof-carrying PQZ entry whose highest-generation `~gateway` row is `dead` is a first
   post, whatever its bytes: the door's own fill and simulation run; passed, it is inserted under the next origin
   generation ([NODE-JOB-0004](#NODE-JOB-0004), unchanged: the lower generation is terminal); refused, the door answers
-  that refusal and inserts nothing; a post while the highest generation's row is live answers `200` with its state
-  (the same bytes) or the mismatch (another verdict), as today, and inserts nothing. The door chooses the generation
+  that refusal and inserts nothing; a post while the highest generation's row is live answers `200` with its state,
+  the same bytes or not (another verdict, another signature: the stored payload is neither compared nor replaced,
+  [NODE-GW-0011](gateway.md#NODE-GW-0011) "Deduplication"), and inserts nothing. The door chooses the generation
   (the highest row `dead`: its generation + 1; otherwise that row's) inside the insert's transaction, so two posts
-  at once make one row and the second answers as a post onto a live row. Other kinds keep generation 0. This is new
+  at once make one row and the second answers as a post onto a live row. **The same holds for
+  every door-A pool entry of both designs, signed or not** (Change 2026-12-25; the pool node specs' PQP-0129, PQP-0169,
+  ZAP-0090; SPECIFIED): a pool row `dead` is followed by a first post at the next origin generation, under the id of
+  [gateway.md](gateway.md#pool-door-id). Other kinds keep generation 0. This is new
   door behaviour, built with the durable door; `GET /v1/intents/{intent_id}` answers the highest generation's row.
   A re-post costs a door post (one fill, one simulation, the door's rate limits) and at most one row; one of an
   operation that landed fails the simulation. Pins: a `~gateway` copy whose verdict ran out before its lease on a
@@ -734,7 +767,9 @@ pending version by name** (group 3g, spec `2026-11-06-pqz-key-versions.md` §7; 
 - **Refusals.** `PQZ_KEY_STALE` (`StaleKeyVersion`: a stale version only migrates or refreshes), `PQZ_KEY_REUSED` (`KeyReused`,
   `dead`), `PQZ_KEY_VERSION_UNKNOWN` (`KeyVersionUnknown`, above current: back in the queue), `PQZ_KEY_ROTATION_PENDING` at intake
   (a version stored without its proof, `dead`, nothing simulated), `PQZ_KEY_ROTATED` (back in the queue, never `dead`) only after a
-  `UAPqzKeyCurrent` of a party in the last 10,000 blocks, with the simulation error.
+  `UAPqzKeyCurrent` of a party in the last 10,000 blocks, with the simulation error. The parties of a debit with auditor
+  copies include **the auditor the payment names** (`args.auditorUA`), never the token's shared `auditorUA()` in its place;
+  a pool job names none and its party is the token's `auditorUA()` (ABS-0009, ABS-0012; BUILT).
 - **Indexer rows** ([indexer-feeds.md](indexer-feeds.md#pqz-key-version-rows)): `UAPqzKeyAdded` (feed `pqz_pending`),
   `UAPqzPopStored`, `UAPqzKeyCurrent` (feed `pqz_current`), and `Credited` / `Debited` / `PqzRolledOver` with `key_version`.
 
@@ -755,7 +790,10 @@ and refusals by name** (owner 2026-11-13; spec `2026-11-13-pqz-three-keys.md` §
   directions. Old hex forms: `HEX_ARGS_REFUSED`.
 - **Refusals.** `ROLLOVER_SIGNED_ONLY`: a public rollover job for an opening token, zero sends; no keeper rollover there.
   `AUDITOR_KEY_MISSING`: an `offchain-token` transfer with the auditor on while `pqzScopedKeyOf(auditorUA, token)` has no record,
-  refused before any proving. `TX_EXCEEDS_CHAIN_LIMIT`: an op whose regular + state gas the connected chain cannot include
+  refused before any proving; `auditorUA` there is the auditor the payment names (`args.auditorUA`), for a pool job the
+  token's `auditorUA()` (ABS-0012; BUILT, `submit::tests::auditor_checks_ask_for_the_named_auditor`). The job waits
+  `queued`, and for a named auditor the message says both ways out: the auditor registers a key, or, when the token does not
+  list it (`AuditorNotListed`, which only a simulation past this check answers), the sender signs a payment naming a listed one. `TX_EXCEEDS_CHAIN_LIMIT`: an op whose regular + state gas the connected chain cannot include
   (EIP-8037), refused instead of sent. A token whose `pqzVerifyConfig()` reverts is a release
   without the view, class `registry` with the opening off, as every group-3f check reads it (Fable P3-4 proposed a refusal
   by name; not taken: it would refuse every job on such a release, and the simulation already refuses a public rollover on an
@@ -851,7 +889,7 @@ simulation.** Status: **SPECIFIED**.
   while the clock passes `valid_until`: the settlement waits, then `dead` with `POOL_REPROVE` once that block is final,
   the same as a node recovering after it; that block reorged out for one stamped after `valid_until`: "expired before
   submit".
-- **Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
+- <a id="pool-payment"></a>**Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
   at or above its quote: `relayer` its lane key and `fee` / `feeL` / `feeB` to its fee recipient (else
   `POOL_FEE_BELOW_QUOTE`, zero sends); on a link token a withdraw and a step A pay nothing until the link lands, so they are
   taken only together with their link ([NODE-JOB-0032](#NODE-JOB-0032)). Step 2 pays no fee: it is taken on this job API,
@@ -863,6 +901,34 @@ simulation.** Status: **SPECIFIED**.
   from a namespace or at the gateway's door under NODE-GW-0001's fee-0 rule (controller call 69). `GET /v1/info` lists per pool token the minimum `fee`,
   `feeB`, `feeL` it takes (one named minimum per priced entry, SPECIFIED: the PQZ node spec's PQP-0128 adds `feeHidden` and `feeA`, the Zether one's ZAP-0089 `withdraw_hidden`; controller call 302) and its `pool_release_margin_blocks` ([NODE-JOB-0032](#NODE-JOB-0032)); lane caps and quotes apply
   [NODE-JOB-0034](#NODE-JOB-0034)'s gas fit.
+  <a id="pool-fee-rule"></a>**The entry's fee rule decides** (Change, owner 2026-12-25; SPECIFIED; enforced for the pool
+  entries with the pool round, [NODE-JOB-0037](#NODE-JOB-0037)). A priced pool entry (a row with a fee field: the PQZ
+  design's `fee`, `feeB`, `feeL`; the Zether design's withdraw `fee` and a hidden deposit's inner fee) resolves through its
+  own function entry by NODE-JOB-0037's resolution, read once at the intake and again at each later check this rule names.
+  The state of that rule is the whole payment check of the entry's fee:
+
+  | The rule's state | `fee_min` announced | A job at fee 0 | A job at a fee above 0 |
+  |---|---|---|---|
+  | no fee (`charge = false`) | `"0"` | taken, as a fee-0 entry | taken |
+  | a fixed minimum, or converted (`charge = true`); the chain's `fee_recipient` set | the minimum; converted: the least fee that meets the quote | `POOL_FEE_BELOW_QUOTE` | at or above the minimum and paid to this node: taken; below it, or paid to another payee: `POOL_FEE_BELOW_QUOTE` |
+  | `charge = true`; the chain's `fee_recipient` unset | none | `POOL_FEE_BELOW_QUOTE` | `POOL_FEE_BELOW_QUOTE` |
+  | no fee token (`enabled = false`) | none | taken, as a fee-0 entry | `POOL_FEE_NOT_TAKEN` |
+
+  Two refusals, two cases, never one for the other. `POOL_FEE_BELOW_QUOTE`: the rule charges and the job does not pay this
+  node its minimum; a fee of 0 is such a job, and so is every job on a chain with no `fee_recipient`, where nothing can be
+  paid to this node. `POOL_FEE_NOT_TAKEN`: the rule is no fee token and the job carries a fee above 0; it is never the answer
+  to a fee of 0 and never the answer under a rule that charges. Both are given before admission, the work budget and the
+  simulation, with zero sends and nothing queued (`422` here; the gateway's contract at its door). The two rows with no
+  announced minimum differ in what they take: under `enabled = false` a fee of 0 is taken, under an unset `fee_recipient`
+  nothing is. A fee-0 entry (a row with no fee field, or a priced row at fee 0 in the first or the last state) is taken on
+  this job API from a namespace under its rate limits and quotas, and at the gateway's door under
+  [NODE-GW-0001](gateway.md#NODE-GW-0001)'s fee-0 rule: a `private` chain takes it, a `public` chain refuses it
+  `FEE_ZERO_NOT_SPONSORED` until sponsor policies are built, then unless one matches
+  ([NODE-GW-0003](gateway.md#NODE-GW-0003)). The PQZ design's `relayer` check (`RELAYER_NOT_OURS`) and a link token's
+  rule above stand beside this table, unchanged. Pins: an entry under `enabled = false` at fee 0 queued on a `private`
+  chain and refused `FEE_ZERO_NOT_SPONSORED` on a `public` one; the same entry at fee 1 refused `POOL_FEE_NOT_TAKEN`
+  before the simulation, zero sends; the same fee under `charge = true` with `fee_recipient` unset refused
+  `POOL_FEE_BELOW_QUOTE`, and at fee 0 refused `POOL_FEE_BELOW_QUOTE` too (the control that keeps the two cases apart).
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`
   ([NODE-STO-0011](store.md#NODE-STO-0011)) is held by one live job, in any lane or namespace, survives restarts and is
   released in the transaction that makes its job terminal (a continuation's also in the one that returns it to
@@ -1554,6 +1620,9 @@ replay protection, which [NODE-JOB-0009](#NODE-JOB-0009) already requires of eve
 global (a digest is the intent's identity; a call hash is not). An earlier key `(chain_key, call_hash)` let a tenant
 with `allow_call` hold another tenant's retry at `409 DUPLICATE_CALL`. Two tenants may each queue the same call; the target
 refuses the second.
+A door-A pool job is a `call` job with an id of its own: the node computes its `intent_id` by the design's formula
+([gateway.md](gateway.md#pool-door-id); SPECIFIED) and that id is its origin key in `~gateway`; this rule's call index
+is unchanged.
 
 <a id="NODE-JOB-0029"></a>**NODE-JOB-0029** (BUILT on the lane, branch `ua-rs-sign` `2064e707d`, owner 2026-11-15, TODO 3zh MD-14; the T21 fixes of 2026-11-16
 on branch `t21-fix-node`; the gateway
@@ -1949,7 +2018,7 @@ so a job of an exit whose simulation is refused by a state a later head clears (
 `PqVaultIncomplete`) stays `queued` under `EXIT_WAITING` and is retried; it is `dead` on a refusal that cannot clear
 (`PqChatExitLag` / `PqVaultExitLag` once the lag has passed, which the contract checks before the leaves owed, a bad
 signature, `PqChatNotMember`, `PqChatNonceUsed`) or at the job's own `validUntil` (a named epoch that never completes, a lost
-commit, keeps the job queued until then).
+commit, keeps the job queued until then; by [NODE-LANE-0009](submit-lanes.md#expiry-deadline), BUILT, that end is `SEND_WINDOW_CLOSED`, not an expiry: the exit's bytes stay valid).
 
 <a id="pqvault-calls"></a>**PqVault calls** (PqVault plan V8, [CTR-PQV-0011](../contracts/pqvault.md#CTR-PQV-0011),
 [CTR-PQV-0013](../contracts/pqvault.md#CTR-PQV-0013); BUILT, branch `pqvault-v`, UNAUDITED). `PqVault` is a factory kind (class 4, kind 0 on
@@ -1977,7 +2046,7 @@ ever reaches the node.
 | `VestingGrant.release`; `Distribution.claim`, `claimMany` | runtime code = EIP-1167 clone of the registered asset-suite implementation (codehash checked at lease, cached) | client asset-suite flows ([contracts/asset-suite.md](../contracts/asset-suite.md)) |
 | `ExchangeOffer.exchange(MetaTransaction,bytes)` | EIP-1167 clone of the registered `ExchangeOffer` implementation (like `SCaaSDex.mtxSettle`: the leg carries the holder's own signature) | client corporate actions |
 | `Safe.execTransaction` | a registered role-holder contract (`chain_contract.kind = role_holder`); the owners' signatures are inside the calldata | issuer / compliance / buyer role holders |
-| `GovernanceRouter.mtx<Op>` (the `typed.rs` rows of contract kind `gov_router`, 35 at `26586d2e`; group 3f adds `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` ([NODE-JOB-0022](#NODE-JOB-0022)), group 3h `mtxSetProofStore`, group 3l `mtxSetWrapLimits`, `mtxSetWrapMember`; set-auditor (CTR-GOV-0031, BUILT) `mtxSetAuditorKey` (`UASetAuditorKey(bytes32 from,address target,bytes newKey,uint32 epoch,bytes32 chainUid,…)`, the new key's `pop` a named unsigned field `pop` beside the struct) and `mtxSetAuditorUA` (`UASetAuditorUA(…,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,…)`, the new auditor's `consent` a named `UASig`), fee mode `NONE`; CTR-GOV-0023 adds the eleven admin ops of `OpenFactory` and a `ComplianceRegistry`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv`, `mtxDeprecateToken`, `mtxDeprecateDex`, `mtxDeprecateRelease`, `mtxSetTokenKindEnabled`, `mtxSetClassKindEnabled`, `mtxSetKycProvider`, `mtxSetCompliance`, `mtxSetChainEntries`, an `Env` at most 7 deps (the Zether taxed payment, ZTX-0025; was 5), 2 params and 32 libs with one code hash each, the compliance arrays of one length at most 256; the four release approvals and the three open deploys are no row: release management is not a node job, owner 2026-11-10; owner 2026-11-12 adds the creations `mtxCreateToken`, `mtxCreateDex`, [NODE-JOB-0026](#NODE-JOB-0026), and `mtxCreateInstance`, [NODE-JOB-0027](#NODE-JOB-0027); the five deprecations and kind switches (fix2, Fable D P3-2) and `mtxRenounceAdmin` ([CTR-GOV-0027](../decisions/CTR-GOV-0027.md)), then `mtxTransferAdmin`, the three `mtxPublish*Env` and `mtxSetChainEntries` (CTR-GOV-0027's Change) take a named field `chainUid`, the target's chain word, signed in the struct; a job without it is refused `BAD_PAYLOAD`; `mtxSetChainEntries` takes `args.entries`, a named `ChainEntries` object of nine fields (a blob is refused `BAD_PAYLOAD`), its EIP-712 struct hash the signed word; [CTR-GOV-0028](../decisions/CTR-GOV-0028.md) gives the twelve admin ops of a token, the DEX and a `ComplianceRegistry` the same named `chainUid`, the last op field: `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance`); build 3zb + 3zc adds `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` and gives 25 more ops the named `chainUid` ([below](#holder-chain-word)); CTR-GOV-0033's Change adds the keyed cancel `mtxCancelNonceFor` (`UACancelNonceFor(bytes32 from,address target,uint256 lane,…)`, no chain word)) | `Rule::GovRouter`: one of the chain's `governance_routers` (empty ⇒ refused), bound to this chain | admins and role holders as UAs (a PQ key, an `msig`, a native key), at fee 0. The first call of a delayed `mtxSetWrapLimits` lands and changes nothing (`WrapLimitsProposed`, its `eta`): an operator reads `landed` as proposed, not applied; naming it in the job's result is SPECIFIED, not built. The same holds for `mtxSetMaxSupply` / `mtxSetMaxWrapSupply` under a non-zero `grantDelay` (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, then the same op again in the window: `…Set`) |
+| `GovernanceRouter.mtx<Op>` (the `typed.rs` rows of contract kind `gov_router`, 35 at `26586d2e`; group 3f adds `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` ([NODE-JOB-0022](#NODE-JOB-0022)), group 3h `mtxSetProofStore`, group 3l `mtxSetWrapLimits`, `mtxSetWrapMember`; set-auditor (CTR-GOV-0031, BUILT) `mtxSetAuditorKey` (`UASetAuditorKey(bytes32 from,address target,bytes newKey,uint32 epoch,bytes32 chainUid,…)`, the new key's `pop` a named unsigned field `pop` beside the struct) and `mtxSetAuditorUA` (`UASetAuditorUA(…,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,…)`, the new auditor's `consent` a named `UASig`), fee mode `NONE`; CTR-GOV-0023 adds the eleven admin ops of `OpenFactory` and a `ComplianceRegistry`, `mtxPublishTokenEnv`, `mtxPublishDexEnv`, `mtxPublishClassEnv`, `mtxDeprecateToken`, `mtxDeprecateDex`, `mtxDeprecateRelease`, `mtxSetTokenKindEnabled`, `mtxSetClassKindEnabled`, `mtxSetKycProvider`, `mtxSetCompliance`, `mtxSetChainEntries`, an `Env` at most 7 deps (the Zether taxed payment, ZTX-0025; was 5), 2 params and 32 libs with one code hash each, the compliance arrays of one length at most 256; the four release approvals and the three open deploys are no row: release management is not a node job, owner 2026-11-10; owner 2026-11-12 adds the creations `mtxCreateToken`, `mtxCreateDex`, [NODE-JOB-0026](#NODE-JOB-0026), and `mtxCreateInstance`, [NODE-JOB-0027](#NODE-JOB-0027); the five deprecations and kind switches (fix2, Fable D P3-2) and `mtxRenounceAdmin` ([CTR-GOV-0027](../decisions/CTR-GOV-0027.md)), then `mtxTransferAdmin`, the three `mtxPublish*Env` and `mtxSetChainEntries` (CTR-GOV-0027's Change) take a named field `chainUid`, the target's chain word, signed in the struct; a job without it is refused `BAD_PAYLOAD`; `mtxSetChainEntries` takes `args.entries`, a named `ChainEntries` object of nine fields (a blob is refused `BAD_PAYLOAD`), its EIP-712 struct hash the signed word; [CTR-GOV-0028](../decisions/CTR-GOV-0028.md) gives the twelve admin ops of a token, the DEX and a `ComplianceRegistry` the same named `chainUid`, the last op field: `mtxGrantRole`, `mtxRevokeRole`, `mtxSetGrant`, `mtxCancelGrant`, `mtxDisableFeature`, `mtxEnableFeature`, `mtxPqzSetVerifier`, `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier`, `mtxSetVerifierFee`, `mtxSetKycProvider`, `mtxSetCompliance`); build 3zb + 3zc adds `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` and gives 25 more ops the named `chainUid` ([below](#holder-chain-word)); CTR-GOV-0033's Change adds the keyed cancel `mtxCancelNonceFor` (`UACancelNonceFor(bytes32 from,address target,uint256 lane,…)`, no chain word); CTR-GOV-0038 adds `mtxSetRoleHolderLevel` (`UASetRoleHolderLevel(bytes32 from,address target,uint8 level,bytes32 chainUid,…)`, fee 0; BUILT, `submit::tests::role_holder_level_verdicts`)) | `Rule::GovRouter`: one of the chain's `governance_routers` (empty ⇒ refused), bound to this chain | admins and role holders as UAs (a PQ key, an `msig`, a native key), at fee 0. The first call of a delayed `mtxSetWrapLimits` lands and changes nothing (`WrapLimitsProposed`, its `eta`): an operator reads `landed` as proposed, not applied; naming it in the job's result is SPECIFIED, not built. The same holds for `mtxSetMaxSupply` / `mtxSetMaxWrapSupply` under a non-zero `grantDelay` (`MaxSupplyProposed` / `MaxWrapSupplyProposed`, then the same op again in the window: `…Set`) |
 | `PqChat` writes (19, `typed.rs` contract kind `pqchat`, [above](#pqchat-calls)) | `Rule::FactoryClass(3)`: `token_factory`'s `infoOf` lists it as class 3, `version ≠ 0` (unset ⇒ refused); the unsigned `storeMessage`, `addWraps` and the tree's pieces `addPathList`, `addPathKeys`, `addPath` only paid or under `relay_unsigned_pqchat` | PqChat clients (sessions, messages, public topics), any relayer |
 | `PqVault` writes (8, `typed.rs` contract kind `pqvault`, [above](#pqvault-calls)) | `Rule::FactoryClass(4)`: `token_factory`'s `infoOf` lists it as class 4, `version ≠ 0` (unset ⇒ refused); `addVaultWraps` only paid or under `relay_unsigned_pqvault` | PqVault clients (vaults, items), any relayer |
 | `PqChatStore.storeMessage` (contract kind `pqchatstore`, [above](#pqchatstore-calls)) | `Rule::ChatStore`: the release address, its runtime code hash at the final block the release data's, else `CHATSTORE_ADDRESS` / `CHATSTORE_CODE_HASH`; direct only under `relay_unsigned_pqchat`, or paid as a relay fee's call | PqChat clients on a `chainstore` entry |
@@ -2024,8 +2093,8 @@ tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_pe
 4. Something is left to create (the three-word return, `decode_created_public_wraps`; another return is the endpoint's wrong
    answer, the job `queued`, counted, review B-6): `dead` if one of its sends reverted (a send
    is not repeated; a lost race ends at step 3 as `consumed`; the error names that send's hash, since a receipt has no reason and
-   none is replayed, [PWR-0014 step 3](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-reverted-send)), if three sends were made, or if `validUntil` passed ("expired before
-   submit"); else one send at exactly that limit, one in flight per `(chain, underlying, wrapKind)` (another job of the same pair
+   none is replayed, [PWR-0014 step 3](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-reverted-send)), if three sends were made, or if `validUntil` passed (`SEND_WINDOW_CLOSED`,
+   [NODE-LANE-0009](submit-lanes.md#expiry-deadline)); else one send at exactly that limit, one in flight per `(chain, underlying, wrapKind)` (another job of the same pair
    waits `queued` under `PUBLIC_WRAPS_PENDING`, before its own read; a send recovered at a restart holds the pair too, review
    Codex G-3), and the job back under `PUBLIC_WRAPS_PENDING`. A send the lane could not make (no fee, the endpoint refused it)
    puts the job back counted, not under `PUBLIC_WRAPS_PENDING` (review B-4); only the lane's own wait carries that prefix.
@@ -2173,7 +2242,8 @@ stateDiagram-v2
     queued --> queued: published + cancel
     queued --> dead: expiry before submit, bad payload
     signed --> reverted
-    signed --> dead: expired + gap-filled
+    signed --> queued: gap-filled
+    signed --> dead: refused after a restart, gap-filled
     leased --> consumed
     signed --> consumed
     broadcast --> consumed
@@ -2184,7 +2254,9 @@ stateDiagram-v2
 - `[*]` is "(none)": no job row yet. A cancel by origin with no job writes a `cancelled` tombstone.
 - lease = CAS with `lane_hint`; `signed` is journaled before the send.
 - `published + cancel` ⇒ the job stays `queued` with `hold = 1` and the cancel gets `409 TOO_LATE`.
-- `broadcast → signed` (replace) re-signs at the same nonce; `dead` from the in-flight side means expired and gap-filled.
+- `broadcast → signed` (replace) re-signs at the same nonce; a job that expires in flight stays there until its nonce is settled, then goes back to `queued`
+  and ends by [the expiry read](submit-lanes.md#expiry-read) (EVM and Hedera; the other families' `dead` from the in-flight
+  side: expired, not seen).
 - `consumed` comes from `leased`/`signed`/`broadcast` through the consumption classification, and for a pool job that
   waits under a `POOL_*` reason from `queued`, by its record ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED). The vector file does
   not carry this edge yet, and its shape cannot state the precondition: a build dependency of the node's pool round, which
@@ -2199,14 +2271,14 @@ stateDiagram-v2
 | `queued` (`hold = 0`, past `lease_hold_after_start_secs` = 15 s) | `leased` (`lane_label`, `claim_block`, `attempt_count + 1` = `attempt_count+1`) | lane scheduler (replaces the legacy `relay_claim`) |
 | `queued`, `leased` (never published) | `cancelled` | cancel |
 | `queued` (published) | `queued` + `hold = 1` | cancel ⇒ `409 TOO_LATE, published: true` |
-| `queued`, `leased` | `dead` | expiry before submit (a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
+| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
 | `queued`, `leased` | `dead` (never published) or `hold = 1` (published) | deny entry added ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
 | `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)); a direct public-wraps job between its sends or while one is unsettled, `error = PUBLIC_WRAPS_PENDING: …`, no attempt counted (`attempt_count − 1` written in the same state write; BUILT in the store, [public wraps](#public-wraps-lane)) |
 | `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
 | `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED) |
-| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
+| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
 | `mined` | `reverted` | late receipt |
 | `consumed` | (late `mined`/`reverted`/`consumed` = no-op, not stored) | `LATE_NOOP` |
 
@@ -2277,7 +2349,7 @@ cancels 2 rps (burst 10).
 | 409 | `IDEMPOTENCY_MISMATCH` (also a different attachment while one is usable, [NODE-JOB-0035](#NODE-JOB-0035), and a pool child naming another parent, [NODE-JOB-0032](#NODE-JOB-0032)), `PREVIOUS_GENERATION_LIVE`, `SUPERSEDED` (all with `uid`), `DUPLICATE_DIGEST`, `DUPLICATE_CALL` (with `uid`), `TOO_LATE` (with `state`, `published`), `CHAIN_HALTED`, `BLOCK_NOT_CANONICAL`, `READ_SOURCE_LOST` (the pool read route, [indexer-feeds.md](indexer-feeds.md#pqz-pool-rows)) | [intake](#intake), [cancel](#cancel) |
 | 410 | `CURSOR_EXPIRED` | [indexer-feeds.md#cursors](indexer-feeds.md#cursors) |
 | 413 | `TOO_LARGE` | body > 1 MiB; a `POST /v1/jobs` body > 1,310,720 B ([NODE-GW-0008](gateway.md#NODE-GW-0008)), or > 3,932,160 B carrying one dependent pool group ([NODE-JOB-0032](#NODE-JOB-0032)) |
-| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
+| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE`, `POOL_FEE_NOT_TAKEN` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
 | 429 | `RATE_LIMITED`, `QUOTA`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT` (all three with `policy`), `SUBJECT_THROTTLED` (with `retry_after`) | per key: POST 20 rps (burst 40), GET 10 rps, tombstone-creating cancels 2 rps (burst 10); `Retry-After` |
 | 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 

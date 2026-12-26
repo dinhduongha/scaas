@@ -11,8 +11,8 @@ spec = importlib.util.spec_from_file_location("e2e", os.path.join(HERE, "e2e.py"
 e2e = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(e2e)
 
-g0 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
-kat = bytes.fromhex("e3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19")
+g0 = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
+kat = bytes.fromhex("3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5")
 assert e2e.set_ctx(22779, g0) == kat and e2e.CTX == [22779, kat], e2e.CTX
 assert e2e.set_ctx(22777, g0) != kat, "the chain id is part of the word"
 for bad in (None, "", "0x" + "00" * 32):
