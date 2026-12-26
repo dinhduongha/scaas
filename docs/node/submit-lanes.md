@@ -1114,22 +1114,25 @@ the failure.
    this transaction, or its bytes expired, and (b) the subject's mark (the one-shot record of what
    the subject signed, read on the families by `op_consumed`) was read at or above that height too. Spent:
    `consumed`, since the failure says nothing of
-   an operation another sender landed. Unspent: `reverted`. A kind that declares no mark ends on (a) alone. A read
-   that answers for a lower height, or names none, is unread, and an unread read ends nothing: the job is asked again,
-   with no timer and no attempt counted.
+   an operation another sender landed. Unspent: `reverted`. A kind that declares no mark ends `reverted` on (a) alone,
+   where its own final outcome is a failure and the slot was used by it: the outcome is read, not guessed. `consumed`
+   with `unknown` is the end only where the outcome itself is not read. A read that answers for a lower height, or
+   names none, is unread, and an unread read ends nothing: the job is asked again, with no timer and no attempt
+   counted.
 2. **A transaction that lost its slot is built again.** Where another transaction of the lane used the slot, this one
    was never executed and its bytes can never land. Its job is not `reverted`, not billed and counted against nobody:
    the mark is read as in 1, spent is `consumed`, unspent goes back to `queued` with no attempt counted and is built
    again. The slot having passed does not say which transaction used it, since a lane's next transaction signs the
    standing slot too: the family's row says how that is read, and where the reads do not tell which of two of the
    lane's transactions used it, neither is `reverted` and the fee is the lane's cost, booked to no subject
-   ([NODE-LANE-0015](#NODE-LANE-0015)).
+   ([NODE-LANE-0015](#NODE-LANE-0015); a controller call of the same day).
 3. **Until then the job is `broadcast`,** neither `reverted` nor `dead`, and the look for the same hash goes on: a
    later inclusion that succeeds is `mined`, and a mark's read ends a job only after that look has reached the read's
    height. **The lane does not wait.** One such job would stop a lane until a deadline that its payer chose. On a
    family with a slot the lane's next job is built at the standing slot, and whichever of the two takes it, the other
-   can never land; a family without one has nothing to wait for. The node does not send the failed bytes again. A lane
-   holds at most two unsettled jobs: a second failure that leaves the slot unused is the lane's fault (its balance,
+   can never land; a family without one has nothing to wait for. The node does not send the failed bytes again, also
+   where the unsettled job is the lane's only one. A lane holds at most two unsettled jobs (a controller call of the
+   same day): a second failure that leaves the slot unused is the lane's fault (its balance,
    its key, its configuration) and no job's, and the lane claims nothing further until the slot moves or one of the
    two is settled. With no next job the unsettled one is left to [the read at its deadline](#expiry-family-read).
 4. **A refusal at the send keeps the hash.** Where a node refuses the bytes at the send and another node may still
