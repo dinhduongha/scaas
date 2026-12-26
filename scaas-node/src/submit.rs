@@ -2635,8 +2635,22 @@ impl Submitter {
                 .await;
         }
         warn!(job = ?w.job_id, "simulation refused: {reason}");
+        // a source that does not say whether an earlier build sent the job: its transaction may still land on a mark read unused, but
+        // not past the deadline of the latest block, nor where its registry can never hold the key's cache
+        let over = [
+            guard::EXPIRED,
+            crate::adapter::EXPIRED,
+            "MetaTxExpired",
+            guard::UA_KEY_NOT_CACHEABLE,
+        ];
+        let sent = self.sent_before(w);
+        let (state, reason) =
+            match sent == SentBefore::Unsaid && !over.iter().any(|r| reason.starts_with(r)) {
+                true => ("consumed", sent.unknown(&reason)),
+                false => ("dead", reason),
+            };
         if let Some(id) = w.job_id {
-            self.report(id, "dead", None, None, Some(reason)).await;
+            self.report(id, state, None, None, Some(reason)).await;
         }
     }
 
@@ -16448,6 +16462,47 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             s.poll_outbox().await;
             assert_eq!(states(&o), [want]);
             assert_eq!(s.external_pull.held_until(1).is_some(), want == "queued");
+        }
+    }
+
+    /// A source that does not declare `relay_poll_sent` never reads `dead` where an earlier build's transaction could still land: the
+    /// node's own refusal and the contract's, its mark read unused. Controls: past the deadline, and a source that declares.
+    #[tokio::test]
+    async fn a_refused_job_of_a_source_that_does_not_say_is_never_dead() {
+        let unsaid = "unknown: not known whether a transaction was sent; ";
+        for (at, uid, sim, until, why) in [
+            ("policy", UID + 1, None, 600, "CHAIN_UID_MISMATCH"),
+            ("simulation", UID, Some("revert"), 600, "MetaTxBadNonce("),
+            ("deadline", UID, None, -10, guard::EXPIRED),
+        ] {
+            for undeclared in [false, true] {
+                let (url, rpc) = fake_evm(Evm {
+                    uid: Some(uid),
+                    sim,
+                    ..unused()
+                })
+                .await;
+                let (pull, o) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    jobs: vec![transfer(1, now().saturating_add_signed(until))],
+                    undeclared,
+                    ..Default::default()
+                })
+                .await;
+                let mut s = lane(&url, pull, 1, InflightSet::default()).await;
+                s.poll_outbox().await;
+                let open = undeclared && at != "deadline";
+                assert_eq!(states(&o), [if open { "consumed" } else { "dead" }], "{at}");
+                let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                let e = r["error"].as_str().unwrap_or_default().to_string();
+                let said = if open {
+                    format!("{unsaid}{why}")
+                } else {
+                    why.into()
+                };
+                assert!(e.starts_with(&said), "{at} {undeclared}: {e}");
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
         }
     }
 

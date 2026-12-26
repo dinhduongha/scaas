@@ -434,6 +434,20 @@ MUTANTS = [
         "adapters::hedera::tests::a_hedera_job_answers_by_its_own_mark",
     ),
     m(
+        "undeclared-refusal-dead",
+        "submit.rs",
+        "match sent == SentBefore::Unsaid && !over",
+        "match false && sent == SentBefore::Unsaid && !over",
+        LN + "a_refused_job_of_a_source_that_does_not_say_is_never_dead",
+    ),
+    m(
+        "undeclared-job-past-its-deadline-unknown",
+        "submit.rs",
+        "            guard::EXPIRED,\n            crate::adapter::EXPIRED,\n",
+        "",
+        LN + "a_refused_job_of_a_source_that_does_not_say_is_never_dead",
+    ),
+    m(
         "paused-chain-leases",
         "external_pull.rs",
         "            Some(q) if q.serves(&chain) && !q.paused() => {",
