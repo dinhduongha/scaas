@@ -7259,13 +7259,15 @@ pub(crate) mod tests {
         let ways = [uid(Some("transport"), None), uid(None, Some(0x25))];
         let control = uid(None, Some(0x25));
         refused_on_a_failover_answer(ways, control, "CHAIN_UID_MISMATCH", "dead", "CHAIN").await;
-        let sim = |s| Evm {
-            sim: Some(s),
+        // `chainUid()` alone is the failover endpoint's; the first one's simulation refuses, and no contract answers the nonce
+        let sim = |uid_err| Evm {
+            uid_err,
+            sim: Some("revert"),
             no_nonce: true,
             ..Default::default()
         };
-        let ways = [sim("transport"), sim("revert")];
-        let control = sim("revert");
+        let ways = [sim(Some("transport")), sim(None)];
+        let control = sim(None);
         refused_on_a_failover_answer(ways, control, "MetaTxBadNonce", "consumed", "unknown: ")
             .await;
     }
