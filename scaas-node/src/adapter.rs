@@ -638,7 +638,7 @@ fn unreadable(adapter: &dyn ChainAdapter, job: &Job, until: u64) -> bool {
 
 /// How a job that was sent and cannot be read ends: another relayer may have landed the same signed call, which only the payload
 /// could tell, so it is neither `dead` nor sent again.
-fn unread_end(why: &str) -> String {
+pub(crate) fn unread_end(why: &str) -> String {
     format!("unknown: its payload cannot be read here; {why}")
 }
 

@@ -291,8 +291,8 @@ MUTANTS = [
     m(
         "hedera-unread-job-back-in-the-queue",
         "adapter.rs",
-        "        true => (\"consumed\", unread_end(",
-        "        true => (\"queued\", unread_end(",
+        '        true => ("consumed", unread_end(',
+        '        true => ("queued", unread_end(',
         UNREAD,
     ),
     m(
@@ -322,6 +322,45 @@ MUTANTS = [
         ', "sent": r.attempt_count > 0',
         "",
         "external_pull::tests::a_public_wraps_put_back_counts_no_attempt",
+    ),
+    m(
+        "evm-unread-job-reverted-back-in-the-queue",
+        "submit.rs",
+        "Some((id, its_own)) if read.is_none() => {",
+        """Some((id, true)) if read.is_none() => {
+                    _ = self.report(id, "queued", None, None, None).await;
+                }
+                Some((id, its_own)) if read.is_none() => {""",
+        "submit::tests::a_refused_tracked_job_is_judged_by_its_nonce",
+    ),
+    m(
+        "evm-unread-job-gap-filled-dead",
+        "submit.rs",
+        "Some((id, its_own)) if read.is_none() => {",
+        "Some((id, its_own)) if its_own && read.is_none() => {",
+        "submit::tests::a_refused_tracked_job_is_judged_by_its_nonce",
+    ),
+    m(
+        "evm-unread-job-beside-back-in-the-queue",
+        "submit.rs",
+        """            self.tree_orphans.insert(j.job_id);
+            work = None;
+        }
+""",
+        """            self.tree_orphans.insert(j.job_id);
+            work = None;
+        } else if work.is_none() {
+            self.requeued_orphans.insert(j.job_id, why.clone());
+        }
+""",
+        "submit::tests::a_journaled_job_the_chain_does_not_show_waits_for_its_nonce",
+    ),
+    m(
+        "evm-unread-claimed-job-dead-after-a-send",
+        "submit.rs",
+        "match job.sent {",
+        "match false && job.sent {",
+        "submit::tests::an_unreadable_job_sent_before_is_never_dead",
     ),
 ]
 

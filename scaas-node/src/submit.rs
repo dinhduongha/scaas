@@ -2299,7 +2299,8 @@ impl Submitter {
 
     /// Review M-12: a journaled job at nonce `n`, just gap-filled at start because this endpoint does not show its transaction `hash`:
     /// another peer may still land it. It stays in flight with the gap-filler, never signed again, as a job whose re-fill was
-    /// refused ([`Sent::refused`]): its own receipt settles it, the gap-filler's puts it back in the queue.
+    /// refused ([`Sent::refused`]): its own receipt settles it, the gap-filler's puts it back in the queue (a payload that cannot be
+    /// read: `consumed`, unknown).
     async fn track_beside(
         &mut self,
         j: &crate::external_pull::InflightJob,
@@ -2320,8 +2321,6 @@ impl Submitter {
             // A-2: its transaction may be a part of the set: whatever settles the nonce, the set's state decides
             self.tree_orphans.insert(j.job_id);
             work = None;
-        } else if work.is_none() {
-            self.requeued_orphans.insert(j.job_id, why.clone());
         }
         let held = work.as_ref().and_then(|w| {
             let g = self.digests.try_acquire_op(w.digest()?, w.call_key());
@@ -2902,15 +2901,18 @@ impl Submitter {
                 Some((id, true)) if read.is_some() => {
                     _ = self.report(id, "reverted", None, None, None).await
                 }
-                // no payload, no consumption read: a revert is no verdict; the next claim judges the payload
-                Some((id, true)) => {
-                    let why = "its transaction reverted; the payload is not readable here, so its nonce was not read";
-                    _ = self
-                        .report(id, "queued", None, None, Some(why.into()))
-                        .await;
+                // no payload, no consumption read: another relayer may have landed the same call, so neither `dead` nor sent again
+                Some((id, its_own)) if read.is_none() => {
+                    let why = match its_own {
+                        true => format!("ours reverted: {h:#x}"),
+                        false => "its transaction was not seen; its nonce gap-filled".into(),
+                    };
+                    let why = crate::adapter::unread_end(&why);
+                    _ = self.report(id, "consumed", None, None, Some(why)).await;
                 }
-                Some((id, false)) => {
-                    let why = "not re-signed after a restart (refused by the guard or unreadable); nonce gap-filled";
+                Some((id, _)) => {
+                    let why =
+                        "not re-signed after a restart (refused by the guard); nonce gap-filled";
                     _ = self.report(id, "dead", None, None, Some(why.into())).await;
                 }
                 None => {}
@@ -3022,15 +3024,12 @@ impl Submitter {
             match self.guard.work(&job, self.cfg.fee_recipient) {
                 Ok(w) => self.submit(w).await,
                 Err(e) => {
-                    let _ = self
-                        .report(
-                            job.id,
-                            "dead",
-                            None,
-                            None,
-                            Some(format!("bad payload: {e:#}")),
-                        )
-                        .await;
+                    let why = format!("bad payload: {e:#}");
+                    let (state, why) = match job.sent {
+                        true => ("consumed", crate::adapter::unread_end(&why)),
+                        false => ("dead", why),
+                    };
+                    let _ = self.report(job.id, state, None, None, Some(why)).await;
                 }
             }
         }
@@ -13514,8 +13513,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
 
     /// Review M-12: a journaled job whose nonce this endpoint does not show at start: its transaction may still land (another peer's
     /// mempool), so it stays in flight beside the gap-filler, past its deadline too, and the receipt at the nonce settles it. Its own:
-    /// `mined`, or `consumed` when it reverted on a nonce another sender spent. The gap-filler's: back in the queue, a payload the
-    /// node cannot rebuild too. A nonce taken by a transaction the lane does not hold (a restart after the gap-filler landed, its
+    /// `mined`, or `consumed` when it reverted on a nonce another sender spent. The gap-filler's: back in the queue; a payload the
+    /// node cannot read ends `consumed`, unknown. A nonce taken by a transaction the lane does not hold (a restart after the gap-filler landed, its
     /// receipt not read): the subject's nonce decides, `consumed` or back in the queue.
     #[tokio::test]
     async fn a_journaled_job_the_chain_does_not_show_waits_for_its_nonce() {
@@ -13526,7 +13525,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             ("own, reverted", "consumed"),
             ("gap-filler", "queued"),
             ("gap-filler, expired", "queued"),
-            ("gap-filler, unknown payload", "queued"),
+            ("gap-filler, unknown payload", "consumed"),
             ("restart, unused", "queued"),
             ("restart, used", "consumed"),
         ] {
@@ -14019,7 +14018,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             ("own", "consumed", "reverted"),
             ("gap-filler", "consumed", "dead"),
             ("not held", "consumed", "queued"),
-            ("own, unknown payload", "queued", "queued"),
+            ("own, unknown payload", "consumed", "consumed"),
+            ("gap-filler, unknown payload", "consumed", "consumed"),
             ("not held, unknown payload", "consumed", "consumed"),
             ("not held, call", "consumed", "consumed"),
             ("not held, tree", "queued", "queued"),
@@ -14073,7 +14073,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     e.mtx_nonce = None;
                     match case {
                         c if c.starts_with("not held") => e.count = 1,
-                        "gap-filler" => _ = e.receipts.insert(filler.0, true),
+                        c if c.starts_with("gap-filler") => _ = e.receipts.insert(filler.0, true),
                         _ => _ = e.receipts.insert(own, false),
                     }
                 }
@@ -14085,7 +14085,43 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 s.track().await;
                 assert_eq!(states(&o), [state], "{case}, nonce {nonce}");
                 assert_eq!(s.inflight_count(), 0, "{case}");
+                if case.ends_with("unknown payload") {
+                    let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                    let e = r["error"].as_str().unwrap_or_default().to_string();
+                    assert!(e.starts_with("unknown: "), "{case}: {e}");
+                }
             }
+        }
+    }
+
+    /// A claimed job whose payload cannot be read: `dead` when no transaction of it was recorded; one put back after a send ends
+    /// `consumed`, unknown. Nothing is sent.
+    #[tokio::test]
+    async fn an_unreadable_job_sent_before_is_never_dead() {
+        for (sent, state, why) in [
+            (Some(true), "consumed", "unknown: "),
+            (Some(false), "dead", "bad payload"),
+            (None, "dead", "bad payload"),
+        ] {
+            let (url, rpc) = fake_evm(Evm::default()).await;
+            let mut j = job(7);
+            j["kind"] = json!("of a later release");
+            if let Some(sent) = sent {
+                j["sent"] = json!(sent);
+            }
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                jobs: vec![j],
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            s.poll_outbox().await;
+            assert_eq!(states(&o), [state], "{sent:?}");
+            let r = o.lock().unwrap().reports.last().cloned().unwrap();
+            let e = r["error"].as_str().unwrap_or_default().to_string();
+            assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
+            assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }
 
