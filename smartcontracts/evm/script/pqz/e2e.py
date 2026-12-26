@@ -1292,12 +1292,12 @@ def verdict_hashes(v, uid):
     return sep, sh, kc(b"\x19\x01", sep, sh)
 
 
-def verdict(tok, stmt, proof, psid="proofSystemId()"):
+def verdict(tok, stmt, proof, psid=None):
     """The `PqzSignedVerdict` of `proof` over `stmt` (the bytes `tok`'s statement view returned for this op): the empty one
     on a PRECOMPILE token; on an OFFCHAIN token (`--zero-dep`) the `PqzVerdict` of spec §5.2 at the token's current
     `pqzVerifierEpoch`, valid `VERDICT_LIFE` s, signed by `VERIFIER` (the deployer EOA, a native id: its 65-byte low-s ECDSA
-    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members). `psid`: the view that
-    names the statement's proof system (op 16's is `proofSystemIdTax()`)."""
+    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members). `psid`: the statement's
+    proof system id where it is not the token's `proofSystemId()` (op 16, a regulated token's view)."""
     c = words(call(tok, cd("pqzVerifyConfig()", [])), 4)  # mode, verifier, fixed_, pqzVerifierEpoch, ...
     if int.from_bytes(c[0], "big") == 0:
         return NO_VERDICT
@@ -1306,7 +1306,7 @@ def verdict(tok, stmt, proof, psid="proofSystemId()"):
     v = [
         tok,
         CTX[0],
-        hb(call(tok, cd(psid, []))),
+        psid or hb(call(tok, cd("proofSystemId()", []))),
         keccak256(stmt),
         keccak256(proof),
         int.from_bytes(c[3], "big"),

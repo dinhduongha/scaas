@@ -224,7 +224,11 @@ class Tax:
     def prove(self, b):
         """(proof, auth, verdict) of a built payment."""
         proof = self.pq.prove(OP, b["stmt"], b["wit"])
-        return proof, self.auth(b, b["stmt"], proof), E.verdict(self.tok, b["stmt"], proof, "proofSystemIdTax()")
+        return proof, self.auth(b, b["stmt"], proof), self.verdict(b["stmt"], proof)
+
+    def verdict(self, stmt, proof):
+        """The verdict of an op 16 proof: under the token's id for that relation, not its `proofSystemId()`."""
+        return E.verdict(self.tok, stmt, proof, E.hb(E.call(self.tok, E.cd("proofSystemIdTax()", []))))
 
     def land(self, b, p, what, signed=None):
         """Sends the payment (directly, or by `signed`), then reads back the entry, both records, the blob's leading parts,
@@ -410,7 +414,7 @@ def refusals(x, b, p, unlisted):
     v = [int.from_bytes(a["vTax"][8 * i : 8 * i + 8], "big") for i in range(16)]
     o = dict(a, vTax=b"".join(((c + m) % K.Q).to_bytes(8, "big") for c, m in zip(v, more)))
     st = b["stmt_of"](o)
-    asv = E.verdict(x.tok, b["stmt"], proof, "proofSystemIdTax()")
+    asv = x.verdict(b["stmt"], proof)
     want = (
         "0x" + E.named_error(("PqzVerdictMismatch(uint8)", 3)) if asv != E.NO_VERDICT else M.sel_hex("ProofRejected()")
     )
