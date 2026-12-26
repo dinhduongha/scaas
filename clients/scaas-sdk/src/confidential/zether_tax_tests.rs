@@ -1589,6 +1589,52 @@ async fn ztax_balance_in_pending_names_rollover() {
     assert!(state::rows(&t.s).await.unwrap().is_empty());
 }
 
+/// OPL-0007: what is asked by the prepare of a payment and by its quotes on both paths is what the prepare of the same payment asks
+/// where the balance does not cover it.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_prepare_and_quotes_trace() {
+    let t = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
+    let r = t.pay("a");
+    let confirm = t.review(&r).await.unwrap().confirm;
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let mut traces = vec![];
+    // the first one's requests may be the session's
+    for (balance, want) in [(600, "Ok"), (600, "Ok"), (100, "BALANCE_BELOW_TOTAL")] {
+        t.all(|c| fund(c, BUYER, 0, balance));
+        t.forget();
+        t.nodes[0].lock().unwrap().gateway_gets = 0;
+        let p = t.prepare(&r, &confirm).await;
+        if let Ok(p) = &p {
+            let payer = payer.clone();
+            for path in [SubmitPath::Gateway, SubmitPath::SelfRelay { payer }] {
+                t.s.op().quote(p.clone(), path).await.unwrap();
+            }
+        }
+        assert_eq!(code(p), want);
+        let c = t.nodes[0].lock().unwrap();
+        let mut asked: Vec<String> = vec![];
+        for body in &c.requests {
+            let calls = match serde_json::from_str(body).unwrap() {
+                Value::Array(calls) => calls,
+                call => vec![call],
+            };
+            asked.extend(
+                calls
+                    .iter()
+                    .map(|x| format!("{} {}", x["method"], x["params"])),
+            );
+        }
+        asked.sort();
+        traces.push((asked, c.gateway_gets));
+    }
+    assert!(!traces[1].0.is_empty());
+    assert_eq!(traces[1], traces[2]);
+}
+
 /// ZTX-0003, §6.5: a reference already paid and a tax account that is not the seller's last are shown, inside the word the person
 /// confirms.
 #[tokio::test(flavor = "multi_thread")]

@@ -7,6 +7,7 @@ use crate::confidential::pool_deposit::tests::{relayer, with_field, zether_accou
 use crate::confidential::pool_read::tests::{
     chain_derived,
     fake_chain::{twin, Fake, CHAIN_ID},
+    gateway_asked,
 };
 use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
@@ -953,6 +954,36 @@ async fn zpool_tax_read_trace() {
     let before = s.now().await;
     assert_ne!(code(s.pay(&r, &v.confirm).await), "Ok");
     assert_eq!(s.now().await.1, before.1);
+}
+
+/// OPL-0007: what is asked by the prepare of a payment and by its quote is what the prepare of a payment asks that its note does not
+/// cover. The review refuses such a one, so it goes by the word of the payment that was shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_prepare_and_quote_trace() {
+    let s = S::new(1).await;
+    s.takes(0, 5, None);
+    let at = s.note(V).await;
+    let confirm = s.review(&s.ask("a", at)).await.unwrap().confirm;
+    let mut traces = vec![];
+    // the first one's requests may be the session's
+    for (amounts, want) in [
+        ((500, 50), "Ok"),
+        ((500, 50), "Ok"),
+        ((5_000, 500), "BALANCE_BELOW_TOTAL"),
+    ] {
+        forget(s.c());
+        let p = s.pay(&s.amounts("a", at, amounts), &confirm).await;
+        if let Ok(p) = &p {
+            let op = s.sdk().op();
+            op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        }
+        assert_eq!(code(p), want);
+        let mut asked = trace(s.c());
+        asked.sort_by_cached_key(Value::to_string);
+        traces.push((asked, gateway_asked(s.c())));
+    }
+    assert!(!traces[1].0.is_empty());
+    assert_eq!(traces[1], traces[2]);
 }
 
 /// ABS-0009: a payment from a note reads neither the token's list nor the seller's assignment, so one it could not take changes

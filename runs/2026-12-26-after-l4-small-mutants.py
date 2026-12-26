@@ -5,7 +5,7 @@ REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOK
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
 an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
-pool's taxed payment that had no test).
+pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -388,6 +388,41 @@ TASKS["POOLTAX"] = [
         ],
         pooltax("test_noFeeLeg_floorsInForce_wordsZero"),
         "the fee words",
+    ),
+]
+
+PTRACE = sdk("--lib", "confidential::pool_tax::tests::pay::zpool_tax_prepare_and_quote_trace")
+ZTRACE = sdk("--lib", "confidential::zether_tax::tests::ztax_prepare_and_quotes_trace")
+POOLT = "clients/scaas-sdk/src/confidential/pool_tax.rs"
+_SHORT = "            let short = matches!(e, SdkError::Tax(TaxRefusal::BalanceBelowTotal));\n"
+_REST = "    let rest = rest.ok_or(TaxRefusal::BalanceBelowTotal)?;\n"
+
+TASKS["TRACE"] = [
+    (
+        "a-short-balance-asks-once-more",
+        [
+            (
+                ZTAX,
+                _SHORT,
+                _SHORT
+                + '            let _ = Op::reads(sdk, &r.chain, "zether", &KeyRef::Signed { signer: hex(&ua) }, None).await;\n',
+            )
+        ],
+        ZTRACE,
+        "left == right",
+    ),
+    (
+        "a-short-note-asks-once-more",
+        [
+            (
+                POOLT,
+                _REST,
+                '    if rest.is_none() {\n        let _ = Op::reads(sdk, at.chain, "zether", &signer, None).await;\n    }\n'
+                + _REST,
+            )
+        ],
+        PTRACE,
+        "left == right",
     ),
 ]
 
