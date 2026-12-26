@@ -8,6 +8,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IAdmin} from "../../src/governance/IAdmin.sol";
 import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
+import {OnchainReads} from "./OnchainReads.sol";
 
 /// @notice T66b Step 5b, the base of every `script/onchain/<Group>.s.sol`: broadcastable (no cheatcode reaches the chain:
 ///         `vm.broadcast` / `vm.startBroadcast` with a key, `vm.sign` off chain, reads of the deploy JSON). Each group
@@ -94,6 +95,12 @@ abstract contract OnchainBase is DeployBook {
                 vm.toString(from), " ", vm.toString(to), " ", vm.toString(data), " ", vm.toString(expected), " ", what
             )
         );
+    }
+
+    /// @dev A view the script changes no more, asked again on the chain by `coverage.py neg` (OnchainReads; `times`: the
+    ///      answer's words that hold a time).
+    function _onChain(address to, bytes memory data, uint256 times, string memory what) internal {
+        OnchainReads.list(_negFile(), to, data, times, what);
     }
 
     /// @dev CTR-GOV-0027, CTR-GOV-0028: the word of a sibling chain (the same chain id, another genesis), and the refusal of it

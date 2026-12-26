@@ -1114,18 +1114,24 @@ fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The release string, refused by name before any proof (`release` and every `release <entry>`, one code path; the
-/// Zether pool L2 plan's Task 31 Step 0): the transcript's sha256 is `POOL_TRANSCRIPT_SHA256` (`NOT_RELEASE`), the 19
-/// keys made from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`.
-/// Returns the string, the transcript's sha256 and the key file's text.
-fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+/// The release string's powers and the transcript's sha256, refused by name (`NOT_RELEASE`) unless that is
+/// `POOL_TRANSCRIPT_SHA256`: `release` and every `release <entry>`, one code path.
+fn release_powers(transcript: &Path) -> Result<(Powers, [u8; 32]), String> {
     let b = read_file(transcript, &transcript.display().to_string())?;
     let digest: [u8; 32] = Sha256::digest(&b).into();
     if digest != setup::POOL_TRANSCRIPT_SHA256 {
         return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
     }
     let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
-    drop(b);
+    Ok((powers, digest))
+}
+
+/// The release string of the plain `release`, refused by name before any proof: [`release_powers`], and the 19 keys made
+/// from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`. A
+/// `release <entry>` makes and compares only the keys it proves under ([`Keys::checked`]).
+/// Returns the string, the transcript's sha256 and the key file's text.
+fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+    let (powers, digest) = release_powers(transcript)?;
     eprintln!("[vectors] release: transcript ok, making the 19 keys");
     let rows = keys::keys(&powers).map_err(|e| format!("{e:?}"))?;
     let keys_file = keys::rows_json(&rows, &powers) + "\n";
@@ -1149,6 +1155,8 @@ struct Keys {
     srs: plonk::Srs,
     label: &'static str,
     verify: Option<plonk::Srs>,
+    /// `release <entry>`: the powers and the rows of `keys-release.json` each key is compared with ([`Keys::checked`]).
+    rows: Option<(Powers, Value)>,
 }
 
 impl Keys {
@@ -1160,24 +1168,60 @@ impl Keys {
             srs,
             label: SRS,
             verify: None,
+            rows: None,
         })
     }
 
-    /// The release string, only from [`release_string`]'s checked powers.
-    fn release(powers: &Powers) -> Result<Keys, String> {
+    /// The release string, only from [`release_powers`]'s checked powers, and `dir`'s `keys-release.json`.
+    fn release(powers: Powers, dir: &Path) -> Result<Keys, String> {
+        let rows = serde_json::from_slice(&read_in(dir, "keys-release.json")?)
+            .map_err(|_| "MISMATCH keys-release.json")?;
         Ok(Keys {
             srs: powers.srs().map_err(|e| format!("{e:?}"))?,
             label: "release",
             verify: None,
+            rows: Some((powers, rows)),
         })
+    }
+
+    /// `release <entry>`: circuit `id`'s key made from the release string equals its row of `keys-release.json`, every
+    /// field, and `POOL_KEY_DIGESTS[id]`; refused by name before anything is proved under it.
+    fn checked(&self, id: u8) -> Result<(), String> {
+        let Some((powers, rows)) = &self.rows else {
+            return Ok(());
+        };
+        let bad = || format!("MISMATCH keys-release.json: circuit {id}");
+        let r = &rows[id as usize];
+        if r["circuitId"] != id || r["srs"] != "release" {
+            return Err(bad());
+        }
+        let field = |k: &str| {
+            r[k].as_str()
+                .and_then(|h| hex::decode(h.strip_prefix("0x")?).ok())
+                .ok_or_else(bad)
+        };
+        let row = keys::KeyRow {
+            circuit_id: id,
+            vk_bytes: field("vk")?,
+            bases: field("bases")?,
+            preimage: field("preimage")?,
+            digest: field("digest")?.try_into().map_err(|_| bad())?,
+        };
+        keys::check_row(powers, &row).map_err(|_| bad())?;
+        if row.digest != keys::POOL_KEY_DIGESTS[id as usize] {
+            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{id}]"));
+        }
+        eprintln!("[vectors] release: key {id} equals keys-release.json and POOL_KEY_DIGESTS");
+        Ok(())
     }
 
     fn is_release(&self) -> bool {
         self.label == "release"
     }
 
-    /// Circuit `id`'s proving key and the verifying key its rows are checked under.
+    /// Circuit `id`'s proving key and the verifying key its rows are checked under, after [`Keys::checked`].
     fn pair(&self, id: u8) -> Result<(ProvingKey, VerifyingKey), String> {
+        self.checked(id)?;
         let (pk, vk, _) = keys::preprocess_id(&self.srs, id).map_err(|e| format!("{e:?}"))?;
         let vk = match &self.verify {
             Some(v) => keys::preprocess_id(v, id).map_err(|e| format!("{e:?}"))?.1,
@@ -2263,7 +2307,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("release") {
         // Task 31 Step 0: `release <entry> write|--check <transcript.json> <dir>`, an entry generator over the release
-        // string, after `release_string`'s checks; the fixture is read from and the rows written into `dir`
+        // string, after `release_powers`' check, each key after `Keys::checked`; the fixture is read from and the rows written into `dir`
         if let Some(cmd) = args.get(1).filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
             let u = format!("release {cmd} write|--check <transcript.json> <dir>");
             let check = mode(args.get(2), &u);
@@ -2271,8 +2315,8 @@ fn main() {
                 usage(&u)
             };
             let dir = PathBuf::from(dir);
-            let r = release_string(Path::new(t), &dir).and_then(|(powers, _, _)| {
-                let k = Keys::release(&powers)?;
+            let r = release_powers(Path::new(t)).and_then(|(powers, _)| {
+                let k = Keys::release(powers, &dir)?;
                 entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand")
             });
             return done(r);
@@ -2398,7 +2442,7 @@ mod release_entry_test {
             let (powers, _, _) = release_string(&t, &default_dir()).expect("the release string");
             (
                 Keys::test().unwrap().srs,
-                Keys::release(&powers).unwrap().srs,
+                Keys::release(powers, &default_dir()).unwrap().srs,
             )
         })
     }
@@ -2408,6 +2452,7 @@ mod release_entry_test {
             srs: prove.clone(),
             label,
             verify: verify.cloned(),
+            rows: None, // both strings go through here; the binary's tests/release.rs covers the comparison
         }
     }
 

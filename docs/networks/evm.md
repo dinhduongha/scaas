@@ -419,6 +419,12 @@ and on a chain id that `chain-uids.json` lists more than once the admin's run st
 siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, `test/v2/ChainNeutral.t.sol`,
 `ChainNeutralFactory.t.sol`; `DeployBase` writes and checks the list).
 
+A release with a taxed payment names it in its row (kinds 10 to 13; **BUILT**, `DeployBase._taxFields`, UNAUDITED):
+`taxedEntry`, `minAmtSetter` and `proofSystemIdTax`, and with the pool `taxedPoolEntry`. A Zether kind's pool id is
+`poolProofSystemIdTax`; a PQZ kind names its set (`pqzSet`), the id of a token with sealed openings
+(`proofSystemIdTaxSplit`) and one pool id per hash matrix (`poolProofSystemIdTaxMds`, `poolProofSystemIdTaxP2`). The
+fields are additive: every reader of the list takes a row's address and code hash, so a row without them stays valid.
+
 <a id="NET-EVM-0014"></a>**NET-EVM-0014** — **Only test networks get the `RescueVault` in the genesis `alloc`; mainnet 22777
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the

@@ -75,7 +75,7 @@ echo "[$net/$lg] forge $g.s.sol on chain $CHAIN …"
 t0=$(date +%s)
 # --slow (one transaction per receipt) on a local chain only; a remote target sends each forge run at once (owner 2026-11-15:
 # a run is one unit, the groups stay sequential)
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh # a remote target: a fee with headroom (fee.sh)
 remote_fee "$RPC"
@@ -110,5 +110,8 @@ if [ -f "$B" ]; then
     grep -E '^BAD' "$L" | sed "s/^/[$net\/$lg] FAIL /" || true
     echo "[$net/$lg] $([ $rc = 0 ] && echo ok || echo FAIL) $(grep -c . "$OUTD/records-$net-$lg.jsonl") records, \
 $(grep '^negatives:' "$L" | tail -1) ($(($(date +%s) - t0))s)"
+else
+    rc=1
+    echo "[$net/$lg] FAIL no broadcast record $B"
 fi
 exit $rc

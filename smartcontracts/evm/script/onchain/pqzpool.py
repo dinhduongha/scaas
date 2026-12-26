@@ -10,7 +10,8 @@ from their views into a `mktemp -d` directory, Task 9's stage `entries --script`
     row keyed to the copy, PQ_TEST_PROFILE_JSON); the tokens of the plan's table: D (kinds 4, 5: DEFAULT), D0 (12, 13:
     DEFAULT, pool off), R (12, 13: CUSTOM, the other fields the default), C (each kind: one denomination, the public
     deposit and the public withdraw of its note), L (12, 13: CHAIN_DERIVED, the auditor link, bit 5, the exclusions
-    direct and through the GovernanceRouter, the excluded depositor's ragequit), A (each kind that takes NAMED_ASP), O
+    direct and through the GovernanceRouter, the excluded depositor's ragequit), T (12, 13: the taxed step B, op 17,
+    PPX-0040: a public fee of the record or a hidden fee leg, with and without an auditor; one more OFFCHAIN), A (each kind that takes NAMED_ASP), O
     (each kind: OFFCHAIN, a verdict per proof); a paid relayer's form on D and R (`+relay` spends: relayer the sender,
     the fee to bob's UA) and step 1's signed twin (a UAEnvelope, fee to the sender) on D;
   - `cache`: the registry's ML-DSA-65 verifier on the expanded-key cache (no PRECOMPILE()), so CHAIN_DERIVED reads
@@ -45,7 +46,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
 ROOT = os.path.abspath(os.path.join(EVM, "../.."))
-SEED = os.path.join(EVM, "runs/2026-12-21-matrix-coverage-entries/coverage.json")
+SEED = os.path.join(EVM, "runs/2026-12-26-onchain-tax/entries/coverage.json")
 KINDS = ("NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 GROUP = "pqzpool"
 
@@ -324,6 +325,8 @@ def _hooks():
             if off and once(self.t, "verdict-id"):
                 cases.append(("the verdict under the PQZL id", r["args"], self.verdict(st, proof, False),
                               ERR["PqzVerdictMismatch"]))  # fmt: skip
+            if r["entry"] == TAXED:
+                taxed_refusals(self, r, build, st, proof)
             for what, args, sv, err in cases:
                 try:
                     _, data = build(args, proof, sv)
@@ -348,6 +351,8 @@ def _hooks():
             ):
                 paused(self.t, data, f"row {r['k']} {r['entry']}")
             rc = P.Rows.send(self, r, data, what, to)
+            if r["entry"] == TAXED:
+                neg(self.t, data, "PoolStepAConsumed()", f"row {r['k']} {r['entry']}: a second payment of the record")
             if r["entry"] in SPENDS:
                 LASTSPEND[self.t.lower()] = (data, f"row {r['k']} {r['entry']}")
             return rc
@@ -356,6 +361,18 @@ def _hooks():
             if TWIN.get(self.t.lower()) != r["depositNo"]:
                 return P.Rows.e_mtxPoolDepositHidden(self, r)
             return twin_step1(self, r)
+
+        def out(self, p, r):
+            return P.val(p, self.file(r)["out"]) if r["entry"] == TAXED else P.Rows.out(self, p, r)
+
+        def e_mtxPoolPayWithTax(self, r):
+            tk = self.tk
+            self.tk = dict(tk, poolPsid=P.TOK.view(self.t, "poolTaxPsid"))  # the id an OFFCHAIN token's verdict names
+            try:
+                self._proved(r, TAXED, "poolPayWithTaxStatement", 2)
+            finally:
+                self.tk = tk
+            taxed_record(self, r)
 
         def e_poolExclude(self, r):
             a = r["args"]
@@ -379,6 +396,73 @@ def _hooks():
                 f"mtxPqzPoolExclude({nxt}) through the router, the one-use grant's second exclusion", tok=self.t)  # fmt: skip
 
     return Rows
+
+
+TAXED = "mtxPoolPayWithTax"
+
+
+def taxed_refusals(rows, r, build, st, proof):
+    """The taxed step B's own refusals, one change each from the call that lands next: a wrong tax amount (the payee's
+    ciphertext in the tax leg), each rule word, the tax account, a class never added."""
+    a, o, t = r["args"], rows.file(r)["out"], rows.t
+    ps = P.TOK.f(TAXED)["inputs"]
+    sv = rows.verdict(st, proof)
+    off = t.lower() in P.OFF
+    cd = P.TOK.cd(TAXED, P.val(ps[0], a), P.val(ps[1], dict(o, vTax=o["vNet"])), proof, sv)
+    neg(
+        t,
+        cd,
+        ("PqzVerdictMismatch(uint8)", 3) if off else "ProofRejected()",
+        f"row {r['k']} {TAXED}: another tax amount",
+    )
+    alice = rows.U["alice"].ua
+    acct = ("TaxAccountMismatch(bytes32,bytes32)", bytes.fromhex(a["taxAccount"][2:]), alice)
+    for what, ch, err in (
+        ("a tax rate below the class's", dict(taxRateLo=int(a["taxRateLo"]) - 1), "TaxTermsMismatch()"),
+        ("a minAmt that is not in force", dict(minAmt=int(a["minAmt"]) - 1), "TaxTermsMismatch()"),
+        ("another tax account", dict(taxAccount="0x" + alice.hex()), acct),
+        ("a class never added", dict(taxClass=9), ("ConfTaxClassUnknown(uint8)", 9)),
+    ):
+        neg(t, build(dict(a, **ch), proof, sv)[1], err, f"row {r['k']} {TAXED}: {what}")
+
+
+def taxed_record(rows, r):
+    """After the taxed step B: the entry's record, its blobs by hash, and the amounts the payee, the tax account and a fee
+    payee decrypt from their newest pending credit: the tax exactly 8 % of the net amount, the fee at least 1 %."""
+    t, a, what = rows.t, r["args"], f"{rows.tk['variant']} row {r['k']} {TAXED}"
+    blob, rec = P.TOK.view(t, "taxedEntry", bytes.fromhex(r["entryRef"][2:]))
+    same = {k: rec[k] for k in r["record"]} == {
+        k: v if not isinstance(v, str) else v.lower() for k, v in r["record"].items()
+    }
+    E.check(same, f"{what}: taxedEntry's record = the stage's")
+    E.check(E.kc(E.code_bytes(blob)[1:]).hex() == r["mainBlobKeccak"][2:], f"{what}: the main blob = the stage's")
+    fee_to = int(a["feePayee"], 16)
+
+    def got(ua):
+        u = rows.by_ua[ua.lower()]
+        sk = P.SCOPED.get((u.ua, t.lower()), (0, u.s))[1]
+        n = E.Client(t, "").state(u)["pendingCount"] - 1
+        ct = E.call(t, E.cd("pqzPendingCt(bytes32,uint64,uint64)", ["w"] * 3, u.ua, E.kv_of(u), n))
+        return E.bal(sk, E.dec_bytes(ct))
+
+    n, x = got(r["payee"]), got(a["taxAccount"])
+    E.check(x == n * 80_000 // 10**6 > 0, f"{what}: the payee opens {n}, the tax account {x}")
+    if fee_to:
+        f = got(a["feePayee"])
+        E.check(f >= n * 10_000 // 10**6 > 0, f"{what}: the fee payee opens {f}")
+
+
+def tax_terms(sd, t, account):
+    """Class 1 (T1, 8 %), minAmt 10, the fee floor 1 % and the tax account, by the issuer seat: the stage's terms."""
+    sd.send(t, E.cd("grantRole(uint8,bytes32,bytes32)", ["w"] * 3, 33, E.pad(P.ROLES["issuer"]), E.chain_word(t)),
+            "grantRole(RELAY_FEE_MIN, the issuer seat)")  # fmt: skip
+    for sig, args in (
+        ("setConfTaxAccount(bytes32,bytes32)", (account,)),
+        ("setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)", (1, 1, 80_000, 0, 0, 0)),
+        ("setConfMinAmt(uint64,bytes32)", (10,)),
+        ("setConfFeeFloors(uint32,uint64,bytes32)", (10_000, 0)),
+    ):
+        _seat(t, sig, ["w"] * len(args), *args, what=f"{sig.split('(')[0]} (the issuer seat)")
 
 
 def TOKEN_DEPOSITS(t):  # noqa: N802
@@ -525,14 +609,17 @@ def tusd(sd):
     return P.ROLES["tusd"]
 
 
-def mk(pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False):
+def mk(
+    pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False, tax=""
+):
     """A pool token of `kind` (4, 5, 12, 13) named `<tag>-k<kind>`: kinds 5 and 13 wrap the tUSD leg, 12 and 13 the
-    issuer seat with FREEZE (bit 5) / PAUSE (bit 7) where asked; OFFCHAIN: the holders' scoped records; funded."""
-    name = f"{tag}-k{kind}"
+    issuer seat with FREEZE (bit 5) / PAUSE (bit 7) where asked; OFFCHAIN: the holders' scoped records; funded. `tax`: the
+    name's suffix, by which the stage takes the form of the taxed step B; features 23 and 33 and the stage's terms."""
+    name = f"{tag}-k{kind}{tax}"
     feat = {4: 1 | 2 | 4, 5: 1, 12: 1 | 2 | 4, 13: 1}[kind] | (1 << 24) | ((1 << 5) if freeze else 0) | (
-        (1 << 7) if pause else 0)  # fmt: skip
+        (1 << 7) if pause else 0) | ((1 << 23 | 1 << 33) if tax else 0)  # fmt: skip
     legs = [(tusd(sd), 1, 1)] if kind in (5, 13) else []
-    reg = REGF if kind in (12, 13) else None
+    reg = [*REGF[:4], E.pad(sd.addr) if tax else 0] if kind in (12, 13) else None
     iss = E.pad(P.ROLES["issuer"]) if kind in (12, 13) else 0
     kw = dict(cfg_reg=reg, off=off, issuer=iss, feat=feat, legs=legs)
     if probe:
@@ -553,6 +640,8 @@ def mk(pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, 
         sd.send(t, E.cd("setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),"
                         "bytes32)", ["w", "w", ("t", ["w"] * 9), "w"], 5, E.pad(P.ROLES["wallet"]), g,
                         E.chain_word(t)), f"{name}: setGrant(FREEZE, the OnchainWallet, one use) by the admin")  # fmt: skip
+    if tax:
+        tax_terms(sd, t, U_["carol"].ua)
     if fund:
         P.fund(sd, t, U_["alice"].ua, P.FUND)
     return name, kind, t, None
@@ -620,6 +709,19 @@ def tokens(pq, sd, fac, aud, U_):
                         denominations=P.DENOMS), 2, freeze=True, pause=True)  # fmt: skip
         E.check(P.TOK.view(t, "poolAssocStep") == 1, f"{n}: poolAssocStep() = 1 (the precompile path)")
         script(n, spends=[form(t)], excluded="RAGEQUIT-PUB", depositAfterExclusion=True)
+        staged.append((n, k, t))
+    # T: feature 23, so the two-step form (PPX-0002); its step B is op 17
+    for kind, tax, aud_, o in (
+        (12, "-TAX", 2, {}),
+        (12, "-TAX-FEE", 0, {}),
+        (13, "-TAX", 0, {}),
+        (13, "-TAX-FEE", 2, {}),
+        (12, "-off-TAX", 2, dict(off=True)),
+    ):
+        if only and not only & ({"T"} if not o else {"T", "O"}):
+            continue
+        n, k, t, _ = mk(pq, sd, fac, aud, U_, "T", kind, custom(), aud_, tax=tax, **o)
+        script(n, spends=["WITHDRAW-COMMIT+relay"], public=False, **rl)
         staged.append((n, k, t))
     # A: NAMED_ASP, aspUA carol, on each kind that takes it
     for kind in ks("A", 4, 5, 12, 13):
@@ -717,7 +819,7 @@ PHASE = ["precompile"]
 def flows(pq, sd, reg, create, U_, aud, DEC, sk, tusd_):
     """e2e.py's section 7 replaced: this phase's tokens, the fixture, the stage, the rows, the final checks."""
     global W_NOTE, REGF, DEPOSIT_HIDDEN_TH
-    P.TOK = P.Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"))
+    P.TOK = P.Abi(("NormalPqzToken",), ("IPqzPool", "IPqzPool"), ("IPqzPoolTax",), ("IPqzTaxedPayment",))
     W_NOTE, REGF = P.W_NOTE, [0, 0, 0, E.kc("scaas.onchain.terms"), 0]
     DEPOSIT_HIDDEN_TH = E.keccak256(
         ("UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,"

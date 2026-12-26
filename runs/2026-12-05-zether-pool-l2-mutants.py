@@ -785,13 +785,19 @@ TASKS = {
             [(VEC, "    if on_disk != keys_file.as_bytes() {\n        return Err(\"MISMATCH keys-release.json\".into());",
               "    if on_disk.is_empty() && false {\n        return Err(\"MISMATCH keys-release.json\".into());")],
             REL31_INT,
+            "the plain release accepted a changed key row",
+        ),
+        (
+            "rel-used-key-unchecked",
+            [(VEC, "        self.checked(id)?;\n", "")],
+            REL31_INT,
             "a changed key row accepted",
         ),
         (
             "rel-first-key-only",
             [
-                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree",
-                 "            e.insert(k.pair(file.ids[0])?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree"),
+                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree = Tree::new();\n        let leaves",
+                 "            e.insert(k.pair(file.ids[0])?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree = Tree::new();\n        let leaves"),
                 (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token",
                  "            e.insert(k.pair(16)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token"),
             ],

@@ -36,14 +36,13 @@ SUBS = [  # (old, new, count)
         2,
     ),
     ('"-zether-e2e.json"', '"-zether-reg-e2e.json"', 2),
-    # ZTX-0025: the deploy's releases of kinds 10 and 11 carry no pool until its taxed verifier exists
-    ("        _pool();\n", "", 1),
 ]
 
 MORE_SUBS = [
     ('import {ZetherE2E} from "../ZetherE2E.s.sol";', 'import {ZetherRegE2E} from "./ZetherRegE2E.s.sol";', 1),
     ("contract ZetherMore is ZetherE2E", "contract ZetherRegMore is ZetherRegE2E", 1),
     ('"../../src/', '"../../../src/', None),
+    ('"./OnchainReads.sol"', '"../OnchainReads.sol"', 1),
     ("IZetherStatementsUnwrap", "IZetherRegStatementsUnwrap", None),
     ('"-zether-more.json"', '"-zether-reg-more.json"', 1),
     # round 3zb: the BURNER token is kind 10 in the twin, with the e2e's KYC config; its negatives in its own file

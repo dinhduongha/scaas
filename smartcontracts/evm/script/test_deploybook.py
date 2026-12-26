@@ -62,6 +62,13 @@ with tempfile.TemporaryDirectory() as t:
     head = d.header("fixture-testnet", "fixture-testnet", 31337, OTHER, "testnet")
     book = dict(head, token_factory=a(1), ua_registry=a(2), chain_uid=OTHER)
     rel = dict(head, NormalToken={"address": a(3)}, NormalTokenP={"address": a(4)}, Unlisted={"address": a(5)})
+    # a taxed release's row carries more fields (DeployBase._taxFields); an older one none: read the same
+    rel["NormalZetherRegulatedToken"] = {
+        "address": a(7),
+        "taxedEntry": "mtxConfidentialPayWithTax",
+        "proofSystemIdTax": OTHER,
+    }
+    rel["WrappedZetherRegulatedToken"] = {"address": a(8)}
     plan = {"transactions": [{"contractName": "GovernanceRouter", "contractAddress": a(6)}]}
     for n, v in (
         ("book.json", book),
@@ -88,6 +95,8 @@ with tempfile.TemporaryDirectory() as t:
         a(4): "NormalToken",
         a(1): "OpenFactory",
         a(2): "UARegistry",
+        a(7): "NormalZetherRegulatedToken",
+        a(8): "WrappedZetherRegulatedToken",
     }, got
     json.dump(
         {k: v for k, v in book.items() if k != "network"}, open(os.path.join(t, "deployments/book.json"), "w"), indent=2

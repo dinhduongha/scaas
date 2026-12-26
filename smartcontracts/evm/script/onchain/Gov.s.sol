@@ -113,6 +113,7 @@ contract Gov is OnchainBase {
         _dexAndCreations();
         _relayFee();
         _account();
+        _holderLevel();
         _negatives();
         _writeBook();
     }
@@ -1265,6 +1266,28 @@ contract Gov is OnchainBase {
         A.mtxExecute(m, sgx);
         vm.broadcast(k3);
         A.initiateRecovery(kr);
+    }
+
+    // ------------------------------------------------------------------ the role-holder level (CTR-GOV-0038)
+
+    /// Level 1 on the kind-8 token through the router (a holder is an `msig` or a contract from now on); `_regulatedDirect`
+    /// granted the same bit to the same account at level 0, the negative's control.
+    function _holderLevel() internal {
+        bytes32 w8 = IMetaTx(t8).chainUid();
+        (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) =
+            _auth(_eoa(k1), _ty("UASetRoleHolderLevel", "uint8 level,bytes32 chainUid"), t8, abi.encode(uint8(1), w8));
+        vm.broadcast(k2);
+        gr.mtxSetRoleHolderLevel(e, t8, 1, w8, s);
+        (uint8 level,,) = IGovernance(t8).roleHolderLevel();
+        require(level == 1, "role-holder level 1 through the router");
+        _onChain(t8, abi.encodeCall(IGovernance.roleHolderLevel, ()), 0, "roleHolderLevel of the kind-8 token");
+        _negData(
+            a1,
+            t8,
+            abi.encodeCall(IGovernance.grantRole, (GovernanceBits.OPERATOR_TRANSFER, _pad(a1), w8)),
+            abi.encodeWithSelector(IGovernance.RoleNotContract.selector, GovernanceBits.OPERATOR_TRANSFER, _pad(a1)),
+            "grantRole to an account without code at level 1 (kind 8): RoleNotContract(22, id)"
+        );
     }
 
     // ------------------------------------------------------------------ negatives (eth_call on the final state)

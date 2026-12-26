@@ -88,7 +88,7 @@ wait_for() {
         [ $((i % 30)) != 0 ] || say "$p: waiting for $1 ($(utc "$1")), $(($1 - now)) s left"
     done
 }
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "$REMOTE" != 1 ] || SLOW=
 . script/onchain/fee.sh
 rc=0 done_=
@@ -135,7 +135,8 @@ for p in $PHASES; do
         echo $(($(cat "$NEXT") + t1 - t0)) >"$T/next" && mv "$T/next" "$NEXT"
     fi
     done_="$done_ $p"
-    python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
+    : >"$T/neg.txt" # the setup lists no negative
+    [ "$p" = setup ] || python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     [ ! -f "$R" ] || {
         cat "$R" >>"$NEG"

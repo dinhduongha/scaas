@@ -12,7 +12,7 @@
 set -eu
 # --slow (one transaction per receipt) on a local chain only; a remote target sends each forge run at once (owner 2026-11-15:
 # a run is one unit, the groups stay sequential)
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh
 : "${NET:?}" "${RPC:?}" "${ONCHAIN_K1:?}"
@@ -95,7 +95,8 @@ for p in $PH; do
     fi
     runs="$runs $B/$bf-latest.json"
     [ ! -f "deployments/onchain-$NET-$GN.json" ] || cp "deployments/onchain-$NET-$GN.json" "$T/book-$p.json"
-    python3 -I script/onchain/coverage.py neg "$NET" $GN "$RPC" >"$T/neg.txt" 2>&1 || rc=1
+    : >"$T/neg.txt" # pqzwallet's scripts list no negative
+    [ $GN = pqzwallet ] || python3 -I script/onchain/coverage.py neg "$NET" $GN "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     grep '^BAD' "$T/neg.txt" | sed "s/^/[$NET\/$GN] FAIL /" || true
     echo "[$NET/$GN] $p ok ($(($(date +%s) - t0))s), $(grep '^negatives' "$T/neg.txt" | tail -1)"
