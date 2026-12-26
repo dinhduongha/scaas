@@ -1563,6 +1563,56 @@ async fn ztax_rebuilt_with_other_terms_confirmed() {
     assert_eq!(code(r), "LaneCommitted", "another reference");
 }
 
+/// OPL-0005: every attempt on the nonce is held to this payment by its own tag, not by the group its row names.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_rebuilt_beside_its_own_attempts_only() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    for _ in 0..2 {
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        t.refused(&op, "StaleSendCounter(3, 2)").await;
+        r.valid_until_block += 1;
+    }
+    assert_eq!(code(t.both(&r).await), "Ok", "control: both are its own");
+    t.edit(|v| {
+        let tag = &mut v["ops"][0]["attempt"]["tag"];
+        let mut other = tag.as_str().unwrap().to_owned();
+        let last = other.pop().unwrap();
+        other.push(if last == '0' { '1' } else { '0' });
+        *tag = json!(other);
+    });
+    assert_eq!(
+        code(t.both(&r).await),
+        "LaneCommitted",
+        "an earlier one of another tag"
+    );
+}
+
+/// OPL-0010, 5: a refused operation whose record is lost opens to no rebuild, under its own reference or another: what its proof was
+/// checked against is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_refused_without_its_record() {
+    for (what, renamed) in [("another reference", true), ("its own reference", false)] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        if renamed {
+            r.reference = sealed(ZetherTaxSeal::HandedOver);
+            r.reference.pay_no = Some(hex(&[0x9A; 32]));
+        }
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        t.refused(&op, "StaleSendCounter(3, 2)").await;
+        assert_eq!(code(t.both(&r).await), "Ok", "control: {what}");
+        t.edit(|v| v["tax"] = json!({}));
+        if renamed {
+            r.reference.pay_no = Some(hex(&[0x55; 32]));
+        }
+        let v = t.review(&r).await.unwrap();
+        assert!(of(&v, "warning.record").is_some(), "{what}");
+        let p = t.prepare(&r, &v.confirm).await;
+        assert_eq!(code(p), "LaneCommitted", "{what}, its record lost");
+    }
+}
+
 /// Review focus 3: the received, not rolled-over amount covers what the balance does not: the rollover is what is missing. Where
 /// both together do not, the balance is short.
 #[tokio::test(flavor = "multi_thread")]
@@ -2405,7 +2455,10 @@ async fn taxpay_lost_record_rows_bind() {
             }
         });
         let v = t.review(&r).await.unwrap();
-        assert!(of(&v, "warning.record").is_some(), "{how}");
+        assert!(
+            of(&v, "warning.record").is_some(),
+            "{how}: a lost record is said"
+        );
         assert_eq!(code(t.prepare(&r, &v.confirm).await), "LaneCommitted");
         let mut other = r.clone();
         other.batch = "1".into();
@@ -2866,6 +2919,13 @@ async fn taxpay_prepare_writes_nothing() {
         }
         let before = t.store.items().clone();
         assert_eq!(code(t.prepare(&r, &v.confirm).await), want, "{then}");
+        if then == "lands" {
+            // where no spent nonce of the lane says so too
+            let mut other = r.clone();
+            other.batch = "1".into();
+            let p = t.prepare(&other, &v.confirm).await;
+            assert_eq!(code(p), want, "lands: on another lane");
+        }
         assert!(t.store.items().clone() == before, "{then}: a prepare wrote");
         assert_eq!(code(t.both(&r).await), after, "{then}");
         let wrote = t.store.items().clone() != before;
@@ -3015,14 +3075,17 @@ async fn taxpay_decided_row_is_small() {
     r.reference.pay_no = Some(hex(&[0x9A; 32]));
     let p = t.both(&r).await.unwrap();
     let d = p.id();
-    let op = t.submit(p).await;
+    let op = t.submit(p.clone()).await;
     let row = |state: &str| {
         t.edit(|v| v["ops"][0]["state"] = json!(state));
     };
     let live = state::row(&t.s, &op).await.unwrap();
+    let body = t.nodes[0].lock().unwrap().bodies[0].clone();
+    fake_chain::holds_what_was_sent(&serde_json::to_value(&live).unwrap(), &body);
+    let built = (&p.t.message, &p.t.extra);
+    assert!((&live.message, &live.extra) == built, "it may land");
     state::put_cursor(&t.s, "later", 1).await.unwrap();
     assert_eq!(state::row(&t.s, &op).await.unwrap(), live, "it may land");
-    assert!(longest(&live.message) > 1_000 && live.calldata.len() > 1_000);
     t.refused(&op, "TaxTermsMismatch()").await;
     assert!(of(&t.review(&t.pay("b")).await.unwrap(), "warning.live").is_some());
     t.execute(&d);

@@ -1228,6 +1228,12 @@ async fn taxpay_decided_row_is_small() {
     let w = one_node().await;
     sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
     let live = stored(&w).await["ops"][0].clone();
+    let body = w.nodes[0].lock().unwrap().bodies[0].clone();
+    fake_chain::holds_what_was_sent(&live, &body);
+    assert!(
+        live["extra"]["pqzVerdict"].is_object(),
+        "it may land: extra"
+    );
     // the read of another payment is a write of the item
     let c = w.s.confidential();
     let mut b = w.pay("b");

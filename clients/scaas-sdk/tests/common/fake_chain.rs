@@ -212,6 +212,44 @@ impl Default for Chain {
 
 pub type Fake = Arc<Mutex<Chain>>;
 
+/// The stored `row` of an operation that may land holds what the gateway got in `body`: the job, and each of its proofs,
+/// ciphertexts and envelopes in the calldata, the message's too. A later copy of the row proves nothing until this held: an
+/// earlier one from the store may be stripped already.
+pub fn holds_what_was_sent(row: &Value, body: &str) {
+    fn long<'a>(at: String, v: &'a Value, out: &mut Vec<(String, &'a str)>) {
+        match v {
+            // bytes: a number is decimal digits, up to 78 of them
+            Value::String(s) if s.len() > 66 && s.starts_with("0x") => out.push((at, s)),
+            Value::Array(a) => {
+                let all = a.iter().enumerate();
+                all.for_each(|(i, v)| long(format!("{at}.{i}"), v, out));
+            }
+            Value::Object(o) => o
+                .iter()
+                .for_each(|(k, v)| long(format!("{at}.{k}"), v, out)),
+            _ => {}
+        }
+    }
+    let sent: Value = serde_json::from_str(body).unwrap();
+    assert!(sent["op"].is_object(), "a job");
+    assert!(row["op_json"] == sent["op"], "it may land: the job is kept");
+    let calldata = row["calldata"].as_str().unwrap();
+    for (what, v) in [("job", &sent["op"]), ("message", &row["message"])] {
+        let mut all = vec![];
+        long(what.into(), v, &mut all);
+        assert!(
+            all.iter().any(|(_, s)| s.len() > 1_000),
+            "it may land: the {what} has its proof"
+        );
+        for (at, s) in all {
+            assert!(
+                calldata.contains(s.trim_start_matches("0x")),
+                "it may land: the calldata has {at}"
+            );
+        }
+    }
+}
+
 /// The word block 0 hash `genesis` derives on chain [`CHAIN_ID`] (NET-ALL-0022): a free-word fixture's `chain_uid`.
 pub fn uid_of(genesis: &str) -> String {
     let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))

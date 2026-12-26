@@ -3292,16 +3292,23 @@ async fn a_late_refusal_never_covers_a_sent_row() {
     assert_eq!(c.lock().unwrap().bodies.len(), 1);
 }
 
-/// OPL-0005 (a): a `resume` whose ask is refused after another operation's `submit` removed the row does not bring it back.
+/// OPL-0005 (a): a `resume` whose ask is refused after another operation's `submit` removed the row does not bring it back. The
+/// refusal is held back until the row is gone, however long that `submit` takes.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_late_refusal_never_brings_a_removed_row_back() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
+    static GONE: AtomicBool = AtomicBool::new(false);
     fn answers(b: &Value) -> (u16, Value) {
         match N.fetch_add(1, Ordering::SeqCst) {
             0 => fake_chain::fake_verifier::error("BUSY"),
             1 => {
-                std::thread::sleep(std::time::Duration::from_millis(2_500));
+                for _ in 0..3_000 {
+                    if GONE.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
                 fake_chain::fake_verifier::error("RATE_LIMITED")
             }
             _ => verifier_answers(b),
@@ -3319,6 +3326,9 @@ async fn a_late_refusal_never_brings_a_removed_row_back() {
     let resumed = tokio::spawn(async move { s2.op().resume().await });
     asked(&N, 2).await;
     let second = s.op().submit(p, q).await.unwrap();
+    assert!(row_of(&store, &first).await.is_none(), "removed");
+    assert!(!resumed.is_finished(), "the refusal comes after");
+    GONE.store(true, Ordering::SeqCst);
     resumed.await.unwrap().unwrap();
     assert!(row_of(&store, &first).await.is_none(), "not written again");
     row_at(&store, &second, "sent", "Queued").await;
