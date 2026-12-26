@@ -1075,7 +1075,7 @@ fn pool_commands_at_set_without_pool_answer_pqz_set_mismatch() {
 fn a_token_is_read_whole_and_with_nothing_beside_it() {
     use scaas_ua::facade::pqz_pool::PqzPoolToken;
     let t = serde_json::json!({"chainUid": format!("0x{}", "11".repeat(32)), "token": format!("0x{}", "22".repeat(20)),
-        "set": scaas_ua::facade::pqz_ffi::stmt::SET, "hashMatrix": 1, "poolPsid": format!("0x{}", "33".repeat(32))});
+        "set": pqz_ffi::stmt::SET, "hashMatrix": 1, "poolPsid": format!("0x{}", "33".repeat(32))});
     let read = PqzPoolToken::read(&t).unwrap();
     assert_eq!((read.token, read.pool_psid), ([0x22; 20], [0x33; 32]));
     let code = |v: &serde_json::Value| PqzPoolToken::read(v).err();
