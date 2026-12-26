@@ -428,7 +428,7 @@ if [ -n "$SCOPE" ]; then
                     script/onchain/build/ZetherRegMore.s.sol script/onchain/ZetherTax.s.sol || fail "forge build of the Zether scripts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
-            pqzpool) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
+            pqzpool | pqzpublicwraps) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
                 step "/$g" "" "" ../../scripts/capped sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e \
                     script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol \

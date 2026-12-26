@@ -57,7 +57,19 @@ DEFAULT = {"rescue", "wraplimits"}  # the target's own keys (genesis alloc / the
 BASE = 10  # mnemonic indexes 0-3 are the deployer and the sequential matrix's keys
 # ETH per key of each group's set: twice the measured spend of its busiest key, at least 2 (reset 5, SCaaS testnet, ~1 gwei:
 # the pqoff e2e deployer key 1.97 ETH in its first 67 transactions, ~0.03 ETH each; pq 241 transactions; tokens 536)
-FUND = {"pq": 20, "pqoff": 20, "pqzkeys": 10, "pqzwallet": 10, "tokens": 10, "zether": 10, "mldsa-on": 20}
+# pqzpool, pqzpublicwraps: e2e deploys of their own, as pqoff (pqzpool two); zetherpool: ~250 pool transactions
+FUND = {
+    "pq": 20,
+    "pqoff": 20,
+    "pqzpool": 20,
+    "pqzpublicwraps": 20,
+    "pqzkeys": 10,
+    "pqzwallet": 10,
+    "tokens": 10,
+    "zether": 10,
+    "zetherpool": 10,
+    "mldsa-on": 20,
+}
 FUND_MIN = 2
 
 
