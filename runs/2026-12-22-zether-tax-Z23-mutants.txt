@@ -17,3 +17,8 @@ z23-an-unknown-field-passed-over | killed elsewhere | ../scripts/capped cargo te
 # Z23 mutants at commit dee4a2d38 (name | outcome | test)
 z23-an-unknown-field-passed-over | killed | ../scripts/capped cargo test --lib -- ztax_job_reproduces_calldata
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# Z23 mutants at commit 3e741f762 (name | outcome | test)
+z23-a-key-of-zeros-is-a-leg | killed | ../scripts/capped cargo test --lib -- ztax_no_fee_leg_relayed_under_converting_rule
+z23-an-unread-price-view-is-final | killed | ../scripts/capped cargo test --lib -- tax_price_view_unanswered_is_queued
+z23-an-empty-price-view-is-zero | killed | ../scripts/capped cargo test --lib -- tax_price_view_unanswered_is_queued
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
