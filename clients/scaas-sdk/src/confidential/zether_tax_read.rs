@@ -84,6 +84,8 @@ struct KemKept {
     /// `None`: none published
     version: Option<u64>,
     kem_pk: String,
+    /// the registry's hash of the key, zero with no version
+    kem_pk_hash: W,
     /// the stored signature of the record
     sig: String,
 }
@@ -174,6 +176,7 @@ async fn payment_kem(pool: &EvmPool, at: &At, reg: Address, ua: W) -> Result<Kem
         ua,
         version: k.as_ref().map(|k| k.version),
         kem_pk: hexed(|k| &k.kem_pk),
+        kem_pk_hash: k.as_ref().map_or([0; 32], |k| k.kem_pk_hash),
         sig: hexed(|k| &k.sig),
     })
 }
@@ -468,6 +471,7 @@ impl Kept {
                 record: k.version.map(|version| PaymentKemRecord {
                     version,
                     kem_pk,
+                    kem_pk_hash: k.kem_pk_hash,
                     sig,
                     kind: ZETHER_KIND,
                     key_data,

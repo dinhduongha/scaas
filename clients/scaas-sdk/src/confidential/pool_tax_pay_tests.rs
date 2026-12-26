@@ -200,7 +200,12 @@ impl S {
                 mlkemEk: pk[1..1569].to_vec().into(),
                 x25519: B256::from_slice(&pk[1569..]),
             };
-            let ret = (key, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params();
+            let ret = (
+                key,
+                B256::from(kem.kem_pk_hash()),
+                alloy::primitives::Bytes::from(sig),
+            )
+                .abi_encode_params();
             let ua = id;
             let call = abi::paymentKemAtCall {
                 ua,

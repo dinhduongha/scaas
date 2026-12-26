@@ -429,9 +429,17 @@ fn ztax_envelope_kem_record_checked() {
     let kem2 = kem2.kem_pk();
     for (what, k) in [
         (
+            "a hash of other bytes",
+            PaymentKemRecord {
+                kem_pk_hash: scaas_ua::keccak256(&t.kem_pk[0]),
+                ..good
+            },
+        ),
+        (
             "another's key",
             PaymentKemRecord {
                 kem_pk: &t.kem_pk[0],
+                kem_pk_hash: scaas_ua::keccak256(&t.kem_pk[0]),
                 ..good
             },
         ),
@@ -439,6 +447,7 @@ fn ztax_envelope_kem_record_checked() {
             "version 2's key",
             PaymentKemRecord {
                 kem_pk: &b.kem_pk[1],
+                kem_pk_hash: scaas_ua::keccak256(&b.kem_pk[1]),
                 ..good
             },
         ),
@@ -462,6 +471,7 @@ fn ztax_envelope_kem_record_checked() {
                 key_data: &t.y,
                 sig: &t.sig[0],
                 kem_pk: &t.kem_pk[0],
+                kem_pk_hash: scaas_ua::keccak256(&t.kem_pk[0]),
                 ..good
             },
         ),
@@ -469,6 +479,7 @@ fn ztax_envelope_kem_record_checked() {
             "family 2's record",
             PaymentKemRecord {
                 kem_pk: &kem2,
+                kem_pk_hash: scaas_ua::keccak256(&kem2),
                 sig: &sig2,
                 ..good
             },
@@ -508,7 +519,14 @@ fn ztax_kem_cache_fresh_hash() {
 
     // the read decides: another record is checked in full, and one that fails leaves the entry
     let mut r = x.read();
-    r.payment_kem[0].record.as_mut().unwrap().kem_pk = &x.dave.kem_pk[0];
+    let of = r.payment_kem[0].record.as_mut().unwrap();
+    of.kem_pk = &x.dave.kem_pk[0];
+    of.kem_pk_hash = scaas_ua::keccak256(of.kem_pk);
+    assert_eq!(x.pay_at(&d, &r, &p, &mut cache).err(), unverified);
+    assert_eq!(cache.entries(), kept);
+    // the kept record itself, its hash the registry's of other bytes: no hit
+    r = x.read();
+    r.payment_kem[0].record.as_mut().unwrap().kem_pk_hash = scaas_ua::keccak256(&x.dave.kem_pk[0]);
     assert_eq!(x.pay_at(&d, &r, &p, &mut cache).err(), unverified);
     assert_eq!(cache.entries(), kept);
     r = x.read();

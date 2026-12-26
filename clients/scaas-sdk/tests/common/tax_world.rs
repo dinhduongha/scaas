@@ -191,9 +191,10 @@ pub fn set_kem(c: &Fake, who: &W, version: u64, sig: Vec<u8>) {
         family: 2,
         version,
     };
+    let (pk, key) = kem(who, version);
     let r = (
-        kem(who, version).1,
-        B256::ZERO,
+        key,
+        B256::from(scaas_ua::keccak256(&pk)),
         alloy::primitives::Bytes::from(sig),
     );
     answer(c, REGISTRY, call, r.abi_encode_params());

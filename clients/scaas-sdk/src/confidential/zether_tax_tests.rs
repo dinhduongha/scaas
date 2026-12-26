@@ -241,7 +241,10 @@ fn publish(c: &Fake, a: u32, versions: &[u64], signer: u32) {
     let (id, family) = (B256::from(ua(a)), 1);
     for v in versions {
         let (k, sig) = kem(a, *v, signer);
-        let r = (k, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params();
+        let hash = B256::from(scaas_ua::keccak256(
+            &[&[k.scheme][..], &k.mlkemEk, &k.x25519[..]].concat(),
+        ));
+        let r = (k, hash, alloy::primitives::Bytes::from(sig)).abi_encode_params();
         let call = paymentKemAtCall {
             ua: id,
             family,
@@ -312,7 +315,12 @@ pub(in crate::confidential) fn kem_holder(bad: bool) -> KemHolder {
     let views = [
         (
             at.abi_encode(),
-            (kem, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params(),
+            (
+                kem,
+                B256::from(keccak256(&pk)),
+                alloy::primitives::Bytes::from(sig),
+            )
+                .abi_encode_params(),
         ),
         (
             paymentKemCountCall { ua: id, family }.abi_encode(),

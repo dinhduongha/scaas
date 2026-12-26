@@ -48,6 +48,8 @@ pub struct TermsRead {
 pub struct PaymentKemRecord<'a> {
     pub version: u64,
     pub kem_pk: &'a [u8],
+    /// `paymentKemAt`'s `kemPkHash`: the hash of the key's bytes, or the record is refused.
+    pub kem_pk_hash: Word,
     pub sig: &'a UASig,
     pub kind: u16,
     pub key_data: &'a [u8],
@@ -166,7 +168,8 @@ impl KemCache {
 
 /// The payment KEM key of `family` an envelope to `ua` is sealed to: the version published last, its stored record's signature
 /// verified here, or once before for the same record (`cache`). `at`: the chain UID and the registry the read is of.
-/// `PayEnvelopeNoKey`: none published. `PayEnvelopeKeyUnverified`: a record of another version, one whose signature does not
+/// `PayEnvelopeNoKey`: none published. `PayEnvelopeKeyUnverified`: a record of another version, one whose `kemPkHash` is not its
+/// key's (looked at before the cache), one whose signature does not
 /// verify or cannot be decided, or an `msig`'s without the agreement of a majority of at least three nodes.
 pub(crate) fn payment_kem(
     reads: &[PaymentKemRead],
@@ -186,7 +189,8 @@ pub(crate) fn payment_kem(
     };
     let r = p.record.ok_or(TaxRefusal::ReadUnverified)?;
     let unverified = TaxRefusal::PayEnvelopeKeyUnverified;
-    if r.version != latest || (r.kind == MSIG && !served.majority()) {
+    let hashed = crate::keccak256(r.kem_pk) == r.kem_pk_hash;
+    if r.version != latest || !hashed || (r.kind == MSIG && !served.majority()) {
         return Err(unverified);
     }
     let entry = KemEntry {

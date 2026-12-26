@@ -84,6 +84,8 @@ pub(super) fn kem_pk(scheme: u8, mlkem_ek: &[u8], x25519: &B256) -> Vec<u8> {
 pub(super) struct LatestKem {
     pub version: u64,
     pub kem_pk: Vec<u8>,
+    /// the registry's hash of the key
+    pub kem_pk_hash: [u8; 32],
     /// the stored signature of the record
     pub sig: Vec<u8>,
 }
@@ -111,6 +113,7 @@ pub(super) async fn latest_kem(
     Ok(Some(LatestKem {
         version,
         kem_pk: kem_pk(k.kem.scheme, &k.kem.mlkemEk, &k.kem.x25519),
+        kem_pk_hash: k.kemPkHash.0,
         sig: k.sig.to_vec(),
     }))
 }

@@ -94,6 +94,8 @@ struct KemKept {
     /// `None`: none published
     version: Option<u64>,
     kem_pk: String,
+    /// the registry's hash of the key, zero with no version
+    kem_pk_hash: W,
     /// the stored signature of the record
     sig: String,
     records: Vec<(W, Rec)>,
@@ -217,6 +219,7 @@ async fn payment_kem(
             ua,
             version: None,
             kem_pk: String::new(),
+            kem_pk_hash: [0; 32],
             sig: String::new(),
             records: vec![],
         });
@@ -229,6 +232,7 @@ async fn payment_kem(
         ua,
         version: Some(k.version),
         kem_pk: hex(&k.kem_pk),
+        kem_pk_hash: k.kem_pk_hash,
         sig: hex(&k.sig),
         records: recs.to_list(),
     })
@@ -435,6 +439,7 @@ impl Kept {
                 record: k.version.map(|version| PaymentKemRecord {
                     version,
                     kem_pk: &s.kem_pk,
+                    kem_pk_hash: k.kem_pk_hash,
                     sig: &s.sig,
                     kind: s.kind,
                     key_data: &s.key_data,

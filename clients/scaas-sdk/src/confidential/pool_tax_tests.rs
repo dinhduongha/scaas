@@ -211,7 +211,8 @@ impl T {
                 x25519: B256::from_slice(&pk[1569..]),
             };
             let empty = alloy::primitives::Bytes::new();
-            hex(&(k, B256::ZERO, empty).abi_encode_params())
+            let hash = B256::from(scaas_ua::keccak256(pk));
+            hex(&(k, hash, empty).abi_encode_params())
         });
         let mut c = self.d.r.c.lock().unwrap();
         c.answers.retain(|(_, d, _)| *d != data);
@@ -293,6 +294,7 @@ impl T {
                 record: Some(PaymentKemRecord {
                     version: 1,
                     kem_pk: &p.kem_pk,
+                    kem_pk_hash: scaas_ua::keccak256(&p.kem_pk),
                     sig: &p.sig,
                     kind: 0x0141,
                     key_data: &p.y,
