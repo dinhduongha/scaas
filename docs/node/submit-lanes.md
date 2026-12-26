@@ -1245,8 +1245,7 @@ results are not answered says `RESULTS_UNREAD: block <h>` once, as `broadcast`, 
 
 <a id="final-failure"></a><a id="NODE-LANE-0026"></a>**NODE-LANE-0026** — **A failed transaction ends its job only
 once the chain shows that it can never land again** (controller call 2026-12-26; owner: no, the owner may override;
-**SPECIFIED**, no code: as built every family ends a failure by its own arm of `tx_status`, and the families' runner
-reads the subject's mark at the latest state of its first endpoint, with no height asked). One rule on every family
+the runner's part **BUILT**, each family's own part **SPECIFIED**; [as built](#final-failure-built)). One rule on every family
 and on ICP; [NET-COS-0014](../networks/cosmos.md#NET-COS-0014) is its Cosmos case, written first. The harm it closes:
 a job reported `reverted` whose bytes land later is paid twice, once its payer signed again on another lane or under a
 new salt. The rule speaks of this node's bytes; another holder of the signed operation is the client's sentence,
@@ -1324,7 +1323,7 @@ checkpoint or certified time that shows the failure.
    where it is set to keep invalid transactions; from knowledge, UNSURE), the rebuild changes a field that the
    contract does not read. The job keeps every hash it was sent under, and the look goes on for each. A rebuild counts
    no attempt of the job; what it costs is the lane's, metered by the breaker ([NODE-LANE-0013](#NODE-LANE-0013)) and
-   booked to no subject. The pause is a setting of the lane with a default of 60 s (its name comes with the code);
+   booked to no subject. The pause is a setting of the lane with a default of 60 s ([its name](#final-failure-built));
    that figure and the rebuild of a lane's one unsettled job are controller calls of the same day. **The bound of the
    rebuilds:** one a pause, and none after the job is settled or past [the read at its deadline](#expiry-family-read),
    whichever is first.
@@ -1341,6 +1340,21 @@ checkpoint or certified time that shows the failure.
    One that left it unused is billed only what the chain is shown to have charged: nothing where the family's row says
    so, and that is shown on the family's local network before the code relies on it. Billed nothing, it is no billed
    failure and scores nothing against its subject ([NODE-LANE-0015](#NODE-LANE-0015)).
+
+<a id="final-failure-built"></a>**As built** (branch `node-final-failure`; UNAUDITED). The families' runner
+(`scaas-node/src/adapter.rs`) keeps the unsettled jobs of a lane, the digest and the subject of each held, and looks at
+them before each claim. No family reports a failure with its slot unused yet, or names a failure's height, so until a
+family's own part is built its failures end as before: by its arm of `tx_status`, the mark read at the latest state of
+the first endpoint with no height asked. Point 4 is not built. The pause is `[[chains]] rebuild_pause_secs`, default 60,
+at least 1. While it waits a job says `SLOT_UNUSED: <the failure>` and stays `broadcast`. What the points leave open:
+
+- Of two unsettled jobs the one built longest ago is built next.
+- The count of a job's failures is in memory: a restart allows one more rebuild, and the mark and the slot keep that from
+  paying twice.
+- An unsettled job is found again at a start by the hash its row holds, and the start does not wait for it.
+- The node keeps 16 hashes of a job. A kind with no mark, one of whose hashes is no longer kept, ends `consumed` with
+  `unknown:`; one with a mark goes on, for the mark refuses a second landing.
+- A kind with no mark is built again only while every kept hash was signed at the standing slot, so never on Algorand.
 
 <a id="final-failure-client"></a>**For a client** (review row ALL-7). `reverted` says that this node's transaction
 failed and can never land, and that the mark was unused when it was read at or above the failure's height. It voids

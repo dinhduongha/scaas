@@ -2560,6 +2560,7 @@ impl NearAdapter {
         if tx_failed || first_failed {
             let why = value.err().unwrap_or_default();
             return Ok(TxStatus::Reverted {
+                height: None,
                 reason: format!("relay refused at its first receipt: nothing was held ({why})"),
             });
         }
@@ -2576,6 +2577,7 @@ impl NearAdapter {
         let entry = decode_pending(&self.view(router, "pending", &r).await?)?;
         if entry.as_ref().is_some_and(|p| p.relayer != signer) {
             return Ok(TxStatus::Reverted {
+                height: None,
                 reason: format!(
                     "the escrow entry under {} was staked by another relayer; ours held nothing",
                     hex0x(&r)
@@ -2584,7 +2586,7 @@ impl NearAdapter {
         }
         let Some(p) = entry else {
             let why = value.err().map(|f| format!(" ({f})")).unwrap_or_default();
-            return Ok(TxStatus::Reverted { reason: format!("relay fee refunded: the call failed, the hold was refused or the relay timed out (the payer was not charged){why}") });
+            return Ok(TxStatus::Reverted { height: None, reason: format!("relay fee refunded: the call failed, the hold was refused or the relay timed out (the payer was not charged){why}") });
         };
         self.escrow_due(v, r, p).await
     }
@@ -2639,10 +2641,13 @@ impl NearAdapter {
             } else {
                 format!("escrow entry {} settled at the token {token} (released or refunded) but the router's on_settle failed: the token's payment_settled for this ref tells which", hex0x(&r))
             };
-            return Ok(TxStatus::Reverted { reason });
+            return Ok(TxStatus::Reverted {
+                height: None,
+                reason,
+            });
         }
         if now > deadline.saturating_add(RELAY_STUCK_S) {
-            return Ok(TxStatus::Reverted { reason: format!("escrow entry {} still pending {RELAY_STUCK_S} s past its deadline: relay_timeout(ref) settles it", hex0x(&r)) });
+            return Ok(TxStatus::Reverted { height: None, reason: format!("escrow entry {} still pending {RELAY_STUCK_S} s past its deadline: relay_timeout(ref) settles it", hex0x(&r)) });
         }
         let due = now > deadline
             && stage != 2
@@ -3140,7 +3145,10 @@ impl ChainAdapter for NearAdapter {
                     height,
                     tx_hash: None,
                 },
-                Err(reason) => TxStatus::Reverted { reason },
+                Err(reason) => TxStatus::Reverted {
+                    height: None,
+                    reason,
+                },
             })
         }
         .await;
@@ -5086,7 +5094,7 @@ pub(crate) mod tests {
             .views
             .insert((ROUTER.into(), "pending".into()), vec![0]);
         assert!(
-            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("refunded"))
+            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("refunded"))
         );
         // released: mined at the block of the transaction
         let released = outcome(
@@ -5112,7 +5120,7 @@ pub(crate) mod tests {
         );
         w.lock().unwrap().txs.insert(key.clone(), plain);
         assert!(
-            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("wrong lane nonce"))
+            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("wrong lane nonce"))
         );
         let mut open = outcome(
             TOKEN,
@@ -6353,7 +6361,7 @@ pub(crate) mod tests {
         held["receipts_outcome"][0]["id"] = json!("r");
         w.lock().unwrap().txs.insert(key.clone(), held);
         assert!(
-            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("another relayer"))
+            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("another relayer"))
         );
         assert!(sent(&w).is_empty());
     }
@@ -6400,7 +6408,7 @@ pub(crate) mod tests {
         w.views.insert((TOKEN.into(), "relay_held".into()), held);
         let (a, w) = adapter(w, &fee_cfg("1")).await;
         assert!(
-            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("still held"))
+            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("still held"))
         );
         assert_eq!(
             view_args(&w, "relay_held"),
@@ -6412,7 +6420,7 @@ pub(crate) mod tests {
             .insert((TOKEN.into(), "relay_held".into()), vec![0]);
         let st = a.tx_status(&id).await.unwrap();
         assert!(
-            matches!(&st, TxStatus::Reverted { reason } if reason.contains("settled at the token") && !reason.contains("not charged")),
+            matches!(&st, TxStatus::Reverted { reason, .. } if reason.contains("settled at the token") && !reason.contains("not charged")),
             "{st:?}"
         );
     }

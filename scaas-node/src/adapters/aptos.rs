@@ -702,7 +702,10 @@ pub fn classify_committed(tx: &Value, height: u64) -> Result<TxStatus> {
     {
         return Err(Rejected(vm).into());
     }
-    Ok(TxStatus::Reverted { reason: vm })
+    Ok(TxStatus::Reverted {
+        height: None,
+        reason: vm,
+    })
 }
 
 fn num(v: &Value) -> Option<u64> {

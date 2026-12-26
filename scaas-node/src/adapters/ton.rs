@@ -2411,6 +2411,7 @@ impl TonAdapter {
         };
         if let Err(why) = compute_ok(&rt) {
             return Ok(TxStatus::Reverted {
+                height: None,
                 reason: format!("router: {why}"),
             });
         }
@@ -2464,7 +2465,7 @@ impl TonAdapter {
         )?;
         Ok(match self.escrow_outcome(&router, &lane, &m.from, &m.pay_ref).await? {
             Some((true, height, tx_hash)) => TxStatus::Mined { height, tx_hash: Some(tx_hash) },
-            Some((false, _, _)) => TxStatus::Reverted { reason: "relay fee refunded: the call failed, bounced or timed out (the payer was not charged)".into() },
+            Some((false, _, _)) => TxStatus::Reverted { height: None, reason: "relay fee refunded: the call failed, bounced or timed out (the payer was not charged)".into() },
             None => TxStatus::Pending,
         })
     }
@@ -3064,11 +3065,13 @@ impl ChainAdapter for TonAdapter {
             };
             if let Err(why) = compute_ok(&tx) {
                 return Ok(TxStatus::Reverted {
+                    height: None,
                     reason: format!("lane wallet: {why}"),
                 });
             }
             let Some(out) = tx.pointer("/out_msgs/0") else {
                 return Ok(TxStatus::Reverted {
+                    height: None,
                     reason: "lane wallet sent nothing (insufficient TON?)".into(),
                 });
             };
@@ -3094,6 +3097,7 @@ impl ChainAdapter for TonAdapter {
                     }
                 }
                 return Ok(TxStatus::Reverted {
+                    height: None,
                     reason: format!("contract: {why}"),
                 });
             }
@@ -3126,6 +3130,7 @@ impl ChainAdapter for TonAdapter {
                 };
                 if let Err(why) = compute_ok(&t) {
                     return Ok(TxStatus::Reverted {
+                        height: None,
                         reason: format!(
                             "{}: {why}",
                             t.get("account")
@@ -5471,7 +5476,7 @@ pub(crate) mod tests {
             router_tx(json!({"aborted": true, "compute_ph": {"success": false, "exit_code": 742}})),
         );
         assert!(
-            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("742")),
+            matches!(a.tx_status(&id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("742")),
             "the router refused it"
         );
         shared
@@ -5522,7 +5527,7 @@ pub(crate) mod tests {
             .push(ev(&refunded_event(&r, &m.from, &me, 25), 0x0f, 7));
         let refunded = a.tx_status(&id).await.unwrap();
         assert!(
-            matches!(&refunded, TxStatus::Reverted { reason } if reason.contains("refunded")),
+            matches!(&refunded, TxStatus::Reverted { reason, .. } if reason.contains("refunded")),
             "{refunded:?}"
         );
         // ours released: a release wins over a refund of ours (an earlier attempt), whatever the order

@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use scaas_node::adapter::{index_runner, lane_runner};
+use scaas_node::adapter::{index_runner, lane_runner, Unsettled, UNSETTLED_MAX};
 use scaas_node::admin::{ChainProbe, LaneProbe};
 use scaas_node::breaker::Breaker;
 use scaas_node::signer::Signer;
@@ -257,6 +257,12 @@ async fn main() -> Result<()> {
                         format!("{node_id}#{}", cc.lanes[lane]),
                     );
                     let d = digests.clone();
+                    // a group of Algorand holds no slot, so the lane's own depth bounds the ones that wait
+                    let max = match cc.family.as_str() {
+                        "algorand" => cc.max_inflight,
+                        _ => UNSETTLED_MAX,
+                    };
+                    let open = Unsettled::new(cc.rebuild_pause_secs, max);
                     let k = Arc::new(Mutex::new(Breaker::new(cc.breaker.clone())));
                     if first_breaker.is_none() {
                         first_breaker = Some(k.clone());
@@ -266,7 +272,7 @@ async fn main() -> Result<()> {
                         breaker: k.clone(),
                     });
                     set.spawn(async move {
-                        lane_runner(a, o, lane, w, poll, k, d).await;
+                        lane_runner(a, o, lane, w, poll, k, d, open).await;
                         Err(anyhow!("lane loop ended"))
                     });
                 }

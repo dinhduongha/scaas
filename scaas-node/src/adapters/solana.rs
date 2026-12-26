@@ -1013,6 +1013,7 @@ pub fn classify_landed(err: &Value, slot: u64) -> Result<TxStatus> {
             Err(Rejected(err.to_string()).into())
         }
         Some((i, _)) if i >= 1 => Ok(TxStatus::Reverted {
+            height: None,
             reason: err.to_string(),
         }),
         _ => Err(Rejected(err.to_string()).into()),

@@ -109,6 +109,7 @@ pub fn decode_receipt(rc: &Value) -> Option<TxStatus> {
             tx_hash: None,
         }),
         (Some(0), _) => Some(TxStatus::Reverted {
+            height: None,
             reason: revert_reason(rc.get("revertReason")),
         }),
         _ => None, // receipt dở dang: coi như chưa có
@@ -360,7 +361,7 @@ impl ChainAdapter for HederaAdapter {
             // F3: endpoint 0 only (scaas-rpc T14)
             let (pool, id) = (self.inner.lane(0)?.pool(), tx_id.parse()?);
             if let Some(st) = decode_receipt(&pool.first_relay_receipt(id).await?) {
-                if let TxStatus::Reverted { reason } = &st {
+                if let TxStatus::Reverted { reason, .. } = &st {
                     if requeues(reason) {
                         return Err(Rejected(reason.clone()).into());
                     }
@@ -459,6 +460,7 @@ pub(crate) mod tests {
         assert_eq!(
             decode_receipt(&rc),
             Some(TxStatus::Reverted {
+                height: None,
                 reason: "WRONG_NONCE".into()
             })
         );
@@ -466,6 +468,7 @@ pub(crate) mod tests {
         assert_eq!(
             decode_receipt(&rc),
             Some(TxStatus::Reverted {
+                height: None,
                 reason: "MetaTxBadSignature(MetaTxBadSignature)".into()
             })
         );
@@ -473,6 +476,7 @@ pub(crate) mod tests {
         assert_eq!(
             decode_receipt(&rc),
             Some(TxStatus::Reverted {
+                height: None,
                 reason: "execution reverted".into()
             })
         );
@@ -1735,6 +1739,7 @@ pub(crate) mod tests {
             std::time::Duration::from_millis(10),
             Arc::new(Mutex::new(crate::breaker::Breaker::new(Default::default()))),
             Default::default(),
+            crate::adapter::Unsettled::default(),
         );
         assert!(
             tokio::time::timeout(std::time::Duration::from_millis(1500), run)
@@ -1775,6 +1780,7 @@ pub(crate) mod tests {
             std::time::Duration::from_millis(10),
             Arc::new(Mutex::new(crate::breaker::Breaker::new(Default::default()))),
             Default::default(),
+            crate::adapter::Unsettled::default(),
         ));
         tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
         {

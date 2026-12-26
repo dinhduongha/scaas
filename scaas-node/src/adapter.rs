@@ -15,7 +15,7 @@ use crate::chain::SimError;
 use crate::external_pull::{ExternalPull, InflightJob, Job, Report, Sent};
 use crate::finality::next_range;
 use crate::guard::{self, Verdict, EXPIRY_NOT_PAST, EXPIRY_UNREAD, NOT_PAST_WAIT, UNREAD_WAIT};
-use crate::submit::{job_digest, now, InflightSet};
+use crate::submit::{job_digest, now, InflightGuard, InflightSet};
 
 /// One list: a family that is added is parsed, and is in `ALL`, which the tests over every family walk.
 macro_rules! families {
@@ -87,11 +87,38 @@ pub enum TxStatus {
         height: u64,
         tx_hash: Option<String>,
     },
+    /// It failed and used its slot, so it can never land again. `height`: the block that shows it, where the family names it
+    /// (NODE-LANE-0026, 1); the subject's mark is then read at or above it.
     Reverted {
+        height: Option<u64>,
         reason: String,
     },
+    /// It failed without using its slot (NODE-LANE-0026, 2).
+    Unused(Unused),
     /// Không thấy trên mạng (chưa vào mempool, hoặc đã rơi).
     Unknown,
+}
+
+/// A failure that left its transaction's slot unused: the transaction did not run, and while its slot stands it may still land.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unused {
+    /// The block, round or ledger that shows it.
+    pub height: u64,
+    pub reason: String,
+    pub cause: Cause,
+}
+
+/// Whose failure it is that left a slot unused (NODE-LANE-0026, 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    /// The slot's own: a wrong nonce or sequence.
+    Slot,
+    /// The chain's, by what the failure says (a congested shard).
+    Chain,
+    /// The lane's balance did not cover this cost at the failure's height.
+    Balance(u128),
+    /// A field of the job may cause it: every failure not shown to be of another kind.
+    Job,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,6 +168,25 @@ pub trait ChainAdapter: Send + Sync {
     /// Of a refused job `None` is no reading and ends it as unknown; [`NoOperation`] alone says that there is nothing to read.
     async fn op_consumed(&self, _job: &Job) -> Result<Option<bool>> {
         Ok(None)
+    }
+    /// NODE-LANE-0026, 1: [`Self::op_consumed`] at a state at or above `height`; one below it, or that names none, is `Err`: unread.
+    /// Default: the latest state of the first endpoint, no height asked.
+    async fn op_consumed_from(&self, job: &Job, _height: u64) -> Result<Option<bool>> {
+        self.op_consumed(job).await
+    }
+    /// NODE-LANE-0026, 2: whether the bytes of `tx`, signed at `nonce`, that failed without using their slot can land no more, by a
+    /// state at or above `height`: the slot has passed, or the bytes expired. `marked`: the job has a mark, which refuses a second
+    /// landing; without one an answer that rests on the look for `tx` alone is not enough. The caller asks for `tx` again after it.
+    /// Default: unread.
+    async fn over(
+        &self,
+        _lane: usize,
+        _tx: &str,
+        _nonce: u64,
+        _height: u64,
+        _marked: bool,
+    ) -> Result<bool> {
+        bail!("this family's read of an unused slot is not built")
     }
     /// NODE-LANE-0009, the families' read that ends a job by time (submit-lanes.md#expiry-family-read): the op's replay record and the
     /// chain's time in one state of the first endpoint, never the node's clock, at the deadline the job's bytes sign. A state
@@ -581,6 +627,7 @@ fn rep(job: i64, state: &str) -> Report {
 
 /// Một lane: claim → build/simulate → sign → journal `signed` → submit → theo dõi tới mined/reverted.
 /// Cầu dao (R55) chỉ chặn việc claim job MỚI (`step_once`); job đang bay của lane được `follow` theo dõi tới cùng.
+#[allow(clippy::too_many_arguments)]
 pub async fn lane_runner(
     adapter: Arc<dyn ChainAdapter>,
     external_pull: ExternalPull,
@@ -589,6 +636,7 @@ pub async fn lane_runner(
     poll: Duration,
     breaker: Arc<Mutex<Breaker>>,
     inflight: InflightSet,
+    mut open: Unsettled,
 ) {
     let key = adapter.chain_key().to_string();
     // Review P5 m1: a failed chain_uid check (a wrong pin, or an RPC that errors on block 0) keeps THIS lane stopped and
@@ -602,7 +650,8 @@ pub async fn lane_runner(
     info!(chain = %key, lane, address = %adapter.lanes()[lane].address, "lane ready");
     backoff = BACKOFF_MIN;
     let unread = loop {
-        match recover_lane(adapter.as_ref(), &external_pull, lane, &worker).await {
+        let (a, o) = (adapter.as_ref(), &external_pull);
+        match recover_into(a, o, lane, &worker, &inflight, &mut open).await {
             Ok(jobs) => break jobs,
             Err(e) => warn!(chain = %key, lane, "restart recovery: {e:#}"),
         }
@@ -613,7 +662,7 @@ pub async fn lane_runner(
     let mut beside = tokio::task::JoinSet::new();
     for j in unread {
         let (a, o) = (adapter.clone(), external_pull.clone());
-        beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });
+        beside.spawn(async move { _ = rejoin(a.as_ref(), &o, lane, &j).await });
     }
     backoff = BACKOFF_MIN;
     let (mut tripped, mut sampled, mut calls_held) = (None, None::<std::time::Instant>, false);
@@ -633,28 +682,29 @@ pub async fn lane_runner(
                 Err(e) => warn!(chain = %key, lane, "lane balance: {e:#}"),
             }
         }
-        let open = breaker.lock().map(|mut k| k.open(now())).unwrap_or(None);
-        if open != tripped {
-            match open {
+        let stop = breaker.lock().map(|mut k| k.open(now())).unwrap_or(None);
+        if stop != tripped {
+            match stop {
                 Some(b) => {
                     warn!(chain = %key, lane, breaker = b, "circuit breaker open: new work paused")
                 }
                 None => info!(chain = %key, lane, "circuit breakers closed"),
             }
-            tripped = open;
+            tripped = stop;
         }
         let held = calls_stopped(adapter.as_ref(), Some(&breaker));
         if held != calls_held {
             warn!(chain = %key, lane, held, "jobs of the `call` share at their part of the gas budget");
             calls_held = held;
         }
-        let why = match step_once(
+        let why = match step_lane(
             adapter.as_ref(),
             &external_pull,
             lane,
             &worker,
             Some(&breaker),
             &inflight,
+            &mut open,
         )
         .await
         {
@@ -691,6 +741,19 @@ pub async fn recover_lane(
     lane: usize,
     worker: &str,
 ) -> Result<Vec<InflightJob>> {
+    let (inflight, mut open) = Default::default();
+    recover_into(adapter, external_pull, lane, worker, &inflight, &mut open).await
+}
+
+/// [`recover_lane`], a job whose transaction failed with its slot unused kept in `open` as one of this process.
+async fn recover_into(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    inflight: &InflightSet,
+    open: &mut Unsettled,
+) -> Result<Vec<InflightJob>> {
     adapter.resend_journaled(lane).await?;
     let address = adapter.lanes()[lane].address.clone();
     let nc = external_pull
@@ -719,19 +782,31 @@ pub async fn recover_lane(
             beside.push(j);
             continue;
         }
-        rejoin(adapter, external_pull, lane, &j).await;
+        if let Some(failed) = rejoin(adapter, external_pull, lane, &j).await {
+            let digest = adapter.digest(&j.payload).await.ok().flatten();
+            let held = digest.and_then(|d| match adapter.call_key(&j.payload) {
+                Some(c) => inflight.try_acquire_op(d, c),
+                None => inflight.try_acquire(d),
+            });
+            let subject = adapter.subject(&j.payload);
+            let subject = subject.and_then(|(k, relay)| inflight.hold_subject(k, relay));
+            let held = inflight.with_hold(held, subject);
+            let (tx, nonce) = (j.tx_hash.unwrap_or_default(), j.nonce.unwrap_or_default());
+            open.add(external_pull, j.payload, (&tx, nonce), failed, held)
+                .await;
+        }
     }
     Ok(beside)
 }
 
-/// Follows a job an earlier process sent to its end, its bytes gone.
+/// Follows a job an earlier process sent to its end, its bytes gone. `Some`: its transaction failed with its slot unused.
 pub(crate) async fn rejoin(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
     lane: usize,
     j: &InflightJob,
-) {
-    let Some(tx_id) = &j.tx_hash else { return };
+) -> Option<Unused> {
+    let tx_id = j.tx_hash.as_ref()?;
     info!(chain = %adapter.chain_key(), lane, job = j.job_id, tx = %tx_id, "re-checking in-flight job after restart");
     external_pull.sent_before(&j.payload, tx_id, j.nonce.unwrap_or_default());
     let f = InFlight {
@@ -745,8 +820,12 @@ pub(crate) async fn rejoin(
         lane,
         signed: None,
         nonce: j.nonce,
+        past: 0,
     };
-    follow(adapter, external_pull, f, Ok(()), None).await;
+    match follow(adapter, external_pull, f, Ok(()), None).await {
+        Followed::Open(failed) => Some(failed),
+        _ => None,
+    }
 }
 
 /// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
@@ -791,7 +870,8 @@ async fn lost(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> bool {
         _ => s != n,
     };
     let moved = matches!((f.nonce, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if used(n, s));
-    moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))
+    let gone = |s| matches!(s, Ok(TxStatus::Unknown | TxStatus::Unused(_)));
+    moved && gone(adapter.tx_status(f.tx_id).await)
 }
 
 /// How a job that was sent and cannot be read ends: another relayer may have landed the same signed call, which only the payload
@@ -1001,11 +1081,15 @@ async fn settle_sent(
         return None;
     };
     // one that landed: it ran, or else failed while each of the others is unknown
-    let mut landed = None;
+    let (mut landed, mut unseen) = (None, false);
     for one in &known {
         let tx = &one.0;
         let v = match adapter.tx_status(tx).await {
-            Ok(TxStatus::Unknown) => continue,
+            Ok(TxStatus::Unknown) => {
+                unseen = true;
+                continue;
+            }
+            Ok(TxStatus::Unused(_)) => continue,
             Ok(TxStatus::Mined { .. }) => {
                 landed = Some(one);
                 break;
@@ -1049,8 +1133,15 @@ async fn settle_sent(
             lane,
             signed: None,
             nonce: Some(*nonce),
+            past: 0,
         };
-        return Some(follow(adapter, external_pull, f, Ok(()), breaker).await);
+        return Some(
+            match follow(adapter, external_pull, f, Ok(()), breaker).await {
+                Followed::Ended => None,
+                Followed::Back(why) => Some(why),
+                Followed::Open(u) => end(external_pull, job.id, Verdict::Requeue(u.reason)).await,
+            },
+        );
     }
     let sent = external_pull.sent(job);
     if !matches!(sent, Sent::Yes(_)) {
@@ -1059,6 +1150,14 @@ async fn settle_sent(
     let v = match recorded(adapter.op_consumed(job).await) {
         Ok(Some(false)) => return None,
         Ok(Some(true)) => Verdict::Consumed(None),
+        // each failed with its slot unused, and the next one signs that slot: at most one lands
+        Ok(None)
+            if !unseen
+                && !external_pull.forgot(job.id)
+                && at_its_slot(adapter, lane, &known).await =>
+        {
+            return None
+        }
         Ok(None) => Verdict::Consumed(Some(sent.unknown(NO_RECORD))),
         Err(e) if e.is::<NoReading>() => Verdict::Consumed(Some(sent.unknown(&format!("{e:#}")))),
         Err(e) => Verdict::Hold(format!("{EXPIRY_UNREAD}: {e:#}"), now() + UNREAD_WAIT),
@@ -1070,6 +1169,18 @@ async fn settle_sent(
 /// leaves it without a record, or a revert of ours would be asked about for ever and the lane with it.
 async fn consumption(adapter: &dyn ChainAdapter, job: &Job) -> Result<Option<bool>> {
     no_reading(recorded(adapter.op_consumed(job).await))
+}
+
+/// [`consumption`] at or above the height that shows a failure (NODE-LANE-0026, 1).
+async fn consumption_from(
+    adapter: &dyn ChainAdapter,
+    job: &Job,
+    height: Option<u64>,
+) -> Result<Option<bool>> {
+    match height {
+        Some(h) => no_reading(recorded(adapter.op_consumed_from(job, h).await)),
+        None => consumption(adapter, job).await,
+    }
 }
 
 /// [`NoReading`] as `None`: both say that nothing was read.
@@ -1135,6 +1246,10 @@ async fn fill(
             }
             Ok(TxStatus::Pending) => return Ok(false),
             Ok(TxStatus::Unknown) => {}
+            Ok(TxStatus::Unused(u)) => {
+                sent.retain(|t| *t != tx);
+                bail!("{}", u.reason);
+            }
             // the network refused it without running it: it never lands
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
                 sent.retain(|t| *t != tx);
@@ -1174,6 +1289,23 @@ struct InFlight<'a> {
     lane: usize,
     signed: Option<&'a Signed>,
     nonce: Option<u64>,
+    /// The height of a failure of these very bytes that is counted already ([`ExternalPull::failed_at`]), or 0.
+    past: u64,
+}
+
+/// How [`follow`] leaves a job.
+enum Followed {
+    Ended,
+    /// Back in the queue, and why.
+    Back(String),
+    /// `broadcast`: its transaction failed with its slot unused (NODE-LANE-0026).
+    Open(Unused),
+}
+
+impl From<Option<String>> for Followed {
+    fn from(back: Option<String>) -> Self {
+        back.map_or(Self::Ended, Self::Back)
+    }
 }
 
 /// Theo dõi tới mined/reverted/consumed/queued/dead. `sent` = kết quả lần gửi gần nhất. `Some(why)` = the job is back in the queue.
@@ -1185,7 +1317,7 @@ async fn follow(
     f: InFlight<'_>,
     mut sent: Result<()>,
     breaker: Option<&Mutex<Breaker>>,
-) -> Option<String> {
+) -> Followed {
     let job = f.job.id;
     let (mut consumed, mut metered) = (false, false);
     // rounds in a row that saw the slot used; the transfers sent for it, the rounds since the last one, a refusal reported
@@ -1208,7 +1340,12 @@ async fn follow(
     let beside = !unread && external_pull.sent_beside(job, f.tx_id);
     let mut told = sent.is_ok();
     loop {
-        match adapter.tx_status(f.tx_id).await {
+        let status = match adapter.tx_status(f.tx_id).await {
+            // counted already: the same bytes went out again; and how a job that cannot be read ends, its slot tells
+            Ok(TxStatus::Unused(u)) if unread || u.height <= f.past => Ok(TxStatus::Unknown),
+            s => s,
+        };
+        match status {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
                 meter(adapter, breaker, f.tx_id).await;
                 report(
@@ -1219,17 +1356,19 @@ async fn follow(
                     },
                 )
                 .await;
-                return None;
+                return Followed::Ended;
             }
-            Ok(TxStatus::Reverted { reason }) => {
+            Ok(TxStatus::Unused(_)) if consumed => return Followed::Ended,
+            Ok(TxStatus::Unused(failed)) => return Followed::Open(failed),
+            Ok(TxStatus::Reverted { height, reason }) => {
                 // once: this arm runs again while `op_consumed` is unreadable
                 if !std::mem::replace(&mut metered, true) {
                     meter(adapter, breaker, f.tx_id).await;
                 }
                 if consumed {
-                    return None;
+                    return Followed::Ended;
                 }
-                match consumption(adapter, f.job).await {
+                match consumption_from(adapter, f.job, height).await {
                     Ok(Some(true)) => {
                         report(
                             external_pull,
@@ -1239,7 +1378,7 @@ async fn follow(
                             },
                         )
                         .await;
-                        return None;
+                        return Followed::Ended;
                     }
                     // NODE-LANE-0014, NODE-GEN-0011: built again once, for the earlier one may land; the second billed revert ends
                     // the job. Not while the earlier one is pending or unread: then this hash stays known, and the next claim
@@ -1247,7 +1386,7 @@ async fn follow(
                     Ok(op) if beside && !twice_billed(adapter, external_pull, &f, op).await => {
                         let why = Some(format!("{} reverted: {reason}", f.tx_id));
                         let v = claim_end(adapter, external_pull, f.job, f.lane, why).await;
-                        return end(external_pull, job, v).await;
+                        return end(external_pull, job, v).await.into();
                     }
                     Ok(_) => {
                         let (state, error) = match unread {
@@ -1262,7 +1401,7 @@ async fn follow(
                             },
                         )
                         .await;
-                        return None;
+                        return Followed::Ended;
                     }
                     Err(e) => {
                         warn!(chain = %adapter.chain_key(), job, "reverted, op_consumed unreadable; retry: {e:#}")
@@ -1272,7 +1411,7 @@ async fn follow(
             Ok(TxStatus::Pending) => since = None,
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
                 if consumed {
-                    return None;
+                    return Followed::Ended;
                 }
                 external_pull.never_ran(job, f.tx_id);
                 let (state, why) = back(e.to_string());
@@ -1284,7 +1423,7 @@ async fn follow(
                     },
                 )
                 .await;
-                return (state == "queued").then_some(why);
+                return (state == "queued").then_some(why).into();
             }
             // Fable recheck 6 R6-1: an unread status is no answer: asked again, never a verdict (the pipelined lane's `track`)
             Err(e) => {
@@ -1309,7 +1448,7 @@ async fn follow(
                     .and_then(|e| e.downcast_ref::<Refused>())
                 {
                     if consumed {
-                        return None;
+                        return Followed::Ended;
                     }
                     // as a simulation that refused; an earlier send of these bytes may have landed
                     let why = Some(r.0.clone());
@@ -1319,7 +1458,7 @@ async fn follow(
                         }
                         v => v,
                     };
-                    return end(external_pull, job, v).await;
+                    return end(external_pull, job, v).await.into();
                 }
                 // Before `Rejected`: a job past its deadline back in the queue would be rejected the same way on every claim.
                 // A deadline that cannot be read (0) is no deadline: its slot settles it.
@@ -1335,7 +1474,7 @@ async fn follow(
                         }
                     };
                 if expired && consumed {
-                    return None;
+                    return Followed::Ended;
                 }
                 if expired && family {
                     let read = adapter.expiry(f.job, f.lane).await;
@@ -1370,7 +1509,7 @@ async fn follow(
                             },
                         )
                         .await;
-                        return Some(why.into());
+                        return Followed::Back(why.into());
                     }
                     // nothing yet says how it ends: the chain unread, or a kind with no record whose slot is used
                     let open = match &read {
@@ -1399,13 +1538,15 @@ async fn follow(
                     };
                     match v {
                         // read again as a claimed job, never built
-                        v @ Verdict::Hold(..) if over => return end(external_pull, job, v).await,
+                        v @ Verdict::Hold(..) if over => {
+                            return end(external_pull, job, v).await.into()
+                        }
                         // its transaction may still land: `broadcast` while the state is not past the deadline
                         Verdict::Requeue(why) | Verdict::Hold(why, _) => {
                             warn!(chain = %adapter.chain_key(), job, "in flight past its deadline; asked again: {why}");
                             pause = (pause * 2).min(BACKOFF_MAX);
                         }
-                        v => return end(external_pull, job, v).await,
+                        v => return end(external_pull, job, v).await.into(),
                     }
                 } else if expired || (over && !family) {
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
@@ -1424,7 +1565,7 @@ async fn follow(
                                 },
                             )
                             .await;
-                            return None;
+                            return Followed::Ended;
                         }
                         (Ok(_), Ok(None)) => {
                             report(
@@ -1435,7 +1576,7 @@ async fn follow(
                                 },
                             )
                             .await;
-                            return None;
+                            return Followed::Ended;
                         }
                         (Err(_), Ok(None)) => None,
                         (_, Ok(Some(b))) => Some(Ok(b)),
@@ -1463,7 +1604,7 @@ async fn follow(
                                 },
                             )
                             .await;
-                            return (state == "queued").then_some(why);
+                            return (state == "queued").then_some(why).into();
                         }
                         Ok(false) => pause = STATUS_POLL,
                         Err(e) => {
@@ -1488,7 +1629,7 @@ async fn follow(
                     .and_then(|e| e.downcast_ref::<Rejected>())
                 {
                     if consumed {
-                        return None;
+                        return Followed::Ended;
                     }
                     report(
                         external_pull,
@@ -1498,7 +1639,7 @@ async fn follow(
                         },
                     )
                     .await;
-                    return Some(r.to_string());
+                    return Followed::Back(r.to_string());
                 }
                 match f.signed {
                     // the same bytes again, the pause between two sends doubling, for a minute; then its slot is looked at too
@@ -1571,7 +1712,7 @@ async fn follow(
                         });
                         if let Some((state, why)) = end {
                             if consumed {
-                                return None;
+                                return Followed::Ended;
                             }
                             report(
                                 external_pull,
@@ -1581,7 +1722,7 @@ async fn follow(
                                 },
                             )
                             .await;
-                            return (state == "queued").then_some(why);
+                            return (state == "queued").then_some(why).into();
                         }
                     }
                 }
@@ -1708,6 +1849,7 @@ async fn end_expired(
     Ok(())
 }
 
+/// [`step_lane`] of a lane with no unsettled job; one left unsettled is let go.
 pub(crate) async fn step_once(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
@@ -1716,7 +1858,31 @@ pub(crate) async fn step_once(
     breaker: Option<&Mutex<Breaker>>,
     inflight: &InflightSet,
 ) -> Result<Step> {
+    let open = &mut Unsettled::default();
+    step_lane(
+        adapter,
+        external_pull,
+        lane,
+        worker,
+        breaker,
+        inflight,
+        open,
+    )
+    .await
+}
+
+/// One round of a lane: its unsettled jobs are looked at, then one job is claimed and followed, or an unsettled one built again.
+async fn step_lane(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    breaker: Option<&Mutex<Breaker>>,
+    inflight: &InflightSet,
+    open: &mut Unsettled,
+) -> Result<Step> {
     end_expired(adapter, external_pull, lane, worker, breaker, inflight).await?;
+    open.settle(adapter, external_pull, lane, breaker).await;
     if breaker.is_some_and(|k| {
         k.lock()
             .map(|mut k| k.open(now()))
@@ -1726,6 +1892,9 @@ pub(crate) async fn step_once(
         return Ok(Step::Idle);
     }
     let held = calls_stopped(adapter, breaker);
+    if open.full() {
+        return rebuild(adapter, external_pull, lane, worker, breaker, open).await;
+    }
     // ponytail: the pull path has no notion of kind, so a wider read reaches a payment behind stopped `call` jobs. A backlog over
     // 50 can hide a payment across windows here; the node's own queue claims by kind (NODE-JOB-0021, SPECIFIED).
     let jobs = external_pull
@@ -1757,7 +1926,7 @@ pub(crate) async fn step_once(
         }
     }
     let Some(job) = job else {
-        return Ok(Step::Idle);
+        return rebuild(adapter, external_pull, lane, worker, breaker, open).await;
     };
     // Before its deadline (job-api.md#unreadable-in-flight). CTR-MTX-0086, one rule on every family: a payee-fee field is refused by
     // name, never relayed without it
@@ -1819,7 +1988,32 @@ pub(crate) async fn step_once(
             }
         },
     };
-    let _guard = inflight.with_hold(_guard, hold);
+    let held = inflight.with_hold(_guard, hold);
+    send(
+        adapter,
+        external_pull,
+        lane,
+        worker,
+        breaker,
+        job,
+        held,
+        open,
+    )
+    .await
+}
+
+/// A claimed job, its digest and its subject held: settled by what it sent before, or built, signed, sent and followed.
+#[allow(clippy::too_many_arguments)]
+async fn send(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    breaker: Option<&Mutex<Breaker>>,
+    job: Job,
+    guard: Option<InflightGuard>,
+    open: &mut Unsettled,
+) -> Result<Step> {
     if let Some(back) = settle_sent(adapter, external_pull, &job, lane, breaker).await {
         return Ok(back.map_or(Step::Done, Step::Retry));
     }
@@ -1952,14 +2146,320 @@ pub(crate) async fn step_once(
         lane,
         signed: Some(&signed),
         nonce: Some(seq),
+        past: external_pull.failed_at(job.id, &signed.tx_id),
     };
     // the network's first answer to these bytes: they are nowhere. To a resend it proves nothing
     let refused = |e: &anyhow::Error| e.is::<Refused>() || e.is::<Rejected>();
     if sent.as_ref().err().is_some_and(refused) {
         external_pull.never_ran(job.id, &signed.tx_id);
     }
-    let back = follow(adapter, external_pull, f, sent, breaker).await;
-    Ok(back.map_or(Step::Done, Step::Retry))
+    Ok(
+        match follow(adapter, external_pull, f, sent, breaker).await {
+            Followed::Ended => Step::Done,
+            Followed::Back(why) => Step::Retry(why),
+            Followed::Open(failed) => {
+                let sent = (signed.tx_id.as_str(), seq);
+                open.add(external_pull, job, sent, failed, guard).await;
+                Step::Done
+            }
+        },
+    )
+}
+
+/// NODE-LANE-0026, 3: the jobs of one lane whose transaction failed with its slot unused. Each stays `broadcast`, its digest and its
+/// subject held, until its slot tells; the lane goes on with the next job, which signs the same slot.
+pub struct Unsettled {
+    /// Seconds between two builds of one such job.
+    pause: u64,
+    /// The lane claims no further job while this many of them wait.
+    max: usize,
+    jobs: Vec<Open>,
+}
+
+struct Open {
+    job: Job,
+    failed: Unused,
+    /// It failed the same way before, so it is built no more (point 2).
+    again: bool,
+    /// When it was last built.
+    built: u64,
+    guard: Option<InflightGuard>,
+}
+
+/// The unsettled jobs of a lane with a slot (NODE-LANE-0026, 3).
+pub const UNSETTLED_MAX: usize = 2;
+
+impl Default for Unsettled {
+    fn default() -> Self {
+        Self::new(60, UNSETTLED_MAX)
+    }
+}
+
+impl Unsettled {
+    pub fn new(pause: u64, max: usize) -> Self {
+        let jobs = vec![];
+        Self { pause, max, jobs }
+    }
+
+    /// A job that waits for the lane's balance takes no place.
+    // ponytail: no bound on those; each is asked for once a round, so a lane whose balance is far below the operator's caps pays in
+    // reads. Its floor is the bound there is
+    fn full(&self) -> bool {
+        let dear = |o: &&Open| matches!(o.failed.cause, Cause::Balance(_));
+        self.jobs.iter().filter(|o| !dear(o)).count() >= self.max
+    }
+
+    /// `sent`: the failed transaction and its slot.
+    async fn add(
+        &mut self,
+        external_pull: &ExternalPull,
+        job: Job,
+        sent: (&str, u64),
+        failed: Unused,
+        guard: Option<InflightGuard>,
+    ) {
+        let again = external_pull.failed_again(job.id, sent, &failed);
+        let why = format!("{UNSETTLED}: {}", failed.reason);
+        let r = Report {
+            error: Some(why),
+            ..rep(job.id, "broadcast")
+        };
+        report(external_pull, r).await;
+        self.jobs.push(Open {
+            job,
+            failed,
+            again,
+            built: now(),
+            guard,
+        });
+    }
+
+    async fn settle(
+        &mut self,
+        adapter: &dyn ChainAdapter,
+        external_pull: &ExternalPull,
+        lane: usize,
+        breaker: Option<&Mutex<Breaker>>,
+    ) {
+        for mut o in std::mem::take(&mut self.jobs) {
+            if !settle_open(adapter, external_pull, lane, breaker, &mut o).await {
+                self.jobs.push(o);
+            }
+        }
+    }
+}
+
+/// The error of a job that stays `broadcast` after a failure that left its slot unused.
+pub const UNSETTLED: &str = "SLOT_UNUSED";
+
+/// One look at an unsettled job. `true`: it is reported, ended or back in the queue.
+async fn settle_open(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    breaker: Option<&Mutex<Breaker>>,
+    o: &mut Open,
+) -> bool {
+    let (job, height) = (&o.job, o.failed.height);
+    let sent = external_pull.sent(job);
+    let Sent::Yes(known) = &sent else {
+        let v = Verdict::Requeue(o.failed.reason.clone());
+        end(external_pull, job.id, v).await;
+        return true;
+    };
+    for (tx, nonce) in known {
+        match adapter.tx_status(tx).await {
+            Ok(TxStatus::Unknown | TxStatus::Unused(_)) => {}
+            Ok(TxStatus::Mined { tx_hash, .. }) => {
+                meter(adapter, breaker, tx).await;
+                let r = Report {
+                    tx_hash: tx_hash.or_else(|| Some(tx.clone())),
+                    ..rep(job.id, "mined")
+                };
+                report(external_pull, r).await;
+                return true;
+            }
+            Ok(TxStatus::Reverted { .. }) => {
+                // it used the slot, so no other at that slot can land
+                if slotted(adapter) {
+                    for (other, _) in known.iter().filter(|t| t.1 == *nonce && t.0 != *tx) {
+                        external_pull.never_ran(job.id, other);
+                    }
+                }
+                let f = InFlight {
+                    job,
+                    tx_id: tx,
+                    valid_until: 0,
+                    lane,
+                    signed: None,
+                    nonce: Some(*nonce),
+                    past: 0,
+                };
+                return match follow(adapter, external_pull, f, Ok(()), breaker).await {
+                    Followed::Open(failed) => {
+                        o.failed = failed;
+                        false
+                    }
+                    _ => true,
+                };
+            }
+            Ok(TxStatus::Pending) => return false,
+            Err(e) => {
+                warn!(chain = %adapter.chain_key(), job = job.id, "{tx}: status unread; asked again: {e:#}");
+                return false;
+            }
+        }
+    }
+    // the contract refuses its bytes from here on, whatever their slot: the read at the deadline ends it
+    if past_deadline(adapter, job) {
+        return match claim_end(adapter, external_pull, job, lane, None).await {
+            Verdict::Hold(..) | Verdict::Requeue(_) => false,
+            v => {
+                end(external_pull, job.id, v).await;
+                true
+            }
+        };
+    }
+    let mark = consumption_from(adapter, job, Some(height)).await;
+    let mut over = Ok(true);
+    for (tx, nonce) in known {
+        let marked = matches!(mark, Ok(Some(_)));
+        match adapter.over(lane, tx, *nonce, height, marked).await {
+            Ok(true) => {}
+            r => over = r,
+        }
+    }
+    // a hash seen meanwhile is asked for first, in the next round
+    for (tx, _) in known {
+        let seen = adapter.tx_status(tx).await;
+        if !matches!(seen, Ok(TxStatus::Unknown | TxStatus::Unused(_))) {
+            return false;
+        }
+    }
+    let why = o.failed.reason.clone();
+    let v = match (mark, over) {
+        (Err(e), _) => {
+            warn!(chain = %adapter.chain_key(), job = job.id, "its mark unread at or above {height}; asked again: {e:#}");
+            return false;
+        }
+        (Ok(Some(true)), _) => {
+            Verdict::Consumed(Some(format!("unknown; ours failed without running: {why}")))
+        }
+        // no mark, and one of its hashes is not known: no read will tell whether that one ran
+        (Ok(None), _) if external_pull.forgot(job.id) => {
+            Verdict::Consumed(Some(sent.unknown(NO_RECORD)))
+        }
+        (_, Err(e)) => {
+            warn!(chain = %adapter.chain_key(), job = job.id, "its slot unread at or above {height}; asked again: {e:#}");
+            return false;
+        }
+        (Ok(Some(false)), Ok(true)) if o.again => Verdict::Dead(why),
+        (Ok(_), Ok(_)) if o.again => Verdict::Consumed(Some(sent.unknown(&why))),
+        (Ok(_), Ok(true)) if !short(adapter, lane, o.failed.cause).await => {
+            for (tx, _) in known {
+                external_pull.never_ran(job.id, tx);
+            }
+            Verdict::Requeue(why)
+        }
+        _ => return false,
+    };
+    end(external_pull, job.id, v).await;
+    true
+}
+
+/// NODE-LANE-0026, 3: of the unsettled jobs whose pause is over the one built longest ago, built again at the standing slot.
+async fn rebuild(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    breaker: Option<&Mutex<Breaker>>,
+    open: &mut Unsettled,
+) -> Result<Step> {
+    let due = now().saturating_sub(open.pause);
+    let mut next: Vec<usize> = (0..open.jobs.len()).collect();
+    next.sort_by_key(|i| open.jobs[*i].built);
+    let mut found = None;
+    for i in next {
+        let o = &open.jobs[i];
+        if o.again || o.built > due || past_deadline(adapter, &o.job) {
+            continue;
+        }
+        let stopped = calls_stopped(adapter, breaker) && adapter.in_call_share(&o.job);
+        if stopped || short(adapter, lane, o.failed.cause).await {
+            continue;
+        }
+        // with no mark only the slot keeps two from landing
+        let twice = match consumption(adapter, &o.job).await {
+            Ok(Some(spent)) => spent,
+            Ok(None) => match external_pull.sent(&o.job) {
+                Sent::Yes(known) => !at_its_slot(adapter, lane, &known).await,
+                _ => true,
+            },
+            Err(_) => true,
+        };
+        if !twice {
+            found = Some(i);
+            break;
+        }
+    }
+    let Some(i) = found else {
+        return Ok(Step::Idle);
+    };
+    let o = open.jobs.remove(i);
+    let r = Report {
+        error: Some(o.failed.reason.clone()),
+        ..rep(o.job.id, "queued")
+    };
+    if !report(external_pull, r).await {
+        open.jobs.push(o);
+        return Ok(Step::Idle);
+    }
+    let id = o.job.id;
+    if !external_pull
+        .relay_claim(&[id], worker)
+        .await?
+        .contains(&id)
+    {
+        return Ok(Step::Done);
+    }
+    send(
+        adapter,
+        external_pull,
+        lane,
+        worker,
+        breaker,
+        o.job,
+        o.guard,
+        open,
+    )
+    .await
+}
+
+fn past_deadline(adapter: &dyn ChainAdapter, job: &Job) -> bool {
+    let until = adapter.job_valid_until(job);
+    until != 0 && now() > until
+}
+
+/// Whether the lane's transactions use a slot, so that of two at one slot at most one lands. Algorand's have none.
+fn slotted(adapter: &dyn ChainAdapter) -> bool {
+    adapter.family() != Family::Algorand
+}
+
+/// Whether each of `known` was signed at the slot the lane signs next.
+async fn at_its_slot(adapter: &dyn ChainAdapter, lane: usize, known: &[(String, u64)]) -> bool {
+    let next = adapter.sequence(lane).await;
+    slotted(adapter) && matches!(next, Ok(n) if known.iter().all(|t| t.1 == n))
+}
+
+/// Whether the lane's balance does not cover, or does not say that it covers, what `cause` names.
+async fn short(adapter: &dyn ChainAdapter, lane: usize, cause: Cause) -> bool {
+    match cause {
+        Cause::Balance(cost) => {
+            !matches!(adapter.lane_balance(lane).await, Ok(Some(b)) if b >= cost)
+        }
+        _ => false,
+    }
 }
 
 /// Indexer chung cho adapter không phải EVM: đỉnh final → event → `chain_event_ingest`.
@@ -2009,6 +2509,7 @@ pub async fn index_step(adapter: &dyn ChainAdapter, external_pull: &ExternalPull
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     /// T17: one job-kind rule and one payee rule for every family.
     #[test]
@@ -2190,6 +2691,7 @@ pub(crate) mod tests {
             Duration::from_millis(10),
             k,
             InflightSet::default(),
+            Unsettled::default(),
         );
         let _ = tokio::time::timeout(Duration::from_millis(500), run).await;
         assert_eq!(
@@ -2620,6 +3122,7 @@ pub(crate) mod tests {
                 }),
                 "0x0d" => Err(Rejected("WRONG_NONCE".into()).into()),
                 "0x0e" => Ok(TxStatus::Reverted {
+                    height: None,
                     reason: "boom".into(),
                 }),
                 _ => Ok(TxStatus::Unknown),
@@ -2724,6 +3227,7 @@ pub(crate) mod tests {
             Duration::from_millis(10),
             k,
             InflightSet::default(),
+            Unsettled::default(),
         );
         let _ = tokio::time::timeout(Duration::from_millis(2500), run).await;
         let n = a.builds.load(std::sync::atomic::Ordering::SeqCst);
@@ -2994,6 +3498,583 @@ pub(crate) mod tests {
         fn subject(&self, _: &Job) -> Option<(alloy::primitives::B256, bool)> {
             self.subject.map(|k| (k, true))
         }
+    }
+
+    /// What becomes of a transaction in [`OneSlot`].
+    #[derive(Clone, Copy)]
+    enum Do {
+        /// It runs and spends its job's mark.
+        Land,
+        /// It fails and uses its slot.
+        Fail,
+        /// It fails with its slot unused.
+        Unused(Cause),
+        /// Nothing is known of it but what was known before.
+        Same,
+    }
+
+    /// A chain of one lane with a slot: every transaction takes the standing one, unless it fails without using it.
+    struct Chain {
+        seq: u64,
+        height: u64,
+        /// The height the subject's marks are read at; ahead of `height` by default.
+        marks_at: u64,
+        next: HashMap<i64, Vec<Do>>,
+        txs: HashMap<String, TxStatus>,
+        spent: std::collections::HashSet<i64>,
+        /// Each signature: job, slot, hash.
+        signed: Vec<(i64, u64, String)>,
+        balance: u128,
+        /// The kind of its jobs has no mark.
+        markless: bool,
+        /// The bytes of a job signed twice at one slot are the same.
+        fixed: bool,
+        /// Every status read fails.
+        down: bool,
+        /// The read at a deadline fails.
+        stale: bool,
+        until: u64,
+        family: Family,
+    }
+
+    struct OneSlot(Mutex<Chain>);
+
+    fn one_slot(next: &[(i64, &[Do])]) -> OneSlot {
+        OneSlot(Mutex::new(Chain {
+            seq: 3,
+            height: 10,
+            marks_at: 1_000,
+            next: next.iter().map(|(id, d)| (*id, d.to_vec())).collect(),
+            txs: Default::default(),
+            spent: Default::default(),
+            signed: vec![],
+            balance: 0,
+            markless: false,
+            fixed: false,
+            down: false,
+            stale: false,
+            until: 0,
+            family: Family::Near,
+        }))
+    }
+
+    impl OneSlot {
+        fn at(&self) -> std::sync::MutexGuard<'_, Chain> {
+            self.0.lock().unwrap()
+        }
+        /// Slot and hash of each signature of `job`.
+        fn signed(&self, job: i64) -> Vec<(u64, String)> {
+            let c = self.at();
+            let mine = c.signed.iter().filter(|s| s.0 == job);
+            mine.map(|s| (s.1, s.2.clone())).collect()
+        }
+    }
+
+    #[async_trait]
+    impl ChainAdapter for OneSlot {
+        fn family(&self) -> Family {
+            self.at().family
+        }
+        fn chain_key(&self) -> &str {
+            "near:t"
+        }
+        fn lanes(&self) -> &[Lane] {
+            static L: std::sync::OnceLock<Vec<Lane>> = std::sync::OnceLock::new();
+            L.get_or_init(|| {
+                let address = "lane0".into();
+                vec![Lane { index: 0, address }]
+            })
+        }
+        fn unreadable(&self, _: &Job, _: usize) -> Option<String> {
+            None
+        }
+        async fn digest(
+            &self,
+            job: &Job,
+        ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
+            Ok(job_digest(job))
+        }
+        fn job_valid_until(&self, _: &Job) -> u64 {
+            self.at().until
+        }
+        async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+            Ok(Built {
+                job_id: job.id,
+                body: vec![],
+                valid_until: now() + 600,
+                meta: Value::Null,
+            })
+        }
+        async fn sign(&self, b: Built, _: usize, sequence: u64) -> Result<Signed> {
+            let mut c = self.at();
+            let n = if c.fixed { 0 } else { c.signed.len() };
+            let tx_id = format!("0x{:x}{sequence:x}{n:x}f", b.job_id);
+            c.signed.push((b.job_id, sequence, tx_id.clone()));
+            Ok(Signed {
+                job_id: b.job_id,
+                tx_id,
+                raw: vec![],
+                valid_until: b.valid_until,
+                sequence,
+            })
+        }
+        async fn submit(&self, s: &Signed) -> Result<()> {
+            let mut c = self.at();
+            c.height += 1;
+            let height = c.height;
+            let mine = c.next.entry(s.job_id).or_default();
+            let what = match mine.is_empty() {
+                true => Do::Land,
+                false => mine.remove(0),
+            };
+            let status = match what {
+                _ if s.sequence != c.seq => TxStatus::Unknown,
+                Do::Land => {
+                    c.seq += 1;
+                    c.spent.insert(s.job_id);
+                    TxStatus::Mined {
+                        height,
+                        tx_hash: None,
+                    }
+                }
+                Do::Fail => {
+                    c.seq += 1;
+                    TxStatus::Reverted {
+                        height: Some(height),
+                        reason: "boom".into(),
+                    }
+                }
+                Do::Same => c.txs.get(&s.tx_id).cloned().unwrap_or(TxStatus::Unknown),
+                Do::Unused(cause) => TxStatus::Unused(Unused {
+                    height,
+                    reason: "not run".into(),
+                    cause,
+                }),
+            };
+            c.txs.insert(s.tx_id.clone(), status);
+            Ok(())
+        }
+        async fn tx_status(&self, tx: &str) -> Result<TxStatus> {
+            let c = self.at();
+            if c.down {
+                bail!("rpc down");
+            }
+            Ok(c.txs.get(tx).cloned().unwrap_or(TxStatus::Unknown))
+        }
+        async fn sequence(&self, _: usize) -> Result<u64> {
+            Ok(self.at().seq)
+        }
+        async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
+            let c = self.at();
+            Ok((!c.markless).then(|| c.spent.contains(&job.id)))
+        }
+        async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+            if self.at().marks_at < height {
+                bail!("a state below {height}");
+            }
+            self.op_consumed(job).await
+        }
+        async fn over(&self, _: usize, _: &str, nonce: u64, height: u64, _: bool) -> Result<bool> {
+            let c = self.at();
+            if c.height < height {
+                bail!("a state below {height}");
+            }
+            Ok(c.seq > nonce)
+        }
+        async fn expiry(&self, job: &Job, _: usize) -> Result<Expiry> {
+            if self.at().stale {
+                bail!("rpc down");
+            }
+            Ok(match self.op_consumed(job).await? {
+                Some(true) => Expiry::Spent,
+                _ => NOT_SPENT_PAST,
+            })
+        }
+        async fn lane_balance(&self, _: usize) -> Result<Option<u128>> {
+            Ok(Some(self.at().balance))
+        }
+        async fn final_head(&self) -> Result<Option<Head>> {
+            Ok(None)
+        }
+        async fn block_hash(&self, _: u64) -> Result<String> {
+            unreachable!()
+        }
+        async fn events(&self, _: u64, _: u64, _: &[String]) -> Result<Vec<Value>> {
+            unreachable!()
+        }
+    }
+
+    /// One lane of [`OneSlot`] with its unsettled jobs, fed by a job source of its own.
+    struct Run {
+        a: OneSlot,
+        pull: ExternalPull,
+        o: Shared,
+        inflight: InflightSet,
+        open: Unsettled,
+    }
+
+    fn job_no(id: i64) -> Value {
+        let digest = format!("0x{id:064x}");
+        serde_json::json!({"id": id, "kind": "signed_op", "op": {"op_kind": "pay", "digest": digest}})
+    }
+
+    impl Run {
+        async fn new(next: &[(i64, &[Do])]) -> Self {
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            Self {
+                a: one_slot(next),
+                pull,
+                o,
+                inflight: Default::default(),
+                open: Default::default(),
+            }
+        }
+        /// One round of the lane, `jobs` waiting in the queue: the states it reported, with their jobs.
+        async fn round(&mut self, jobs: &[i64]) -> Vec<(i64, String)> {
+            let before = {
+                let mut o = self.o.lock().unwrap();
+                o.jobs = jobs.iter().map(|id| job_no(*id)).collect();
+                o.reports.len()
+            };
+            let (a, pull, set) = (&self.a, &self.pull, &self.inflight);
+            let step = step_lane(a, pull, 0, "n#0", None, set, &mut self.open);
+            let step = tokio::time::timeout(Duration::from_secs(20), step).await;
+            step.expect("lane held").unwrap();
+            let o = self.o.lock().unwrap();
+            let new = o.reports[before..].iter();
+            let new = new.map(|r| {
+                let state = r["chain_state"].as_str().unwrap();
+                (r["job_id"].as_i64().unwrap(), state.to_string())
+            });
+            new.collect()
+        }
+        /// The unsettled jobs were built a pause ago.
+        fn wait(&mut self) {
+            for o in &mut self.open.jobs {
+                o.built -= self.open.pause;
+            }
+        }
+        fn why(&self) -> String {
+            let o = self.o.lock().unwrap();
+            let last = o.reports.last().unwrap();
+            last["error"].as_str().unwrap_or_default().into()
+        }
+        fn claims(&self) -> u32 {
+            self.o.lock().unwrap().claims
+        }
+        fn held(&self, id: i64) -> bool {
+            let d = format!("{id:064x}").parse().unwrap();
+            self.inflight.contains(&d)
+        }
+    }
+
+    fn told(all: &[(i64, &str)]) -> Vec<(i64, String)> {
+        all.iter().map(|(id, s)| (*id, s.to_string())).collect()
+    }
+
+    const FIRST: [&str; 3] = ["signed", "broadcast", "broadcast"];
+
+    /// NODE-LANE-0026, 3: a failure that left its slot unused ends nothing and stops no lane: the job stays `broadcast`, its digest held, and
+    /// the next job is built at the standing slot. Once that slot is used the first job never ran: back in the queue, unbilled, and it
+    /// lands.
+    #[tokio::test]
+    async fn an_unsettled_job_does_not_stop_its_lane() {
+        for cause in [Cause::Slot, Cause::Chain, Cause::Job] {
+            let mut r = Run::new(&[(5, &[Do::Unused(cause)])]).await;
+            let first = r.round(&[5]).await;
+            assert_eq!(first, told(&FIRST.map(|s| (5, s))), "{cause:?}");
+            assert!(r.why().starts_with(UNSETTLED), "{}", r.why());
+            assert!(r.held(5) && r.round(&[5]).await.is_empty(), "{cause:?}");
+            let next = r.round(&[6]).await;
+            assert_eq!(next.last().unwrap(), &(6, "mined".into()), "{cause:?}");
+            assert_eq!(r.a.signed(5)[0].0, r.a.signed(6)[0].0, "the same slot");
+            assert_eq!(r.round(&[]).await, told(&[(5, "queued")]), "{cause:?}");
+            assert!(!r.held(5) && !r.pull.billed_again(5));
+            let again = r.round(&[5]).await;
+            assert_eq!(again.last().unwrap(), &(5, "mined".into()), "{cause:?}");
+        }
+    }
+
+    /// NODE-LANE-0026, 1: a failure that used its slot ends its job by the mark read at or above the failure's height; a lower read ends
+    /// nothing.
+    #[tokio::test]
+    async fn a_failure_ends_by_the_mark_at_its_height() {
+        for (spent, end) in [(false, "reverted"), (true, "consumed")] {
+            let mut r = Run::new(&[(5, &[Do::Fail])]).await;
+            r.a.at().marks_at = 10; // the failure's height is 11
+            let (o, a) = (r.o.clone(), &r.a);
+            let (pull, set, open) = (&r.pull, &r.inflight, &mut r.open);
+            o.lock().unwrap().jobs = vec![job_no(5)];
+            let step = step_lane(a, pull, 0, "n#0", None, set, open);
+            let reads = async {
+                tokio::time::sleep(Duration::from_millis(700)).await;
+                let told = o.lock().unwrap().reports.len();
+                let mut c = a.at();
+                if spent {
+                    c.spent.insert(5);
+                }
+                c.marks_at = 11;
+                told
+            };
+            let (step, before) = tokio::join!(step, reads);
+            step.unwrap();
+            assert_eq!(before, 2, "nothing past `broadcast` on a lower read");
+            let reports = o.lock().unwrap().reports.clone();
+            assert_eq!(reports.last().unwrap()["chain_state"], end);
+        }
+    }
+
+    /// NODE-LANE-0026, 3: the look for the hash goes on: a transaction that failed and is included later is `mined`, or `reverted` once it used
+    /// its slot; one whose status is not read ends nothing, whatever its mark says.
+    #[tokio::test]
+    async fn an_unsettled_transaction_that_lands_later_ends_its_job() {
+        let mined = TxStatus::Mined {
+            height: 20,
+            tx_hash: None,
+        };
+        let failed = TxStatus::Reverted {
+            height: Some(20),
+            reason: "boom".into(),
+        };
+        for (status, end) in [(mined, "mined"), (failed, "reverted")] {
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+            r.round(&[5]).await;
+            let tx = r.a.signed(5)[0].1.clone();
+            {
+                let mut c = r.a.at();
+                (c.down, c.seq) = (true, 4);
+                c.txs.insert(tx, status);
+            }
+            assert!(r.round(&[]).await.is_empty(), "unread");
+            r.a.at().down = false;
+            assert_eq!(r.round(&[]).await, told(&[(5, end)]));
+            assert!(r.open.jobs.is_empty() && !r.held(5));
+        }
+    }
+
+    /// NODE-LANE-0026, 1: the slot passed, and the mark decides: spent by another sender, `consumed`; read below the failure's height, or
+    /// the slot read below it, nothing.
+    #[tokio::test]
+    async fn an_unsettled_job_ends_by_reads_at_its_failures_height() {
+        let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+        r.round(&[5]).await;
+        r.a.at().seq = 4;
+        for (marks, height) in [(10, 11), (11, 10)] {
+            (r.a.at().marks_at, r.a.at().height) = (marks, height);
+            assert!(r.round(&[]).await.is_empty(), "{marks} {height}");
+        }
+        r.a.at().height = 11;
+        r.a.at().spent.insert(5);
+        assert_eq!(r.round(&[]).await, told(&[(5, "consumed")]));
+    }
+
+    /// NODE-LANE-0026, 3: with two unsettled jobs no third is claimed. Not before the pause, and after it the older one is built again at the
+    /// standing slot, and lands; the other one lost that slot and goes back to the queue.
+    #[tokio::test]
+    async fn two_unsettled_jobs_and_no_third() {
+        let once: &[Do] = &[Do::Unused(Cause::Chain)];
+        let mut r = Run::new(&[(5, once), (6, once)]).await;
+        r.round(&[5]).await;
+        r.round(&[6]).await;
+        let claims = r.claims();
+        assert!(r.round(&[7]).await.is_empty(), "no third");
+        assert_eq!(r.claims(), claims);
+        r.wait();
+        r.open.jobs[0].built -= 1;
+        let built = r.round(&[7]).await;
+        let want = ["queued", "signed", "broadcast", "mined"];
+        assert_eq!(built, told(&want.map(|s| (5, s))));
+        assert_eq!(r.a.signed(5)[1].0, 3, "the standing slot");
+        let next = r.round(&[7]).await;
+        assert_eq!(next[0], (6, "queued".into()));
+        assert_eq!(next.last().unwrap(), &(7, "mined".into()));
+    }
+
+    /// NODE-LANE-0026, 3: a lane whose one unsettled job has no next job behind it builds it again after the pause, not before; and again
+    /// a pause later while the slot stands. Bytes that come out the same are the same failure until a later block shows them again.
+    #[tokio::test]
+    async fn a_lone_unsettled_job_is_built_again_after_the_pause() {
+        for fixed in [false, true] {
+            let twice: &[Do] = &[Do::Unused(Cause::Chain), Do::Unused(Cause::Chain)];
+            let mut r = Run::new(&[(5, twice)]).await;
+            r.a.at().fixed = fixed;
+            r.round(&[5]).await;
+            for n in 2..4 {
+                assert!(r.round(&[]).await.is_empty(), "before the pause");
+                r.wait();
+                r.round(&[]).await;
+                assert_eq!(r.a.signed(5).len(), n);
+            }
+            assert_eq!(
+                r.o.lock().unwrap().reports.last().unwrap()["chain_state"],
+                "mined"
+            );
+            assert!(r.a.signed(5).iter().all(|s| s.0 == 3), "one slot");
+        }
+    }
+
+    /// NODE-LANE-0026, 2: one failure is counted once: the same bytes sent again show the old failure until a block takes them.
+    #[tokio::test]
+    async fn an_old_failure_of_the_same_bytes_is_no_second_one() {
+        let next: &[Do] = &[Do::Unused(Cause::Job), Do::Same];
+        let mut r = Run::new(&[(5, next)]).await;
+        r.a.at().fixed = true;
+        r.round(&[5]).await;
+        r.wait();
+        let built = r.round(&[]).await;
+        assert_eq!(built.last().unwrap(), &(5, "mined".into()));
+    }
+
+    /// NODE-LANE-0026, 2: a failure that counts as the job's is built again once, the second ends the job after its mark's read: `dead` only where
+    /// none of its bytes can land. One of the chain's is refused only where another transaction of the lane used a slot between the two;
+    /// one of the slot's own never.
+    #[tokio::test]
+    async fn a_job_that_fails_twice_is_refused_by_its_cause() {
+        // between: another transaction of the lane used a slot
+        for (cause, between, state) in [
+            (Cause::Job, false, Some("consumed")),
+            (Cause::Job, true, Some("consumed")),
+            (Cause::Chain, false, None),
+            (Cause::Chain, true, Some("consumed")),
+            (Cause::Slot, false, None),
+            (Cause::Slot, true, None),
+        ] {
+            let twice: &[Do] = &[Do::Unused(cause), Do::Unused(cause)];
+            let mut r = Run::new(&[(5, twice)]).await;
+            r.round(&[5]).await;
+            let queue: &[i64] = if between { &[5] } else { &[] };
+            if between {
+                r.round(&[6]).await;
+            } else {
+                r.wait();
+            }
+            r.round(&[]).await;
+            r.round(queue).await;
+            assert_eq!(r.a.signed(5).len(), 2, "{cause:?} {between}");
+            let end = r.round(&[]).await;
+            let want: Vec<_> = state.iter().map(|s| (5, *s)).collect();
+            // `between` settles in the round that follows the failure, the other in the one after the rebuild
+            let last = r.o.lock().unwrap().reports.last().cloned().unwrap();
+            assert!(
+                end == told(&want) || Some(last["chain_state"].as_str().unwrap()) == state,
+                "{cause:?} {between}: {end:?} {last}"
+            );
+            if state.is_some() {
+                let e = last["error"].as_str().unwrap();
+                assert!(
+                    e.starts_with("unknown: not run; sent "),
+                    "its bytes may still land: {e}"
+                );
+                assert!(r.open.jobs.is_empty());
+                assert_eq!(r.a.signed(5).len(), 2, "no third build");
+            }
+        }
+        // its slot used before the end is read: nothing of it can land
+        let twice: &[Do] = &[Do::Unused(Cause::Job), Do::Unused(Cause::Job)];
+        let mut r = Run::new(&[(5, twice)]).await;
+        r.round(&[5]).await;
+        r.wait();
+        r.round(&[]).await;
+        r.a.at().seq = 4;
+        assert_eq!(r.round(&[]).await, told(&[(5, "dead")]));
+        assert_eq!(r.why(), "not run");
+    }
+
+    /// NODE-LANE-0026, 2: a failure of the lane's balance holds its job alone: no place taken, no build while the balance is below the cost, a later
+    /// one once it covers it, never a refusal; past its deadline it ends by its mark's read.
+    #[tokio::test]
+    async fn a_job_too_dear_holds_itself_alone() {
+        let dear: &[Do] = &[
+            Do::Unused(Cause::Balance(100)),
+            Do::Unused(Cause::Balance(100)),
+        ];
+        let mut r = Run::new(&[(5, dear), (6, dear), (7, dear)]).await;
+        for id in [5, 6, 7] {
+            assert_eq!(r.round(&[id]).await.len(), 3, "{id}");
+        }
+        let next = r.round(&[8]).await;
+        assert_eq!(
+            next,
+            told(&["signed", "broadcast", "mined"].map(|s| (8, s)))
+        );
+        r.wait();
+        assert!(r.round(&[]).await.is_empty(), "the balance is short");
+        r.a.at().balance = 100;
+        let back = r.round(&[]).await;
+        assert_eq!(back, told(&[(5, "queued"), (6, "queued"), (7, "queued")]));
+        r.round(&[5]).await;
+        assert!(r.open.jobs.iter().all(|o| !o.again));
+        r.a.at().until = now() - 1;
+        assert_eq!(r.round(&[]).await, told(&[(5, "dead")]));
+        assert_eq!(r.why(), guard::EXPIRED);
+    }
+
+    /// NODE-LANE-0026, 3: an unsettled job is built no more past its deadline, whatever the pause.
+    #[tokio::test]
+    async fn an_unsettled_job_is_not_built_past_its_deadline() {
+        let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+        r.round(&[5]).await;
+        r.wait();
+        (r.a.at().until, r.a.at().stale) = (now() - 1, true);
+        assert!(r.round(&[]).await.is_empty(), "the read failed");
+        r.a.at().stale = false;
+        assert_eq!(r.round(&[]).await, told(&[(5, "dead")]));
+        assert_eq!(r.a.signed(5).len(), 1);
+    }
+
+    /// NODE-LANE-0026, 3: a kind with no mark is built again only where its slot keeps two from landing.
+    #[tokio::test]
+    async fn an_unsettled_job_without_a_mark_is_built_at_its_slot_only() {
+        for family in [Family::Near, Family::Algorand] {
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+            (r.a.at().markless, r.a.at().family) = (true, family);
+            r.round(&[5]).await;
+            r.wait();
+            r.round(&[]).await;
+            let builds = 1 + usize::from(family == Family::Near);
+            assert_eq!(r.a.signed(5).len(), builds, "{family:?}");
+        }
+        // more hashes than are kept: the oldest cannot be asked for any more
+        for (markless, end) in [(true, "consumed"), (false, "broadcast")] {
+            let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain); 17])]).await;
+            r.a.at().markless = markless;
+            r.round(&[5]).await;
+            for _ in 0..16 {
+                r.wait();
+                r.round(&[]).await;
+            }
+            assert_eq!(r.a.signed(5).len(), 17);
+            r.round(&[]).await;
+            let last = r.o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], end, "{last}");
+            assert_eq!(r.why().starts_with("unknown: "), markless, "{last}");
+        }
+    }
+
+    /// NODE-LANE-0026 across a restart: the job is found unsettled again, its digest held, and the lane starts.
+    #[tokio::test]
+    async fn a_restart_keeps_an_unsettled_job() {
+        let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain)])]).await;
+        r.round(&[5]).await;
+        let tx = r.a.signed(5)[0].1.clone();
+        let (pull, o) = fake_external_pull(Fake {
+            tokens: serde_json::json!([]),
+            inflight: serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 3, "payload": job_no(5)}]),
+            ..Default::default()
+        })
+        .await;
+        (r.pull, r.o, r.inflight, r.open) = (pull, o, Default::default(), Default::default());
+        let run = recover_into(&r.a, &r.pull, 0, "n#0", &r.inflight, &mut r.open);
+        let run = tokio::time::timeout(Duration::from_secs(5), run).await;
+        run.expect("the start waits for no slot").unwrap();
+        assert!(r.held(5) && r.open.jobs.len() == 1);
+        let next = r.round(&[6]).await;
+        assert_eq!(next.last().unwrap(), &(6, "mined".into()));
+        assert_eq!(r.round(&[]).await, told(&[(5, "queued")]));
     }
 
     const EXPIRED_TEXT: &str = "OP_EXPIRED: contract: expired";
@@ -3431,6 +4512,7 @@ pub(crate) mod tests {
             tx_hash: None,
         };
         let failed = || TxStatus::Reverted {
+            height: None,
             reason: "boom".into(),
         };
         for (status, errors, want, why) in [
@@ -3495,6 +4577,7 @@ pub(crate) mod tests {
     async fn a_followed_job_with_an_earlier_send_ends_by_both() {
         let bound = crate::typed::Bound::Time(9);
         let failed = TxStatus::Reverted {
+            height: None,
             reason: "boom".into(),
         };
         let free = Expiry::NoRead(bound, true, Some(8), None);
@@ -3550,6 +4633,7 @@ pub(crate) mod tests {
                 lane: 0,
                 signed: None,
                 nonce: Some(8),
+                past: 0,
             };
             let ended = follow(&a, &pull, f, Ok(()), None);
             let ended = tokio::time::timeout(Duration::from_secs(20), ended).await;
@@ -3567,6 +4651,7 @@ pub(crate) mod tests {
     async fn a_second_billed_revert_ends_the_job() {
         let (gone, pending) = (TxStatus::Unknown, TxStatus::Pending);
         let failed = TxStatus::Reverted {
+            height: None,
             reason: "boom".into(),
         };
         let f = || failed.clone();
@@ -3916,7 +5001,14 @@ pub(crate) mod tests {
     async fn a_followed_job_whose_contract_reads_no_nonce_ends() {
         let reason = "boom".to_string();
         for (status, end, why) in [
-            (TxStatus::Reverted { reason }, "reverted", "boom"),
+            (
+                TxStatus::Reverted {
+                    height: None,
+                    reason,
+                },
+                "reverted",
+                "boom",
+            ),
             (TxStatus::Unknown, "consumed", "sent 0x0f"),
         ] {
             let a = Racy {
@@ -4418,6 +5510,7 @@ pub(crate) mod tests {
             Duration::from_millis(50),
             Arc::new(Mutex::new(breaker)),
             InflightSet::default(),
+            Unsettled::default(),
         );
         let _ = tokio::time::timeout(Duration::from_secs(6), run).await;
         assert_eq!(reported(&o, 6).0, ["signed", "mined"]);
@@ -4911,7 +6004,10 @@ pub(crate) mod tests {
             false,
             Some(false),
             &[true],
-            &[TxStatus::Reverted { reason }],
+            &[TxStatus::Reverted {
+                height: None,
+                reason,
+            }],
         );
         assert_eq!(
             race(&a, &InflightSet::default()).await.0,
@@ -5042,6 +6138,7 @@ pub(crate) mod tests {
                 TxStatus::Unknown,
                 TxStatus::Unknown,
                 TxStatus::Reverted {
+                    height: None,
                     reason: "nonce".into(),
                 },
             ],
@@ -5068,6 +6165,7 @@ pub(crate) mod tests {
             Some(true),
             &[true],
             &[TxStatus::Reverted {
+                height: None,
                 reason: "nonce".into(),
             }],
         );
@@ -5102,6 +6200,7 @@ pub(crate) mod tests {
             None,
             &[true],
             &[TxStatus::Reverted {
+                height: None,
                 reason: "boom".into(),
             }],
         );
@@ -5191,6 +6290,7 @@ pub(crate) mod tests {
                 None,
                 &[true],
                 &[TxStatus::Reverted {
+                    height: None,
                     reason: "boom".into(),
                 }],
             )
@@ -5228,6 +6328,7 @@ pub(crate) mod tests {
                     TxStatus::Unknown,
                     TxStatus::Unknown,
                     TxStatus::Reverted {
+                        height: None,
                         reason: "nonce".into(),
                     },
                 ],
@@ -5255,6 +6356,7 @@ pub(crate) mod tests {
                     None,
                     &[true],
                     &[TxStatus::Reverted {
+                        height: None,
                         reason: "boom".into(),
                     }],
                 )
@@ -5292,6 +6394,7 @@ pub(crate) mod tests {
                 None,
                 &[true],
                 &[TxStatus::Reverted {
+                    height: None,
                     reason: "boom".into(),
                 }],
             ),

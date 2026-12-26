@@ -3519,6 +3519,7 @@ impl ChainAdapter for AlgorandAdapter {
                         m.remove(tx_id);
                     }
                     Ok(TxStatus::Reverted {
+                        height: None,
                         reason: e.to_string(),
                     })
                 }
@@ -6505,7 +6506,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             json!({"pool-error": "logic eval error: x", "confirmed-round": 0}),
         );
         assert!(
-            matches!(a.tx_status(&s.tx_id).await.unwrap(), TxStatus::Reverted { reason } if reason.contains("logic eval"))
+            matches!(a.tx_status(&s.tx_id).await.unwrap(), TxStatus::Reverted { reason, .. } if reason.contains("logic eval"))
         );
         w.lock()
             .unwrap()

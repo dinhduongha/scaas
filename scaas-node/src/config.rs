@@ -386,6 +386,10 @@ pub struct ChainCfg {
     /// slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued. At least 1.
     #[serde(default = "default_max_inflight")]
     pub max_inflight: usize,
+    /// NODE-LANE-0026: the seconds between two builds of a job whose transaction failed with its slot unused (default 60). The
+    /// families' lanes; at least 1.
+    #[serde(default = "default_rebuild_pause")]
+    pub rebuild_pause_secs: u64,
     #[serde(default = "default_max_gas")]
     pub max_gas_per_tx: u64,
     #[serde(default = "default_fee_cap")]
@@ -547,6 +551,7 @@ impl Default for ChainCfg {
             poll_ms: default_poll(),
             stuck_after_secs: default_stuck(),
             max_inflight: default_max_inflight(),
+            rebuild_pause_secs: default_rebuild_pause(),
             max_gas_per_tx: default_max_gas(),
             max_fee_cap_gwei: default_fee_cap(),
             breaker: BreakerCfg::default(),
@@ -597,6 +602,9 @@ fn default_poll() -> u64 {
     1000
 }
 fn default_stuck() -> u64 {
+    60
+}
+fn default_rebuild_pause() -> u64 {
     60
 }
 fn default_max_inflight() -> usize {
@@ -870,6 +878,9 @@ impl Config {
             }
             if c.max_inflight == 0 {
                 bail!("chain {key}: max_inflight is at least 1 (NODE-LANE-24)");
+            }
+            if c.rebuild_pause_secs == 0 {
+                bail!("chain {key}: rebuild_pause_secs is at least 1 (NODE-LANE-26)");
             }
             let raw = c.private_key.is_some() || !c.signer_key_env.is_empty();
             if raw && c.lanes.len() > 1 {
@@ -2140,6 +2151,11 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         // NODE-LANE-0024: 16 in flight per lane unless set; 0 is refused
         assert_eq!(c.chains[0].max_inflight, 16);
         let mut z = c.clone();
+        assert_eq!(c.chains[0].rebuild_pause_secs, 60);
+        z.chains[0].rebuild_pause_secs = 0;
+        let e = z.validate().unwrap_err().to_string();
+        assert!(e.contains("rebuild_pause_secs is at least 1"), "{e}");
+        z.chains[0].rebuild_pause_secs = 60;
         z.chains[0].max_inflight = 0;
         let e = z.validate().unwrap_err().to_string();
         assert!(e.contains("max_inflight is at least 1"), "{e}");

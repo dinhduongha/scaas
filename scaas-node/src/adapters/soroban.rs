@@ -1416,6 +1416,7 @@ impl ChainAdapter for SorobanAdapter {
                     tx_hash: None,
                 },
                 Some("FAILED") => TxStatus::Reverted {
+                    height: None,
                     reason: format!("tx failed: {}", r["resultXdr"].as_str().unwrap_or("")),
                 },
                 _ => TxStatus::Unknown,
@@ -10467,6 +10468,7 @@ pub(crate) mod tests {
             std::time::Duration::from_millis(10),
             k,
             Default::default(),
+            crate::adapter::Unsettled::default(),
         );
         let _ = tokio::time::timeout(std::time::Duration::from_millis(ms), run).await;
         let f = o.lock().unwrap();

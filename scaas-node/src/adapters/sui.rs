@@ -1340,7 +1340,8 @@ impl SuiAdapter {
                 }
                 Err(e) => return Err(e),
                 Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => false,
-                Ok(TxStatus::Pending) => true,
+                // one that failed with its slot unused may still run
+                Ok(TxStatus::Pending | TxStatus::Unused(_)) => true,
                 Ok(TxStatus::Unknown) => {
                     let (v, deleted) = self.coin_version(&p.gas).await?;
                     let live = v.map_or(!deleted, |v| v <= p.gas_version);
@@ -1480,6 +1481,7 @@ impl SuiAdapter {
                 tx_hash: None,
             },
             (Some("failure"), _) => TxStatus::Reverted {
+                height: None,
                 reason: r["effects"]["status"]["error"]
                     .as_str()
                     .unwrap_or("failure")

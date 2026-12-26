@@ -275,6 +275,7 @@ impl ChainAdapter for EvmAdapter {
                 tx_hash: None,
             },
             Some(_) => TxStatus::Reverted {
+                height: None,
                 reason: "execution reverted".into(),
             },
             None => match self.chains[0]

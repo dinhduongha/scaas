@@ -470,7 +470,7 @@ MUTANTS = [
     m(
         "unread-job-not-followed-beside",
         "adapter.rs",
-        "beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });",
+        "beside.spawn(async move { _ = rejoin(a.as_ref(), &o, lane, &j).await });",
         "beside.spawn(async move { let _ = (a, o, j); });",
         LANE + "an_unreadable_sent_job_does_not_hold_its_lane",
     ),
@@ -484,8 +484,8 @@ MUTANTS = [
     m(
         "used-slot-receipt-not-asked-again",
         "adapter.rs",
-        "    moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))",
-        "    moved",
+        "    moved && gone(adapter.tx_status(f.tx_id).await)",
+        "    moved || gone(Ok(TxStatus::Pending))",
         LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
     ),
     m(
@@ -1159,8 +1159,8 @@ MUTANTS = [
     m(
         "refused-resend-is-no-send",
         "adapter.rs",
-        "                    if consumed {\n                        return None;\n                    }\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
-        "                    if consumed {\n                        return None;\n                    }\n                    external_pull.never_ran(job, f.tx_id);\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
+        "                    if consumed {\n                        return Followed::Ended;\n                    }\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
+        "                    if consumed {\n                        return Followed::Ended;\n                    }\n                    external_pull.never_ran(job, f.tx_id);\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
         LANE + "a_refused_resend_after_an_accepted_send_builds_no_second_fill",
     ),
     m(

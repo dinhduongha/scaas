@@ -642,6 +642,7 @@ pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStat
             tx_hash: None,
         },
         _ => TxStatus::Reverted {
+            height: None,
             reason: r["log"].as_str().unwrap_or("failed").to_string(),
         },
     })
@@ -1346,6 +1347,7 @@ impl ChainAdapter for CosmosAdapter {
                         tx_hash: None,
                     }),
                     Some(_) => Some(TxStatus::Reverted {
+                        height: None,
                         reason: r["raw_log"].as_str().unwrap_or("failed").to_string(),
                     }),
                     None => None,
@@ -1775,6 +1777,7 @@ pub(crate) mod tests {
         assert_eq!(
             tx_in_block(&block, &results, &id(&b)),
             Some(TxStatus::Reverted {
+                height: None,
                 reason: "out of funds".into()
             })
         );

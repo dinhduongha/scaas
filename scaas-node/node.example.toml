@@ -164,6 +164,8 @@ poll_ms = 1000
 stuck_after_secs = 60
 # max_inflight = 16       # NODE-LANE-0024: transactions one lane keeps in flight at most (an execution client's per-sender
 #                         # pool slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued
+# rebuild_pause_secs = 60 # NODE-LANE-0026, the families' lanes: between two builds of a job whose transaction failed without
+#                         # using the lane's slot (a congested shard, a wrong sequence); at least 1
 max_gas_per_tx = 64000000 # regular + state gas (Amsterdam): PQZ op 1 ≈ 43 M (owner 2026-10-22);
 # regular stays ≤ 2^24, and the block gas limit is read from the chain
 # PQ signers need a higher cap than the default 3000000: each SCaaS

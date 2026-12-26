@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering::Relaxed;
 
+use crate::adapter::{Cause, Unused};
 use crate::config::ExternalPullCfg;
 
 #[derive(Clone)]
@@ -37,6 +38,8 @@ struct Sends {
     known: Vec<(String, u64)>,
     /// How many of them ran, reverted and were billed while another's outcome was unknown.
     billed: u32,
+    /// Those that failed with their slot unused (NODE-LANE-0026): hash, slot, height and cause.
+    failed: Vec<(String, u64, u64, Cause)>,
 }
 
 /// The most transactions of one job kept: the oldest is then sent `earlier`.
@@ -746,8 +749,7 @@ impl ExternalPull {
             let earlier = job.sent == Some(true);
             let s = m.entry(job.id).or_insert(Sends {
                 earlier,
-                known: vec![],
-                billed: 0,
+                ..Default::default()
             });
             if !s.known.iter().any(|t| t.0 == tx) {
                 if s.known.len() == SENDS_MAX {
@@ -777,11 +779,53 @@ impl ExternalPull {
         })
     }
 
+    /// Transaction `sent.0` of job `id` failed at slot `sent.1`, which it left unused: whether the job is built no more (NODE-LANE-0026,
+    /// 2). A second failure that counts as the job's ends it; one of the chain's only where another transaction of the lane used a slot
+    /// since the first, so that the chain and the lane worked; one of the slot's own or of the lane's balance never.
+    // ponytail: in memory, so a restart allows one more build, which the mark and the slot keep from paying twice
+    pub(crate) fn failed_again(&self, id: i64, sent: (&str, u64), failed: &Unused) -> bool {
+        let mut m = self.sent.lock().ok();
+        let Some(s) = m.as_mut().and_then(|m| m.get_mut(&id)) else {
+            return false;
+        };
+        let (tx, slot) = sent;
+        let mut same = s.failed.iter().filter(|f| f.3 == failed.cause);
+        let again = match failed.cause {
+            Cause::Job => same.next().is_some(),
+            Cause::Chain => same.any(|f| f.1 != slot),
+            Cause::Slot | Cause::Balance(_) => false,
+        };
+        if s.failed.len() == SENDS_MAX {
+            // the first stays: its slot tells whether the lane went on
+            s.failed.remove(1);
+        }
+        s.failed.retain(|f| f.0 != tx || f.3 != failed.cause);
+        s.failed
+            .push((tx.into(), slot, failed.height, failed.cause));
+        again
+    }
+
+    /// The height of the last counted failure of transaction `tx` of job `id`, or 0.
+    pub(crate) fn failed_at(&self, id: i64, tx: &str) -> u64 {
+        let m = self.sent.lock().ok();
+        let s = m.as_ref().and_then(|m| m.get(&id));
+        let mine = s.into_iter().flat_map(|s| &s.failed).filter(|f| f.0 == tx);
+        mine.map(|f| f.2).max().unwrap_or(0)
+    }
+
     /// Whether a transaction of job `id` other than `tx` may have run.
     pub(crate) fn sent_beside(&self, id: i64, tx: &str) -> bool {
         let m = self.sent.lock().ok();
         let s = m.as_ref().and_then(|m| m.get(&id));
         s.is_some_and(|s| s.earlier || s.known.iter().any(|t| t.0 != tx))
+    }
+
+    /// Whether a transaction of job `id` went out whose hash this process does not know.
+    pub(crate) fn forgot(&self, id: i64) -> bool {
+        let m = self.sent.lock().ok();
+        m.as_ref()
+            .and_then(|m| m.get(&id))
+            .is_none_or(|s| s.earlier)
     }
 
     /// Job `id` has ended.
