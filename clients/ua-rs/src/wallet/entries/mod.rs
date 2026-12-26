@@ -50,6 +50,9 @@ const MSIG_MAX_SLOTS: usize = 16;
 const MAX_LIST: usize = 256;
 /// A `bytes` / `string` value, and a `PayMeta` body, at most this long.
 const MAX_BYTES: usize = 64 * 1024;
+/// A `proof` argument, at most this long, `pqz-stmt`'s `MAX_INPUT` and the node's own bound: a PQZ proof is past [`MAX_BYTES`] (the
+/// longest a set admits is 305,120 bytes, a pool's 297,434), and its relation's own bound is the token's to hold.
+const MAX_PROOF: usize = 512 * 1024;
 
 /// Every struct a row nests, by the node's names (`NESTED`); `Unwrap` is an unshield-unwrap's payout.
 const NESTED: &[(&str, &str)] = &[
@@ -498,7 +501,16 @@ fn take(fields: &[(String, String)], o: &Map<String, Value>) -> Result<Vec<Val>>
     }
     fields
         .iter()
-        .map(|(t, n)| parse(t, o.get(n).ok_or(Error::Argument)?))
+        .map(|(t, n)| {
+            let j = o.get(n).ok_or(Error::Argument)?;
+            match (t.as_str(), n.as_str()) {
+                ("bytes", "proof") if !j.is_null() => match abi_atom(t, Some(j))? {
+                    Abi::Raw(b) if b.len() <= MAX_PROOF => Ok(Val::Raw(b)),
+                    _ => Err(Error::Argument),
+                },
+                _ => parse(t, j),
+            }
+        })
         .collect()
 }
 

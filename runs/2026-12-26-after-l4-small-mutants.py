@@ -5,7 +5,8 @@ REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOK
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
 an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
-pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome).
+pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome), PROOF (the length of a `proof` argument
+and of any other `bytes`).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -738,6 +739,26 @@ TASKS["SENT"] = [
         [(PSENT, "            if got.reference.is_none() {", "            if got.reference.is_none() && false {")],
         psent("reference_unavailable"),
         "assertion failed",
+    ),
+]
+
+ENTRIES = "clients/ua-rs/src/wallet/entries/mod.rs"
+BOUND = (
+    "cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test entries"
+    " -- --exact entries_proof_has_its_own_bound"
+)
+TASKS["PROOF"] = [
+    (
+        "a-proof-of-64-KiB-at-most",
+        [(ENTRIES, "const MAX_PROOF: usize = 512 * 1024;", "const MAX_PROOF: usize = 64 * 1024;")],
+        BOUND,
+        "proof of 65537 bytes",
+    ),
+    (
+        "every-bytes-as-long-as-a-proof",
+        [(ENTRIES, '("bytes", "proof") if', '("bytes", _) if')],
+        BOUND,
+        "accHint of 65537 bytes",
     ),
 ]
 
