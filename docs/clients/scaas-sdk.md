@@ -356,7 +356,8 @@ inside the `ua-rs` facades, whose requests carry no key. Every read that feeds a
 the chain profile's sources; the pinned chain pair; one block final by the chain profile's finality rule, by number and hash; storage words and code
 hashes, never views; the token catalogued by the factory, read as storage with `ua-rs`'s layout constants; the leg's registered key
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
-secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
+secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another
+source, in this run or a later one ([CLI-UAL-0037](ua-libraries.md#CLI-UAL-0037)'s Change of 2026-12-27), and the
 result goes to the holder only. A watched confidential token is read on a fixed schedule. A proof is built against the same final
 block's words; a state change after it makes the contract refuse the proof and the operation stays in flight.
 **Order of a decrypting operation (owner 2026-12-03 for the order and the verdict at submit; the review field
@@ -714,7 +715,12 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
   Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet. A scan that has a hidden
   amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
-  scan too: give the notes request a smaller `table_bits`.
+  scan too: give the notes request a smaller `table_bits`. A record or a blob of the wallet's that does not read leaves
+  its line `waiting` with no amount, the scan commits, and nothing kept makes the next scan ask for more
+  ([ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27; SPECIFIED: as
+  built a spend record refused after its match ends the scan uncommitted). `zether_anon_replay` is the user's own
+  call: an app offers it from no line's state, and it is no remedy for a line that waits, which the majority option
+  is.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
   each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
