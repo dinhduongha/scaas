@@ -1308,7 +1308,8 @@ class and verification path are separate properties, Fable re-review R-7]:
 | Poseidon2 `C0`, `U1` | 2 | `OFFCHAIN`, single-key `mldsa65` | 17,126,296 | **349,080 over** |
 
 The listed hidden shape exceeds the budget at maximum proof length. If the chosen exit fails its applicable fit
-check, the SDK returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate choice, fit check, proof
+check, the SDK returns `AnonExitUnfit` with zero sends (over only with its verdict lists: `NO_FITTING_PATH`,
+[PQP-0098](2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). A public ragequit requires a separate choice, fit check, proof
 and depositor authorization. A floor under 2^24 is not yet a fit: the standard side (the verify price or the
 verdict's checks, and the depositor's authorization, PQP-0053) and the block (the payout blob, §10.1) are checked before
 the SDK admits that hidden payout (the SDK file's §10).
