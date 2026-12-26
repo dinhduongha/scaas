@@ -1144,11 +1144,14 @@ checkpoint or certified time that shows the failure.
    Cosmos, Sui and GRAM) that stop is open and comes with the read. A job whose failure counts as the job's never ran,
    so it is not `reverted` either, but it is built again once only: after another transaction of the lane used the
    slot, or by the pause of point 3. **A job that fails the same unused-slot way again is refused by the node
-   itself:** whatever its kind, where another transaction of the lane has used a slot since, because the lane and the
-   chain worked meanwhile; and at its second such failure in any case where the kind counts as the job's. Its mark is
-   read first and it ends as the node's own refusals do: used, `consumed`; unused and none of its bytes can land any
-   more, `dead`, the failure its error; else `consumed` with `unknown:`. So one free job costs a lane at most two
-   fees, never one a pause.
+   itself:** where another transaction of the lane has used a slot since, because the lane and the chain worked
+   meanwhile; and at its second such failure in any case where the kind counts as the job's. **Two kinds are never
+   refused so** (review row ALL-13): the slot's own (a wrong nonce or sequence, the slot lost to another transaction
+   of the lane), since a stale read of the slot is likeliest just after another landing and says nothing of the job,
+   and a balance failure decided as the lane's. Their jobs are counted against nobody and stay rebuilt one a pause
+   until the deadline's read. Its mark is read first and it ends as the node's own refusals do: used, `consumed`;
+   unused and none of its bytes can land any more, `dead`, the failure its error; else `consumed` with `unknown:`. So
+   one free job costs a lane at most two fees, never one a pause.
 3. **Until then the job is `broadcast`,** neither `reverted` nor `dead`, and the look for the same hash goes on: a
    later inclusion that succeeds is `mined`, and a mark's read ends a job only after that look has reached the read's
    height. **The lane does not wait, and no lane stops for a deadline that a payer chose** (controller calls
@@ -1223,21 +1226,23 @@ unspent, never `reverted`; with two unsettled jobs no third is claimed, and afte
 again at the standing slot and lands once the cause is gone; a lone unsettled job is built again after the pause and
 not before it; a Hedera `WRONG_NONCE`, twice, ends no job; a job whose unused-slot failure counts as the job's is
 built again once, and its second such failure ends it after its mark's read, `dead` only where none of its bytes can
-land, with two fees paid and no third; a job that fails the same way again after another transaction of the lane used
-a slot is refused, whatever its kind; two such jobs free the lane's places within two pauses; a NEAR
-`NotEnoughBalance` with the lane's balance read below the transaction's cost counts no attempt, the lane takes no new
-job, and once funded the job is built again and lands, while with the balance read above the cost the job is built
-again once and then refused; each code of Hedera's table forced on the local network, the lane's nonce read after it,
-before that table is built; an Algorand lane with `max_inflight` unsettled jobs claims no further one; an Algorand
-group refused with a 4xx at `submit` by one node and confirmed from another's pool is `mined`, and a refusal of the
-job before that does not end it `dead`; on ICP a `rejected` followed by a log block for the digest is `mined` or
-`consumed`, never `reverted`, and an envelope past its expiry with the job's `validUntil` ahead gives one new envelope
-a pause. **Mutants:** a failure final at once (as built); the mark read with no height; the slot having passed read as
-used by this transaction; the lane waiting; a rebuild with no pause; a lane with two unsettled jobs stopped until a
-deadline; an unused-slot failure ended `reverted` once its slot passed; a second `WRONG_NONCE` final; a kind the job's
-fields can cause rebuilt every pause; a balance failure counted as the job's while the lane's balance is below the
-cost; the second failure ended `reverted`, or with no read of the mark; a slotless lane's unsettled jobs uncapped; a
-refused send's hash forgotten; a pool error taken as an outcome; a third job claimed.
+land, with two fees paid and no third; a job that fails again, after another transaction of the lane used a slot, with
+a kind that is not the slot's own (a Cosmos ante failure for the fee) is refused, while a Hedera `WRONG_NONCE` twice
+around another landing of the lane ends no job and is built again a pause later; two such jobs free the lane's places
+within two pauses; a NEAR `NotEnoughBalance` with the lane's balance read below the transaction's cost counts no
+attempt, the lane takes no new job, and once funded the job is built again and lands, while with the balance read
+above the cost the job is built again once and then refused; each code of Hedera's table forced on the local network,
+the lane's nonce read after it, before that table is built; an Algorand lane with `max_inflight` unsettled jobs claims
+no further one; an Algorand group refused with a 4xx at `submit` by one node and confirmed from another's pool is
+`mined`, and a refusal of the job before that does not end it `dead`; on ICP a `rejected` followed by a log block for
+the digest is `mined` or `consumed`, never `reverted`, and an envelope past its expiry with the job's `validUntil`
+ahead gives one new envelope a pause. **Mutants:** a failure final at once (as built); the mark read with no height;
+the slot having passed read as used by this transaction; the lane waiting; a rebuild with no pause; a lane with two
+unsettled jobs stopped until a deadline; an unused-slot failure ended `reverted` once its slot passed; a second
+`WRONG_NONCE` final; a kind the job's fields can cause rebuilt every pause; a balance failure counted as the job's
+while the lane's balance is below the cost; a job refused for a wrong nonce read twice around another landing; the
+second failure ended `reverted`, or with no read of the mark; a slotless lane's unsettled jobs uncapped; a refused
+send's hash forgotten; a pool error taken as an outcome; a third job claimed.
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
