@@ -15,7 +15,7 @@ import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
-import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
+import {IZetherTaxVerifier, IZetherTaxVerifierCommon} from "./ZetherTaxVerifier.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherAuditorLib} from "./ZetherAuditorLib.sol";
@@ -66,11 +66,13 @@ library ZetherTaxLib {
         _role(d[ENV_ZETHER_POOL_TAX], ROLE_POOL, IZetherTaxVerifier.taxRoleBalance.selector);
     }
 
+    /// @dev The id is read by a raw call: one that fails, or answers anything but one word, is `BadInit` as another id is.
     function _role(address v, bytes4 own, bytes4 other) private view {
-        if (
-            !SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)
-                || IZetherTaxVerifier(v).proofSystemIdTax() != PSID_TAX
-        ) revert IZetherToken.BadInit();
+        if (!SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)) {
+            revert IZetherToken.BadInit();
+        }
+        (bool ok, bytes memory id) = v.staticcall(abi.encodeCall(IZetherTaxVerifierCommon.proofSystemIdTax, ()));
+        if (!ok || id.length != 32 || bytes32(id) != PSID_TAX) revert IZetherToken.BadInit();
     }
 
     // ------------------------------------------------------------------ the entry (ZTX-0020, ZTX-0022, ZTX-0023)
