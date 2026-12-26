@@ -810,17 +810,20 @@ families have no other head. A job sent before whose payload the build cannot re
    retry and claims oldest first, so one such job would stall its lane).
 
 <a id="unreadable-family-limits"></a>**A job in flight whose payload cannot be read, on a lane without a
-gap-filler** (review rows NL-2, NL-2a; controller calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**: as
-built such a job is ended by a used slot alone, and on Sui by nothing). [The rule](job-api.md#unreadable-in-flight)
-holds on every family; its end and its slot are two questions.
+gap-filler** (review rows NL-2, NL-2a; controller calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**:
+the limit is on branch `node-generic-lane`, uncompiled. As built before it a deadline that cannot be read is 0 and
+the job has no consumption read, so it ends `dead` "expired before inclusion" at the first round in which its
+transaction is unseen, on Sui too). [The rule](job-api.md#unreadable-in-flight) holds on every family; its end and
+its slot are two questions.
 
 *The end.* The job's own transaction, seen, decides as on every lane. Unseen for the family's limit, the job ends
 `consumed` with `unknown:` and the hash sent. The limit is the longest validity this node signs into a transaction
 of that family: a constant of the lane, never a value of the lost payload. A family whose transactions carry no
 limit takes ten minutes, since `consumed` with `unknown` says nothing false of a transaction that lands later. The
 limit is counted by the chain's own time, rounds or blocks at finalised reads, never by the node's clock, from the
-first round after the restart in which the transaction was unseen, and anew at each restart. The job is followed
-beside the lane, which does not wait for it (Hedera's lane does, for its fill).
+first round after the restart in which the transaction was unseen, anew at each restart and anew when the
+transaction is seen pending. The job is followed beside the lane, which does not wait for it (Hedera's lane does, for
+its fill).
 
 *The slot.* The lane signs its next transaction at the sequence the chain shows. Where the chain takes exactly
 one of two transactions at one slot, the old and the new exclude each other, and a new job that lost the slot to
@@ -840,8 +843,8 @@ unresolved transactions the lane takes no job (`LANE_JOURNAL_FULL`).
 | Solana | 600 s: none signed (a durable nonce) | the lane advances its nonce at every start: a transaction signed before can land no more |
 | Algorand | 1,000 rounds | no slot: a later round is no used slot, and two groups do not exclude each other |
 | Soroban | 3,600 s | the account sequence: one of two; or `max_time` passed |
-| GRAM | the longest `valid_until` the lane signs: `LANE_TTL`, 30 days (as built refused further ahead only for a call to a token wallet and for a payment) | the wallet's `seqno`: one of two; or `valid_until` passed |
-| Sui | 600 s: none signed (as built `TransactionExpiration::None`; NET-SUI-0010's epoch expiration is SPECIFIED) | no time and no job's end: another gas coin, the job's coin reserved until its version moved or it is deleted |
+| GRAM | the longest `valid_until` the lane signs: `LANE_TTL`, 30 days, for every kind, a Mandate's revoke too (as built before branch `node-generic-lane`, uncompiled, refused further ahead only for a call to a token wallet and for a payment) | the wallet's `seqno`: one of two; or `valid_until` passed |
+| Sui | 600 s: none signed (as built `TransactionExpiration::None`); the end of the next epoch once NET-SUI-0010's epoch expiration is built | no time and no job's end: another gas coin, the job's coin reserved until its version moved or it is deleted |
 
 Tests (to write), each with its control one round, second or block before the limit:
 `adapter::tests::{an_unreadable_job_ends_consumed_unknown_at_the_lanes_limit,
@@ -856,9 +859,10 @@ call 2026-12-26; owner: no, the owner may override; **SPECIFIED**: the code is o
 uncompiled). A job sent before whose build is refused while its nonce reads unused goes back to the queue, the
 attempt counted; it ends `dead` only when a claim at least one minute after the first such refusal finds the same.
 Sent before means `sent: true` on the row, or sent and put back by this process. The time of the first refusal is
-kept in memory and starts anew at a restart. The sentence covers every `dead` from a refused build of such a job: a
-transaction of it may still be on its way, and no job is `dead` while one may land. The EVM lane has its own runner
-and is not under this sentence.
+kept in memory and starts anew at a restart. The sentence covers every `dead` from a refused build of such a job.
+The reason: one URL may hide a node that has not seen the job's transaction yet, so a single refusal beside an
+unused nonce is not believed; the same answer a minute later is. The EVM lane has its own runner and is not under
+this sentence.
 
 Tests (to write), each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
 an_answer_without_a_height_is_unread, an_answer_of_another_block_is_unread,
