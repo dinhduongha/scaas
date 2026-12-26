@@ -397,7 +397,11 @@ each slot.
 - **A payment against a class that changed or was retired** is refused by name with nothing moved
   ([PTX-0009](#PTX-0009)).
 - **Views:** `confTaxClasses()` returns, for every used id, the id, mode, words in force, pending words, `eta` and
-  retirement time; `confTaxClass(taxClass)` one of them; `liveTaxClassCount()`.
+  retirement time; `confTaxClass(taxClass)` one of them; `liveTaxClassCount()`. **One fold, one boundary:** the
+  words a payment is compared with, the words these views give as in force and the words a wallet's mapping and a
+  node's simulation read are one fold of the matured pending values at the block's time; a class is live while
+  `block.timestamp` is below its retirement time, or none is set, and retired from that time on, for the entry,
+  the views, the SDK and the node alike.
 
 *Tests:* `PqzTaxConfig.t.sol` `test_class_modeTable` (each mode's words), `test_class_unusedParam_refused`,
 `test_class_add_atOnce`, `test_class_seventeenth_refused`, `test_class_tighten_waits`,
@@ -456,7 +460,8 @@ seller's entry when set, else the token's default.
 - **A valid account**, checked at set time for both setters, else `TaxAccountInvalid(ua)`: a UA holding a current PQZ
   key of the token's key class and scope (on an opening token its scoped record, which carries the opening KEM key,
   CTR-UA-0043); not the token's `auditorUA`; not a pool, the sink or the token; for a seller's entry, not that seller;
-  eligible under the token's rules `R` and not frozen (`Frozen(ua)`), as `setTaxRecipient` checks its recipient.
+  eligible under the token's rules `R` (an account that is not answers `NotEligible(ua, 0)`, the eligibility rule's own
+  name, not `TaxAccountInvalid`) and not frozen (`Frozen(ua)`), as `setTaxRecipient` checks its recipient.
 - **After set time the setters re-validate nothing; each payment checks the account it pays.** At every payment the
   tax account takes the fee-leg seat ([PTX-0033](#PTX-0033) step 1), as the public tax reads its recipient at each
   payment: an account frozen, denied or no longer eligible after it was set refuses every
@@ -1225,7 +1230,7 @@ verdict on a `PRECOMPILE` token), as every built PQZ debit takes it. The struct'
 or beside it. The argument struct holds no signature, as `PqzTransferArgs` holds none, and its JSON nests no
 deeper than a built op's arguments.
 
-A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in snake case; the sealed reference is `sealedRef` / `sealed_ref`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
+A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in Solidity's spelling (`taxClass`; controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and the SDK spell them so; it replaces "in snake case"); the sealed reference is `sealedRef`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
 *Tests:* `PqzTax.t.sol` `test_unusedField_refused` (one case per optional field); the node's `guard.rs` rule refuses a
 hex or packed form (`HEX_ARGS_REFUSED`).
 
@@ -2006,7 +2011,13 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     not a missing item, and keeps its own name (`PAY_ENVELOPE_NO_KEY`, `KEY_REGISTRATION_UNVERIFIED`).
 - **The key cache: public keys of all three kinds; it replaces the fetch and the check of bytes that are fixed
   for good, never the read of what can change** (ruled, R27). A wallet may keep, between builds, public keys and
-  the result of checking them. Secret keys are never part of this cache.
+  the result of checking them. Secret keys are never part of this cache. **The cache's file is the wallet's own,
+  sealed or authenticated** (review row R3-F1): an entry is the result of a check, and a file that somebody else
+  can write would hand that result over unchecked. As built (`70b1749f0`, UNAUDITED): the SDK starts every build
+  with an empty `KeyCache` and writes no file; `ua-rs` takes the entries of a file as checked
+  (`KeyCache::from_entries`) and checks none of them again, so until a sealed file is built the rule rests on
+  the caller of `ua-rs`; a payment KEM entry read from a file is checked in full at its first use
+  (`KemCache::from_entries`). Not built: the sealed or authenticated file.
 
   | Kind | Cached: immutable bytes and the result of their check | Read fresh in the build read, once for each payment |
   |---|---|---|
@@ -2282,7 +2293,7 @@ not reached.
 <a id="PTX-0040"></a>**PTX-0040 — The node relays on public words only.**
 
 - **Row.** One `ua_metatx` row for the entry on contract kind `pqz` (`typed.rs`), its `guard.rs` rule equal to the
-  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`tax_class` among them), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth. A job carries nothing of the seller's invoice (PTX-0015). No new job kind; never on the mesh.
+  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`taxClass` among them), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth. A job carries nothing of the seller's invoice (PTX-0015). No new job kind; never on the mesh.
   The row is the outer struct `UAPqzPayWithTax` of PTX-0030 under the built PQZ plan: the envelope, the args, the
   proof, `pqzAuth`, `accHint`, the envelope's signature, and the verdict last, outside the struct. To the verifier service the node sends the args and the buyer's `pqzAuth` as the request's own field (§6.2, VS-0003). The node asks for
   and attaches the verdict under the token's tax id, read from the tax-id view and never from `proofSystemId()`

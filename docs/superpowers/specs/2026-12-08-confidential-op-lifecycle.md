@@ -657,8 +657,8 @@ only if it is still in the store. Two Pending rows of one lane and nonce never e
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
 
-**Change (controller call, 2026-12-25; owner: no, the owner may override; SPECIFIED for PQZ, and for Zether until its
-L4 branch lands): a rebuild after a refusal the token names is an attempt of the same operation.**
+**Change (controller call, 2026-12-25; owner: no, the owner may override; SPECIFIED for PQZ; on Zether
+built with its L4 branch, the SDK's `zether_rebuild_*` tests, UNAUDITED): a rebuild after a refusal the token names is an attempt of the same operation.**
 [ABS-0007](2026-12-24-auditor-by-sender.md#ABS-0007) has the sender read and prove again on the same nonce after the
 token refused the auditor it signed (that spec's §7 "SDK", §8 item 16), and the taxed payments build again a payment
 whose terms moved ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005),
@@ -674,7 +674,12 @@ signed. The fixed part is compared through a keyed tag that stands in each attem
 prefix, so that two tags of one payment show no tie (controller call 2026-12-26); it is never read back from a
 ciphertext, which would be a decryption; the tag's key is separated by domain, one label a family
 (`"scaas/zether/v1/payment-tag"` under a Zether key, `"scaas/pqz/v1/payment-tag"` under a PQZ key), and the tag is
-never sent. (2) It opens only after a refusal the token names for that operation that spent neither the nonce nor a
+never sent. **The nonce is the envelope's.** Every taxed payment the SDK builds is relayed under an envelope, a Zether
+balance payment as `UAZetherPayWithTax`, so a direct payment has no lifecycle here and this Change has no subject
+there today. A direct Zether balance payment has no envelope nonce: where one is given a lifecycle, the attempts of
+one payment share one `sendCounter`, which stands for the nonce, and an earlier attempt is decided once
+`sendCounter` or `accSeq` moved past it or a final block is past its `validUntilBlock` (SPECIFIED, nothing built;
+review row R2-20). (2) It opens only after a refusal the token names for that operation that spent neither the nonce nor a
 counter: ABS-0007's three (`AuditorKeyMoved` is PQZ's alone), and those after which the taxed payments build again,
 each under its rule's own limits: on Zether ZTX-0005's refresh rule and its retries from the kept record (the names
 are [ZTX-0022](2026-12-22-zether-taxed-payment.md#ZTX-0022)'s, `StaleSendCounter` among them), on PQZ PTX-0043's
@@ -711,7 +716,10 @@ set of outcomes compared is that rule's (each refusal of the facade), stated the
 note the wallet received is a class "that decrypts" for this rule and for
 [BCF-0001](2026-12-08-before-confirmation.md#BCF-0001): a withdraw of either form and each of its steps, a ragequit
 and the cooperative exit's proof, and the hidden deposit. Each takes §2's order, the request-free quote and the
-paired traces at both steps. A pool wallet's scan stays outside, as S4's §7 puts it.
+paired traces at both steps. A pool wallet's scan stays outside, as S4's §7 puts it. **The Zether taxed payment is
+such a class too**, from a balance and from the pool (review row R4-17): its `prepare` and its review quote make
+the same requests whether or not the balance or the note covers the payment. Its rows in the two paired tests are
+not written yet (`zpool_tax_read_trace` compares the pool's reviews alone).
 
 <a id="OPL-0008"></a>**OPL-0008 — What the holder sees in each state.** The operation's public state carries, for a
 Pending row: that nothing that can land it has left (its statement and proof went to the verifier asked), the
@@ -762,7 +770,7 @@ a PQZ payment of one id are two payments, each under its family's name.
    every row not Ended, an `imported` one included, one whose simulation was refused included, since its signed bytes
    went to an endpoint, and a `reverted` one until the chain decided it; a Pending row has sent no signed byte and binds
    nothing, OPL-0005 (a)): only a further attempt of that payment is built. From a Zether balance that is its rebuild on
-   that row's lane and nonce, under [OPL-0005](#OPL-0005)'s Change; from the pool, a build that spends the same note,
+   that row's lane and nonce (the envelope's, as its (1) says), under [OPL-0005](#OPL-0005)'s Change; from the pool, a build that spends the same note,
    the rows' nullifier compared. The other route, another account and another note are refused, `LaneCommitted`. On PQZ
    the rebuild of OPL-0005's Change is not built: until it is, while a row may land, every prepare of the payment is
    `LaneCommitted`, with the person's confirmation or without, on the same lane and values too; the row's own bytes may
@@ -1049,6 +1057,11 @@ Note for the Zether pool's rows (revision 7, on its own branch; nothing of it is
 gives "—" to every pool entry on the premise that none has a lane nonce of the user's. Answer 2's reading (a
 signed entry whose counter view is a lane) removes that premise for a signed deposit and an ASP root there too;
 that cell is for the Zether round to check against its own rules (ZAP-0077, its counters).
+
+Open, designed after the Zether L4 round (review row R2-23): **a paid reference once its row is pruned.** A Zether
+payment's kept record names its reference and the review compares it while the record is kept; PQZ's kept record
+holds none, and notes under another UA of the seed are not looked at, so there a reference already paid is not known
+after its row is gone. What a stub keeps for it is not designed here.
 
 ## 10. Owner rulings
 
