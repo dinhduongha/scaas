@@ -1056,7 +1056,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [NET-COS-0080](decisions/NET-COS-0080.md) | Cosmos passkey v1 derived address | superseded | no |
 | [NET-COS-0081](decisions/NET-COS-0081.md) | Cosmos passkey v2 20-byte derived address | superseded | yes |
 | [NET-COS-0013](decisions/NET-COS-0013.md) | A transaction listed in a block was executed; without that block's results the job ends by its nonce | current | no |
-| [NET-COS-0014](decisions/NET-COS-0014.md) | A transaction in a block that failed before its sequence was used is not settled | current | no |
+| [NET-COS-0014](decisions/NET-COS-0014.md) | A transaction in a block that failed before its sequence was used is not settled; one that lost its sequence is built again | current | no |
 
 ## 30. Networks — Soroban
 
