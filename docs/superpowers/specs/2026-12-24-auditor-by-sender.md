@@ -438,12 +438,16 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   no, the owner may override; UNAUDITED): its rebuild opens on the one list of refusals by name that every family's
   payment shares (`clients/scaas-sdk/src/op/rebuild.rs`), which is wider than ABS-0007's three and holds only
   refusals that spend no nonce: a tax account, terms, a fee floor or a class that changed, a party's account or
-  envelope key, the sender's own counters and bound, the node's `TX_EXCEEDS_CHAIN_LIMIT`. `StaleKeyVersion`, PQZ's
-  `Expired(uint256)` and a refused proof open none for it: that attempt stays an operation of its own until its
-  `validUntil` or its nonce ends it. If the rebuilt payment then meets "nonce spent", that alone does not say
-  the earlier signed bytes landed: each attempt of the payment is read from the chain
-  ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of 2026-12-25, condition (3)). One of them
-  landed: the payment is reported as landed, with the attempt that did. None landed and the nonce is spent
+  envelope key, the sender's own counters and bound, the node's `TX_EXCEEDS_CHAIN_LIMIT`. `AuditorKeyMoved` is
+  on that list for PQZ rows only ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of
+  2026-12-25, condition (2), and [ABS-0007](#ABS-0007)'s table: a Zether auditor's key is never rotated in
+  place, so on a Zether row the name opens no rebuild; as merged the name stood on the list for every row, and
+  the code that keeps it to PQZ rows is drafted on branch `pqz-pool-l4-draft`, `op/row.rs`, not committed).
+  `StaleKeyVersion`, PQZ's `Expired(uint256)` and a refused proof open none for it: that attempt stays an
+  operation of its own until its `validUntil` or its nonce ends it. If the rebuilt payment then meets "nonce
+  spent", that alone does not say the earlier signed bytes landed: each attempt of the payment is read from the
+  chain ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of 2026-12-25, condition (3)). One of
+  them landed: the payment is reported as landed, with the attempt that did. None landed and the nonce is spent
   (`PaymentNonceSpent`: the nonce was cancelled, or another call took it): the SDK says so by that name. A read
   that is not final yet decides nothing. In no case does the SDK build the payment on a fresh nonce, which could
   land it twice: a payment on another nonce is the person's own new payment (controller call 2026-12-26; it
