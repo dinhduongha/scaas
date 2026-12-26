@@ -225,8 +225,8 @@ async fn an_indexer_of_another_network_answers_nothing() {
 async fn an_aptos_post_names_the_ledger_it_was_answered_from() {
     const V: &str = "X-Aptos-Ledger-Version";
     const T: &str = "X-Aptos-Ledger-TimestampUsec";
-    let long = "9".repeat(65);
-    let cases: Vec<(u16, Vec<(&str, &str)>, Option<(u64, u64)>)> = vec![
+    let long = &*"9".repeat(65);
+    let cases = vec![
         (
             200,
             vec![(V, "9"), (T, "1700000000000001")],
@@ -236,7 +236,7 @@ async fn an_aptos_post_names_the_ledger_it_was_answered_from() {
         (200, vec![(V, "9")], None),
         (200, vec![(T, "1")], None),
         (200, vec![(V, "x"), (T, "1")], None),
-        (200, vec![(V, &long), (T, "1")], None),
+        (200, vec![(V, long), (T, "1")], None),
         (200, vec![(V, "9"), (V, "8"), (T, "1")], None),
     ];
     for (status, headers, want) in cases {

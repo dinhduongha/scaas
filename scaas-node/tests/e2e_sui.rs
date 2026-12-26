@@ -24,7 +24,7 @@ use axum::{Json, Router};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use scaas_node::adapter::{
-    index_step, lane_step, Built, ChainAdapter, Family, Head, Lane, Signed, TxStatus,
+    index_step, lane_step, Built, ChainAdapter, Expiry, Family, Head, Lane, Signed, TxStatus,
 };
 use scaas_node::adapters::sui::{
     addr_hex, lane_address, parse_addr, personal_digest, tx_signing_digest, Addr, MetaOp,
@@ -340,6 +340,23 @@ fn job(
     ref_byte: u8,
     lane_byte: u8,
 ) -> (Value, [u8; 32]) {
+    let until = now() + 300;
+    job_until(
+        id, alice, account, coin_type, amount, ref_byte, lane_byte, until,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn job_until(
+    id: i64,
+    alice: &LocalSigner,
+    account: &str,
+    coin_type: &str,
+    amount: u128,
+    ref_byte: u8,
+    lane_byte: u8,
+    valid_until: u64,
+) -> (Value, [u8; 32]) {
     let op = MetaOp {
         network: b"localnet".to_vec(),
         contract: parse_addr(account).unwrap(),
@@ -350,7 +367,7 @@ fn job(
         pay_ref: vec![ref_byte; 32],
         lane: vec![lane_byte; 32],
         nonce: 0,
-        valid_until: now() + 300,
+        valid_until,
         relayer: [0u8; 32],
         extra: vec![0u8; 32],
     };
@@ -679,6 +696,7 @@ async fn sui_payments_relay_finalize_and_never_lock_each_other() {
     assert!(x_done.unwrap());
     assert_eq!(states_of(&state, 1), ["signed", "broadcast", "mined"]);
     // Phát lại X: dry-run từ chối, nonce đã dùng ⇒ `consumed` (R80), không tốn gas.
+    let x_again = x.clone();
     let mut replay = x;
     replay["id"] = json!(3);
     assert_eq!(
@@ -686,6 +704,37 @@ async fn sui_payments_relay_finalize_and_never_lock_each_other() {
         ["consumed"]
     );
     assert!(state.lock().unwrap().refused.is_empty());
+
+    // NODE-LANE-0009 (submit-lanes.md#expiry-family-read, 2 and 5): the contract's own refusal of an expired payload, by the text the
+    // node answers, starts the expiry read; past the deadline an unspent lane is out of reach, a spent one spent.
+    let (e, _) = job_until(
+        6,
+        &alice,
+        &acct_sui,
+        "0x2::sui::SUI",
+        10,
+        0x66,
+        0xa6,
+        now() - 5,
+    );
+    let e: Job = serde_json::from_value(e).unwrap();
+    let Err(SimError::Revert(why)) = adapter.build(&e, 0).await else {
+        panic!("an expired payload was not refused")
+    };
+    println!("GATE expired payload: {why}");
+    assert!(adapter.says_expired(&why), "{why}");
+    let (n, _) = job(7, &alice, &acct_sui, "0x2::sui::SUI", 10, 0x67, 0xa7);
+    let mut n: Job = serde_json::from_value(n).unwrap();
+    n.op.as_mut().unwrap()["signature"] = json!(B64.encode([0u8; 97]));
+    let Err(SimError::Revert(why)) = adapter.build(&n, 0).await else {
+        panic!("a wrong signature was not refused")
+    };
+    println!("GATE wrong signature: {why}");
+    assert!(!adapter.says_expired(&why), "{why}");
+    let read = adapter.expiry(&e, 0).await.unwrap();
+    assert_eq!(read, Expiry::OutOfReach);
+    let spent: Job = serde_json::from_value(x_again).unwrap();
+    assert_eq!(adapter.expiry(&spent, 0).await.unwrap(), Expiry::Spent);
 
     // KHỞI ĐỘNG LẠI (review M3): lane 0 dựng + ký W (journal ghi) rồi tiến trình "chết" trước khi gửi.
     let (w, _) = job(4, &alice, &acct_sui, "0x2::sui::SUI", 200, 0x44, 0xa4);

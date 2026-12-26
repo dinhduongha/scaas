@@ -33,7 +33,7 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use ed25519_dalek::{Signer as _, SigningKey};
 use p256::ecdsa::signature::hazmat::PrehashSigner;
-use scaas_node::adapter::{index_step, lane_step, ChainAdapter, Rejected, Signed};
+use scaas_node::adapter::{index_step, lane_step, ChainAdapter, Expiry, Rejected, Signed};
 use scaas_node::adapters::algorand::{
     self as al, abi_bytes, app_address, meta_pay_id, mp_decode, mp_encode, pay_lane, relay_ref,
     router_call, selector, sha512_256, sign_group, Chain, Executor, Group, Holder, MetaOp, Mp, Tx,
@@ -44,6 +44,7 @@ use scaas_node::config::{ChainCfg, ExternalPullCfg, FinalityCfg, TokenCfg};
 use scaas_node::external_pull::{ExternalPull, Job};
 use scaas_node::keys::{lane_secret, Seed};
 use scaas_node::signer::{LocalSigner, Signer};
+use scaas_node::typed::Bound;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -1802,6 +1803,39 @@ async fn algorand_pay_relay_finalize() {
         state.lock().unwrap().refused
     );
     let _ = g;
+}
+
+/// submit-lanes.md#expiry-family-read, 2: algod's simulation names its round (`last-round`), so the lane, the height and that round's
+/// time are one read, for a box that is there and one that is not.
+#[tokio::test]
+#[ignore]
+async fn algorand_simulation_names_its_round() {
+    let w = world().await;
+    let a = w.adapter(1).await;
+    let (external_pull, state) = external_pull(&[w.tka]).await;
+    let (alice, shop) = (Nat::new("exp-alice"), Nat::new("exp-shop"));
+    w.fund(w.tka, &alice.h(), 100_000).await;
+    let op = |valid_until: u64, tag: u8| MetaOp {
+        amount: 10,
+        pay_ref: [tag; 32],
+        lane: [tag; 32],
+        valid_until,
+        ..w.op(w.tka, 0, alice.h(), shop.h())
+    };
+    let row = |op: &MetaOp| job(1, w.tka, op, &alice.auth(&op.digest()), json!({}));
+    let of = |j: Value| -> Job { serde_json::from_value(j).unwrap() };
+    let ahead = w.op(w.tka, 0, alice.h(), shop.h()).valid_until;
+    // absent box: a deadline long past, one ahead
+    for (until, past) in [(1_700_000_000, true), (ahead, false)] {
+        let r = a.expiry(&of(row(&op(until, 0xe1))), 0).await.unwrap();
+        assert_eq!(r, Expiry::Unspent(Bound::Time(until), past));
+    }
+    let paid = row(&op(ahead, 0xe2));
+    assert_eq!(
+        run_job(a.as_ref(), &external_pull, &state, 0, paid.clone()).await,
+        ["signed", "broadcast", "mined"]
+    );
+    assert_eq!(a.expiry(&of(paid), 0).await.unwrap(), Expiry::Spent);
 }
 
 /// CTR-MTX-0026 pay-meta by an ed25519 UA payer (its record opened lazily): `pay_ref = metaPayId(salt, meta)`, `lane =

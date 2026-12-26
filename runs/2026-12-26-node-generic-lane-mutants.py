@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The mutants of the families' expiry read (NODE-LANE-0009, docs/node/submit-lanes.md#expiry-family-read, #expiry-retention) on branch
+node-generic-lane: each rule taken back, one at a time. runs/mutants_lib.py on scripts/mutant_guard.py; record
+runs/2026-12-26-node-generic-lane-mutants.txt (full output in the git-ignored .log).
+Usage: python3 runs/2026-12-26-node-generic-lane-mutants.py check | run [name ...]. UNAUDITED tooling."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from mutants_lib import main
+
+S = "scaas-node/src/"
+
+
+def m(name, file, old, new, test):
+    run = f"cd scaas-node && ../scripts/capped cargo test --locked -j 2 --lib -- {test}"
+    return (name, [(S + file, old, new)], run, test.split("::")[-1])
+
+
+LANE = "adapter::tests::"
+FOREIGN = "solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized"
+MUTANTS = [
+    m(
+        "family-expired-by-the-node-clock",
+        "adapter.rs",
+        "        let read = adapter.expiry(&job, lane).await;\n        let v",
+        "        let read = Ok(Expiry::Unspent(crate::typed::Bound::Time(until), true));\n        let v",
+        LANE + "a_family_job_ends_only_on_a_state_past_its_deadline",
+    ),
+    m(
+        "expiry-refusal-ends-dead",
+        "adapter.rs",
+        "            Verdict::Hold(why, now() + left.clamp(NOT_PAST_WAIT, UNREAD_WAIT))",
+        "            { let _ = left; Verdict::Dead(why) }",
+        LANE + "an_expiry_refusal_takes_the_read_and_is_never_held",
+    ),
+    m(
+        "expiry-refusal-held",
+        "adapter.rs",
+        'let why = format!("{EXPIRY_NOT_PAST}: {r}: the state read',
+        'let why = format!("{EXPIRY_UNREAD}: {r}: the state read',
+        LANE + "an_expiry_refusal_takes_the_read_and_is_never_held",
+    ),
+    m(
+        "put-back-waits-the-lane",
+        "adapter.rs",
+        "            Verdict::Hold(why, now() + left.clamp(NOT_PAST_WAIT, UNREAD_WAIT))",
+        "            { let _ = left; Verdict::Requeue(why) }",
+        LANE + "a_put_back_job_does_not_stall_its_lane",
+    ),
+    m(
+        "expiry-refusal-put-back-counted",
+        "external_pull.rs",
+        "                        || e.starts_with(crate::guard::EXPIRY_NOT_PAST)\n",
+        "",
+        "external_pull::tests::a_public_wraps_put_back_counts_no_attempt",
+    ),
+    m(
+        "no-read-job-dead-with-a-transaction-unseen",
+        "adapter.rs",
+        "                            (Some(next), Some(n)) => *next > n,\n                            _ => true,",
+        "                            _ => false && next.is_some(),",
+        LANE + "a_job_without_a_read_is_never_dead_with_its_transaction_unseen",
+    ),
+    m(
+        "out-of-reach-ended-dead",
+        "adapter.rs",
+        "Verdict::Consumed(Some(OUT_OF_REACH.into()))",
+        "{ let _ = OUT_OF_REACH; Verdict::Dead(guard::EXPIRED.into()) }",
+        LANE + "an_expired_job_with_its_lane_out_of_reach_is_consumed_unknown_never_dead",
+    ),
+    m(
+        "send-window-closed-after-a-send",
+        "adapter.rs",
+        "NoRead(..)), None) if !adapter.signs_deadline(job)",
+        "NoRead(..)), _) if !adapter.signs_deadline(job)",
+        LANE + "a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent",
+    ),
+    m(
+        "no-deadline-job-dead-as-expired",
+        "adapter.rs",
+        "NoRead(..)), None) if !adapter.signs_deadline(job)",
+        "NoRead(..)), None) if false && !adapter.signs_deadline(job)",
+        LANE + "a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent",
+    ),
+    m(
+        "shorter-bound-waits-the-signed-deadline",
+        "adapter.rs",
+        "if shorter && now()",
+        "if false && shorter && now()",
+        LANE + "a_transaction_whose_own_bound_passed_first_is_built_again",
+    ),
+    m(
+        "absent-lane-unspent-past-the-window",
+        "adapter.rs",
+        "Some(k) if t > until.saturating_add(k)",
+        "Some(k) if false && t > until.saturating_add(k)",
+        "the_expiry_read_takes_its_time_from_the_answer",
+    ),
+    m(
+        "cosmos-answer-of-another-height-counted",
+        "adapters/cosmos.rs",
+        'if dec(&v["height"]) != Some(height) {',
+        'if false && dec(&v["height"]) != Some(height) {',
+        "cosmos::tests::the_expiry_read_names_its_block_in_both_reads",
+    ),
+    m(
+        "cosmos-record-read-at-the-latest-state",
+        "adapters/cosmos.rs",
+        "&data=0x{data}&height={height}",
+        "&data=0x{data}",
+        "cosmos::tests::the_expiry_read_names_its_block_in_both_reads",
+    ),
+    m(
+        "near-answer-of-another-block-counted",
+        "adapters/near.rs",
+        '        if v["block_hash"] != *hash {\n            bail!("the lane was not read',
+        '        if false && v["block_hash"] != *hash {\n            bail!("the lane was not read',
+        "near::tests::the_expiry_read_names_its_block_in_both_reads",
+    ),
+    m(
+        "near-expiry-read-at-an-unfinalised-head",
+        "adapters/near.rs",
+        'let b = self.rpc("block", json!({"finality": "final"})).await?;\n        let (hash, ns)',
+        'let b = self.rpc("block", json!({"finality": "optimistic"})).await?;\n        let (hash, ns)',
+        "near::tests::the_expiry_read_names_its_block_in_both_reads",
+    ),
+    m(
+        "solana-expiry-read-at-an-unfinalised-head",
+        "adapters/solana.rs",
+        'self.lane_and_clock(&w.op, "finalized", None)',
+        'self.lane_and_clock(&w.op, "confirmed", None)',
+        "solana::tests::the_clock_and_the_lane_come_from_one_answer",
+    ),
+    m(
+        "clock-from-a-second-call",
+        "adapters/solana.rs",
+        'let t = clock_of(of(1)?).ok_or_else(|| anyhow!("no Clock"))?;',
+        'let _ = clock_of(of(1)?);\n        let t = self.rpc("getBlockTime", json!([slot])).await?.as_u64().unwrap_or(0);',
+        "solana::tests::the_clock_and_the_lane_come_from_one_answer",
+    ),
+    m(
+        "answer-without-a-height-counted",
+        "adapters/solana.rs",
+        "if slot.is_none() || slot < min_slot {",
+        "if slot.is_some() && slot < min_slot {",
+        "solana::tests::the_clock_and_the_lane_come_from_one_answer",
+    ),
+    m(
+        "clock-below-the-simulations-slot-counted",
+        "adapters/solana.rs",
+        "if slot.is_none() || slot < min_slot {",
+        "if slot.is_none() {",
+        "solana::tests::an_answer_below_the_simulations_slot_is_unread",
+    ),
+    m(
+        "foreign-expiry-requeued",
+        "adapters/solana.rs",
+        "                        true => r,\n",
+        '                        true => format!("{OP_EXPIRED}: {r}"),\n',
+        FOREIGN,
+    ),
+    m(
+        "expiry-refusal-judged-by-the-node-clock",
+        "adapters/solana.rs",
+        "let foreign = matches!(t, Ok(t) if t <= until)",
+        "let foreign = t.is_ok() && crate::submit::now() <= until",
+        FOREIGN,
+    ),
+    m(
+        "foreign-expiry-dead-at-confirmed",
+        "adapters/solana.rs",
+        '&& self.refused_finalized(&b64, &v["err"], &w.op).await;',
+        '&& (true || self.refused_finalized(&b64, &v["err"], &w.op).await);',
+        FOREIGN,
+    ),
+    m(
+        "algorand-answer-without-a-height-counted",
+        "adapters/algorand.rs",
+        'round.ok_or_else(|| anyhow!("the lane was read at no named round"))?;',
+        "round.unwrap_or(p.last);",
+        "algorand::tests::the_lane_is_read_by_simulation_with_its_round",
+    ),
+    m(
+        "aptos-one-answer-past-counted",
+        "adapters/aptos.rs",
+        "Ok(match at(a.min(b)) {",
+        "Ok(match at(a.max(b)) {",
+        "aptos::tests::both_answers_are_past_the_deadline",
+    ),
+    m(
+        "nonce-entry-unspent-past-its-ledger",
+        "adapters/soroban.rs",
+        "if at > kept {",
+        "if false && at > kept {",
+        "an_absent_host_nonce_past_its_expiration_ledger_is_out_of_reach",
+    ),
+    m(
+        "archived-view-unspent",
+        "adapters/soroban.rs",
+        "true if spent.is_none() => Expiry::OutOfReach,",
+        "true if false && spent.is_none() => Expiry::OutOfReach,",
+        "a_view_that_needs_a_restore_is_out_of_reach_at_expiry",
+    ),
+    m(
+        "soroban-expiry-read-by-the-transaction-bound",
+        "adapters/soroban.rs",
+        "(Some(until), None, self.ua_record(job).await?)",
+        "(Some(until.min(self.job_valid_until(job))), None, self.ua_record(job).await?)",
+        "an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound",
+    ),
+    m(
+        "sui-lane-read-ends-dead",
+        "adapters/sui.rs",
+        "_ if t > until => Expiry::OutOfReach,",
+        "_ if t > until => Expiry::Unspent(Bound::Time(until), true),",
+        "sui::tests::a_lane_read_never_ends_a_job_dead",
+    ),
+    m(
+        "sui-ended-jobs-coin-signed-again",
+        "adapters/sui.rs",
+        "        all.push(pending);\n",
+        "        all = vec![pending];\n",
+        "sui::tests::an_ended_jobs_coin_is_not_signed_again",
+    ),
+    m(
+        "sui-coin-freed-by-an-endpoint-behind",
+        "adapters/sui.rs",
+        "Some(v) => v <= p.gas_version,",
+        "Some(v) => v == p.gas_version,",
+        "sui::tests::a_journal_entry_leaves_only_when_it_can_run_no_more",
+    ),
+    m(
+        "sui-full-journal-signs-on",
+        "adapters/sui.rs",
+        "if skip.len() >= JOURNAL_MAX {",
+        "if skip.len() > JOURNAL_MAX {",
+        "sui::tests::a_journal_entry_leaves_only_when_it_can_run_no_more",
+    ),
+    m(
+        "sui-full-journal-counts-an-attempt",
+        "external_pull.rs",
+        "                        || e.starts_with(crate::guard::LANE_JOURNAL_FULL)\n",
+        "",
+        "sui::tests::a_full_journal_ends_no_job_and_counts_no_attempt",
+    ),
+    m(
+        "sui-unrecognised-abort-dead",
+        "adapters/sui.rs",
+        "        reason.starts_with(DRY_RUN)\n",
+        "        false && reason.starts_with(DRY_RUN)\n",
+        "sui::tests::an_abort_that_is_not_recognised_is_never_dead",
+    ),
+]
+
+if __name__ == "__main__":
+    main("node-generic-lane", MUTANTS, prefix="2026-12-26")

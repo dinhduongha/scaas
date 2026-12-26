@@ -1220,13 +1220,6 @@ fn transport(e: anyhow::Error) -> SimError {
     SimError::Transport(format!("{e:#}"))
 }
 
-fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 impl SolanaAdapter {
     pub fn new(cfg: &ChainCfg, signers: &[LocalSigner]) -> Result<Self> {
         if cfg.rpc_urls.is_empty() || signers.is_empty() {
@@ -3648,7 +3641,7 @@ mod tests {
     /// The vector payment, valid for ten minutes from now, as a `signed_op` job.
     fn pay_job() -> Job {
         let mut op = vector_op();
-        op.valid_until = now() + 600;
+        op.valid_until = crate::submit::now() + 600;
         serde_json::from_value(json!({"id": 7, "kind": "signed_op", "op": {"payload": alloy::hex::encode(op.encode()),
             "contract": b58(&op.contract), "extra": {"asset": b58(&op.asset)}, "signature": BLOB_RAW,
             "public_key": alloy::hex::encode(key(ALICE).unwrap())}})).unwrap()
