@@ -30,11 +30,11 @@ TASKS["Q"] = [
     # S1-01: two attempts that leave one change
     ("attempts-told-by-the-note", [(_QD, "            None => r.digest == b.salt,", "            None => r.pool.is_some() && b.note.is_some(),")], sdk_test(_QP + "taxpay_attempts_with_one_change", POOL)),
     # S1-02, R5-17: a prepare writes nothing, on the balance, from a note and on PQZ
-    ("prepare-writes-what-it-saw", [(_QT, "                false => looks.push((r, follow::look(sdk, &r.op).await?)),", "                false => looks.push((r, op.state(r.op.clone()).await?)),")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
-    ("prepare-from-a-note-writes-what-it-saw", [(_QW, "            false => follow::look(sdk, &r.op).await,", "            false => op.state(r.op.clone()).await,")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
+    ("prepare-writes-what-it-saw", [(_QT, "follow::attempts(sdk, own, fresh)", "follow::attempts(sdk, own, fresh || true)")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
+    ("prepare-from-a-note-writes-what-it-saw", [(_QW, "follow::attempts(sdk, &all, write)", "follow::attempts(sdk, &all, write || true)")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-dead-job", [(_QW, "                    if write {\n", "                    if write || dead {\n")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-refusal", [(_QA, "        (Some(why), Some(k)) if fresh => k.report(sdk, &tries.rows, &why).await?,", "        (Some(why), Some(k)) if fresh || !why.is_empty() => k.report(sdk, &tries.rows, &why).await?,")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
-    ("pqz-prepare-writes-what-it-saw", [(_QX, "            false => follow::look(sdk, &own.op).await?,", "            false => op.state(own.op.clone()).await?,")], sdk_test(_QQ + "taxpay_prepare_writes_nothing", POOL)),
+    ("pqz-prepare-writes-what-it-saw", [(_QX, "follow::attempts(sdk, own, fresh)", "follow::attempts(sdk, own, fresh || true)")], sdk_test(_QQ + "taxpay_prepare_writes_nothing", POOL)),
     ("unwritten-expiry-frees", [(_QS, "super::OpState::Expired { .. } => Some(End::Expired),", "super::OpState::Expired { .. } => None,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL), "failed: passed"),
     ("unwritten-landing-is-built-beside", [(_QS, "super::OpState::Landed { .. } => Some(End::Landed),", "super::OpState::Landed { .. } => None,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL), "on another lane"),
     # F1-1, F1-2: of several operations a landing decides, whichever is looked at first
@@ -56,11 +56,11 @@ TASKS["Q"] = [
     ("live-row-of-another-chain-is-its-own", [(_QT, "        let here = |r: &Row| r.chain == chain && r.contract", "        let here = |r: &Row| r.contract")], sdk_test(_QB + "taxpay_record_of_another_token_is_lost", POOL)),
     ("record-of-another-chain-is-its-own", [(_QD, "(r.read.chain.as_str(), r.read.token) == (chain, t);", "(chain, r.read.token) == (chain, t);")], sdk_test(_QB + "taxpay_record_of_another_token_is_lost", POOL)),
     ("pqz-record-of-another-chain-is-its-own", [(_QX, "(k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t)", "k.read.token == t")], sdk_test(_QQ + "taxpay_record_of_another_token_is_lost", POOL)),
-    ("second-submit-of-another-token-is-sent", [(_QS, "if now.as_ref() != paying.map(|p| &p.seen) {", "if now.is_some() != paying.is_some() {")], sdk_test(_QB + "taxpay_record_of_another_token_is_lost", POOL), "PreparedStale"),
+    ("second-submit-of-another-token-is-sent", [(_QS, "if now.as_ref() != paying.map(|p| &p.seen) || ", "if now.is_some() != paying.is_some() || ")], sdk_test(_QB + "taxpay_record_of_another_token_is_lost", POOL), "PreparedStale"),
     # R2-23: a paid reference after its row is gone
-    ("paid-reference-forgotten-with-its-row", [(_QT, "        if gone || paid(", "        let _ = gone;\n        if paid(")], sdk_test(_QB + "ztax_warns_paid_pay_id_and_changed_account", POOL)),
-    ("paid-reference-of-a-note-forgotten-with-its-row", [(_QT, "        if gone || paid(", "        let _ = gone;\n        if paid(")], sdk_test(_QP + "zpool_tax_cross_route_pay_id_warning", POOL)),
-    ("kept-reference-taken-as-paid", [(_QD, "|(n, _)| landed.contains(n)", "|(n, _)| landed.contains(n) || !n.is_empty()")], sdk_test(_QB + "ztax_warns_paid_pay_id_and_changed_account", POOL)),
+    ("paid-reference-forgotten-with-its-row", [(_QS, "filter(|_| end != End::Expired)", "filter(|_| false)")], sdk_test(_QB + "ztax_warns_paid_pay_id_and_changed_account", POOL)),
+    ("paid-reference-of-a-note-forgotten-with-its-row", [(_QS, "filter(|_| end != End::Expired)", "filter(|_| false)")], sdk_test(_QP + "zpool_tax_cross_route_pay_id_warning", POOL)),
+    ("kept-reference-taken-as-paid", [(_QS, "filter(|_| end != End::Expired)", "filter(|_| true)")], sdk_test(_QB + "ztax_warns_paid_pay_id_and_changed_account", POOL)),
     # R3-F1: a file's entry is checked once here
     ("imported-kem-entry-is-checked", [(_QU, "        self.entries.contains(e) && !self.imported.contains(e)", "        self.entries.contains(e)")], _ua("ztax_build", "ztax_kem_cache_fresh_hash")),
     ("imported-kem-entry-is-never-checked-off", [(_QU, "        self.imported.retain(|x| *x != e);\n", "")], _ua("ztax_build", "ztax_kem_cache_fresh_hash")),

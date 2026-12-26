@@ -9,7 +9,8 @@ with no `TASKS`, the runner imported from its root and its `__main__` block not 
 one baseline per distinct command, not per mutant; inside a capped scope a command naming scripts/capped is refused, not
 inside CI's pass-through scope (review CX-3, the workflow's own env read). A control marked "survives" is scored apart and
 `--prepare` runs a runner's PREPARE[task] before the sweep's run (review CX-4). A deadline under a session reaps the test
-inside the container (review CX-5, fake docker and dotnet).
+inside the container (review CX-5, fake docker and dotnet). Every list's rows load, but for those of finished rounds that
+runs/mutants-not-loading.txt names (EveryListLoads).
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import contextlib
@@ -208,6 +209,60 @@ sys.addaudithook(hook)
         for args in (["1"], ["0", "2"], ["2", "1"], ["1", "6"], ["1", "2", "3"], ["check", "1", "2"]):
             self.assertEqual(rc(args, ("check",), span=5), 2, args)
         self.assertEqual(rc(["check"]), 2, "a runner that takes no argument")
+
+
+class EveryListLoads(unittest.TestCase):
+    """A change of the code that moves a mutated line leaves its row without a mutant, and nobody learns it until the list is run
+    again: every row of every list on the shared runner is loaded here, on every pull request (the docs job). The rows of
+    finished rounds that no longer load are named in runs/mutants-not-loading.txt, one `runner | task | row` a line; it only
+    gets shorter: a row that stops loading is pointed at the line's new place in the change that moved it."""
+
+    KNOWN = ROOT / "runs" / "mutants-not-loading.txt"
+    # no list on the shared `check`: a retired one, and one with a `check` of its own
+    WITHOUT = {"runs/2026-12-01-gas8037-b4-sdk-mutants.py", "runs/2026-12-04-core-l0-mutants.py"}
+    ROWS = r"""
+import json
+f, seen = sys.argv[0], {}
+def start(name):
+    try:
+        return runpy.run_path(f, run_name=name)
+    except SystemExit:
+        return {}
+g = start("a_list")
+L = sys.modules["mutants_lib"]
+check, tasks = L.check, g.get("TASKS")
+if isinstance(tasks, dict):
+    seen = {k: v for k, v in tasks.items() if k != "all"}
+elif tasks:
+    seen = {k: g["load"](k) for k in tasks}
+else:
+    L.main = lambda task, mutants, *a, **k: seen.update({task: mutants})
+    L.check = lambda mutants: seen.setdefault("one", []).extend(mutants) or []
+    start("__main__")
+print("\n@@" + json.dumps([[k, m[0], bool(check([m]))] for k, v in seen.items() for m in v]))
+"""
+
+    @classmethod
+    def rows(cls, f):
+        """(task, row, whether it does not load) of the runner `f`; None: it ended before its rows were read."""
+        p = subprocess.run([sys.executable, "-c", UnknownArgument.HOOK + cls.ROWS, f, "check"], cwd=ROOT,
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        m = re.search(r"^@@(.*)$", p.stdout, re.M)
+        return json.loads(m[1]) if m else None
+
+    def test_no_row_stops_loading(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        fs = [f for f in UnknownArgument.runners(".py") if re.search("mutants_lib|pqc_mutants", (ROOT / f).read_text())]
+        self.assertGreater(len(fs), 280)
+        with ThreadPoolExecutor(os.cpu_count()) as ex:
+            got = dict(zip(fs, ex.map(self.rows, fs)))
+        self.assertEqual({f for f, rows in got.items() if not rows}, self.WITHOUT, "a list whose rows were not read")
+        self.assertGreater(sum(map(len, filter(None, got.values()))), 8000)
+        now = {f"{f} | {t} | {row}" for f, rows in got.items() for t, row, stale in rows or [] if stale}
+        known = {x for x in self.KNOWN.read_text().splitlines() if not x.startswith("#")}
+        self.assertEqual(sorted(now - known), [], "the code moved: point these rows at the line's new place")
+        self.assertEqual(sorted(known - now), [], f"these load again or are gone: take them out of {self.KNOWN.name}")
 
 
 class NoTestRan(unittest.TestCase):

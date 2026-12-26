@@ -18,7 +18,7 @@ TASKS["M6"] = [
         [
             (
                 _GROUP,
-                "let kem_pk = stored_kem_key(ua, k.version, k.record).ok_or(Error::MemberKemRecord)?;",
+                "let kem_pk = stored_kem_key(ua, k.version, k.record)?.ok_or(Error::MemberKemRecord)?;",
                 "let _ = stored_kem_key(ua, k.version, k.record); "
                 "let (KemRecord::Version { kem_pk, .. } | KemRecord::Registration { kem_pk, .. }) = k.record; "
                 "let kem_pk = kem_pk.clone();",
