@@ -56,6 +56,11 @@ transfer or a taxed payment, get their command and row with the SDK's calls. No 
 [ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016) and [ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)
 are new in their own specs.
 
+**Revision 10 (2026-12-27).** §23.9 and §23.12 question 4, on the controller's rulings of that day: the two dedication
+calls are commands, not `EXCLUDED` rows (a list is one flag repeated, one entry an argument); the proposal of a
+group's deposit, `zether_anon_deposit_propose`, takes ZAP-0082 and ZAP-0086 with the custody calls. No rule id is
+added.
+
 ## 23. CLI and bindings (part of §23)
 
 ### 23.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -93,8 +98,13 @@ answered only after the user has compared the two values (verdict Z-1); a call t
 excluded list ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)). **The registration** (owner 2026-12-13: the user sees the review and the quote first, then decides to sign; round-5 rereads Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; twins of P5-1, P5-2, P5-4, P5-5): the registration command (`account prepare-register`) calls the SDK's `review_register`, which builds every write unsigned (ZAP-0077), prints each write in order, a `cacheExpandedKey` part and a `setKemKey` fill like the others, with its review rows (ZAP-0075's registration row among them: each family carried with version 1 and its `kemPkHash`, a family left out) and its quote from the gas table, and asks before `prepare_register` is called: answered `n`, `NotConfirmed` with "nothing was signed or sent", zero signatures and zero sends; answered `y`, `prepare_register` is called with the value that review returned, unchanged (the command has no input for a payload: none from a flag, a file or the environment), so the SDK signs exactly what was printed. Each signed write is then quoted when the one before it has landed, printed with that quote and confirmed on its own before it is sent; no request before that `y` carries a signature; after `y` the SDK's sender takes the write with the printed quote's gas limit and there is no second quote (ZAP-0077; round-8 rereads Z8-1, P8-1, P8-5; round-7 rereads Z7-1, P7-1, P7-5; round-6 rereads Z6-1, Z6-3, Z6-6); a write the chain refuses before its `y` is printed by the refusal's code, nothing of it sent; one the sender's simulation refuses after `y` is printed by its code, with its operation id and the state `InFlight { SimRefused }`, "nothing of it was sent from this device", that the SDK keeps it and only `resend` sends it again and, when the write carries a signature (a `cacheExpandedKey` part, `storePqzPop` and the `setKemKey` fill carry none), that the endpoint has seen the signed write (round-9 rereads Z9-5, P9-6); a write sent is printed with its operation id and SDK state: `Landed` as the SDK reports it, its record read decisively at the final block, whoever sent it (the payer's own transaction may have reverted because another sender landed the same write first), a write the SDK still reports in flight printed so with no later write quoted, and `Reverted` as the SDK reports it, the record absent at or after the failed receipt's block (round-10 rereads Z10-4, P10-4), printed as sent and reverted, never as not sent, ending the command as a refusal does (round-9 rereads Z9-4, P9-5). A quote that fails after `prepare_register` signed (a fee read without an answer) ends the command with the registration's detail, the signatures made listed (round-9 rereads Z9-3, P9-4). A write answered `n` or refused, the first included, ends the command with the registration's detail: that write named, the signatures made (the registration's PoP and the number of payment KEM records; with none carried, a registry that lists no family included, "no payment KEM record was signed"; "nothing was signed" where the registration's writes carried no signature, ZAP-0077), each earlier write's operation id and SDK state, and that the later writes, never handed to the sender, were dropped (a write the sender's simulation refused is not among them: the SDK keeps it) and that running the command again resumes what the UA still misses from the entries and the proof the SDK kept (round-10 reread P10-5; round-11 reread P11-1), never "nothing was signed or sent" once a signature was made or a write sent (round-3 reread Z3-3). In a session `account review-register` keeps the unsigned registration under its handle, `account prepare-register` takes that handle, asks as above, and keeps the signed writes under handles that carry the registration (its signatures, its writes, which were sent); `account submit-registry-write` on such a handle confirms and refuses with the registration's detail, not the shared one. In a session a quote refused on such a handle (`account quote-registry-write`) prints the refusal's code with the registration's detail, as the submit does. `review_register` is a call of the account module: its own command prints the review and asks nothing, and it has its row and blocking twin in the bindings' list (round-4 reread Z4-3).
 
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
-at most 1 MiB (`OutputTooLarge`, nothing printed). A call is an `EXCLUDED` row when a value its rule allows cannot
-pass a limit and no file form below carries it (the dedications), so the list is the same in every build.
+at most 1 MiB (`OutputTooLarge`, nothing printed). A call is an `EXCLUDED` row when a single value its rule allows
+cannot pass a limit and no file form below carries it, so the list is the same in every build. **No pool call is one**
+(controller call 2026-12-27, the owner may override; was: the two dedication calls, on the premise that a list of
+1,024 entries passes as one argument). The CLI takes a list as one flag repeated, one entry an argument (`flex.rs`),
+so an entry is held to the limit and the list is not: both dedication calls are commands. Without them a wallet
+restored through the CLI could never confirm its dedications, and every request of it would stay
+`KemDedicationsUnconfirmed`.
 
 **The ASP lists** (controller call 2026-12-13, the owner may override; review Z-6; question 4 of §23.12 for this
 value). The SDK fetches no `NAMED_ASP` list and takes each posted root's leaf list from its caller (ZAP-0056's
@@ -123,8 +133,9 @@ match) is read from a file the user names or from standard input, as the view ke
 inline value that holds one is refused with no second form kept. The payment's amounts, `pay_no` and the review's
 word are ordinary values, and what the CLI prints of a command's flags says that the machine's process list shows
 an amount and a `pay_no`. **A signed invoice is a signature:** its command asks before the SDK call, as every
-signing command does. **Two calls the SDK gains in the L6 round** take ZAP-0082 and ZAP-0086 like the rest: the
-group custody's attestation and check (ZAP-0077's row, made public) and an auditor's read of a balance entry
+signing command does. **The calls the SDK gains in the L6 round** take ZAP-0082 and ZAP-0086 like the rest: the
+group custody's attestation and check (ZAP-0077's row, made public), the proposal of a group's deposit beside them
+(`zether_anon_deposit_propose`, controller call 2026-12-27) and an auditor's read of a balance entry
 ([ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016); a taxed payment's parts,
 [ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)), one command for an ordinary transfer and a taxed payment,
 which prints a copy that did not open as not opened and makes no request after the read. Every command is a new
@@ -207,8 +218,9 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    command-line argument (§23.9's limits), and a call whose rule allows such a value is an `EXCLUDED` row until this is
    answered.
    The CLI has no file form for a public value today. Add one? **Answered for the ASP root's leaf list**
-   (controller call 2026-12-13, the owner may override; review Z-6): §23.9's "The ASP lists". The dedications keep
-   their `EXCLUDED` row while the rest stays open.
+   (controller call 2026-12-13, the owner may override; review Z-6): §23.9's "The ASP lists". **Answered for the
+   dedications** (controller call 2026-12-27, the owner may override): they need no file form, a list being one flag
+   repeated (§23.9's limits), and their two calls are commands. No value is left under this question.
 5. **The view key's file**: ZAP-0082 creates it new and refuses an existing path and a symlink (review Z-1). Should
    an explicit option allow overwriting an existing file?
 6. **The reference string without a network** (ZAP-0078): the SDK downloads it. Should the CLI take it from a file
