@@ -3,14 +3,6 @@ pragma solidity ^0.8.20;
 
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
-import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
-import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
-import {IZetherToken} from "../../src/zether/IZetherToken.sol";
-import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Errors} from "@openzeppelin/contracts/utils/Errors.sol";
-import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {V2Fixture, Rate, wrappedInit} from "./helpers/V2Fixture.sol";
 import {RateAdminForwarder} from "./helpers/V2Mocks.sol";
@@ -334,79 +326,6 @@ contract WrappedTest is V2Fixture {
                 starved = starved || have[j] == UAKinds.UAVerifyGas.selector;
             }
             assertTrue(store && starved, string.concat(kinds[k], " ABI lacks SSTORE2WriteFailed or UAVerifyGas"));
-        }
-    }
-
-    /// What a linked library raises on a call of the face's entry and the face named nowhere (`gen_faces.py` lists the entries
-    /// and why each other error is out of reach): the PQZ kinds, `PqzStateLib` and `PqzPoolExitLib`.
-    function test_linkedErrorsAreInThePqzFaceAbi() public view {
-        bytes4[] memory want = new bytes4[](11);
-        want[0] = IPqzToken.OpUnsupported.selector;
-        want[1] = IPqzToken.RollOverSignedOnly.selector;
-        want[2] = IPqzToken.SkipRange.selector;
-        want[3] = IPqzToken.SkipTrivial.selector;
-        want[4] = IPqzToken.VerifierFeeAboveMax.selector;
-        want[5] = IPqzToken.VerifierFeePending.selector;
-        want[6] = IPqzToken.VerifierFeeSame.selector;
-        want[7] = IPqzToken.VerifierFeeNotReady.selector;
-        want[8] = PqzSafety.SelfTestFailed.selector;
-        want[9] = PqzSafety.NotPqz.selector;
-        want[10] = IUARegistry.UAPqzHolder.selector;
-        _requireSelectorsIn(want, "NormalPqzToken");
-        _requireSelectorsIn(want, "WrappedPqzToken");
-        _requireSelectorsIn(want, "NormalPqzRegulatedToken");
-        _requireSelectorsIn(want, "WrappedPqzRegulatedToken");
-    }
-
-    /// The Zether kinds: a pool deposit's one leg, its key and its link, and the pool's paged views.
-    function test_linkedErrorsAreInTheZetherFaceAbi() public view {
-        bytes4[] memory want = new bytes4[](4);
-        want[0] = IZetherPool.BadSigma.selector;
-        want[1] = IZetherToken.PoolDepositLegs.selector;
-        want[2] = IZetherToken.PoolSinkKey.selector;
-        want[3] = IOpenFactory.PageTooLarge.selector;
-        _requireSelectorsIn(want, "NormalZetherToken");
-        _requireSelectorsIn(want, "WrappedZetherToken");
-        _requireSelectorsIn(want, "NormalZetherRegulatedToken");
-        _requireSelectorsIn(want, "WrappedZetherRegulatedToken");
-    }
-
-    /// `GovernanceLib` on every kind: `disableFeature(8 | 9)`; `enableFeature` on the regulated ones; a delegable grant of
-    /// bit 32 on every one (the confidential faces named it before); `rescue`'s failed transfer on every one (the wrapped
-    /// faces named it before).
-    function test_governanceErrorsAreInTheFaceAbi_plain() public view {
-        _requireGovernance(["NormalToken", "WrappedToken", "NormalZetherToken"], false);
-        _requireGovernance(["WrappedZetherToken", "NormalPqzToken", "WrappedPqzToken"], false);
-    }
-
-    function test_governanceErrorsAreInTheFaceAbi_regulated() public view {
-        _requireGovernance(["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken"], true);
-        _requireGovernance(["WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"], true);
-    }
-
-    function _requireGovernance(string[3] memory kinds, bool regulated) internal view {
-        bytes4[] memory want = new bytes4[](regulated ? 6 : 4);
-        want[0] = IGovernance.FeatureNotDisableable.selector;
-        want[1] = IGovernance.DelegableRefused.selector;
-        want[2] = SafeERC20.SafeERC20FailedOperation.selector;
-        want[3] = Errors.FailedCall.selector;
-        if (regulated) {
-            want[4] = IGovernance.FeatureNotEnableable.selector;
-            want[5] = IGovernance.FeatureAlreadySet.selector;
-        }
-        for (uint256 k; k < kinds.length; ++k) {
-            _requireSelectorsIn(want, kinds[k]);
-        }
-    }
-
-    function _requireSelectorsIn(bytes4[] memory want, string memory tokName) internal view {
-        (bytes4[] memory have,) = _errorSelectors(_artifact(tokName));
-        for (uint256 i; i < want.length; ++i) {
-            bool found;
-            for (uint256 j; j < have.length; ++j) {
-                found = found || have[j] == want[i];
-            }
-            assertTrue(found, string.concat(tokName, " ABI lacks ", vm.toString(abi.encodePacked(want[i]))));
         }
     }
 

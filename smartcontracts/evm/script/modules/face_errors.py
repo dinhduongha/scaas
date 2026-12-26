@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""Which errors a token's caller can receive and the token's face must name, so that a client decodes them from its ABI
+(metatx-split R4). Over the built artifacts of the twelve kinds:
+
+- the errors of every library linked into the face or its modules (`linkReferences`, transitively) and of the modules, less
+  the face's own, are exactly LEFT_OUT, kind by kind: a new error of a linked library is declared (`gen_faces.py`) or gets a
+  row and a reason here, and a row nothing leaves out any more is removed;
+- the errors of CALLED, which a contract the token calls raises and the token passes on, are in the face.
+
+usage (from smartcontracts/evm, after the release build): FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py
+[--self-test]
+UNAUDITED tooling."""
+
+import glob
+import json
+import os
+import sys
+
+NORMAL = {"NormalToken", "NormalZetherToken", "NormalPqzToken"}
+NORMAL |= {k.replace("Token", "RegulatedToken") for k in NORMAL}
+KINDS = NORMAL | {k.replace("Normal", "Wrapped") for k in NORMAL}
+REG = {k for k in KINDS if "Regulated" in k}
+ZETHER = {k for k in KINDS if "Zether" in k}
+PQZ = {k for k in KINDS if "Pqz" in k}
+WRAPPED = KINDS - NORMAL
+
+# (the kinds whose face does not name them, the errors, why no caller of these kinds can receive them)
+LEFT_OUT = [
+    (PQZ, ["UnknownRelation(uint8)"], "`PqzPoolStmtLib`: every relation is a constant of the code"),
+    (PQZ, ["PoolSpongeLength(uint256)"], "`PqzPoolHashCore`: the callers' lengths are 1, 8 and 19"),
+    (
+        ZETHER,
+        ["BadLength(uint256,uint256)", "DstTooLong(uint256)", "TooManyBlocks(uint256)"],
+        "the hash to G1 of the pool's sink key, at `initialize` only: a constant DST and fixed lengths",
+    ),
+    (
+        ZETHER,
+        ["ModexpFailed()", "PrecompileFailed(address)"],
+        (
+            "the same hash: the inner-product verifier hashes its generators to G1 in its constructor, so no Zether token exists "
+            "where 0x05 or 0x10 is missing; the inputs are valid, and a call that fails for gas leaves at most 1/63 of its price "
+            "(8 and 87 gas) where naming the error takes 139 and 166"
+        ),
+    ),
+    (KINDS - REG, ["FeatureNotEnableable(uint8)", "FeatureAlreadySet(uint8)"], "a plain kind has no `enableFeature`"),
+    (NORMAL, ["InsufficientBalance(uint256,uint256)"], "`rescue` sends the balance it just read"),
+    (
+        NORMAL,
+        ["AssociateFailed(int64)", "HtsQueryFailed(address,int64)"],
+        "`HederaLib`: only `WrappedLib` asks HTS about an underlying and associates it",
+    ),
+    (
+        {"NormalZetherToken", "WrappedZetherToken", "WrappedPqzToken"},
+        [
+            "ComplianceRegistryGasStarved(uint256,uint256)",
+            "ComplianceRegistryUnavailable(address)",
+            "Denied(bytes32)",
+            "Frozen(bytes32)",
+            "NotAllowed(bytes32)",
+            "NotEligible(bytes32,uint8)",
+            "TokenPaused(uint64)",
+        ],
+        "`FaceLedgerLib`: only a regulated face calls the functions with the regulated checks",
+    ),
+    ((ZETHER | PQZ) - REG, ["RefRequired()"], "the pool's exclusion is an entry of the regulated kinds only"),
+    (PQZ - REG, ["PoolAlreadyExcluded()", "PoolPathMismatch()"], "the same"),
+    (
+        (PQZ | {"WrappedZetherRegulatedToken"}) - {"WrappedPqzToken"},
+        ["PublicWrapNeedsKeyKind(uint16)"],
+        "a public wrap has the factory as its creator, and the factory makes one of kinds 3 and 5 only",
+    ),
+    (PQZ - {"WrappedPqzToken"}, ["PublicWrapNeedsPqzl()"], "the same"),
+    (
+        REG & WRAPPED & (ZETHER | PQZ),
+        ["PublicWrapNeedsPool()", "UnderlyingConfidential(address)"],
+        "the same; `publicWrapConfig` is an entry of kinds 3 and 5 only",
+    ),
+]
+
+# (the kinds, the errors, who raises them). Read in full on 2026-12-27: every call that a token's entry makes to the registry,
+# the governance router, the compliance registry, the factory and the Zether verifiers. What else these can raise is in the
+# faces already, or out of reach:
+# - `UAKindUnknown`, `UAKindNotDerived` (the registry's `requireAuthorized`): the kind is the one of a stored record;
+# - `NoKey` (the pool's key libraries): the circuit is one of 0 to 18 by construction;
+# - `BadLength(uint256)` (the group's operations): points are encoded from a struct, read from state or of a checked length;
+# - `PrecompileFailed(uint256)` (the folds' inverse at 0x05): valid input; a call that fails for gas leaves at most 64 gas
+#   where naming the error takes 115.
+# Calls whose failure the token judges itself pass nothing on: ERC-1271 wallets, the PQZ verifier's id, probes. The errors of an
+# underlying token are its own: they pass through a wrap or an unwrap unchanged, and its ABI names them, not the face.
+CALLED = [
+    (KINDS, ["UAUnauthorized(bytes32)", "UAKeyNotCached(bytes32)", "UAVerifyGas()"], "UARegistry.requireAuthorized"),
+    (ZETHER, ["BadProof()", "PrecompileMissing()"], "ZetherPoolVerifier.verify"),
+]
+
+
+def errors(abi):
+    return {f"{x['name']}({','.join(i['type'] for i in x['inputs'])})" for x in abi if x["type"] == "error"}
+
+
+def load(out):
+    """kind -> (the face's errors, {error: where it comes from} of the face's libraries and modules)."""
+
+    def art(src, name):
+        with open(f"{out}/{src}.sol/{name}.json") as f:
+            return json.load(f)
+
+    def links(j):
+        for code in ("bytecode", "deployedBytecode"):
+            for path, names in j[code].get("linkReferences", {}).items():
+                yield from ((os.path.basename(path)[:-4], n) for n in names)
+
+    res = {}
+    for k in sorted(KINDS):
+        face, reach, seen = art(k, k), {}, set()
+        # `<name>.via-ir.json` is the same contract from the other pipeline
+        mods = [os.path.basename(p)[:-5] for p in glob.glob(f"{out}/{k}Modules.sol/*.json")]
+        todo = [(k + "Modules", m) for m in mods if "." not in m] + list(links(face))
+        assert len(todo) > 1, f"{k}: no modules in {out}"
+        while todo:
+            x = todo.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            j = art(*x)
+            todo += links(j)
+            for e in errors(j["abi"]):
+                reach.setdefault(e, x[1])
+        res[k] = (errors(face["abi"]), reach)
+    return res
+
+
+def problems(faces, left_out, called):
+    left = {(k, e) for ks, es, _ in left_out for k in ks for e in es}
+    found = {(k, e) for k, (own, reach) in faces.items() for e in reach if e not in own}
+    res = [f"{k}: {e} of {faces[k][1][e]} is neither in the face nor left out" for k, e in found - left]
+    res += [f"{k}: {e} is left out, but nothing linked raises it or the face names it" for k, e in left - found]
+    res += [
+        f"{k}: {e} of {who} is not in the face"
+        for ks, es, who in called
+        for k in ks
+        for e in es
+        if e not in faces[k][0]
+    ]
+    return sorted(res)
+
+
+def self_test():
+    faces = {"A": ({"X()", "C()"}, {"X()": "L", "Y()": "L"})}
+    out, called = [({"A"}, ["Y()"], "")], [({"A"}, ["C()"], "R")]
+    assert problems(faces, out, called) == []
+    assert problems({"A": ({"C()"}, faces["A"][1])}, out, called) == ["A: X() of L is neither in the face nor left out"]
+    assert problems(faces, [], called) == ["A: Y() of L is neither in the face nor left out"]
+    assert len(problems({"A": (faces["A"][0] | {"Y()"}, faces["A"][1])}, out, called)) == 1
+    assert problems({"A": ({"X()"}, faces["A"][1])}, out, called) == ["A: C() of R is not in the face"]
+    print("face_errors self-test: ok")
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        self_test()
+        sys.exit()
+    bad = problems(load(os.environ.get("FOUNDRY_OUT", "out")), LEFT_OUT, CALLED)
+    print("\n".join(bad + [f"face errors: {len(KINDS)} kinds, {len(bad)} problem(s)"]))
+    sys.exit(bool(bad))

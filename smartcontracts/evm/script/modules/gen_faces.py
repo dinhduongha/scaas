@@ -305,13 +305,17 @@ ZETHER_TAX_EVENTS = [
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
 ]
 
-# Review S3-02: what every confidential kind's libraries raise when a data contract fails (`SSTORE2`), and the PQZ kinds' when a
-# signature check is short of gas (`UAKinds`)
+# Review S3-02: what every confidential kind's libraries raise when a data contract fails (`SSTORE2`)
 STORE_ERRORS = ["    error SSTORE2WriteFailed();"]
-STARVED_ERRORS = ["    error UAVerifyGas();"]
+# What a contract the token calls raises and the token passes on (`CALLED` of `face_errors.py`): the registry's check of a
+# derived id's signature, on every kind; the pool's proof, on the Zether kinds
+REGISTRY_ERRORS = [
+    f"    error {e};" for e in ["UAUnauthorized(bytes32 ua)", "UAKeyNotCached(bytes32 ua)", "UAVerifyGas()"]
+]
+POOL_PROOF_ERRORS = ["    error BadProof();", "    error PrecompileMissing();"]
 
-# What the linked libraries raise on a call of a face's entry and the face did not name (every other error of a linked library
-# that a face does not name is out of its callers' reach, the reasons below):
+# What the linked libraries raise on a call of a face's entry and the face did not name (what is left out, and why:
+# `face_errors.py`, which compares the two over the build):
 # - every kind: `disableFeature(8 | 9)`; the regulated kinds: `enableFeature` (`GovernanceLib`);
 # - the four public kinds: `setGrant(32, …)` with a delegable grant, the first check for every bit (`GovernanceLib`);
 # - the normal kinds: `rescue`, a refused native or ERC-20 transfer (`RescueLib` in `GovernanceLib`);
@@ -319,17 +323,6 @@ STARVED_ERRORS = ["    error UAVerifyGas();"]
 #   their skip list (CTR-PQZ-0039, CTR-PQZ-0041), the verifier fee's setter (CTR-PQZ-0036) (`PqzStateLib`); a pool signature of
 #   a UA without a PQZ key (`PqzPoolExitLib`);
 # - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`).
-# Not declared:
-# - `UnknownRelation` (`PqzPoolStmtLib`): every relation is a constant of the code;
-# - `PoolSpongeLength` (`PqzPoolHashCore`): the callers' lengths are 1, 8 and 19;
-# - `BadLength`, `DstTooLong`, `TooManyBlocks`, `ModexpFailed`, `PrecompileFailed` (the hash to G1 of the pool's sink key at
-#   `initialize`): a constant DST, fixed lengths, and the pool verifier's probe of the precompiles comes first;
-# - `FeatureNotEnableable`, `FeatureAlreadySet` on a plain kind: it has no `enableFeature`;
-# - `InsufficientBalance` on a normal kind: `rescue` sends the balance it just read;
-# - `AssociateFailed`, `HtsQueryFailed` on a normal kind: only `WrappedLib` associates an underlying;
-# - the regulated checks of `FaceLedgerLib` and `RefRequired`, `PoolAlreadyExcluded`, `PoolPathMismatch` on a plain kind: only a
-#   regulated face calls those functions;
-# - `PublicWrapNeeds…` and `UnderlyingConfidential` off kinds 3 and 5: the factory makes no public wrap of the others.
 GOV_LIB_ERRORS = ["    error FeatureNotDisableable(uint8 bit);"]
 GOV_LIB_REG_ERRORS = ["    error FeatureNotEnableable(uint8 bit);", "    error FeatureAlreadySet(uint8 bit);"]
 GOV_LIB_PUBLIC_ERRORS = ["    error DelegableRefused(uint8 bit);"]
@@ -407,7 +400,7 @@ def abi_iface(k):
     if k.startswith("Wrapped"):  # group 3l (wrap limits spec §7): what `WrappedLib` raises and emits since the split
         ev += W3L_EVENTS + W3ZC_EVENTS
         er += W3L_ERRORS + W3ZC_ERRORS
-    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS + GOV_LIB_ERRORS
+    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS + GOV_LIB_ERRORS + REGISTRY_ERRORS
     ev += LEVEL_EVENTS
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
@@ -419,9 +412,9 @@ def abi_iface(k):
     else:
         er += GOV_LIB_PUBLIC_ERRORS
     if "Pqz" in k:
-        er += STARVED_ERRORS + PQZ_LIB_ERRORS
+        er += PQZ_LIB_ERRORS
     if "Zether" in k:
-        er += ZETHER_LIB_ERRORS
+        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS

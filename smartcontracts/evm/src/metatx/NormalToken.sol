@@ -183,6 +183,9 @@ interface INormalTokenAbi {
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
     error FeatureNotDisableable(uint8 bit);
+    error UAUnauthorized(bytes32 ua);
+    error UAKeyNotCached(bytes32 ua);
+    error UAVerifyGas();
     error FailedCall();
     error SafeERC20FailedOperation(address token);
     error DelegableRefused(uint8 bit);

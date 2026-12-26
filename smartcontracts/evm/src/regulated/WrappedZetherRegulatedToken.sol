@@ -495,6 +495,9 @@ interface IWrappedZetherRegulatedTokenAbi {
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
     error FeatureNotDisableable(uint8 bit);
+    error UAUnauthorized(bytes32 ua);
+    error UAKeyNotCached(bytes32 ua);
+    error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
@@ -509,6 +512,8 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PoolSinkKey();
     error BadSigma();
     error PageTooLarge(uint256 n);
+    error BadProof();
+    error PrecompileMissing();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
