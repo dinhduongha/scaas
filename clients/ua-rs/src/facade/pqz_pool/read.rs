@@ -591,7 +591,8 @@ pub enum PqzPoolRecordScope {
     },
 }
 
-/// The most plaintext bytes one record holds. The largest is a taxed payment's, with every key it is encrypted to: some 75 KB.
+/// The most plaintext bytes one record holds. The largest is a taxed payment's: the keys of its four parties as hex, twice while a
+/// change waits for the person, 262,144 bytes of it at n2048, 294,912 at n2304, 327,680 at n2560 and 360,448 at n2816.
 pub const POOL_RECORD_MAX: usize = 1 << 20;
 const RECORD_FORM_MAX: usize = store_seal::form_len(POOL_RECORD_MAX);
 /// The record type of the index of the caller's store: no record call seals or opens one.

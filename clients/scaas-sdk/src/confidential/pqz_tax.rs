@@ -272,7 +272,8 @@ impl super::Confidential {
     /// [`Self::pqz_tax_reread`] first.
     /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
     /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
-    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled. `PaymentNonceSpent`: the
+    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled and the
+    /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
     /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
     /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
     /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
@@ -286,7 +287,8 @@ impl super::Confidential {
 
     /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
     /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
-    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`.
+    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+    /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
     pub async fn pqz_tax_fit(&self, r: PqzTaxPayment) -> Result<PqzTaxReview, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

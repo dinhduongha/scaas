@@ -28,6 +28,8 @@ use scaas_sdk::tax::seller::{
 };
 use scaas_sdk::tax::TaxClassView;
 use scaas_sdk::SdkError;
+use scaas_ua::facade::pqz_pool::PqzPoolRecordScope;
+use scaas_ua::wallet::Wallet;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tax_world::*;
@@ -980,8 +982,14 @@ async fn taxpay_name_keyed() {
     let (w, id) = (one_node().await, "order-7f3a");
     let p = pay(&w, w.pay(id)).await.unwrap();
     assert!(shown(&p, "warning.record").is_none());
-    let text = stored(&w).await.to_string();
     let payee = hx(&ua(0))[2..].to_owned();
+    // the control: what is looked for below is found where it was written
+    for clear in [id, &payee] {
+        edit(&w, |v| v["cursors"] = json!({ clear: 1 })).await;
+        assert!(stored(&w).await.to_string().contains(clear), "{clear}");
+        edit(&w, |v| v["cursors"] = json!({})).await;
+    }
+    let text = stored(&w).await.to_string();
     assert!(!text.contains(id), "the id in clear");
     assert!(
         !text.contains(&payee) && !text.contains(&json!(ua(0)).to_string()),
@@ -992,6 +1000,16 @@ async fn taxpay_name_keyed() {
         !stored(&w).await.to_string().contains(id),
         "the id in clear, sent"
     );
+    // keyed from the seed's words: the name under another seed is another
+    let name = |w: &Wallet| {
+        let of = [b"payment/", &ua(0)[..], id.as_bytes()].concat();
+        let h = w.pqz_pool_spend([0; 32]).unwrap();
+        let digits = h.pool_store_name(&PqzPoolRecordScope::Ua, &of).unwrap();
+        json!(format!("pqz:{}", &hx(&digits)[2..]))
+    };
+    let held = stored(&w).await["ops"][0]["payment"].clone();
+    assert_eq!(name(&Wallet::from_mnemonic(PQ_KAT, "").unwrap()), held);
+    assert_ne!(name(&Wallet::generate().unwrap().0), held);
     edit(&w, |v| v["ops"][0]["state"] = json!("expired")).await;
     let p = pay(&w, w.pay(id)).await.unwrap();
     assert!(shown(&p, "warning.record").is_none(), "the record holds it");
