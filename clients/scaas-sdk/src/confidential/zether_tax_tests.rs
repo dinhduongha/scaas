@@ -1132,6 +1132,40 @@ async fn ztax_proof_rejected_reads_once() {
     }
 }
 
+/// ZTX-0005: a refusal `ProofRejected()` stored with a row, the wallet's own or a relayer's word, whose proof does not hold over the
+/// record is no news while the row may land. Once the chain decided the row it keeps no proof to hold to anything, so the whole read
+/// is made anew without the wallet's own verifier. The control: a decided row without a refusal reads nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_proof_rejected_of_a_decided_row_reads() {
+    for by in ["nobody", "the wallet", "a relayer"] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        let mut x = state::row(&t.s, &op).await.unwrap();
+        x.message["proof"] = json!(format!("0x{}", "00".repeat(64)));
+        state::put(&t.s, &x).await.unwrap();
+        let why = "ProofRejected()";
+        if by == "the wallet" {
+            t.refused(&op, why).await;
+        }
+        t.forget();
+        let said = (by == "a relayer").then(|| why.into());
+        let c = t.s.confidential();
+        c.zether_tax_review(r.clone(), said).await.unwrap();
+        let stored = state::row(&t.s, &op).await.unwrap().refusal;
+        assert_eq!(stored.is_some(), by != "nobody", "{by}");
+        assert_eq!(t.asked::<confTaxClassesCall>(), 0, "{by}: it may land");
+        t.past_deadlines();
+        r.envelope.valid_until += 14_400;
+        t.review(&r).await.unwrap();
+        let row = state::row(&t.s, &op).await.unwrap();
+        let ended = (row.state.as_str(), row.message.get("proof"));
+        assert_eq!(ended, ("expired", None), "{by}");
+        let want = usize::from(by != "nobody");
+        assert_eq!(t.asked::<confTaxClassesCall>(), want, "{by}: decided");
+    }
+}
+
 /// ABS-0002, ABS-0007, ABS-0015: the seller's side of the check is the payee's own auditor; one that left the list is read again
 /// and the change shown.
 #[tokio::test(flavor = "multi_thread")]

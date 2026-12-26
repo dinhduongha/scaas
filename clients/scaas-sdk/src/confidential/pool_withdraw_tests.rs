@@ -730,6 +730,8 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let r = row(&id, "SimRefused").await;
     needs(own);
     assert_eq!(next(&id).await, "NoFreeRelayer", "sent before");
+    c.lock().unwrap().tx_count = r.tx_nonce.unwrap() + 1;
+    assert_eq!(next(&id).await, "Ok", "replaced");
     c.lock().unwrap().receipts.insert(r.tx_id.unwrap(), false);
     assert_eq!(next(&id).await, "Ok", "final and failed");
     assert_eq!((s.told(), s.posts()), (0, vec![0]), "it never got the job");
@@ -747,6 +749,40 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     assert_eq!(next(&id).await, "NoFreeRelayer", "its gateway holds it");
     s.d.g.lock().unwrap().intent = None;
     assert_eq!(next(&id).await, "Ok", "its gateway has no such job");
+
+    // sent from an own account, moved to the gateway, and refused when it is signed for the own account again
+    let p = s.prepare(ask(false, 32)).await.unwrap();
+    let (q, by) = (
+        op.quote(p.clone(), path()).await.unwrap(),
+        SubmitPath::Gateway,
+    );
+    let gateway = op.quote(p.clone(), by).await.unwrap();
+    let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
+    let first = row(&id, "Sent").await;
+    op.resend(id.clone(), gateway).await.unwrap();
+    row(&id, "Queued").await;
+    needs(q.gas_limit * 2);
+    let again = op.resend_linked(id.clone(), q, link(), None);
+    again.await.unwrap();
+    let r = row(&id, "SimRefused").await;
+    needs(own);
+    assert_eq!(next(&id).await, "NoFreeRelayer", "an earlier one was sent");
+    for id in [first.tx_id, r.tx_id] {
+        c.lock().unwrap().receipts.insert(id.unwrap(), false);
+    }
+    assert_eq!(next(&id).await, "Ok", "both failed");
+
+    // refused, then cut while it is sent again: it may be out
+    let p = s.prepare(ask(false, 33)).await.unwrap();
+    let q = op.quote(p.clone(), path()).await.unwrap();
+    needs(q.gas_limit * 2);
+    let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
+    row(&id, "SimRefused").await;
+    c.lock().unwrap().stall = true;
+    let (op, of) = (s.sdk().op(), id.clone());
+    let cut = tokio::spawn(async move { op.resend(of, q).await });
+    row(&id, "Signed").await;
+    cut.abort();
 }
 
 /// ZAP-0077's hidden-amount row: the key is held to the recipient's UA here, the recipient named in no read, the credit found

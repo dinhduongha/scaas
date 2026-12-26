@@ -37,8 +37,24 @@ pub struct ZetherAnonAuditRequest {
     pub bound_bits: Option<u32>,
 }
 
+// CLI-SDK-0002: a log line never holds a hidden amount, nor which deposit a spend is of
+crate::text::variant_only!(ZetherAnonAuditAmount {
+    Public { .. },
+    Value { .. },
+    Absent,
+    Taxed { .. },
+    AboveBound,
+    Refused,
+});
+crate::text::variant_only!(ZetherAnonAuditLink {
+    Label { .. },
+    Unlisted,
+    Absent,
+    Refused,
+});
+
 /// An amount as the auditor sees it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonAuditAmount {
     /// public on chain: a public deposit's denomination, a public payout or ragequit
     Public { amount: String },
@@ -64,7 +80,7 @@ pub struct ZetherAnonAuditLeg {
 }
 
 /// A spend's auditor link.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonAuditLink {
     /// the spend's deposit, `0x` + 64 hex
     Label { label: String },

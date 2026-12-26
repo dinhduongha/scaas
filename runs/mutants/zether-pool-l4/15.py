@@ -26,6 +26,6 @@ TASKS["15"] = [
     ("cust-request-ragequit-shown", [(_C, "Ok(shown(3, member, None, Member, Nobody))", "Ok(shown(3, member, None, Member, TheGroup))")], _ROWS, "who holds it"),
     ("cust-version-ragequit-shown", [(_C, "Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))", "Ok(shown(2, verdict(g, &q, a)?, None, Member, TheGroup))")], _ROWS, "who holds it"),
     # an approval that is not kept, and one kept under another record's name
-    ("cust-approval-not-kept", [(_C, "    put(at, &name, sealed.ok_or(SdkError::Internal)?).await", "    let _ = (at, &name);\n    sealed.ok_or(SdkError::Internal).map(|_| ())")], _KEPT, "custody_kept_for_the_landed_version"),
+    ("cust-approval-not-kept", [(_C, "    put(at, &name, &sealed).await", "    let _ = (at, &name, &sealed);\n    Ok(())")], _KEPT, "custody_kept_for_the_landed_version"),
     ("cust-second-approval-replaces-the-first", [(_C, 'format!("{digest}{member}")', 'format!("{version}")')], _KEPT, "both kept"),
 ]

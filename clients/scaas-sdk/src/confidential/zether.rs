@@ -18,6 +18,7 @@ use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex, PoisonError};
+use zeroize::Zeroizing;
 
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 /// The purposes a Zether UA signs a SCaaS struct under (`sign_scaas`'s choices).
@@ -535,19 +536,19 @@ pub(super) fn payment_words(
     ),
     mut owed: Vec<Leg>,
     id: Value,
-) -> Result<Vec<u8>, SdkError> {
+) -> Result<Zeroizing<Vec<u8>>, SdkError> {
     owed.sort_unstable();
     let owed: Vec<_> = owed.iter().map(|(u, a)| (hex(u), a)).collect();
-    let all = json!([
+    let all = (
         chain_uid.to_ascii_lowercase(),
         hex(token),
         hex(from),
         batch.to_string(),
         nonce.to_string(),
         owed,
-        id
-    ]);
-    serde_json::to_vec(&all).map_err(|_| SdkError::Internal)
+        id,
+    );
+    super::json_bytes(&all)
 }
 
 /// `reads` with the nonce that the refused attempts of the payment `what` hold taken as its own, and their ids; as they were

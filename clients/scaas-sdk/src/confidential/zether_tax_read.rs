@@ -707,8 +707,7 @@ pub(crate) fn sealer(seed: &OpenSeed, ua: W) -> Result<ZetherPoolSpend, SdkError
 
 impl Sealed {
     fn seal(h: &ZetherPoolSpend, name: &str, r: &Record) -> Result<Value, SdkError> {
-        let plain = serde_json::to_vec(&(name, r)).map_err(|_| SdkError::Internal)?;
-        let plain = zeroize::Zeroizing::new(plain);
+        let plain = super::json_bytes(&(name, r))?;
         let sealed = Sealed {
             from: hex(&h.ua()),
             record: h.seal_record(PAID_RECORD, true, &plain)?,

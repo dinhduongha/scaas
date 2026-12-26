@@ -13,6 +13,18 @@ use sha3::{Digest, Keccak256};
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-ua's feature `test-hooks` is test-only: never in a release build");
 
+/// `Debug` of the name alone: for a type that holds hidden amounts, a reference or its salt.
+#[allow(unused_macros)]
+macro_rules! name_alone {
+    ($($t:ident),*) => {$(
+        impl core::fmt::Debug for $t {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.debug_struct(stringify!($t)).finish_non_exhaustive()
+            }
+        }
+    )*};
+}
+
 #[cfg(feature = "fam-algorand")]
 pub mod algorand;
 #[cfg(feature = "fam-arweave")]

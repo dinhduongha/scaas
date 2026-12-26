@@ -665,7 +665,7 @@ impl Slot {
 
     /// `r` as `sdk.state` keeps it: sealed, with the payment's name in it.
     pub(crate) fn seal(&self, r: &Record) -> Result<Value, SdkError> {
-        let plain = serde_json::to_vec(&(&self.name, r)).map_err(|_| SdkError::Internal)?;
+        let plain = super::json_bytes(&(&self.name, r))?;
         let of = &PqzPoolRecordScope::Ua;
         Ok(self.h.pool_record_seal(PAID_RECORD, of, &plain)?.into())
     }

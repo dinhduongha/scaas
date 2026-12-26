@@ -6,7 +6,7 @@
 // Tasks 11, 13, 14 and 16 make the calls that take these
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::pool::on_handle;
+use super::pool::{open_record, seal_record};
 use super::pool_store::{begin_again, get, replace, Name, Shelf};
 use super::words::W;
 use crate::text::hex;
@@ -347,25 +347,11 @@ fn name() -> Name {
 }
 
 fn open_list(h: &ZetherPoolSpend, sealed: &str) -> Result<Held, SdkError> {
-    let r = on_handle(
-        h,
-        "poolOpenRecord",
-        &json!({"recordType": KIND, "uaScope": true, "record": sealed}),
-    )?;
-    let plain = r.get("plaintext").and_then(Value::as_str);
-    let plain = crate::text::unhex(plain.ok_or(SdkError::Internal)?)?;
-    serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
+    open_record(h, KIND, true, sealed)
 }
 
 fn seal_list(h: &ZetherPoolSpend, l: &Held) -> Result<String, SdkError> {
-    let plain = super::pool::json_bytes(l)?;
-    let r = on_handle(
-        h,
-        "poolSealRecord",
-        &json!({"recordType": KIND, "uaScope": true, "plaintext": hex(&plain)}),
-    )?;
-    let sealed = r.get("record").and_then(Value::as_str);
-    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())
+    seal_record(h, KIND, true, l)
 }
 
 /// The list this wallet keeps of the UA whose items `at` holds; none kept: nothing confirmed.

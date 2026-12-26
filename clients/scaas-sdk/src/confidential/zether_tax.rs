@@ -477,7 +477,7 @@ pub(super) fn shown(
     fields: &[ReviewField],
     changes: &[ZetherTaxChange],
 ) -> Result<String, SdkError> {
-    let b = serde_json::to_vec(&(fields, changes)).map_err(|_| SdkError::Internal)?;
+    let b = super::json_bytes(&(fields, changes))?;
     Ok(hex(&scaas_ua::keccak256(&b)))
 }
 

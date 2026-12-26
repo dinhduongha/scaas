@@ -107,7 +107,8 @@ fn tag(secret: &[u8], label: &[u8], r: &[u8; 16], data: &[u8]) -> Result<[u8; 48
     let mut out = [0u8; 48];
     let (a, b) = out.split_at_mut(16);
     a.copy_from_slice(r);
-    b.copy_from_slice(&hmac_sha256(&k, &[&r[..], data].concat()));
+    // `data` has the payment's amounts: its copy is cleared as the caller's is
+    b.copy_from_slice(&hmac_sha256(&k, &Zeroizing::new([&r[..], data].concat())));
     Ok(out)
 }
 

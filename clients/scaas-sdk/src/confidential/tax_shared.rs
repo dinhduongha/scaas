@@ -125,3 +125,25 @@ pub(super) fn bytes(s: &str) -> Result<Vec<u8>, SdkError> {
     }
     unhex(s)
 }
+
+/// `t` as JSON, in a buffer cleared on drop and never regrown (a grown one leaves its earlier part uncleared on the
+/// heap): a record's plaintext and a command that carries it.
+pub(crate) fn json_bytes<T: serde::Serialize>(
+    t: &T,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
+    struct Len(usize);
+    impl std::io::Write for Len {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0 += b.len();
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut n = Len(0);
+    serde_json::to_writer(&mut n, t).map_err(|_| SdkError::Internal)?;
+    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(n.0));
+    serde_json::to_writer(&mut *b, t).map_err(|_| SdkError::Internal)?;
+    Ok(b)
+}
