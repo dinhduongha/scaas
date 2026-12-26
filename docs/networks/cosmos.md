@@ -366,8 +366,42 @@ and at `h` (`abci_query` with `height`, the answer naming it; a read not made en
   success (both failed, or the results are not answered): the reads do not say which of them used it. Neither job is
   `reverted`: each is settled as one that lost the sequence, and the fee that block took is the lane's cost, booked to
   no subject ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). Where the results are answered and one of
-  the two carries the SDK's wrong-sequence code (codespace `sdk`, code 32; from knowledge, read at the pinned release
-  before code relies on it), that one lost the sequence and the other used it.
+  the two carries the SDK's wrong-sequence code (codespace `sdk`, code 32; read at the pinned release, below), that
+  one lost the sequence and the other used it.
+
+**What leaves the sequence unused, and whose it is** (controller call 2026-12-27; read at Cosmos SDK v0.53.6 and
+CometBFT v0.38.21, the releases of the devnet's `wasmd` v0.61.15, and not run; a chain on another release, or with a
+handler of its own, is read again). The ante handler runs on a copy of the state that is written only when the whole
+handler passed. Before the sequence is raised it checks the gas limit against the block's maximum (`sdk` 41), a
+timeout the node does not sign and the memo (`sdk` 12), meters the transaction's size, takes the fee (`sdk` 5), reads
+the key, and compares the sequence (`sdk` 32) before it verifies the signature (`sdk` 4); out of gas in any of them
+is `sdk` 11. After it only IBC's check of a redundant relay runs. The order decides nothing: a failure anywhere in
+the handler drops all of it, so no fee is paid, no sequence is raised, and the result carries no event. A failure
+before the handler leaves the same (`sdk` 11, no block gas left to run the transaction). A failure of the messages
+comes after the handler's write: the sequence is raised, the fee is paid, and the result carries the handler's events
+(`tx` with `fee` and `acc_seq`). **Codespace and code do not tell the two sides apart:** `sdk` 11 (out of gas) and
+`sdk` 5 (insufficient funds) come from both. So the two heights above decide and never the code. A second sign,
+SPECIFIED: where the block's results are answered, a failed result that carries events passed the handler and has
+used its sequence, whatever state the endpoint still keeps; a result without events shows nothing by itself, since a
+chain's own handler may emit none. Of a failure that left the sequence unused:
+
+- `sdk` 32 is raised in one place: the account's sequence was not `s` when the transaction ran. It is the slot's
+  own. It does not say on which side: with the sequence above `s` the bytes can never land, and the job lost the
+  sequence; with it at or below `s` they still can, and the job is not settled.
+- `sdk` 5 is the fee: the lane account's balance did not cover the fee that the bytes sign, and nothing else in or
+  before the handler raises it. It is the balance kind of the common rule, the lane's by what the chain itself
+  computed, and holds that job alone until the lane's balance covers the fee (SPECIFIED: no lane balance is read).
+- Any other is the chain's or the lane's and no job's. A block holds a transaction only after a node's `CheckTx` ran
+  the same handler on the same bytes: what a job's fields move, the size and the gas of the bytes, is refused
+  there, at the send, and what fails at delivery is what moved in between (the block's gas, a parameter of the
+  chain, the lane's account) or what a proposer listed unchecked. Where the application has a mempool of its own,
+  the SDK's default proposal handlers run the handler on each transaction of a proposal and keep such a one out of
+  a block; `wasmd` sets none, so there a block can list it.
+
+On a node that does not keep invalid transactions in its cache (CometBFT's default) the same bytes can be sent and
+listed again. Tests, on the localnet: a transaction that passes `CheckTx` and fails in the handler at delivery, once
+by the sequence and once by the fee's balance, carries no event, pays no fee and leaves the sequence; one whose
+messages run out of gas carries `tx` events, pays its fee and has raised the sequence, under the same code 11.
 
 **Before a nonce's read ends a job** the scan has covered every block up to the height of that read: a later listing
 of the same hash that succeeded is `mined`, and the nonce alone would call it `consumed`. **At most two unsettled jobs
