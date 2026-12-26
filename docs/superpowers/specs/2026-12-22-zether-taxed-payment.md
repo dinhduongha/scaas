@@ -343,11 +343,12 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      of a proof that the wallet's own
      reference verifier accepts against the record and its own current account or note**: `ProofRejected` on
      this route, and on the pool route the refusal of whichever check takes the auditor key first
-     (`BadAuditorLink`, `BadTaxSigma`). **A row the chain has decided keeps no proof to check:** there only
-     the chain's `ProofRejected` (the transaction's, or the wallet's own simulation of it) makes the read,
-     without that check, and a relayer's word makes none (controller call 2026-12-26; owner: no, the owner may
-     override; review row TX-11; SPECIFIED: as built, UNAUDITED, a decided row keeps the last answer its send
-     got, the gateways' among them, and the read is made on it). The auditor key is the one value of the record a verifier takes from
+     (`BadAuditorLink`, `BadTaxSigma`). **A row the chain has decided keeps no proof to check:** the
+     `ProofRejected` that stands on it makes the read without that check, a relayer's word too (controller call
+     2026-12-26; owner: no, the owner may override; review row TX-11). Nothing of that row can land any more, so
+     such a word costs at most one more read; while a row may still land, the wallet's own verifier decides, as
+     above. BUILT, UNAUDITED: the SDK's `changed`; test `ztax_proof_rejected_reads_once` for a row that may
+     still land, the decided row's half has no test of its own. The auditor key is the one value of the record a verifier takes from
      state, so such a refusal means it was replaced: on the pool route, which names no auditor (ABS-0009). On
      this route a replaced shared auditor is refused `AuditorNotListed` before the proof and a listed
      auditor's key never changes (ABS-0007, ABS-0011), so the case no longer fires for that reason and stays
