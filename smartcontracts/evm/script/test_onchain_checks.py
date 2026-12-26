@@ -82,7 +82,9 @@ def neg_and_reads(tmp, rpc):
 def note(tmp):
     book = f"deployments/onchain-{NET}-g.json"
     e = [{"sig": f"{n}()", "sel": s, "mut": "nonpayable"} for n, s in (("a", "00000001"), ("b", "00000002"))]
-    cov = {"groups": {"g": {"X": {"entries": e}, "NormalPqzToken": {"entries": [dict(e[0])]}}}}
+    pq = {"sig": "mtxPqzPoolExclude(x)", "sel": "00000003", "mut": "nonpayable"}
+    x = {"X": {"entries": e}, "NormalPqzToken": {"entries": [dict(e[0])]}, "GovernanceRouter": {"entries": [pq]}}
+    cov = {"groups": {"g": x}}
     json.dump(cov, open(os.path.join(tmp, "coverage.json"), "w"))
     rec, reasons = os.path.join(tmp, f"records-{NET}-g.jsonl"), os.path.join(tmp, "reasons.json")
     row = {"net": NET, "to": "0x01", "label": "X", "sel": "00000001", "tx": "0x1", "gas": 1, "status": 1, "what": "a"}
@@ -94,7 +96,7 @@ def note(tmp):
         want(run(args)[0] == 1, "note: no record of the net fails")
         open(rec, "w").write(json.dumps(row) + "\n")
         rc, out = run(args)
-        want(rc == 1 and "(2 without a reason)" in out, "note: two entries not called, no reason: fails")
+        want(rc == 1 and "(3 without a reason)" in out, "note: three entries not called, no reason: fails")
         json.dump({"X": {"b(*": "why"}}, open(reasons, "w"))
         want(run(args)[0] == 1, "note: a PQZ entry not called without --no-pqz fails")
         rc, out = run([*args, "--no-pqz", "no node"])

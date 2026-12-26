@@ -374,6 +374,10 @@ def table(a):
             )
 
 
+# the GovernanceRouter's entries only a group on a node with the PQZ precompile calls (pqztax.py, pqzpool.py)
+ROUTER_PQ = ("mtxEnrolAuditorUA(", "mtxPqzPoolExclude(")
+
+
 def note(a):
     """The runs note's body: the table, then per net the entries not called (each with its reason from --reasons:
     {label: {sig glob: reason}}, `*` as the label for every contract), the negatives, the heaviest transactions, and
@@ -430,7 +434,8 @@ def note(a):
                         for pat, r in rs.get(key, {}).items():
                             if not why and fnmatch.fnmatchcase(e["sig"], pat):
                                 why = r
-                    if not why and a.no_pqz and "Pqz" in lb and c.get("via") is None:
+                    pqz = "Pqz" in lb or e["sig"].startswith(ROUTER_PQ)
+                    if not why and a.no_pqz and pqz and c.get("via") is None:
                         why = f"no PQZ group ran: {a.no_pqz}"
                     if not why and c.get("via"):
                         why = "a library / module entry: runs only through " + ", ".join(c["via"])
