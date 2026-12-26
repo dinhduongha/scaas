@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {console2, Vm} from "forge-std/Test.sol";
-import {GasBurner} from "../PqzStateGas.t.sol";
+import {GasBurner, RowBurner} from "../PqzStateGas.t.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolTaxFixture} from "./PqzPoolTaxFixture.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
@@ -15,10 +15,13 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 ///         17's greatest length there (`vectors/pqz-pool/<set>/max-proof-len.json`). Each figure is pinned and held to its own
 ///         limit: regular to `2^24` (EIP-7825), the sum to a block of 100 M (EIP-8037); whether it fits 60 M is logged. An opening
 ///         token's fee leg has its own group and exceeds `2^24` (the spec's `(1, 1, 2)`): its rows say so and the entry refuses
-///         none (PTX-0041). The `PQZ` price of op 17 is not calibrated: a stand-in burns op 11's provisional 5,900,000. UNAUDITED.
+///         none (PTX-0041). `PQZ` op 17 costs its row of the tree's own schedule (`chain/engine-pqz.json`, calibrated 2026-12-26) and the
+///         input charge; an opening token makes no precompile call. Every row stands on its calldata floor (EIP-7976), so op 17's
+///         price moves none of them; what a registry-key form executes under its floor is measured by a dearer call. UNAUDITED.
 contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
     uint256 internal constant TX = uint256(1) << 24;
     uint256 internal constant BLOCK = 100_000_000;
+    uint256 internal constant PROBE = 6_000_000; // added to op 17's price: the execution is then the larger side
 
     struct Row {
         bool f;
@@ -67,7 +70,7 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
         bool red;
         for (uint256 i; i < r.length; ++i) {
             uint256 snap = vm.snapshotState();
-            (uint256 g, uint256 st) = _measure(s, a, r[i]);
+            (uint256 g, uint256 st) = _measure(s, a, r[i], 0);
             vm.revertToState(snap);
             string memory name =
                 string.concat("POOLTAXGAS S", s ? "1" : "0", "F", r[i].f ? "1" : "0", "A", a ? "1" : "0");
@@ -77,12 +80,22 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
             assertEq(g > TX, s && r[i].f, string.concat(name, ": regular against 2^24"));
             assertLe(g + st, BLOCK, string.concat(name, ": regular + state"));
             if (g != r[i].regular || st != r[i].state) red = true;
+            if (s) continue;
+            snap = vm.snapshotState();
+            (uint256 dear,) = _measure(s, a, r[i], PROBE);
+            vm.revertToState(snap);
+            assertGt(dear, g, string.concat(name, ": control, the dearer call is above the floor"));
+            uint256 exec = dear - PROBE;
+            console2.log(
+                string.concat(name, " | execution, under the floor by, under 2^24 by"), exec, g - exec, TX - exec
+            );
+            assertLe(exec, g, string.concat(name, ": the execution is above the floor"));
         }
         assertFalse(red, "a gas pin moved (POOLTAXGAS rows)");
     }
 
     /// The whole transaction's regular and state gas, every account and slot cold (`isolate`).
-    function _measure(bool s, bool a, Row memory x) internal returns (uint256 g, uint256 st) {
+    function _measure(bool s, bool a, Row memory x, uint256 extra) internal returns (uint256 g, uint256 st) {
         _mockOp(9, 1); // the row before cleared the mocks
         PqzPoolDigest memory d = _c(0xD);
         vm.mockCall(PQZ, abi.encodePacked(uint8(13)), abi.encode(d, d));
@@ -98,9 +111,11 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
             v = _sign(tok, VKEY, y);
         }
         bytes memory call = abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, proof, v));
+        uint256 price =
+            s ? 0 : _schedulePrice(17, _ptax().poolTaxPsid(), _ptax().poolPayWithTaxStatement(p.b, p.o).length);
         vm.clearMockedCalls();
         if (!s && x.env != 0) _envs(p, true, true); // the registry's records only
-        vm.etch(PQZ, address(new GasBurner(5_900_000 - 2_900)).code);
+        if (!s) vm.etch(PQZ, address(new RowBurner(price + extra)).code);
         vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         (bool ok, bytes memory ret) = address(tok).call(call);
         if (!ok) {

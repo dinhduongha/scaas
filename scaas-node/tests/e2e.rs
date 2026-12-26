@@ -3243,6 +3243,145 @@ async fn router_op_signed_by_an_eoa() {
 }
 
 alloy::sol! {
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta);
+}
+
+/// CTR-GOV-0038 (plan RH4) on the real contracts: the owner EOA, with no gas, sets the role-holder level of a token and of a DEX
+/// through the router, each a `ua_metatx` job relayed at fee 0. A level out of range and a grant the new level refuses are `dead`
+/// by the contract's decoded error with nothing sent (the lane's nonce stands); the first job sent again is `consumed`.
+#[tokio::test]
+#[ignore]
+async fn role_holder_level_set_by_an_eoa() {
+    let chain_id = 31954;
+    let (_anvil, rpc) = start_anvil(chain_id, 31954).await;
+    let owner = small_key(0x61D); // never funded
+    let dep = deploy(&rpc, chain_id, owner.address());
+    let at = |k: &str| -> Address { dep[k].as_str().unwrap().parse().unwrap() };
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let (router, factory) = (at("governance_router"), at("token_factory"));
+    let deployer = key(DEPLOYER);
+    let id = owner.address().into_word();
+    let dex = create(
+        &rpc,
+        &deployer,
+        factory,
+        createDexCall {
+            version: 1,
+            initArgs: DexConfig {
+                owner: id,
+                relayerSharePpm: 0,
+                treasury: Address::repeat_byte(0x7a),
+                listedOnly: false,
+                grantDelay: 0,
+                rescueTo: Address::ZERO,
+                features: U256::ZERO,
+                lockedFeatures: U256::ZERO,
+            }
+            .abi_encode()
+            .into(),
+            salt: B256::repeat_byte(0x61),
+        }
+        .abi_encode(),
+    )
+    .await;
+    let token = create(
+        &rpc,
+        &deployer,
+        factory,
+        createTokenCall {
+            kind: 0,
+            version: 1,
+            initArgs: TokenConfig {
+                name: "Level".into(),
+                symbol: "LVL".into(),
+                decimals: 6,
+                features: U256::from(3u8), // PAYABLE, MINT
+                owner: id,
+                ..Default::default()
+            }
+            .abi_encode()
+            .into(),
+            salt: B256::repeat_byte(0x62),
+        }
+        .abi_encode(),
+    )
+    .await;
+    let op = |entry: &str, target: Address, nonce: u64, mut args: Value| {
+        args["target"] = json!(format!("{target:#x}"));
+        args["chainUid"] = json!(format!("{uid:#x}"));
+        signed_op(
+            &owner,
+            json!({"entry": entry, "contract": "gov_router", "token": format!("{router:#x}"), "args": args,
+                "envelope": envelope(owner.address(), U256::from_be_slice(target.as_slice()), nonce)}),
+            chain_id,
+            uid,
+        )
+    };
+    let set = |target, nonce, level: u8| {
+        op(
+            "mtxSetRoleHolderLevel",
+            target,
+            nonce,
+            json!({"level": level}),
+        )
+    };
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{token:#x}")],
+        ..Default::default()
+    }));
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let cfg = ChainCfg {
+        governance_routers: vec![router],
+        ..chain_cfg(chain_id, &rpc, None)
+    };
+    let mut s = Submitter::start(
+        Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
+        external_pull,
+        cfg.clone(),
+        "e2e-level".into(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    let grant =
+        json!({"bit": 1, "account": format!("{:#x}", Address::repeat_byte(0xe0).into_word())});
+    for (id, op, want, why) in [
+        (1, set(token, 0, 2), "mined", ""),
+        (2, set(dex, 0, 1), "mined", ""),
+        (3, set(token, 1, 3), "dead", "RoleHolderLevelInvalid"),
+        (
+            4,
+            op("mtxGrantRole", token, 1, grant),
+            "dead",
+            "RoleNotContract",
+        ),
+        (5, set(token, 0, 2), "consumed", ""),
+    ] {
+        state
+            .lock()
+            .unwrap()
+            .jobs
+            .push(json!({"id": id, "kind": "ua_metatx", "op": op}));
+        run_outbox(&mut s).await;
+        let g = state.lock().unwrap();
+        let r = g.reports.iter().rev().find(|r| r["job_id"] == id).unwrap();
+        assert_eq!(r["chain_state"], want, "{r}");
+        assert!(r["error"].as_str().unwrap_or_default().contains(why), "{r}");
+    }
+    let level = |t| view(&rpc, t, roleHolderLevelCall {});
+    assert_eq!((level(token).await.level, level(dex).await.level), (2, 1));
+    let lane = IMtxIds::mtxNonceCall {
+        from: owner.address().into_word(),
+        batch: U256::from_be_slice(token.as_slice()),
+    };
+    assert_eq!(
+        view(&rpc, router, lane).await,
+        U256::from(1u64),
+        "the two refusals sent nothing"
+    );
+}
+
+alloy::sol! {
     function predictAddress(bytes32 creatorId, uint16 contractClass, uint16 kind, bytes32 salt) external view returns (address);
     function isDex(address dex) external view returns (bool);
     function isToken(address token) external view returns (bool);
@@ -3629,6 +3768,7 @@ alloy::sol! {
     function epoch(address token) external view returns (uint64);
     // T66b §4.5 (CTR-TOK-0030): a token release names its body modules in `implArgs`, one named struct; `modules()` lists them
     struct ImplArgs { address[] modules; }
+    struct RegulatedImplArgs { bytes32 complianceRegistryCodehash; address[] modules; }
     function implementationOf(uint8 kind, uint64 version) external view returns (address);
     function modules() external view returns (address[]);
 }
@@ -5355,6 +5495,18 @@ mod pqz3f {
         function transferSingleStatement(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck,
             bytes32 binding) external view returns (bytes);
         function pqzRevokeVerifier(bytes32 chainUid_) external; // CTR-GOV-0028: the token's chain word
+        function pqzScopedKeyDigest(bytes32 ua, uint8 keyClass, bytes32 chainUid, address token, uint64 version,
+            bytes32 pqzKeyHash) external pure returns (bytes32); // what an `R_REG` proof of a scoped key binds
+        function implementationOf(uint8 kind, uint64 version) external view returns (address);
+        // the token's auditor list (ABS-0003, 0004, 0006), bit 32's holder
+        function grantRole(uint8 bit, bytes32 holder, bytes32 chainUid_) external;
+        struct ConsentInner { uint16 index; bytes sig; } // `UASig` of the registry, declared here for the selector
+        struct ConsentMember { uint16 index; ConsentInner[] members; bytes sig; }
+        struct Consent { bytes keyData; bytes signature; ConsentMember[] members; }
+        function enrolAuditorUA(bytes32 auditor, Consent consent, bytes32 chainUid_) external;
+        function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+        function disableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+        function setUaAuditor(bytes32 ua, bytes32 auditorUA, bytes32 chainUid_) external;
         function setTokenKindEnabled(uint8 kind, bool on, bytes32 chainUid) external;
         function latestTokenEnvVersion(uint8 kind) external view returns (uint16);
         function latestVersion(uint8 kind) external view returns (uint64);
@@ -5362,6 +5514,11 @@ mod pqz3f {
         function mtxShield(bytes32 toUA, uint256 amount) external;
         function totalShielded() external view returns (uint256);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        // the taxed payment's configuration (PTX-0005, 0006, 0008), the issuer's
+        function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external;
+        function setConfTaxClass(uint8 taxClass, uint8 taxMode, uint32 rateMinPpm, uint32 rateMaxPpm, bool capped, uint64 floor,
+            bytes32 chainUid_) external;
+        function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
         // group 3h (T58, T63): the debit record's view
         struct DebitRecordView { address prevBlob; uint64 p; uint16 deltaP; uint8 proofStore; uint64 shieldIn; uint64 keyVersion;
             uint64 prevCounter; bool hasPrev; }
@@ -5468,6 +5625,59 @@ fn linked_closure_in(
     (code, closure)
 }
 
+/// Every library the artifacts `roots` (file, contract) link and the base deploy did not write, deployed by `from`, a library
+/// after the ones it links itself: the `extra` of [`linked_closure`].
+async fn deploy_missing_libs(
+    rpc: &str,
+    chain_id: u64,
+    from: &PrivateKeySigner,
+    roots: &[(String, String)],
+) -> BTreeMap<String, Address> {
+    let read = |p: String| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}")))
+            .unwrap()
+    };
+    let run = read(format!(
+        "{}/broadcast/Deploy.s.sol/{chain_id}/run-latest.json",
+        sc()
+    ));
+    let mut seen: Vec<String> = run["libraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l.as_str().unwrap().rsplit_once(':').unwrap().0.into())
+        .collect();
+    /// Post-order: `out` gets a library after every library it links.
+    fn walk(file: &str, name: &str, seen: &mut Vec<String>, out: &mut Vec<(String, String)>) {
+        let p = format!("{}/out/{file}/{name}.json", sc());
+        let art: Value = serde_json::from_str(
+            &std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}")),
+        )
+        .unwrap();
+        for (path, by) in art["bytecode"]["linkReferences"].as_object().unwrap() {
+            for lib in by.as_object().unwrap().keys() {
+                let id = format!("{path}:{lib}");
+                if !seen.contains(&id) {
+                    seen.push(id.clone());
+                    walk(path.rsplit('/').next().unwrap(), lib, seen, out);
+                    out.push((id, lib.clone()));
+                }
+            }
+        }
+    }
+    let mut order = Vec::new();
+    for (file, name) in roots {
+        walk(file, name, &mut seen, &mut order);
+    }
+    let mut extra = BTreeMap::new();
+    for (id, lib) in order {
+        let file = id.rsplit(['/', ':']).nth(1).unwrap().to_string();
+        let (code, _) = linked_closure_in(chain_id, Some(&file), &lib, &extra);
+        extra.insert(id, deploy_code(rpc, from, code).await);
+    }
+    extra
+}
+
 /// T66b §4.5: `kind`'s body modules as (artifact file, contract) in its `implArgs` order, from the generated
 /// `script/KindModules.sol` (`kindModuleNames`, the list DeployBase reads).
 fn kind_module_names(kind: u8) -> Vec<(String, String)> {
@@ -5514,11 +5724,30 @@ async fn kind_modules(
 
 /// The typed `PqzAuth` digest of a debit statement (`PqzCore.authDigest`, pqz-core `pqz-vectors`'s `auth_digest`): the typehash,
 /// `op`, the 640 header bytes, `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)`, in the token's domain (the header's chainId, token, chainUid).
-fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
+/// `named`: the auditor a payment names, its UA, key version and flag (ABS-0001), zero words for none.
+fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8], named: (B256, u64, u8)) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
 bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
 bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)";
+    let mut o = [0u8; 32];
+    o[31] = op;
+    let h = keccak256(
+        [
+            &keccak256(T)[..],
+            &o[..],
+            &stmt[..640],
+            &keccak256(&stmt[640..])[..],
+            &keccak256(proof)[..],
+            &(named.0, named.1, U256::from(named.2)).abi_encode(),
+        ]
+        .concat(),
+    );
+    in_domain_of(stmt, h)
+}
+
+/// The EIP-712 digest of struct hash `h` in the domain of statement `stmt`'s token (its header's chainId, token, chainUid).
+fn in_domain_of(stmt: &[u8], h: B256) -> B256 {
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -5531,20 +5760,31 @@ bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)
         ]
         .concat(),
     );
-    let mut o = [0u8; 32];
-    o[31] = op;
+    keccak256([&[0x19, 0x01][..], &domain[..], &h[..]].concat())
+}
+
+/// The typed `PqzTaxAuth` digest of a taxed statement (`PqzTaxLib.authDigest`): the node's own row gives the type string, then
+/// op 16, the 1,024 header and block bytes, the class, `keccak256(stmt[1024..])`, `keccak256(proof)`, no named auditor.
+fn pqz_tax_auth_digest(class: u8, stmt: &[u8], proof: &[u8]) -> B256 {
+    let row = scaas_node::typed::rows()
+        .iter()
+        .find(|r| r.name == "PqzTaxAuth")
+        .unwrap();
+    let fields: Vec<String> = row.fields.iter().map(|(t, n)| format!("{t} {n}")).collect();
+    let word = |x: u8| U256::from(x).to_be_bytes::<32>();
     let h = keccak256(
         [
-            &keccak256(T)[..],
-            &o[..],
-            &stmt[..640],
-            &keccak256(&stmt[640..])[..],
+            &keccak256(format!("PqzTaxAuth({})", fields.join(",")))[..],
+            &word(16)[..],
+            &stmt[..1024],
+            &word(class)[..],
+            &keccak256(&stmt[1024..])[..],
             &keccak256(proof)[..],
-            &[0; 96], // no auditor is named (ABS-0001)
+            &[0; 96],
         ]
         .concat(),
     );
-    keccak256([&[0x19, 0x01][..], &domain[..], &h[..]].concat())
+    in_domain_of(stmt, h)
 }
 
 /// A fresh `fndsa512` UA (the PQ signer a PQZ key needs, verified in Solidity on anvil) registered with an unproven PQZ key of the
@@ -5592,16 +5832,25 @@ impl PqHolder {
         )
         .await;
         // the registry's own key hash of a PQZ key (`keyHashOf(pqz-mlwe, key)`, not its keccak)
-        let kh = view(
-            rpc,
-            registry,
-            pqz3f::keyHashOfCall {
-                kind: 0x0142,
-                keyData: pqz_key.clone().into(),
-            },
-        )
-        .await;
-        let ph = keccak256(&pqz_pop);
+        // no key: both words 0 (a holder with scoped keys only)
+        let (kh, ph) = if pqz_key.is_empty() {
+            (B256::ZERO, B256::ZERO)
+        } else {
+            let kind = 0x0142;
+            let key_data = pqz_key.clone().into();
+            (
+                view(
+                    rpc,
+                    registry,
+                    pqz3f::keyHashOfCall {
+                        kind,
+                        keyData: key_data,
+                    },
+                )
+                .await,
+                keccak256(&pqz_pop),
+            )
+        };
         let rd = view(
             rpc,
             registry,
@@ -5639,14 +5888,14 @@ impl PqHolder {
         me
     }
 
-    /// K3-0003: its scoped version 0 for `scope` (class 3, the token; the opening off: no KEM key), signed under
+    /// K3-0003: its scoped `version` for `scope` (class 3, the token; the opening off: no KEM key), signed under
     /// `PURPOSE_PQZ_SCOPED_KEY` over the registry's `pqzScopedKeyRecordDigest`, then the proof bytes stored.
     async fn register_scoped(
         &self,
         rpc: &str,
         registry: Address,
         deployer: &PrivateKeySigner,
-        scope: Address,
+        (scope, version): (Address, u64),
         pqz_key: Vec<u8>,
         pqz_pop: Vec<u8>,
     ) {
@@ -5671,7 +5920,7 @@ impl PqHolder {
                 keyClass: 3,
                 chainUid: uid,
                 token: scope,
-                version: 0,
+                version,
                 pqzKeyHash: kh,
                 pqzPopHash: ph,
                 openKemHash: B256::ZERO,
@@ -5695,7 +5944,7 @@ impl PqHolder {
             R::setPqzScopedKeyCall {
                 ua: self.ua,
                 scope,
-                version: 0,
+                version,
                 pqzKey: pqz_key.into(),
                 pqzPopHash: ph,
                 openKem: no_kem,
@@ -5716,7 +5965,7 @@ impl PqHolder {
             R::storePqzScopedPopCall {
                 ua: self.ua,
                 scope,
-                version: 0,
+                version,
                 pqzPop: pqz_pop.into(),
             }
             .abi_encode(),
@@ -5763,6 +6012,13 @@ struct OffchainStack {
     verifier: PrivateKeySigner,
     from: PqHolder,
     to: PqHolder,
+    /// Kind 12's tax account.
+    tax: Option<PqHolder>,
+    /// The list stack's shared auditor.
+    auditor: Option<PqHolder>,
+    /// The token's release, the reference verifier's `[releases]`, and the set it is built at.
+    release: Address,
+    set: String,
     /// The set's ciphertext part lengths (`PqzSet.PK`, `PqzSet.V`).
     pk_len: usize,
     v_len: usize,
@@ -5774,6 +6030,13 @@ async fn offchain_stack(chain_id: u64) -> OffchainStack {
 
 /// Round 3t (CTR-PQZ-0036): the stack with `verifierFee = verifierFeeMax = vf`.
 async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
+    offchain_stack_of(chain_id, vf, 4, false).await
+}
+
+/// The stack of `kind` 4 (`NormalPqzToken`), or 12 (`NormalPqzRegulatedToken`, the taxed confidential payment's): the deployer
+/// is its issuer too, and a third holder is the tax account. `list`: the token has a shared auditor (mode OPTIONAL) and bit 32,
+/// which the deployer holds, and no holder has a PQZ key yet (the test registers real ones, [`RealPqz::scoped`]).
+async fn offchain_stack_of(chain_id: u64, vf: u64, kind: u8, list: bool) -> OffchainStack {
     let deployer = key(DEPLOYER);
     let (anvil, rpc) = start_anvil(chain_id, chain_id as u16).await;
     let dep = deploy(&rpc, chain_id, deployer.address());
@@ -5785,36 +6048,24 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
             .unwrap()
     };
     let (factory, registry) = (at("token_factory"), at("ua_registry"));
-    let mut extra = BTreeMap::new();
-    // pqz-pool L2 Task 6: `PqzStateLib` links `PqzPoolInitLib` (the pool's resolution), so that one first; Task 10:
-    // module O links `PqzPoolDepositLib` (step 1); Task 11: `PqzPoolDepositLib` and module O link `PqzPoolStmtLib` (step 2's
-    // statement), so that one before it, and module O the two pool hash libraries (`_poolHash`), which link nothing; Task 13:
-    // module O links `PqzPoolWithdrawLib` (the spends), which links nothing; Task 17: module O links `PqzPoolExitLib` (the
-    // ragequit), which links nothing; Task 21: module O links `PqzPoolViewLib` (the views), which links nothing
-    for (dir, lib) in [
-        ("pqz/pool", "PqzPoolInitLib"),
-        ("pqz/pool", "PqzPoolStmtLib"),
-        ("pqz/pool", "PqzPoolHashMds"),
-        ("pqz/pool", "PqzPoolHashP2"),
-        ("pqz/pool", "PqzPoolDepositLib"),
-        ("pqz/pool", "PqzPoolWithdrawLib"),
-        ("pqz/pool", "PqzPoolExitLib"),
-        ("pqz/pool", "PqzPoolViewLib"),
-        ("pqz", "PqzBurnLib"),
-        ("pqz", "PqzStateLib"),
-        ("pqz", "PqzTransferLib"),
-        ("pqz", "PqzViewLib"),
-    ] {
-        let (code, _) = linked_closure(chain_id, lib, &extra);
-        extra.insert(
-            format!("src/{dir}/{lib}.sol:{lib}"),
-            deploy_code(&rpc, &deployer, code).await,
-        );
-    }
-    let (code, mut libs) = linked_closure(chain_id, "NormalPqzToken", &extra);
+    let face = if kind == 12 {
+        "NormalPqzRegulatedToken"
+    } else {
+        "NormalPqzToken"
+    };
+    let mut roots = kind_module_names(kind);
+    roots.push((format!("{face}.sol"), face.to_string()));
+    let extra = deploy_missing_libs(&rpc, chain_id, &deployer, &roots).await;
+    let (code, mut libs) = linked_closure(chain_id, face, &extra);
+    // spec 2026-11-05-regulated-kinds §5: the pinned registry code hash of a regulated kind; this token names no registry
+    let codehash = B256::repeat_byte(0xc0);
+    let core: Bytes = if kind == 12 {
+        codehash.abi_encode().into()
+    } else {
+        Bytes::new()
+    };
     // T66b §4.5: the kind's body modules, their link closures beside the face's, the modules pinned after the libraries
-    let (ms, mlibs) =
-        kind_modules(&rpc, chain_id, &deployer, factory, 4, Bytes::new(), &extra).await;
+    let (ms, mlibs) = kind_modules(&rpc, chain_id, &deployer, factory, kind, core, &extra).await;
     libs.extend(
         mlibs
             .into_iter()
@@ -5837,14 +6088,14 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     )
     .await;
     (env.deps, env.libs, env.libCodeHashes) = (vec![Address::ZERO], libs, hashes);
-    let ev = view(&rpc, factory, pqz3f::latestTokenEnvVersionCall { kind: 4 }).await + 1;
+    let ev = view(&rpc, factory, pqz3f::latestTokenEnvVersionCall { kind }).await + 1;
     let chain_uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
     send(
         &rpc,
         &deployer,
         factory,
         publishTokenEnvCall {
-            kind: 4,
+            kind,
             envVersion: ev,
             chainUid: chain_uid,
             env,
@@ -5852,17 +6103,26 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         .abi_encode(),
     )
     .await;
-    let ver = view(&rpc, factory, pqz3f::latestVersionCall { kind: 4 }).await + 1;
+    let ver = view(&rpc, factory, pqz3f::latestVersionCall { kind }).await + 1;
     send(
         &rpc,
         &deployer,
         factory,
         deployTokenImplementationCall {
-            kind: 4,
+            kind,
             version: ver,
             envVersion: ev,
             initcode: code.into(),
-            implArgs: ImplArgs { modules: ms }.abi_encode().into(),
+            implArgs: if kind == 12 {
+                RegulatedImplArgs {
+                    complianceRegistryCodehash: codehash,
+                    modules: ms,
+                }
+                .abi_encode()
+                .into()
+            } else {
+                ImplArgs { modules: ms }.abi_encode().into()
+            },
             chainUid: chain_uid,
         }
         .abi_encode(),
@@ -5873,7 +6133,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         &deployer,
         factory,
         pqz3f::setTokenKindEnabledCall {
-            kind: 4,
+            kind,
             on: true,
             chainUid: chain_uid,
         }
@@ -5881,15 +6141,47 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     )
     .await;
     let verifier = small_key(0x3f47);
+    let auditor = match list {
+        true => Some(PqHolder::register(&rpc, registry, &deployer, vec![], vec![]).await),
+        false => None,
+    };
     let c = TokenConfig {
         name: "SCaaS PQZ OFFCHAIN".into(),
         symbol: "pqOFF".into(),
         decimals: 6,
-        features: U256::from(1u8), // PAYABLE
+        // PAYABLE; on kind 12 TAX (23), RELAY_FEE_MIN (33), TAX_ACCOUNT (34)
+        features: U256::from(if kind == 12 {
+            1u64 | 1 << 23 | 1 << 33 | 1 << 34
+        } else if list {
+            1 | 1 << 32 // AUDITOR: a token with a list
+        } else {
+            1
+        }),
         owner: deployer.address().into_word(),
+        roles: Roles {
+            issuer: if kind == 12 {
+                deployer.address().into_word()
+            } else {
+                B256::ZERO
+            },
+            ..Default::default()
+        },
+        reg: if kind == 12 {
+            RegulatedParams {
+                termsHash: B256::repeat_byte(0x7e),
+                taxRecipient: Address::repeat_byte(0x7a).into_word(),
+                ..Default::default()
+            }
+        } else {
+            Default::default()
+        },
         initialSupply: U256::from(1_000_000u64),
         initialHolder: deployer.address(),
         conf: ConfidentialConfig {
+            auditorKey: auditor
+                .as_ref()
+                .map_or(Bytes::new(), |a| a.ua.to_vec().into()),
+            auditorMode: if list { 2 } else { 0 },
             shieldScale: U256::from(1u8),
             maxShielded: U256::from(1u64 << 40),
             pqzVerifyMode: 1,
@@ -5907,7 +6199,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         &deployer,
         factory,
         createTokenCall {
-            kind: 4,
+            kind,
             version: ver,
             initArgs: c.abi_encode().into(),
             salt: B256::repeat_byte(0x3f),
@@ -5960,25 +6252,43 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     let hexb =
         |v: &Value| alloy::hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap();
     let pop = hexb(&row("registrations", &format!("mldsa65/{name}"))["pqzPop"]);
-    let from = PqHolder::register(
-        &rpc,
-        registry,
-        &deployer,
-        hexb(&row("pqzKeyRecords", &format!("fndsa512/{name}"))["pqzKey"]),
-        pop.clone(),
-    )
-    .await;
     let (key_a, key_b) = (
         hexb(&row("pqzKeyRecords", &format!("fndsa512/{name}"))["pqzKey"]),
         hexb(&row("pqzKeyRecords", &format!("mldsa87/{name}"))["pqzKey"]),
     );
-    let to = PqHolder::register(&rpc, registry, &deployer, key_b.clone(), pop.clone()).await;
+    let class1 = |k: &Vec<u8>| match list {
+        true => (vec![], vec![]),
+        false => (k.clone(), pop.clone()),
+    };
+    let (k, p) = class1(&key_a);
+    let from = PqHolder::register(&rpc, registry, &deployer, k, p).await;
+    let (k, p) = class1(&key_b);
+    let to = PqHolder::register(&rpc, registry, &deployer, k, p).await;
     // class 3 (K3-0003): each holder's version 0 scoped to the token, the other's portable key (a key is unique per UA, `pqzKeyUsed`;
     // pk_f != pk_t, KV-9), the proof bytes stored unchecked (no 0x0142 verifier on anvil)
-    from.register_scoped(&rpc, registry, &deployer, token, key_b, pop.clone())
+    if !list {
+        from.register_scoped(&rpc, registry, &deployer, (token, 0), key_b, pop.clone())
+            .await;
+        to.register_scoped(&rpc, registry, &deployer, (token, 0), key_a, pop.clone())
+            .await;
+    }
+    let tax = if kind == 12 {
+        let key = |n: &str| hexb(&row("pqzKeyRecords", &format!("{n}/{name}"))["pqzKey"]);
+        let tax =
+            PqHolder::register(&rpc, registry, &deployer, key("fndsa1024"), pop.clone()).await;
+        tax.register_scoped(
+            &rpc,
+            registry,
+            &deployer,
+            (token, 0),
+            key("msig-pq-native"),
+            pop,
+        )
         .await;
-    to.register_scoped(&rpc, registry, &deployer, token, key_a, pop)
-        .await;
+        Some(tax)
+    } else {
+        None
+    };
     // NET-ALL-0022: the word derived from block 0's hash and the chain id, the one the registry and the token hold
     let g = pr
         .get_block_by_number(0.into())
@@ -5988,6 +6298,12 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         .header
         .hash;
     let uid = B256::from(scaas_ua::chain_uid(&g.0, chain_id));
+    let release = view(
+        &rpc,
+        factory,
+        pqz3f::implementationOfCall { kind, version: ver },
+    )
+    .await;
     OffchainStack {
         _anvil: anvil,
         rpc,
@@ -5998,6 +6314,10 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         verifier,
         from,
         to,
+        tax,
+        auditor,
+        release,
+        set: name,
         pk_len: constant("PK"),
         v_len: constant("V"),
     }
@@ -6022,6 +6342,17 @@ impl OffchainStack {
         nonce: u64,
         own_tag: B256,
     ) -> (Value, Vec<u8>, Vec<u8>) {
+        self.pay_job(id, nonce, own_tag, None).await
+    }
+
+    /// `transfer_job_tagged`; with `real`, the payment names its auditor and its ciphertext and proof are real.
+    async fn pay_job(
+        &self,
+        id: i64,
+        nonce: u64,
+        own_tag: B256,
+        real: Option<&Audited<'_>>,
+    ) -> (Value, Vec<u8>, Vec<u8>) {
         use scaas_node::abi::{IPqzToken, UAMetaTransaction};
         let pr = ProviderBuilder::new()
             .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
@@ -6035,8 +6366,10 @@ impl OffchainStack {
                 })
                 .collect()
         };
-        let t = pqz3f::PqzTransferArgs {
-            p: 0,
+        let named = real.map_or((B256::ZERO, 0, 0), |r| r.named);
+        let mut t = pqz3f::PqzTransferArgs {
+            p: real.map_or(0, |_| 1), // a real balance: the one credit of this stack, the shield
+
             validUntilBlock: U256::from(block + 200),
             shieldIn: U256::ZERO,
             fromUA: self.from.ua,
@@ -6048,7 +6381,7 @@ impl OffchainStack {
             u: lanes(self.pk_len, 1).into(),
             vTo: lanes(self.v_len, 1).into(),
             vFrom: lanes(self.v_len, 1).into(),
-            vAuditor: Bytes::new(),
+            vAuditor: real.map_or(vec![], |_| lanes(self.v_len, 1)).into(),
             uFrom: Bytes::new(),
             sealedMemo: Bytes::new(),
             openingTo: Default::default(),
@@ -6067,39 +6400,47 @@ impl OffchainStack {
             feeRecipient: Address::ZERO,
         };
         let binding = view(&self.rpc, self.token, IPqzToken::envelopeBindingCall { m }).await;
-        let stmt = view(
-            &self.rpc,
-            self.token,
-            pqz3f::transferSingleStatementCall {
+        let statement = |t: &pqz3f::PqzTransferArgs| {
+            let c = pqz3f::transferSingleStatementCall {
                 t: t.clone(),
-                auditorUA: B256::ZERO,
-                auditorKeyVersion: 0,
-                auditorCheck: 0,
+                auditorUA: named.0,
+                auditorKeyVersion: named.1,
+                auditorCheck: named.2,
                 binding,
-            },
-        )
-        .await
-        .to_vec();
-        let proof = vec![0x9f; 96];
+            };
+            async move { view(&self.rpc, self.token, c).await.to_vec() }
+        };
+        let mut stmt = statement(&t).await;
+        let mut proof = vec![0x9f; 96];
+        if let Some(r) = real {
+            let c = r.pqz.ask(json!({"do": "encrypt", "seed": r.pqz.seed(self.from.ua, 0), "stmt": hx(&stmt), "amount": r.amount,
+                "pkTo": hx(&r.pk_to), "pkAuditor": hx(&r.pk_auditor), "rnd": hx(&keccak256(id.to_be_bytes())[..])}));
+            let part = |n: &str| Bytes::from(alloy::hex::decode(c[n].as_str().unwrap()).unwrap());
+            (t.u, t.vTo, t.vFrom, t.vAuditor) =
+                (part("u"), part("vTo"), part("vFrom"), part("vAuditor"));
+            stmt = statement(&t).await;
+            let a = r.pqz.ask(json!({"do": "debit", "stmt": hx(&stmt), "wit": c["wit"], "rnd": hx(&keccak256(&stmt)[..])}));
+            proof = alloy::hex::decode(a["proof"].as_str().unwrap()).unwrap();
+        }
         let pqz_auth = self
             .from
             .auth(
                 &self.rpc,
                 self.registry,
                 b"scaas.ua.purpose.zether-auth.v1",
-                pqz_auth_digest(1, &stmt, &proof),
+                pqz_auth_digest(1, &stmt, &proof, named),
             )
             .await;
         let h = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
-        let args = json!({"p": "0", "validUntilBlock": (block + 200).to_string(), "shieldIn": "0", "fromUA": format!("{:#x}", self.from.ua),
+        let args = json!({"p": t.p.to_string(), "validUntilBlock": (block + 200).to_string(), "shieldIn": "0", "fromUA": format!("{:#x}", self.from.ua),
             "keyVersion": "0", "toUA": format!("{:#x}", self.to.ua), "beneficiaryUA": format!("{:#x}", B256::ZERO), "salt": h(&[0x5a; 16]),
-            "ownTag": format!("{own_tag:#x}"), "u": h(&t.u), "vTo": h(&t.vTo), "vFrom": h(&t.vFrom), "vAuditor": "0x", "uFrom": "0x",
+            "ownTag": format!("{own_tag:#x}"), "u": h(&t.u), "vTo": h(&t.vTo), "vFrom": h(&t.vFrom), "vAuditor": h(&t.vAuditor), "uFrom": "0x",
             "sealedMemo": "0x", "openingTo": no_opening(), "openingAuditor": no_opening()});
         let envelope = json!({"from": format!("{:#x}", self.from.ua), "batch": "0", "nonce": nonce.to_string(), "validUntil": until.to_string(),
             "mode": 0, "relayer": format!("{:#x}", Address::ZERO), "fee": "0", "feeRecipient": format!("{:#x}", Address::ZERO)});
         let mut op = json!({"entry": "mtxConfidentialTransferSingle", "contract": "pqz", "token": format!("{:#x}", self.token),
             // round 3t (CTR-PQZ-0036): an OFFCHAIN debit names its proved fee word, word 256 of the statement the token built
-            "envelope": envelope, "args": {"args": args, "auditorUA": format!("{:#x}", B256::ZERO), "auditorKeyVersion": "0", "auditorCheck": 0,
+            "envelope": envelope, "args": {"args": args, "auditorUA": format!("{:#x}", named.0), "auditorKeyVersion": named.1.to_string(), "auditorCheck": named.2,
                 "proof": h(&proof), "pqzAuth": pqz_auth, "accHint": "0x",
                 "pqz_fee": U256::from_be_slice(&stmt[256..288]).to_string()},
             "auth": {"keyData": "0x", "signature": "0x", "members": []}});
@@ -6119,6 +6460,115 @@ impl OffchainStack {
             stmt,
             proof,
         )
+    }
+
+    /// A taxed payment from `from` to `to` in class 1 at 80,000 ppm, no fee leg, no envelope, no auditor (PTX-0031), at nonce
+    /// `nonce`: the job without a verdict, and the statement the token's `taxStatement` builds.
+    async fn tax_job(&self, id: i64, nonce: u64) -> (Value, Vec<u8>) {
+        use scaas_node::abi::{IPqzToken, UAMetaTransaction};
+        let pr = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
+        let block = pr.get_block_number().await.unwrap();
+        let h = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
+        let part = |n: usize| h(&[0, 0, 0, 0, 0, 0, 0, 1].repeat(n / 8));
+        let z = format!("{:#x}", B256::ZERO);
+        let ua = |x: B256| format!("{x:#x}");
+        let mut args = json!({"p": "0", "validUntilBlock": (block + 200).to_string(), "shieldIn": "0", "fromUA": ua(self.from.ua),
+            "keyVersion": "0", "beneficiaryUA": z, "salt": h(&[0x5a; 16]), "ownTag": z, "vFrom": part(self.v_len),
+            "payee": ua(self.to.ua), "taxAccount": ua(self.tax.as_ref().unwrap().ua), "feePayee": z, "taxClass": 1,
+            "taxRateLo": 80_000, "taxFloor": "0", "taxRateHi": 80_000, "taxCap": "0", "minAmt": "10", "feeRateLo": 0, "feeFloor": "0",
+            "payId": ua(B256::repeat_byte(0x1d)), "kemVersionPayee": "0", "kemVersionTax": "0", "uPay": part(self.pk_len),
+            "vNet": part(self.v_len), "vTax": part(self.v_len)});
+        for k in [
+            "uFrom",
+            "sealedMemo",
+            "envelopePayee",
+            "envelopeTax",
+            "sealedRef",
+            "vNetAuditor",
+            "vTaxAuditor",
+            "uFee",
+            "vFee",
+            "vFeeAuditor",
+        ] {
+            args[k] = json!("0x");
+        }
+        for k in [
+            "openingPayee",
+            "openingTax",
+            "openingAuditor",
+            "openingFeePayee",
+            "openingFeeAuditor",
+        ] {
+            args[k] = no_opening();
+        }
+        let until = now() + 600;
+        let m = UAMetaTransaction {
+            from: self.from.ua,
+            data: Bytes::new(),
+            batch: U256::ZERO,
+            nonce: U256::from(nonce),
+            validUntil: U256::from(until),
+            mode: 0,
+            relayer: Address::ZERO,
+            fee: U256::ZERO,
+            feeRecipient: Address::ZERO,
+        };
+        let binding = view(&self.rpc, self.token, IPqzToken::envelopeBindingCall { m }).await;
+        // `taxStatement(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`, no auditor named
+        use alloy::dyn_abi::DynSolValue as V;
+        let t = scaas_node::typed::parse("PqzPayWithTaxArgs", &args, "args").unwrap();
+        let word = |x: B256| V::FixedBytes(x, 32);
+        let zero = |bits| V::Uint(U256::ZERO, bits);
+        let tail = V::Tuple(vec![t, word(B256::ZERO), zero(64), zero(8), word(binding)]);
+        let sig = format!(
+            "taxStatement({},bytes32,uint64,uint8,bytes32)",
+            scaas_node::typed::abi_of("PqzPayWithTaxArgs")
+        );
+        let data = [
+            &keccak256(sig)[..4],
+            &tail.abi_encode_sequence().unwrap()[..],
+        ]
+        .concat();
+        let out = pr
+            .call(
+                TransactionRequest::default()
+                    .to(self.token)
+                    .input(Bytes::from(data).into())
+                    .gas_limit(60_000_000),
+            )
+            .await
+            .unwrap();
+        let stmt = Bytes::abi_decode(&out).unwrap().to_vec();
+        let proof = vec![0x9f; 96];
+        let pqz_auth = self
+            .from
+            .auth(
+                &self.rpc,
+                self.registry,
+                b"scaas.ua.purpose.pqz-tax-auth.v1",
+                pqz_tax_auth_digest(1, &stmt, &proof),
+            )
+            .await;
+        let a0 = format!("{:#x}", Address::ZERO);
+        let mut op = json!({"entry": "mtxConfidentialPayWithTax", "contract": "pqz", "token": format!("{:#x}", self.token),
+            "envelope": {"from": ua(self.from.ua), "batch": "0", "nonce": nonce.to_string(), "validUntil": until.to_string(), "mode": 0,
+                "relayer": a0, "fee": "0", "feeRecipient": a0},
+            "args": {"args": args, "auditorUA": z, "auditorKeyVersion": "0", "auditorCheck": 0, "proof": h(&proof),
+                "pqzAuth": pqz_auth, "accHint": "0x", "pqz_fee": U256::from_be_slice(&stmt[256..288]).to_string()},
+            "auth": {"keyData": "0x", "signature": "0x", "members": []}});
+        let (w, _) = scaas_node::submit::work_of_op(Some(id), &op, None).unwrap();
+        let digest = w.typed.unwrap().digest_on(self.chain_id, self.uid).unwrap();
+        op["auth"] = self
+            .from
+            .auth(
+                &self.rpc,
+                self.registry,
+                b"scaas.ua.purpose.metatx.v1",
+                digest,
+            )
+            .await;
+        (json!({"id": id, "kind": "ua_metatx", "op": op}), stmt)
     }
 
     /// The verifier EOA's `pqz_verdict` over the token's own statement and the proof at the token's epoch: what a PQZ verifier
@@ -6230,7 +6680,11 @@ async fn fake_pqz_verifier(stack: &OffchainStack) -> (String, Arc<Mutex<Vec<Valu
             let b = |k: &str| alloy::hex::decode(req[k].as_str().unwrap_or("0x").trim_start_matches("0x")).unwrap_or_default();
             let (stmt, proof) = (b("statement"), b("proof"));
             let epoch = req["pqzVerifierEpoch"].as_u64().unwrap_or(0);
-            let psid = view(&rpc, token, scaas_node::abi::IPqzToken::proofSystemIdCall {}).await;
+            let psid = if req["op"]["entry"] == "mtxConfidentialPayWithTax" {
+                view(&rpc, token, scaas_node::abi::IPqzToken::proofSystemIdTaxCall {}).await
+            } else {
+                view(&rpc, token, scaas_node::abi::IPqzToken::proofSystemIdCall {}).await
+            };
             let until = now() + 300;
             let pv = json!({"token": format!("{token:#x}"), "chainId": chain_id.to_string(), "proofSystemId": format!("{psid:#x}"),
                 "statementHash": format!("{:#x}", keccak256(&stmt)), "proofHash": format!("{:#x}", keccak256(&proof)),
@@ -6406,6 +6860,103 @@ async fn pqz_offchain_transfer_on_anvil() {
     );
 }
 
+/// PTX-0040, PTX-0041 (plan F3), on anvil with the verifier fake: a taxed confidential payment of an `OFFCHAIN` kind-12 token. The
+/// node rebuilds the taxed statement (the token's own `taxStatement`), asks a verdict under `proofSystemIdTax()` and lands it;
+/// one signed before the class's rate changed is `dead` as `TaxTermsMismatch` with nothing sent, and one
+/// lands on the same nonce once the rate is back. The proof is a dummy: only the verdict is checked here. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn pqz_taxed_payment_on_anvil() {
+    const VF: u64 = 3;
+    let st = offchain_stack_of(31953, VF, 12, false).await;
+    let deployer = key(DEPLOYER);
+    let tax = st.tax.as_ref().unwrap().ua;
+    let class = |rate: u32| {
+        pqz3f::setConfTaxClassCall {
+            taxClass: 1,
+            taxMode: 1,
+            rateMinPpm: rate,
+            rateMaxPpm: 0,
+            capped: false,
+            floor: 0,
+            chainUid_: st.uid,
+        }
+        .abi_encode()
+    };
+    for data in [
+        pqz3f::setConfTaxAccountCall {
+            account: tax,
+            chainUid_: st.uid,
+        }
+        .abi_encode(),
+        class(80_000),
+        pqz3f::setConfMinAmtCall {
+            minAmt: 10,
+            chainUid_: st.uid,
+        }
+        .abi_encode(),
+        pqz3f::mtxShieldCall {
+            toUA: st.from.ua,
+            amount: U256::from(100u8),
+        }
+        .abi_encode(),
+    ] {
+        send(&st.rpc, &deployer, st.token, data).await;
+    }
+    let (url, seen) = fake_pqz_verifier(&st).await;
+    let (state, mut s) = st
+        .lane(scaas_node::config::PqzVerifierCfg {
+            endpoints: vec![url],
+            ..Default::default()
+        })
+        .await;
+    let last = |id: i64| {
+        let g = state.lock().unwrap();
+        g.reports
+            .iter()
+            .rev()
+            .find(|r| r["job_id"] == id)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let paid = || async { balance(&st.rpc, st.token, st.verifier.address()).await };
+    let (j1, stmt) = st.tax_job(1, 0).await;
+    state.lock().unwrap().jobs.push(j1);
+    run_outbox(&mut s).await;
+    assert_eq!(last(1)["chain_state"], "mined", "{}", last(1));
+    assert_eq!(
+        seen.lock().unwrap()[0]["statement"],
+        json!(format!("0x{}", alloy::hex::encode(&stmt))),
+        "the statement the node rebuilt is the token's"
+    );
+    assert_eq!(paid().await, U256::from(VF));
+    let (j2, _) = st.tax_job(2, 1).await;
+    send(&st.rpc, &deployer, st.token, class(90_000)).await;
+    state.lock().unwrap().jobs.push(j2);
+    run_outbox(&mut s).await;
+    assert_eq!(last(2)["chain_state"], "dead", "{}", last(2));
+    assert!(
+        last(2)["error"]
+            .as_str()
+            .unwrap()
+            .contains("TaxTermsMismatch"),
+        "{}",
+        last(2)
+    );
+    assert!(last(2)["tx_hash"].is_null(), "nothing sent: {}", last(2));
+    send(&st.rpc, &deployer, st.token, class(80_000)).await;
+    let (j3, _) = st.tax_job(3, 1).await;
+    state.lock().unwrap().jobs.push(j3);
+    run_outbox(&mut s).await;
+    assert_eq!(
+        last(3)["chain_state"],
+        "mined",
+        "the same nonce: {}",
+        last(3)
+    );
+    assert_eq!(paid().await, U256::from(2 * VF));
+}
+
 /// Group 3h (pqz-proof-path spec §3.2, §10, T63), on anvil (the 3f `OFFCHAIN` stack: no PQZ precompile here): a PQZ debit job
 /// naming a non-zero `ownTag` goes through the node and is mined; the op blob's tail is `ownTag ‖ kv ‖ u8(n)` with that tag and
 /// the receiver's version 0; the token is on `NONE` and the debit's record is a narrow first one; no `PqzDebitProof` log is
@@ -6501,6 +7052,435 @@ async fn pqz_debit_with_own_tag_on_anvil() {
         "NONE: no PqzDebitProof"
     );
     assert!(rows.iter().all(|r| r["event"] != "PqzDebitProof"));
+}
+
+/// `0x` and the bytes.
+fn hx(b: &[u8]) -> String {
+    format!("0x{}", alloy::hex::encode(b))
+}
+
+/// The holder side with real PQZ keys, ciphertexts and proofs at the stack's set: `tests/pqz_holder.py` over the reference
+/// `pqz_kat.py` and pqz-ffi's example `pqz_prove` (`PQZ_PROVE`, else its release build in `pqz-core/ffi`). Test seeds only.
+struct RealPqz {
+    set: String,
+}
+
+/// A payment whose auditor `named` is (UA, key version, `auditorCheck`), for [`OffchainStack::pay_job`].
+struct Audited<'a> {
+    pqz: &'a RealPqz,
+    named: (B256, u64, u8),
+    amount: u64,
+    pk_to: Vec<u8>,
+    pk_auditor: Vec<u8>,
+}
+
+impl RealPqz {
+    fn ask(&self, q: Value) -> Value {
+        use std::io::Write as _;
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let prover = std::env::var("PQZ_PROVE")
+            .unwrap_or_else(|_| format!("{root}/pqz-core/ffi/target/release/examples/pqz_prove"));
+        assert!(
+            std::path::Path::new(&prover).is_file(),
+            "no {prover}: cargo build --release --features prove --example pqz_prove in pqz-core/ffi"
+        );
+        let mut c = Command::new("python3")
+            .arg(format!("{root}/scaas-node/tests/pqz_holder.py"))
+            .env("PQZ_SET", &self.set)
+            .env("PQZ_PROVE", prover)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("python3 in PATH");
+        let mut i = c.stdin.take().unwrap();
+        i.write_all(q.to_string().as_bytes()).unwrap();
+        drop(i);
+        let o = c.wait_with_output().unwrap();
+        assert!(o.status.success(), "pqz_holder.py {}", q["do"]);
+        serde_json::from_slice(&o.stdout).unwrap()
+    }
+
+    /// The test's seed of `ua`'s scoped key at `version`.
+    fn seed(&self, ua: B256, version: u64) -> String {
+        hx(&keccak256((ua, version).abi_encode())[..])
+    }
+
+    /// `h`'s class-3 key of the token at `version` with its real `R_REG` proof (K3-0003): the public key.
+    async fn scoped(&self, st: &OffchainStack, h: &PqHolder, version: u64) -> Vec<u8> {
+        let seed = self.seed(h.ua, version);
+        let pk = self.ask(json!({"do": "key", "seed": seed}))["pk"].clone();
+        let pk = alloy::hex::decode(pk.as_str().unwrap()).unwrap();
+        let (kind, tag) = (0x0142, keccak256(b"scaas.ua.purpose.pqz-scoped-key.v1"));
+        let key_data = pk.clone().into();
+        let key_hash = view(
+            &st.rpc,
+            st.registry,
+            pqz3f::keyHashOfCall {
+                kind,
+                keyData: key_data,
+            },
+        )
+        .await;
+        let d = pqz3f::pqzScopedKeyDigestCall {
+            ua: h.ua,
+            keyClass: 3,
+            chainUid: st.uid,
+            token: st.token,
+            version,
+            pqzKeyHash: key_hash,
+        };
+        let digest = view(&st.rpc, st.registry, d).await;
+        let m = uaMessageCall {
+            kind,
+            purposeTag: tag,
+            digest,
+        };
+        let m = view(&st.rpc, st.registry, m).await;
+        let a = self.ask(
+            json!({"do": "register", "seed": seed, "message": format!("{m:#x}"), "rnd": hx(&m[..])}),
+        );
+        let proof = alloy::hex::decode(a["proof"].as_str().unwrap()).unwrap();
+        let at = (st.token, version);
+        h.register_scoped(&st.rpc, st.registry, &key(DEPLOYER), at, pk.clone(), proof)
+            .await;
+        pk
+    }
+}
+
+/// The reference verifier itself (`scaas-pqz-verifier`'s binary, `PQZ_VERIFIER`, else its debug build), a process of its own on
+/// `port`, signing as the token's verifier (`secp256k1`, the control key: the setting tests may use) from a keystore made here.
+struct RealVerifier {
+    child: std::process::Child,
+    url: String,
+    dir: std::path::PathBuf,
+}
+
+impl Drop for RealVerifier {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+impl RealVerifier {
+    async fn start(st: &OffchainStack, port: u16) -> Self {
+        let bin = std::env::var("PQZ_VERIFIER").unwrap_or_else(|_| {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../scaas-pqz-verifier/target/debug/scaas-pqz-verifier"
+            )
+            .into()
+        });
+        assert!(
+            std::path::Path::new(&bin).is_file(),
+            "no {bin}: cargo build --bin scaas-pqz-verifier in scaas-pqz-verifier"
+        );
+        let dir = std::env::temp_dir().join(format!("scaas-e2e-verifier-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sk = hx(&st.verifier.to_bytes()[..]);
+        let made = Command::new("cast")
+            .args(["wallet", "import", "v", "--private-key", &sk])
+            .args(["--unsafe-password", "e2e", "--keystore-dir"])
+            .arg(&dir)
+            .stdout(Stdio::null())
+            .status()
+            .expect("cast in PATH");
+        assert!(made.success(), "the keystore");
+        let cfg = dir.join("verifier.toml");
+        let text = format!(
+            "bind = \"127.0.0.1:{port}\"\nrpc_urls = [\"{}\"]\nchain_id = {}\nchain_uid = \"{:#x}\"\nregistry = \"{:#x}\"\n\
+             registry_generation = 1\nkeystore = \"{}\"\nkeystore_password_env = \"E2E_VERIFIER_PASSWORD\"\n\
+             key_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nvalid_minutes = 5\nconcurrency = 1\nqueue = 4\n\
+             rate_per_minute = 1000\n[releases]\n\"{:#x}\" = \"{}\"\n",
+            st.rpc, st.chain_id, st.uid, st.registry, dir.join("v").display(), st.release, st.set
+        );
+        std::fs::write(&cfg, text).unwrap();
+        let child = Command::new(bin)
+            .arg(&cfg)
+            .env("E2E_VERIFIER_PASSWORD", "e2e")
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut me = Self {
+            child,
+            url: format!("http://127.0.0.1:{port}"),
+            dir,
+        };
+        for _ in 0..600 {
+            if let Some(x) = me.child.try_wait().unwrap() {
+                panic!("the verifier did not start: {x}");
+            }
+            if tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .is_ok()
+            {
+                return me;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        panic!("the verifier does not listen");
+    }
+}
+
+/// The auditor the sender names (ABS-0001, 0007, 0010; ARCH-POS-0013), an `OFFCHAIN` token with a list on anvil, the reference
+/// verifier as its own process and real op-1 proofs over real keys: a payment naming the shared auditor and one naming the
+/// list's, assigned to the sender (flag 1), are each signed by the verifier and mined. The list's auditor disabled: the verifier
+/// answers `AUDITOR_REFUSED` and the node keeps the job; enabled again, the same signed job lands. Its key moved: the
+/// verifier answers `AUDITOR_KEY_MOVED` and the node's job is `dead`, nothing sent. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn pqz_offchain_list_auditor_on_anvil() {
+    use scaas_node::abi::IPqzToken;
+    let st = offchain_stack_of(31964, 0, 4, true).await;
+    let (deployer, pqz) = (
+        key(DEPLOYER),
+        RealPqz {
+            set: st.set.clone(),
+        },
+    );
+    let shared = st.auditor.as_ref().unwrap();
+    let listed = PqHolder::register(&st.rpc, st.registry, &deployer, vec![], vec![]).await;
+    pqz.scoped(&st, &st.from, 0).await;
+    let pk_to = pqz.scoped(&st, &st.to, 0).await;
+    let (pk_shared, pk_listed) = (
+        pqz.scoped(&st, shared, 0).await,
+        pqz.scoped(&st, &listed, 0).await,
+    );
+    let owner = |data: Vec<u8>| send(&st.rpc, &deployer, st.token, data);
+    let holder = deployer.address().into_word();
+    let (bit, uid) = (32, st.uid);
+    owner(
+        pqz3f::grantRoleCall {
+            bit,
+            holder,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    // ABS-0006: the auditor's own consent to the list, over the key version it enrols with
+    let consent = keccak256(
+        (
+            keccak256(b"AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
+            st.token,
+            listed.ua,
+            0u64,
+            st.uid,
+        )
+            .abi_encode(),
+    );
+    let sep = scaas_node::dex::domain("SCaaS PqzToken", st.chain_id, st.token, st.uid).separator();
+    let consent = keccak256([&[0x19, 0x01][..], &sep[..], &consent[..]].concat());
+    let signature = listed
+        .sign(
+            &st.rpc,
+            st.registry,
+            b"scaas.ua.purpose.auditor-consent.v1",
+            consent,
+        )
+        .await;
+    let consent = pqz3f::Consent {
+        keyData: Bytes::new(),
+        signature: signature.into(),
+        members: vec![],
+    };
+    let auditor = listed.ua;
+    owner(
+        pqz3f::enrolAuditorUACall {
+            auditor,
+            consent,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    let ua = st.from.ua;
+    owner(
+        pqz3f::setUaAuditorCall {
+            ua,
+            auditorUA: auditor,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    owner(
+        pqz3f::mtxShieldCall {
+            toUA: st.from.ua,
+            amount: U256::from(1000u64),
+        }
+        .abi_encode(),
+    )
+    .await;
+    // the verifier, behind a tap that keeps each request and its answer
+    let real = RealVerifier::start(&st, 31965).await;
+    let seen: Arc<Mutex<Vec<(Value, u16, Value)>>> = Default::default();
+    let ask = {
+        let (url, seen) = (format!("{}/v1/pqz-verdict", real.url), seen.clone());
+        move |req: Value| {
+            let (url, seen) = (url.clone(), seen.clone());
+            async move {
+                let r = scaas_rpc::tls::client().post(url).json(&req).send().await;
+                let r = r.unwrap();
+                let (code, a): (u16, Value) = (r.status().as_u16(), r.json().await.unwrap());
+                seen.lock().unwrap().push((req, code, a.clone()));
+                (code, a)
+            }
+        }
+    };
+    let tap = ask.clone();
+    let app = Router::new().route(
+        "/v1/pqz-verdict",
+        post(move |Json(req): Json<Value>| {
+            let tap = tap.clone();
+            async move {
+                let (code, a) = tap(req).await;
+                (axum::http::StatusCode::from_u16(code).unwrap(), Json(a))
+            }
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    let (state, mut s) = st
+        .lane(scaas_node::config::PqzVerifierCfg {
+            endpoints: vec![url],
+            ..Default::default()
+        })
+        .await;
+    let last = |id: i64| {
+        let g = state.lock().unwrap();
+        let r = g.reports.iter().rev().find(|r| r["job_id"] == id);
+        r.cloned().unwrap_or_default()
+    };
+    let pay = |named, pk: &Vec<u8>, amount| Audited {
+        pqz: &pqz,
+        named,
+        amount,
+        pk_to: pk_to.clone(),
+        pk_auditor: pk.clone(),
+    };
+    // both auditors: the control (the shared one, flag 0), then the list's (flag 1)
+    let rows = [
+        (1i64, pay((shared.ua, 0, 0), &pk_shared, 10), shared.ua),
+        (2, pay((listed.ua, 0, 1), &pk_listed, 20), listed.ua),
+    ];
+    for (id, p, auditor) in &rows {
+        let (j, _, _) = st.pay_job(*id, *id as u64 - 1, B256::ZERO, Some(p)).await;
+        state.lock().unwrap().jobs.push(j);
+        run_outbox(&mut s).await;
+        let (_, code, answer) = seen.lock().unwrap().last().cloned().expect("asked");
+        assert_eq!(code, 200, "job {id}: the real verifier signs: {answer}");
+        assert_eq!(last(*id)["chain_state"], "mined", "{}", last(*id));
+        // `PqzCore.entryRefOf`
+        let entry_ref = keccak256(
+            (
+                keccak256(b"SCAAS-PQZ-ENTRY-V1"),
+                U256::from(st.chain_id),
+                st.uid,
+                st.token,
+                st.from.ua,
+                *id as u64 - 1,
+            )
+                .abi_encode(),
+        );
+        let got = view(
+            &st.rpc,
+            st.token,
+            scaas_node::abi::IAuditorList::auditorUAOfCall {
+                entryRef: entry_ref,
+            },
+        )
+        .await;
+        assert_eq!(got, *auditor, "job {id}: the entry's auditor");
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2, "one verdict each");
+    let sent = || async {
+        let pr = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), st.rpc.parse().unwrap());
+        let n = pr.get_transaction_count(key(RELAYER).address()).await;
+        n.unwrap()
+    };
+    // a third payment signed now; the request its verdict needs, from the second's
+    let p = pay((listed.ua, 0, 1), &pk_listed, 30);
+    let (j3, stmt, proof) = st.pay_job(3, 2, B256::ZERO, Some(&p)).await;
+    let mut req = seen.lock().unwrap()[1].0.clone();
+    for (k, v) in j3["op"]["args"]["args"].as_object().unwrap() {
+        let old = &req["op"]["args"][k];
+        req["op"]["args"][k] = match old.is_number() {
+            true => json!(v.as_str().unwrap().parse::<u64>().unwrap()),
+            false => v.clone(),
+        };
+    }
+    let e = &j3["op"]["envelope"];
+    let m = scaas_node::abi::UAMetaTransaction {
+        from: st.from.ua,
+        data: Bytes::new(),
+        batch: U256::ZERO,
+        nonce: U256::from(2u8),
+        validUntil: e["validUntil"].as_str().unwrap().parse().unwrap(),
+        mode: 0,
+        relayer: Address::ZERO,
+        fee: U256::ZERO,
+        feeRecipient: Address::ZERO,
+    };
+    let binding = view(&st.rpc, st.token, IPqzToken::envelopeBindingCall { m }).await;
+    req["op"]["binding"] = json!(format!("{binding:#x}"));
+    (req["statement"], req["proof"]) = (json!(hx(&stmt)), json!(hx(&proof)));
+    let (code, a) = ask(req.clone()).await;
+    assert_eq!(code, 200, "control: this request is signed: {a}");
+    // disabled: refused by name, the job kept; the same bytes land once the auditor is back
+    owner(
+        pqz3f::disableAuditorCall {
+            auditorUA: auditor,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    let n = sent().await;
+    let (code, a) = ask(req.clone()).await;
+    assert_eq!((code, &a["error"]), (422, &json!("AUDITOR_REFUSED")), "{a}");
+    state.lock().unwrap().jobs.push(j3.clone());
+    run_outbox(&mut s).await;
+    let r = last(3);
+    assert!(
+        r["chain_state"] == "queued" && r["error"].to_string().contains("AUDITOR_REFUSED"),
+        "{r}"
+    );
+    assert_eq!(sent().await, n, "zero sends");
+    owner(
+        pqz3f::enableAuditorCall {
+            auditorUA: auditor,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+    )
+    .await;
+    state.lock().unwrap().jobs.push(j3);
+    run_outbox(&mut s).await;
+    assert_eq!(last(3)["chain_state"], "mined", "{}", last(3));
+    // the key moved: final, because the signed version is below the current one
+    let p = pay((listed.ua, 0, 1), &pk_listed, 40);
+    let (j4, stmt, proof) = st.pay_job(4, 3, B256::ZERO, Some(&p)).await;
+    pqz.scoped(&st, &listed, 1).await;
+    (req["statement"], req["proof"]) = (json!(hx(&stmt)), json!(hx(&proof)));
+    let (code, a) = ask(req).await;
+    assert_eq!(
+        (code, &a["error"]),
+        (422, &json!("AUDITOR_KEY_MOVED")),
+        "{a}"
+    );
+    let n = sent().await;
+    state.lock().unwrap().jobs.push(j4);
+    run_outbox(&mut s).await;
+    let r = last(4);
+    assert!(
+        r["chain_state"] == "dead" && r["error"].to_string().contains("AUDITOR_KEY_MOVED"),
+        "{r}"
+    );
+    assert_eq!(sent().await, n, "zero sends");
 }
 
 /// Group 3f (spec §4.3, §11.1, T47), on anvil: the owner revokes the token's verifier at once; a debit with a verdict of the old
@@ -6934,6 +7914,12 @@ async fn liquidity_pre_checks_on_a_chain() {
     j9["op"]["args"]["p"]["order"]["validUntil"] = json!((now() - 1).to_string());
     sign_liquidity(&mut j9, dom, &alice);
     state.lock().unwrap().jobs.extend([j6, j7, j8, j9]);
+    // NODE-LANE-0009: job 9 is "expired" only at a block past its deadline, and anvil makes none without a transaction
+    let _: Value = ProviderBuilder::new()
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
+        .raw_request("evm_mine".into(), ())
+        .await
+        .unwrap();
     run_outbox(&mut s).await;
     want(6, "consumed", "LIQUIDITY_ORDER_CLOSED");
     want(7, "dead", "BAD_SIGNATURE");

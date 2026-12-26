@@ -694,12 +694,13 @@ contract UADeployTest is Test {
         assertFalse(vm.keyExistsJson(t, ".chains[0].probe_draft_precompiles"), "its row sets no Draft flag");
         bytes32 g = vm.parseJsonBytes32(t, ".chains[0].genesisHash");
         assertEq(ChainUid.derive(g, 22779), vm.parseJsonBytes32(t, ".chains[0].chainUid"), "the row's word");
-        // the row lists mldsa44 and mldsa65 as active (FP-9): their wrappers as the chain step leaves them (mldsa87's listed
-        // activation is after this block: Solidity)
+        // the row lists the three ML-DSA kinds as active (FP-9): their wrappers as the chain step leaves them (the Falcon kinds'
+        // listed activation is after this block: Solidity)
         vm.chainId(22779);
         DeployHarness w = new DeployHarness();
         _wrap(w, 0);
         _wrap(w, 1);
+        _wrap(w, 2);
         (bool ok,,) = _regWithProfile(22779, g, _draftProfile(22779, g));
         assertTrue(ok, "a listed chain: its row alone");
         (bool ok2, bytes memory ret, uint256 acc) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_COPY));
@@ -1084,7 +1085,7 @@ contract UADeployTest is Test {
     }
 
     /// FP-9: the SCaaS testnet profile (`chain-uids.json`) against its chain spec; controls: one timestamp changed, a gas key
-    /// renamed (one kind absent, another present).
+    /// renamed in the chain spec (listed, absent), a kind renamed in the table (present, not listed).
     function test_profile_matches_testnet_chainspec() public {
         string memory tbl = vm.readFile("chain-uids.json");
         string memory p;
@@ -1097,14 +1098,19 @@ contract UADeployTest is Test {
         string memory gen = vm.readFile("../../pqz-core/nethermind/chain/scaas-testnet/genesis.json");
         assertEq(_specMismatch(tbl, p, gen), "", "the SCaaS testnet profile");
         assertEq(
-            _specMismatch(tbl, p, vm.replace(gen, '"0x6afa7f2a"', '"0x6afa7f2b"')),
-            " mldsa87 activation or address",
+            _specMismatch(tbl, p, vm.replace(gen, '"0x6b1e8d70"', '"0x6b1e8d71"')),
+            " fndsa512 activation or address fndsa1024 activation or address",
             "control: a timestamp"
         );
         assertEq(
-            _specMismatch(tbl, p, vm.replace(gen, '"mldsa87Gas"', '"fndsa512Gas"')),
-            " mldsa87 listed, absent from the chain spec fndsa512 not listed",
+            _specMismatch(tbl, p, vm.replace(gen, '"mldsa87Gas"', '"mldsa88Gas"')),
+            " mldsa87 listed, absent from the chain spec",
             "control: a key"
+        );
+        assertEq(
+            _specMismatch(vm.replace(tbl, '"fndsa512"', '"fndsa513"'), p, gen),
+            " fndsa512 not listed",
+            "control: a kind"
         );
     }
 

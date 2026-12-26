@@ -15,7 +15,14 @@ pub struct ExternalPull {
     key: String,
     /// Plan T28: the node's own queue beside the pull path, on one family chain's lanes (`with_queue`).
     queue: Option<std::sync::Arc<OwnQueue>>,
+    /// Queued jobs only time can end (NODE-LANE-0009), by id, and the second each is looked at again: the poll skips them and
+    /// asks for as many rows more. ponytail: in memory, so a restart looks at each once; the pull path hands at most 50 rows, so
+    /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap).
+    held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
 }
+
+/// The most rows `relay_poll` hands (job-api.md).
+const PULL_MAX: u32 = 50;
 
 /// Plan T28 (gateway.md `POST /v1/ops`): the namespace of the jobs the gateway accepts (door A, G2 durable).
 pub const GATEWAY_NAMESPACE: &str = "~gateway";
@@ -98,9 +105,11 @@ impl OwnQueue {
             error: r.error.as_deref().map(crate::chain::redact_urls),
             // PWR-0014 step 4: a public-wraps job put back between its sends counts no attempt
             uncounted: to == State::Queued
-                && r.error
-                    .as_deref()
-                    .is_some_and(|e| e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)),
+                && r.error.as_deref().is_some_and(|e| {
+                    // a held job waits for a read, not for a better attempt (NODE-LANE-0009)
+                    e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)
+                        || e.starts_with(crate::guard::EXPIRY_UNREAD)
+                }),
             ..Fields::default()
         };
         match self
@@ -289,6 +298,7 @@ impl ExternalPull {
             db: cfg.database.clone(),
             key,
             queue: None,
+            held: Default::default(),
         })
     }
 
@@ -358,24 +368,51 @@ impl ExternalPull {
 
     /// The jobs to claim: the own queue's first (plan T28), then the pull path's; a pull path that fails while the own queue has
     /// work still hands that work out.
+    /// A held job ([`ExternalPull::hold`]) is not among them, nor does it take the place of one behind it.
     pub async fn relay_poll_ref(&self, chain: Value, limit: u32) -> Result<Vec<Job>> {
+        let held = self.held_now();
+        let skip = |own: bool| held.iter().filter(|&&id| (id < 0) == own).count() as u32;
+        let free = |jobs: Vec<Job>| {
+            let jobs = jobs.into_iter().filter(|j| !held.contains(&j.id));
+            jobs.take(limit as usize).collect::<Vec<_>>()
+        };
         let mut own = match &self.queue {
-            Some(q) if q.serves(&chain) => q.poll(limit).await?,
+            Some(q) if q.serves(&chain) => free(q.poll(limit + skip(true)).await?),
             _ => vec![],
         };
         let pulled: Result<Vec<Job>> = self
             .call(
                 "blockchain.relay.job",
                 "relay_poll",
-                json!({"evm_chain_number": chain, "limit": limit}),
+                json!({"evm_chain_number": chain, "limit": (limit + skip(false)).min(PULL_MAX.max(limit))}),
             )
             .await;
         match pulled {
-            Ok(p) => own.extend(p),
+            Ok(p) => own.extend(free(p)),
             Err(e) if own.is_empty() => return Err(e),
             Err(e) => tracing::warn!("relay_poll: {e:#}; the own queue's jobs go on"),
         }
         Ok(own)
+    }
+
+    /// Skip job `id` in the polls until second `next`.
+    pub fn hold(&self, id: i64, next: u64) {
+        if let Ok(mut h) = self.held.lock() {
+            h.insert(id, next);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn held_until(&self, id: i64) -> Option<u64> {
+        self.held.lock().unwrap().get(&id).copied()
+    }
+
+    fn held_now(&self) -> std::collections::HashSet<i64> {
+        let Ok(mut h) = self.held.lock() else {
+            return Default::default();
+        };
+        h.retain(|_, next| *next > crate::submit::now());
+        h.keys().copied().collect()
     }
 
     pub async fn relay_claim(&self, ids: &[i64], worker: &str) -> Result<Vec<i64>> {

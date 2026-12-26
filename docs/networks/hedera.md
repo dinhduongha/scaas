@@ -194,11 +194,41 @@ precompile is absent; `has_p256_precompile` is probed per chain).
   limit "to be safe"; cap `max_gas_per_tx` (the network allows 15 M per transaction).
 
 <a id="NET-HED-0008"></a>**NET-HED-0008** — **Hedera runs `lane_runner` (one transaction in flight per lane), with no
-pipeline, replacement or gap-fill.** Hedera has **no mempool**: the relay forwards a transaction to one consensus
-node; it reaches consensus in seconds or is refused at precheck. So there is no replacement of a stuck transaction and no
-gap-fill (a nonce never hangs in a mempool), and pipelining several nonces in one lane is dangerous: nonce N+1 can
+pipeline and no replacement; a slot is gap-filled only past its job's deadline.** Hedera has **no mempool**: the relay forwards a transaction to one consensus
+node; it reaches consensus in seconds or is refused at precheck. So there is no replacement of a stuck transaction (a nonce never hangs
+in a mempool), and pipelining several nonces in one lane is dangerous: nonce N+1 can
 reach consensus (through another node) before N ⇒ `WRONG_NONCE`, and the relayer still pays the node fee — so Hedera does not run the EVM runner (`submit.rs`). The runner
 reads the committed nonce before each job; lanes run in parallel. The lane checks `chain_uid` at start (a mismatch stops it), refreshes the token list every 15 s and reports a `MinNonceNotIncreasing` revert on an invalidation already in force as consumed `already_invalidated` (P5).
+The expiry read ([NODE-LANE-0009](../node/submit-lanes.md#expiry-read)) is an `eth_call` at a block named by hash
+(`{blockHash, requireCanonical}`), which the JSON-RPC relay answers from version 0.80 on: the relay must be 0.80 or
+newer. An older one refuses the read, and the job waits under `EXPIRY_UNREAD`, [held](../node/submit-lanes.md#expiry-hold),
+never `dead` (BUILT). The version is from the relay's public source and was not tested live.
+
+**One gap-fill** (controller call 2026-12-26, from the recheck of `f8d4e7a52`, row RC-2; **BUILT** on branch
+`node-pool-round`, UNAUDITED: `ChainAdapter::filler`). A transaction the relay took (it
+returned a hash) can still miss consensus: its nonce stays unused while the lane has that one transaction in flight.
+Past the job's own `validUntil`, with the committed nonce still showing the slot unused, the lane sends a 0-value
+transfer of the lane key to itself at that nonce. Whichever of the two reaches consensus takes the slot: the job's own
+transaction settles the job as ever; the fill's receipt, whatever its status, puts the job back in `queued`, where
+[NODE-LANE-0009](../node/submit-lanes.md#expiry-deadline) ends it. The job is not `dead` before the slot is taken, no fill is sent before
+the deadline of a job the lane can read (the runner's grace of 30 s after it), and a subject nonce read as spent ends the job `consumed` with no fill. The fill is a send of the lane's own key under its
+usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a relay that refuses it) leaves the job
+`broadcast` under `GAP_FILL_WAITS` with the cause, reported once per slot (each later refusal is in the log) and tried again after 1 s, then twice as long
+each time, to a cap of 60 s. A fill the relay took and nothing shows for 5 s is sent again, signed at the current price; every hash
+sent stays asked for its receipt, also when the relay refuses the second send. A PQZ debit's deadline here is its verdict's `validUntil`, when sooner than its
+envelope's: its slot is filled then, and the job is sent again under a new verdict. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
+the lane can read: as built its slot is filled at once when its transaction is not seen, so a transaction of it still on
+its way loses the slot to the fill; the job stays `broadcast` until one of the two receipts settles it. A slot found used on two rounds with the job's transaction still not seen ends by the
+[consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
+kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
+and 0.83.2) and was not tested live. Tests:
+`hedera::tests::an_unseen_hedera_transaction_gives_its_slot_to_a_filler` (a hash returned, no receipt, the job's
+`validUntil` passed: one 0-value self-transfer at the slot; its receipt: the job `queued` and the lane leases the next
+one; before the deadline: no fill), `a_refused_hedera_filler_leaves_the_job_broadcast_by_name`,
+`a_refused_resend_keeps_the_hedera_filler_sent_before`,
+`an_unreadable_hedera_job_in_flight_waits_for_its_slot` (with the job's own receipt first: settled by it),
+`a_used_hedera_slot_is_judged_by_the_subject_nonce`; mutants `hedera-fill-before-the-deadline`,
+`hedera-slot-never-filled`, `hedera-a-refused-resend-drops-the-sent-fill`.
 
 The subject has no sequence on the path: the
 meta-tx lane is `batch = H(entryRef)` inside each contract, so an op held back on contract 1 does not block the same

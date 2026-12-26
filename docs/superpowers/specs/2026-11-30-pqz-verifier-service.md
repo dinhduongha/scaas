@@ -72,7 +72,8 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-0007
 
 ```json
 { "v": 1, "chainId": 22779, "token": "0x…", "verifier": "0x…", "pqzVerifierEpoch": 2,
-  "op": { "entry": "mtxConfidentialTransfer", "args": {…}, "binding": "0x…" },
+  "op": { "entry": "mtxConfidentialTransfer", "args": {…}, "binding": "0x…",
+          "auditorUA": "0x…", "auditorKeyVersion": "3", "auditorCheck": 1 },
   "statement": "0x…", "proof": "0x…", "verdictValidUntil": "1800000420", "expiresAt": "1800000240",
   "subject": "0x…", "pqzAuth": { "keyData": "0x", "signature": "0x…", "members": [] } }
 ```
@@ -84,7 +85,7 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-0007
 | `token` | address | the token; a `PqzVerdict` field |
 | `verifier` | bytes32 | the verifier UA the request asks (a single signer, or the `msig` whose member is asked) |
 | `pqzVerifierEpoch` | uint32 | the epoch the verdict carries |
-| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`), `binding` always present for a debit and step 1, zero in a direct call; the token's statement view rebuilds `statement` from them |
+| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`), `binding` always present for a debit and step 1, zero in a direct call; for a payment (op 1, op 7, op 16) also `auditorUA` (bytes32), `auditorKeyVersion` (uint64) and `auditorCheck` (0, 1 or 2), the auditor the sender names, all three required, and refused on any other entry ([the Change of 2026-12-26](#vs-payment-auditor)); the token's statement view rebuilds `statement` from them |
 | `statement`, `proof` | bytes | the public statement and the proof |
 | `verdictValidUntil` | uint64, unix s | the verdict's `validUntil` (VS-0004) |
 | `expiresAt` | uint64, unix s | no work starts after it (VS-0004) |
@@ -226,6 +227,43 @@ for this entry alone:
   relayer restriction of the signed form's envelope: one signed with `MODE_RESTRICT_RELAYER` is landed by the
   relayer it names and by no one else (`MetaTxUnauthorizedRelayer`), on this entry as on every built debit.
 
+**Change (2026-12-25; auditor by sender, [ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010) and
+[ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012); SPECIFIED on the routes of this spec, which are not served, so
+nothing is migrated; UNAUDITED): a payment names its auditor in three fields of `op`.** The signed payment carries
+`auditorUA`, `auditorKeyVersion` and `auditorCheck` since ABS-0010, and ABS-0012 asks them of the verifier service as
+named inputs; the request of VS-0001 had no field for them. For the entries of op 1, op 7 and op 16
+(`mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`, `mtxConfidentialPayWithTax`), and for no
+other entry:
+
+- **Fields.** `op.auditorUA` (bytes32, the auditor the sender names), `op.auditorKeyVersion` (uint64, that auditor's key
+  version the sender encrypted to) and `op.auditorCheck` (uint8: 0 no check, 1 the sender's auditor, 2 the recipient's;
+  [ABS-0015](2026-12-24-auditor-by-sender.md#ABS-0015)). All three are required; a payment without the auditor copy
+  states them as 0, as the token takes them. One of them missing is `BAD_REQUEST`; `auditorCheck` above 2 is
+  `BAD_REQUEST` (no state lifts it). On any other entry their presence is `BAD_REQUEST` (VS-0001). In the binary form they are
+  inside a payment's `<Args>` ([the Change of 2026-12-26](#vs-payment-auditor)), so inside `requestId` (VS-0002): a
+  request that names another auditor is another request.
+- **The digests.** `authDigest` is the token's typed digest of `PqzAuth` and `taxAuthDigest` of `PqzTaxAuth`; both
+  structs end, after `proofHash`, with the words `bytes32 auditorUA`, `uint64 auditorKeyVersion`, `uint8 auditorCheck`
+  (ABS-0010). The verifier takes these three words from `op` and everything before them as stated above (the op byte
+  from the map, the header words, for op 16 the block words and `taxClass`, `bodyHash`, `proofHash`). A `pqzAuth`
+  signed over other values of the three is `SUBJECT_SIG_INVALID`. `poolAuth` and `requestDigest` do not change: no pool
+  entry names an auditor ([ABS-0009](2026-12-24-auditor-by-sender.md#ABS-0009)).
+- **The statement** (VS-0018 step 6). The token's statement view takes the three fields beside `op.args` and
+  `op.binding` (`transferSingleStatement`, `transferStatement` and the taxed statement view, each
+  `(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`) and holds them against the chain as the landing does. A
+  refusal there is the contract's, answered by name with the contract's error and its words (public state only):
+  `AUDITOR_REFUSED` for `AuditorNotListed` and `AuditorNotAssigned` (the list or the assignment may flip back: ask
+  again), `AUDITOR_KEY_MOVED` for `AuditorKeyMoved` (final only when `signedVersion` is below `currentVersion`); any
+  other revert stays `STATEMENT_VIEW_REVERTED`. The statement's format does not change: the auditor's key is bound through
+  `bodyHash`.
+- **The key** (VS-0018 step 7). With `auditorOn` the auditor's key that passes CTR-PQZ-0030 is the **named**
+  auditor's record at `auditorKeyVersion`, at the token's scope: never the key of the token's `auditorUA()` of the
+  current epoch. A pool entry and a disclosure are unchanged (the token's shared auditor of the recorded epoch; the
+  entry's auditor, `auditorUAOf(entryRef)`).
+- **The code.** The kept route `POST /v1/pqz-verdict` of the reference service takes the same three names in `op` and
+  applies the statement and key rules above (BUILT, UNAUDITED; its README). The request of VS-0001 and VS-0007, the
+  digests the service builds for `pqzAuth` and both transports of this spec: SPECIFIED.
+
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
 `VALID_UNTIL_RANGE`. Both caps are service configuration; a client learns them by refusal or from the operator.
@@ -266,17 +304,49 @@ ResultRowWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 expiresAt,PqzVerif
 ```
 
 `UASig`, `MemberSig`, `InnerSig` and `PqzVerdict` are `IUARegistry`'s and `IPqzToken`'s. `<Args>` is the entry's own argument
-tuple (for a debit its argument struct itself; for a pool entry its statement view's arguments without `binding`; for `verifyTransferAmount`
+tuple (for a burn its argument struct itself; for a payment and for a pool entry the statement view's arguments without `binding`, a payment's being
+`(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)`, the same with `PqzMultiArgs` and `PqzPayWithTaxArgs`,
+[the Change of 2026-12-26](#vs-payment-auditor); for `verifyTransferAmount`
 `(bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter)`, the
 last two 0 where unused), so the type string is one per entry: a reader decodes `op.entry` at `Op`'s fixed head first, then
 the whole object by that entry's type, and re-encodes it; an unknown entry, or bytes that do not re-encode to themselves, are
-`BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names; every integer of 64 bits or more, in
+`BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names (a payment alone differs: `op.args` is `t` itself and
+the three auditor fields are `op`'s own); every integer of 64 bits or more, in
 `op.args` and outside it (`op.amount`, `op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-0001), is a decimal
 string, so no reader loses a bit above 2^53; the one exception is `chainId`, a JSON number in requests and results (a
 served chain's id is at most 2^53 − 1, else the service refuses to start) (the old route alone also takes today's spellings, VS-0020). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
 `application/x-scaas-pqzv-abi`; a mailbox row is one object in one of them, its `request` or `result` nested by its named
 fields (a JSON object, an ABI tuple), never as bytes, and a store keeps its content type with it. Every signed digest is over
 raw bytes and hashes, never an encoding.
+
+<a id="vs-payment-auditor"></a>**Change (2026-12-26, controller call; owner: no, the owner may override; the lean routes
+SPECIFIED, the kept route's JSON BUILT, UNAUDITED): a payment's auditor is in its `<Args>`, so in `requestId`.** A
+payment (op 1, op 7, op 16: `mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`,
+`mtxConfidentialPayWithTax`) names `auditorUA`, `auditorKeyVersion` and `auditorCheck`
+([ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010), [ABS-0015](2026-12-24-auditor-by-sender.md#ABS-0015)), and its
+statement view takes them: `transferSingleStatement`, `transferStatement` and `taxStatement` are each
+`(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`. The statement's bytes do not state the three words (the
+auditor's key is bound through `bodyHash`; the words are signed in `PqzAuth` and `PqzTaxAuth`), and the ABI form had
+no place for them: two payments that differed only in the auditor had one `requestId`, so one record answered both
+(VS-0011).
+
+- **JSON, as built.** The three are fields of `op` beside `args`, as `POST /v1/pqz-verdict` takes them: all three
+  present for a payment (a payment without the auditor copy states them as 0), one missing `BAD_REQUEST`; on any
+  other entry their presence is `BAD_REQUEST`. On the lean routes `auditorKeyVersion` is a decimal string,
+  `auditorCheck` a number, and a check above 2 is `BAD_REQUEST` (the kept route leaves that to the token's view).
+- **ABI.** A payment's `<Args>` is its statement view's argument tuple without `binding`, as a pool entry's:
+  `(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)` for op 1, the same with
+  `PqzMultiArgs` for op 7 and `PqzPayWithTaxArgs` for op 16. `Op` itself does not change, so no other entry has a
+  place for the three. `requestId` (VS-0002) is over this form: a request that names another auditor, another key
+  version or another check is another request.
+- **Every other input, checked against the statement views** (`smartcontracts/evm/src/pqz`, 2026-12-26): a burn's
+  `(b, amount, recipient, binding)` and an unwrap's `(b, x, binding)` are `op.args`, `op.amount`, `op.recipient`,
+  `op.unwrap`, `op.binding`; the disclosure's five arguments and every pool view's arguments are `<Args>`; a hidden
+  deposit's `(t, commitment, delivery, binding)` names no auditor
+  ([ABS-0009](2026-12-24-auditor-by-sender.md#ABS-0009)). With every top-level field but the authentication, all of
+  them are in the id; the auditor was the one input outside it. A mailbox row's `signedForm` stays outside by VS-0032.
+- **Pins** (VS-0080): `request_id_moves_with_each_auditor_field`, `payment_request_rows_agree`,
+  `payment_without_an_auditor_field_is_bad_request`, `auditor_field_on_another_entry_is_bad_request`.
 
 ## 3. The result and the record
 
@@ -695,6 +765,12 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 - `requestId`: equal in JSON and ABI and for copies differing only in the authentication field; different for a change of
   `expiresAt`, `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` or a field of `op`; an ABI form that does not re-encode to
   itself, and an unknown `op.entry`, `BAD_REQUEST`; a known entry the configuration does not serve `OP_NOT_SERVED`.
+- A payment's auditor ([the Change of 2026-12-26](#vs-payment-auditor)): two requests of one payment that differ in
+  one of `auditorUA`, `auditorKeyVersion`, `auditorCheck` have different ids, for each field and each of op 1, op 7
+  and op 16, in JSON and in ABI (`request_id_moves_with_each_auditor_field`); one shared row per op in the file, its
+  named fields, JSON body, ABI bytes and `requestId`, read by `clientkeys`, `ua-rs` and the service, each
+  recomputing the id (`payment_request_rows_agree`); a payment with one of the three absent, and another entry with
+  one present, `BAD_REQUEST`.
 - Digests: `PqzAuth` with `proofHash` in gas-8037's form (that round's row) and each entry's op byte; `PqzVerifyRequest`
   for a withdraw and a disclosure, its typehash pinned; `PqzPoolRagequitAuth`.
 - Authentication: a request admitted, then the same with only the proof changed refused `SUBJECT_SIG_INVALID` with no proof

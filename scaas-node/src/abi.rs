@@ -461,6 +461,43 @@ sol! {
         error AuditorEpochMismatch(uint32 expected, uint32 got);
         error AuditorKeyInvalid();
         error AuditorConsentInvalid();
+        // ABS-0003 to ABS-0015: the list, the assignments and a payment's named auditor
+        error AuditorNotListed(bytes32 auditorUA); error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+        error AuditorAlreadyListed(bytes32 auditorUA); error BadAuditorCheck(uint8 auditorCheck); error AuditorGroupZero();
+        error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+        error AuditorConsentRequired(bytes32 auditorUA); error AuditorAsParty(bytes32 ua); error AuditorKeyAsParty();
+        error AuditorRequired(); error AuditorForbidden(); error AuditorLegsMixed();
+    }
+
+    /// The auditor list's events and the record an entry leaves in state (ABS-0008, ABS-0012), on every confidential kind.
+    /// `auditorUAOf` is PQZ's, `auditorKeyOf` Zether's.
+    #[derive(Debug)]
+    interface IAuditorList {
+        event AuditorEnrolled(bytes32 auditor, uint64 eta);
+        event AuditorEnabled(bytes32 auditor, uint64 eta);
+        event AuditorDisabled(bytes32 auditor);
+        event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
+        event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+        event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
+        function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+        function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+        function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
+    }
+
+    /// PQZ's taxed payment event (PTX-0035).
+    #[derive(Debug)]
+    interface IPqzTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob,
+            address feeBlob);
+    }
+
+    /// Zether's taxed payment event (`IZetherTaxToken`).
+    #[derive(Debug)]
+    interface IZetherTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);
     }
 
     /// `MetaTxLib.UAEnvelope`: a named op's envelope, its eight words inline.
@@ -468,6 +505,17 @@ sol! {
     struct UAEnvelope {
         bytes32 from; uint256 batch; uint256 nonce; uint256 validUntil; uint32 mode; address relayer; uint256 fee;
         address feeRecipient;
+    }
+
+    /// The refusals of a taxed payment and of its setters on every confidential kind with bits 33 and 34 (`IRegulatedToken.sol`'s
+    /// file-level errors; PTX-0009, PTX-0035): each is the job's own terms, `dead` by name.
+    #[derive(Debug)]
+    interface IConfidentialTax {
+        error ConfTaxClassUnknown(uint8 taxClass); error ConfTaxClassRetired(uint8 taxClass);
+        error ConfTaxNotConfigured(); error ConfTaxTermsInvalid(); error FeeFloorInvalid(); error FeeFloorMismatch();
+        error TaxAccountInvalid(bytes32 ua); error TaxAccountMismatch(bytes32 expected, bytes32 got);
+        error TaxTermsMismatch(); error PayEnvelopeLength(uint8 role, uint256 length);
+        error PayEnvelopeNoKey(bytes32 ua, uint64 version); error PayEnvelopeWithoutPayId();
     }
 
     /// The router's bit-32 ops (CTR-GOV-0031), decoded to read a held confirm's subject, target and value (closing review C2).
@@ -545,6 +593,8 @@ sol! {
         // ---- round 3t (CTR-PQZ-0036, verifier fee spec §7, §10): the admin's setter, its events and refusals
         function setVerifierFee(uint64 next, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function confidentialFee() external view returns (uint256);
+        /// Token base units per shielded unit, the token's creation word (PTX-0040)
+        function shieldScale() external view returns (uint256);
         event VerifierFeeProposed(uint64 current, uint64 next, uint64 eta);
         event VerifierFeeSet(uint64 previous, uint64 next);
         error VerifierFeeAboveMax(uint64 fee, uint64 max);
@@ -815,6 +865,7 @@ sol! {
         event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
         error MissingRole(uint8 bit, bytes32 account);
         error RoleNotContract(uint8 bit, bytes32 account);
+        error RoleHolderLevelInvalid(uint8 level);
         error RoleConflict(uint8 bit, bytes32 account);
         error GrantTermsMismatch(uint8 bit, bytes32 account);
         error GrantNotReady(uint8 bit, bytes32 account, uint64 eta);
@@ -915,9 +966,9 @@ pub fn supply_cap_refusal(reason: &str) -> Option<(&'static str, bool)> {
         .or_else(|| FINAL.into_iter().find(|n| *n == name).map(|n| (n, false)))
 }
 
-/// A governance error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
+/// A governance (or auditor) error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
 /// parsed whole (`bit: 31` is not bit 3).
-pub fn gov_word(reason: &str, name: &str, key: &str) -> Option<u8> {
+pub fn gov_word<T: std::str::FromStr>(reason: &str, name: &str, key: &str) -> Option<T> {
     let rest = reason
         .strip_prefix(name)?
         .strip_prefix('(')?
@@ -1104,6 +1155,9 @@ pub fn decode_revert(data: &[u8]) -> String {
     if let Ok(e) = IPqzToken::IPqzTokenErrors::abi_decode(data) {
         return format!("{e:?}");
     }
+    if let Ok(e) = IConfidentialTax::IConfidentialTaxErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
     if let Ok(e) = IAuditorSetter::IAuditorSetterErrors::abi_decode(data) {
         return format!("{e:?}");
     }
@@ -1127,6 +1181,68 @@ mod tests {
     use super::*;
     use alloy::primitives::U256;
     use alloy::sol_types::SolError;
+
+    /// The refusals the node decodes by name for a taxed payment, the auditor list and the role-holder level are the contracts' own: each
+    /// error's selector is one declared in the interfaces' sources (an error of another shape would reach a job undecoded).
+    #[test]
+    fn error_signatures_are_the_contracts() {
+        use alloy::sol_types::SolInterface;
+        let mut declared = std::collections::HashSet::new();
+        for f in [
+            "confidential/IConfidentialToken",
+            "pqz/IPqzToken",
+            "pqz/IPqzTaxedPayment",
+            "zether/IZetherToken",
+            "regulated/IRegulatedToken",
+            "governance/IGovernance",
+        ] {
+            let p = format!(
+                "{}/../smartcontracts/evm/src/{f}.sol",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let src = std::fs::read_to_string(&p).unwrap();
+            for l in src
+                .split(';')
+                .filter_map(|x| x.rsplit_once("\n").map_or(Some(x), |l| Some(l.1)))
+            {
+                let Some((name, args)) = l
+                    .trim()
+                    .strip_prefix("error ")
+                    .and_then(|e| e.split_once('('))
+                else {
+                    continue;
+                };
+                let types: Vec<&str> = args
+                    .trim_end_matches(')')
+                    .split(',')
+                    .filter_map(|a| a.split_whitespace().next())
+                    .collect();
+                let sig = format!("{name}({})", types.join(","));
+                declared.insert(alloy::primitives::keccak256(sig)[..4].to_vec());
+            }
+        }
+        assert!(declared.len() > 60, "{}", declared.len());
+        fn undeclared<I: SolInterface>(
+            of: &str,
+            name: fn([u8; 4]) -> Option<&'static str>,
+            declared: &std::collections::HashSet<Vec<u8>>,
+        ) -> Vec<String> {
+            I::selectors()
+                .filter(|s| !declared.contains(&s[..]))
+                .map(|s| format!("{of}::{}", name(s).unwrap_or("?")))
+                .collect()
+        }
+        use IAuditorSetter::IAuditorSetterErrors as A;
+        use IConfidentialTax::IConfidentialTaxErrors as T;
+        use IGovernance::IGovernanceErrors as G;
+        let bad = [
+            undeclared::<A>("IAuditorSetter", A::name_by_selector, &declared),
+            undeclared::<T>("IConfidentialTax", T::name_by_selector, &declared),
+            undeclared::<G>("IGovernance", G::name_by_selector, &declared),
+        ]
+        .concat();
+        assert!(bad.is_empty(), "{bad:?}");
+    }
 
     /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
     /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.

@@ -3,6 +3,9 @@
 #   scripts/capped pqz-core/nethermind/build-image.sh pqz1        -> runs/<date>-image-<label>.txt
 #   CALIB=1 ...                                                   also the calib target (Task 6): ...-<label>-calib
 #   FFI_REV=<commit> ...                                          the library from that commit (the reviewed one)
+#   BUILD_MEM=3g ...                                              BuildKit's memory cap (default 4g)
+#   FNDSA_MULTI=0 CALIB=1 ...                                     a calib image of the PQZ rows only: the FNDSA_MULTI corpus
+#                                                                 (25 minutes of proving) left out
 #   PQZ_SET=<set> ...                                             another parameter set (default n2304-kmax4096): library,
 #                                                                 plugin (-p:PqzSet), corpus and the reviewed hash of that set
 set -eu
@@ -98,7 +101,12 @@ if [ "${CALIB:-0}" = 1 ]; then
     cp "$C" "bin/calib-$SET/corpus.jsonl"
     # FNDSA_MULTI's calibration corpus (plan 2026-12-13-fndsa-multi-l01 Task 14, CTR-PQZ-0054): the crate's generator,
     # deterministic, the same at every set; Calibrate --fndsa-multi refuses an image without it
-    run sh -c "cd ../fndsa-multi && cargo run --release --locked --features prove --bin fndsa-multi-vectors -- --corpus '$(pwd)/bin/calib-$SET/fndsa-multi'"
+    if [ "${FNDSA_MULTI:-1}" = 0 ]; then
+        mkdir "bin/calib-$SET/fndsa-multi"
+        echo "FNDSA_MULTI=0: no FNDSA_MULTI corpus, Calibrate --fndsa-multi refuses this image"
+    else
+        run sh -c "cd ../fndsa-multi && cargo run --release --locked --features prove --bin fndsa-multi-vectors -- --corpus '$(pwd)/bin/calib-$SET/fndsa-multi'"
+    fi
     if [ -d "$ROOT/smartcontracts/vectors/pqz-pool/$SET" ]; then
         run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
     else
@@ -107,7 +115,7 @@ if [ "${CALIB:-0}" = 1 ]; then
     fi
 fi
 export DOCKER_BUILDKIT=1
-B="docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
+B="docker build -f Dockerfile --progress plain --resource memory=${BUILD_MEM:-4g} --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
 rm -rf bin/ffi-out
 run $B $CTX --target ffi-export -o bin/ffi-out "$ROOT"
 FFI=$(sha256sum bin/ffi-out/libpqz_ffi.so | cut -d' ' -f1)

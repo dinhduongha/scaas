@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "onchain"))
 import deploybook as d  # noqa: E402
 import basebook  # noqa: E402
 
-SCAAS = (22779, "0x4FAE525491C41B2C772F48D7FEA006D095A53434D6A70CD22521361A9C601AB2")  # case does not matter
+SCAAS = (22779, "0xA9962A6F3FA82855DE575EF258272B5265B709D3C104100B930623A15986D87D")  # case does not matter
 HOODI = (560048, "0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b")
 OTHER = "0x" + "01" * 32
 
@@ -283,7 +283,7 @@ def private_genesis_refused():
 def own_precompiles_checked():
     """FP-9's profile fields: the SCaaS testnet row passes; a wrong address, a kind outside the five, a negative or missing
     activation, a non-bool keepsOwnPrecompiles are refused."""
-    assert d.row(*SCAAS)["ownPrecompiles"]["mldsa87"]["activation"] == 0x6AFA7F2A
+    assert d.row(*SCAAS)["ownPrecompiles"]["fndsa512"]["activation"] == 0x6B1E8D70
     own = lambda f: lambda t: f(t["chains"][0]["ownPrecompiles"])  # noqa: E731
     fails(
         "CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa44"].update(address="0x" + "00" * 19 + "12")), d.rows

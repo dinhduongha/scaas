@@ -77,8 +77,8 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
   [networks/evm.md](../networks/evm.md#registry-line-deploy) (the sender, the deploy sets, the matrix). **SPECIFIED,
   not measured:** lower caps on the precompile path and the published gas rows. Run on a local copy of the chain only
   (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`; the standalone PQZ e2e's failure on the ML-DSA cache path is two known
-  limits, kept by the owner 2026-12-14, [CTR-UA-0023](CTR-UA-0023.md)'s Change of that day); no chain profile lists a Falcon address, so both Falcon kinds are on the Solidity verifier on every
-  listed chain.
+  limits, kept by the owner 2026-12-14, [CTR-UA-0023](CTR-UA-0023.md)'s Change of that day); the SCaaS testnet's chain profile alone lists the Falcon addresses, for its next reset ([NET-EVM-0015](NET-EVM-0015.md)'s Change of 2026-12-26), so both Falcon kinds are on the Solidity verifier on every
+  other listed chain.
 
 **Why.** A Falcon verify in Solidity costs 2.27 to 2.35 M gas (`fndsa512`) and 4.73 to 4.93 M (`fndsa1024`); a
 precompile brings it to a calibrated price of the order of the ML-DSA precompiles'. One decider removes the handoff

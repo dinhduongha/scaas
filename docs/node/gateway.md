@@ -4,7 +4,7 @@ The gateway is the node's public intake: anyone — a wallet, the console app, a
 meta-transaction, a signed family op, a UA meta-transaction or a DEX order. It is served on `[modules] gateway_bind`
 (default `127.0.0.1:8547`, normally behind a reverse proxy). Status: `/v1/op`, `/v1/ua-metatx` (EVM), `/v1/metatx` (a refusal by
 name since the `ua*` / `mtx*` merge), `/v1/dex/*`, and `/v1/ops` with `GET /v1/intents/{intent_id}` (plan T28) **BUILT**; durable
-EVM door-A jobs, `/v1/gateway`, `/v1/ua/register`, the UA record cache, CORS and the error contract on the other routes
+EVM door-A jobs ([NODE-GW-0011](#NODE-GW-0011)), `/v1/gateway`, `/v1/ua/register`, the UA record cache, CORS and the error contract on the other routes
 **SPECIFIED**.
 
 **Contents**
@@ -92,22 +92,24 @@ never against this answer alone ([CLI-SGN-0033](../clients/signers-clientkeys.md
 Unlike the job API, gateway doors **simulate before INSERT**. An accepted item is a `~gateway` job (origin key = node
 digest = `intent_id`, [NODE-JOB-0002](job-api.md#NODE-JOB-0002); intake steps 3, 6 and 7a–7c and the in-transaction
 authority re-check of [job-api.md#intake](job-api.md#intake) apply) answered `202 {"status": "queued", "intent_id"}`.
-A duplicate returns `200` with the stored state (idempotent). (SPECIFIED, with the durable EVM door.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
-post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-0022](job-api.md#NODE-JOB-0022));
+A duplicate returns `200` with the stored state (idempotent). (SPECIFIED, with the durable EVM door, [NODE-GW-0011](#NODE-GW-0011), which states what is stored, when, and what the EVM routes answer.) For an entry whose highest-generation row is `dead`, the post is a first post and, passed,
+is inserted at the next origin generation when [NODE-JOB-0022](job-api.md#NODE-JOB-0022) says so for its kind (the one
+rule of that moment);
 `GET /v1/intents/{intent_id}`
 answers the highest generation's row.
 
 | Route | Body / answer | Accept checks, in order |
 |---|---|---|
 | `GET /v1/gateway` | above | — |
-| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-0009](#NODE-GW-0009)), or on a pool token one pool entry of NODE-GW-0003's list (unsigned, or a Zether signed entry) or one dependent group of them ([NODE-GW-0003](#NODE-GW-0003), SPECIFIED): the merged entries with `auth` a `UASig` ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check (none for a Zether signed pool entry, left to the token and the intake simulation, controller call 69), a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
+| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` (with `intent_id`: NODE-GW-0011, SPECIFIED) | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-0009](#NODE-GW-0009)), or on a pool token one pool entry of NODE-GW-0003's list (unsigned, or a Zether signed entry) or one dependent group of them ([NODE-GW-0003](#NODE-GW-0003), SPECIFIED): the merged entries with `auth` a `UASig` ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check (none for a Zether signed pool entry, left to the token and the intake simulation, controller call 69), a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
 | `POST /v1/metatx {chain, token, contract?, …}` (an address `MetaTransfer`) | `400` | no token and no mandate wallet has that entry since the merge ([CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030)): a served token or `contract = wallet` ⇒ `OP_KIND_MISMATCH` by name, pointing at `/v1/ua-metatx` and `/v1/op`; any other token ⇒ `token not served`; the rest of the body is never read. Tests: `metatx_door_refuses_a_token_by_name`, `metatx_door_refuses_a_mandate_wallet_by_name` |
 | `POST /v1/ops {chain, op}` | `op` = the job API `signed_op` payload; `202 {"status": "queued", "intent_id": "<digest hex>"}` | below |
-| `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)) |
+| `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` (with `intent_id`: NODE-GW-0011, SPECIFIED) | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-0015](gossip.md#NODE-GSP-0015)) |
 | `POST /v1/ua/register {chain, entry, …args}` (the [CTR-UA-0036](../contracts/accounts.md#CTR-UA-0036) arguments as named fields, the shape of clientkeys `registrationArgs`: `{chain, entry, kind?, keyData? \| structure? \| key?, attrs: {pqzKey?: 0x…, pqzPopHash?: 0x…, kem?: {scheme: n, mlkemEk: 0x…, x25519: 0x…}, kemPkHash?: 0x…, paymentKems: [{family: n, version: "n", kem: {scheme, mlkemEk, x25519}, sig: {keyData, signature, members}}]}, pop, pqzPop?: 0x…}`; the PQZ and KEM attributes only for a PQ holder, [CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016), [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032); `paymentKems` (owner 2026-12-02; required, `[]` for none) with the bounds and checks of the job's field, stated once in [job-api.md](job-api.md#named-entries): at most 256 entries, each bounded as `setPaymentKemKey`'s arguments, everything else the registry's check (ZAP-0054 of the Zether anonymity design); `pqzPop` may be omitted and given later by a `storePqzPop` call job) | `call` job to `chain.ua_registry` ([NODE-GW-0003](#NODE-GW-0003)) with the entry's selector; a PQ registration whose full-call estimate exceeds min(block gas limit, relayer cap) is relayed split: `register` without the proof, then `storePqzPop`; with payment KEM entries, `register` without them, then one `setPaymentKemKey` per entry (SPECIFIED) | id recomputed, `>> 160 ≠ 0`; not registered (`UA_ALREADY_REGISTERED`, `UA_KEY_IN_USE`); the node recomputes `h = keccak256(GROUP(pqz-mlwe) ‖ pqzKey)` and the KEM record hash and verifies the PoP of cheap kinds over the portable `registrationDigest` ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007): no `chain_uid` in it); it never verifies `R_REG` locally (simulation does); body limit 160 KiB; per-chain registration quota |
-| `GET /v1/intents/{intent_id}` (BUILT for `/v1/ops` rows, plan T28; `consumed_kind` SPECIFIED) | the `~gateway` job: `{"intent_id", "state", "consumed_kind"?, "tx_hash"?, "updated_at"}` | **only for gateway-origin rows**: rows from peers or from the job API (incl. private-chain intents) answer 404, the same as unknown or expired ids |
+| `GET /v1/intents/{intent_id}` (BUILT for `/v1/ops` rows, plan T28; EVM door rows with NODE-GW-0011 and `consumed_kind` SPECIFIED; a pool row's `reason` SPECIFIED, [below](#pool-door-status)) | the `~gateway` job: `{"intent_id", "state", "consumed_kind"?, "tx_hash"?, "updated_at"}`, a pool row with `"reason"?` beside them | **only for gateway-origin rows**: rows from peers or from the job API (incl. private-chain intents) answer 404, the same as unknown or expired ids |
 | `POST /v1/dex/orders`, `…/cancel`, `…/cancel-all`; `GET /v1/dex/{markets,depth,trades,ticker,orders}` (`GET /v1/dex/orders?maker=`), `GET /v1/dex/exchanges/{ref}` (SPECIFIED) | [dex-venue.md#routes](dex-venue.md#routes) | managed markets add `NOT_ELIGIBLE {reason}`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`, `PAUSED`, `ATTESTATION_SHORTER`; mesh `route_order` ⇒ `MANAGED_LOCAL` ([dex-venue.md#managed-markets](dex-venue.md#managed-markets)) |
 | `GET /v1/dex/depth?scope=network`, `GET /v1/dex/homes` | network depth and DEX homes ([dex-venue.md#gossip](dex-venue.md#gossip)) | — |
+| `GET /v1/auditors/{chain_key}/{token}/listed`, `…/groups/{group}/members`, `…/entries/{auditor_ua}` (SPECIFIED) | a token's listed auditors, a group's members, an auditor's entries, from the auditor index, with the blocks covered | [NODE-IDX-0010](indexer-feeds.md#NODE-IDX-0010) |
 
 `POST /v1/ops` (the non-EVM families; BUILT, plan T28: `scaas-node/src/gateway.rs` `post_ops`, the lanes' queue
 `external_pull::OwnQueue`; tests `ops_accept_checks_in_order_each_by_its_code`, `a_client_digest_other_than_the_nodes_is_bad_payload`,
@@ -188,8 +190,178 @@ post is a first post and, passed, is inserted at the next origin generation ([NO
 answers the highest generation's row. The family's lanes take these rows through the same calls as
 the pull path (poll, claim = the store's `queued → leased` CAS by the lane's label, report = the store's transition, restart
 recovery from the lane's live rows); on the lane a row's job id is `-uid`. The EVM doors (`/v1/op`, `/v1/ua-metatx`) still
-feed the EVM submitter's in-memory `mpsc` (Transitional (BUILT): that work is not journaled and has no digest guard until it
-becomes a `~gateway` job).
+feed the EVM submitter's in-memory `mpsc` (Transitional (BUILT): that work is not journaled, is lost at a restart and has no
+durable digest guard until it becomes a `~gateway` job, [NODE-GW-0011](#NODE-GW-0011)).
+
+<a id="evm-door"></a><a id="NODE-GW-0011"></a>**NODE-GW-0011** — **The EVM doors are durable: an accepted item is a `~gateway`
+job row, committed before its answer.** Status: **SPECIFIED** (the pool round builds it as its first shared part, owner
+2026-12-25; nothing built: the Transitional sentence above is the code). `POST /v1/op` and `POST /v1/ua-metatx` become what
+`POST /v1/ops` is since plan T28: the same store calls, the same queue calls on the lane, the same status route. There is no
+second mechanism, and the in-memory queue leaves the build.
+
+- **What is stored.** An item that passed its route's accept checks (the route's row in the table above, unchanged, in that
+  order, the simulation last) is one `job` row in `~gateway`: the row the job API holds for the same payload. `kind` and
+  `payload` are the route's job form: for `/v1/op` the request's `op` under the kind its entry has in the
+  [named entries](job-api.md#named-entries), for `/v1/ua-metatx` the `ua_metatx` struct job of the request's fields; `digest`
+  is the node's typed digest (NULL for a `call`); `valid_until` is the deadline of the route's job form: the envelope's
+  signed `validUntil`, and for a `PqChat` topic record, which carries no deadline of its own, the job's `validUntil`
+  ([NODE-GW-0009](#NODE-GW-0009));
+  `lane_hint` names the lane of a bound relayer ([NODE-JOB-0008](job-api.md#NODE-JOB-0008)); the other columns are written as
+  `/v1/ops` writes them (`bus_scope = restricted`). Nothing the door computed is stored beside the payload: no calldata, no
+  simulation result, no verdict it fetched. The lane builds the work from the row by the path that builds a pulled job and
+  runs the guard and the simulation again at lease ([NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023)). An item bound to a
+  relayer is simulated at intake from the lane its `lane_hint` names, the only sender the contract accepts for it.
+  **Accepted cost:** for an `OFFCHAIN` PQZ debit posted without its own verdict the verifier checks the proof twice, once
+  for the door's simulation and once at lease; a stored verdict would be a second authority that runs out in the store,
+  and the door's limits bound the extra requests.
+- **The store's schema.** The store holds these rows only from schema version 5: the built `job.kind` check admits
+  `metatx`, `call`, `signed_op` and `tombstone`, and the doors' main kind is `ua_metatx`. One migration brings `job.kind`
+  and the digest check to what [store.md](store.md#door-store) states; it is the pool round's store migration (plan
+  SH-2), built before the door. No door row takes another kind in the place of its own: the queue stays one, and a row
+  reads the same at this door and at the job API.
+- **The key.** The origin is `gateway/gateway/<intent_id>`, generation 0 unless [NODE-JOB-0022](job-api.md#NODE-JOB-0022)
+  says otherwise for the row's kind. `intent_id` is the lowercase hex of the node's typed digest, computed locally from the
+  named fields; no client value is ever the key. A door item whose row has no node digest takes another node-computed value:
+  a `PqChat` topic record ([NODE-GW-0009](#NODE-GW-0009)) its call key, `keccak256("scaas.node.call" ‖ target ‖ calldata)`
+  of the call the node builds, the key the lane's in-flight set already holds for a call (the store keeps it as the origin
+  key only; the door needs no `call_hash` column); a
+  pool entry the id of its design's rule (written with the pool intake, [NODE-GW-0003](#NODE-GW-0003)).
+- **When.** The row is committed before the answer: `202 {"status": "queued", "intent_id"}` leaves only after the insert
+  transaction committed. A store that does not commit answers `503 SUBMIT_BUSY` and nothing is queued, in the store or in
+  memory. The door hands no work to a lane; a lane finds the row in the store.
+- **Deduplication.** As soon as the id is computed, before the guard's chain reads and the simulation, the door looks the
+  origin key up: a stored row is answered `200 {"status": "<the row's state>", "intent_id"}`, a terminal state included, with
+  nothing inserted, nothing simulated and the stored payload neither compared nor replaced (the exceptions are NODE-JOB-0022's
+  `dead` rows). The insert transaction decides again, so two posts racing leave one row and one `202`, the other answered
+  `200`, also when their bytes differ (one digest signed twice: a PQ signature is not unique): the store's answer for a
+  different payload under one key is this door's `200` with the stored row's state, never a `400`. One live job per digest
+  and chain ([NODE-GEN-0004](README.md#NODE-GEN-0004)) holds beyond the door: among store rows of every namespace by
+  `job_live_digest` (an insert that meets it is answered `200` with `"queued"`, nothing inserted, as `/v1/ops` does; the status route
+  answers `404` for that id while the live row is another namespace's, since the door shows no row of another origin, and
+  the wallet reads the result on chain), and
+  against a pulled job, which has no store row while the legacy pull path lasts, by the chain's in-flight set at lease: of a
+  door row and a pulled job with one digest or one call key, the second to be leased is not sent while the first is in
+  flight: a door row held back this way is skipped before the claim, so it stays `queued` with no write, no attempt and
+  its place kept, and the lane reads past it ([the lease](#door-lease)).
+- **The bound of the queue.** The `~gateway` namespace's `max_live_jobs` ([store.md](store.md#schema); default 10,000), read
+  in the insert transaction and **counted per chain**: a chain holds at most that many live `~gateway` rows, of this door
+  and of `/v1/ops` together; at the cap the answer is `429 QUOTA` and nothing is inserted. One chain's backlog never
+  refuses another chain's items. The whole store's live `~gateway` rows are bounded by that cap times the number of
+  chains the node is configured for, a number the operator computes from `node.toml` and the namespace's row (three
+  chains at the default: 30,000). The built `/v1/ops` door changes with this: its cap was the namespace's over all
+  chains and becomes the chain's (test: a family chain at its cap answers `429 QUOTA` while another chain's `/v1/ops`
+  post is taken). The channel's `503 submit busy` and
+  `submit stopped` go with the channel. In front of the insert nothing changes: the body caps, the concurrency limit, the
+  breaker, [NODE-GW-0001](#NODE-GW-0001)'s rules, and a chain that is not `active` takes no item
+  ([NODE-STO-0002](store.md#NODE-STO-0002)). Behind it the lane's `max_inflight`
+  ([NODE-LANE-0024](submit-lanes.md#NODE-LANE-0024)) is unchanged.
+- <a id="door-lease"></a>**The lease.** Which rows a lane is offered, in which order, and who ends a row that is never
+  leased; the properties hold for every lane that takes `~gateway` rows, the family lanes' too:
+  - *Offered.* The queue call gives a lane only rows it may send: `queued`, not held, `valid_until` not passed,
+    `lane_hint` empty or the lane's own label. The filter is in the store's query, before the window's limit: a row
+    hinted to another lane, or to a lane whose breaker is open, never takes a place in this lane's window. A row the
+    lane skips because its digest or call key is in the chain's in-flight set takes no place either: the lane reads
+    on past it, at most as many rows further as the set holds entries (bounded by the lanes' `max_inflight`,
+    [NODE-LANE-0024](submit-lanes.md#NODE-LANE-0024)). Only a digest that enters the set between the read and the
+    claim costs a lease and a put-back.
+  - *Order.* By the time the row last entered `queued` (its insert, or its last put-back), oldest first, then by `uid`.
+    A row put back goes behind every row that entered `queued` before the put-back: a row that entered at time *t* is
+    offered before any row put back after *t*. Rows that wait under a named refusal therefore take turns with the rest
+    and cannot hold the window; a write that is no entry into `queued` does not move a row's place. **Accepted cost:**
+    a new row is offered after every row that entered `queued` before it, waiting ones included, so it waits one
+    round more for each window of them.
+  - *At lease*, in this order: the consumption read ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009): a spent nonce is
+    `consumed`; an unreadable one puts the row back, no verdict), the deadline, the guard, the simulation.
+  - *A row never leased still ends.* Each round a lane takes the chain's `queued` `~gateway` rows whose `valid_until`
+    passed and that it may lease (not held, the hint empty or its own label), oldest first, and ends each **through
+    a lease**, after the consumption read, taken at the latest block
+    ([NODE-LANE-0009](submit-lanes.md#expiry-deadline), one rule for every row): spent, `queued → leased → consumed`;
+    not spent, `queued → leased → dead`, "expired before submit" when that block is past the deadline the row's
+    bytes sign ([unspent there, they cannot land](submit-lanes.md#expiry-read)), else `SEND_WINDOW_CLOSED` with the
+    signed deadline named, or that the bytes sign none. No row waits for a deadline or for a block past it.
+    Unreadable, no write, and the row is [held](submit-lanes.md#expiry-hold) under `EXPIRY_UNREAD` with the time of
+    its next check, which the step and the lease skip it until. The store has no step from
+    `queued` to `consumed` for these rows and gets none: the transitions the clients share
+    ([job-api.md](job-api.md#states)) stay as they are, and the `queued → leased` compare-and-set makes two lanes
+    end one row once. The step sends nothing, so it runs whatever the lane's breaker and its room in flight, apart
+    from the poll. A round makes at most one window of consumption reads and goes on where the round before
+    stopped, so rows that stay unreadable do not hold the step: of *k* expired rows each is read within
+    ⌈*k* / window⌉ rounds. Two rows end with no read: one whose work cannot be built from its payload is `dead`
+    "bad payload", and one that has no consumption read (no subject nonce the node reads: a `PqChat` topic record,
+    a family operation whose adapter names none) is `dead` on the block alone, by the same two
+    reasons. A row hinted to a lane the node
+    does not run waits for that lane, since only it may lease the row. No other row stays live past its deadline for
+    want of a lease, so expired rows do not fill the cap.
+  - *Waiting is not an attempt.* A row put back with zero sends is not counted against the attempt cap
+    ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): it waits until its deadline or a spent nonce.
+- **The journal.** The EVM lane takes door rows by the store's `queued → leased` step under its lane label and reports by the
+  store's transitions. `leased → signed`, with the lane, the outer nonce and the transaction hash, commits before
+  `eth_sendRawTransaction` ([NODE-GEN-0002](README.md#NODE-GEN-0002), [the journal](submit-lanes.md#journal)). **Every
+  hash at the row's outer nonce is kept:** the first, each replacement and the gap-filler are rows of `pool_nonce_tx`
+  ([NODE-STO-0011](store.md#NODE-STO-0011): kind `operation` or `gap_filler`, the table's columns and rules as stated
+  there), each committed before that hash is sent, the first in the `leased → signed` transaction, and kept until a
+  receipt at that nonce. `job.tx_hash` holds the latest hash only and is what the status route shows. The table keeps
+  its name; it holds the hashes of every journaled EVM door row, a pool job's or not. No row, no send.
+- <a id="door-in-flight"></a>**In flight.** A `signed` or `broadcast` row has a transaction of this node that may
+  land. It leaves that state for `queued` only once its outer nonce is taken, by a receipt at it (or by the unknown
+  transaction of the last case below), whatever is decided for the nonce meanwhile. A passed deadline, or a replacement that the guard or the fill refuses, gives the nonce to the gap-filler
+  ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)): its `gap_filler` row is that decision, the reason is written to
+  the job row with it, only gap-fillers are sent at the nonce from then on, a restart included, and the row stays
+  `broadcast` beside them. The receipt of one of the row's own transactions, the first or any replacement, settles
+  it: `mined`; reverted, the consumption read, then `consumed`, `reverted`, or `queued` where the lane's rules name
+  that revert as one that may lift. **Only the gap-filler's receipt puts a row that did not land back in `queued`**,
+  under the stored reason, its deadline passed or not; there it is leased again or ended by
+  [the lease](#door-lease)'s rules, after the consumption read. A subject nonce read as spent while the row is in
+  flight is `consumed` at once: that is final whichever transaction lands. A lane nonce found used with no receipt
+  of a kept hash (the lane's key signed outside this node) is read in this order at one node: the nonce, then every
+  kept hash's receipt again; still none, a row with a consumption read is `consumed` when spent and returns to `queued`
+  when not, and a row with none is `consumed` with kind `unknown` and the hashes sent, since nothing tells whether one
+  of them landed. No row is dropped unreported.
+  So a `queued` row never has a transaction of this node that can still land.
+- **A restart.** Every accepted item is in the store, so a restart loses none. A `queued` row is leased again at its lane's first
+  round (a door row has no cancel to wait for; `lease_hold_after_start_secs` is the job API's). A `leased` row has no journal entry, so nothing was sent for it: it returns to `queued`. A
+  `signed` or `broadcast` row is read by its lane at start with its nonce and every hash kept for that nonce and tracked
+  from there, as the family lanes' rows and the `~node` rows are. It is never requeued or ended at start, also when the
+  chain shows none of its transactions: its nonce is gap-filled and the row waits for the receipt, as the legacy
+  pull path's job does ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)). It settles as
+  [in flight](#door-in-flight), by the receipt of any of its hashes: a replacement or a first transaction that landed
+  before the restart is found by its own hash, never reported from the used nonce alone. What a restart does not keep
+  is what its own rule keeps in memory: the buckets of NODE-GW-0001 (d) and NODE-GW-0009, the [UA record cache](#ua-cache).
+- **Expiry and cancel.** No gateway route cancels a door row, and none is specified: the door knows no caller to cancel for.
+  The subject's cancel is the contract's (`cancelMetaNonce`, [job-api.md](job-api.md#cancel)), and the lane's consumption
+  check then ends the row ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)). A `queued` or `leased` row whose `valid_until`
+  passed is sent no more, and after the consumption read at the latest block is `dead`: "expired before submit" when
+  that block is past the deadline its bytes sign, `SEND_WINDOW_CLOSED` otherwise
+  ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a spent nonce is `consumed`, [the lease](#door-lease)):
+  no transaction of this node can land for it, since it was never journaled or a receipt took its outer nonce
+  ([in flight](#door-in-flight)). A
+  `signed` or `broadcast` row is never `dead` by the clock: its nonce is gap-filled and the row stays `broadcast`; it is
+  `mined`, `reverted` or `consumed` if one of its own transactions or another sender's lands first, and at the
+  gap-filler's receipt it returns to `queued`, where the expiry above ends it
+  (never `dead` while a transaction may still land). A terminal row is purged by the store's retention
+  ([job-api.md](job-api.md#states)); from then on the status route answers `404`. **For a client:** a repeat of the same
+  bytes is `200` with the row's state, a `dead` or `reverted` row included, until the row is purged, and is never queued
+  again (the exceptions are NODE-JOB-0022's kinds); a wallet whose row ended `dead` or `reverted` signs again, and a new
+  nonce or deadline is a new digest and a new row.
+
+| Route | With the durable door |
+|---|---|
+| `POST /v1/op`, `POST /v1/ua-metatx` | the body and the accept checks unchanged; `202` gains `intent_id`; a repeat is `200` with the stored state, never a second `202`; `429 QUOTA` at the cap and `503 SUBMIT_BUSY` for a store that does not commit, both in the form of [NODE-GW-0006](#NODE-GW-0006); every refusal the routes give today keeps its status and body (the error contract on these routes stays SPECIFIED by its own line) |
+| `GET /v1/intents/{intent_id}` | answers an EVM door row as it answers a `/v1/ops` row, the highest generation's; a row of another origin, an unknown id and a purged one stay `404` |
+| `POST /v1/metatx` | unchanged: a refusal by name, nothing stored |
+| `POST /v1/ops`, `/v1/dex/*` | unchanged; a venue's settlement is not a door item |
+| the legacy pull path | unchanged: a pulled job is taken, journaled and reported as before |
+
+A pool entry without an envelope stays `POOL_INTAKE_NOT_BUILT` at this door until the pool intake is built on it
+([NODE-GW-0003](#NODE-GW-0003)). Tests (the build's, plan SH-1): an accepted item is a `~gateway` row before its `202`; an
+item accepted and not yet sent survives a restart and lands; a second post answers `200` with one row; a digest is live
+once across the door and the pull path; nothing is sent without a committed `signed` row; the status route answers an EVM
+door row and `404` for a row of another origin; a pulled job is unchanged; a row hinted to another lane is not offered; a
+row put back is offered behind the rows that entered `queued` before it; an expired row that was never leased ends, `consumed`
+when its nonce is spent, through a lease, the shared transitions unchanged; one chain at its cap leaves another chain's
+door open; a row whose re-fill is refused stays `broadcast` and is `mined` when its first transaction lands; a replaced
+row whose first hash landed before a restart is settled by that hash; an expired row is not ended while the chain's
+newest block is not past its deadline.
 
 <a id="NODE-GW-0009"></a>**NODE-GW-0009** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
 [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`
@@ -267,7 +439,7 @@ recipient and its inner fee meets the quote, the fee-0 ones under NODE-GW-0001's
 no job API (NODE-ADM-0006), and a wallet that has no native account, or does not want its account tied to the withdrawal (a self-relay is
 allowed, the wallet's choice), uses this door: it is the anonymous spend's
 door. The proof is the authority for an unsigned entry; a Zether signed entry's signature is left to the token and the intake
-simulation (the node pre-checks no Zether signature). The checks, in order, each NODE-JOB-0030's rule:
+simulation (the node pre-checks no Zether signature: replaced, [the signature check below](#pool-door-signed)). The checks, in order, each NODE-JOB-0030's rule:
 the named fields parsed and bounded (`HEX_ARGS_REFUSED`); the job pays this node, the entry's bound `relayer` naming it
 (PQZ: one of this chain's lane addresses, the only sender the token accepts, else `RELAYER_NOT_OURS`; Zether: this
 node's fee recipient, `relayer` binding no sender) and its fee (`fee`, `feeB`, `feeL` by entry) at or above the node's
@@ -281,11 +453,11 @@ name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, else `SIMULATION_R
 body, `op` the parent and `children` its dependants in chain order, read within NODE-JOB-0032's group cap and inserted
 all or none; on a link token a withdraw or step A without its link pays nothing and is refused
 (`POOL_FEE_BELOW_QUOTE`). A PQZ entry on an `OFFCHAIN` token carries its `pqz_verdict`
-([NODE-JOB-0034](job-api.md#NODE-JOB-0034)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
+([NODE-JOB-0034](job-api.md#NODE-JOB-0034); only an entry whose request its own signer authorizes, [below](#pool-door-no-verdict)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
 2's, to which no namespace of the depositor can attach a request ([NODE-JOB-0035](job-api.md#NODE-JOB-0035)), so the SDK
 submits a door-A step 2 again with a fresh verdict once its own stops being usable. The PQZ design's signed pool entries (its
 deposits, ragequit, ASP root) and both designs' exclusions stay jobs of a namespace with the grant (the PQZ ones have
-their `UAEnvelope` twins on the ordinary signed door). `GET /v1/gateway` (NODE-GW-0005) lists, per pool token, whether
+their `UAEnvelope` twins on the ordinary signed door: this holds for step 1 only, [below](#pool-door-signed)). `GET /v1/gateway` (NODE-GW-0005) lists, per pool token, whether
 this gateway takes the fee-0 entries (PQZ step 2, the Zether fee-0 signed entries) under its fee-0 rule (controller call 69). Never on the mesh.
 Pins (build tests): a PQZ withdraw bound to this node's lane at its quote queued, the same bound to another address
 `RELAYER_NOT_OURS` and one below the quote `POOL_FEE_BELOW_QUOTE`, zero sends each; a Zether withdraw whose `relayer`
@@ -293,6 +465,129 @@ is this node's fee recipient queued and one naming another refused; a PQZ step 2
 refused on a `public` one without a sponsor policy; a withdraw whose root left the window refused `POOL_ROOT_STALE`
 with zero queued; a linked withdraw with its link in one body queued as a pair, the withdraw alone refused; the `~gateway`
 namespace past its proof-work budget: the next withdraw refused `QUOTA` with no simulation, taken in the next minute.
+
+<a id="pool-door-fee"></a>**Change (owner 2026-12-25): what a pool entry's fee rule makes this door do.** Status:
+**SPECIFIED**. The payment check above reads the entry's fee rule, and the rule is
+[NODE-JOB-0030's table](job-api.md#pool-fee-rule), not restated here: `POOL_FEE_BELOW_QUOTE` where the rule charges and the
+job does not pay this node its minimum (every job on a chain whose `fee_recipient` is unset among them); an entry whose
+rule is no fee token (`enabled = false`) is taken at fee 0, and only a fee above 0 in it is refused, `POOL_FEE_NOT_TAKEN`.
+A fee-0 entry, whichever way it comes to be one (a row with no fee field, a priced row at fee 0 under a rule that asks
+none), is under [NODE-GW-0001](#NODE-GW-0001)'s fee-0 rule: a `private` chain takes it; a `public` chain refuses it,
+`FEE_ZERO_NOT_SPONSORED`, with no exception until sponsor policies are built (a round of their own), and from then on
+unless a policy matches. `fee0_entries` of the announce lists per token the fee-0 entries this door takes by that rule, a
+priced entry under `enabled = false` among them; on a `public` chain it is empty until sponsor policies exist.
+
+<a id="pool-door-id"></a>**Change (2026-12-25; the pool node specs' PQP-0129, PQP-0169 and ZAP-0090, owner 2026-12-08 and
+2026-12-13): the identity of a door-A pool job.** Status: **SPECIFIED**. A pool entry is a `call` job and a `call` job has
+no node digest ([NODE-JOB-0013](job-api.md#NODE-JOB-0013)); for a pool entry posted at this door the node computes
+`intent_id` from the named fields, and a client value that differs is `400 BAD_PAYLOAD`:
+
+| Entry | `intent_id` |
+|---|---|
+| PQZ, an entry that carries no signer (step 2, the withdraws, step A, step B, the link) | `keccak256(abi.encode(chainUid, token, keccak256(calldata)))`, `calldata` the call the node builds with its verdict argument (`pqzVerdict`, the last one) zero-valued: every field zero, every `bytes` empty, on a `PRECOMPILE` token as on an `OFFCHAIN` one. No type tag: its preimage is 96 B, a typed digest's 66 B |
+| PQZ, `mtxPoolRagequit`, `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | the typed digest its signature signs (`poolAuth`; the ASP root's `auth`) |
+| PQZ step 1 (`mtxPoolDepositHidden`, an envelope entry on the ordinary signed door) | its envelope's typed digest, as every signed entry |
+| Zether `mtxPoolWithdraw`, `mtxPoolWithdrawHidden` | the EIP-712 digest of its context struct (`ZetherPoolWithdrawCtx`, `ZetherPoolWithdrawHiddenCtx`), all 32 bytes, before the reduction that makes `ctx`; it does not cover the proof bytes |
+| Zether `mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot` | the typed digest its `auth` signs |
+
+The id is the row's origin key in `~gateway` ([NODE-GW-0011](#NODE-GW-0011)), known to the wallet before it posts. A
+PQZ verdict renewed over the same proof keeps the id; two proofs of one PQZ operation, or a Zether withdraw proved again
+against a newer root, have two ids, and [NODE-JOB-0030](job-api.md#NODE-JOB-0030)'s claim still lets only one be live. A
+post whose id names a stored row answers `200` with that row's state, is never compared with the stored body and never
+replaces it (the one exception: a second post with a fresh `pqz_verdict`, a rule of the verdict part). A row `dead` is
+followed by a first post at the next origin generation ([NODE-JOB-0022](job-api.md#NODE-JOB-0022), for every door-A pool
+entry of both designs, signed or not). A dependent group answers one `intent_id` per member, in chain order.
+Pins: one withdraw posted twice, `202` then `200` with one job; the same PQZ proof with another verdict, the same id; a
+second proof of the same nullifier, another id, refused `POOL_NOT_ADMITTED: pending` while the first is live; a client
+`intent_id` that differs refused; the id of a PQZ entry on a `PRECOMPILE` token (the empty verdict) pinned; each Zether
+digest equal to the pool vectors' row for the same fields (`smartcontracts/vectors/zether-pool/`); each PQZ signed
+entry's id equal to the digest the token builds for the same fields (its pinned typehashes).
+
+<a id="pool-door-status"></a>**The status a wallet reads** (PQP-0131, ZAP-0091; SPECIFIED). For a pool row
+`GET /v1/intents/{intent_id}` adds `reason`: while `queued` the waiting reason, one of
+[NODE-JOB-0031](job-api.md#NODE-JOB-0031)'s names (Zether: `POOL_ROOT_STALE`, `POOL_WORK_BUDGET`); on a terminal row its
+error (`POOL_REPROVE`, `POOL_PARENT_FAILED`, a contract error by name); absent otherwise. It is a hint: an operation
+ends only on chain facts, so a wrong status changes what a wallet shows, never what is spent. Pin: a queued withdraw
+under `POOL_ROOT_STALE` read with that reason; a `dead` one with `POOL_REPROVE`.
+
+<a id="pool-door-signed"></a>**Change (2026-12-25; PQP-0169 and ZAP-0120, owner 2026-12-13): the signed direct pool
+entries, their signature before any proof work.** Status: **SPECIFIED**. Beside the Zether design's four signed entries,
+this door takes the PQZ design's `mtxPoolRagequit`, `mtxPoolDepositPublic` and `mtxPoolPostAspRoot` as `call` jobs in
+`~gateway` on NODE-JOB-0030's wire rows: direct calls with the signature in their arguments and no envelope twin. Only
+PQZ step 1 has its twin on the ordinary signed door; the exclusion stays the router's op.
+
+- **The signature.** The node rebuilds the entry's typed digest from the named fields and checks the signature as the
+  token does (`requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, sig)`; Zether `PURPOSE_ZETHER_POOL` over `auth`), by the
+  path of the [UA record cache](#ua-cache). A signer of a cheap kind is checked in the node right after the named
+  fields are parsed and bounded: no unit of the work budget is reserved and nothing is simulated. A signer of any other
+  kind (every PQ kind, `msig`, ERC-1271) is checked by a simulated call of the registry's check at the budget step:
+  after the payment, fee-0, announce and admission checks the unit is reserved (none left: `QUOTA`, nothing
+  simulated), then the simulated registry check, then the intake simulation on that same unit. A failure is
+  `BAD_SIGNATURE`, zero sends, and no intake simulation runs for it. The rest of the order above is unchanged.
+- **Fee 0.** The PQZ three, and the Zether public deposit, ragequit and ASP root, pay no relayer: each is a fee-0 entry
+  under [the fee rule above](#pool-door-fee).
+- **The entries taken.** Per token the door takes the fee-0 entries its fee-0 rule takes, the list `fee0_entries` of the
+  announce names; an entry outside it is refused, zero sends. (The announce route itself is a round of its own; the
+  list is applied here from the configuration.)
+
+Pins: a PQZ ragequit, public deposit and ASP root, and a Zether public deposit, ragequit and ASP root, each queued on a
+`private` chain at fee 0 and refused on a `public` one; each signed entry with a wrong signature from a cheap-kind UA
+refused `BAD_SIGNATURE` with no work unit spent and no simulated call (Zether: the same entry correctly signed queued;
+PQZ: a cheap kind holds no PQZ key, so the correctly signed entry passes the node's check and is refused by the intake
+simulation, `SIMULATION_REVERT`, and the queued control is the `mldsa65` row); a wrong signature for an `mldsa65` signer
+refused `BAD_SIGNATURE` with one unit spent, the same entry `QUOTA` with nothing simulated when no unit is left, and
+correctly signed queued at exactly one unit (the registry check and the intake simulation share it); a PQZ public
+deposit of an `mldsa65` UA whose job ended `dead` before its block bound, posted again with the same fields: the same
+`intent_id`, inserted at the next origin generation and sent; posted while its row is live: `200`, one job; an entry
+the list does not name refused.
+
+<a id="pool-door-no-verdict"></a>**Change (2026-12-25; PQP-0170, controller call 2026-12-13, owner: no): a PQZ
+`poolNoteOut` entry on an `OFFCHAIN` token arrives without a verdict.** Status: **SPECIFIED**. A withdraw, a hidden
+withdraw, a step A, a step B and a link are of class `poolNoteOut`: their verdict request is signed by the lane key the
+entry's `relayer` names ([NODE-JOB-0034](job-api.md#NODE-JOB-0034)), which no wallet holds, so the entry is posted
+without `pqz_verdict` and nothing can simulate it before one exists. "Carries its `pqz_verdict`" above holds only for
+an entry whose request its own signer authorizes (step 2, the ragequit), and "the simulation; the queue" does not hold
+for this entry:
+
+- **At intake** the order is unchanged up to the work budget (the named fields, the payment, the admission, the
+  verifier's reachability, the unit reserved, `QUOTA` with none left). Then, in place of the simulation and on that
+  unit, the node checks the proof itself, with the entry's op and `poolPsid()`, over the statement the token's view
+  returns for the named fields at the block the intake reads. A proof that fails, or a view that reverts, is
+  `422 POOL_NOT_ADMITTED: proof`, zero queued, no request signed. A proof that passes is queued, `202`. The intake
+  reads no other state.
+- **At the job's first lease**, in this order: (1) the first verdict request, signed by the lane key, its
+  `pool_request_auth` row written before the dispatch; the intake's check stands for the one before the signature when
+  the view's statement at the request's block equals the one the intake checked, else it runs again, a unit; (2) the
+  verdict; (3) the simulation with that verdict, the job's first; (4) the broadcast. Nothing is sent without a verdict
+  that passed (3). What (3) refuses is NODE-JOB-0030's by name with NODE-JOB-0031's waits: a root that left the window
+  is `POOL_ROOT_STALE` on the queued job, read as `reason`, not an intake answer. A check that fails after intake (the
+  statement moved) waits under `POOL_INPUT_STALE` and is `dead` with `POOL_REPROVE` only on final evidence.
+- **An entry that carries a `pqz_verdict`** (a recipient's own request), and every entry on a `PRECOMPILE` token, keep
+  the order above: simulated at intake, no proof check there.
+- **A dependent group**: every member's named fields, payment, admission and the reachability check come first; the
+  parent alone takes the intake's unit and proof check; a child takes none at intake (its statement reads the record
+  its parent writes). The group is inserted all or none, each child under `POOL_PARENT_PENDING`; a child's proof
+  check, first request and simulation run at its release, in the order (1) to (4), at a pinned block that holds its
+  parent's record ([NODE-JOB-0032](job-api.md#NODE-JOB-0032)). A fee-deferred parent's link keeps NODE-JOB-0032's
+  op-14 check before the parent's broadcast.
+- **A stated limit.** A first spend queued here holds its `first_spend` claim from intake: a withdraw whose
+  association root left the window is `202` and then waits under `POOL_ROOT_STALE` until either bound, and a re-proved
+  attempt of the same note at this gateway is `422 POOL_NOT_ADMITTED: pending` meanwhile. On a `PRECOMPILE` token, or
+  with a verdict, the same withdraw is refused at intake and holds no claim.
+
+Pins: an `OFFCHAIN` withdraw with no verdict: `202`, one unit and zero simulations at intake, then one request signed
+by the lane key, the verdict, one simulation and the send, in that order, one proof verify in all when the statement did
+not move; one proof byte changed: `422 POOL_NOT_ADMITTED: proof`, zero rows, zero requests; a signer answering `202`
+first: zero simulations and zero sends until its result is fetched; a valid proof whose root left the window: `202`,
+then `POOL_ROOT_STALE` at its first lease, zero sends (the pin "refused `POOL_ROOT_STALE` with zero queued" above stays
+for a `PRECOMPILE` token and for an entry carrying a verdict); the same withdraw re-proved and posted while the first
+waits: `422 POOL_NOT_ADMITTED: pending`, queued once the first ends at its bound; a withdraw carrying a recipient's
+verdict: simulated at intake, no proof check; a step A, its link and its step B in one body on an `OFFCHAIN` link
+token, none with a verdict: `202` with three `intent_id`s in chain order, one unit at intake, zero requests for a child
+before its parent's record is canonical, the three sent in order; the parent's proof changed: refused whole, zero rows;
+the link's proof changed: accepted, then `POOL_PAIR_REFUSED` by the op-14 check, zero parent sends. The verdict half of
+this rule (the request, its acceptance, the waits while no verdict has come) is built with the verdict part, which
+waits for the lean verifier service's client.
 
 ### 3.1 UA record cache
 
@@ -361,7 +656,8 @@ faucet.** At gateway intake: (a) a `transfer`/`pay` op with `value == 0` ⇒ `42
 applies its `min_fee` floor (the mesh policy row's `min_fee`, [mesh.md#acceptance](mesh.md#acceptance)) to the
 **effective** fee; a matching sponsor policy waives it and caps the spend with its budget
 ([NODE-SPN-0001](sponsorship.md#NODE-SPN-0001)); (c) defaults: `profile = private` keeps fee 0 (the B2B default),
-`profile = public` refuses fee-0 door-A intents unless a sponsor policy matches; (d) a per-`from` token bucket
+`profile = public` refuses fee-0 door-A intents unless a sponsor policy matches (the refusal's name:
+`FEE_ZERO_NOT_SPONSORED`, SPECIFIED, 2026-12-25; no policy can match before sponsor policies are built); (d) a per-`from` token bucket
 (default 60 per hour, in memory) on top of the reverse-proxy per-IP limit.
 
 The hourly gas budget
@@ -382,7 +678,7 @@ submits takes the fee — that is the open-relayer design (the signer binds the 
 chars>", "revert_data": "0x…"?}`; the legacy `"error"` keeps the code, so old clients still read a string. Codes:
 `UNKNOWN_CHAIN`, `TOKEN_NOT_SERVED`, `BREAKER_OPEN`, `SUBMIT_BUSY`, `EXPIRED`, `BAD_SIGNATURE`, `BAD_PAYLOAD`,
 `RELAYER_NOT_OURS`, `SIMULATION_REVERT` (raw `0x…` revert data), `RPC_UNAVAILABLE`, `QUOTA`, `ZERO_VALUE`,
-`SUBJECT_DENIED`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT`, `UA_NOT_REGISTERED`, `UA_ALREADY_REGISTERED`,
+`SUBJECT_DENIED`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT`, `FEE_ZERO_NOT_SPONSORED` (SPECIFIED), `UA_NOT_REGISTERED`, `UA_ALREADY_REGISTERED`,
 `UA_KEY_IN_USE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED`, `SUBJECT_THROTTLED` (with `retry_after`), (SPECIFIED) `SELECTOR_NOT_ALLOWED`
 ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)), `DEX_NOT_LISTED` and `FEE_TOO_LOW`
 ([dex-venue.md#trade-orders](dex-venue.md#trade-orders)), and the
