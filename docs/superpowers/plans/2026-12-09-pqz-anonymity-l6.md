@@ -1073,7 +1073,8 @@ lane).
 
 **Files:** Modify `clients/ua-rs/src/facade/pqz.rs`, `src/facade/pqz/`, `src/pqz3k/handle/` and their tests,
 only for a reader that is missing; Create the call's file under `clients/scaas-sdk/src/confidential/` with its
-unit tests; the frame's one line in `tests/binding.rs`. It is no pool call: no file under `pqz_pool/` changes.
+unit tests; the frame's one line in `tests/binding.rs`. It is no pool call: no file under `pqz_pool/` changes
+but the one arm of the scan that the pool's cell below names (`pqz_pool/audit.rs`, lane S's file).
 
 **Waits for:** Task 22 (one lane). The cells of an entry recorded to a list auditor wait for the
 [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)'s Task 4, the reader that takes such an entry; this
@@ -1096,6 +1097,14 @@ adds none.
   is not the handle's is refused before the key is used, a copy that does not pass is unreadable and never a
   number. A reader that needs a relation, a transcript or a byte form no rule gives is a row for the controller,
   not built.
+- **One more cell, the pool's** (2026-12-26; PQP-0035, PQP-0116 "The auditor's scan"): a hidden
+  payout of the pool on an opening token. `ua-rs` gets the scoped handle's reader of the opening `O_a` in the
+  payout's blob (PQP-0027's layout, which has no sender leg; the auditor from the nullifier record's epoch,
+  the version from the blob's tail), under the rule the sink credit's reader holds: `O_a` alone is opened, the
+  ciphertexts are compared and never decrypted, the PQZ key is unused, another token's or version's blob is
+  refused before any key use, and a copy that does not pass is unreadable and never a number. The pool's scan
+  then answers that amount where it answered `NoRead`. It is the scan's own read (ABS-0009), not ABS-0017's
+  call, and it adds no public call.
 - **The call** holds each bullet of ABS-0017: what the caller names; the read at one final block by storage
   words and code hashes; the key and the version from the entry's record; what it returns for each leg; no
   request after a reader has run.
@@ -1117,17 +1126,22 @@ adds none.
   unreadable copy and of one refused at the key are equal, and none has a request after a reader ran);
   `pqz_audit_read_final_block_only` (an entry not final at the block; a word served by a view: refused, nothing
   decrypted); `pqz_audit_read_takes_no_words` (a source check: the call's request record has no field that holds
-  a blob, a ciphertext or a storage word). Red: no such call.
+  a blob, a ciphertext or a storage word). Red: no such call. The pool's cell:
+  `pqz_anon_audit_scan_reads_an_opening_payout` (a hidden payout on an opening token: its amount, a genuine 0
+  too, with the PQZ key's use counter at 0; a payout whose `O_a` does not open, or whose copy is not the leg's
+  re-encryption: unreadable at its place, the other spends read; another epoch's auditor: not this key; the
+  control: a `PRECOMPILE` token's payout reads as before). Red: `NoRead`.
 - [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=23`): `audit-read-present-auditor` (the token's present auditor in the
   place of the entry's record), `audit-read-version-not-compared`, `audit-read-unreadable-as-zero`,
   `audit-read-word-from-a-view`, `audit-read-request-after-the-reader`, `audit-read-leg-from-the-caller`,
   `audit-read-key-class-not-the-token's` (the class taken from the blob or from the caller's key),
-  `audit-read-token-not-catalogued` (the catalogue read dropped), each killed by its test.
+  `audit-read-token-not-catalogued` (the catalogue read dropped), `audit-scan-payout-decrypted` (the opening
+  token's payout read with the PQZ key), `audit-scan-payout-unreadable-as-zero`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T23: an auditor's read of a balance entry`.
 
 **Closes:** ABS-0017 for the cells a reader exists for; the list auditor's cells with the auditor-by-sender
-plan's Task 4.
+plan's Task 4; PQP-0035's read of a hidden payout on an opening token.
 
 ## Part D — what waits for the verifier service, docs, the round
 
