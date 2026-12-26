@@ -312,7 +312,7 @@ impl Tries {
     /// note), `hidden` the set it is made in (none: a main one), each as the chain has it now. `PaymentLanded`: one of them
     /// landed; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not seen to land; `LaneCommitted`: one of
     /// the other route, of another account, token or chain may still land, and what is built beside it could land too. `fresh`: of a
-    /// review, which writes to the rows what it saw; a prepare writes nothing ([`unwritten`]).
+    /// review, which writes to the rows what it saw; a prepare writes nothing ([`ended`]).
     pub(super) async fn read(
         sdk: &Arc<Sdk>,
         slot: &Slot<'_>,
@@ -327,20 +327,15 @@ impl Tries {
         let here = |r: &Row| r.chain == chain && r.contract.eq_ignore_ascii_case(token);
         // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
         let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
+        let mut looks = vec![];
         for r in rows.iter().filter(|r| r.pays(name) && !grouped(r)) {
             match fresh {
                 true => drop(op.state(r.op.clone()).await?),
-                false => unwritten(r, &follow::look(sdk, &r.op).await?)?,
+                false => looks.push((r, follow::look(sdk, &r.op).await?)),
             }
         }
         let (mut rows, past) = state::rows_and_past(sdk, name, hidden).await?;
-        if past.landed() {
-            return Err(SdkError::PaymentLanded);
-        }
-        // a balance's nonce is spent and no landing of it was seen: nobody can say that it was not paid
-        if past.spent() {
-            return Err(SdkError::PaymentNonceSpent);
-        }
+        ended(&past, looks.iter().map(|(r, now)| (*r, now)))?;
         seen(&mut rows, hidden);
         let t = Tries {
             name: name.to_owned(),
@@ -411,14 +406,17 @@ impl Tries {
     }
 }
 
-/// What a prepare makes of the state `now` of the payment's row `x`, which it does not write (OPL-0010, 3): one that landed, or spent
-/// its nonce, refuses it; one that can land no more frees nothing before a review wrote it down.
-pub(super) fn unwritten(x: &Row, now: &OpState) -> Result<(), SdkError> {
-    match now {
-        _ if !x.may_land() => Ok(()),
-        OpState::Landed { .. } => Err(SdkError::PaymentLanded),
-        OpState::Consumed { .. } if x.pool.is_none() => Err(SdkError::PaymentNonceSpent),
-        OpState::Consumed { .. } | OpState::Expired { .. } => Err(SdkError::LaneCommitted),
+/// The refusal of a payment of which the rows and the stub say `past` and the chain has `seen` now (OPL-0010, 2), once every operation
+/// was looked at: a landing of any before all else; then a balance's spent nonce with no landing seen, of which nobody can say that
+/// it was not paid; then one that can land no more, which frees nothing before a review wrote it down (3).
+pub(super) fn ended<'a>(
+    past: &state::Past,
+    seen: impl Iterator<Item = (&'a Row, &'a OpState)>,
+) -> Result<(), SdkError> {
+    match past.with(seen) {
+        (p, _) if p.landed() => Err(SdkError::PaymentLanded),
+        (p, _) if p.spent() => Err(SdkError::PaymentNonceSpent),
+        (_, true) => Err(SdkError::LaneCommitted),
         _ => Ok(()),
     }
 }

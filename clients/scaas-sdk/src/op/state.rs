@@ -365,6 +365,29 @@ impl Past {
         self.ended == Some(End::Landed)
     }
 
+    /// This with what the chain has now of its operations `seen`, and whether that ends one that no row says is ended yet, which a
+    /// prepare does not write (OPL-0010, 3). The last of all the ends decides, whichever operation was looked at first: a landing
+    /// is no spent nonce's because another attempt on that nonce was looked at before it.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn with<'a>(
+        &self,
+        seen: impl Iterator<Item = (&'a Row, &'a super::OpState)>,
+    ) -> (Past, bool) {
+        let end = |(r, now): (&Row, &super::OpState)| match now {
+            _ if !r.may_land() => None,
+            super::OpState::Landed { .. } => Some(End::Landed),
+            super::OpState::Consumed { .. } if r.pool.is_none() => Some(End::Consumed),
+            super::OpState::Consumed { .. } | super::OpState::Expired { .. } => Some(End::Expired),
+            _ => None,
+        };
+        let new = seen.filter_map(end).max();
+        let all = Past {
+            ended: self.ended.max(new),
+            ..self.clone()
+        };
+        (all, new.is_some())
+    }
+
     /// The nonce of an operation of it from a balance is spent and none is seen to have landed.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn spent(&self) -> bool {

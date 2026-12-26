@@ -22,7 +22,7 @@ use super::pool_withdraw::{
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax::{
-    envelopes, meta, num, own, shown, unwritten, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
+    ended, envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
     ZetherTaxReview, PAYMENT_MAX,
 };
 use super::zether_tax_fit::TaxForm;
@@ -291,9 +291,7 @@ async fn earlier(
         return Ok(None);
     };
     let g = Group::read(sdk, &group, fresh).await?;
-    for (x, now, _) in g.rows.iter().filter(|_| !fresh) {
-        unwritten(x, now)?;
-    }
+    ended(&tries.past, g.rows.iter().map(|(r, now, _)| (r, now)))?;
     if g.rows.iter().any(|(r, ..)| r.state == "landed") {
         return Err(SdkError::PaymentLanded);
     }

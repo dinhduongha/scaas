@@ -2808,6 +2808,36 @@ async fn taxpay_prepare_writes_nothing() {
     }
 }
 
+/// OPL-0010, 2: of two attempts on one nonce the second landed, which spent the first one's: the prepare after it says that the
+/// payment landed, whichever it looks at first and whether a row says so yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_second_attempt_landed() {
+    for written in [false, true] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        let mut ops = vec![];
+        for _ in 0..2 {
+            let op = t.submit(t.both(&r).await.unwrap()).await;
+            t.refused(&op, "StaleSendCounter(3, 2)").await;
+            r.envelope.valid_until += 14_400;
+            ops.push(op);
+        }
+        let v = t.review(&r).await.unwrap();
+        let row = state::row(&t.s, &ops[1]).await.unwrap();
+        t.execute(&row.digest);
+        if written {
+            let op = t.s.op().state(ops[1].clone()).await.unwrap();
+            assert!(matches!(op, OpState::Landed { .. }));
+        }
+        assert_eq!(
+            code(t.prepare(&r, &v.confirm).await),
+            "PaymentLanded",
+            "{written}"
+        );
+        assert_eq!(code(t.review(&r).await), "PaymentLanded", "{written}");
+    }
+}
+
 /// OPL-0010, 5: a record that is lost is said so beside an operation it does not hold, one the chain decided too.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_lost_record_is_said() {

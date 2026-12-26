@@ -1660,6 +1660,21 @@ async fn taxpay_attempts_with_one_change() {
     assert_eq!(refusal(&b).await, Some("TaxTermsMismatch()".into()));
 }
 
+/// OPL-0010, 2: of two attempts over one note the second landed: the prepare after it says so, though the first one's note is spent.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_second_attempt_landed() {
+    let s = S::new(3).await;
+    (0..3).for_each(|i| s.takes(i, 0, None));
+    let r = s.ask("a", s.note(V).await);
+    s.t.d.send(&s.both(&r).await.unwrap()).await;
+    let second = s.both(&r).await.unwrap();
+    s.t.d.send(&second).await;
+    let v = s.review(&r).await.unwrap();
+    s.land(&second);
+    assert_eq!(code(s.pay(&r, &v.confirm).await), "PaymentLanded");
+    assert_eq!(code(s.review(&r).await), "PaymentLanded");
+}
+
 /// OPL-0010, limit (iii), ZAP-0078: a hidden set's taxed payment binds its id for its session and leaves nothing in the store.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_hidden_set_writes_nothing() {
