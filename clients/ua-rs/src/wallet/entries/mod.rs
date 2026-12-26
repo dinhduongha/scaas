@@ -168,7 +168,7 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
-pub use unsigned::{unsigned_entry, unsigned_rows, UnsignedRow};
+pub use unsigned::{unsigned_entry, unsigned_id, unsigned_rows, UnsignedRow};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {

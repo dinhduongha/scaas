@@ -30,4 +30,32 @@ TASKS["E"] = [
         "pqz_pool_verify_request",
         "a_request_has_its_direct_call",
     ),
+    _m(
+        "id-covers-the-verdict",
+        '    *args.get_mut("pqzVerdict").ok_or(Error::Argument)? = no_verdict();\n',
+        '    args.get_mut("pqzVerdict").ok_or(Error::Argument)?;\n',
+        "pqz_pool_verify_request",
+        "a_request_has_its_direct_call",
+    ),
+    _m(
+        "id-without-the-token",
+        '[&[0u8; 12][..], contract].concat()',
+        '[0u8; 32].to_vec()',
+        "pqz_pool_verify_request",
+        "a_request_has_its_direct_call",
+    ),
+    _m(
+        "id-without-the-chain",
+        '[&chain_uid[..], &token, &call]',
+        '[&[0u8; 32][..], &token, &call]',
+        "pqz_pool_verify_request",
+        "a_request_has_its_direct_call",
+    ),
+    _m(
+        "signed-entry-has-an-id-of-its-call",
+        'known.2.contains("UASig ")',
+        'known.2.contains("UASig q")',
+        "pqz_pool_verify_request",
+        "a_request_has_its_direct_call",
+    ),
 ]

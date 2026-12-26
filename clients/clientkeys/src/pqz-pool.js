@@ -9,7 +9,15 @@ import { keccak_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { utf8ToBytes, hex, fromHex, abiEncode, intOf } from "./bytes.js";
-import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE, STRUCTS } from "./evm.js";
+import {
+  EMPTY_PQZ_VERDICT,
+  encodeType,
+  hashStruct,
+  hashTypedData,
+  salted,
+  SALTED_DOMAIN_TYPE,
+  STRUCTS,
+} from "./evm.js";
 import { portableDomainSeparator } from "./ua.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import { kemEncapsVector } from "./kem.js";
@@ -1184,6 +1192,16 @@ export function pqzDirectCalldata(request, verdict) {
   const sel = keccak_256(utf8ToBytes(`${entry}(${tys.join(",")})`)).slice(0, 4);
   const values = params.map(([t, v]) => wireValue(types, t, v));
   return new Uint8Array([...sel, ...abiEncode(tys, values)]);
+}
+
+/// PQP-0129: the id of the job of a pool entry nobody signs, `keccak256(abi.encode(chainUid, token, keccak256(calldata)))` over its
+/// direct call with the verdict zero-valued: known before the post, the same under a renewed verdict. `Argument`: an entry whose
+/// operation carries a signature, whose job's id is its typed digest
+export function pqzPoolIntentId(chainUid, request) {
+  const { entry } = request.op;
+  if (!entry.startsWith("mtxPool") || PQZ_VERIFY_ENTRIES[entry]?.[2] !== "requestSig") refuse("a signed entry");
+  const call = keccak_256(pqzDirectCalldata(request, EMPTY_PQZ_VERDICT));
+  return hex(keccak_256(abiEncode(["bytes32", "address", "bytes32"], [chainUid, request.token, hex(call)])));
 }
 
 const NO_FORM = {
