@@ -57,8 +57,8 @@ contract BookHarness is DeployBook {
 /// checks `network` against the key's suffix. `script/test_deploybook.py` is the Python twin.
 contract DeployBookTest is Test {
     // block 0 hashes (chain-uids.json's genesisHash); a chain's word is ChainUid.derive(genesis, chain id)
-    bytes32 constant SCAAS_G = 0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2;
-    bytes32 constant SCAAS_UID = 0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19; // the KAT, 22779
+    bytes32 constant SCAAS_G = 0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d;
+    bytes32 constant SCAAS_UID = 0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5; // the KAT, 22779
     bytes32 constant HOODI_G = 0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b;
     bytes32 constant AVAX_G = 0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b; // 43114 and 43113
     bytes32 constant ETH_G = 0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3; // 1 and 61
@@ -217,7 +217,7 @@ contract DeployBookTest is Test {
         assertEq(h.chainUidOf(SCAAS_G, 22779, bytes32(0)), SCAAS_UID, "unset: the derived word (the KAT)");
         assertEq(h.chainUidOf(SCAAS_G, 22779, SCAAS_UID), SCAAS_UID, "CHAIN_UID the derived word");
         // review A-2: the refusal names the expected word, and says so when CHAIN_UID is the raw block 0 hash
-        string memory w = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19";
+        string memory w = "0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5";
         vm.expectRevert(
             bytes(string.concat("CHAIN_UID is the raw block 0 hash; the chain's word is ", w, " (NET-ALL-22)"))
         );

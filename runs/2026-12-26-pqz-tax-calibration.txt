@@ -1,0 +1,171 @@
+# PQZ ops 16 and 17 calibrated at n2304-kmax4096 (CTR-PQZ-0011 #tax-calibration), default set. UNAUDITED. The passes:
+# pqz-core/nethermind/runs/2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-{op16,mds,p2}.txt; the figures recomputed from them:
+# 2026-12-26-tax-n2304-kmax4096-prices.json (2026-12-26-tax-calib.py). Part A is the commit that installs these prices.
+#
+# Part A: ops 16 and 17
+step | commit | rc | counts
+forge test/as/confidential/PqzTaxGas, test/pqz/pool/PqzPoolTaxGas, computed pins | A | 1 | 6 passed, 1 failed (the eight S0 pins of PqzTaxGas)
+forge test/as/confidential/PqzTax*, test/pqz/pool/PqzPoolTax*, measured pins | A | 0 | 294 passed, 0 failed, 0 skipped
+plugin SpecTests (run-tests.sh, FullyQualifiedName~SpecTests; libpqz_ffi.so 4a3967fb, the calibrated one) | A | 0 | 57 passed, 0 failed
+scripts/format.sh --check sol py yaml js cs lint | A | 0 | ok
+#
+# PqzTaxGas, regular gas: old | computed from the price's change | measured, pinned (state unmoved in every row)
+S0F0A0 env 0 | 7,675,206 | 7,294,206 | 7,294,190
+S0F0A1 env 0 | 7,977,785 | 7,696,785 | 7,696,776
+S0F0A1 env 1 | 8,013,465 | 7,732,465 | 7,732,456
+S0F0A1 env 2 | 8,048,900 | 7,767,900 | 7,767,891
+S0F1A0 env 0 | 8,379,729 | 10,193,729 | 10,193,726
+S0F1A1 env 0 | 9,452,875 | 10,236,875 | 10,236,829
+S0F1A1 env 1 | 9,491,725 | 10,275,725 | 10,275,679
+S0F1A1 env 2 | 9,539,067 | 10,323,067 | 10,323,021
+# Computed and measured differ by one amount per price (16, 9, 3, 46): the stand-in RowBurner burns in a loop of fixed steps, and where
+# its last step ends depends on the price. The S1 rows (no precompile call) are unmoved.
+#
+# PqzPoolTaxGas: no pin moves, the EIP-7976 calldata floor binds. The execution under it, op 17 at its row's price (measured with
+# 6,000,000 added to the price, taken off again):
+# form | pinned regular | execution | under the floor by | under 2^24 by
+S0F0A0 env 0 | 14,363,544 | 10,212,287 | 4,151,257 | 6,564,929
+S0F1A0 env 0 | 14,414,744 | 11,582,680 | 2,832,064 | 5,194,536
+S0F0A1 env 0 | 14,375,832 | 10,952,082 | 3,423,750 | 5,825,134
+S0F0A1 env 2 | 14,592,920 | 11,046,940 | 3,545,980 | 5,730,276
+S0F1A1 env 0 | 14,433,176 | 12,496,359 | 1,936,817 | 4,280,857
+S0F1A1 env 2 | 14,650,264 | 12,598,053 | 2,052,211 | 4,179,163
+#
+# Part B: op 1's two PQZL rows raised (CTR-PQZ-0011 #op1-raise), the commit after part A
+# 74,752: 3,552,000 -> 4,019,000; 93,312: 3,888,000 -> 4,716,000; selftestGas 2,232,000 unmoved. Schedules 0, 1 and 2.
+step | commit | rc | counts
+plugin SpecTests (as in part A) | B | 0 | 57 passed, 0 failed
+SDK_GAS_WRITE=true, SdkGasConfPqz test_sdkGas_pqzConfDebit{,Wrapped,Regulated,RegulatedWrapped}, one run each | B | 0 | 4 passed
+clients/scaas-sdk/gas/generate.py, then --check; test_generate.py | B | 0 | 11 files; ok
+forge, the suites that read the row (PqzStateGas, MtxSplitOverhead, PqzThreeKeysGas, PqzVerifierRest, ExplicitParamsCalldata,
+  PqzProofStoreGas, PqzPackGas, Gas8037ProofHash, PublicWrapsKind5) | B | 0 | 200 passed, 0 failed, 4 skipped (an n2048 test, inherited)
+SDK_GAS_SEEN=true forge test {test/gas/*,test/pqchat/PqChatSdkGas}.t.sol | B | 0 | 78 passed, 0 failed
+gas-inputs.py --check, t13-pool.py --check, add-schedule.py --check, check-provisional-ids.py, scripts/bench/test_bench.py | B | 0 | ok
+# The hidden deposit's rows, which hold op 1's price, are part C.
+# clients/scaas-sdk/gas/gas-8037-table.json: stale at part B by the pins of earlier work; brought up to date by zether-l4-fix and
+# regenerated for op 1 in the merge of it (part D).
+#
+# test/vectors/sdk_gas/PqzToken.json: 64 keys, each + 827,992 (828,000 less the 8 gas by which GasBurner's last step ends differently)
+key | old | new
+pqz_mtxConfidentialTransferSingleCompact_fee_normal | 27,427,494 | 28,255,486
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg | 27,455,388 | 28,283,380
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg_regular | 5,255,088 | 6,083,080
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_regular | 5,227,194 | 6,055,186
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped | 27,427,625 | 28,255,617
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg | 27,455,788 | 28,283,780
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg_regular | 5,255,488 | 6,083,480
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_regular | 5,227,325 | 6,055,317
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal | 27,301,822 | 28,129,814
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg | 27,307,704 | 28,135,696
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg_regular | 5,205,324 | 6,033,316
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_regular | 5,199,442 | 6,027,434
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped | 27,301,953 | 28,129,945
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg | 27,308,104 | 28,136,096
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg_regular | 5,205,724 | 6,033,716
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_regular | 5,199,573 | 6,027,565
+pqz_mtxConfidentialTransferSingleCompact_ua_normal | 27,312,793 | 28,140,785
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_reg | 27,318,675 | 28,146,667
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_reg_regular | 5,216,295 | 6,044,287
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_regular | 5,210,413 | 6,038,405
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped | 27,312,924 | 28,140,916
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_reg | 27,319,095 | 28,147,087
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_reg_regular | 5,216,715 | 6,044,707
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_regular | 5,210,544 | 6,038,536
+pqz_mtxConfidentialTransferSingleCompact_used_normal | 27,203,902 | 28,031,894
+pqz_mtxConfidentialTransferSingleCompact_used_normal_reg | 27,209,784 | 28,037,776
+pqz_mtxConfidentialTransferSingleCompact_used_normal_reg_regular | 5,205,324 | 6,033,316
+pqz_mtxConfidentialTransferSingleCompact_used_normal_regular | 5,199,442 | 6,027,434
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped | 27,204,033 | 28,032,025
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg | 27,210,184 | 28,038,176
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg_regular | 5,205,724 | 6,033,716
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_regular | 5,199,573 | 6,027,565
+pqz_mtxConfidentialTransferSingle_fee_normal | 27,096,227 | 27,924,219
+pqz_mtxConfidentialTransferSingle_fee_normal_reg | 27,124,173 | 27,952,165
+pqz_mtxConfidentialTransferSingle_fee_normal_reg_regular | 5,217,633 | 6,045,625
+pqz_mtxConfidentialTransferSingle_fee_normal_regular | 5,189,687 | 6,017,679
+pqz_mtxConfidentialTransferSingle_fee_wrapped | 27,096,406 | 27,924,398
+pqz_mtxConfidentialTransferSingle_fee_wrapped_reg | 27,124,416 | 27,952,408
+pqz_mtxConfidentialTransferSingle_fee_wrapped_reg_regular | 5,217,876 | 6,045,868
+pqz_mtxConfidentialTransferSingle_fee_wrapped_regular | 5,189,866 | 6,017,858
+pqz_mtxConfidentialTransferSingle_fresh_normal | 26,970,555 | 27,798,547
+pqz_mtxConfidentialTransferSingle_fresh_normal_reg | 26,976,489 | 27,804,481
+pqz_mtxConfidentialTransferSingle_fresh_normal_reg_regular | 5,167,869 | 5,995,861
+pqz_mtxConfidentialTransferSingle_fresh_normal_regular | 5,161,935 | 5,989,927
+pqz_mtxConfidentialTransferSingle_fresh_wrapped | 26,970,734 | 27,798,726
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg | 26,976,732 | 27,804,724
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg_regular | 5,168,112 | 5,996,104
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_regular | 5,162,114 | 5,990,106
+pqz_mtxConfidentialTransferSingle_ua_normal | 26,981,526 | 27,809,518
+pqz_mtxConfidentialTransferSingle_ua_normal_reg | 26,987,460 | 27,815,452
+pqz_mtxConfidentialTransferSingle_ua_normal_reg_regular | 5,178,840 | 6,006,832
+pqz_mtxConfidentialTransferSingle_ua_normal_regular | 5,172,906 | 6,000,898
+pqz_mtxConfidentialTransferSingle_ua_wrapped | 26,981,725 | 27,809,717
+pqz_mtxConfidentialTransferSingle_ua_wrapped_reg | 26,987,723 | 27,815,715
+pqz_mtxConfidentialTransferSingle_ua_wrapped_reg_regular | 5,179,103 | 6,007,095
+pqz_mtxConfidentialTransferSingle_ua_wrapped_regular | 5,173,105 | 6,001,097
+pqz_mtxConfidentialTransferSingle_used_normal | 26,872,635 | 27,700,627
+pqz_mtxConfidentialTransferSingle_used_normal_reg | 26,878,569 | 27,706,561
+pqz_mtxConfidentialTransferSingle_used_normal_reg_regular | 5,167,869 | 5,995,861
+pqz_mtxConfidentialTransferSingle_used_normal_regular | 5,161,935 | 5,989,927
+pqz_mtxConfidentialTransferSingle_used_wrapped | 26,872,814 | 27,700,806
+pqz_mtxConfidentialTransferSingle_used_wrapped_reg | 26,878,812 | 27,706,804
+pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular | 5,168,112 | 5,996,104
+pqz_mtxConfidentialTransferSingle_used_wrapped_regular | 5,162,114 | 5,990,106
+#
+# Part C: the hidden deposit's pins, by the manual CI job pqz-pool-gas-write (run 51914093558 at 91df8cd84, green at the three sets)
+# 28 rows with a precompile call move (24 with the auditor's row, + 827,992; 4 without, + 467,055: op 1's + 828,000 and + 467,000
+# within one step of the stand-in's loop); the 4 OFFCHAIN rows make no call and stay; no other row moves. Regular, total and tx move
+# alike, state and calldata do not. sdk_gas/PqzToken.json: the copies of regular and total. n2048-kmax1024 and n2560-kmax16384: the
+# job's files equal the tree's byte for byte. generate.py --check, sdk_gas.py check: ok.
+key | regular old | regular new
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 5,735,948 | 6,563,940
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1 | 5,735,948 | 6,563,940
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1 | 5,266,610 | 6,094,602
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0 | 4,869,964 | 5,337,019
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0 | 4,869,964 | 5,337,019
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1 | 5,517,147 | 6,345,139
+pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L1U1 | 5,517,147 | 6,345,139
+pqz_pool_mtxPoolDepositHidden_k12_precompile_p2_chain_A1C1L0U1 | 5,047,809 | 5,875,801
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0 | 4,660,327 | 5,127,382
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L0U0 | 4,660,327 | 5,127,382
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_named_A1C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_named_A1C0L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C1L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_named_A1C1L1U1 | 5,041,845 | 5,869,837
+#
+# Part D: the merge of zether-l4-fix (00d5c5078). No gas key was moved by both sides; every merged pin is its one mover's. The
+# reference table regenerated: no change. gas-8037-table.json regenerated: 65 rows, regular + 827,992 (61) or + 467,055 (4), the
+# transfer's and the hidden deposit's; no row's fit changes. No forge or cargo run on the merged tree here: CI's.
+#
+# Part E: op 11 0217a990 (Poseidon2) at 55,856, 5,541,000 -> 6,390,000 (CTR-PQZ-0011 #op11-raise, branch testnet-genesis-6)
+# passes of 2026-12-26: 5,620,000 / 6,390,000; 1ac4d8e7 at 55,856: 5,806,000 / 5,801,000, keeps 5,900,000
+# files: engine-pqz.json schedules 1 and 2, scaas-testnet/genesis.json (patch-chainspec.py; genesisHash 0xa9962a6f...86d87d and
+# chainUid 0x3bd22be9...8cb7f5 unmoved), 2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json (2026-12-13-t13-pool.py)
+# walk: 1 eligible shape, NOTE-OUT A0C0L0U1 p2 basic, 4,503,375 under its 7825-margin ceiling (5,352,375 before); 0 shapes over
+# one forge pin makes this call; measured in a slot of its own at 415baecb3 (POOL_GAS_WRITE, SDK_GAS_WRITE), then compared, both rc 0:
+# pqz_pool_mtxPoolWithdrawStepB_k12_precompile_p2_chain_A1C1L0U1: total 28,400,731 -> 29,249,675, _regular 6,885,871 -> 7,734,815
+# (+ 848,944 each: 849,000 within one step of the stand-in's loop); _tx (the calldata floor), _state, _calldata, _calldataGas stay
+# copies: sdk_gas/PqzToken.json; by generate.py reference/PqzToken.json (gas 28,401,000 -> 29,250,000, regular 6,886,000 -> 7,735,000);
+# by gas8037_table.py the row's two entries. No other key moves, no fit changes
+# run on this tree, all rc 0: t13-pool.py --check, pool_ceilings.py --check, test_pool_ceilings.py,
+# add-schedule.py --check, patch-chainspec.py --check, genesis-hash.py --check, check-provisional-ids.py, gen_chain_uid.py --check,
+# gas-inputs.py --check, sdk_gas.py check, generate.py --check, gas8037_table.py --check. Forge: the one test above; every other
+# forge, cargo and plugin run is CI's
+# ragequitfit.py self-test: rc 1, one FAIL, "engine(n2304-kmax4096) = engine-pqz.json's pool schedule". Not this change's: engine()
+# lacks the 16 rows of ops 16 and 17 that engine-pqz.json holds since e26dc1d5d; the same 16 rows are missing with dev's files, and
+# no other row differs before or after the raise. Fixed
+# in the commit after the texts': engine() takes the 16 rows, the self-test is green and runs in CI's contract-evm-build

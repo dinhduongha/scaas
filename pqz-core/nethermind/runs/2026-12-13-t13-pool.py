@@ -10,6 +10,8 @@ n2304-kmax4096 also the l1p95 `--pool-rows` passes from 3 on, less passes 5 and 
 not timed on a quiet host, and any pass whose output holds a "# DISCARDED:" line):
 - each pool proof row (ops 8 .. 12, 14): the largest gas over its passes; a row of 2026-12-13-t30-noisy.json (the two rows
   over a ceiling, the noisy-pass test) takes that file's figure, after its passes' gas is checked against the outputs;
+- op 11 at n2304-kmax4096 also over the two quiet passes of 2026-12-26, which timed its rows as controls (LATER;
+  CTR-PQZ-0011 #op11-raise);
 - each of op 13's four prices: the largest over the set's passes;
 - poolSelftestGas: the smallest gas of the merged pool rows (controller call 39).
 Writes 2026-12-13-t13-pool-<set>-engine-pqz.json (one schedule: the rows, poolSelftestGas and the four op 13 prices; the
@@ -33,6 +35,17 @@ import pool_ceilings as P  # noqa: E402
 DAY = "2026-12-13"
 SETS = ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
 DISCARDED = {("n2304-kmax4096", 5), ("n2304-kmax4096", 6)}  # owner 2026-12-13: host not quiet (CTR-PQZ-0011)
+# later quiet passes that timed pool rows as controls: {set: (their outputs, the ops read)}; op 13's prices are not read
+LATER = {
+    "n2304-kmax4096": (
+        [
+            f"2026-12-26-calib-taxcal-n2304-kmax4096-pass{p}-{step}-engine-pqz.json"
+            for p in (1, 2)
+            for step in ("mds", "p2")
+        ],
+        (11,),
+    )
+}
 FIELDS = list(P.MERKLE_FIELD.values())
 NOISY = os.path.join(HERE, f"{DAY}-t30-noisy.json")
 PRICES = os.path.join(NM, "pool-prices.json")
@@ -51,6 +64,8 @@ MSIG_PUB_BAND = {}
 RECORD_ROWS = {
     ("n2304-kmax4096", 9, "0217a990", 648): 10_654_000,
     ("n2304-kmax4096", 10, "0217a990", 55_992): 10_327_000,
+    ("n2304-kmax4096", 11, "0217a990", 55_856): 6_390_000,  # 2026-12-26, #op11-raise (5,541,000 before)
+    ("n2304-kmax4096", 11, "1ac4d8e7", 55_856): 5_900_000,  # the passes of 2026-12-26 lie under it
 }
 
 
@@ -95,6 +110,18 @@ def merge(s, noisy):
             if key(r) not in full:
                 sys.exit(f"{f}: row {key(r)} not in pass 1")
             gas.setdefault(key(r), {})[n] = r["gas"]
+    files, ops = LATER.get(s, ((), ()))
+    for name in files:
+        with open(os.path.join(HERE, name.removesuffix("-engine-pqz.json") + ".txt")) as t:
+            text = t.read()
+        if "\n# quiet (" not in text or "# DISCARDED:" in text:
+            sys.exit(f"{name}: not a counted quiet pass")
+        with open(os.path.join(HERE, name)) as h:
+            seen = [r for r in json.load(h)["schedules"][0]["pqz"] if r["op"] in ops]
+        if not seen or any(key(r) not in full for r in seen):
+            sys.exit(f"{name}: no row of ops {ops}, or one pass 1 does not hold")
+        for r in seen:
+            gas[key(r)][name] = r["gas"]
     for name, v in noisy.items() if s == "n2304-kmax4096" else ():
         op, idp, stmt = name.split()[1:]
         k = next(k for k in full if k[0] == int(op) and k[1][2:10] == idp and k[2] == int(stmt))

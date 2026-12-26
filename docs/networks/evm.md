@@ -166,10 +166,10 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 <a id="private-chain"></a><a id="private-7622"></a>
 
 <a id="NET-EVM-0002"></a>**NET-EVM-0002** — **The private reference chain is chain id 22779 (`0x58fb`); its identity is the pair
-(chain id 22779, genesis hash `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`, the genesis of
+(chain id 22779, genesis hash `0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d`, the genesis of
 `pqz-core/nethermind/chain/scaas-testnet/genesis.json` as `pqz-core/nethermind/chain/genesis-hash.py` computes it; the
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
-constant), from which its one word `chain_uid` `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19` is
+constant), from which its one word `chain_uid` `0x3bd22be9dbf3e28db2172bd3c14ead8428c066d503820c9c9f956cc2578cb7f5` is
 derived ([NET-ALL-0022](README.md#NET-ALL-0022)), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
 2026-11-26 ([NET-EVM-0021](../decisions/NET-EVM-0021.md)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
 (`0x58f9`, `scaas-mainnet`); the name `scaas-testnet` is owner ruling 2026-10-31. Status: the repository is SPECIFIED for
@@ -281,15 +281,16 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `pqz-core/nethermind/chain/engine-pqz.json`, UNAUDITED; no live chain runs it before the owner's next reset). The
   genesis schedule carries the ML-DSA prices 111,712 / 151,712 / 203,712, each + 6 per message word
   ([CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#calibration-raise)). Schedule 1 adds the PQZ pool's rows (ops 8 to 12
-  and 14, 2,439,000 to 11,004,000 + 3 per word), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
+  and 14, 2,439,000 to 11,004,000 + 3 per word), the taxed payments' (ops 16 and 17, 4,836,000 to 11,105,000 + 3 per
+  word, calibrated 2026-12-26: [CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#tax-calibration)), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
   to 90,000) and two Falcon precompiles: `FNDSA512` `0x000000000000000000000000000000005caa0015` (18,000 + 64 per
   message word) and `FNDSA1024` `0x000000000000000000000000000000005caa0016` (21,904 + 64 per message word), input
   `pk ‖ sig ‖ msg` with the round-3 padded signature, always a 32-byte word
   ([pq-zero-knowledge.md §9.2](../contracts/pq-zero-knowledge.md#fndsa-precompiles)).
   The deploy side is BUILT on branch `pqz-pool-l2-u`, UNAUDITED
   ([accounts.md](../contracts/accounts.md#fndsa-precompile-path)): a verifier calls a Falcon precompile only where the
-  chain profile lists it as active. No chain profile in `chain-uids.json` lists a Falcon address, so no verifier deployed on
-  a listed chain calls them; the path has run on a local copy of the chain only
+  chain profile lists it as active. In `chain-uids.json` the SCaaS testnet's row alone lists the two Falcon addresses, for
+  the genesis of its next reset; until that reset the path has run on a local copy of the chain only
   (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`). Not measured: lower caps on the precompile path (kept at the Solidity
   caps) and the per-chain gas rows of a Falcon verify by precompile.
 - <a id="NET-EVM-0015"></a>**NET-EVM-0015** — **The SCaaS chains keep their PQ precompiles in the `0x…5caa` range; a Draft EIP's
@@ -312,8 +313,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `smartcontracts/evm/chain-uids.json` says whether the chain keeps its own PQ precompiles, `keepsOwnPrecompiles`
   (a boolean), and lists each one under `ownPrecompiles.<kind>` (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`)
   as `{address, activation}`: the kind's own `0x…5caa` address and the timestamp of the chain-spec schedule that first
-  carries its gas key (0: from genesis). The SCaaS testnet's row: `keepsOwnPrecompiles: true`; `mldsa44` and `mldsa65`
-  at activation 0, `mldsa87` at 1794801450; no Falcon entry, because its chain spec carries no Falcon key. A listed,
+  carries its gas key (0: from genesis). The SCaaS testnet's row: `keepsOwnPrecompiles: true`; `mldsa44`, `mldsa65` and
+  `mldsa87` at activation 0; `fndsa512` and `fndsa1024` at 1797164400 (its chain spec's second schedule). A listed,
   active entry is the kind's deploy candidate ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)); a kind without one
   verifies in Solidity. The two flags are `MLDSA_PRECOMPILE` (the three ML-DSA kinds) and `FNDSA_PRECOMPILE` (the two
   Falcon kinds), each `on|off`, default `on`, read once in `DeployBase`
@@ -355,11 +356,12 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
     round (the spec's §9); until then the `PQZ` self-test, the P-256 probe and `eip2537` decide as built.
   - **What each listed chain declares today** (BUILT data, read at `b4a7b17ca`; `eip2537` and `disabledKinds` are in
-    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`, and no row lists a Falcon precompile.
+    `src/chains/<key>/chain-profile.json`). No row declares `pqPaths`; `scaas-testnet`'s alone lists
+    the Falcon precompiles (2026-12-26, with the genesis of its next reset).
 
     | Chains | PQ verify kinds: the row | Path of each kind, the rule's result | `eip2537` (a record; no deploy code reads it) |
     |---|---|---|---|
-    | `scaas-testnet` | `keepsOwnPrecompiles`; `ownPrecompiles`: `mldsa44`, `mldsa65` (activation 0), `mldsa87` (1794801450) at `0x…5caa0012` / `13` / `14` | ML-DSA: the precompile under `MLDSA_PRECOMPILE=on` (set `mldsa-on`), the cache under `off` (set `mldsa-off`); Falcon: Solidity | no file (`amsterdam` by [NET-EVM-0018](#NET-EVM-0018)'s exception, which carries it) |
+    | `scaas-testnet` | `keepsOwnPrecompiles`; `ownPrecompiles`: `mldsa44`, `mldsa65`, `mldsa87` (activation 0) at `0x…5caa0012` / `13` / `14`, `fndsa512`, `fndsa1024` (1797164400) at `0x…5caa0015` / `16` | ML-DSA: the precompile under `MLDSA_PRECOMPILE=on` (set `mldsa-on`), the cache under `off` (set `mldsa-off`); Falcon: the precompile under `FNDSA_PRECOMPILE=on`, Solidity under `off` | no file (`amsterdam` by [NET-EVM-0018](#NET-EVM-0018)'s exception, which carries it) |
     | `ethereum-mainnet`, `ethereum-testnet`, `ethereum-hoodi`, `base-testnet`, `linea-*`, `moonbeam-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `true` |
     | `base-mainnet`, `celo-*`, `op-*`, `arbitrum-*` | nothing listed | Falcon: Solidity; `mldsa44`, `mldsa65`, `mldsa87` in `disabledKinds` (owner 2026-11-22) | `true` |
     | `avalanche-mainnet`, `polkadot-hub-*` | nothing listed | ML-DSA: cache; Falcon: Solidity | `false` |
@@ -427,7 +429,7 @@ fields are additive: every reader of the list takes a row's address and code has
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` still carries `0xf687…0e73` until the next reset, the owner's call): its runtime code exactly as the CREATE2 deploy of the committed
+`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; in the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` since 2026-12-26, on the chain from its next reset): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);

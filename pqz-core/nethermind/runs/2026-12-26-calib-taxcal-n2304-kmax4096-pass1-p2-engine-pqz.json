@@ -1,0 +1,55 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 11,
+          "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
+          "stmtLen": 55856,
+          "gas": 5620000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 56240,
+          "gas": 5825000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74800,
+          "gas": 6143000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74928,
+          "gas": 6222000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93232,
+          "gas": 9784000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93616,
+          "gas": 7447000
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 112048,
+          "gas": 9580000
+        }
+      ],
+      "poolAppendMdsGas": 68000,
+      "poolAppendP2Gas": 81000,
+      "poolPathMdsGas": 64000,
+      "poolPathP2Gas": 79000
+    }
+  ]
+}
