@@ -47,4 +47,7 @@ TASKS["P"] = [
     ("a-longer-name-is-the-error", [(_PN, "any(|w| w == name || selector(w))", "any(|w| w.contains(name) || selector(w))")], sdk_test(_PW1, POOL), "Yet"),
     ("an-arguments-bytes-are-the-error", [(_PN, "if depth == 0 && !w.is_empty() {", "if !w.is_empty() {")], sdk_test(_PW1, POOL), "TaxAccountMismatch"),
     ("a-selector-anywhere-is-the-error", [(_PN, "w.get(..10).is_some_and(|h| h.eq_ignore_ascii_case(&id))", "w.contains(id.trim_start_matches(\"0x\"))")], sdk_test(_PW1, POOL)),
+    ("a-replaced-transaction-holds", [(_PS, "d => d == \"TxFinalFailed\" || d == \"TxReplaced\",", "d => d == \"TxFinalFailed\",")], sdk_test(_PSELF + "holds_its_gateway", POOL), "replaced"),
+    ("a-second-own-transaction-reads-as-first", [(_PU, "                        if row.raw.is_none() {\n", "                        {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "an earlier one was sent"),
+    ("a-cut-send-keeps-the-refusal", [(_PU, "                row.detail = format!(\"{:?}\", InFlight::Signed);\n                // it ended meanwhile", "                // it ended meanwhile")], sdk_test(_PSELF + "holds_its_gateway", POOL), "no Signed"),
 ]
