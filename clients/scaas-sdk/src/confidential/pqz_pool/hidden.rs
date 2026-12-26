@@ -107,11 +107,8 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
         Some(k) => Some(payer(sdk, &chain_profile, &r.chain, k, at.token, (&f, &later)).await),
         None => None,
     };
-    let gateways = match said(sdk, &r.chain, &at.token).await {
-        // no gateway is configured, or none answers for this chain: another path may be there
-        Err(_) => vec![],
-        Ok(l) => l,
-    };
+    // no gateway is configured, or none answers for this chain: another path may be there
+    let gateways = said(sdk, &r.chain, &at.token).await.unwrap_or_default();
     let ways = Ways {
         said: &gateways,
         submitter: r.submitter,

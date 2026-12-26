@@ -107,11 +107,12 @@ pub(crate) fn listed(
 /// How the verdict of an `OFFCHAIN` debit is asked: the review's `commitment`, and its `commitment.reason` where there is one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Commitment {
-    AtRequest,
-    /// an entry whose own signature authenticates no request
-    AtSend,
-    /// an entry that would ask, on a chain profile without a path to any signer of the token's verifier
-    AtSendUnpathed,
+    /// `at-request`
+    Request,
+    /// `at-send`: an entry whose own signature authenticates no request
+    Send,
+    /// `at-send`: an entry that would ask, on a chain profile without a path to any signer of the token's verifier
+    SendUnpathed,
 }
 
 /// The entries whose own signature authenticates their request. The taxed payment's row does not ask here yet: it stays `at-send`.
@@ -136,17 +137,17 @@ pub(crate) async fn commitment(
     entry: &str,
 ) -> Result<Commitment, SdkError> {
     if !AT_REQUEST.contains(&entry) {
-        return Ok(Commitment::AtSend);
+        return Ok(Commitment::Send);
     }
     let Some(lean) = sdk.lean(chain) else {
-        return Ok(Commitment::AtSendUnpathed);
+        return Ok(Commitment::SendUnpathed);
     };
     let side = read(sdk, chain, token).await?.0;
     if !lean.reaches(&side) {
-        return Ok(Commitment::AtSendUnpathed);
+        return Ok(Commitment::SendUnpathed);
     }
     listed(sdk, chain, Some(&side), &[])?;
-    Ok(Commitment::AtRequest)
+    Ok(Commitment::Request)
 }
 
 /// What was asked and answered, on the row.

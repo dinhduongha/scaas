@@ -311,7 +311,7 @@ pub struct PqzAnonAudit {
 
 /// The key the auditor holds for the token's key space, at one version.
 enum Own {
-    Registry((Arc<OpenSeed>, PqzKey)),
+    Registry(Box<(Arc<OpenSeed>, PqzKey)>),
     Scoped(Arc<OpenSeed>, Box<PqzKeyHandle>),
 }
 
@@ -395,7 +395,7 @@ impl Pool<'_> {
             None => {
                 let k = holder(who.sdk, &self.r.signer, version)?.1;
                 let pk = k.1.pk();
-                (Own::Registry(k), pk)
+                (Own::Registry(Box::new(k)), pk)
             }
             Some(scope) => {
                 let (_, open, account, index) = holder_ua(who.sdk, &self.r.signer)?;
@@ -506,7 +506,7 @@ impl Pool<'_> {
                                     set(&mut b, "fromUA", hex(d.depositor.as_slice()).into())?;
                                     set(&mut b, "sendCounter", d.sendCounter.into())?;
                                     set(&mut b, "entryAuditorEpoch", hex(epoch).into())?;
-                                    self.amount(k, b).await?
+                                    self.amount(*k, b).await?
                                 }
                                 None => PqzAnonAuditAmount::NotThisKey,
                             }
@@ -557,7 +557,7 @@ impl Pool<'_> {
         let (k, at) = match self.own(v).await? {
             None => return Ok(PqzAnonAuditAmount::NotThisKey),
             Some((Own::Scoped(..), _)) => return Ok(PqzAnonAuditAmount::NoRead),
-            Some((Own::Registry(k), at)) => (k, at),
+            Some((Own::Registry(k), at)) => (*k, at),
         };
         // `outBlob(160) ‖ auditorEpoch(32) ‖ w(64)`, the first field low
         let mut first = pad(&n.outBlob.into_array());
@@ -621,12 +621,12 @@ impl Pool<'_> {
         let (ua, chain_id) = (who.ua, who.chain_id);
         who.sdk
             .heavy(move || match key {
-                Own::Registry((_open, k)) => {
+                Own::Registry(k) => {
                     let hash = pqz_key_hash(&crate::text::unhex(&record.key)?)?;
                     let body = json!({"ua": hex(&ua), "words": words, "record": {"scope": 1,
                         "version": version, "pqzKeyHash": hex(&hash), "openKemHash": hex(&[0; 32])}});
                     let keys = PqzPoolHandles {
-                        pqz: Some(&k),
+                        pqz: Some(&k.1),
                         ..Default::default()
                     };
                     let no = match free("poolLinkRead", &body, &keys) {

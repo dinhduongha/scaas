@@ -673,7 +673,7 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<PqzAnonWithdrawState, Sdk
     let first = || t.all.iter().filter(|a| a.tried.tx == Tx::First);
     let landed = first().find(|a| a.tried.end == End::Landed);
     let live = || first().rfind(|a| !a.state.is_terminal());
-    let state = landed.or_else(live).or_else(|| first().last());
+    let state = landed.or_else(live).or_else(|| first().next_back());
     // a continuation alone, made again after a restore, stands for itself
     let state = state.or(t.all.last()).ok_or(SdkError::Internal)?;
     let state = state.state.clone();

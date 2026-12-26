@@ -24,8 +24,8 @@ TASKS["36S"] = [
         [
             (
                 _ASK36,
-                "sdk.lean(chain) else {\n        return Ok(Commitment::AtSendUnpathed);\n",
-                "sdk.lean(chain) else {\n        return Ok(Commitment::AtSend);\n",
+                "sdk.lean(chain) else {\n        return Ok(Commitment::SendUnpathed);\n",
+                "sdk.lean(chain) else {\n        return Ok(Commitment::Send);\n",
             )
         ],
         sdk_test("--offline --test confidential_pqz offchain_verdict_asked_at_submit", _A36),
