@@ -21,6 +21,7 @@ LONE = "a_lone_unsettled_job_is_built_again_after_the_pause"
 TWICE = "a_job_that_fails_twice_is_refused_by_its_cause"
 DEAR = "a_job_too_dear_holds_itself_alone"
 OLD = "an_old_failure_of_the_same_bytes_is_no_second_one"
+MANY = "many_jobs_too_dear_cost_a_round_one_balance_read"
 PAST = "an_unsettled_job_is_not_built_past_its_deadline"
 MARKLESS = "an_unsettled_job_without_a_mark_is_built_at_its_slot_only"
 RESTART = "a_restart_keeps_an_unsettled_job"
@@ -29,6 +30,21 @@ RESTART = "a_restart_keeps_an_unsettled_job"
 def m(name, old, new, test, file=A):
     run = f"cd scaas-node && ../scripts/capped cargo test --locked -j 2 --lib -- adapter::tests::{test}"
     return (name, [(file, old, new)], run, test)
+
+
+N = "scaas-node/src/adapters/near.rs"
+REFUSED = "a_transaction_its_chunk_refused_did_not_use_its_nonce"
+BLOCK = "a_refused_transactions_slot_and_mark_are_read_from_its_block"
+WHOLE = "a_near_job_its_chunk_refused_is_queued_once_its_nonce_passed"
+
+
+def family(module, name, file, old, new, test):
+    run = f"cd scaas-node && ../scripts/capped cargo test --locked -j 2 --lib -- {module}::tests::{test}"
+    return (name, [(file, old, new)], run, test)
+
+
+def near(name, old, new, test):
+    return family("near", name, N, old, new, test)
 
 
 MUTANTS = [
@@ -41,7 +57,8 @@ MUTANTS = [
     ),
     m("counted-failure-counted-again", "if unread || u.height <= f.past =>", "if unread =>", OLD),
     m("mark-read-at-no-height", "consumption_from(adapter, f.job, height).await", "consumption(adapter, f.job).await", HEIGHT),
-    m("open-mark-read-at-no-height", "consumption_from(adapter, job, Some(height)).await", "consumption(adapter, job).await", READS),
+    m("open-mark-read-at-no-height", "Some(h) => no_reading(recorded(adapter.op_consumed_from(job, h).await)),", "Some(_) => consumption(adapter, job).await,", READS),
+    m("mark-read-before-the-slot-only", "    if matches!(over, Ok(true)) {\n        mark", "    if false {\n        mark", READS),
     m(
         "slot-unread-is-passed",
         "            r => over = r,\n",
@@ -97,13 +114,26 @@ MUTANTS = [
         P,
     ),
     m("dead-while-its-bytes-may-land", "(Ok(Some(false)), Ok(true)) if o.again", "(Ok(Some(false)), Ok(_)) if o.again", TWICE),
-    m("dear-job-takes-a-place", "filter(|o| !dear(o)).count()", "filter(|o| dear(o) || !dear(o)).count()", DEAR),
-    m("dear-job-built-while-short", "Ok(Some(b)) if b >= cost)", "Ok(Some(b)) if b >= cost || cost > 0)", DEAR),
+    m("dear-job-takes-a-place", "filter(|o| !o.dear()).count()", "count()", DEAR),
+    m("dear-job-built-while-short", "self.balance.is_none_or(|b| b < cost),", "self.balance.is_none() && cost == 0,", DEAR),
+    m("every-dear-job-looked-at", "if looks > DEAR_LOOKS {", "if looks > usize::MAX - 1 {", MANY),
+    m("the-same-dear-jobs-looked-at", "        self.jobs.append(&mut seen);", "        self.jobs.splice(0..0, seen);", MANY),
     m("deadline-not-looked-at", "    if past_deadline(adapter, job) {\n        return match", "    if false {\n        return match", PAST),
     m("built-past-its-deadline", "|| past_deadline(adapter, &o.job)", "", PAST),
     m("markless-built-at-any-slot", "Sent::Yes(known) => !at_its_slot(adapter, lane, &known).await,", "Sent::Yes(_) => false,", MARKLESS),
     m("markless-gate-ends-it", "                && at_its_slot(adapter, lane, &known).await =>", "                && false =>", MARKLESS),
     m("forgotten-hash-goes-on", "(Ok(None), _) if external_pull.forgot(job.id) =>", "(Ok(None), _) if false =>", MARKLESS),
+    near("near-refused-in-its-chunk-is-reverted", "if let Some(e) = v.pointer(IN_CHUNK) {", "if let Some(e) = v.pointer(IN_CHUNK).filter(|_| false) {", WHOLE),
+    near("near-router-refused-in-its-chunk-is-reverted", "if let Some(e) = v.pointer(IN_CHUNK) {", "if let Some(e) = v.pointer(IN_CHUNK).filter(|_| !escrow) {", REFUSED),
+    near("near-wrong-nonce-is-the-jobs", 'Some("InvalidNonce") => Cause::Slot,', 'Some("InvalidNonce") => Cause::Job,', REFUSED),
+    near("near-stuck-shard-is-the-jobs", 'Some("ShardCongested" | "ShardStuck")', 'Some("ShardCongested")', REFUSED),
+    near("near-enough-is-the-lanes", "if have < cost => Cause::Balance(cost)", "if have <= cost => Cause::Balance(cost)", REFUSED),
+    near("near-missing-is-the-whole-cost", "Cause::Balance(had.saturating_add(missing))", "Cause::Balance(had.min(missing))", REFUSED),
+    near("near-balance-of-now", '"block_id": at,', '"finality": "final",', REFUSED),
+    near("near-read-below-the-failure", "Some(h) if h >= height => Ok(()),", "Some(_) => Ok(()),", BLOCK),
+    near("near-used-nonce-stands", "if marked && used >= nonce {", "if marked && used > nonce {", BLOCK),
+    near("near-markless-by-its-nonce", "if marked && used >= nonce {", "if used >= nonce {", BLOCK),
+    near("near-expired-a-block-early", "Ok(at > height.saturating_add(limit))", "Ok(at >= height.saturating_add(limit))", BLOCK),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

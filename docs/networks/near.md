@@ -260,8 +260,8 @@ base58, chain key `near:<b58>`; job `payload` = hex of label ‖ Borsh `MetaOp`,
 `target_gas` / `target_deposit` (decimal strings, set by the node from the target's view); tx ids `0x` + 64 hex
 (base58 on the RPC); sequence = access-key nonce + 1 (optimistic), signing block hash = the final block's. Jobs run only
 on `[[chains]].tokens` (start-checked: keyless, network, lanes registered). Mined or reverted only at
-`final_execution_status == FINAL`; any failure is `Reverted` (gas is pinned, a retry would fail the same way; as built.
-**SPECIFIED** change, [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026): a `Failure` that is an
+`final_execution_status == FINAL`; any failure is `Reverted` (gas is pinned, a retry would fail the same way) but one its chunk refused
+([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026), UNAUDITED): a `Failure` that is an
 `InvalidTxError` leaves the access key's nonce unwritten, so that transaction never ran: it never ends its job
 `reverted`. Until the key's nonce, read at or above the block, is at or past the transaction's, or the signing block
 hash expired, the job is `broadcast` and may be built again after the lane's pause (every pause for `ShardCongested`
@@ -273,7 +273,13 @@ the job's; once for any other kind, which counts as the job's until the sandbox 
 such failure being the
 node's own refusal); after it the mark decides, spent
 `consumed`, unspent built again. The escrow path's failed transaction the same. A `Failure` of any other kind has
-written the nonce and is `Reverted` once the mark is read at or above its block). A router
+written the nonce and is `Reverted` once the mark is read at or above its block. As built: the nonce, the lane and the
+clock are read in the final state, whose answer names its block. The signing block is not kept: it lies below the block
+of the failure, so the hash counts as expired once the final block is a validity period above that one. A router job
+has no mark, so it goes back to the queue by the expiry alone. `InvalidNonce` is the slot's own. `NotEnoughBalance`
+without readable figures counts as the job's. `LackBalanceForState` names one figure, `amount`, taken as what was
+missing (from knowledge, UNSURE: upstream's comment reads "Required balance to cover the state"): the job waits until
+the lane holds that much above its balance at that block. A router
 job is mined when `on_settle` returns `true`; else the router's `pending(ref)` decides: gone → reverted ("refunded");
 present → pending, and past the deadline the relaying lane sends `relay_timeout(ref)` (also while the relay is still in
 flight, `INCLUDED_FINAL` with status `Started`; `wait_until = INCLUDED`; retried every 120 s); 3,600 s past the

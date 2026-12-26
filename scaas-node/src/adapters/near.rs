@@ -26,8 +26,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
-    TxStatus,
+    signed_op, Built, Cause, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus, Unused,
 };
 use crate::addresses::near as near_id;
 use crate::chain::SimError;
@@ -1858,9 +1858,37 @@ const NEVER_PASSES: [&str; 10] = [
 
 /// The `InvalidTxError` an `INVALID_TRANSACTION` answer names: a string, or an object's one key.
 fn invalid_tx(error: &Value) -> Option<&str> {
-    let e = error.pointer("/data/TxExecutionError/InvalidTxError")?;
+    kind_of(error.pointer("/data/TxExecutionError/InvalidTxError")?)
+}
+
+/// Where an outcome names the `InvalidTxError` its chunk refused the transaction for.
+const IN_CHUNK: &str = "/transaction_outcome/outcome/status/Failure/InvalidTxError";
+
+fn kind_of(e: &Value) -> Option<&str> {
     e.as_str()
         .or_else(|| e.as_object()?.keys().next().map(String::as_str))
+}
+
+/// Whose failure a chunk's `InvalidTxError` is (NODE-LANE-0026, NET-NEAR-0025): it left the access key's nonce unwritten. `Err`: the
+/// lane's balance fell short by this amount, and the failure names no cost.
+fn unused_cause(e: &Value) -> std::result::Result<Cause, u128> {
+    let figure = |p: &str| e.pointer(p).and_then(|v| dec_u128(v, "figure").ok());
+    Ok(match kind_of(e) {
+        Some("InvalidNonce") => Cause::Slot,
+        Some("ShardCongested" | "ShardStuck") => Cause::Chain,
+        Some("NotEnoughBalance") => {
+            let have = figure("/NotEnoughBalance/balance");
+            match (have, figure("/NotEnoughBalance/cost")) {
+                (Some(have), Some(cost)) if have < cost => Cause::Balance(cost),
+                _ => Cause::Job,
+            }
+        }
+        Some("LackBalanceForState") => match figure("/LackBalanceForState/amount") {
+            Some(missing) => return Err(missing),
+            None => Cause::Job,
+        },
+        _ => Cause::Job,
+    })
 }
 
 fn cause_of(e: &anyhow::Error) -> Option<&str> {
@@ -1906,6 +1934,15 @@ fn lane_args(op: &MetaOp) -> Vec<u8> {
     op.from.write(&mut args);
     args.extend_from_slice(&op.lane);
     args
+}
+
+/// A query's answer from a state at or above `height` (NODE-LANE-0026, 1); 0 asks for none.
+fn at_least(v: &Value, height: u64) -> Result<()> {
+    match v["block_height"].as_u64() {
+        Some(h) if h >= height => Ok(()),
+        _ if height == 0 => Ok(()),
+        h => bail!("read at block {h:?}, below {height}"),
+    }
 }
 
 fn u64_of(b: Vec<u8>) -> Result<u64> {
@@ -2378,6 +2415,13 @@ impl NearAdapter {
             Some(r) => Ok(r.take()),
             None => bail!("query: no result"),
         }
+    }
+
+    /// [`Self::lane_view`] in the final state, at or above `height`.
+    async fn lane_from(&self, op: &MetaOp, height: u64) -> Result<Value> {
+        let v = self.lane_view(op, json!({"finality": "final"})).await?;
+        at_least(&v, height)?;
+        Ok(v)
     }
 
     async fn view_at(
@@ -2973,12 +3017,16 @@ impl ChainAdapter for NearAdapter {
     /// R80: the payer's lane `(from, lane)` has passed the op's nonce (every NEAR job kind consumes a lane). A job this node refuses
     /// may name any contract: one view of it, and what it answers instead of a nonce is [`NoReading`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
+        self.op_consumed_from(job, 0).await
+    }
+
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
         let Ok(w) = self.work(job) else {
             let op = signed_op(job, MetaOp::decode, |op, _| {
                 (op.op != OP_PAY || op.network != self.network)
                     .then_some("its payload is no pay of this chain")
             })?;
-            let next = match self.lane_view(&op, json!({"finality": "final"})).await {
+            let next = match self.lane_from(&op, height).await {
                 Err(e) if cause_of(&e).is_none_or(|c| !NO_VIEW.contains(&c)) => return Err(e),
                 r => r.and_then(|v| u64_of(view_bytes("lane_nonce", &v)?)),
             };
@@ -2989,8 +3037,32 @@ impl ChainAdapter for NearAdapter {
         if matches!(w.entry, Entry::FeeRouter { .. }) {
             return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());
         }
-        let v = self.lane_view(&w.op, json!({"finality": "final"})).await?;
+        let v = self.lane_from(&w.op, height).await?;
         Ok(Some(u64_of(view_bytes("lane_nonce", &v)?)? > w.op.nonce))
+    }
+
+    /// The access key's nonce in the final state, or the expiry of the block the transaction names: that block is below the one that
+    /// shows the failure, so a validity period past the failure is past its own too. Without a mark only the expiry counts: that the
+    /// status shows no other outcome is one node's word.
+    async fn over(
+        &self,
+        lane: usize,
+        _: &str,
+        nonce: u64,
+        height: u64,
+        marked: bool,
+    ) -> Result<bool> {
+        let q = self.access_key(lane, json!({"finality": "final"}))?;
+        let v = self.rpc("query", q).await?;
+        at_least(&v, height)?;
+        let used = v["nonce"]
+            .as_u64()
+            .ok_or_else(|| anyhow!("bad access key nonce"))?;
+        if marked && used >= nonce {
+            return Ok(true);
+        }
+        let (at, limit) = self.unread_clock().await?;
+        Ok(at > height.saturating_add(limit))
     }
 
     /// A transaction names a final block and lives the chain's own `transaction_validity_period` after it, in blocks: read, never
@@ -3112,8 +3184,8 @@ impl ChainAdapter for NearAdapter {
         }
     }
 
-    /// Mined / reverted only once every receipt is in a final block (`FINAL`); a failed receipt is reported reverted with
-    /// its reason, never retried (the lane nonce moved; the payer's op was not consumed).
+    /// Mined / reverted only once every receipt is in a final block (`FINAL`); one its chunk refused did not run
+    /// ([`unused_cause`]); a failed receipt is reported reverted with its reason, never retried (the lane nonce moved; the payer's op was not consumed).
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
         let st: Result<TxStatus> = async {
             let Some(v) = self.find_tx(tx_id).await? else {
@@ -3137,6 +3209,25 @@ impl ChainAdapter for NearAdapter {
             let height = self
                 .block_height_of(&v["transaction_outcome"]["block_hash"])
                 .await?;
+            // refused in its chunk: it did not run, and its nonce is unwritten
+            if let Some(e) = v.pointer(IN_CHUNK) {
+                let cause = match unused_cause(e) {
+                    Ok(cause) => cause,
+                    Err(missing) => {
+                        let at = &v["transaction_outcome"]["block_hash"];
+                        let q = json!({"request_type": "view_account", "block_id": at,
+                                       "account_id": v["transaction"]["signer_id"]});
+                        let had = dec_u128(&self.rpc("query", q).await?["amount"], "amount")?;
+                        Cause::Balance(had.saturating_add(missing))
+                    }
+                };
+                let reason = e.to_string();
+                return Ok(TxStatus::Unused(Unused {
+                    height,
+                    reason,
+                    cause,
+                }));
+            }
             if escrow {
                 return self.escrow_status(&v, height).await;
             }
@@ -3146,7 +3237,7 @@ impl ChainAdapter for NearAdapter {
                     tx_hash: None,
                 },
                 Err(reason) => TxStatus::Reverted {
-                    height: None,
+                    height: Some(height),
                     reason,
                 },
             })
@@ -3712,6 +3803,7 @@ pub(crate) mod tests {
     fn answer(w: &mut World, method: &str, p: &Value) -> std::result::Result<Value, Value> {
         w.calls.push((method.to_string(), p.clone()));
         let s = |k: &str| p[k].as_str().unwrap_or_default().to_string();
+        let top = w.blocks.last().map(|b| b["header"]["height"].clone());
         match method {
             "status" => Ok(json!({"chain_id": "localnet", "genesis_hash": w.genesis,
                                   "sync_info": {"earliest_block_height": w.earliest, "latest_block_height": 100}})),
@@ -3771,8 +3863,10 @@ pub(crate) mod tests {
                         json!({"keys": if k { json!([{"public_key": "ed25519:x", "access_key": {"nonce": 1, "permission": "FullAccess"}}]) } else { json!([]) }}),
                     )
                 }
-                "view_access_key" => Ok(json!({"nonce": w.nonce, "permission": "FullAccess",
-                    "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
+                "view_access_key" => Ok(
+                    json!({"nonce": w.nonce, "permission": "FullAccess", "block_height": top,
+                    "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())}),
+                ),
                 "call_function" if w.auto_relay && s("method_name") == "relay_check" => {
                     let a = base64::engine::general_purpose::STANDARD
                         .decode(s("args_base64"))
@@ -3792,7 +3886,7 @@ pub(crate) mod tests {
                     )
                 }
                 "call_function" => match w.views.get(&(s("account_id"), s("method_name"))) {
-                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": 1,
+                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": top,
                         "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
                     None => Err(rpc_err("CONTRACT_EXECUTION_ERROR")),
                 },
@@ -5134,6 +5228,156 @@ pub(crate) mod tests {
         w.lock().unwrap().txs.clear();
         assert_eq!(a.tx_status(&id).await.unwrap(), TxStatus::Unknown);
         assert!(a.tx_status("0xzz").await.is_err());
+    }
+
+    /// NODE-LANE-0026, NET-NEAR-0025: an outcome refused in its chunk left the key's nonce unwritten, whatever entry it called: never
+    /// `reverted`. Its kind and the figures it carries tell whose failure it is.
+    #[tokio::test]
+    async fn a_transaction_its_chunk_refused_did_not_use_its_nonce() {
+        let key = bs58::encode([7u8; 32]).into_string();
+        let id = hex0x(&[7u8; 32]);
+        let low = json!({"NotEnoughBalance": {"signer_id": LANE0, "balance": "99", "cost": "100"}});
+        let fine =
+            json!({"NotEnoughBalance": {"signer_id": LANE0, "balance": "100", "cost": "100"}});
+        let bare = json!({"NotEnoughBalance": {"signer_id": LANE0}});
+        for (why, cause) in [
+            (
+                json!({"ShardCongested": {"shard_id": 1, "congestion_level": 1.0}}),
+                Cause::Chain,
+            ),
+            (
+                json!({"ShardStuck": {"shard_id": 1, "missed_chunks": 9}}),
+                Cause::Chain,
+            ),
+            (
+                json!({"InvalidNonce": {"tx_nonce": 1, "ak_nonce": 2}}),
+                Cause::Slot,
+            ),
+            (low, Cause::Balance(100)),
+            (fine, Cause::Job),
+            (bare, Cause::Job),
+            // the lane had 5000 at that block
+            (
+                json!({"LackBalanceForState": {"signer_id": LANE0, "amount": "7"}}),
+                Cause::Balance(5007),
+            ),
+            (json!("Expired"), Cause::Job),
+            (json!({"CostOverflow": null}), Cause::Job),
+        ] {
+            for (receiver, method) in [(TOKEN, "mtx_pay"), (ROUTER, "relay")] {
+                let mut w = world();
+                w.plain.push(LANE0.into());
+                let status = json!({"Failure": {"InvalidTxError": why}});
+                let mut o = outcome(receiver, fc(method, &[1]), status.clone(), vec![]);
+                o["transaction_outcome"]["outcome"]["status"] = status;
+                w.txs.insert(key.clone(), o);
+                let (a, w) = adapter(w, &sponsored_cfg()).await;
+                let TxStatus::Unused(u) = a.tx_status(&id).await.unwrap() else {
+                    panic!("{method} {why}");
+                };
+                assert_eq!((u.height, u.cause), (100, cause), "{method} {why}");
+                assert_eq!(u.reason, why.to_string());
+                let calls = w.lock().unwrap().calls.clone();
+                for (_, p) in calls
+                    .iter()
+                    .filter(|c| c.1["request_type"] == "view_account")
+                {
+                    assert_eq!(
+                        p["block_id"],
+                        "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2"
+                    );
+                }
+            }
+        }
+    }
+
+    /// NODE-LANE-0026, 1: the slot and the mark of a failed transaction are read at or above its block, and a kind with no mark waits for
+    /// the end of the block its transaction names.
+    #[tokio::test]
+    async fn a_refused_transactions_slot_and_mark_are_read_from_its_block() {
+        let op = op_of("pay");
+        let job = job(o_of("pay", json!({})));
+        // the key's nonce, the final block, the failure's; is it over with a mark, and without one
+        for (nonce, top, height, marked, markless) in [
+            (6, 150, 100, Some(false), Some(false)),
+            (7, 150, 100, Some(true), Some(false)),
+            (8, 150, 100, Some(true), Some(false)),
+            (7, 99, 100, None, None),
+            (6, 200, 100, Some(false), Some(false)),
+            (6, 201, 100, Some(true), Some(true)),
+        ] {
+            let mut w = world();
+            (w.nonce, w.validity) = (nonce, Some(100));
+            w.blocks[0]["header"]["height"] = json!(top);
+            let next = (op.nonce + 1).to_le_bytes().to_vec();
+            w.views
+                .insert((op.contract.clone(), "lane_nonce".into()), next);
+            let (a, _w) = adapter(w, "").await;
+            let row = format!("{nonce} {top}");
+            assert_eq!(
+                a.over(0, "0x07", 7, height, true).await.ok(),
+                marked,
+                "{row}"
+            );
+            assert_eq!(
+                a.over(0, "0x07", 7, height, false).await.ok(),
+                markless,
+                "{row}"
+            );
+            let mark = a.op_consumed_from(&job, height).await.ok();
+            assert_eq!(mark, (top >= height).then_some(Some(true)), "{row}");
+            assert_eq!(a.op_consumed(&job).await.unwrap(), Some(true));
+        }
+    }
+
+    /// NODE-LANE-0026 on NEAR, the whole way: refused in its chunk with the lane drained, the job stays `broadcast` while the key's nonce
+    /// stands; once it has passed the job is back in the queue, never `reverted`.
+    #[tokio::test]
+    async fn a_near_job_its_chunk_refused_is_queued_once_its_nonce_passed() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        let op = op_of("pay");
+        let id = hex0x(&[7u8; 32]);
+        for (used, end) in [(false, "queued"), (true, "consumed")] {
+            let mut w = world();
+            w.blocks[0]["header"]["height"] = json!(100);
+            let why =
+                json!({"NotEnoughBalance": {"signer_id": LANE0, "balance": "1", "cost": "5000"}});
+            let status = json!({"Failure": {"InvalidTxError": why}});
+            let mut o = outcome(TOKEN, fc("mtx_pay", &[1]), status.clone(), vec![]);
+            o["transaction_outcome"]["outcome"]["status"] = status;
+            w.txs.insert(bs58::encode([7u8; 32]).into_string(), o);
+            w.plain.push(LANE0.into());
+            let next = op.nonce + u64::from(used);
+            let next = next.to_le_bytes().to_vec();
+            w.views
+                .insert((op.contract.clone(), "lane_nonce".into()), next);
+            let (a, w) = adapter(w, "").await;
+            let nonce = w.lock().unwrap().nonce + 1;
+            let mut payload = o_of("pay", json!({}));
+            payload = json!({"id": 5, "kind": "signed_op", "op": payload});
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: json!([]),
+                inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": id, "nonce": nonce, "payload": payload}]),
+                ..Default::default()
+            })
+            .await;
+            let mut open = crate::adapter::Unsettled::default();
+            crate::adapter::tests::restart(&a, &pull, &mut open).await;
+            let states = |n: usize| {
+                let o = o.lock().unwrap();
+                let all = o.reports[n..].iter();
+                all.map(|r| r["chain_state"].as_str().unwrap().to_string())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(states(0), ["broadcast"], "{end}");
+            if !used {
+                crate::adapter::tests::look(&a, &pull, &mut open).await;
+                assert_eq!(states(1), [""; 0], "the nonce stands");
+                w.lock().unwrap().nonce += 1;
+            }
+            crate::adapter::tests::look(&a, &pull, &mut open).await;
+            assert_eq!(states(1), [end]);
+        }
     }
 
     #[tokio::test]
