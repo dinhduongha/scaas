@@ -1628,6 +1628,15 @@ auditor's scan of the pool. Where it has none, the summary line says these did n
 - **Order and owners.** [§ Lanes](#lanes): four lanes, at most three agents at a time, one writer per file. Part D
   last: 16, 17, 18.
 - **Gate once on the final tree:** the full matrix runs at Task 18 only.
+- **With the PQZ pool's round.** What the two rounds build once, and what differs between the pools, is listed once:
+  in the [PQZ pool's L6 plan](2026-12-09-pqz-anonymity-l6.md), its section "One surface for both pools" (on branch
+  `pqz-l6-plan`, `aa7e3d369`, until that is merged). This round is the first, so it builds the shared frames and
+  paths; the two rounds never write one file at the same time. One fact of that list changes this plan's names: the
+  PQZ pool's L4, drafted and not in `dev` on 2026-12-26, makes the receive plan's object and six records one for both
+  pools and drops their prefix (`ZetherAnonReceive` becomes `AnonReceive`; so do `ZetherAnonReceiveRequest`,
+  `ZetherAnonReceived`, `ZetherAnonDedication`, `ZetherAnonPayee`, `ZetherAnonPayeeTerms` and `ZetherAnonExclusion`).
+  A task that starts after that merge reads the new names; a round that runs at the merge renames its commands on the
+  object, its rows and the generated surfaces in one commit, old → new in its body.
 - **A call the CLI needs and the SDK lacks** (a second confirmation it cannot reach, a state it cannot read, an
   input that is not a named field) is an L4 finding: it goes back with its property and test; the CLI grows no
   logic to bridge it (§23.8). Part F's two calls came that way: found, ruled by the controller, written by lane S.
