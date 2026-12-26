@@ -409,7 +409,7 @@ public class SpecTests
     /// complete pool set and op 15 answers the pinned digest. Every price is a saved run's or the preceding schedule's:
     /// the rows of ops 16 and 17 as a map equal to <c>runs/2026-12-26-tax-n2304-kmax4096-prices.json</c>'s (the taxed
     /// payments' calibration, no <c>provisional</c> left), the other pool proof rows to
-    /// <c>runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json</c>'s,
+    /// <c>runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json</c>'s (op 11 over the passes of 2026-12-26 too),
     /// <c>poolSelftestGas</c> the smallest of them and the four op 13 fields that file's; the ordinary rows (op 7's
     /// <c>legs</c> and <c>auditorOn</c> included) and the raw JSON of <c>selftestGas</c> and the three ML-DSA keys the
     /// preceding schedule's; each Falcon key of a kind the price table (<c>runs/2026-12-13-t30-pq-prices.json</c>) holds
