@@ -285,6 +285,80 @@ fn scan_refuses_bad_pages_before_the_key() {
     );
 }
 
+/// Anyone writes delivery records: bytes of the lengths the token requires (`requireDelivery`), and notes of any words sealed to the
+/// payee's own request. None is an error of the call, which would hide every other record of the page: each is left out alone.
+#[cfg(feature = "vectors")]
+#[test]
+fn scan_takes_any_record_the_token_takes() {
+    use scaas_ua::facade::pqz_pool::{MemoId, PqzPoolNote};
+    let mut n = 0u64;
+    let mut next = || {
+        n += 1;
+        u64::from_be_bytes(
+            scaas_ua::keccak256(&n.to_be_bytes())[..8]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    let mut w = world();
+    let (no, _) = w.pay(1, 1, false);
+    let t = w.t();
+    let q = ph::constants(t.set, t.matrix).q;
+    let req = w.request(1, 1).1;
+    for i in 0..48u32 {
+        let (p, change): (Elem, _) = (core::array::from_fn(|_| next() % q), i % 2 == 1);
+        // the word the record's anchor will be: the deposit's commitment, a change's leaf
+        let d = if i % 4 < 2 {
+            let mut bytes = |n: usize| (0..n).map(|_| next() as u8).collect::<Vec<u8>>();
+            (bytes(1_600), bytes(133), bytes(81))
+        } else {
+            let mut rho: Elem = core::array::from_fn(|_| next() % q);
+            // one word of rho in turn: the least and the greatest that no field element is, and any
+            match i % 12 {
+                2 | 3 => rho[i as usize % 8] = q,
+                6 | 7 => rho[i as usize % 8] = u64::MAX,
+                _ => {}
+            }
+            let edge = [
+                0,
+                no,
+                w.hist.deposit_count,
+                u64::from(u32::MAX) + 1,
+                u64::MAX,
+                next(),
+            ];
+            let note = PqzPoolNote {
+                v: [0, V, u64::MAX, next()][i as usize / 4 % 4],
+                beta: next() % 2 == 1,
+                rho,
+                deposit_no: edge[next() as usize % edge.len()],
+                seed_leg: core::array::from_fn(|_| next() as u8),
+            };
+            let k = [1, 2, 0, u32::MAX, next() as u32][next() as usize % 5];
+            let id = MemoId::Deposit([i as u8; 16]);
+            let d = w.payer.vectors_seal_k(&req, &t, &note, k, &p, &id).unwrap();
+            (d.kem_ct, d.sealed_note, d.creator_memo)
+        };
+        match change {
+            true => _ = w.hist.change(p, d),
+            false => _ = w.hist.public_deposit(p, V, false, Some(d)),
+        }
+    }
+    for opening in [false, true] {
+        let (l, d, v) = (w.hist.leaves(), w.hist.deposits(), w.versions());
+        let mut p = w.hist.pages(&l, &d, &v, &[], false);
+        p.opening = opening;
+        let s = w.payee.pool_scan(&p).unwrap();
+        let got: Vec<_> = s.notes.iter().map(|n| (n.identity, n.v)).collect();
+        assert_eq!(
+            got,
+            [(PqzPoolIdentity::Deposit(no), V)],
+            "opening {opening}"
+        );
+        assert!(s.unmatched.is_empty());
+    }
+}
+
 // ------------------------------------------------------------------ the kept entries
 
 #[test]

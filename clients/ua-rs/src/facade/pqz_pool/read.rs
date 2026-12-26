@@ -11,7 +11,7 @@
 //!
 //! ```text
 //! version    taken only when this handle's root rebuilds the kemPkHash read for it (P-11); a per-version handle its own only
-//! record     opened with each version taken (PQP-0081's anchor); a sealed k = 0 or β > 1 does not open
+//! record     opened with each version taken (PQP-0081's anchor); a sealed k = 0, β > 1 or ρ word ≥ q does not open
 //! rebuild    a = a_k of (version, k), p = C_7(a, ρ), label H_6(depositNo):
 //!              a deposit's delivery (depositNo ≠ 2^64 − 1): the deposit record at depositNo, below the deposit count;
 //!                hidden (source 1): C_11(p, β) = its commitment; public (source 2): p = its commitment, its leaf set;
@@ -531,7 +531,7 @@ impl Leased<'_> {
                     commitment: w.deposits.get(&r.deposit_no).map(|d| d.commitment),
                     leaf: w.leaves.get(&r.leaf_index).copied(),
                 };
-                // not this version's (or a sealed k = 0, β > 1): the next. What the contents decide is `Argument` alone
+                // not this version's (or a sealed k = 0, β > 1, ρ ≥ q): the next. What the contents decide is `Argument` alone
                 let n = match self.open_note(&at) {
                     Ok(n) => n,
                     Err(Error::Argument) => continue,

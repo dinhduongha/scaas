@@ -112,8 +112,9 @@ impl Note {
         )
     }
 
-    /// The 117 opened bytes: `Argument` for a `β` other than 0 or 1 and for a sealed `k = 0` (`d_0` is the own-note
-    /// address, a receiving address has `k ≥ 1`; P-10).
+    /// The 117 opened bytes: `Argument` for a `β` other than 0 or 1, for a sealed `k = 0` (`d_0` is the own-note
+    /// address, a receiving address has `k ≥ 1`; P-10) and for a word of `ρ` that is `≥ q`: anyone can seal one to a
+    /// request, no leaf is of it, and past this line the hash would refuse the whole call, not this record.
     fn of(p: &[u8]) -> Result<Note> {
         if p.len() != PLAIN {
             return Err(Error::Argument);
@@ -128,6 +129,7 @@ impl Note {
         if beta > 1 || k == 0 {
             return Err(Error::Argument);
         }
+        canonical(&rho)?;
         Ok(Note {
             v,
             beta: beta == 1,
