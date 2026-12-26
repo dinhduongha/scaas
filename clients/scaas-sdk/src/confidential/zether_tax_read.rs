@@ -996,7 +996,7 @@ fn holds(row: &state::Row, b: &Built) -> bool {
 /// refusal of a proof that holds over the record's own statement does; one that does not hold is no news of the record. A row the
 /// chain decided keeps no proof to look at: its values are read again.
 fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
-    why.contains(LIMIT)
+    names(why, LIMIT)
         || CHANGED.iter().any(|e| names(why, e))
         || (names(why, REJECTED) && (!row.may_land() || holds(row, b)))
         || (b.note.is_some() && REJECTED_FROM_A_NOTE.iter().any(|e| names(why, e)))
