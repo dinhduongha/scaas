@@ -7,6 +7,14 @@
 head on branch `zether-l4-fix`). **L4 is in `dev`** since 2026-12-26 (PR #182, `67e74fe59`): from `0cafbfc68` to it
 no public call of the SDK and no command of the CLI changed (the names a rebuild opens on moved into
 `src/op/row.rs`, the bindings were generated again), so what follows holds at `dev`.
+**Read again on 2026-12-27 at `41467b71c`** (PRs #185 and #188 as they go into `dev`), every name of this plan looked
+up in that tree: no call was removed or renamed; one was added, `Confidential::zether_tax_sent` (ZTX-0033, a rule the
+taxed spec has in that tree and not yet on this branch), with its command and its list row built (Tasks 20 and 23);
+the review's `warning.paid` names the operations of a reference already paid (Task 19); an `msig` that
+holds the role signs an exclusion by its members (Task 10); both exception lists are as they were (56 names, 49
+pairs). `ZetherTaxMatch` is four booleans and holds no `salt` (Part E's frame, Task 20). What waits for code that is
+not in that tree is marked "waits" where it stands: the `waiting` line of
+[ZAP-0078](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27 (Task 4).
 [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
 balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
@@ -107,7 +115,7 @@ column says what a task needs **technically**; whether it may start before the m
 | the pool's events (an exported type) | 31 | 13 |
 | the fake chain's pool token, its request record and its counters (L4's controller call 4) | 4 and after | 6–12 |
 | the local e2e's deploy | 34 | 17 |
-| the taxed payment's calls: from a balance `zether_tax_review`, `prepare_zether_tax_payment`; the seller's side `zether_tax_credits`, `zether_tax_match`, `zether_tax_invoice`, `zether_tax_invoice_check` (all under `zether`; commands and list rows built); from the pool `zether_anon_tax_review`, `zether_anon_tax_pay` | the [taxed plan](2026-12-22-zether-taxed-payment.md)'s Tasks Z20 to Z22 | 19–21, 23 |
+| the taxed payment's calls: from a balance `zether_tax_review`, `prepare_zether_tax_payment`; the seller's side `zether_tax_credits`, `zether_tax_match`, `zether_tax_invoice`, `zether_tax_invoice_check`; the payer's own list `zether_tax_sent` (all under `zether`; commands and list rows built); from the pool `zether_anon_tax_review`, `zether_anon_tax_pay` | the [taxed plan](2026-12-22-zether-taxed-payment.md)'s Tasks Z20 to Z22 | 19–21, 23 |
 | the auditor list: `zether_payment_auditors`, `Admin::sign_zether_auditor_list_consent`, the six holder entries of `admin.rs` | the [auditor plan](2026-12-24-auditor-by-sender.md) | 22 |
 | L4 merged into `dev` and reviewed clean | 35 | every task |
 
@@ -125,7 +133,8 @@ operation object.
 ### The SDK as built
 
 Read from the tree at `0cafbfc68` on 2026-12-26, and compared with `dev` at `67e74fe59` (PR #182): no public call
-differs. A task that starts reads its calls again at its own base and
+differs. Compared again with `41467b71c` on 2026-12-27: `zether_tax_sent` is added, with its command and its list
+row; nothing else of the table below moved. A task that starts reads its calls again at its own base and
 reports a difference before it writes. Where this section and a task below differ, this section holds. A call a
 task needs and the tree lacks is a row for the controller, never a call the task adds (§23.8).
 
@@ -495,6 +504,17 @@ those made from its notes (`paid`), each printed as the SDK gives it: a payment'
 as absent, never as amounts of zero, and a recovered detail's parts as the SDK marks them (`unverified`: the payer's
 own memo). Test and mutant `scan-paid-detail-none-as-zero`, beside a payment whose detail is there.
 
+**A line that does not read** ([ZAP-0078](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of
+2026-12-27, with PQP-0117's points 2 and 4; SPECIFIED on branch `nothing-back`). **Waits:** the SDK's part is not in
+`41467b71c`, where such a record ends the scan; the tests below are written against the rule and are red until the SDK
+gives the state. Required: the scan and the notes print such a line in its own state, `waiting`, by that word, with no
+amount, no balance and no second name, and go on with the lines after it; the auditor's scan prints its unread result
+the same way. `zether-anon-replay` is the user's own command: no command runs it for the user, and none prints a hint,
+a prompt or a next step that names it or any other reread, on a `waiting` line, after a refusal or in the exit text.
+Test: for a record that reads and one that does not, the fake chain's request record is equal in this process and in
+the next one on the same user profile, and both outputs of the second case hold no line that names a reread. Mutants
+`waiting-line-as-zero` and `waiting-line-offers-replay`, each killed by that test.
+
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=4`): `asp-file-unbounded` (the size check removed), killed by the oversized
   test; `asp-bad-file-stops-scan` (the command
   returns at the first refused file), killed by the three older-root cases; `import-follow-up-read` (one read added after a merged import), killed
@@ -787,7 +807,10 @@ and the exclusion run again is a new review and a new prompt with the caller's `
 refusal does not carry the contract's error by name, that is reported, not mapped by the CLI. Refusals by name:
 `Argument` (a pool that is not `CHAIN_DERIVED`, a label it does not hold or that is excluded, a zero reference, a
 fee, a key of no kind the call takes; for the root, a pool that is not `NAMED_ASP`, a key that is not a UA's) and
-`SubmitPathNone`. The "last step of Part B" above is Task 22's: it is lane C's last command task.
+`SubmitPathNone`. An `msig` that holds the role (as built at `41467b71c`): the exclusion's operation is signed
+by its members through the commands the CLI has for an `msig`'s operation (`op member-sign`, class `sign`, which
+asks before a key is used; then the submit); a member twice or a set short of the threshold is `UAPoP`, zero sends.
+The "last step of Part B" above is Task 22's: it is lane C's last command task.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=10`): `exclude-resign-unseen` (the rebuilt exclusion signed without the
   second prompt), killed by its test, which also asserts `ref` equal across the two reviews; `pool-call-without-command` (one pool row removed from `calls!`), killed by
@@ -917,7 +940,8 @@ operation object or a native quote: it crosses as a named type, or its call is a
 the test. The auditor list's pairs of `surface.rs` are moved by Task 22, with their commands: this task writes their
 list rows, which the binding test reads from the list's side for a macro-made entry. Built, and asserted here by
 name with their twins and in every language's surface: `zether_tax_review`, `prepare_zether_tax_payment`,
-`zether_tax_credits`, `zether_tax_match`, `zether_tax_invoice`, `zether_tax_invoice_check`. `Op::end_preview` is a
+`zether_tax_credits`, `zether_tax_match`, `zether_tax_invoice`, `zether_tax_invoice_check`, `zether_tax_sent`.
+`Op::end_preview` is a
 method of the bound operation object today; the check that the wasm and FRB surfaces name it stays this task's.
 The languages are those of `bindings/langs` on the day: `cpp`, `cs`, `python`, `kotlin`, `swift`, `java`, `go`,
 `dart`, `js`. Mutants `list-taxed-pool-call-dropped` and `list-auditor-list-call-dropped`, each killed by the
@@ -1101,7 +1125,10 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
   inline `--payment` too) that the machine's process list shows its value while the command runs.
 - **An answer that holds a `salt` is written as the invoice is** (controller call 2026-12-26; review row ALL-6). Which
   commands those are is fixed by the answer's type, never by its value: the issued invoice, the read of credits (a
-  credit carries its `reference`, which holds the `salt`) and the match (its `reference`). Each writes its answer to a
+  credit carries its `reference`, which holds the `salt`) and the payer's list of its own payments (each of its two
+  references, where it opens, holds the `salt`). The match is not among them: at `41467b71c` its answer is four
+  booleans (`net`, `class`, `reference`, `paid`), so it prints as every other command, and only its inputs come
+  from files. Each writes its answer to a
   new file the caller names, created in one step, exclusive and owner-only (an existing path or a symlink there is
   `Argument`, the destination unchanged), or to standard output only when the caller asks for that by name; with
   neither it is `Argument` before any read, signature or confirm. Written to a file, the answer is in no other sink:
@@ -1148,7 +1175,10 @@ version, every warning) and signs, proves and sends nothing. The build takes the
 without the word the review printed it is `TaxReadUnconfirmed` and nothing is proven, also under `--yes`, which
 answers the operation's confirm and never stands for the word; with it, the operation's review and quote are
 printed and asked: `n` is `NotConfirmed` with zero sends, `y` sends once. `--reported` reaches the SDK unchanged:
-it can make a read, never a value. Refusals by name through the binary, each beside a call that succeeds:
+it can make a read, never a value. **A reference already paid** (as built at `41467b71c`): the review prints
+`warning.paid` with the operations it names, as given, and a build under that review's word is the only one that
+passes; another payment of the reference that the review did not name is `PreparedStale` at the submit, zero sends.
+Refusals by name through the binary, each beside a call that succeeds:
 `QrSignatureInvalid` (the RPC record empty: nothing is read before it), `TX_EXCEEDS_CHAIN_LIMIT`, one name each of
 the tax rule (`TAX_…`), of the invoice (`PAY_…`) and of the read (`Qr…`), `PreparedStale`, `AuditorNotListed`,
 `AuditorNotAssigned`, `TokenUncatalogued`, `TaxReadUnconfirmed`, `TaxRefusalStands`, `RollOverNeeded`;
@@ -1156,7 +1186,7 @@ the tax rule (`TAX_…`), of the invoice (`PAY_…`) and of the read (`Qr…`), 
 frame). S4's paired trace for this class is controller call 3's and is not built here.
 
 - [ ] **Step 0 (lane C; its own commit, `zether-pool L6 T19-0: a record input from a file, no salt in a flag`):**
-  the file form of this part's frame for every record input of the six built taxed commands, the refusal of an
+  the file form of this part's frame for every record input of the seven built taxed commands, the refusal of an
   inline `salt`, and the process-list note. Tests in `tests/cli.rs`, red first: `salt_never_in_a_flag` (for each
   such input: inline with a `salt`, `Argument`, the fake chain's request record empty and the value absent from
   both outputs; the same record from an owner-only file and from standard input runs, the control; the same file
@@ -1193,7 +1223,9 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 
 **Commands (built, no test of their own), reading but for the invoice's:** `confidential zether-tax-credits`
 (`Confidential::zether_tax_credits`; one flag per field of its request: `--seed`, `--account`, `--chain`, `--token`,
-`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (the credit as the read wrote it,
+`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-sent` (`Confidential::zether_tax_sent`,
+ZTX-0033, built at `41467b71c`; one flag per field of its request: `--seed`, `--account`, `--chain`, `--token`,
+`--from`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (the credit as the read wrote it,
 and `meant`: the invoice's net, class and reference; `meant` holds a `salt`, and so does a credit with its
 reference: each from its file form, this part's frame); `confidential zether-tax-invoice`, class `sign` (one flag
 per field of its request: the seed's name and the account, the chain, the token, the price, the tax as a rate or
@@ -1209,9 +1241,15 @@ holds one, so the read of credits never prints to standard output unasked. A cre
 (`Payee`, `TaxAccount`, `FeePayee`) by that word and its own leg's
 amount alone: the command derives no net, tax or rate for a tax account; a credit with no envelope it can open
 prints no reference, never an empty one. `--handled` is the caller's count: the command keeps none and defaults
-none. `zether-tax-match` gives `net`, `class`, `reference` and `paid` unchanged, in that sink too (the seller
-delivers on `paid`
-alone) and answers `Argument` for a tax account's or a fee payee's credit. The invoice command prints the invoice
+none. `zether-tax-match` gives its four booleans `net`, `class`, `reference` and `paid` unchanged, printed as
+every other command prints (no `salt` is in them; the seller delivers on `paid` alone), and answers `Argument` for
+a tax account's or a fee payee's credit. **The payer's own list** (`zether-tax-sent`): `payments` (at most 64
+counters a call), `refused` (counters, never a value), `next`, `complete`, `block` and `block_hash` are given
+unchanged, in the sink this part's frame names; `--from` is the caller's count, kept and defaulted by nobody; each
+of a payment's two references is printed in the SDK's word, as having no envelope, as not opening again, or
+opened, never as empty; a payment made from the pool is not among them (the scan's `paid` has it); after the read
+the command makes no request, the fake chain's record equal for a payment whose reference opens and one whose does
+not. The invoice command prints the invoice
 with what it states, which is no class; unsigned, it says so. No oracle
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): after a read or a match the command makes no request, the fake
 chain's request record equal after a match that holds, one that does not, and `Argument`. Refusals by name:
@@ -1236,27 +1274,31 @@ not standard output, not standard error, not the `--json` answer, which names th
   one invoice, the control) and `invoice_goes_to_an_owner_only_file` (the created file's mode; an existing path and
   a symlink each `Argument` with the target's bytes and mode unchanged; no sink named: `Argument`, nothing asked;
   written to a file, the `salt` in neither output nor the `--json` line; standard output asked for by name: there,
-  the control; the same four cases for the read of credits, one credit carrying its reference, and for the match:
-  the `salt` in neither output unless standard output was asked for by name).
+  the control; the same four cases for the read of credits, one credit carrying its reference, and for the payer's
+  list, one payment's reference opened: the `salt` in neither output unless standard output was asked for by name;
+  the match prints its four booleans with no sink named, the control that the rule follows the type).
   Mutants (`ZPL6_TASK=20-0`, list `20-0.py`, its own record), each killed by those tests in this
   lane's tree: `invoice-signs-before-the-answer` (the confirm asked after the SDK call), `invoice-file-0644` (the
   mode widened), `invoice-overwrites` (an existing file written through), `invoice-stdout-unasked` (standard
   output the default sink), `credits-print-the-salt` (the read of credits printed as before, to standard output
-  with no sink named).
+  with no sink named), `sent-prints-the-salt` (the same for the payer's list).
 
 - [ ] **Step 1: tests:** two pages of credits (65 of them: 64, then 1, `complete` on the second alone); a refused
   credit beside a good one; one payment read by its payee, by its tax account and by its fee payee; the match's
-  answers, its two records from files; the request records; the invoice answered `n` (no invoice in the output, with
+  answers, its two records from files; the payer's list over two pages (`--from` the first page's `next`), a
+  refused counter beside a good one, a reference in each of its three forms; the request records; the invoice
+  answered `n` (no invoice in the output, with
   `sign` and without) and `y` (one, signed, which `zether-tax-invoice-check` then reads from its file and holds
   good). Red until Step 0 is joined for the invoice's confirm, its file and the file forms; else as Task 19's Step 1
   says.
 - [ ] **Steps 2–4:** G-cli's lines with `--test zether_tax`.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=20`): `credits-handled-defaulted` (the flag defaulted to 0 in the CLI),
   killed by the second page; `credit-reference-none-as-empty`, `credits-refused-not-printed`,
-  `match-follow-up-read` (one read added after a match), each killed by its test.
+  `match-follow-up-read` (one read added after a match), `sent-from-defaulted` (`--from` defaulted to 0 in the
+  CLI, killed by the second page), `sent-reference-unavailable-as-none`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T20: the seller's and the tax account's reads through the CLI`.
 
-**Bindings:** the four calls are rows today; Task 13 asserts them.
+**Bindings:** the five calls are rows today; Task 13 asserts them.
 
 ### Task 21: The payment with tax from the pool (ZPX-0012 to ZPX-0015; ZAP-0059, ZAP-0060)
 
@@ -1389,6 +1431,9 @@ never from the kept record, which may be lost. This task adds no command. A gate
 - **Changed by another call meanwhile.** `PreparedStale`: review again.
 - **The seller's side.** `zether-tax-credits --handled <n>` in a second process, `n` the first one's `handled`: no
   credit twice and none passed over across the two; `complete` as given.
+- **The payer's side after a restore.** On a user profile restored from its seed, with no row of the payment,
+  `zether-tax-sent --from 0` lists the payments made from the balance, and a second process with `--from` the
+  first one's `next` gives no payment twice and passes none over.
 - **From the pool.** The retry is the same two commands under the same id. `zether-anon-withdraw-state` in a new
   process lists the kept operation's attempts with `payout_proven`, `change_proven` and `dead` as given, a
   gateway's report beside them ending nothing; `zether-anon-withdraw-next` is `Argument`. For a note found after
