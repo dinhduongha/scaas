@@ -236,13 +236,15 @@ pub struct NewJob {
     pub origin: Origin,
     pub client_ref: Option<String>,
     pub chain_key: String,
-    /// `metatx` | `call` | `signed_op` (CHECK trong DDL).
+    /// `metatx` | `ua_metatx` | `call` | `pqz_call` | `signed_op` (a CHECK of the table).
     pub kind: String,
     pub digest: Option<[u8; 32]>,
     pub payload: Vec<u8>,
     pub payload_hash: [u8; 32],
     /// unix s.
     pub valid_until: i64,
+    /// A pool job's block bound (NODE-JOB-0030), a `uint256` big-endian; bytewise order is the number's.
+    pub valid_until_block: Option<[u8; 32]>,
     pub lane_hint: Option<String>,
     /// `restricted` | `open` | `public`.
     pub bus_scope: String,
@@ -265,6 +267,8 @@ pub struct JobRow {
     pub payload: Option<Vec<u8>>,
     pub payload_hash: Option<Vec<u8>>,
     pub valid_until: i64,
+    /// 32 bytes big-endian (`NewJob::valid_until_block`).
+    pub valid_until_block: Option<Vec<u8>>,
     pub lane_hint: Option<String>,
     pub bus_scope: String,
     pub private_window_secs: i64,
@@ -359,6 +363,17 @@ pub struct JobEvent {
     pub signer: Option<String>,
     pub error: Option<String>,
     pub at: i64,
+}
+
+/// A hash the outer nonce of a journaled row can settle by (NODE-STO-0011 `pool_nonce_tx`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct NonceTx {
+    pub tx_hash: String,
+    /// `operation` | `gap_filler`.
+    pub kind: String,
+    pub job_uid: i64,
+    /// `meta`'s restore epoch when the row was written.
+    pub restore_epoch: i64,
 }
 
 /// Danh tính store trên mỗi trang feed (R93) và ở `/v1/info`.
@@ -494,6 +509,8 @@ pub struct ChainRow {
     pub dex: Option<String>,
     pub gossip: bool,
     pub exclusive_ms: i64,
+    /// How far ahead a pool job's deadline may lie (NODE-JOB-0030).
+    pub pool_max_valid_for_secs: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
@@ -580,6 +597,8 @@ pub struct NamespaceRow {
     pub state: String,
     pub allow_call: bool,
     pub max_live_jobs: i64,
+    /// The namespace's budget of proof work on unsigned pool jobs (NODE-JOB-0030).
+    pub pool_work_per_minute: i64,
     /// Chain được cấp, sắp xếp.
     pub chains: Vec<String>,
 }
@@ -844,6 +863,19 @@ pub trait Backend: Send + Sync {
         hash: &str,
         now_ms: i64,
     ) -> Result<Option<i64>>;
+    /// NODE-STO-0011: keep `hash` as one the lane's `nonce` can settle by, committed before it is sent, `kind` `operation` or
+    /// `gap_filler`, with the store's restore epoch and fencing; a hash kept already stays as it was.
+    async fn keep_nonce_tx(
+        &self,
+        chain_key: &str,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        kind: &str,
+        job_uid: i64,
+    ) -> Result<()>;
+    /// The hashes kept at the lane's `nonce`, in the order they were written.
+    async fn nonce_txs(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<Vec<NonceTx>>;
     /// PWR-0014 step 4: the send rows (namespace `~node`) of `client_ref` on `chain_key`, oldest first: the send count is their
     /// number, read here and never held in memory.
     async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>>;

@@ -540,6 +540,7 @@ pub(crate) mod tests {
             dex: None,
             gossip: false,
             exclusive_ms: 7000,
+            pool_max_valid_for_secs: 2_592_000,
         };
         let set = crate::store::ConfigSet {
             chains: vec![chain],
@@ -573,6 +574,7 @@ pub(crate) mod tests {
             payload_hash: alloy::primitives::keccak256(&payload).0,
             payload,
             valid_until: 4_000_000_000,
+            valid_until_block: None,
             lane_hint: None,
             bus_scope: "restricted".into(),
             private_window_secs: 0,

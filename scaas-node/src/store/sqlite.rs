@@ -323,13 +323,13 @@ impl SqliteStore {
         let uid = next(&mut tx, "job").await?;
         let ins = sqlx::query(
             "INSERT INTO job (uid, namespace, origin_scope, origin_producer, origin_key, generation, client_ref, chain_key, \
-               kind, digest, payload, payload_hash, valid_until, lane_hint, bus_scope, private_window_secs, state, \
-               created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)")
+               kind, digest, payload, payload_hash, valid_until, valid_until_block, lane_hint, bus_scope, private_window_secs, \
+               state, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)")
             .bind(uid).bind(&j.namespace).bind(&j.origin.scope).bind(&j.origin.producer).bind(&j.origin.key)
             .bind(j.origin.generation).bind(&j.client_ref).bind(&j.chain_key).bind(&j.kind)
             .bind(j.digest.map(|d| d.to_vec())).bind(&j.payload).bind(&j.payload_hash[..]).bind(j.valid_until)
-            .bind(&j.lane_hint).bind(&j.bus_scope).bind(j.private_window_secs).bind(now).bind(now)
+            .bind(j.valid_until_block.map(|b| b.to_vec())).bind(&j.lane_hint).bind(&j.bus_scope).bind(j.private_window_secs).bind(now).bind(now)
             .execute(&mut *tx).await;
         if let Err(e) = ins {
             return match unique_constraint(&e) {
@@ -435,6 +435,31 @@ async fn event(tx: &mut SqliteConnection, uid: i64, error: Option<&str>, now: i6
         .execute(&mut *tx)
         .await?;
     Ok(seq)
+}
+
+async fn nonce_tx_in(
+    tx: &mut SqliteConnection,
+    chain_key: &str,
+    lane: &str,
+    nonce: i64,
+    hash: &str,
+    kind: &str,
+    job_uid: i64,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO pool_nonce_tx (chain_key, lane_label, outer_nonce, tx_hash, kind, job_uid, restore_epoch) \
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT CAST(value AS INTEGER) FROM meta WHERE name = 'restore_epoch')) \
+         ON CONFLICT (chain_key, lane_label, outer_nonce, tx_hash) DO NOTHING",
+    )
+    .bind(chain_key)
+    .bind(lane)
+    .bind(nonce)
+    .bind(hash)
+    .bind(kind)
+    .bind(job_uid)
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 async fn job_row(tx: &mut SqliteConnection, uid: i64) -> Result<JobRow> {
@@ -663,13 +688,13 @@ impl Backend for SqliteStore {
         }
         let uid = next(&mut tx, "job").await?;
         sqlx::query("INSERT INTO job (uid, namespace, origin_scope, origin_producer, origin_key, generation, client_ref, chain_key, \
-               kind, digest, payload, payload_hash, valid_until, lane_hint, bus_scope, private_window_secs, state, \
-               created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)")
+               kind, digest, payload, payload_hash, valid_until, valid_until_block, lane_hint, bus_scope, private_window_secs, \
+               state, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)")
             .bind(uid).bind(&j.namespace).bind(&j.origin.scope).bind(&j.origin.producer).bind(&j.origin.key)
             .bind(j.origin.generation).bind(&j.client_ref).bind(&j.chain_key).bind(&j.kind)
             .bind(j.digest.map(|d| d.to_vec())).bind(&j.payload).bind(&j.payload_hash[..]).bind(j.valid_until)
-            .bind(&j.lane_hint).bind(&j.bus_scope).bind(j.private_window_secs).bind(now).bind(now)
+            .bind(j.valid_until_block.map(|b| b.to_vec())).bind(&j.lane_hint).bind(&j.bus_scope).bind(j.private_window_secs).bind(now).bind(now)
             .execute(&mut *tx).await?;
         event(&mut tx, uid, None, now).await?;
         // the row's own `queued -> leased -> signed`, each an edge of the table with its event
@@ -683,6 +708,33 @@ impl Backend for SqliteStore {
             .bind(nonce).bind(&j.chain_key).bind(lane).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(Some(uid))
+    }
+
+    async fn keep_nonce_tx(
+        &self,
+        chain_key: &str,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        kind: &str,
+        job_uid: i64,
+    ) -> Result<()> {
+        let mut tx = self.begin().await?;
+        nonce_tx_in(&mut tx, chain_key, lane, nonce, hash, kind, job_uid).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn nonce_txs(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<Vec<NonceTx>> {
+        Ok(sqlx::query_as(
+            "SELECT tx_hash, kind, job_uid, restore_epoch FROM pool_nonce_tx \
+             WHERE chain_key = ? AND lane_label = ? AND outer_nonce = ? ORDER BY rowid",
+        )
+        .bind(chain_key)
+        .bind(lane)
+        .bind(nonce)
+        .fetch_all(&self.pool)
+        .await?)
     }
 
     async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>> {
@@ -964,17 +1016,18 @@ impl Backend for SqliteStore {
 
     async fn load_config(&self) -> Result<ConfigSet> {
         let p = &self.pool;
-        let mut namespaces: Vec<NamespaceRow> = sqlx::query_as::<_, (String, String, bool, i64)>(
-            "SELECT name, state, allow_call, max_live_jobs FROM namespace ORDER BY name",
+        let mut namespaces: Vec<NamespaceRow> = sqlx::query_as::<_, (String, String, bool, i64, i64)>(
+            "SELECT name, state, allow_call, max_live_jobs, pool_work_per_minute FROM namespace ORDER BY name",
         )
         .fetch_all(p)
         .await?
         .into_iter()
-        .map(|(name, state, allow_call, max_live_jobs)| NamespaceRow {
+        .map(|(name, state, allow_call, max_live_jobs, pool_work_per_minute)| NamespaceRow {
             name,
             state,
             allow_call,
             max_live_jobs,
+            pool_work_per_minute,
             chains: vec![],
         })
         .collect();
@@ -1016,12 +1069,12 @@ impl Backend for SqliteStore {
         for c in &set.chains {
             sqlx::query("INSERT INTO chain (chain_key, family, state, profile, finality_mode, finality_depth, \
                            finality_quorum, fee_recipient, poll_ms, stuck_after_secs, max_gas_per_tx, max_fee_cap_gwei, \
-                           max_index_lag, breaker, dex, gossip, exclusive_ms, updated_at) \
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                           max_index_lag, breaker, dex, gossip, exclusive_ms, pool_max_valid_for_secs, updated_at) \
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .bind(&c.chain_key).bind(&c.family).bind(&c.state).bind(&c.profile).bind(&c.finality_mode)
                 .bind(c.finality_depth).bind(c.finality_quorum).bind(&c.fee_recipient).bind(c.poll_ms)
                 .bind(c.stuck_after_secs).bind(c.max_gas_per_tx).bind(c.max_fee_cap_gwei).bind(c.max_index_lag)
-                .bind(&c.breaker).bind(&c.dex).bind(c.gossip).bind(c.exclusive_ms).bind(now)
+                .bind(&c.breaker).bind(&c.dex).bind(c.gossip).bind(c.exclusive_ms).bind(c.pool_max_valid_for_secs).bind(now)
                 .execute(&mut *tx).await?;
             audit_in(&mut tx, &boot_audit(c.label(), c), now).await?;
         }
@@ -1047,9 +1100,9 @@ impl Backend for SqliteStore {
             audit_in(&mut tx, &boot_audit(l.label(), l), now).await?;
         }
         for n in &set.namespaces {
-            sqlx::query("INSERT INTO namespace (name, state, allow_call, max_live_jobs, created_at, updated_at) \
-                         VALUES (?, ?, ?, ?, ?, ?)")
-                .bind(&n.name).bind(&n.state).bind(n.allow_call).bind(n.max_live_jobs).bind(now).bind(now)
+            sqlx::query("INSERT INTO namespace (name, state, allow_call, max_live_jobs, pool_work_per_minute, created_at, updated_at) \
+                         VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .bind(&n.name).bind(&n.state).bind(n.allow_call).bind(n.max_live_jobs).bind(n.pool_work_per_minute).bind(now).bind(now)
                 .execute(&mut *tx).await?;
             for c in &n.chains {
                 sqlx::query("INSERT INTO namespace_chain (namespace, chain_key) VALUES (?, ?)")

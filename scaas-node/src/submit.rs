@@ -2218,6 +2218,7 @@ impl Submitter {
             payload_hash: alloy::primitives::keccak256(&payload).0,
             payload,
             valid_until: i64::try_from(w.valid_until)?,
+            valid_until_block: None,
             lane_hint: Some(label.clone()),
             bus_scope: "restricted".into(),
             private_window_secs: 0,

@@ -33,6 +33,7 @@ bind = "127.0.0.1:8548" # default; never the port of gateway_bind or admin_bind 
 # name = "external-pull-prod"
 # chains = ["evm:22779"]
 # allow_call = true                              # mandates / subject accounts need call jobs (R103)
+# pool_work_per_minute = 6                       # proof work on the namespace's unsigned pool jobs (NODE-JOB-0030)
 
 # Mesh partners and acceptance policy (MESH §3.2), imported once like namespaces. The bus itself comes later.
 # [[mesh.peers]]
@@ -156,6 +157,7 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 # profile = "private"                            # public | private (MESH R76); a private chain never gossips
 # gossip = false                                 # open-mesh gossip for this chain (public only)
 # exclusive_ms = 7000
+# pool_max_valid_for_secs = 2592000              # how far ahead a pool job's deadline may lie (NODE-JOB-0030)
 # rpc_timeout_ms = 30000                         # each RPC request (reads, log spans, nonce, fee, send, receipt); > 0
 # rpc_simulate_timeout_ms = 120000               # each request of a simulation (eth_call, eth_estimateGas; a PQZ or Zether proof check); > 0
 poll_ms = 1000

@@ -568,6 +568,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         payload_hash: alloy::primitives::keccak256(&payload).0,
         payload,
         valid_until: i64::try_from(valid_until).unwrap_or(i64::MAX),
+        valid_until_block: None,
         lane_hint: None,
         bus_scope: "restricted".into(),
         private_window_secs: 0,

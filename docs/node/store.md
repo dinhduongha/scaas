@@ -145,7 +145,7 @@ CREATE TABLE namespace (
   state         TEXT NOT NULL CHECK (state IN ('active', 'suspended')),
   allow_call    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0009
   max_live_jobs INTEGER NOT NULL DEFAULT 10000,
-  pool_work_per_minute INTEGER NOT NULL DEFAULT 6,                -- proof-work budget, ~gateway's row too (NODE-JOB-0030; SPECIFIED)
+  pool_work_per_minute INTEGER NOT NULL DEFAULT 6,                -- proof-work budget, ~gateway's row too (NODE-JOB-0030; the column BUILT)
   all_tokens    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0012; 1 only by admin, audited
   max_tombstones INTEGER NOT NULL DEFAULT 1000,                   -- NODE-JOB-0011
   created_at    INTEGER NOT NULL, updated_at INTEGER NOT NULL);   -- updated_at bumped by every authority change (NODE-JOB-0014)
@@ -175,7 +175,7 @@ CREATE TABLE chain (
   dex TEXT, updated_at INTEGER NOT NULL,
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-0024, PLANNED)
-  pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; SPECIFIED, pool round)
+  pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; the column BUILT)
   pool_release_margin_blocks INTEGER,                             -- PQZ pool groups (NODE-JOB-0032); no default: required on a
                                                                   --   chain that serves a PQZ pool token (SPECIFIED, pool round)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
@@ -401,10 +401,11 @@ CREATE TABLE sponsor_usage (                          -- buckets: day (cost), ho
   PRIMARY KEY (policy_id, bucket));                   -- hour/payer buckets pruned after 48 h, day buckets after 400 d
 ```
 
-<a id="door-store"></a>**The durable doors' rows** (schema version 5; **SPECIFIED**, the pool round's store migration, plan
-SH-2; [NODE-GW-0011](gateway.md#NODE-GW-0011)). The built `job` table (SQLite `0001_store_v2.sql`) checks
-`kind IN ('metatx', 'call', 'signed_op', 'tombstone')` and `(digest IS NULL) = (kind IN ('call', 'tombstone'))`; the SQL
-above is the target. The migration brings both to the target: `kind` also admits `ua_metatx` (digest-bearing) and
+<a id="door-store"></a>**The durable doors' rows** (schema version 5; the migration **BUILT** on SQLite, `0004_pool.sql`, on
+branch `node-pool-store`, UNAUDITED; what the doors do with it **SPECIFIED**, plan SH-1;
+[NODE-GW-0011](gateway.md#NODE-GW-0011)). The `job` table of versions 2 to 4 checked
+`kind IN ('metatx', 'call', 'signed_op', 'tombstone')` and `(digest IS NULL) = (kind IN ('call', 'tombstone'))`; the
+migration brings both to the SQL above: `kind` also admits `ua_metatx` (digest-bearing) and
 `pqz_call` (no digest), and the digest check reads `(digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))`.
 SQLite cannot alter a check: the migration builds the new `job`, copies every row, drops the old table, renames, and
 creates `job`'s indexes again, in the migration's transaction; no table references `job` by a foreign key. A store that
@@ -455,8 +456,9 @@ stand as written here: `chain.max_valid_for_secs`, `token.features` value `ua`, 
 body ([ops.md#health](ops.md#health)), the client-side event-cursor reset action of the integration guide.
 
 <a id="NODE-STO-0011"></a>**NODE-STO-0011** — **A pool job's bounds, claim and pair, its attached request authorizations, their
-delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: **SPECIFIED** (the
-node's pool round ships the migration). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
+delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: `job.valid_until_block`, `pool_spend_claim` and
+`pool_nonce_tx` **BUILT** on SQLite (`0004_pool.sql`, branch `node-pool-store`, UNAUDITED: the tables, nothing writes a
+claim yet); the rest **SPECIFIED** (each pool's own migration, in the node's pool round). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
 [NODE-JOB-0031](job-api.md#NODE-JOB-0031)) whose payload keeps its statement inputs and proof, with one more column,
 `valid_until_block BLOB` (its block bound, NULL for the exclusion and every other job; `valid_until` stays its time
 bound, [NODE-JOB-0030](job-api.md#NODE-JOB-0030)). The bound is a `uint64` or step 1's `uint256`, so it is stored lossless
@@ -727,7 +729,8 @@ holds ([NET-ALL-0001](../networks/README.md#NET-ALL-0001)). The constants are pi
 Aptos/Solana `PRUNE_DELAY_S`, Sui `LANE_HORIZON_S`, node `LANE_TTL_S`, the issuer's `LANE_HORIZON_S`).
 
 <a id="pool-settings"></a>**The pool's settings** (Change 2026-12-25; the pool node specs' PQP-0135 and ZAP-0093;
-**SPECIFIED**, the node's pool round). Three settings of the store, each read by the rule named:
+**SPECIFIED**, the node's pool round; BUILT: the store's columns of the first two, their defaults and the import from
+`node.toml`, where `~gateway`, a reserved name, has no entry and keeps the default). Three settings of the store, each read by the rule named:
 
 | Setting | Where | Default | Rule that reads it |
 |---|---|---|---|
