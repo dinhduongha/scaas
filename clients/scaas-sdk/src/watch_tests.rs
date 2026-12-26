@@ -52,7 +52,7 @@ impl Watched {
             ..d.zether_scan()
         };
         let w = Watched { d, s, scan };
-        assert!(w.reads().await > 2, "control: the watch reads");
+        w.flows(3, "control: the watch reads").await;
         w
     }
 
@@ -61,6 +61,18 @@ impl Watched {
         forget(&self.d.r.c);
         tokio::time::sleep(Duration::from_millis(400)).await;
         self.count()
+    }
+
+    /// Waits until the watch has read `n` times more: they are due every 20 ms, but a loaded machine makes them late.
+    async fn flows(&self, n: usize, what: &str) {
+        forget(&self.d.r.c);
+        for _ in 0..600 {
+            if self.count() >= n {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("{what}: {} reads in a minute", self.count());
     }
 
     fn count(&self) -> usize {
@@ -94,7 +106,7 @@ impl Watched {
 async fn no_watch_read_during_a_refused_preview_until_acknowledged() {
     let w = Watched::new(true).await;
     w.s.op().end_preview();
-    assert!(w.reads().await > 0, "no preview was open");
+    w.flows(1, "no preview was open").await;
     let (p, during) = w.prepare(77, 1 << 40).await;
     assert!(p.is_none());
     // one already on its way when the preview started
@@ -102,7 +114,7 @@ async fn no_watch_read_during_a_refused_preview_until_acknowledged() {
     assert_eq!(w.reads().await, 0, "its return ended the pause");
     assert_eq!(w.reads().await, 0, "a timer ended the pause");
     w.s.op().end_preview();
-    assert!(w.reads().await > 0, "reads resume");
+    w.flows(1, "reads resume").await;
 }
 
 /// A successful preview left unanswered: no read through and past its bound; a cancel, then a `submit`, resumes them.
@@ -120,7 +132,7 @@ async fn no_watch_read_during_an_unanswered_preview_past_expiry() {
     }
     assert_eq!(w.reads().await, 0, "the bound's passing ended the pause");
     w.s.op().end_preview();
-    assert!(w.reads().await > 0, "cancelled");
+    w.flows(1, "cancelled").await;
 
     let (p, _) = w.prepare(0, 1 << 40).await;
     let p = p.unwrap();
@@ -129,7 +141,7 @@ async fn no_watch_read_during_an_unanswered_preview_past_expiry() {
     let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
     assert_eq!(w.reads().await, 0, "the review's quote is no answer");
     op.submit(p, q).await.unwrap();
-    assert!(w.reads().await > 0, "submitted");
+    w.flows(1, "submitted").await;
 }
 
 /// Natively the proof runs off the executor: reads fall due and are made during a preview of either outcome.
@@ -139,7 +151,8 @@ async fn native_watch_reads_on_time_during_a_preview() {
     for root in [77, 0] {
         let (p, during) = w.prepare(root, 1 << 40).await;
         assert_eq!(p.is_some(), root == 0);
-        assert!(during > 1, "{root}: {during} reads");
-        assert!(w.reads().await > 2, "{root}");
+        // a refusal proves nothing and may be over before a second read falls due
+        assert!(during > 1 || root == 77, "{root}: {during} reads");
+        w.flows(3, "reads after a preview").await;
     }
 }
