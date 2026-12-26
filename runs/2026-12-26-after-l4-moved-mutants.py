@@ -32,6 +32,7 @@ LISTS = {
     ],
     "2026-11-17-scaas-sdk-t13": [
         "a registered UA written again",
+        "a registered UA written again from its blob",
         "the KEM repair ignores a stored key",
     ],
     "2026-11-17-scaas-sdk-t13cache": [

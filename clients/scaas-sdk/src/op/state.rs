@@ -251,9 +251,10 @@ impl Row {
             own && self.tx_nonce.is_some_and(|t| *n >= t)
         };
         // the transaction it carries may not be out yet: the send under way or `resume` sends it, or the store an import came from
-        // does. With no record only a refused simulation says that none is to come
+        // does. With no record only a refused simulation says that none is to come, or a nonce that is past at a final block
+        // without this transaction
         let to_come = match tried.is_empty() {
-            true => self.detail != "SimRefused",
+            true => !matches!(self.detail.as_str(), "SimRefused" | "TxReplaced"),
             false => self.detail == "Signed" && !tried.iter().any(out),
         };
         if self.path == "self" && to_come {
@@ -473,7 +474,7 @@ impl Past {
 pub(crate) struct Told {
     /// the reference's name, keyed from the seed, so that without it the store ties to no payment on chain; `None`: no reference
     pub reference: Option<String>,
-    /// by name, each with an operation of it, or its own name where only its stub is left
+    /// by name, each with an operation of it that is kept, and with its own name where its stub says so
     pub others: std::collections::BTreeSet<(String, String)>,
 }
 
@@ -502,7 +503,7 @@ pub(crate) fn same_reference<'a>(
         .collect();
     for (of, paid) in stubs {
         let here = reference.as_ref().is_some_and(|r| paid.contains(r));
-        if here && of != name && !others.iter().any(|o| o.0 == *of) {
+        if here && of != name {
             others.insert((of.clone(), of.clone()));
         }
     }
@@ -1053,9 +1054,10 @@ mod tests {
                 "{name}, {reference:?}"
             );
         }
-        // an operation that is left names it before its stub does
+        // an operation that is left names itself alone: the pruned one is named beside it
         let left = told(&[base], "q", Some("r3"));
-        assert_eq!(left, [("p".into(), "b".into())].into());
+        let both = ["b", "p"].map(|of| ("p".into(), of.into()));
+        assert_eq!(left, both.into(), "a kept one and a pruned one");
     }
 
     /// A row is read whole or not at all, so every build reads what another one wrote and writes it back byte for byte, one without

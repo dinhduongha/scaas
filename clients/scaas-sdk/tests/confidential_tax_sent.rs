@@ -636,7 +636,8 @@ async fn tax_sent_own_key_token_refused() {
     };
     asked(c);
     assert_eq!(code(sent(&w, 0).await), "PqzOpeningUnsupported");
-    assert_eq!(words(asked(c)), [hx(&at(2, &[])), hx(&root())]);
+    let first = [hx(&at(2, &[])), hx(&root())];
+    assert_eq!(words(asked(c)), first, "no word of the holder");
     // the control: as a token of the registry's key it is walked, and the debit is not that key's
     put(c, TOKEN, &root(), &modes(Registry));
     let got = sent(&w, 0).await.unwrap();
@@ -733,7 +734,8 @@ async fn tax_sent_final_block_only() {
     asked(c);
     let got = sent(&w, 0).await.unwrap();
     let hash = fake_chain::hash_of(last);
-    assert_eq!((got.block, &got.block_hash), (last, &hash));
+    let at = (got.block, &got.block_hash);
+    assert_eq!(at, (last, &hash), "the final block");
     let mut pinned = 0;
     for (method, params) in asked(c) {
         let at = match method.as_str() {

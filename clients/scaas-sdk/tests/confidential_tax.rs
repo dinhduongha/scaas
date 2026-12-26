@@ -716,13 +716,19 @@ async fn tax_invoice_nothing_onchain() {
     assert_eq!(log(&w.nodes[0]).len(), asked);
 }
 
+/// What `r` answered, or the failure of the case it is asked in, by its code.
+fn in_case<T>(case: &str, r: Result<T, SdkError>) -> T {
+    r.unwrap_or_else(|e| panic!("{case}: {}", e.code()))
+}
+
 /// The operations `r` is refused for as already paid, by its prepare and by its review alike.
-async fn paid_by(w: &World, r: &PqzTaxPayment) -> Vec<String> {
-    let v = w.s.confidential().pqz_tax_fit(r.clone()).await.unwrap();
-    assert!(!v.warnings.iter().any(|f| f.name == "warning.paid"));
+async fn paid_by(w: &World, r: &PqzTaxPayment, case: &str) -> Vec<String> {
+    let v = in_case(case, w.s.confidential().pqz_tax_fit(r.clone()).await);
+    let warned = v.warnings.iter().any(|f| f.name == "warning.paid");
+    assert!(!warned, "{case}: refused, not warned of");
     match build(w, r.clone()).await {
-        Err(SdkError::PayIdPaid(ops)) => assert_eq!(ops, v.paid),
-        e => panic!("{}", code(e)),
+        Err(SdkError::PayIdPaid(ops)) => assert_eq!(ops, v.paid, "{case}"),
+        e => panic!("{case}: {}", code(e)),
     }
     v.paid
 }
@@ -737,7 +743,7 @@ async fn tax_warns_paid_pay_id() {
     let op = sent(&w, p).await;
     let mut r = from_invoice(&w, "c", invoice());
     r.batch = "1".into();
-    assert_eq!(paid_by(&w, &r).await, std::slice::from_ref(&op));
+    assert_eq!(paid_by(&w, &r, "one").await, std::slice::from_ref(&op));
     r.paid_confirmed = vec![op.clone()];
     let p = pay(&w, r.clone()).await.unwrap();
     assert!(of(&p, "warning.paid").ends_with(&format!(": {op}")));
@@ -748,7 +754,7 @@ async fn tax_warns_paid_pay_id() {
         v["ops"].as_array_mut().unwrap().push(x);
     })
     .await;
-    let mut both = paid_by(&w, &r).await;
+    let mut both = paid_by(&w, &r, "one more since").await;
     r.paid_confirmed = both.clone();
     pay(&w, r).await.unwrap();
     both.sort_unstable();
@@ -782,18 +788,18 @@ async fn tax_warns_paid_pay_id_after_the_prune() {
             w.s.confidential()
                 .pqz_tax_fit(w.pay(&format!("x{i}")))
                 .await;
-        assert!(v.unwrap().paid.is_empty(), "{end}: another reference");
+        assert!(in_case(end, v).paid.is_empty(), "{end}: another payment");
         let left = stored(&w).await;
         assert_eq!(left["ops"], json!([]), "{end}: pruned");
-        let text = left.to_string();
-        assert!(!text.contains(&pay_id[2..]), "{end}: {text}");
+        let told = left.to_string().contains(&pay_id[2..]);
+        assert!(!told, "{end}: the store tells the reference");
         let mut r = from_invoice(&w, &format!("b{i}"), invoice());
         r.batch = "1".into();
         if warns {
-            assert_eq!(paid_by(&w, &r).await, [name], "{end}");
+            assert_eq!(paid_by(&w, &r, end).await, [name], "{end}");
             r.paid_confirmed = vec![name.into()];
         }
-        let p = pay(&w, r).await.unwrap();
+        let p = in_case(end, pay(&w, r).await);
         let said = shown(&p, "warning.paid");
         assert_eq!(said.is_some(), warns, "{end}: {said:?}");
         let other = invoice_salted(0x5b);
@@ -801,7 +807,7 @@ async fn tax_warns_paid_pay_id_after_the_prune() {
             w.s.confidential()
                 .pqz_tax_fit(from_invoice(&w, "c", other))
                 .await;
-        assert!(v.unwrap().paid.is_empty(), "{end}: another reference");
+        assert!(in_case(end, v).paid.is_empty(), "{end}: another reference");
     }
 }
 
@@ -841,7 +847,11 @@ async fn taxpay_reference_compared_at_submit() {
     {
         edit(&w, |v| v["ops"] = json!([row])).await;
         let mut r = on(&format!("b{i}"), 3 + i);
-        assert_eq!(paid_by(&w, &r).await, std::slice::from_ref(&op), "{since}");
+        assert_eq!(
+            paid_by(&w, &r, since).await,
+            std::slice::from_ref(&op),
+            "{since}"
+        );
         r.paid_confirmed = vec![op.clone()];
         let p = pay(&w, r).await.unwrap();
         edit(&w, |v| match since {
@@ -1178,7 +1188,7 @@ async fn taxpay_landing_outlives_a_spent_nonce() {
             wrong.push(format!("{what}: {:?}", v.paid));
             continue;
         }
-        assert_eq!(paid_by(&w, &r).await, named, "{what}");
+        assert_eq!(paid_by(&w, &r, what).await, named, "{what}");
         r.paid_confirmed = named.iter().map(|n| (*n).to_owned()).collect();
         let v = w.s.confidential().pqz_tax_fit(r).await.unwrap();
         assert!(v.paid.is_empty(), "{what}");

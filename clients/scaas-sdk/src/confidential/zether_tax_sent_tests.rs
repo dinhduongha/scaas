@@ -197,7 +197,7 @@ async fn ztax_sent_walks_the_counter() {
 
     let (s, mut q) = restored(&t, 0).await;
     let one = list(&s, &q).await;
-    assert_eq!(one.payments, [plain.want, whole.want]);
+    assert_eq!(one.payments, [plain.want, whole.want], "the first call");
     assert_eq!((one.next, one.complete), (64, false));
     q.from = one.next;
     let two = list(&s, &q).await;
@@ -229,7 +229,7 @@ async fn ztax_sent_reference_unavailable() {
         w.payee_reference = TaxSentReference::Unavailable;
     }
     let got = list(&s, &q).await;
-    assert_eq!(got.payments, want);
+    assert_eq!(got.payments, want, "the key is another now");
     assert!(got.refused.is_empty());
 }
 
@@ -282,7 +282,8 @@ async fn ztax_sent_final_block_only() {
     asked(c);
     let got = list(&s, &q).await;
     let hash = fake_chain::hash_of(last);
-    assert_eq!((got.block, &got.block_hash), (last, &hash));
+    let at = (got.block, &got.block_hash);
+    assert_eq!(at, (last, &hash), "the final block");
     let mut pinned = 0;
     for (method, params) in asked(c) {
         let at = match method.as_str() {

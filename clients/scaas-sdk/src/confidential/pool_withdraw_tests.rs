@@ -766,6 +766,12 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     row(&id, "SimRefused").await;
     needs(own);
     assert_eq!(next(&id).await, "Ok", "refused before it was sent");
+    // the nonce it gave back is another transaction's by now, final: this one cannot land any more
+    let count = |n| std::mem::replace(&mut c.lock().unwrap().tx_count, n);
+    let before = count(q.tx_nonce + 1);
+    assert_eq!(next(&id).await, "Ok", "its nonce went to another one");
+    row(&id, "TxReplaced").await;
+    count(before);
     op.resend(id.clone(), q.clone()).await.unwrap();
     assert_eq!(c.lock().unwrap().sent.len(), 1);
     assert_eq!(next(&id).await, "NoFreeRelayer", "sent");
@@ -926,6 +932,9 @@ async fn pool_relayer_held_by_first_account() {
     (brought.state, brought.detail) = ("imported".into(), "Signed".into());
     state::force(s.sdk(), &brought).await.unwrap();
     assert_eq!(next(&id).await, "NoFreeRelayer", "imported, never sent");
+    brought.detail = "SimRefused".into();
+    state::force(s.sdk(), &brought).await.unwrap();
+    assert_eq!(next(&id).await, "Ok", "imported, refused");
     r.tried = None;
     state::force(s.sdk(), &r).await.unwrap();
     assert_eq!(next(&id).await, "NoFreeRelayer", "an older build's row");
@@ -995,6 +1004,14 @@ async fn pool_relayer_nonces_read_before_the_row() {
             }
             inner(c, q)
         }));
+        if case == "lands as asked" {
+            // told here: a later look at the note refuses too, whatever this one said of the relayer
+            let row = state::row(s.sdk(), &id).await.unwrap();
+            let of = &attempt(&row).unwrap().group;
+            let g = Group::read(s.sdk(), of, true).await.unwrap();
+            let freed = g.settled.contains(&id) && g.live().next().is_some();
+            assert!(!freed, "{case}: freed while its row looks live");
+        }
         assert_eq!(code(s.next(&id).await), want, "{case}");
         if case == "stands" {
             c.lock().unwrap().storage = landed;

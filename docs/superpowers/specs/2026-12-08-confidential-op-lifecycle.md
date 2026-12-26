@@ -421,8 +421,9 @@ transaction's bytes, the last sender's, so the nonce is what still names an earl
 record is written after the simulation and right before the broadcast: a transaction refused at its simulation
 leaves none. No record means that nothing went out so far, not that nothing will: a row on the self path that is
 still `signed` holds its relayer, because its first send is still to come (a `submit` under way or a `resume` sends
-it), unless its last simulation was refused; an imported row with no record holds unless its stored detail is
-`SimRefused`, since the store it came from may still send it (review row S-1). A row with a record holds the same
+it), unless its last simulation was refused or its nonce is past at a final block without it (`TxReplaced`: another
+transaction took it); an imported row with no record holds unless its stored detail is
+`SimRefused` or `TxReplaced`, since the store it came from may still send it (review rows S-1, R-1). A row with a record holds the same
 way while a transaction it carries is still to be sent: signed again at a further nonce and still `Signed`, with no
 record of its payer at that nonce or above, it holds its relayer, because its recorded nonces may all be past while
 the new transaction is not out yet (as built, `db5e34481`; taken as the rule by the controller, 2026-12-26: it errs

@@ -32,10 +32,10 @@ FOLLOW = "clients/scaas-sdk/src/op/follow.rs"
 POOL = "clients/scaas-sdk/src/confidential/pool_withdraw.rs"
 
 
-def sdk(target, name):
-    """One test of the SDK, by its name in one target."""
+def sdk(target, name, more=""):
+    """One test of the SDK, by its name in one target; `more`: further features that target is built with."""
     run = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline"
-    return f"cd clients/scaas-sdk && {run} --features {FEATURES} {target} -- --exact {name}"
+    return f"cd clients/scaas-sdk && {run} --features {FEATURES}{more} {target} -- --exact {name}"
 
 
 WRITE = sdk("--lib", "op::tests::taxpay_reference_compared_in_the_write")
@@ -130,7 +130,7 @@ TASKS["AL2"] = [
         "any-word-confirms-all",
         [(PTAX, "match paid.iter().all(|op| shown.contains(op)) {", "match paid.is_empty() || !shown.is_empty() {")],
         PAID,
-        "warning.paid",
+        "one more since: Ok",
     ),
 ]
 
@@ -144,12 +144,12 @@ _KEEPS = "filter(|_| end != End::Expired)"
 _ENDS = "                payments.insert(name.clone(), end);\n"
 
 TASKS["REFNAME"] = [
-    ("the-prune-drops-the-name", [(STATE, _KEEPS, "filter(|_| false)")], PRUNED, "PayIdPaid"),
+    ("the-prune-drops-the-name", [(STATE, _KEEPS, "filter(|_| false)")], PRUNED, "consumed: Ok"),
     (
         "one-that-spent-nothing-warns",
         [(STATE, _KEEPS, "filter(|_| true)")],
         PRUNED,
-        "expired",
+        "expired: PayIdPaid",
     ),
     (
         "a-landing-drops-a-spent-ones-name",
@@ -173,7 +173,7 @@ TASKS["REFNAME"] = [
         "the-review-looks-at-no-stub",
         [(PTAX, "same_reference(&rows, &stubs,", "same_reference(&rows, &Default::default(),")],
         PRUNED,
-        "consumed",
+        "consumed: Ok",
     ),
     (
         "the-zether-review-looks-at-no-stub",
@@ -181,18 +181,24 @@ TASKS["REFNAME"] = [
         WARNS,
         "consumed",
     ),
-    ("a-payment-is-told-of-itself", [(STATE, "if here && of != name &&", "if here &&")], STUB, 'p, Some("r3")'),
+    (
+        "a-kept-row-hides-the-stub",
+        [(STATE, "if here && of != name {", "if here && of != name && !others.iter().any(|o| o.0 == *of) {")],
+        STUB,
+        "a kept one and a pruned one",
+    ),
+    ("a-payment-is-told-of-itself", [(STATE, "if here && of != name {", "if here {")], STUB, 'p, Some("r3")'),
     (
         "the-row-is-written-without-the-name",
         [(SUBMIT, ".and_then(|p| p.told.reference.clone())", ".and_then(|_| None)")],
         PRUNED,
-        "consumed",
+        "consumed: Ok",
     ),
     (
         "the-pay-id-is-the-name",
         [(PREAD, "then(|| keyed(seed, &of))", "then(|| keyed(seed, &of).map(|_| hex(pay_id)))")],
         PRUNED,
-        "landed",
+        "consumed: the store tells the reference",
     ),
     ("one-name-for-every-token", [(ZREAD, _OF, _OF.replace("token, ", "&[0; 20], "))], NAMED, "contains(&one)"),
     ("one-name-for-every-chain", [(ZREAD, _OF, _OF.replace("chain_uid, ", "&[0; 32], "))], NAMED, "contains(&one)"),
@@ -384,7 +390,7 @@ TASKS["POOLTAX"] = [
         "the-recorded-fee-has-no-cap",
         [(PLIB, "        PqzPoolWithdrawLib._feeAmounts(0, feeB, 0);\n", "")],
         pooltax("test_recordBackstops_refused"),
-        "FAIL",
+        "next call did not revert as expected",
     ),
     (
         "the-payee-may-be-the-auditor",
@@ -399,7 +405,7 @@ TASKS["POOLTAX"] = [
             (PLIB, "h[j] = k.codehash;", "h[j] = bytes32(uint256(uint160(k)));"),
         ],
         pooltax("test_keyReused_eachPair"),
-        "FAIL",
+        "!= KeyReused(",
     ),
     (
         "the-second-envelope-lost-in-one-layout",
@@ -456,7 +462,7 @@ TASKS["TRACE"] = [
     ),
 ]
 
-_TO_COME = 'true => self.detail != "SimRefused"'
+_TO_COME = 'true => !matches!(self.detail.as_str(), "SimRefused" | "TxReplaced")'
 TASKS["S13"] = [
     (
         "the-last-own-account-alone",
@@ -480,7 +486,7 @@ TASKS["S13"] = [
         "the-last-nonce-not-the-higher",
         [(STATE, "        *held = nonce.max(*held);", "        *held = nonce;")],
         HELD,
-        "what either copy holds",
+        "one record an account",
     ),
     (
         "a-copy-drops-a-record",
@@ -548,10 +554,9 @@ TASKS["S13"] = [
                 "        let (mut rows, mut settled) = (vec![], vec![]);\n",
                 "        let nonces = follow::nonces(sdk, &all).await;\n        let (mut rows, mut settled) = (vec![], vec![]);\n",
             ),
-            (STATE, _OVER, "at.is_some() && *block > 0 && "),
         ],
         BEFORE,
-        "lands as asked",
+        "lands as asked: freed while its row looks live",
     ),
     (
         "the-rows-block-is-not-compared",
@@ -567,6 +572,13 @@ TASKS["S13"] = [
     ),
     ("a-send-still-to-come-is-over", [(STATE, _TO_COME, "true => false")], SELF, "it may still be sent"),
     ("a-refused-simulation-holds", [(STATE, _TO_COME, "true => true")], SELF, "refused before it was sent"),
+    ("a-replaced-one-is-still-to-come", [(STATE, ' | "TxReplaced")', ")")], SELF, "its nonce went to another one"),
+    (
+        "an-imported-refused-row-holds",
+        [(STATE, _TO_COME, _TO_COME + ' || self.state == "imported"')],
+        HELD,
+        "imported, refused",
+    ),
     (
         "an-imported-row-is-over",
         [(STATE, _TO_COME, _TO_COME + ' && self.state != "imported"')],
@@ -654,6 +666,12 @@ def ended(file, text, walk, fault, refuse):
 
 
 TASKS["SENT"] = [
+    (
+        "another-payment-kem-slot",
+        [("clients/scaas-sdk/src/confidential/words.rs", "PAYMENT_KEM_SLOT: u64 = 27;", "PAYMENT_KEM_SLOT: u64 = 28;")],
+        sdk("--lib", "confidential::pqz_tax_sent::tests::taxed_blob_record_is_the_contracts"),
+        "the payment KEM slot",
+    ),
     *(
         (f"zether-{n}", *rest)
         for n, *rest in ended(
@@ -678,7 +696,7 @@ TASKS["SENT"] = [
         "zether-the-walk-stops-at-another-payment",
         [(ZSENT, _NONE, _NONE.replace("continue", "break"))],
         zsent("walks_the_counter"),
-        "left",
+        "the first call",
     ),
     (
         "zether-a-refused-payment-ends-the-call",
@@ -701,9 +719,9 @@ TASKS["SENT"] = [
             )
         ],
         zsent("reference_unavailable"),
-        "left",
+        "the key is another now",
     ),
-    ("zether-the-words-are-the-heads", [(ZSENT, _FINAL, _HEAD)], zsent("final_block_only"), "left"),
+    ("zether-the-words-are-the-heads", [(ZSENT, _FINAL, _HEAD)], zsent("final_block_only"), "the final block"),
     (
         "pqz-the-walk-stops-at-another-debit",
         [(PSENT, _OTHER, _OTHER.replace("continue", "break"))],
@@ -722,10 +740,10 @@ TASKS["SENT"] = [
         psent("requests_before_the_key"),
         "Argument",
     ),
-    ("pqz-the-words-are-the-heads", [(PSENT, _FINAL, _HEAD)], psent("final_block_only"), "left"),
+    ("pqz-the-words-are-the-heads", [(PSENT, _FINAL, _HEAD)], psent("final_block_only"), "the final block"),
     (
         "pqz-an-opening-tokens-debit-to-the-plain-reader",
-        [(PSENT, "(1, own, 1) => Ok(Class::Opening { own: own == 1 }),", "(1, _, 1) => Ok(Class::Token),")],
+        [(PSENT, "(1, own, 1) => Ok(Class::Opening { own: own == 1 }),", "(1, _, 1) => Ok(Class::Registry),")],
         psent("walks_the_counter"),
         "Opening",
     ),
@@ -771,7 +789,7 @@ TASKS["SENT"] = [
         "pqz-the-holders-counter-before-the-refusal",
         [(PSENT, " && class_of(&slot0).is_ok()", "")],
         psent("own_key_token_refused"),
-        "left",
+        "no word of the holder",
     ),
     (
         "pqz-the-key-class-out-of-the-blob",
@@ -875,7 +893,7 @@ TASKS["TYPED"] = [
                 "const TYPED_MAX: usize = 1_310_720;",
             )
         ],
-        sdk("--test pqchat_keys", "message_envelope_payload_and_content_rows"),
+        sdk("--test pqchat_keys", "message_envelope_payload_and_content_rows", ",vectors"),
         "left: Ok(32784)",
     ),
 ]

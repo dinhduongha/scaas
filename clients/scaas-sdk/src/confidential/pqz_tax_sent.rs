@@ -664,7 +664,8 @@ mod tests {
         let i = kem.iter().position(of).unwrap();
         assert_eq!(
             store["slots"][i],
-            crate::confidential::words::PAYMENT_KEM_SLOT
+            crate::confidential::words::PAYMENT_KEM_SLOT,
+            "the payment KEM slot"
         );
         assert_eq!(store["root"], format!("0x{}", "0".repeat(64)));
         let ns = &v["pqz"];
