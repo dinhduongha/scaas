@@ -27,6 +27,7 @@ import {GovernanceRouterTypes as T} from "../../src/governance/GovernanceRouterB
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {OnchainForwarder} from "./OnchainForwarder.sol";
+import {OnchainReads} from "./OnchainReads.sol";
 import {OnchainWallet} from "./OnchainWallet.sol";
 
 /// @notice zether-pool L2 Task 36, the on-chain run's group `zetherpool` (not `pool`: Zether ≠ PQZ), first slice: the pool
@@ -78,6 +79,11 @@ contract ZetherPoolGroup is ZetherE2E {
                 vm.toString(me), " ", vm.toString(to), " ", vm.toString(data), " ", vm.toString(expected), " ", what
             )
         );
+    }
+
+    /// A view the script changes no more, asked again on the chain after the broadcast (OnchainReads).
+    function _onChain(address to, bytes memory data, string memory what) internal {
+        OnchainReads.list(_negFile(), to, data, 0, what);
     }
 
     function _book(address a, string memory label) internal {

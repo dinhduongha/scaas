@@ -188,6 +188,20 @@ def neg(frm, to, data, want, what):
     )
 
 
+def lands(frm, to, data, what):
+    """The positive control of the negatives built from one call: the call unchanged answers on the same node, asked as
+    `neg` asks them, never sent. Its record names no selector: an eth_call is no call of the entry."""
+    try:
+        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
+        got = ""
+    except RuntimeError as e:
+        got = f" (got {str(e)[:160]})"
+    E.check(not got, f"control {what}: the unchanged call answers{got}")
+    REC.append({"net": NET, "to": to.lower(), "sel": "", "tx": "", "gas": 0, "status": int(not got),
+                "what": f"control: {what}", "script": GROUP})  # fmt: skip
+    return not got
+
+
 E.neg = neg  # e2e.py's own negatives (erin's refused shape) recorded too
 
 

@@ -3,8 +3,8 @@
 for `pq.py` (imported by its groups `pq` and `pqoff`; `M` below is that module). `taxed` creates one token of kind 12 (BUNDLE)
 and one of kind 13 (COMPACT), sets the tax classes, `minAmt`, the fee floors and the tax accounts (each setter directly, on
 kind 12 each through the GovernanceRouter too), then pays: relayed for fee 0 without an auditor, relayed with a fee, the
-shared auditor's copies and a hidden fee leg, and to a list auditor; before each payment its refusals by eth_call, one change
-each from the call that lands. `lists` writes the auditor list on a token. A token without the sealed opening only: the
+shared auditor's copies and a hidden fee leg, and to a list auditor; the refusals by eth_call, one change each from a
+payment that itself answers by eth_call first. `lists` writes the auditor list on a token. A token without the sealed opening only: the
 opening form is a class of the OFFCHAIN mode that e2e.py's tokens do not have. UNAUDITED."""
 
 import os
@@ -399,8 +399,10 @@ def configure(x, tax, seller, other, routed):
 
 
 def refusals(x, b, p, unlisted):
-    """One change each from the payment `b` that lands next (its proof, authorization and verdict `p`)."""
+    """One change each from the payment `b` with its proof, authorization and verdict `p`: first `b` itself, by eth_call, must
+    land (`b` is not always sent)."""
     M, (proof, auth, sv), a = x.M, p, b["a"]
+    M.lands(x.sd.addr, x.tok, x.call(b, proof, auth, sv), f"{x.name} op 16: the payment its refusals change")
     no = lambda want, what, **c: x.refused(x.call(b, proof, auth, sv, **c), want, f"op 16: {what}")  # noqa: E731
     # a wrong tax amount: the tax ciphertext holds tax + 1, the buyer signs that statement; the proof is of the right tax
     t = b["legs"][1][1]

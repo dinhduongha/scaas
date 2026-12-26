@@ -19,7 +19,7 @@ view; a token kind's body module). Each group is one script with its own book (a
 | dex | `Dex.s.sol` | SCaaSDex and its module D, the token trade entries; the DEX's `DexPuller` booked (its `pull` reached inside the settlements), a stranger's `rescue` of an outside token sent to it, `pull` by a non-DEX (`NotDex`); the DEX's own `setRoleHolderLevel` |
 | liquidity | `Liquidity.s.sol` | `mtxLiquidity` (CTR-DEX-0030): a v2-style pair created in the plan, adds, a withdraw, a v4-style position minted through its reader, a partial and a whole withdraw; the views and negatives of spec 2026-11-10-dex-liquidity.md §15 |
 | misc | `Misc.s.sol` | registry (every vector UA kind; `registerBlsMulti` of groups.json's `blsMulti` n2t2; a payment KEM record and a payment request of the secp256k1 UA, ZAP-0054, with a KEM key the public check refuses, `UAKemCheck`, CTR-UA-0079; `updateMsig` of the msig, CTR-UA-0044), own factory's release paths, MandateWallet, RefServiceEscrow |
-| zether | `zether.sh` | `script/ZetherE2E.s.sol`, `ZetherMore.s.sol` and their regulated twins (kinds 2, 3, 10, 11); round 3zb a `BURNER` token of kinds 2 and 10 (an unshield by a non-holder, not gated, `totalSupply()` kept; the seat's `burn`; a non-holder's `MissingRole(30, id)`, by `coverage.py neg`); set-auditor (CTR-ZTH-0095) an `AUDITOR` token of kinds 2 and 10: bit 32 granted to the sender's native id and to an `msig` of two native ids, `setAuditorKey` with the new key's proof of possession (`zether-cli auditorPop`) applied at once where the delay `max(noticePeriod, grantDelay)` is 0 (locally; with a notice period only the proposal is checked and the rest is reported not run), audited transfers at epochs 0 and 1 with an `AUDITOR` disclosure of each by its epoch's key only, the msig's replacement through the router (`mtxSetAuditorKey`); `setAuditorKey` on a WRAPPED_ZETHER `AUDITOR` token of its own (kind 11 in the twin); the list of auditors (CTR-GOV-0037, every kind, direct and through the router): enrol, enable, disable, a UA's and a group's auditor, `auditorOf` at each level, a payment to a UA of its own auditor and its refusals; part `tax` (`ZetherTax.s.sol`, kinds 10, 11): the tax setters (class, minimum, fee floors, the tax account and a seller's own) and `mtxConfidentialPayWithTax` relayed with fee 0 and with a fee, with and without an auditor, refusals beside each |
+| zether | `zether.sh` | `script/ZetherE2E.s.sol`, `ZetherMore.s.sol` and their regulated twins (kinds 2, 3, 10, 11); round 3zb a `BURNER` token of kinds 2 and 10 (an unshield by a non-holder, not gated, `totalSupply()` kept; the seat's `burn`; a non-holder's `MissingRole(30, id)`, by `coverage.py neg`); set-auditor (CTR-ZTH-0095) an `AUDITOR` token of kinds 2 and 10: bit 32 granted to the sender's native id and to an `msig` of two native ids, `setAuditorKey` with the new key's proof of possession (`zether-cli auditorPop`) applied at once where the delay `max(noticePeriod, grantDelay)` is 0 (the deploy's `NOTICE_PERIOD=0`; with a notice period the rest is `NOT RUN`, which fails the group), audited transfers at epochs 0 and 1 with an `AUDITOR` disclosure of each by its epoch's key only, the msig's replacement through the router (`mtxSetAuditorKey`); `setAuditorKey` on a WRAPPED_ZETHER `AUDITOR` token of its own (kind 11 in the twin); the list of auditors (CTR-GOV-0037, every kind, direct and through the router): enrol, enable, disable, a UA's and a group's auditor, `auditorOf` at each level, a payment to a UA of its own auditor and its refusals; part `tax` (`ZetherTax.s.sol`, kinds 10, 11): the tax setters (class, minimum, fee floors, the tax account and a seller's own) and `mtxConfidentialPayWithTax` relayed with fee 0 and with a fee, with and without an auditor, refusals beside each |
 | zetherpool | `zetherpool.sh`, `ZetherPool.s.sol` (`--ffi`, on `ZetherE2E`) | zether-pool L2 Task 36 (first slice): on a pool token `P` of each Zether kind 2, 3, 10, 11 (`CUSTOM` 1000, `LINEAGE`, `ALL`, link off; kind 10 KYC as the zether group's twin), every proof under the release keys (`zether-pool-vectors release <entry>`): a hidden deposit, two public deposits, a `PUBLIC` withdraw (its test-key proof refused `BadProof` first), a ragequit, a `ZETHER` withdraw to bob through a paid relayer (bob's credit by decryption); every pool view read back; the negatives by `coverage.py neg` (sibling chain word, expired, `PoolPayee`, `UnknownRoot`, `AspRootForbidden`, `AuditorLinkForbidden`, `NullifierSpent`, `BadProof`, `PoolNonce`, another key's signature, `PoolDisabled`). Not yet: the tokens with the auditor link, `NAMED_ASP`, `CHAIN_DERIVED` (the exclusions) and the hidden withdraw; `ZetherTax.s.sol` `taxed()`: `mtxPoolPayWithTax` on kinds 10 and 11, fee 0 and a fee, with and without the auditor copy, the credits read back, the nullifier spent, a wrong tax refused |
 | publicwraps | `zetherpool.sh publicwraps`, `PublicWraps.s.sol` (`--ffi`, on `PublicWrapsE2E`) | public wraps (CTR-TOK-0032), kind 3 on the deploy's factory and release: `PublicWrapsE2E.wraps()`'s path (test 13's reference `createPublicWraps` of a 0-decimal ERC-20, one place; the d = 0 and d = 2 public wraps of a 6-decimal ERC-20; on the d = 2 wrap: wrap, shield, roll-over, a hidden pool deposit, a stranger's `rescue(U)` moving 0, the note's `PUBLIC` withdraw, the unshield, `unwrap` in full), the third place (d = 6) and `publicWraps(U)` read back; the negatives by `coverage.py neg` (`PublicWrapsComplete` twice, `DecimalsUnreadable` for a code-less underlying, `UnderlyingConfidential` for a public wrap, `VersionUnknown` for kind 5 on a factory without its release). zetherpool's provers |
 | pqzpublicwraps | `pqzpublicwraps.py` (on `script/pqz/public_wraps_e2e.py`) | public wraps, kind 5 on the copy, after pqzpool: its own `e2e.py` deploy with the kind 5 release behind the publish guard (the schedule rows not this run's: the copy's pool schedule is in force from genesis), test 13's reference creation, the value path on the d = 2 public wrap as the kind 3 group's (the pool deposit and withdraw by Task 9's stage, the unshield by `pqz_prove` op 2). Records `records-<net>-pqzpublicwraps.jsonl`; pqzpool's provers and copy |
@@ -54,7 +54,8 @@ a quiet chain) stranded a batch once the base fee rose. A local target keeps for
 
 Groups in parallel on a remote target (owner 2026-11-16: many transactions per block, groups in parallel; NET-EVM-0012's
 Change): `sched.py plan` puts the groups in waves, a group after the ones it needs (`pqzwallet` after `pqzkeys`, `pqoff`
-after `pq`: both write e2e's `deployments/<key>-pqz.json`; `views` alone after the groups whose books it reads; `verify`
+after `pq`: both write e2e's `deployments/<key>-pqz.json`; `zetherpool` after `zether`, `publicwraps` after both: one payer
+key and the same six test UAs; `views` alone after the groups whose books it reads; `verify`
 last), and a list that names a group before one it needs is refused (`GROUP_ORDER`). The groups of a wave run at the same
 time, each with its own key set: `ONCHAIN_K1..K3` (and `PRIVATE_KEY` = K1, `ONCHAIN_PQ_KEYS` for e2e.py) from indexes of
 `SCAAS_TESTNET_MNEMONIC_FILE` fixed by the group's name (from index 10; `sched.py plan` prints them), topped up to
@@ -84,11 +85,11 @@ RPC_SCAAS_TESTNET=http://127.0.0.1:9 COPY=$PWD/../../scratchpad/onchain-copy sh 
   pqoff, pqzpool and pqzpublicwraps, which need its PQZ and ML-DSA precompiles; e2e.py signs for chain id 22779, so the copy keeps it. Its compose
   file caps each container (1700 MB per node, 64 MB nginx); `matrix.sh` stops it after (`copy.sh down`).
 - Without `COPY`: `LOCAL_PQ_RPC` names a copy already up, or the PQ groups are listed as not run.
-- pqzpool needs a copy with the pool ops 8-15 and their schedule, which the defaults (`COPY_ENGINE`
-  `engine-pqz-provisional-n2304.json`, `COPY_IMAGE` `scaas/nethermind-pqz:2.2.0-pqz7`) predate: until they move (every PQ
-  group on that copy), set both by hand, `COPY_ENGINE=$PWD/../../pqz-core/nethermind/chain/engine-pqz.json` and the image
-  `pqz-core/nethermind/build-image.sh` builds at the copy's set (`scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096`), and
-  name them in the runs note (pqz-pool L2 plan, Task 29's open item 2). pqzpublicwraps runs on the same copy.
+- The defaults serve every PQ group: `COPY_ENGINE` `pqz-core/nethermind/chain/engine-pqz.json` (ops 1-5, 7-12, 14, 16, 17)
+  and `COPY_IMAGE` `scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096`, which `pqz-core/nethermind/build-image.sh
+  taxcal-n2304-kmax4096` builds. An image from before 2026-12-24 (`2.2.0-pqz7` to `2.2.0-pqz11`, `2.2.0-pooll2-*`) has no
+  op 16 (its plugin does not hold the id): the taxed payments of `pq` and `pqoff` fail on it, and those before
+  `2.2.0-pooll2-*` have no pool op either. Name the image in the runs note.
 
 ## SCaaS testnet
 
@@ -100,7 +101,21 @@ cd smartcontracts/evm
 RPC_SCAAS_TESTNET=http://127.0.0.1:8545 sh script/onchain/matrix.sh scaas-testnet
 ```
 
-`MATRIX_GROUPS="tokens misc"` runs some groups; groups run one after another (one set of keys and nonces).
+`MATRIX_GROUPS="tokens misc"` runs some groups. What the run needs of the deploy and the node:
+
+- the node's image has op 16 (`pq`, `pqoff`; the image note above);
+- `deploy.sh evm` ran with every option, `DEPLOY_PQCHAT=1` and `DEPLOY_PQVAULT=1` with the others: without them `pqchat`
+  publishes the class itself, which only the factory's registrar may (`PRIVATE_KEY`; a group's own key here is not);
+- and with `NOTICE_PERIOD=0`: otherwise the auditor key and the auditor list wait, `zether` names what did not run and fails.
+
+## What a green run means
+
+Every transaction sent succeeded; every listed refusal is the node's answer (`coverage.py neg`), and so is every view a
+script lists for the chain (`OnchainReads.sol`: the bytes its simulation read, compared after the broadcast); a missing
+broadcast record or list fails its group. A run of every group also fails when a state-changing entry was not called and
+`notrun.json` has no reason for it (`note-<target>.txt`: `NO REASON RECORDED`); a run of some groups prints the count, and
+`coverage.py note --net <target>` over all of them (one `MATRIX_OUT`) is then the check. `script/test_onchain_checks.py` shows
+each of these red.
 
 ## Several targets in one call
 

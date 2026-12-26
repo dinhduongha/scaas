@@ -174,6 +174,25 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
         require(have == keccak256(pk), "the payment KEM key");
     }
 
+    /// The state of token `p` when its payments are over, for the chain: every user's `accountState` (the ciphertexts the
+    /// last `_expect` decrypted), the tax configuration, the public balances of the sender and the paid relayer.
+    function _readsOf(address p) internal {
+        for (uint256 i; i < N; ++i) {
+            bytes memory d = abi.encodeCall(IZetherToken.accountState, (ZetherTypes.UA.wrap(uas[i])));
+            _onChain(p, d, string.concat("accountState of user ", vm.toString(i)));
+        }
+        _onChain(p, abi.encodeCall(IConfidentialTax.confTaxAccount, ()), "confTaxAccount");
+        _onChain(p, abi.encodeCall(IConfidentialTax.taxAccountOf, (uas[1])), "taxAccountOf the seller");
+        _onChain(p, abi.encodeCall(IConfidentialTax.taxAccountOf, (uas[FEE_USER])), "taxAccountOf the fee's payee");
+        _onChain(p, abi.encodeCall(IConfidentialTax.confTaxClass, (1)), "confTaxClass 1");
+        _onChain(p, abi.encodeCall(IConfidentialTax.confTaxClass, (2)), "confTaxClass 2");
+        _onChain(p, abi.encodeCall(IConfidentialTax.liveTaxClassCount, ()), "liveTaxClassCount");
+        _onChain(p, abi.encodeCall(IConfidentialTax.confMinAmt, ()), "confMinAmt");
+        _onChain(p, abi.encodeCall(IConfidentialTax.confFeeFloors, ()), "confFeeFloors");
+        _onChain(p, abi.encodeCall(IERC20.balanceOf, (me)), "balanceOf the sender");
+        _onChain(p, abi.encodeCall(IERC20.balanceOf, (vm.addr(PAYER_PK))), "balanceOf the paid relayer");
+    }
+
     /// `a + b` on G1 (EIP-2537).
     function _add(IZetherToken.G1 memory a, IZetherToken.G1 memory b) internal view returns (IZetherToken.G1 memory) {
         (bool ok, bytes memory r) = address(0x0b).staticcall(bytes.concat(abi.encode(a), abi.encode(b)));
@@ -316,6 +335,7 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         require(IConfidentialTax(t).taxAccountOf(uas[1]) == uas[TAX_USER], "taxAccountOf: the default again");
         _retire3(t);
         _payNegatives();
+        _readsOf(t);
         console.log(string.concat("ok    taxed balance payments, kind ", vm.toString(k)));
     }
 
@@ -510,6 +530,10 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         _creditIndex(p.taxUser, ref);
         if (p.fee != 0) _creditIndex(FEE_USER, ref);
         _copies(p, ref);
+        _onChain(t, abi.encodeCall(IZetherTaxToken.taxedEntry, (ref)), string.concat("taxedEntry: ", what));
+        _onChain(t, abi.encodeCall(IZetherToken.transferEntry, (ref)), string.concat("transferEntry: ", what));
+        _onChain(t, abi.encodeCall(IZetherTaxToken.payEnvelope, (ref, 0)), string.concat("payEnvelope 0: ", what));
+        _onChain(t, abi.encodeCall(IZetherTaxToken.payEnvelope, (ref, 1)), string.concat("payEnvelope 1: ", what));
     }
 
     function _envelopesOf(TaxIn memory p, IZetherTaxToken.ZetherTaxPay memory x, bytes32 ref) private view {
@@ -519,9 +543,10 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         require(v0 == (p.envelopes ? KEM_PAYEE : 0) && v1 == (p.envelopes ? KEM_TAX : 0), "payEnvelope: the versions");
     }
 
-    function _creditIndex(uint256 u, bytes32 ref) private view {
+    function _creditIndex(uint256 u, bytes32 ref) private {
         uint64 seq = uint64(IZetherToken(t).accountState(ZetherTypes.UA.wrap(uas[u])).pendingSeq);
         require(IZetherTaxToken(t).taxedCreditAt(uas[u], seq) == ref, "taxedCreditAt");
+        _onChain(t, abi.encodeCall(IZetherTaxToken.taxedCreditAt, (uas[u], seq)), "taxedCreditAt");
     }
 
     /// The auditor's copies decrypted from the stored record (`salt ‖ (yTo ‖ C_out ‖ D_out ‖ C_aud ‖ D_aud) per leg`).
@@ -701,6 +726,7 @@ contract ZetherTaxPool is ZetherTaxTokens {
         _refuse(_payData(a), abi.encodeWithSelector(IZetherPool.NullifierSpent.selector), "a replay (NullifierSpent)");
         _termNegatives(c);
         _proofNegatives(c);
+        _poolReads();
         console.log(string.concat("ok    taxed pool payments U, kind ", vm.toString(k)));
     }
 
@@ -721,6 +747,8 @@ contract ZetherTaxPool is ZetherTaxTokens {
         y = _same(c);
         y.p.aspRoot = bytes32(uint256(1));
         _refuse(_payData(y), abi.encodeWithSelector(IZetherPool.UnknownAspRoot.selector), "an unknown ASP root");
+        _onChain(pt, abi.encodeCall(IZetherPool.poolAuditorLink, (a.p.nullifier)), "poolAuditorLink");
+        _poolReads();
         console.log(string.concat("ok    taxed pool payments V, kind ", vm.toString(k)));
     }
 
@@ -827,6 +855,15 @@ contract ZetherTaxPool is ZetherTaxTokens {
         _expect(pt, TAX_USER, 0, pend[TAX_USER], "  the tax account");
         if (i.hiddenFee != 0) _expect(pt, FEE_USER, 0, pend[FEE_USER], "  the hidden fee's payee");
         _recordOf(i, c);
+        _onChain(pt, abi.encodeCall(IZetherPool.poolNullifier, (c.p.nullifier)), string.concat("poolNullifier: ", what));
+        _onChain(pt, abi.encodeCall(IZetherPoolTax.poolTaxed, (c.p.nullifier)), string.concat("poolTaxed: ", what));
+    }
+
+    /// The pool's state when token `pt`'s payments are over.
+    function _poolReads() private {
+        _readsOf(pt);
+        _onChain(pt, abi.encodeCall(IZetherPoolTax.poolTaxedSpends, (0, 100)), "poolTaxedSpends");
+        _onChain(pt, abi.encodeCall(IZetherPool.poolNextIndex, ()), "poolNextIndex");
     }
 
     /// `poolTaxed` of `c`: the tax record's fields, the envelopes, the auditor's copies decrypted (`Y ‖ c ‖ dW ‖ cA ‖ dA` a leg).

@@ -80,6 +80,10 @@ abstract contract PqVaultPart is OnchainBase {
         vm.broadcast(k3);
         IRescuable(address(va)).rescue(stray);
         require(IERC20(stray).balanceOf(address(va)) == 0, "PqVault.rescue");
+        _vr(abi.encodeCall(IPqVault.owner, ()), "owner");
+        for (uint256 i; i < 3; ++i) {
+            _vr(abi.encodeCall(IPqVault.vaultsOf, (vm3[i], 0, 16)), string.concat("vaultsOf member ", vm.toString(i)));
+        }
     }
 
     /// @dev The deploy's release (`deploy.sh evm` with DEPLOY_PQVAULT=1), else the same steps as `DeployBase._deployPqVault` by
@@ -118,6 +122,11 @@ abstract contract PqVaultPart is OnchainBase {
             IPqVault.PqVaultInitialized.selector,
             "PqVault.initialize a second time (PqVaultInitialized)"
         );
+    }
+
+    /// @dev A view of the instance, asked again on the chain (`_onChain`).
+    function _vr(bytes memory data, string memory what) private {
+        _onChain(address(va), data, 0, string.concat("PqVault: ", what));
     }
 
     // ------------------------------------------------------------------ records
@@ -202,6 +211,10 @@ abstract contract PqVaultPart is OnchainBase {
             "PqVault.createVault groupMode 1 (PqVaultModeUnsupported)"
         );
         _items(vid, ds, nonce);
+        _vr(abi.encodeCall(IPqVault.vaultOf, (vid)), "vaultOf the portable vault");
+        _vr(abi.encodeCall(IPqVault.epochComplete, (vid)), "epochComplete of the portable vault");
+        _vr(abi.encodeCall(IPqVault.wrapAt, (vid, 1)), "wrapAt 1 of the portable vault");
+        _vr(abi.encodeCall(IPqVault.latestRange, (vid, 0, 16)), "latestRange of the portable vault");
     }
 
     function _items(bytes32 vid, bytes32 ds, uint64 nonce) private {
@@ -216,6 +229,8 @@ abstract contract PqVaultPart is OnchainBase {
         va.editItem(d, s);
         require(keccak256(va.versionAt(iid, 1).ciphertext) == keccak256(it.ciphertext), "PqVault: version 1 kept");
         require(keccak256(va.versionAt(iid, 2).ciphertext) == keccak256(d.ciphertext), "PqVault: version 2");
+        _vr(abi.encodeCall(IPqVault.versionAt, (iid, 1)), "versionAt 1");
+        _vr(abi.encodeCall(IPqVault.versionAt, (iid, 2)), "versionAt 2");
         (d.nonce, d.version) = (nonce + 1, 2);
         _neg(
             a2,
@@ -260,6 +275,7 @@ abstract contract PqVaultPart is OnchainBase {
         IPqVault.LatestView[] memory l = va.latestRange(vid, 0, 16);
         require(l.length == 3 && l[0].versionCount == 2, "PqVault: latestRange");
         require(keccak256(l[2].ciphertext) == keccak256(b.items[1].ciphertext), "PqVault: the batch's second item");
+        _vr(abi.encodeCall(IPqVault.batchOf, (bid)), "batchOf");
     }
 
     // ------------------------------------------------------------------ the chain-bound vault and its epochs
@@ -291,6 +307,11 @@ abstract contract PqVaultPart is OnchainBase {
         va.removeVaultMembers(r, s);
         require(va.leftIn(vid, vm3[2]) && va.removedIn(vid, vm3[1]) && va.removalCount(vid) == 1, "PqVault: exits");
         _rekeys(vid, ds, nonce);
+        _vr(abi.encodeCall(IPqVault.leftIn, (vid, vm3[2])), "leftIn");
+        _vr(abi.encodeCall(IPqVault.removedIn, (vid, vm3[1])), "removedIn");
+        _vr(abi.encodeCall(IPqVault.removalCount, (vid)), "removalCount");
+        _vr(abi.encodeCall(IPqVault.epochsOf, (vid, 0, 16)), "epochsOf the bound vault");
+        _vr(abi.encodeCall(IPqVault.epochOf, (va.latestEpoch(vid))), "epochOf the bound vault's head");
     }
 
     function _rekeys(bytes32 vid, bytes32 ds, uint64 nonce) private {

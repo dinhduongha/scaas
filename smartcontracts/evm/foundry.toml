@@ -43,6 +43,7 @@ fs_permissions = [
   { access = "read", path = "./test/v2/layout" },
   { access = "read", path = "./out" },
   { access = "read", path = "./src" },
+  { access = "read", path = "./script/modules/entries.json" },                              # each kind's ABI (test/governance/GovDeploy.t.sol)
   { access = "read", path = "../vectors" },
   { access = "read-write", path = "../vectors/metatx" },
   { access = "read-write", path = "../vectors/ua" },                                        # test/ua/UARegistryRoom.t.sol (REG_OF=1)

@@ -110,5 +110,8 @@ if [ -f "$B" ]; then
     grep -E '^BAD' "$L" | sed "s/^/[$net\/$lg] FAIL /" || true
     echo "[$net/$lg] $([ $rc = 0 ] && echo ok || echo FAIL) $(grep -c . "$OUTD/records-$net-$lg.jsonl") records, \
 $(grep '^negatives:' "$L" | tail -1) ($(($(date +%s) - t0))s)"
+else
+    rc=1
+    echo "[$net/$lg] FAIL no broadcast record $B"
 fi
 exit $rc

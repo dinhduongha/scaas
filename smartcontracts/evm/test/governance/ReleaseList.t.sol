@@ -64,7 +64,7 @@ contract ReleaseListTest is Test {
     }
 
     /// The catalogue words of a taxed release (`DeployBase._taxFields`) are additive: a second chain's deploy passes a list
-    /// that has them and one from before them; the address stays checked on both.
+    /// that has them and one from before them; a word a row has is compared, the address too.
     function test_releaseList_rowsWithAndWithoutTheTaxFields() public {
         string memory path = "./deployments/releases-test-c.json";
         string memory row = ".NormalZetherRegulatedToken";
@@ -87,6 +87,19 @@ contract ReleaseListTest is Test {
             h.setReleases(path, false);
             h.deploy(UID_B, true, address(0));
         }
+        string[4] memory f = ["taxedEntry", "minAmtSetter", "proofSystemIdTax", "poolProofSystemIdTax"];
+        for (uint256 i; i < f.length; ++i) {
+            vm.revertToState(snap);
+            snap = vm.snapshotState();
+            vm.chainId(31338);
+            vm.writeFile(path, now_);
+            string memory other = i < 2 ? '"mtxOther"' : string.concat('"', vm.toString(keccak256("other id")), '"');
+            vm.writeJson(other, path, string.concat(row, ".", f[i]));
+            h.setReleases(path, false);
+            vm.expectRevert(bytes(string.concat("release list: NormalZetherRegulatedToken with another ", f[i])));
+            h.deploy(UID_B, true, address(0));
+        }
+        vm.writeFile(path, now_);
         vm.revertToState(snap);
         vm.chainId(31338);
         vm.writeJson(string.concat('"', vm.toString(address(0xF00D)), '"'), path, string.concat(row, ".address"));

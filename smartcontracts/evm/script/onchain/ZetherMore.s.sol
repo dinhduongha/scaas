@@ -22,6 +22,7 @@ import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {GovernanceRouterTypes} from "../../src/governance/GovernanceRouterBase.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {OnchainReads} from "./OnchainReads.sol";
 
 /// @notice T66b Step 5b, group `zether`: the Zether entries `ZetherE2E.run()` does not reach, on a NORMAL_ZETHER and a
 ///         WRAPPED_ZETHER token of its own (the e2e's `_normal` / `_wrapped`: alice shielded and rolled over first), each
@@ -184,7 +185,7 @@ contract ZetherMore is ZetherE2E {
     ///      granted to the sender's native id and to an `msig` of the sender and the payer (threshold 1, both accepted). The
     ///      sender proposes A1 with A1's proof of possession over the token's `AuditorConsent`; the delay is
     ///      `max(noticePeriod, 0)`: 0 on a local chain, where the proposal applies at once (the same call confirms it after a
-    ///      delay, CTR-ZTH-0095); on a chain with a notice period the proposal is checked waiting and the rest is reported not run.
+    ///      delay, CTR-ZTH-0095); on a chain with a notice period the proposal is checked waiting and the rest is `NOT RUN`, which fails the group.
     ///      An audited transfer at epoch 0 (before) and one at epoch 1 (after): `auditorKeyOf` answers each entry's key, an
     ///      `AUDITOR` opening by that key verifies and one by the other key does not. Then the msig proposes A0 back through
     ///      the router (`mtxSetAuditorKey`, its native member's signature over the router's typed struct, fee 0): epoch 2.
@@ -227,9 +228,9 @@ contract ZetherMore is ZetherE2E {
             require(st == 1, "AUDITOR token: the proposal waits");
             console.log(
                 string.concat(
-                    "ok    AUDITOR token: setAuditorKey proposed, waiting until ",
+                    "NOT RUN (the factory's notice period is not 0; setAuditorKey waits until ",
                     vm.toString(eta),
-                    " (the factory's notice period); not run here: the confirm, the epoch-1 transfer and disclosures, the msig's op"
+                    "): the confirm, the epoch-1 transfer and disclosures, the msig's op"
                 )
             );
             return ta;
@@ -260,7 +261,7 @@ contract ZetherMore is ZetherE2E {
     /// @dev The new key's proof of possession over the token's `AuditorConsent` at `epoch` (`zether-cli auditorPop`, BLS12-381).
     /// @dev The wrapped kind's `setAuditorKey` (CTR-ZTH-0095): a WRAPPED_ZETHER token of its own on `und` (OPTIONAL auditor
     ///      A0, bit 32, admin the sender, grantDelay 0), bit 32 granted to the sender's native id, then A1 proposed with A1's
-    ///      proof of possession: applied at once where the delay `max(noticePeriod, 0)` is 0 (locally), else checked waiting.
+    ///      proof of possession: applied at once where the delay `max(noticePeriod, 0)` is 0, else `NOT RUN`.
     function _auditorWrapped(uint256 pk) internal returns (address tw) {
         bytes memory y0 = _cli(
                 "keygen", string.concat('{"curve":"bls12381","key":{', _q("x", vm.toString(bytes32(XA0))), "}}")
@@ -297,7 +298,7 @@ contract ZetherMore is ZetherE2E {
         console.log(
             epoch == 1
                 ? "ok    AUDITOR wrapped token: setAuditorKey(A1, epoch 1) applied at once (delay 0)"
-                : "ok    AUDITOR wrapped token: setAuditorKey proposed, waiting (the factory's notice period)"
+                : "NOT RUN (the factory's notice period is not 0): setAuditorKey applied on the wrapped token"
         );
     }
 
@@ -508,7 +509,7 @@ contract ZetherMore is ZetherE2E {
         (bytes memory y2, bytes32 a2) = _keyOfX(XA2);
         if (!_listEnrol(pk, x, y2, a2, uid)) {
             console.log(
-                "ok    auditor list: enrolAuditorKey, waiting (the factory's notice period); the rest not run here"
+                "NOT RUN (the factory's notice period is not 0): the auditor list after enrolAuditorKey, both ways"
             );
             return;
         }
@@ -531,7 +532,30 @@ contract ZetherMore is ZetherE2E {
         vm.broadcast(pk);
         IZetherToken(x).disableAuditor(a2, uid);
         _listGone(x, a2, uid, call);
+        _listReads(x, a2);
         console.log(pays ? "ok    auditor list: direct, two payments, router" : "ok    auditor list: direct (wrapped)");
+    }
+
+    /// @dev The list, the assignments and the balances as this part leaves them, for the chain (OnchainReads).
+    function _listReads(address x, bytes32 a2) private {
+        _onChain(x, abi.encodeCall(IZetherToken.auditorListed, (a2)), 0, "auditor list: auditorListed");
+        _onChain(x, abi.encodeCall(IZetherToken.listedAuditor, (a2)), 2, "auditor list: listedAuditor"); // word 1: the eta
+        _onChain(x, abi.encodeCall(IZetherToken.groupAuditor, (7)), 0, "auditor list: groupAuditor 7");
+        _onChain(x, abi.encodeCall(IZetherToken.groupAuditor, (8)), 0, "auditor list: groupAuditor 8");
+        for (uint256 i; i < 2; ++i) {
+            string memory u = string.concat(" of user ", vm.toString(i));
+            _onChain(
+                x, abi.encodeCall(IZetherToken.auditorOf, (uas[i])), 0, string.concat("auditor list: auditorOf", u)
+            );
+            bytes memory d = abi.encodeCall(IZetherToken.uaAuditorState, (uas[i]));
+            _onChain(x, d, 0, string.concat("auditor list: uaAuditorState", u));
+            d = abi.encodeCall(IZetherToken.accountState, (ZetherTypes.UA.wrap(uas[i])));
+            _onChain(x, d, 0, string.concat("auditor list: accountState", u));
+        }
+    }
+
+    function _onChain(address to, bytes memory data, uint256 times, string memory what) private {
+        OnchainReads.list(_negFile(), to, data, times, what);
     }
 
     /// @dev A2 enrolled; false while the factory's notice period runs.
@@ -588,6 +612,10 @@ contract ZetherMore is ZetherE2E {
             require(IZetherToken(x).entryAuditorUA(ref) == a2 && !shared && check == c, "auditor list: the record");
             require(keccak256(IZetherToken(x).auditorKeyOf(ref)) == keccak256(y2), "auditor list: auditorKeyOf");
             require(_audOpens(x, ref, 10, XA2) && !_audOpens(x, ref, 10, XA0), "auditor list: opens by A2 only");
+            _onChain(x, abi.encodeCall(IZetherToken.entryAuditorUA, (ref)), 0, "auditor list: entryAuditorUA");
+            _onChain(x, abi.encodeCall(IZetherToken.entryAuditorMeta, (ref)), 0, "auditor list: entryAuditorMeta");
+            _onChain(x, abi.encodeCall(IZetherToken.auditorKeyOf, (ref)), 0, "auditor list: auditorKeyOf");
+            _onChain(x, abi.encodeCall(IZetherToken.transferEntry, (ref)), 0, "auditor list: transferEntry");
         }
         audCheck = 0;
     }

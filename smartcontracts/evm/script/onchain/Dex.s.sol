@@ -848,6 +848,7 @@ contract Dex is OnchainBase {
         vm.stopBroadcast();
         (uint8 level, uint8 pending, uint64 eta) = g2.roleHolderLevel();
         require(level == 2 && pending == 0 && eta > block.timestamp, "role-holder level: 2, the lower pending");
+        _onChain(address(g2), abi.encodeCall(IGovernance.roleHolderLevel, ()), 4, "the DEX's roleHolderLevel"); // word 2: the eta
     }
 
     // ------------------------------------------------------------------ negatives (eth_call on the final state)

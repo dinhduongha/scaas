@@ -106,6 +106,7 @@ if has more; then
         rm -f "broadcast/$b.s.sol/$CHAIN/more-latest.json"
         : >"$l"
         fs "$f" "$l" --tc "$b" --sig 'more()' --broadcast $SLOW --sender "$SENDER" || rc=1
+        ! grep 'NOT RUN' "$l" | sed 's/^ */FAIL /' | grep . || rc=1 # a part the deploy's settings kept out, named
         tail -5 "$l"
     done
 fi
@@ -114,13 +115,17 @@ for s in ZetherE2E:plain:run ZetherRegE2E:reg:run ZetherMore:more:more ZetherReg
     f=${p#*:} p=${p%%:*}
     has "$p" || continue
     B=broadcast/$n.s.sol/$CHAIN/$f-latest.json
-    [ -f "$B" ] || continue
+    [ -f "$B" ] || {
+        echo "FAIL no broadcast record $B"
+        rc=1
+        continue
+    }
     lc=$(echo "$n" | tr 'A-Z' 'a-z')
     CHAIN=$CHAIN GENESIS=$GENESIS python3 -I script/onchain/zether_reg.py book "$NET" "$n"
     python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$lc.json" "$B"
     [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" "$lc" "$RPC"
-    # the negatives a script listed (ZetherMore's BURNER token, round 3zb), by eth_call on the final state
-    if [ -f "deployments/onchain-$NET-$lc-neg.txt" ]; then
+    # the negatives and reads a script listed, by eth_call on the final state (the e2e scripts list none: their `check()`)
+    if [ "$p" = more ]; then
         python3 -I script/onchain/coverage.py neg "$NET" "$lc" "$RPC" >"$OUTD/$lc-neg-$NET.log" 2>&1 || rc=1
         grep -E '^BAD|^negatives' "$OUTD/$lc-neg-$NET.log" || true
     fi

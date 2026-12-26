@@ -47,6 +47,10 @@ AFTER = {
     "pqzwallet": ("pqzkeys",),  # its factory and holders
     "pqoff": ("pq",),  # both write e2e's own book deployments/<key>-pqz.json
     "pqzpool": ("pq", "pqoff"),  # its own e2e deploys on the copy, after both (one chain, one deployer nonce line)
+    # one payer (ZetherE2E's PAYER_PK) and the same six constant UAs (`_register`): two of them in one wave race on the
+    # payer's nonce and on the registrations
+    "zetherpool": ("zether",),
+    "publicwraps": ("zether", "zetherpool"),
     "pqzpublicwraps": ("pq", "pqoff", "pqzpool"),  # its own e2e deploy on the copy, after them (as pqzpool)
     "views": tuple(g for g in ALL if g not in ("views", "wraplimits", "verify")),  # every group's book (wraplimits:
     # its own outputs, after views in the default list)
@@ -164,14 +168,18 @@ def self_test():
     want(refused("GROUP_ORDER", ["views", "tokens"]), "views before another group refused")
     want(refused("GROUP_ORDER", ["pqoff", "pq"]), "pqoff before pq refused")
     want(refused("GROUP_UNKNOWN", ["tokens", "nope"]), "an unknown group refused")
-    # zether-pool L2 Task 36: the pool group, its own key set in its wave, views after it
-    p = plan(["zether", "zetherpool", "views"])
+    # the three groups on ZetherE2E share its payer key and its constant UAs: never two of them in one wave, views after
+    p = plan(["zether", "zetherpool", "publicwraps", "tokens", "views"])
     pos = {g: w for w, g, _ in p}
     want(
-        pos["zetherpool"] == pos["zether"] and pos["views"] > pos["zetherpool"], "zetherpool beside zether, views after"
+        pos["zether"] < pos["zetherpool"] < pos["publicwraps"] < pos["views"] and pos["tokens"] == pos["zether"],
+        "zether, then zetherpool, then publicwraps, then views",
     )
-    ks = {g: k for _, g, k in p}
+    p = plan(["zether", "publicwraps"])
+    want([g for _, g, _ in p] == ["zether", "publicwraps"] and p[0][0] < p[1][0], "publicwraps after zether alone")
+    ks = {g: k for _, g, k in plan(list(ALL))}
     want(ks["zetherpool"].startswith("mnemonic:") and ks["zetherpool"] != ks["zether"], "zetherpool's own key set")
+    want(refused("GROUP_ORDER", ["publicwraps", "zether"]), "publicwraps before zether refused")
     want(refused("GROUP_ORDER", ["views", "zetherpool"]), "views before zetherpool refused")
     # pqz-pool L2 Task 29: the PQZ pool group after pq and pqoff (both write e2e's own book first), its own key set in its
     # wave, views after it

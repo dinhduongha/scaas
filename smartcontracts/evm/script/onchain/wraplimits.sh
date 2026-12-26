@@ -135,7 +135,8 @@ for p in $PHASES; do
         echo $(($(cat "$NEXT") + t1 - t0)) >"$T/next" && mv "$T/next" "$NEXT"
     fi
     done_="$done_ $p"
-    python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
+    : >"$T/neg.txt" # the setup lists no negative
+    [ "$p" = setup ] || python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     [ ! -f "$R" ] || {
         cat "$R" >>"$NEG"

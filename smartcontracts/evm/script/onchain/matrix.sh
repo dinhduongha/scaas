@@ -76,7 +76,8 @@ mkdir -p "$OUTD"
 # zether-pool L2's, burner-wrap-caps' before it (round 3zb + 3zc)), never an earlier list
 [ -f "$OUTD/coverage.json" ] || cp runs/2026-12-26-onchain-tax/entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+ALL_GROUPS="tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits"
+GROUPS=${MATRIX_GROUPS:-$ALL_GROUPS}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -201,8 +202,8 @@ case $tgt in
         if [ -z "$PQ_RPC" ] && [ -n "${COPY:-}" ] && [ "$PQZ" != off ]; then
             export COPY
             say "" "copy (Nethermind, PQZ and ML-DSA precompiles) …"
-            { sh "$CS/copy.sh" init && sh "$CS/copy.sh" genesis0 "${COPY_ENGINE:-$CS/engine-pqz-provisional-n2304.json}" && python3 -I script/onchain/copygen.py "$COPY" &&
-                CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-pqz7}" genesis.pqz0.json; } \
+            { sh "$CS/copy.sh" init && sh "$CS/copy.sh" genesis0 "${COPY_ENGINE:-$CS/engine-pqz.json}" && python3 -I script/onchain/copygen.py "$COPY" &&
+                CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096}" genesis.pqz0.json; } \
                 >>"$LOG" 2>&1 || fail "the copy did not start (copy.sh, see the log)"
             # the signer (no rate limit): its address read from docker-compose.copy.yml, the one copy (Fable D P3-6)
             # (its subnet's default there, or COPY_SUBNET when set: copy.sh's second-copy variable)
@@ -683,6 +684,23 @@ else
     rc=1
     say "" "FAIL table: $(tail -1 "$LOG")"
     row table fail
+fi
+# every state-changing entry called, or its reason recorded (coverage.py note, notrun.json): a whole run fails without; a
+# run of some groups only says how many are left (the caller runs the note over all its calls)
+STAGE=coverage
+whole=1 nopqz=
+for g in $ALL_GROUPS; do case " $GROUPS " in *" $g "*) ;; *) whole=0 ;; esac done
+[ "$PQZ" != off ] && [ -n "$PQ_RPC" ] || nopqz="ONCHAIN_PQZ=$PQZ$([ -n "$PQ_RPC" ] || echo ', no PQZ node for this target')"
+nrc=0
+python3 -I script/onchain/coverage.py note --net "$tgt" --no-pqz "$nopqz" >"$OUTD/note-$tgt.txt" 2>"$T/note.err" || nrc=$?
+cat "$T/note.err" >>"$LOG"
+left=$(sed -n 's/^(\([0-9]*\) without a reason)$/\1/p' "$OUTD/note-$tgt.txt")
+if [ $nrc != 0 ] && { [ $whole = 1 ] || [ -z "$left" ]; }; then
+    rc=1
+    say "" "FAIL coverage: $(tail -1 "$T/note.err") (NO REASON RECORDED in $OUTD/note-$tgt.txt)"
+    row coverage fail
+else
+    say "" "coverage: ${left:-0} entries not called without a reason$([ $whole = 1 ] || echo ' (some groups only: not judged)')"
 fi
 STAGE=done
 say "" "done: rc $rc (table $OUTD/table-$tgt.txt, log $LOG)"

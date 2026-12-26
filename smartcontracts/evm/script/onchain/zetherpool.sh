@@ -84,14 +84,16 @@ rm -f "$B"
 remote_fee "$RPC"
 NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/$S.s.sol --tc $TC \
     --sig "$SIG" --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
+[ "${ONCHAIN_REMOTE:-0}" != 1 ] || grep -q 'No files changed, compilation skipped' "$L" || {
+    echo "FAIL forge did not skip compilation: a remote run compiles under scripts/capped first"
+    rc=1
+}
 grep -E '^ok |FAIL|Error' "$L" | tail -12 || true
 if [ -f "$B" ]; then
     python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" --script "$G" || rc=1
     [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" "$G" "$RPC" || rc=1
-    if [ -f "deployments/onchain-$NET-$G-neg.txt" ]; then
-        python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
-        grep -E '^BAD|^negatives' "$OUTD/$G-neg-$NET.log" || true
-    fi
+    python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
+    grep -E '^BAD|^negatives' "$OUTD/$G-neg-$NET.log" || true
 else
     echo "FAIL no broadcast record $B"
     rc=1

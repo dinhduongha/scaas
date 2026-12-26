@@ -1497,8 +1497,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         next: `taxedEntry`, `minAmtSetter`, `proofSystemIdTax`, and with the pool `taxedPoolEntry`. The Zether kinds'
     ///         ids are those of the verifiers the release's env names (positions 5 and 6: `poolProofSystemIdTax`). The PQZ
     ///         kinds' are the set's (`pqzSet`): `proofSystemIdTaxSplit` a token with sealed openings, the pool's one per hash
-    ///         matrix, `poolProofSystemIdTaxMds` and `poolProofSystemIdTaxP2`. Additive: a reader takes a row's address and
-    ///         code hash, so a row without these fields (an older list) stays valid.
+    ///         matrix, `poolProofSystemIdTaxMds` and `poolProofSystemIdTaxP2`. Additive: a row without these fields (an older
+    ///         list) stays valid; those a listed row has are compared (`_taxFieldsMatch`).
     function _taxFields(OpenFactory f, IOpenFactory.TokenKind kind, string memory name) internal {
         uint8 n = uint8(kind);
         if (n < 10 || n > 13) return;
@@ -1528,7 +1528,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice One row of the release list (§6.2): `class`, `kind`, `version`, `address`, `codeHash` (the runtime's),
-    ///         `initcodeHash`, `implArgsHash`, a taxed release also `_taxFields`; written with `RELEASES_WRITE`, else checked against the file when it exists
+    ///         `initcodeHash`, `implArgsHash`, a taxed release also `_taxFields`; written with `RELEASES_WRITE`, else checked
+    ///         against the file when it exists
     ///         and lists `name` (a later chain may add a release the file does not list yet: it is reported).
     function _releaseRow(
         string memory name,
@@ -1564,6 +1565,31 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             vm.parseJsonBytes32(file, string.concat(p, ".codeHash")) == at.codehash,
             string.concat("release list: ", name, " with another code hash")
         );
+        _taxFieldsMatch(file, name, row);
+    }
+
+    /// @dev Each `_taxFields` word the listed row of `name` has is the one of this deploy's `row`.
+    function _taxFieldsMatch(string memory file, string memory name, string memory row) internal view {
+        string[9] memory fields = [
+            "taxedEntry",
+            "minAmtSetter",
+            "proofSystemIdTax",
+            "taxedPoolEntry",
+            "poolProofSystemIdTax",
+            "pqzSet",
+            "proofSystemIdTaxSplit",
+            "poolProofSystemIdTaxMds",
+            "poolProofSystemIdTaxP2"
+        ];
+        for (uint256 i; i < fields.length; ++i) {
+            string memory at = string.concat(".", name, ".", fields[i]);
+            if (!vm.keyExistsJson(file, at)) continue;
+            string memory mine = string.concat(".", fields[i]);
+            require(
+                vm.keyExistsJson(row, mine) && keccak256(vm.parseJson(row, mine)) == keccak256(vm.parseJson(file, at)),
+                string.concat("release list: ", name, " with another ", fields[i])
+            );
+        }
     }
 
     /// @notice Writes the release list (`RELEASES_WRITE`), after every row, behind this chain's book header (NET-EVM-0013);

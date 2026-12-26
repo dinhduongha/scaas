@@ -1280,6 +1280,7 @@ contract Gov is OnchainBase {
         gr.mtxSetRoleHolderLevel(e, t8, 1, w8, s);
         (uint8 level,,) = IGovernance(t8).roleHolderLevel();
         require(level == 1, "role-holder level 1 through the router");
+        _onChain(t8, abi.encodeCall(IGovernance.roleHolderLevel, ()), 0, "roleHolderLevel of the kind-8 token");
         _negData(
             a1,
             t8,
