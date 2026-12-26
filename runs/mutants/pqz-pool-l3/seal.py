@@ -92,5 +92,5 @@ TASKS["seal"] = [
         _TAG,
         "assertion `left != right` failed",
     ),
-    ("tag-prefix-unbound", [(_SEAL, "&[&r[..], data].concat()", "data")], _TAG, "assertion `left != right` failed"),
+    ("tag-prefix-unbound", [(_SEAL, "&Zeroizing::new([&r[..], data].concat())", "data")], _TAG, "assertion `left != right` failed"),
 ]

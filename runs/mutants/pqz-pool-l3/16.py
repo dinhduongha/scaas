@@ -27,8 +27,8 @@ TASKS["16"] = [
         [
             (
                 _K16,
-                "            &*self.box_key(self.held())?,\n            &iv,\n            &aad(t),\n            &e.plain(),\n",
-                "            &*self.box_key(Branch::Pool)?,\n            &iv,\n            &aad(t),\n            &e.plain(),\n",
+                "seal_form(&*self.box_key(self.held())?, &aad(t), &e.plain(), &iv)",
+                "seal_form(&*self.box_key(Branch::Pool)?, &aad(t), &e.plain(), &iv)",
             )
         ],
         _t16("kept_box_of_another_handle_refused"),

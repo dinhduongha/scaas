@@ -28,7 +28,7 @@ TASKS["10"] = [
         "box-unsealed",
         [
             (
-                _K,
+                f"{UA}/src/wallet/store_seal.rs",
                 "    let ct = aead_seal(Alg::Aes256Gcm, key, iv, aad, plain)?;",
                 "    let ct = [plain, &[0u8; 16][..]].concat();",
             )

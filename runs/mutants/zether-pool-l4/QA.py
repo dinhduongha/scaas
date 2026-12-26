@@ -23,7 +23,7 @@ TASKS["QA"] = [
     ("keys-uncounted", [(_QAB, "if self.keys.len() != 2 + usize::from(self.block.fee_leg()) {", "if self.keys.is_empty() {")], _QASIZES, "edit 0"),
     ("legs-uncounted", [(_QAB, "if self.legs.len() != st.keys.len() {", "if self.legs.is_empty() {")], _QASIZES, "edit 2"),
     ("range-proofs-unmeasured", [(_QAB, "if self.range_proofs.len() != ranges {", "if self.range_proofs.len() < ranges {")], _QASIZES, "edit 4"),
-    ("an-envelope-twice", [(_QAB, "a.role < b.role", "a.role <= b.role")], _QASIZES, "edit 6"),
+    ("an-envelope-twice", [(_QAB, "a.role < b.role", "a.role <= b.role")], _QASIZES, "edit 11"),
     ("envelope-unmeasured", [(_QAB, "e.bytes.len() != ENVELOPE_LEN", "e.bytes.is_empty()")], _QASIZES, "edit 8"),
     ("typed-envelope-of-any-size", [(_QAD, "sized(get(f, name)?, &[0, ENVELOPE_LEN])?", "sized(get(f, name)?, &[0, ENVELOPE_LEN - 1, ENVELOPE_LEN])?")], _uaqa("zpool_tax_build", "zpool_tax_builds_the_entry"), "/envelopePayee: 1679 bytes"),
     ("typed-memo-of-any-size", [(_QAD, "&[24])?", "&[23, 24])?")], _uaqa("zpool_tax_build", "zpool_tax_builds_the_entry"), "/splitMemo: 23 bytes"),

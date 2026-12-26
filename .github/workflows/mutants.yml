@@ -5,11 +5,14 @@
 # (the input `selector`, e.g. ZPL2_TASK); a runner without TASKS has one task (`one`, the selector unused).
 #   gh workflow run mutants.yml --ref <branch> -f runner=runs/<round>-mutants.py -f selector=<ENV> -f tasks=all
 # `tasks`: all (runs/mutants_lib.py --list-tasks: the runner's TASKS without an aggregate `all`) or names, space or comma
-# separated. GitHub dispatches a workflow it has seen run: before this file is on the default branch, a push to a branch
+# separated. `shards` (default 1): a task in up to that many cells (runs/mutants_lib.py --plan: each mutant in exactly one, the
+# rows of one command together); `names` cuts one task to some of its mutants; `timeout`: the deadline of a mutant in s.
+# GitHub dispatches a workflow it has seen run: before this file is on the default branch, a push to a branch
 # mutants/<name> runs it once with every job skipped, after which `gh workflow run` finds it.
 # Jobs: `list` checks the inputs and lists the tasks; `task` runs `<runner> run` for one task per cell (fail-fast off) and
 # uploads its record (runs/<prefix>-<task>-mutants.txt), the .log beside it and result.json (task, rc, local_only, records); `summary`
-# writes one table `step | task | killed | survived | rc` (text and JSON, ARCH-POS-0027) and fails when a task failed or
+# writes one table `step | task | killed | survived | rc`, a task's shards added up (text and JSON, ARCH-POS-0027), names what
+# only its deadline ended, and fails when a cell failed, a planned mutant has no row or two, or
 # any mutant survived (a runner's control marked "survives" is scored apart, runs/mutants_lib.py); a task in the runner's
 # LOCAL_ONLY (its commands need the machine: Docker images, a chain copy) is not run, its row names the committed record
 # (MUTANTS_CI, runs/mutants_lib.py) and does not fail the sweep. Before a task runs, its
@@ -34,6 +37,18 @@ on:
         description: all (the runner's whole task list) or task names, space or comma separated
         type: string
         default: all
+      shards:
+        description: the cells of one task, at most (1 = a task is one cell)
+        type: string
+        default: "1"
+      names:
+        description: only these mutants of the one task named, space or comma separated; empty = the whole list
+        type: string
+        default: ""
+      timeout:
+        description: a mutant's deadline in seconds; empty = 3 x its baseline, at least 600
+        type: string
+        default: ""
   push:
     branches: ["mutants/**"]
 
@@ -50,7 +65,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
-      tasks: ${{ steps.l.outputs.tasks }}
+      cells: ${{ steps.l.outputs.cells }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,10 +78,16 @@ jobs:
           RUNNER: ${{ inputs.runner }}
           SELECTOR: ${{ inputs.selector }}
           TASKS: ${{ inputs.tasks }}
+          SHARDS: ${{ inputs.shards }}
+          NAMES: ${{ inputs.names }}
+          TIMEOUT: ${{ inputs.timeout }}
         run: |
           set -euo pipefail
           [[ $RUNNER =~ ^runs/[A-Za-z0-9._-]+-mutants\.py$ && -f $RUNNER ]] || { echo "::error::runner: no runs/<name>-mutants.py named '$RUNNER'"; exit 1; }
           [[ $SELECTOR =~ ^([A-Z_][A-Z0-9_]*)?$ ]] || { echo "::error::selector: not an environment variable name: '$SELECTOR'"; exit 1; }
+          [[ $SHARDS =~ ^[1-9][0-9]?$ ]] || { echo "::error::shards: 1 to 99, not '$SHARDS'"; exit 1; }
+          [[ $TIMEOUT =~ ^([1-9][0-9]{0,4})?$ ]] || { echo "::error::timeout: whole seconds, not '$TIMEOUT'"; exit 1; }
+          [[ $NAMES =~ ^[A-Za-z0-9._,\ -]*$ ]] || { echo "::error::names: not mutant names: '$NAMES'"; exit 1; }
           all=$(python3 -I runs/mutants_lib.py --list-tasks "$RUNNER")
           flat=$(tr '\n' ' ' <<<"$all")
           if [ -z "$SELECTOR" ] && [ "$all" != one ]; then echo "::error::the runner has tasks ($flat): name its selector"; exit 1; fi
@@ -76,23 +97,28 @@ jobs:
             grep -qxF -- "$t" <<<"$all" || { echo "::error::'$t' is not a task of $RUNNER ($flat)"; exit 1; }
             [[ $t =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::task name '$t' is not usable as an artifact name"; exit 1; }
           done
-          echo "tasks=$(jq -Rnc '[inputs]' <<<"$sel")" >>"$GITHUB_OUTPUT"
-          echo "$RUNNER, ${SELECTOR:-no selector}: $(tr '\n' ' ' <<<"$sel")" | tee -a "$GITHUB_STEP_SUMMARY"
+          read -ra names < <(tr ',' ' ' <<<"$NAMES") || true
+          cells=$(python3 -I runs/mutants_lib.py --plan "$RUNNER" "$SHARDS" "$(paste -sd, <<<"$sel")" ${names[@]+"${names[@]}"})
+          echo "cells=$cells" >>"$GITHUB_OUTPUT"
+          echo "$RUNNER, ${SELECTOR:-no selector}: $(tr '\n' ' ' <<<"$sel"), $(jq length <<<"$cells") cells" | tee -a "$GITHUB_STEP_SUMMARY"
 
   task:
-    name: task ${{ matrix.task }}
+    name: task ${{ matrix.cell.task }} ${{ matrix.cell.shard }}
     needs: list
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
-        task: ${{ fromJSON(needs.list.outputs.tasks) }}
+        cell: ${{ fromJSON(needs.list.outputs.cells) }}
     env:
       RUNNER: ${{ inputs.runner }}
       SELECTOR: ${{ inputs.selector }}
-      TASK: ${{ matrix.task }}
+      TASK: ${{ matrix.cell.task }}
+      # the cell's mutants, a JSON list; null: the task's whole list
+      CELL_NAMES: ${{ toJSON(matrix.cell.names) }}
+      MUTANT_TIMEOUT: ${{ inputs.timeout }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -184,17 +210,17 @@ jobs:
       - name: scripts/capped as a pass-through
         run: printf '#!/bin/sh\necho "[capped] slot acquired" >&2\nexec "$@"\n' >scripts/capped
       # every mutant of the task loads (each edit's text occurs once) before anything is prepared or run (review RR1-2)
-      - name: ${{ inputs.runner }} check, task ${{ matrix.task }}
+      - name: ${{ inputs.runner }} check, task ${{ matrix.cell.task }}
         run: |
           if [ -n "$SELECTOR" ]; then export "$SELECTOR=$TASK"; fi
           python3 "$RUNNER" check
       # the inputs a task's commands read that a fresh runner lacks (a corpus, the plugin's libraries): the runner's own
       # PREPARE[task], when it has one (review CX-4); it exports its variables through $GITHUB_ENV
-      - name: ${{ inputs.runner }} prepare, task ${{ matrix.task }}
+      - name: ${{ inputs.runner }} prepare, task ${{ matrix.cell.task }}
         run: |
           if [ -n "$SELECTOR" ]; then export "$SELECTOR=$TASK"; fi
           python3 -I runs/mutants_lib.py --prepare "$RUNNER" "$TASK"
-      - name: ${{ inputs.runner }} run, task ${{ matrix.task }}
+      - name: ${{ inputs.runner }} run, task ${{ matrix.cell.task }}
         env:
           CAPPED_SCOPE: 1
           # the pass-through holds no slot: runs/mutants_lib.py's nested-capped refusal does not apply (review CX-3)
@@ -204,7 +230,12 @@ jobs:
         run: |
           set +e
           if [ -n "$SELECTOR" ]; then export "$SELECTOR=$TASK"; fi
-          python3 "$RUNNER" run | tee "$RUNNER_TEMP/run.out"
+          names=()
+          if [ "$CELL_NAMES" != null ]; then
+            mapfile -t names < <(jq -r '.[]' <<<"$CELL_NAMES")
+            [ "${#names[@]}" -gt 0 ] || { echo "::error::a cell without names would run the whole list"; exit 1; }
+          fi
+          python3 "$RUNNER" run ${MUTANT_TIMEOUT:+--timeout "$MUTANT_TIMEOUT"} "${names[@]}" | tee "$RUNNER_TEMP/run.out"
           rc=${PIPESTATUS[0]}
           set -e
           local_only=$(sed -n 's/^\[mutants\] [^ ]*: local only: see \(runs\/[^ ]*\)$/\1/p' "$RUNNER_TEMP/run.out")
@@ -223,7 +254,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: mutants-task-${{ matrix.task }}
+          name: mutants-task-${{ matrix.cell.task }}-${{ matrix.cell.shard }}
           retention-days: 30
           if-no-files-found: warn
           path: ${{ runner.temp }}/mutants/
@@ -239,7 +270,7 @@ jobs:
           path: out
       - name: one table of every task
         env:
-          TASKS: ${{ needs.list.outputs.tasks }}
+          CELLS: ${{ needs.list.outputs.cells }}
           RUNNER: ${{ inputs.runner }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -247,23 +278,46 @@ jobs:
           import json, os, re
           from pathlib import Path
 
-          rows, bad = [], 0
-          for i, t in enumerate(json.loads(os.environ["TASKS"]), 1):
-              d = Path("out") / f"mutants-task-{t}"
+          rows = {}
+          for c in json.loads(os.environ["CELLS"]):
+              t = c["task"]
+              d = Path("out") / f"mutants-task-{t}-{c['shard']}"
               r = json.loads((d / "result.json").read_text()) if (d / "result.json").exists() else None
               k = s = None
+              ran, late = [], []
               for rec in r["records"] if r else []:
-                  m = re.search(r"^(\d+) mutants, (\d+) killed, (\d+) survived", (d / rec).read_text(), re.M)
+                  # this run's batch: a run of named mutants adds it below what the record held
+                  text = re.split(r"^(?=# .* mutants at commit )", (d / rec).read_text(), flags=re.M)[-1]
+                  m = re.search(r"^(\d+) mutants, (\d+) killed, (\d+) survived", text, re.M)
                   if m:
                       k, s = (k or 0) + int(m[2]), (s or 0) + int(m[3])
+                  ran += re.findall(r"^(?!# )([^|\n]+) \| [^|\n]+ \| ", text, re.M)
+                  late += re.findall(r"^([^|\n]+) \| killed \(timeout", text, re.M)
               rc = r["rc"] if r else None
               local = r.get("local_only") if r else None
-              bad += rc != 0 or (s is None and not local) or (s or 0) > 0
-              rows.append({"step": i, "task": t, "killed": k, "survived": s, "rc": rc, "local_only": local})
+              short = c["names"] is not None and sorted(ran) != sorted(c["names"])
+              fail = rc != 0 or (s is None and not local) or (s or 0) > 0 or short
+              x = rows.setdefault(t, {"step": len(rows) + 1, "task": t, "killed": None, "survived": None, "rc": 0,
+                                      "local_only": None, "cells": 0, "failed": [], "not_run": [], "deadline": []})
+              x["cells"] += 1
+              for key, v in (("killed", k), ("survived", s)):
+                  x[key] = x[key] if v is None else (x[key] or 0) + v
+              x["rc"] = None if rc is None or x["rc"] is None else max(x["rc"], rc)
+              x["local_only"] = x["local_only"] or local
+              x["failed"] += [c["shard"]] if fail else []
+              x["not_run"] += sorted(set(c["names"] or []) - set(ran))
+              x["deadline"] += late
+          rows = list(rows.values())
+          bad = sum(bool(x["failed"]) for x in rows)
+          note = lambda x: "".join(
+              f" ({what}: {', '.join(map(str, v))})"
+              for what, v in (("local only: see", [x["local_only"]] if x["local_only"] else []),
+                              ("failed cells", x["failed"] if x["cells"] > 1 else []), ("no row", x["not_run"]),
+                              ("ended by the deadline alone", x["deadline"])) if v)
           fmt = lambda v: "-" if v is None else str(v)
           text = f"# {os.environ['RUNNER']}, {os.environ['RUN_URL']}\nstep | task | killed | survived | rc\n"
           text += "".join(" | ".join(fmt(x[c]) for c in ("step", "task", "killed", "survived", "rc"))
-                          + (f" (local only: see {x['local_only']})" if x["local_only"] else "") + "\n" for x in rows)
+                          + note(x) + "\n" for x in rows)
           text += f"{len(rows)} tasks, {bad} failed or with a survivor\n"
           os.makedirs("summary", exist_ok=True)
           Path("summary/summary.txt").write_text(text)
