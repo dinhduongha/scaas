@@ -18,8 +18,9 @@ pub struct ExternalPull {
     queue: Option<std::sync::Arc<OwnQueue>>,
     /// Queued jobs only time can end (NODE-LANE-0009), by id, and the second each is looked at again: the poll skips them and
     /// asks for as many rows more. ponytail: in memory, so a restart looks at each once; the pull path hands at most 50 rows, so
-    /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap).
-    held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
+    /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap). By lane as well: empty for every
+    /// lane, or the worker of the one lane that passes over it ([`ExternalPull::pass_over`]).
+    held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<(i64, String), u64>>>,
     /// The transactions of jobs not ended that this process sent, or may have, by job id ([`ExternalPull::sent`]). ponytail: in
     /// memory, so after a restart only the row tells; a job another sender ended leaves its entry.
     sent: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Sends>>>,
@@ -645,7 +646,7 @@ impl ExternalPull {
         limit: u32,
     ) -> Result<Vec<Job>> {
         let busy = u32::try_from(busy).unwrap_or(0);
-        let held = self.held_now();
+        let held = self.held_now(worker);
         let skip = |own: bool| held.iter().filter(|&&id| (id < 0) == own).count() as u32;
         let free = |jobs: Vec<Job>, limit: u32| {
             let jobs = jobs.into_iter().filter(|j| !held.contains(&j.id));
@@ -683,7 +684,14 @@ impl ExternalPull {
     /// Skip job `id` in the polls until second `next`.
     pub fn hold(&self, id: i64, next: u64) {
         if let Ok(mut h) = self.held.lock() {
-            h.insert(id, next);
+            h.insert((id, String::new()), next);
+        }
+    }
+
+    /// Skip job `id`, another lane's to send, in `worker`'s polls alone until second `next`.
+    pub fn pass_over(&self, id: i64, worker: &str, next: u64) {
+        if let Ok(mut h) = self.held.lock() {
+            h.insert((id, worker.into()), next);
         }
     }
 
@@ -698,7 +706,7 @@ impl ExternalPull {
         let Some(q) = self.queue.as_ref().filter(|q| q.serves(&chain)) else {
             return Ok(vec![]);
         };
-        let held = self.held_now();
+        let held = self.held_now("");
         let mut rows = q.expired(worker, limit).await?;
         rows.retain(|r| !held.contains(&r.0));
         Ok(rows)
@@ -796,15 +804,18 @@ impl ExternalPull {
 
     #[cfg(test)]
     pub fn held_until(&self, id: i64) -> Option<u64> {
-        self.held.lock().unwrap().get(&id).copied()
+        let held = self.held.lock().unwrap();
+        held.get(&(id, String::new())).copied()
     }
 
-    fn held_now(&self) -> std::collections::HashSet<i64> {
+    /// Held for every lane, or passed over by `worker`'s.
+    fn held_now(&self, worker: &str) -> std::collections::HashSet<i64> {
         let Ok(mut h) = self.held.lock() else {
             return Default::default();
         };
         h.retain(|_, next| *next > crate::submit::now());
-        h.keys().copied().collect()
+        let mine = h.keys().filter(|(_, w)| w.is_empty() || w == worker);
+        mine.map(|(id, _)| *id).collect()
     }
 
     pub async fn relay_claim(&self, ids: &[i64], worker: &str) -> Result<Vec<i64>> {

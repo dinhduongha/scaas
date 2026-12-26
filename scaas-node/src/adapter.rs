@@ -1669,10 +1669,13 @@ pub(crate) async fn step_once(
         Ok(b) => b,
         // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
-            let v = match r.contains(FEE_NOT_OURS) && another_lanes(adapter, &job, lane).await {
-                true => Verdict::Requeue(r),
-                false => claim_end(adapter, external_pull, &job, lane, Some(r)).await,
-            };
+            if r.contains(FEE_NOT_OURS) && another_lanes(adapter, &job, lane).await {
+                // it stays the other lane's: this one goes on with the job behind it, however long the other is busy
+                external_pull.pass_over(job.id, worker, now() + UNREAD_WAIT);
+                end(external_pull, job.id, Verdict::Requeue(r)).await;
+                return Ok(Step::Done);
+            }
+            let v = claim_end(adapter, external_pull, &job, lane, Some(r)).await;
             let back = end(external_pull, job.id, v).await;
             return Ok(back.map_or(Step::Done, Step::Retry));
         }
@@ -2670,7 +2673,7 @@ pub(crate) mod tests {
             &all[..1 + usize::from(self.fee_of.is_some())]
         }
         async fn build(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
-            if self.fee_of.is_some_and(|l| l != lane) {
+            if self.fee_of.is_some_and(|l| l != lane && job.id == 5) {
                 let e = relay_fee_ours(false, false, &Default::default()).unwrap_err();
                 return Err(SimError::Revert(format!("bad payload: {e:#}")));
             }
@@ -3426,6 +3429,39 @@ pub(crate) mod tests {
             );
             assert_eq!(e.contains(FEE_NOT_OURS), fee_of != 0, "{fee_of}: {e}");
         }
+    }
+
+    /// Row L1: the lane the fee is not bound to passes over that job, so the job behind it is sent while the other lane is busy; the
+    /// other lane's poll still hands the job out.
+    #[tokio::test]
+    async fn a_job_of_another_lane_does_not_stall_this_one() {
+        let second = serde_json::json!({"id": 6, "kind": "signed_op",
+            "op": {"op_kind": "pay", "digest": format!("0x{}", "66".repeat(32)), "valid_until": now() + 600}});
+        let (pull, o) = fake_external_pull(Fake {
+            jobs: vec![timed_job(now() + 600), second],
+            tokens: serde_json::json!([]),
+            repeat: true,
+            ..Default::default()
+        })
+        .await;
+        let mined = TxStatus::Mined {
+            height: 7,
+            tx_hash: None,
+        };
+        let a = Racy {
+            fee_of: Some(1),
+            ..racy(false, Some(false), &[true, true], &[mined])
+        };
+        assert_eq!(claimed_from(&a, &pull, &o).await.0, ["queued"], "job 5");
+        let sent = ["signed", "broadcast", "mined"];
+        assert_eq!(claimed_from(&a, &pull, &o).await.0, sent, "job 6");
+        let before = o.lock().unwrap().reports.len();
+        step_once(&a, &pull, 1, "n#1", None, &InflightSet::default())
+            .await
+            .unwrap();
+        let of_lane_1 = o.lock().unwrap().reports[before..].to_vec();
+        assert!(of_lane_1.iter().all(|r| r["job_id"] == 5), "{of_lane_1:?}");
+        assert_eq!(of_lane_1.last().unwrap()["chain_state"], "mined");
     }
 
     /// The controller's ruling of 2026-12-26: a refused simulation of a job its source says nothing of ends at once, neither `dead`

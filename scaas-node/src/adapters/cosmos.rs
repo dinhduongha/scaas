@@ -1093,9 +1093,8 @@ impl CosmosAdapter {
         } else {
             self.executor.get().map(String::as_str)
         };
-        let (contract, msg, valid_until) =
-            job_msg(op, &self.chain_id, &self.relay_fee, &sender, executor)
-                .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
+        let (contract, msg, _) = job_msg(op, &self.chain_id, &self.relay_fee, &sender, executor)
+            .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
         let (_, seq) = self
             .account(lane)
             .await
@@ -1126,7 +1125,8 @@ impl CosmosAdapter {
         Ok(Built {
             job_id: job.id,
             body,
-            valid_until,
+            // the signed one: the job's own is anybody's word, and past it these bytes would not go out again
+            valid_until: self.job_valid_until(job),
             meta: json!({"gas": gas}),
         })
     }
@@ -2536,6 +2536,21 @@ mod tests {
         );
         assert_eq!(a.op_consumed(&plain_pay()).await.unwrap(), Some(true));
         assert_eq!(a.sequence(0).await.unwrap(), 0);
+    }
+
+    /// Row L2, NET-COS-0008: the transaction is good to the deadline the payload signs, whatever the job says beside it, so the same bytes
+    /// go out again until then.
+    #[tokio::test]
+    async fn a_cosmos_build_takes_the_signed_deadline() {
+        let (url, _) = gateway(Some("100000")).await;
+        let a = adapter_on(&[&url]);
+        let signed = a.job_valid_until(&plain_pay());
+        for beside in [signed, signed - 1, signed + 1, 5] {
+            let mut job = plain_pay();
+            job.op.as_mut().unwrap()["valid_until"] = json!(beside);
+            let built = a.build(&job, 0).await.unwrap();
+            assert_eq!(built.valid_until, signed, "{beside}");
+        }
     }
 
     /// ARCH-POS-0015: `build`'s reads (the lane's account, the simulate) fail over: the first gateway down, endpoint 1 builds.
