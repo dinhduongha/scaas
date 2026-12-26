@@ -21,8 +21,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    recorded, Built, ChainAdapter, Expiry, Family, Head, Lane, NoOperation, NoReading, Rejected,
-    Signed, TxStatus,
+    op_of, recorded, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -93,8 +93,8 @@ const LANE_QUERY_MAX: usize = 1024;
 /// The lane that the payload spends: the token, its `QueryMsg::Nonce` and the op's nonce; `None`: another op than `pay`, whose replay
 /// guard this is not. The signed op decides, never the job's `op_kind`. JSON without an op is what a later release may read.
 fn lane_of(job: &Job, chain_id: &str) -> Result<Option<(String, Value, u64)>> {
-    let p = job.op.as_ref().and_then(|op| payload_of(op).ok());
-    let (_, p) = p.ok_or(NoOperation)?;
+    let p = payload_of(op_of(job)?);
+    let (_, p) = p.map_err(|e| NoReading::new(format!("its payload does not read here: {e:#}")))?;
     if !p["op"].is_string() {
         return Err(NoReading::new("its payload does not decode here: no op").into());
     }
@@ -2991,9 +2991,10 @@ pub(crate) mod tests {
     async fn a_cosmos_content_refusal_ends_by_what_was_sent() {
         let (url, asked) = gateway(None).await;
         let a = adapter_on(&[&url]);
-        let mut job = nonce_pay(0, 2_000_000_000);
-        job["op"]["payload"] = json!("0x00");
-        crate::adapter::tests::ends_by_content(&a, &job, "not a MetaOp").await;
+        let [none, mut other] = crate::adapter::tests::without_op(&nonce_pay(0, 2_000_000_000));
+        crate::adapter::tests::ends_by_content(&a, &none, "bad payload").await;
+        other["op"]["payload"] = json!("0x00");
+        crate::adapter::tests::ends_without_a_reading(&a, &other).await;
         let mut job = nonce_pay(0, 2_000_000_000);
         let mut p = payload_of(&job["op"]).unwrap().1;
         p["contract"] = json!("../../../cosmos/auth/v1beta1/accounts/x");
@@ -3022,6 +3023,58 @@ pub(crate) mod tests {
         later["op"]["payload"] = json!(alloy::hex::encode(r#"{"v":2}"#));
         let elsewhere = of_another(nonce_pay(0, 2_000_000_000), "network", json!("other-1"));
         crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
+    }
+
+    /// NODE-LANE-0009: a payload in a form this build does not read is no reading; `dead` is left to an op with nothing in it.
+    #[test]
+    fn a_cosmos_payload_in_another_form_is_no_reading() {
+        for (op, none) in [
+            (json!({"payload": ""}), true),
+            (json!({}), true),
+            (json!({"payload": {"nonce": 0}}), false),
+            (json!({"payload": alloy::hex::encode("no JSON")}), false),
+            (json!({"payload": "AAECAw=="}), false),
+            (json!({"body": "7b7d"}), false),
+        ] {
+            let job = json!({"id": 7, "kind": "signed_op", "op": op});
+            let e = lane_of(&serde_json::from_value(job).unwrap(), "c-1").unwrap_err();
+            assert_eq!(e.is::<crate::adapter::NoOperation>(), none, "{op}: {e:#}");
+            assert_eq!(e.is::<NoReading>(), !none, "{op}: {e:#}");
+        }
+    }
+
+    /// NODE-LANE-0009: an error page of the gateway is not the contract's answer, over the bound or not: the state at the head tells the nonce, and
+    /// an error page of that read is a failed read.
+    #[tokio::test]
+    async fn a_cosmos_error_page_is_not_the_contracts_answer() {
+        let long = "7".repeat(crate::adapter::VIEW_MAX);
+        for code in [429, 500, 503] {
+            for state in [true, false] {
+                let page = json!(long);
+                let url = crate::adapters::stub(move |p, _| {
+                    let v = match p {
+                        p if p.contains("/node_info") => json!({"default_node_info": {"network": "c-1"}}),
+                        p if p.contains("/smart/") => return (code, page.clone()),
+                        p if p.contains("abci_query") && !state => return (code, page.clone()),
+                        p if p.contains("abci_query") => {
+                            let mut value = vec![];
+                            bytes_field(1, b"0", &mut value);
+                            json!({"result": {"response": {"code": 0, "value": B64.encode(value), "height": "77"}}})
+                        }
+                        _ => json!({"result": {"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "77",
+                            "latest_block_time": "2033-05-18T03:33:21Z"}}}),
+                    };
+                    (200, v)
+                })
+                .await;
+                let a = adapter_rpc(&url, &[&url]);
+                let job = serde_json::from_value(nonce_pay(0, 2_000_000_000)).unwrap();
+                match a.op_consumed(&job).await {
+                    Ok(read) => assert!(state && read == Some(false), "{code}: {read:?}"),
+                    Err(e) => assert!(!state && !e.is::<NoReading>(), "{code}: {e:#}"),
+                }
+            }
+        }
     }
 
     /// NODE-LANE-0009: the sender names the contract, and may have deployed it: an answer nested over the reader's depth or longer than the

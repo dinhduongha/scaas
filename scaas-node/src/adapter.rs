@@ -811,9 +811,9 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
 pub(crate) const REFUND_SPENDS: &str =
     "a relay that was refunded has used the payment's nonce too: it does not say how the job ended";
 
-/// [`ChainAdapter::op_consumed`]'s answer for a job with nothing that somebody could have landed for its subject: it carries no payload
-/// at all, or one that is no hex (Cosmos: no JSON), or its entry changes nothing a second time ([`crate::mark::NO_MARK`]). Bytes that
-/// this build does not decode are not among them: a newer node may land them ([`NoReading`]). The one answer on which a refused job
+/// [`ChainAdapter::op_consumed`]'s answer for a job with nothing that somebody could have landed for its subject: its op is absent or
+/// has nothing in it ([`op_of`]), or its entry changes nothing a second time ([`crate::mark::NO_MARK`]). What this build does not decode
+/// or does not know the form of is not among them: a newer node may land it ([`NoReading`]). The one answer on which a refused job
 /// never sent ends `dead` with nothing read (NODE-LANE-0009): an adapter says it, it is never the default.
 #[derive(Debug)]
 pub struct NoOperation;
@@ -829,19 +829,38 @@ impl std::error::Error for NoOperation {}
 /// What `None` of [`ChainAdapter::op_consumed`] says of a refused job.
 pub(crate) const NO_NONCE: &str = "no record of this kind tells whether another sender landed it";
 
+/// Whether nothing stands in `v`: null, an empty text or `0x`, or a list or an object of such alone.
+fn empty(v: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match v {
+        Value::Null => true,
+        Value::String(s) => matches!(s.trim(), "" | "0x"),
+        Value::Array(a) => a.iter().all(empty),
+        Value::Object(o) => o.values().all(empty),
+        _ => false,
+    }
+}
+
+/// The op a job carries, or [`NoOperation`] where there is none or nothing in it. In any other form it may be the operation of a later
+/// release, so what does not read of it is [`NoReading`].
+pub(crate) fn op_of(job: &Job) -> Result<&serde_json::Value, NoOperation> {
+    job.op.as_ref().filter(|o| !empty(o)).ok_or(NoOperation)
+}
+
 /// The op a job's `payload` signs, for the read of its nonce alone: this node's own rules may refuse the job, and the op has a nonce all
-/// the same (NODE-LANE-0009). [`NoOperation`]: there is no payload, or it is no hex. [`NoReading`]: this build does not decode it (another
-/// label, a holder tag, a further field, bytes behind it), where a later one may; or `elsewhere` says why the nonce cannot be read on
+/// the same (NODE-LANE-0009). [`NoOperation`]: by [`op_of`]. [`NoReading`]: the payload is no hex, or this build does not decode it
+/// (another label, a holder tag, a further field, bytes behind it), where a later one may; or `elsewhere` says why the nonce cannot be read on
 /// this chain or with this configuration.
 pub(crate) fn signed_op<T>(
     job: &Job,
     decode: impl FnOnce(&[u8]) -> Result<T>,
     elsewhere: impl FnOnce(&T, &serde_json::Value) -> Option<&'static str>,
 ) -> Result<T> {
-    let o = job.op.as_ref().ok_or(NoOperation)?;
+    let o = op_of(job)?;
     let hex = o["payload"].as_str().unwrap_or_default().trim();
     let bytes = alloy::hex::decode(hex.trim_start_matches("0x")).ok();
-    let bytes = bytes.filter(|b| !b.is_empty()).ok_or(NoOperation)?;
+    let bytes = bytes.filter(|b| !b.is_empty());
+    let bytes = bytes.ok_or_else(|| NoReading::new("its op has no payload in hex"))?;
     let op = decode(&bytes)
         .map_err(|e| NoReading::new(format!("its payload does not decode here: {e:#}")))?;
     match elsewhere(&op, o) {
@@ -855,26 +874,27 @@ pub(crate) fn signed_op<T>(
 /// would hold the job for as long as its sender likes.
 pub(crate) const VIEW_MAX: usize = 64 << 10;
 
-/// One request to the first endpoint for such an answer: its status and its JSON (`null` for no body), at most [`VIEW_MAX`] read.
+/// One request to the first endpoint for such an answer: its status and its JSON (`null` for no body). The status comes first: of one
+/// other than 2xx the body bounds nothing, and is `null` where it is no JSON within [`VIEW_MAX`] (an error page).
 pub(crate) async fn view_first<P: scaas_rpc::pool::Probe>(
     client: &scaas_rpc::family::Client,
     probe: &P,
     path: &str,
     body: Option<serde_json::Value>,
 ) -> Result<(u16, serde_json::Value)> {
-    use scaas_rpc::family::{admit_first, FamilyError};
+    use scaas_rpc::family::{admit_first, FamilyError, ANSWER_MAX};
     admit_first(client, probe, 0).await?;
     let method = match body {
         Some(_) => reqwest::Method::POST,
         None => reqwest::Method::GET,
     };
     let (body, json) = (body.map(|b| b.to_string().into()), "application/json");
-    let answer = client.raw_any_at(0, method, path, body, json, VIEW_MAX, None);
+    let answer = client.raw_any_at(0, method, path, body, json, ANSWER_MAX, None);
     let read = answer.await.and_then(|(status, b)| {
-        if b.iter().all(u8::is_ascii_whitespace) {
-            return Ok((status, serde_json::Value::Null));
-        }
         let v = scaas_rpc::http::decode(&b, VIEW_MAX);
+        if b.iter().all(u8::is_ascii_whitespace) || !(200..300).contains(&status) {
+            return Ok((status, v.unwrap_or_default()));
+        }
         let failed = |k| scaas_rpc::EndpointFailure::new(0, k, "the answer");
         Ok((status, v.map_err(|k| FamilyError::Failure(failed(k)))?))
     });
@@ -3292,13 +3312,42 @@ pub(crate) mod tests {
 
     pub(crate) type Ends = (Vec<String>, String);
 
-    /// `job` with a payload that is no hex, and with one that this build does not decode.
+    /// `job` with nothing in its op, and with a payload that this build does not decode.
     pub(crate) fn without_op(job: &Value) -> [Value; 2] {
-        ["no hex", "00"].map(|payload| {
-            let mut j = job.clone();
-            j["op"]["payload"] = serde_json::json!(payload);
-            j
-        })
+        let (mut none, mut later) = (job.clone(), job.clone());
+        none["op"] = serde_json::json!({"payload": ""});
+        later["op"]["payload"] = serde_json::json!("00");
+        [none, later]
+    }
+
+    /// NODE-LANE-0009: a job carries no operation where its op is absent or has nothing in it. Whatever stands there in a form this build
+    /// does not read may be the operation of a later release, which a newer node may land: no reading.
+    #[test]
+    fn an_op_in_another_form_is_no_reading() {
+        use serde_json::json;
+        for (op, none) in [
+            (json!(null), true),
+            (json!({}), true),
+            (json!(" "), true),
+            (json!({"payload": null}), true),
+            (json!({"payload": " "}), true),
+            (json!({"payload": "0x"}), true),
+            (json!({"payload": {}, "auth": []}), true),
+            (json!({"payload": {"nonce": 0}}), false),
+            (json!({"payload": "AAECAw=="}), false),
+            (json!({"payload": 0}), false),
+            (json!({"payload": [1]}), false),
+            (json!({"payload": "", "body": "0x00"}), false),
+            (json!({"body": {"further": {"nonce": 1}}}), false),
+            (json!("0x00"), false),
+            (json!([1]), false),
+        ] {
+            let job = json!({"id": 7, "kind": "signed_op", "op": op});
+            let job: Job = serde_json::from_value(job).unwrap();
+            let e = signed_op(&job, |_| Ok(()), |_, _| None).unwrap_err();
+            assert_eq!(e.is::<NoOperation>(), none, "{op}: {e:#}");
+            assert_eq!(e.is::<NoReading>(), !none, "{op}: {e:#}");
+        }
     }
 
     /// NODE-LANE-0009 over every family of the enum, of jobs never sent: one that this node's own rule refuses, its nonce read unused; one

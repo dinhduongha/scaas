@@ -1370,9 +1370,69 @@ MUTANTS = [
     m(
         "undecodable-family-job-as-no-reading",
         "adapter.rs",
-        "bytes.filter(|b| !b.is_empty()).ok_or(NoOperation)?;",
-        'bytes.filter(|b| !b.is_empty()).ok_or_else(|| NoReading::new("nothing"))?;',
+        "    let o = op_of(job)?;",
+        '    let o = op_of(job).map_err(|_| NoReading::new("nothing"))?;',
         LANE + "every_family_ends_a_refused_job_by_what_was_read",
+    ),
+    m(
+        "payload-in-another-form-as-no-operation",
+        "adapter.rs",
+        'let bytes = bytes.ok_or_else(|| NoReading::new("its op has no payload in hex"))?;',
+        "let bytes = bytes.ok_or(NoOperation)?;",
+        LANE + "an_op_in_another_form_is_no_reading",
+    ),
+    m(
+        "field-beside-an-empty-payload-as-no-operation",
+        "adapter.rs",
+        "Value::Object(o) => o.values().all(empty),",
+        'Value::Object(o) => o.get("payload").is_none_or(empty),',
+        LANE + "an_op_in_another_form_is_no_reading",
+    ),
+    m(
+        "cosmos-payload-in-another-form-as-no-operation",
+        "adapters/cosmos.rs",
+        '    let (_, p) = p.map_err(|e| NoReading::new(format!("its payload does not read here: {e:#}")))?;',
+        "    let (_, p) = p.map_err(|_| crate::adapter::NoOperation)?;",
+        "cosmos::tests::a_cosmos_payload_in_another_form_is_no_reading",
+    ),
+    m(
+        "soroban-op-in-another-form-as-no-operation",
+        "adapters/soroban.rs",
+        'Err(NoReading::new("its op has neither a payload nor a function").into())',
+        "Err(NoOperation.into())",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    m(
+        "soroban-nonce-asked-of-an-address-without-one",
+        "adapters/soroban.rs",
+        "address.filter(|a| matches!(a, ScAddress::Account(_) | ScAddress::Contract(_)));",
+        "address.filter(|a| true || matches!(a, ScAddress::Account(_) | ScAddress::Contract(_)));",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    *(
+        m(
+            f"{family}-error-page-{how}",
+            "adapter.rs",
+            old,
+            new,
+            f"{family}::tests::a_{family}_error_page_is_not_the_contracts_answer",
+        )
+        for family in ["near", "cosmos"]
+        for how, old, new in [
+            ("cut-at-the-views-bound", "body, json, ANSWER_MAX, None);", "body, json, VIEW_MAX, None);"),
+            (
+                "read-as-an-answer",
+                "if b.iter().all(u8::is_ascii_whitespace) || !(200..300).contains(&status) {",
+                "if b.iter().all(u8::is_ascii_whitespace) {",
+            ),
+        ]
+    ),
+    m(
+        "gram-gateway-status-as-the-contracts",
+        "adapters/ton.rs",
+        "if !matches!(status, 429 | 502..=504)",
+        "if true || !matches!(status, 429 | 502..=504)",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
     ),
     m(
         "payload-of-a-later-release-as-no-operation",
@@ -1385,7 +1445,7 @@ MUTANTS = [
         "cosmos-payload-of-a-later-release-as-no-operation",
         "adapters/cosmos.rs",
         'return Err(NoReading::new("its payload does not decode here: no op").into());',
-        "return Err(NoOperation.into());",
+        "return Err(crate::adapter::NoOperation.into());",
         LANE + "every_family_ends_a_refused_job_by_what_was_read",
     ),
     *(
@@ -1455,8 +1515,8 @@ MUTANTS = [
     m(
         "cosmos-nonce-by-the-unsigned-op-kind",
         "adapters/cosmos.rs",
-        "let p = job.op.as_ref().and_then(|op| payload_of(op).ok());",
-        'let p = job.op.as_ref().filter(|o| o["op_kind"] == "pay").and_then(|op| payload_of(op).ok());',
+        "let p = payload_of(op_of(job)?);",
+        'let p = payload_of(Some(op_of(job)?).filter(|o| o["op_kind"] == "pay").ok_or(NoReading::new("kind"))?);',
         "cosmos::tests::a_refused_cosmos_job_ends_by_its_nonce",
     ),
     m(
@@ -1582,8 +1642,8 @@ MUTANTS = [
     m(
         "gram-endpoint-failure-as-no-reading",
         "adapters/ton.rs",
-        "None => anyhow::Error::from(e).context(route),",
-        'None => anyhow::Error::from(NoReading::new(format!("{e}"))),',
+        "return Err(anyhow::Error::from(e).context(route));",
+        'return Err(NoReading::new(format!("{e}")).into());',
         "ton::tests::a_status_of_the_endpoint_is_a_failed_read",
     ),
 ]

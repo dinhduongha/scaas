@@ -39,8 +39,8 @@ use stellar_xdr::{
 };
 
 use crate::adapter::{
-    Built, ChainAdapter, Expiry, Family, Head, Lane, NoOperation, NoReading, Refused, Rejected,
-    Signed, TxStatus, OP_EXPIRED,
+    op_of, Built, ChainAdapter, Expiry, Family, Head, Lane, NoOperation, NoReading, Refused,
+    Rejected, Signed, TxStatus, OP_EXPIRED,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -182,7 +182,10 @@ fn credentials_of(
     expiry: &Value,
 ) -> Result<SorobanAddressCredentials> {
     let from = from.as_str().ok_or_else(|| anyhow!("op.from missing"))?;
-    let address = ScAddress::from_str(from).map_err(|_| anyhow!("bad subject address {from}"))?;
+    // the host keeps a nonce for these two alone
+    let address = ScAddress::from_str(from).ok();
+    let address = address.filter(|a| matches!(a, ScAddress::Account(_) | ScAddress::Contract(_)));
+    let address = address.ok_or_else(|| anyhow!("bad subject address {from}"))?;
     let ScVal::I64(nonce) = ua_value("i64", nonce)? else {
         bail!("payload.nonce is an i64")
     };
@@ -1582,9 +1585,11 @@ impl ChainAdapter for SorobanAdapter {
     /// An op is read by its shape, never by the job's `kind`, which nobody signs: one with a payload is a `signed_op`
     /// ([`Self::signed_op_consumed`]), a registry write changes nothing a second time, and what does not read here has no reading.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let op = job.op.as_ref().ok_or(NoOperation)?;
+        let op = op_of(job)?;
         match (&op["payload"], op["function"].as_str()) {
-            (Value::Null, None) => Err(NoOperation.into()),
+            (Value::Null, None) => {
+                Err(NoReading::new("its op has neither a payload nor a function").into())
+            }
             (_, None) => self.signed_op_consumed(op).await,
             // one op or the other: neither alone says that nothing landed
             (p, Some(_)) if !p.is_null() => Ok(None),
@@ -10958,17 +10963,12 @@ pub(crate) mod tests {
         let (a, calls, _) = spend_adapter(void_answer(), Net::default(), false).await;
         let mut hex = signed_on(7, CONTRACT, "pay");
         hex["op"]["extra"]["call"] = json!("0x00");
-        for (job, why) in [
-            (
-                json!({"id": 7, "kind": "signed_op", "op": {"valid_until": 1}}),
-                "bad payload",
-            ),
-            (
-                json!({"id": 7, "kind": "call", "op": {"valid_until": 1}}),
-                "bad payload",
-            ),
-        ] {
-            crate::adapter::tests::ends_by_content(&*a, &job, why).await;
+        for kind in ["signed_op", "call"] {
+            let none = json!({"id": 7, "kind": kind, "op": {}});
+            crate::adapter::tests::ends_by_content(&*a, &none, "bad payload").await;
+            // a field that names no operation here may belong to one of a later release
+            let other = json!({"id": 7, "kind": kind, "op": {"valid_until": 1}});
+            crate::adapter::tests::ends_without_a_reading(&*a, &other).await;
         }
         // its signed invocation reads, and nobody landed it
         let (states, e) = crate::adapter::tests::claimed(&*a, hex, false).await;
@@ -11093,8 +11093,34 @@ pub(crate) mod tests {
                 Err(e) => assert!(!unused && e.is::<NoReading>(), "{j}: {e:#}"),
             }
         }
-        let e = reading(true, with("/op", "from", json!("later"))).await;
-        assert!(e.unwrap_err().is::<NoReading>());
+        // the host keeps no nonce of these for an RPC to answer: decided by the address, with no call
+        let muxed = stellar_xdr::MuxedEd25519Account {
+            id: 1,
+            ed25519: stellar_xdr::Uint256([1; 32]),
+        };
+        for from in [
+            "later".to_string(),
+            ScAddress::MuxedAccount(muxed).to_string(),
+            ScAddress::LiquidityPool(stellar_xdr::PoolId(Hash([1; 32]))).to_string(),
+            ScAddress::ClaimableBalance(stellar_xdr::ClaimableBalanceId::ClaimableBalanceIdTypeV0(
+                Hash([1; 32]),
+            ))
+            .to_string(),
+        ] {
+            let e = reading(true, with("/op", "from", json!(from))).await;
+            let e = e.unwrap_err();
+            assert!(e.is::<NoReading>(), "{from}: {e:#}");
+            assert!(format!("{e:#}").contains("subject address"), "{e:#}");
+        }
+        for op in [
+            json!({"contract": CONTRACT}),
+            json!({"payload": "AAECAw=="}),
+            json!({"entry": "approve", "args": []}),
+        ] {
+            let e = reading(false, json!({"id": 7, "kind": "signed_op", "op": op})).await;
+            let e = e.unwrap_err();
+            assert!(e.is::<NoReading>(), "{op}: {e:#}");
+        }
         for kind in ["call", "ua_metatx", "of a later release"] {
             for f in REGISTRY_WRITES {
                 let op = json!({"contract": REGISTRY, "function": f, "args": {"further": 1}});
@@ -11116,7 +11142,7 @@ pub(crate) mod tests {
         job["op"]["kind"] = json!("of a later release");
         let mut later = job.clone();
         later["op"]["args"] = json!({});
-        let undecodable = json!({"id": 7, "kind": "ua_metatx", "op": {"contract": CONTRACT}});
+        let undecodable = json!({"id": 7, "kind": "ua_metatx", "op": {}});
         let mut ends = vec![];
         for job in [
             job,

@@ -588,6 +588,13 @@ MUTANTS = [
         "submit::tests::an_expired_row_of_many_orders_is_unknown",
     ),
     m(
+        "evm-gap-filled-job-of-many-orders-dead",
+        "submit.rs",
+        "let many = read.is_some_and(|w| crate::mark::of_many(&w.data));",
+        "let many = read.is_some_and(|w| false && crate::mark::of_many(&w.data));",
+        "submit::tests::a_refused_tracked_job_without_a_reading_is_consumed",
+    ),
+    m(
         "evm-refused-op-reads-no-mark",
         "typed.rs",
         "match unbuilt(op, services) {",
