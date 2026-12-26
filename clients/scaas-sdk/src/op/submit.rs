@@ -733,6 +733,11 @@ impl Op {
                     pool: prepared.t.pool.get().cloned(),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
+                    reference: prepared
+                        .t
+                        .paying
+                        .get()
+                        .and_then(|p| p.told.reference.clone()),
                     read_at: prepared.t.paying.get().and_then(|p| p.read_at),
                     tried: prepared.t.pool.get().map(|_| Default::default()),
                 };

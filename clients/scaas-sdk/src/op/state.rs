@@ -117,6 +117,9 @@ pub(crate) struct Row {
     /// of a taxed payment: its name ([`Paying::name`]), one for every try of it on either route; absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payment: Option<String>,
+    /// of a taxed payment that carries a reference: the reference's name ([`Told::reference`]), which outlives this row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
     /// of a Zether taxed payment: the block of the build read it was made from ([`Paying::read_at`])
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_at: Option<u64>,
@@ -291,7 +294,14 @@ struct State {
     /// gone nothing else says that a payment was made
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     payments: std::collections::BTreeMap<String, End>,
+    /// the names of the references those of them paid that were made or may have been (OPL-0010, 8)
+    #[serde(default, skip_serializing_if = "References::is_empty")]
+    references: References,
 }
+
+/// By a taxed payment's name, the names of the references it was made under, once the rows that said so are pruned: two attempts on
+/// one spent nonce have one each.
+pub(crate) type References = std::collections::BTreeMap<String, std::collections::BTreeSet<String>>;
 
 /// How a pruned operation of a taxed payment ended; of several the last of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -308,7 +318,8 @@ pub(crate) enum End {
 
 impl State {
     /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
-    /// leaves how it ended; until then a decided one is kept without what only a resend needs (OPL-0010).
+    /// leaves how it ended, and the reference it was made under unless it spent nothing; until then a decided one is kept without
+    /// what only a resend needs (OPL-0010).
     fn prune(&mut self, now: u64, keep: u64) {
         for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
             if r.end().is_some() {
@@ -317,7 +328,7 @@ impl State {
                 words_only(&mut r.message);
             }
         }
-        let payments = &mut self.payments;
+        let (payments, references) = (&mut self.payments, &mut self.references);
         self.ops.retain(|r| {
             let old = r.ended_at.is_some_and(|e| e.saturating_add(keep) <= now);
             if !r.terminal() || !old {
@@ -329,8 +340,20 @@ impl State {
             let Some(end) = r.end() else {
                 return true;
             };
-            let held = payments.entry(name.clone()).or_insert(end);
-            *held = end.max(*held);
+            let was = payments.get(name).copied();
+            if was < Some(end) {
+                // the reference of an attempt that another one of the payment overtook was not paid by it
+                references.remove(name);
+                payments.insert(name.clone(), end);
+            }
+            if let Some(r) = r
+                .reference
+                .as_ref()
+                .filter(|_| was <= Some(end) && end != End::Expired)
+            {
+                let held = references.entry(name.clone()).or_default();
+                held.insert(r.clone());
+            }
             false
         });
     }
@@ -425,29 +448,45 @@ impl Past {
     }
 }
 
-/// The payments of one reference, by name, each with an operation of it.
-pub(crate) type Told = std::collections::BTreeSet<(String, String)>;
+/// A taxed payment's reference and the other payments of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Told {
+    /// the reference's name, keyed from the seed, so that without it the store ties to no payment on chain; `None`: no reference
+    pub reference: Option<String>,
+    /// by name, each with an operation of it, or its own name where only its stub is left
+    pub others: std::collections::BTreeSet<(String, String)>,
+}
 
-/// The other payments than `name` among `rows` that carry the reference `pay_id` on (chain, token) and of which nobody can say that
-/// they were not made or will not be (OPL-0010, 8): landed, a balance's nonce spent, able to land, waiting for a verdict. Only one
-/// that spent nothing is left out. No reference (0) is nobody's.
+/// The other payments than `name` among `rows` and `stubs` that carry the reference `pay_id` on (chain, token), in a stub by its
+/// name `reference`, and of which nobody can say that they were not made or will not be (OPL-0010, 8): landed, a balance's nonce
+/// spent, able to land, waiting for a verdict. Only one that spent nothing is left out. No reference (0) is nobody's.
 pub(crate) fn same_reference<'a>(
     rows: impl IntoIterator<Item = &'a Row>,
+    stubs: &References,
     name: &str,
     (chain, token): (&str, &str),
     pay_id: &str,
+    reference: Option<String>,
 ) -> Told {
     let id = pay_id.trim_start_matches("0x");
     if id.bytes().all(|b| b == b'0') {
-        return Told::new();
+        return Told::default();
     }
-    rows.into_iter()
+    let mut others: std::collections::BTreeSet<_> = rows
+        .into_iter()
         .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
         .filter(|r| r.end() != Some(End::Expired) && r.term("payId") == Some(pay_id))
         // a row that names no payment is one of its own
         .map(|r| (r.payment.clone().unwrap_or(r.op.clone()), r.op.clone()))
         .filter(|(of, _)| of != name)
-        .collect()
+        .collect();
+    for (of, paid) in stubs {
+        let here = reference.as_ref().is_some_and(|r| paid.contains(r));
+        if here && of != name && !others.iter().any(|o| o.0 == *of) {
+            others.insert((of.clone(), of.clone()));
+        }
+    }
+    Told { reference, others }
 }
 
 /// What `submit` checks and writes in one step with the row of a taxed payment.
@@ -459,7 +498,7 @@ pub(crate) struct Paying {
     pub read_at: Option<u64>,
     /// what its prepare was decided on
     pub seen: Past,
-    /// the other payments of its reference that its prepare saw, and the person with it
+    /// its reference, with the other payments of it that its prepare saw, and the person with it
     pub told: Told,
     /// the kept record of a balance's payment, this build in it; `None`: kept elsewhere
     pub record: Option<Value>,
@@ -527,21 +566,26 @@ pub(crate) async fn rows(sdk: &Sdk) -> Result<Vec<Row>, SdkError> {
     Ok(all)
 }
 
-/// [`rows`] with the past of the taxed payment `name` in them, of the set `hidden` (none: a main one).
+/// [`rows`] with the past of the taxed payment `name` in them, of the set `hidden` (none: a main one), and what the pruned payments
+/// of a main one were made under: a hidden set is another seed, which no name in them is of.
 #[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn rows_and_past(
     sdk: &Sdk,
     name: &str,
     hidden: Option<&str>,
-) -> Result<(Vec<Row>, Past), SdkError> {
+) -> Result<(Vec<Row>, Past, References), SdkError> {
     let st = load(sdk).await?.1;
     let past = match hidden {
         None => Past::of(name, &st.ops, st.payments.get(name).copied()),
         Some(set) => Past::of(name, &of_set(&session(sdk), set), None),
     };
+    let stubs = match hidden {
+        None => st.references,
+        Some(_) => References::new(),
+    };
     let mut all = st.ops;
     all.extend(session(sdk).iter().cloned());
-    Ok((all, past))
+    Ok((all, past, stubs))
 }
 
 fn of_set(all: &[Row], set: &str) -> Vec<Row> {
@@ -693,14 +737,15 @@ pub(crate) async fn put_new(
     paying: Option<&Paying>,
 ) -> Result<(), SdkError> {
     let mut stale = false;
-    let mut add = |ops: &mut Vec<Row>, main: &[Row], now: Option<Past>| {
+    let mut add = |ops: &mut Vec<Row>, main: &[Row], stubs: &References, now: Option<Past>| {
         let told = |p: &Paying| {
             let all = ops.iter().filter(|r| r.hidden == row.hidden).chain(main);
             let at = (row.chain.as_str(), row.contract.as_str());
             let id = row.term("payId").unwrap_or_default();
-            let others = same_reference(all, &p.name, at, id);
-            // none new, by its name alone: one the person was told of may have landed, ended or been built again since
-            others.iter().all(|o| p.told.iter().any(|t| t.0 == o.0))
+            let now = same_reference(all, stubs, &p.name, at, id, p.told.reference.clone());
+            // none new, by its name alone: one the person was told of may have ended, been built again or been pruned since
+            let shown = |o: &(String, String)| p.told.others.iter().any(|t| t.0 == o.0);
+            now.others.iter().all(shown)
         };
         if now.as_ref() != paying.map(|p| &p.seen) || !paying.is_none_or(told) {
             stale = true;
@@ -727,14 +772,14 @@ pub(crate) async fn put_new(
             };
             in_session(sdk, set, |ops| {
                 let now = paying.map(|p| Past::of(&p.name, &of_set(ops, set), None));
-                add(ops, &main, now)
+                add(ops, &main, &References::new(), now)
             })?
         }
         None => {
             let write = update_if(sdk, |st| {
                 let ended = |p: &Paying| st.payments.get(&p.name).copied();
                 let now = paying.map(|p| Past::of(&p.name, &st.ops, ended(p)));
-                add(&mut st.ops, &[], now)?;
+                add(&mut st.ops, &[], &st.references, now)?;
                 #[cfg(any(feature = "pqz", feature = "zether"))]
                 if let Some((p, v)) = paying.and_then(|p| Some((p, p.record.as_ref()?))) {
                     st.keep_tax(&p.name, v);
@@ -824,14 +869,12 @@ pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, 
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
 
-/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed or whose nonce was spent.
+/// Every kept record of a taxed payment, by its name.
 #[cfg(feature = "zether")]
 pub(crate) async fn kept_taxes(
     sdk: &Sdk,
-) -> Result<(std::collections::BTreeMap<String, Value>, Vec<String>), SdkError> {
-    let st = load(sdk).await?.1;
-    let made = st.payments.into_iter().filter(|p| p.1 != End::Expired);
-    Ok((st.tax, made.map(|p| p.0).collect()))
+) -> Result<std::collections::BTreeMap<String, Value>, SdkError> {
+    Ok(load(sdk).await?.1.tax)
 }
 
 /// Keeps `v` as the record of the taxed payment `payment` in the place of `was`, the text of the one it was made from (`None`:
@@ -924,6 +967,56 @@ mod tests {
         r#""refusal":"execution reverted: AuditorNotListed","basis":null,"fact":null,"attempt":{"group":"0x0f","tag":"0x10"},"#,
         r#""read_at":9}],"cursors":{},"registrations":{}}"#,
     );
+
+    /// OPL-0010, 8: the prune takes a reference's name from the row to the stub, of a payment that was made or may have been alone,
+    /// and of the attempts that say so alone; another payment of that reference is then told of it by the payment's own name.
+    #[test]
+    fn a_pruned_payment_keeps_the_references_it_paid() {
+        let mut st: State = serde_json::from_str(STORED).expect("a stored item is read");
+        let mut base = st.ops.pop().expect("a payment");
+        base.payment = Some("p".into());
+        base.message = serde_json::json!({"args": {"payId": "0x77"}});
+        st.ops.clear();
+        for (end, reference, want) in [
+            ("expired", Some("r0"), &[][..]),
+            ("consumed", Some("r1"), &["r1"][..]),
+            ("consumed", Some("r2"), &["r1", "r2"][..]),
+            // it landed under another one, whatever was tried beside it
+            ("landed", Some("r3"), &["r3"][..]),
+            ("consumed", Some("r4"), &["r3"][..]),
+            ("expired", Some("r5"), &["r3"][..]),
+            // a row of a build that wrote none
+            ("landed", None, &["r3"][..]),
+        ] {
+            let mut r = base.clone();
+            (r.state, r.ended_at) = (end.into(), Some(1));
+            r.reference = reference.map(str::to_owned);
+            st.ops.push(r);
+            st.prune(100, 10);
+            assert!(st.ops.is_empty(), "{end}");
+            let held = st.references.get("p").cloned().unwrap_or_default();
+            assert!(held.iter().eq(want), "{end}, {reference:?}: {held:?}");
+        }
+        let text = serde_json::to_string(&st).unwrap();
+        assert!(!text.contains("77"), "{text}");
+        let told = |rows: &[Row], name: &str, reference: Option<&str>| {
+            let id = reference.map(str::to_owned);
+            same_reference(rows, &st.references, name, ("local", "0x01"), "0x77", id).others
+        };
+        assert_eq!(
+            told(&[], "q", Some("r3")),
+            [("p".into(), "p".into())].into()
+        );
+        for (name, reference) in [("p", Some("r3")), ("q", Some("r1")), ("q", None)] {
+            assert!(
+                told(&[], name, reference).is_empty(),
+                "{name}, {reference:?}"
+            );
+        }
+        // an operation that is left names it before its stub does
+        let left = told(&[base], "q", Some("r3"));
+        assert_eq!(left, [("p".into(), "b".into())].into());
+    }
 
     /// A row is read whole or not at all, so every build reads what another one wrote and writes it back byte for byte, one without
     /// `evm` too; the refused attempt is still known as one a payment is built again beside.

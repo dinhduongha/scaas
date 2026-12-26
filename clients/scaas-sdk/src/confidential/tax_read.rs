@@ -619,9 +619,26 @@ pub(crate) struct Record {
 /// payment.
 fn pay_name(seed: &OpenSeed, payment: &str, payee: &W) -> Result<String, SdkError> {
     let of = [b"payment/", &payee[..], payment.as_bytes()].concat();
+    Ok(format!("pqz:{}", keyed(seed, &of)?))
+}
+
+/// The name of the reference `pay_id` on (chain, token), for the rows of the payments that carry it and what their pruning leaves
+/// (OPL-0010, 8); `None`: no reference. Its input is of another kind than a payment's, so it is no payment's name.
+pub(crate) fn reference_name(
+    seed: &OpenSeed,
+    (chain_uid, token): (&W, &[u8; 20]),
+    pay_id: &W,
+) -> Result<Option<String>, SdkError> {
+    let of = [&b"reference/"[..], chain_uid, token, pay_id].concat();
+    let some = (*pay_id != [0; 32]).then(|| keyed(seed, &of));
+    some.transpose()
+}
+
+/// `of` under a key of the seed alone, 32 digits.
+fn keyed(seed: &OpenSeed, of: &[u8]) -> Result<String, SdkError> {
     let h = seed.wallet.pqz_pool_spend([0; 32])?;
-    let digits = hex(&h.pool_store_name(&PqzPoolRecordScope::Ua, &of)?);
-    Ok(format!("pqz:{}", digits.trim_start_matches("0x")))
+    let name = hex(&h.pool_store_name(&PqzPoolRecordScope::Ua, of)?);
+    Ok(name.trim_start_matches("0x").to_owned())
 }
 
 /// PQP-0112's record type of what a payer keeps of a payment: of a balance's under the UA's scope.

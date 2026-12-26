@@ -637,7 +637,7 @@ mod hooks {
     #[test]
     fn import_keeps_what_was_paid() {
         let (p, _o, _root) = alice();
-        let state = br#"{"rev":4,"ops":[{"op":"a","state":"landed","payment":"zether:1"},{"op":"b","state":"sent","payment":"zether:2"},{"op":"c","state":"reverted","payment":"zether:3"},{"op":"d","state":"reverted"}],"payments":{"zether:4":"l","zether:5":"c"}}"#;
+        let state = br#"{"rev":4,"ops":[{"op":"a","state":"landed","payment":"zether:1"},{"op":"b","state":"sent","payment":"zether:2"},{"op":"c","state":"reverted","payment":"zether:3"},{"op":"d","state":"reverted"}],"payments":{"zether:4":"l","zether:5":"c"},"references":{"zether:4":["0a"]}}"#;
         let pl = Profiles::test_payload(
             br#"{"name":"Carol","hidden":false}"#,
             b"{}",
@@ -653,6 +653,7 @@ mod hooks {
         assert_eq!(ops[1]["payment"], "zether:2");
         assert_eq!(st["payments"]["zether:4"], "l");
         assert_eq!(st["payments"]["zether:5"], "c");
+        assert_eq!(st["references"]["zether:4"][0], "0a");
     }
 
     /// G9 hidden: a hidden file imports hidden (no row), opens by its name and the new passphrase; the same (name,

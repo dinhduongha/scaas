@@ -4963,7 +4963,7 @@ async fn taxpay_one_pending_row() {
         read_at: None,
         name: "zether:1".into(),
         seen: state::Past::default(),
-        told: state::Told::new(),
+        told: state::Told::default(),
         record: None,
     };
     let put = state::put_new(&t.sdk, &new, None, Some(&paying));
@@ -5006,7 +5006,10 @@ async fn taxpay_reference_compared_in_the_write() {
             read_at: None,
             seen: state::rows_and_past(&t.sdk, &name, None).await.unwrap().1,
             name,
-            told: [(told.to_owned(), "of the review".to_owned())].into(),
+            told: state::Told {
+                reference: Some("this reference".into()),
+                others: [(told.to_owned(), "of the review".to_owned())].into(),
+            },
             record: None,
         };
         let done = code(state::put_new(&t.sdk, new, None, Some(&paying)).await);
@@ -5063,6 +5066,40 @@ async fn taxpay_reference_compared_in_the_write() {
     let (new, other) = pair(20, 0);
     state::force(&t.sdk, &other).await.unwrap();
     assert_eq!(put(&new, "").await, "Ok");
+    // one whose row the pruning took since: its stub has the reference's name, and none where it spent nothing
+    for (i, (end, told, want)) in [
+        ("landed", false, STALE),
+        ("consumed", false, STALE),
+        ("landed", true, "Ok"),
+        ("expired", false, "Ok"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (new, mut other) = pair(30 + i, 30 + i);
+        (other.state, other.ended_at) = (end.into(), Some(1));
+        other.reference = Some("this reference".into());
+        state::force(&t.sdk, &other).await.unwrap();
+        assert!(
+            state::row(&t.sdk, &other.op).await.is_err(),
+            "{end}: pruned"
+        );
+        let earlier = format!("zether:other{}", 30 + i);
+        let named = if told { earlier.as_str() } else { "" };
+        assert_eq!(put(&new, named).await, want, "{end}, told {told}");
+        // the next case has a store without this stub
+        let get = t.store.inner.get("sdk.state".into(), String::new());
+        let i = get.await.unwrap().unwrap();
+        let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+        (v["references"], v["rev"]) = (json!({}), json!(i.rev + 1));
+        let b = serde_json::to_vec(&v).unwrap();
+        let policy = crate::vault::StorePolicy::default();
+        let done = t
+            .store
+            .inner
+            .put_if("sdk.state".into(), Some(i.rev), b, policy);
+        done.await.unwrap();
+    }
     // the write's own read is the one that looks
     let (new, other) = pair(21, 21);
     let name = new.payment.clone().unwrap();
@@ -5076,7 +5113,7 @@ async fn taxpay_reference_compared_in_the_write() {
         read_at: None,
         name,
         seen: state::Past::default(),
-        told: state::Told::new(),
+        told: state::Told::default(),
         record: None,
     };
     *t.store.late.lock().unwrap() = Some(serde_json::to_vec(&v).unwrap());

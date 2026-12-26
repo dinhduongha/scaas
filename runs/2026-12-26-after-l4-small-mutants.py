@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
-every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter).
+every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
+REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -44,7 +45,7 @@ _READ = """        // before the rows' states, never after them
 """
 _OVER = "at.is_some_and(|at| at >= *block) && "
 _LOOK = "let all = ops.iter().filter(|r| r.hidden == row.hidden).chain(main);"
-_ALL = "others.iter().all(|o| p.told.iter().any(|t| t.0 == o.0))"
+_ALL = "now.others.iter().all(shown)"
 
 TASKS = {}
 TASKS["AL2"] = [
@@ -64,7 +65,12 @@ TASKS["AL2"] = [
         WRITE,
         "of the same payment",
     ),
-    ("the-same-set-or-stale", [(STATE, _ALL, f"others.len() == p.told.len() && {_ALL}")], WRITE, "told, expired"),
+    (
+        "the-same-set-or-stale",
+        [(STATE, _ALL, f"now.others.len() == p.told.others.len() && {_ALL}")],
+        WRITE,
+        "told, expired",
+    ),
     (
         "a-spent-nonce-warns-of-nothing",
         [
@@ -109,7 +115,7 @@ TASKS["AL2"] = [
     ),
     (
         "a-pruned-spent-nonce-warns-of-nothing",
-        [(STATE, "filter(|p| p.1 != End::Expired)", "filter(|p| p.1 == End::Landed)")],
+        [(STATE, "&& end != End::Expired)", "&& end == End::Landed)")],
         WARNS,
         "consumed",
     ),
@@ -119,6 +125,66 @@ TASKS["AL2"] = [
         PAID,
         "warning.paid",
     ),
+]
+
+STUB = sdk("--lib", "op::state::tests::a_pruned_payment_keeps_the_references_it_paid")
+NAMED = sdk("--lib", "confidential::zether_tax::tests::taxpay_reference_name_keyed")
+PRUNED = sdk("--test confidential_tax", "tax_warns_paid_pay_id_after_the_prune")
+ZREAD = "clients/scaas-sdk/src/confidential/zether_tax_read.rs"
+PREAD = "clients/scaas-sdk/src/confidential/tax_read.rs"
+_OF = '[&b"reference/"[..], chain_uid, token, pay_id].concat()'
+_KEEPS = "filter(|_| was <= Some(end) && end != End::Expired)"
+
+TASKS["REFNAME"] = [
+    ("the-prune-drops-the-name", [(STATE, _KEEPS, "filter(|_| false)")], PRUNED, "PayIdPaid"),
+    (
+        "one-that-spent-nothing-warns",
+        [(STATE, _KEEPS, "filter(|_| was <= Some(end))")],
+        PRUNED,
+        "expired",
+    ),
+    ("a-lesser-end-adds-its-name", [(STATE, _KEEPS, "filter(|_| end != End::Expired)")], STUB, "consumed"),
+    ("an-overtaken-attempts-name-stays", [(STATE, "                references.remove(name);\n", "")], STUB, "landed"),
+    (
+        "the-stubs-name-alone",
+        [(STATE, "                held.insert(r.clone());", "                *held = [r.clone()].into();")],
+        STUB,
+        "consumed",
+    ),
+    (
+        "the-submit-looks-at-no-stub",
+        [(STATE, "add(&mut st.ops, &[], &st.references, now)?;", "add(&mut st.ops, &[], &References::new(), now)?;")],
+        WRITE,
+        "landed, told false",
+    ),
+    (
+        "the-review-looks-at-no-stub",
+        [(PTAX, "same_reference(&rows, &stubs,", "same_reference(&rows, &Default::default(),")],
+        PRUNED,
+        "consumed",
+    ),
+    (
+        "the-zether-review-looks-at-no-stub",
+        [(ZTAX, "same_reference(&t.rows, &t.stubs,", "same_reference(&t.rows, &Default::default(),")],
+        WARNS,
+        "consumed",
+    ),
+    ("a-payment-is-told-of-itself", [(STATE, "if here && of != name &&", "if here &&")], STUB, "p"),
+    (
+        "the-row-is-written-without-the-name",
+        [(SUBMIT, ".and_then(|p| p.told.reference.clone())", ".and_then(|_| None)")],
+        PRUNED,
+        "consumed",
+    ),
+    (
+        "the-pay-id-is-the-name",
+        [(PREAD, "then(|| keyed(seed, &of))", "then(|| keyed(seed, &of).map(|_| hex(pay_id)))")],
+        PRUNED,
+        "landed",
+    ),
+    ("one-name-for-every-token", [(ZREAD, _OF, _OF.replace("token, ", "&[0; 20], "))], NAMED, "contains(&one)"),
+    ("one-name-for-every-chain", [(ZREAD, _OF, _OF.replace("chain_uid, ", "&[0; 32], "))], NAMED, "contains(&one)"),
+    ("a-payments-kind-of-input", [(ZREAD, _OF, _OF.replace("reference/", "payment/"))], NAMED, "payment.contains"),
 ]
 
 TASKS["S13"] = [

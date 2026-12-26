@@ -757,6 +757,61 @@ async fn tax_warns_paid_pay_id() {
     assert_eq!(both, want);
 }
 
+/// OPL-0010, 8: the warning outlives the rows. A pruned payment that landed, or whose nonce was spent, warns by its own name, which
+/// is handed back; one that spent nothing warns of nothing; and what is left of any names no reference to who has no seed.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_warns_paid_pay_id_after_the_prune() {
+    let w = one_node().await;
+    sent(&w, pay(&w, from_invoice(&w, "a", invoice())).await.unwrap()).await;
+    let row = stored(&w).await["ops"][0].clone();
+    let name = row["payment"].as_str().unwrap();
+    let pay_id = row["message"]["args"]["payId"].as_str().unwrap();
+    for (i, (end, warns)) in [("expired", false), ("consumed", true), ("landed", true)]
+        .into_iter()
+        .enumerate()
+    {
+        edit(&w, |v| {
+            let mut r = row.clone();
+            (r["state"], r["ended_at"]) = (json!(end), json!(1));
+            (v["ops"], v["tax"]) = (json!([r]), json!({}));
+            (v["payments"], v["references"]) = (json!({}), json!({}));
+        })
+        .await;
+        // any later write prunes: here a review of another payment, whose reference is its own
+        let v =
+            w.s.confidential()
+                .pqz_tax_fit(w.pay(&format!("x{i}")))
+                .await;
+        assert!(v.unwrap().paid.is_empty(), "{end}: another reference");
+        let left = stored(&w).await;
+        assert_eq!(left["ops"], json!([]), "{end}: pruned");
+        let text = left.to_string();
+        assert!(!text.contains(&pay_id[2..]), "{end}: {text}");
+        let mut r = from_invoice(&w, &format!("b{i}"), invoice());
+        r.batch = "1".into();
+        if warns {
+            assert_eq!(paid_by(&w, &r).await, [name], "{end}");
+            r.paid_confirmed = vec![name.into()];
+        }
+        let p = pay(&w, r).await.unwrap();
+        let said = shown(&p, "warning.paid");
+        assert_eq!(said.is_some(), warns, "{end}: {said:?}");
+        let other = invoice_salted(0x5b);
+        let v =
+            w.s.confidential()
+                .pqz_tax_fit(from_invoice(&w, "c", other))
+                .await;
+        assert!(v.unwrap().paid.is_empty(), "{end}: another reference");
+    }
+}
+
+/// [`invoice`] under another salt: another reference.
+fn invoice_salted(b: u8) -> TaxInvoice {
+    let mut i = invoice();
+    i.reference.as_mut().unwrap().salt = hx(&[b; 32]);
+    i
+}
+
 /// OPL-0010, 8: of two payments of one reference prepared before either was sent the second is stale and nothing of it is written or
 /// sent. Shown the first and confirmed it goes through, whatever became of that one since; another reference is free.
 #[tokio::test(flavor = "multi_thread")]
@@ -769,9 +824,7 @@ async fn taxpay_reference_compared_at_submit() {
     };
     let one = pay(&w, on("a", 0)).await.unwrap();
     let two = pay(&w, on("b", 1)).await.unwrap();
-    let mut other = invoice();
-    other.reference.as_mut().unwrap().salt = hx(&[0x5b; 32]);
-    let mut free = from_invoice(&w, "c", other);
+    let mut free = from_invoice(&w, "c", invoice_salted(0x5b));
     free.batch = "2".into();
     let free = pay(&w, free).await.unwrap();
     let q = w.s.op().quote(two.clone(), SubmitPath::Gateway).await;

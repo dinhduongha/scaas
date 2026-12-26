@@ -1230,6 +1230,7 @@ impl Wallet {
                         imported: false,
                         attempt: None,
                         payment: None,
+                        reference: None,
                         read_at: None,
                         tried: None,
                         hidden: None,

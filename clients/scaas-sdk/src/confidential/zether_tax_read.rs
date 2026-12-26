@@ -695,9 +695,25 @@ struct Sealed {
 /// from the seed, so it says nothing of the id, which may be the seller's number, nor of the payee.
 pub(crate) fn pay_name(seed: &OpenSeed, payment: &str, payee: &W) -> Result<String, SdkError> {
     let of = [b"payment/", &payee[..], payment.as_bytes()].concat();
+    Ok(format!("zether:{}", keyed(seed, &of)?))
+}
+
+/// The name of the reference `pay_id` on (chain, token), for the rows of the payments that carry it and what their pruning leaves
+/// (OPL-0010, 8); `None`: no reference. Its input is of another kind than a payment's, so it is no payment's name.
+pub(crate) fn reference_name(
+    seed: &OpenSeed,
+    (chain_uid, token): (&W, &[u8; 20]),
+    pay_id: &W,
+) -> Result<Option<String>, SdkError> {
+    let of = [&b"reference/"[..], chain_uid, token, pay_id].concat();
+    let some = (*pay_id != [0; 32]).then(|| keyed(seed, &of));
+    some.transpose()
+}
+
+/// `of` under a key of the seed alone, 32 digits.
+fn keyed(seed: &OpenSeed, of: &[u8]) -> Result<String, SdkError> {
     let h = seed.wallet.zether_pool_spend([0; 32], [0; 32], [0; 20])?;
-    let digits = hex(&h.store_name(&of)?);
-    Ok(format!("zether:{}", digits.trim_start_matches("0x")))
+    Ok(hex(&h.store_name(of)?).trim_start_matches("0x").to_owned())
 }
 
 /// What seals the records of payments from the balance of `ua`: its own spend handle under the UA's scope, so it names no pool.
@@ -1110,19 +1126,9 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     }
 }
 
-/// What a review says of this seed's other payments.
-pub(crate) struct Others {
-    /// [`others`]' first answer
-    pub last_account: Option<W>,
-    /// those on the same token whose rows are gone and that landed, or may have (their nonce is spent): name and reference, salt
-    /// and `payNo`
-    pub paid: Vec<(String, (W, W))>,
-}
-
 /// The tax account of this seed's latest other payment to the same seller on the same token: from whichever of its accounts; from a
 /// note of that pool, by the shelf `notes`; and by its row among `rows`, whoever of the seed owned it, its record kept or lost.
-/// With it the references of those whose rows are gone and that were paid or may have been, as far as their records are kept.
-pub(crate) async fn others(
+pub(crate) async fn last_account(
     sdk: &Sdk,
     seed: &OpenSeed,
     #[cfg(feature = "zether-anon")] notes: Option<(
@@ -1132,10 +1138,9 @@ pub(crate) async fn others(
     own: &str,
     now: &Kept,
     rows: &[state::Row],
-) -> Result<Others, SdkError> {
+) -> Result<Option<W>, SdkError> {
     let mut others = vec![];
-    let (taxes, made) = state::kept_taxes(sdk).await?;
-    for (k, v) in taxes {
+    for (k, v) in state::kept_taxes(sdk).await? {
         let from = Sealed::deserialize(&v).ok().map(|s| unhex(&s.from));
         let from = from.and_then(|f| W::try_from(f.ok()?).ok());
         if let Some(ua) = from.filter(|_| k.starts_with("zether:") && k != own) {
@@ -1169,9 +1174,6 @@ pub(crate) async fn others(
         }
     }
     others.retain(|(_, r)| (&r.read.chain, r.read.token) == (&now.chain, now.token));
-    let paid = others.iter().filter(|(n, _)| made.contains(n));
-    let paid = paid.filter_map(|(n, r)| Some((n.clone(), r.meta?)));
-    let paid = paid.collect();
     let kept = others
         .into_iter()
         .filter(|(_, r)| !r.built.is_empty() && r.read.payee == now.payee)
@@ -1187,8 +1189,5 @@ pub(crate) async fn others(
         (of && here && to()).then(|| Some((r.read_at?, account()?)))?
     });
     let last = kept.chain(named).max_by_key(|r| r.0);
-    Ok(Others {
-        last_account: last.map(|r| r.1),
-        paid,
-    })
+    Ok(last.map(|r| r.1))
 }

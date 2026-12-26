@@ -27,8 +27,8 @@ use super::zether_tax::{
 };
 use super::zether_tax_fit::TaxForm;
 use super::zether_tax_read::{
-    others, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place, Record,
-    Slot,
+    last_account, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place,
+    Record, Slot,
 };
 use crate::op::pool_door::{tax_doors, Door, Job, TaxDoor};
 use crate::op::row::{Counted, Ends, PoolAttempt, PoolRow};
@@ -499,7 +499,7 @@ async fn plan(
         (k.meta, k.deposits) = (known, Some(counts.clone()));
         slot.keep(&k).await?;
     }
-    let others = others(
+    let last_account = last_account(
         sdk,
         &set,
         Some((&shelf, &h)),
@@ -517,7 +517,8 @@ async fn plan(
         auditor: auditor.as_ref(),
         auditor_check: 0,
         seal: r.reference.seal,
-        others,
+        last_account,
+        by: (&*set, at.chain_uid),
     };
     let (reference, mut fields, told) = of.side()?;
     let delivery = request.is_some();

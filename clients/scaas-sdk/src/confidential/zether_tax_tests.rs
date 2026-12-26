@@ -1425,7 +1425,7 @@ async fn ztax_record_sealed_at_rest() {
     assert!(in_clear(&t, &secrets).is_empty(), "after the review");
     let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
     assert!(in_clear(&t, &secrets).is_empty(), "after the submit");
-    let held = state::kept_taxes(&t.s).await.unwrap().0;
+    let held = state::kept_taxes(&t.s).await.unwrap();
     let text = serde_json::to_string(&held).unwrap();
     assert!(!text.contains("order-7f3a"), "the caller's id");
     // the control: the same record written in clear is found, in both words
@@ -1457,12 +1457,7 @@ async fn ztax_record_that_does_not_open_is_lost() {
     let t = T::one().await;
     let r = t.pay("a");
     let v = t.review(&r).await.unwrap();
-    let (at, good) = state::kept_taxes(&t.s)
-        .await
-        .unwrap()
-        .0
-        .pop_first()
-        .unwrap();
+    let (at, good) = state::kept_taxes(&t.s).await.unwrap().pop_first().unwrap();
     let text = good["record"].as_str().unwrap().to_owned();
     let form: Value = serde_json::from_str(&text).unwrap();
     let mut changed = vec![("no form", "{}".to_owned())];
@@ -1490,7 +1485,7 @@ async fn ztax_record_that_does_not_open_is_lost() {
     }
     // under another payment's id it is no record of that one
     t.review(&t.pay("b")).await.unwrap();
-    let held = state::kept_taxes(&t.s).await.unwrap().0;
+    let held = state::kept_taxes(&t.s).await.unwrap();
     let b = held.keys().find(|k| **k != at).unwrap();
     t.damage(b, &held[&at]).await;
     assert!(t.kept("b").await.unwrap().is_none());
@@ -1499,13 +1494,13 @@ async fn ztax_record_that_does_not_open_is_lost() {
     let mut other = r.clone();
     other.account = RELAYER;
     assert_eq!(code(t.review(&other).await), "Ok");
-    assert_ne!(state::kept_taxes(&t.s).await.unwrap().0[&at], held[&at]);
+    assert_ne!(state::kept_taxes(&t.s).await.unwrap()[&at], held[&at]);
     // lost while its operation is in flight: no second payment on another nonce, `PaymentLanded` once that landed
     let v = t.review(&r).await.unwrap();
     let p = t.prepare(&r, &v.confirm).await.unwrap();
     let first = p.id();
     t.submit(p).await;
-    let mut bad = state::kept_taxes(&t.s).await.unwrap().0[&at].clone();
+    let mut bad = state::kept_taxes(&t.s).await.unwrap()[&at].clone();
     bad["record"] = json!("{}");
     t.damage(&at, &bad).await;
     assert_eq!(code(t.both(&r).await), "LaneCommitted", "in flight");
@@ -1620,13 +1615,14 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
     // another reference
     let v = t.review(&t.pay("c")).await.unwrap();
     assert!(of(&v, "warning.paid").is_none());
-    // its row gone and the wallet started again: its record has the reference, and how it ended says whether it was paid
+    // its row and its record gone and the wallet started again: what the pruning left has the reference and how it ended
     let row = state::row(&t.s, &op).await.unwrap();
     let mut t = t;
     for (end, warns) in [("expired", false), ("consumed", true), ("landed", true)] {
         state::force(&t.s, &row).await.unwrap();
         t.ended_long_ago(&op, end).await;
         assert!(state::row(&t.s, &op).await.is_err(), "{end}");
+        t.edit(|v| v["tax"] = json!({}));
         t = t.restarted().await;
         let paid = async |r| of(&t.review(r).await.unwrap(), "warning.paid");
         // no operation is left to name: the payment's own name is
@@ -1639,6 +1635,27 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
             "{end}: another reference"
         );
     }
+}
+
+/// OPL-0010, 8: the name of a reference is of its chain, its token and its `payId`, under the seed: no payment's name, and none
+/// without a reference.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_name_keyed() {
+    let t = T::one().await;
+    let seed = t.s.open_seed(&t.seed).unwrap();
+    let name = |uid: u8, token: u8, id: u8| {
+        reference_name(&seed, (&[uid; 32], &[token; 20]), &[id; 32]).unwrap()
+    };
+    let one = name(1, 2, 3).unwrap();
+    assert_eq!(name(1, 2, 3).as_ref(), Some(&one));
+    let of = [(9, 2, 3), (1, 9, 3), (1, 2, 9)].map(|(a, b, c)| name(a, b, c).unwrap());
+    assert!(!of.contains(&one) && of[0] != of[1] && of[1] != of[2]);
+    assert_eq!(name(1, 2, 0), None);
+    // the same bytes as a payment's id, to a payee of the first of them
+    let mut input = [&[1; 32][..], &[2; 20], &[3; 32]].concat();
+    let id = String::from_utf8(input.split_off(32)).unwrap();
+    let payment = pay_name(&seed, &id, &[1; 32]).unwrap();
+    assert!(!payment.contains(&one));
 }
 
 /// ZTX-0003: an invoice made and signed by the seller's Zether key is checked before anything is asked; a wrong signature builds

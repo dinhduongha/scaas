@@ -10,7 +10,7 @@
 //! Built for the tokens whose keys the registry checks (`PRECOMPILE`). A token of the off-chain verifier takes the payer's
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
-use super::tax_read::{build_read, Ask, Record, Slot};
+use super::tax_read::{build_read, reference_name, Ask, Record, Slot};
 use crate::op::follow;
 use crate::op::{
     dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, OpState, Prepared, ReviewField, Source,
@@ -444,7 +444,7 @@ async fn before_proof(
     // one of another token or chain is a lost one, as one that does not open: what was sent there answers below, by its rows
     let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
     let lost = slot.was.is_some() && held.is_none();
-    let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
+    let (rows, ..) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
     let mut looks = vec![];
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
@@ -456,7 +456,7 @@ async fn before_proof(
         looks.push((own, now));
     }
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
-    let (mut rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
+    let (mut rows, past, stubs) = state::rows_and_past(sdk, &slot.name, None).await?;
     // a hidden set's payment is shown in that set alone (ZAP-0078)
     rows.retain(|x| x.hidden.is_none());
     let all = past.with(looks.iter().map(|(x, now)| (*x, now))).0;
@@ -563,8 +563,11 @@ async fn before_proof(
         None => [0; 32],
     };
     let token = hex(&t);
-    let told = state::same_reference(&rows, &slot.name, (&r.chain, &token), &hex(&pay_id));
-    paid.extend(told.iter().map(|x| x.1.clone()));
+    let name = reference_name(&key.0, (&w32(&chain_profile.chain_uid)?, &t), &pay_id)?;
+    let at = (r.chain.as_str(), token.as_str());
+    let told = state::same_reference(&rows, &stubs, &slot.name, at, &hex(&pay_id), name);
+    // one whose rows are pruned by the payment's own name
+    paid.extend(told.others.iter().map(|x| x.1.clone()));
     told_of(&paid, &r.paid_confirmed)?;
     if !paid.is_empty() {
         let v = paid.join(", ");
