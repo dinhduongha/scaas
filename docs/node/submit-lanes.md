@@ -1439,8 +1439,9 @@ setting; on `instant` F is the head, and a row waits only for an answer at or ab
    receipt goes away before that, the nonce is tracked again and what becomes final at it decides: a success is
    `mined` under its hash; a failure ends under 1, and unspent it is `reverted`, the state table's
    [`mined` to `reverted`](job-api.md#mined-then-reverted), which only then has code behind it. Spent, the operation
-   took effect once through another transaction and the row keeps `mined`: the table has no step to `consumed`, and
-   whether it gets one is open.
+   took effect once through another transaction and the row keeps `mined` (controller call 2026-12-27): that it took
+   effect once is what `mined` tells a consumer; its hash is then a wrong pointer, and the final event names the
+   right one. The table gets no step to `consumed`.
 
 **Cost to a lane:** no place and no stop; one look at the final head a round, shared, and only while something waits;
 a few requests a failed job, once, when F reaches B. **Tests,** on a mock chain with two backends behind one URL and
@@ -1452,6 +1453,32 @@ the fee is spent once; a gap-filler's receipt puts a job of many orders back onl
 a simulation refused at one block with the mark read at another is not `dead`; a `mined` whose block goes away is
 tracked again, and a final failed receipt with the mark unspent makes it `reverted`; on `instant` a failed receipt is
 `reverted` by the first read at or above B.
+
+<a id="final-failure-refusal"></a>**The families: a refusal ends a job `dead` only by a block past it** (controller
+calls 2026-12-27, the class of review row E-1b on the families' shared path; SPECIFIED, no code). A job never sent
+whose build is refused, or whose payload a check refuses, ends `dead` once its mark reads unused
+([NODE-LANE-0009](#NODE-LANE-0009)). Behind one URL the refusal may come from a backend that is ahead and "unused"
+from one that is behind: the operation has landed through another sender, and a payer told `dead` signs again. Only
+some families' refusals name their height, so one rule holds for all of them, for a refused build and for a payload
+check alike. **`dead` needs the mark read unused in a block whose own time is past the moment of the job's first
+refusal by `EXPIRY_GRACE`** (30 s, the existing figure). A backend that is behind cannot answer with such a block, and
+[the expiry read](#expiry-family-read) already takes a block's own time with the mark; the mark's read is taken from
+the operation alone, as `op_consumed` takes it. The moment is on this node's clock and the block's time on the
+chain's: the 30 s bound an error of the clocks and do not remove it, as for the expiry read. It is the moment of the
+first refusal, not of the latest, or a job refused again at each claim would never end; it is kept in memory by job,
+and a restart starts it once more, so the job ends later and never sooner. Until then the job waits, held by nothing
+but its digest, is looked at in a later round, and its row shows the refusal's own reason, so a payer sees at once
+why. Spent is `consumed`, as before. **By family** (the node's own reading at `9f5bf7ff2`, not run): NEAR, Algorand,
+Cosmos, Solana, Aptos and Soroban carry the rule with the state their expiry read takes; Sui is not in the class, its
+dry-run refusal ends `consumed` with `unknown:`; GRAM has no expiry read (PLANNED, and it stays so here), and until it
+has one a refused GRAM job never sent ends `consumed` with `unknown:`, never `dead`; Hedera follows point 5 above
+through the guard it shares with the EVM lane, the pinned read not yet checked against the relay for this use.
+**Cost:** a refused job never sent waits about 30 s and the chain's finality, and holds one of the pull path's 50 rows
+meanwhile ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)). **Tests,** on the families' runner with a mock chain of two
+backends: a refusal whose mark reads unused in a block not yet 30 s past it ends nothing, and the row shows the
+refusal's reason; the same read in a block past it ends `dead`; spent, `consumed`; a second refusal of the job does
+not move the moment; a restart starts it again; a payload check's refusal waits the same way; a refused GRAM job ends
+`consumed` with `unknown:`.
 
 **Where the facts were read.** NEAR's from `near-primitives` 0.38.1. Cosmos's handler, its codes and what a failed
 result carries from Cosmos SDK v0.53.6 and CometBFT v0.38.21, the releases of the devnet's `wasmd` v0.61.15. Hedera's
