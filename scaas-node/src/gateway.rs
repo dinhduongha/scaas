@@ -10,19 +10,20 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::sync::mpsc;
 use tower::limit::GlobalConcurrencyLimitLayer;
 
 use crate::breaker::Breaker;
 use crate::chain::{Chain, SimError};
 use crate::dex::venue::{Venue, VenueError};
 use crate::dex::WireOrder;
+use crate::external_pull::OwnQueue;
 use crate::submit::{now, work_from_job, work_of_op, Work};
 
 #[derive(Clone)]
 pub struct GwChain {
     pub chain: Arc<Chain>,
-    pub tx: mpsc::Sender<Work>,
+    /// The chain's own queue (NODE-GW-0011), the one its lanes take rows from.
+    pub queue: Arc<OwnQueue>,
     pub tokens: Arc<RwLock<Vec<Address>>>,
     /// Sổ lệnh + thanh toán của `SCaaSDex` trên chain này (R35); None = chain không có DEX.
     pub dex: Option<Arc<Venue>>,
@@ -251,19 +252,6 @@ fn sim_reply(e: SimError) -> Reply {
     }
 }
 
-async fn enqueue(c: &GwChain, w: Work, status: &str) -> Reply {
-    // try_send: lane đứng (cầu dao mở, R55) ⇒ kênh đầy ⇒ 503 ngay, không treo request.
-    if let Err(e) = c.tx.try_send(w) {
-        let why = if matches!(e, mpsc::error::TrySendError::Full(_)) {
-            "submit busy"
-        } else {
-            "submit stopped"
-        };
-        return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({"error": why})));
-    }
-    (StatusCode::ACCEPTED, Json(json!({"status": status})))
-}
-
 /// The one place a `/v1/ua-metatx` request becomes `Work`: the job path's `ua_metatx` struct job (R84 normalization, the hex
 /// refusals, `auth` decoded as `UASig`), before the simulation.
 fn ua_work_of(r: UaReq, fee_recipient: Option<Address>) -> Result<Work, Reply> {
@@ -282,40 +270,156 @@ fn fresh(valid_until: U256) -> Result<u64, Reply> {
     Ok(valid_until.saturating_to())
 }
 
-/// The guard (the same one the lane runs again): a refusal is the client's 400 before any simulation, never a 202; then the
-/// simulation; G2: the typed digest computed here keeps one intent sent twice from being two outer transactions.
-///
-/// Fable recheck 5 R5-4: a refusal (4xx) read while a failover endpoint answered is no verdict: 503, the client retries.
-async fn relay(c: &GwChain, w: Work) -> Reply {
-    let mark = c.chain.failover_answers();
-    let r = relay_checked(c, w).await;
-    if r.0.is_client_error() && c.chain.failover_answers() != mark {
-        return unavailable(crate::adapters::evm::failover_answer(
-            r.1["error"].as_str().unwrap_or_default(),
-        ));
-    }
-    r
+/// What the door stores of an item: the route's job form (NODE-GW-0011).
+struct Item<'a> {
+    kind: &'static str,
+    payload: Value,
+    /// the object that holds `mode` and `relayer`
+    envelope: &'a Value,
+    /// a `PqChat` topic record's op (NODE-GW-0009)
+    topic: Option<&'a Value>,
 }
 
-async fn relay_checked(c: &GwChain, mut w: Work) -> Reply {
-    if let Err(e) = c.guard.check(&c.chain, &w).await {
-        return match SimError::from(e) {
+/// The relayer the item is bound to and that lane's label, `None` when it is no lane of ours (NODE-JOB-0008).
+fn bound_lane<'a>(c: &'a GwChain, e: &Value) -> Option<(Address, Option<&'a String>)> {
+    let mode = &e["mode"];
+    let mode = mode.as_u64().or_else(|| mode.as_str()?.parse().ok())?;
+    if mode & u64::from(crate::metatx::MODE_RESTRICT_RELAYER) == 0 {
+        return None;
+    }
+    let relayer: Address = e["relayer"].as_str()?.parse().ok()?;
+    let ours = |l: &&String| l.parse() == Ok(relayer);
+    Some((relayer, c.queue.labels.values().find(ours)))
+}
+
+/// NODE-GW-0011: the item admitted, then its row committed, then the answer. The lane finds the row in the store.
+///
+/// Fable recheck 5 R5-4: a refusal (4xx) read while a failover endpoint answered is no verdict: 503, the client retries.
+async fn relay(c: &GwChain, mut w: Work, item: Item<'_>) -> Reply {
+    use crate::store::{now_ms, Accept};
+    let (mark, until) = (c.chain.failover_answers(), w.envelope_until);
+    let bound = bound_lane(c, item.envelope);
+    let id = match admit(c, &mut w, &item, bound).await {
+        Ok(id) => id,
+        Err(r) if r.0.is_client_error() && c.chain.failover_answers() != mark => {
+            return unavailable(crate::adapters::evm::failover_answer(
+                r.1["error"].as_str().unwrap_or_default(),
+            ))
+        }
+        Err(r) => return r,
+    };
+    let (store, intent) = (&c.queue.store, format!("{id:#x}"));
+    let payload = serde_json::to_vec(&item.payload).expect("a Value serialises");
+    let new = crate::store::NewJob {
+        namespace: crate::external_pull::GATEWAY_NAMESPACE.into(),
+        origin: gateway_origin(&intent),
+        client_ref: None,
+        chain_key: c.queue.chain_key.clone(),
+        kind: item.kind.into(),
+        digest: w.digest().map(|d| d.0),
+        payload_hash: alloy::primitives::keccak256(&payload).0,
+        payload,
+        valid_until: i64::try_from(until).unwrap_or(i64::MAX),
+        valid_until_block: None,
+        lane_hint: bound.and_then(|b| b.1.cloned()),
+        bus_scope: "restricted".into(),
+        private_window_secs: 0,
+    };
+    let taken = match store.accept(&new, now_ms()).await {
+        // one digest signed twice (a PQ signature is not unique), or two posts racing: the stored row stands
+        Ok(Accept::IdempotencyMismatch { uid }) => store
+            .job(uid)
+            .await
+            .map(|r| r.map_or(Accept::DuplicateDigest, Accept::Existing)),
+        Ok(Accept::Expired) => return bad("expired"),
+        a => a,
+    };
+    let out = accepted(taken, &intent);
+    if let (Some(op), StatusCode::ACCEPTED) = (item.topic, out.0) {
+        let _ = c.guard.topic_intake(op, &w.data, now(), true);
+    }
+    out
+}
+
+/// The answer to an insert, on every durable door.
+fn accepted(a: crate::store::Result<crate::store::Accept>, intent: &str) -> Reply {
+    use crate::store::Accept;
+    let ok = |code, state: &str| (code, Json(json!({"status": state, "intent_id": intent})));
+    match a {
+        Ok(Accept::Created(_)) => ok(StatusCode::ACCEPTED, "queued"),
+        Ok(Accept::Existing(row)) => ok(StatusCode::OK, row.state.as_str()),
+        Ok(Accept::DuplicateDigest) => ok(StatusCode::OK, "queued"),
+        Ok(Accept::Quota) => refuse(
+            StatusCode::TOO_MANY_REQUESTS,
+            "QUOTA",
+            "the gateway's live jobs on this chain are at their cap",
+        ),
+        Ok(Accept::Expired) => refuse(StatusCode::BAD_REQUEST, "EXPIRED", "valid_until passed"),
+        Ok(a) => payload_refused(format!("{a:?}")),
+        Err(e) => store_busy(e),
+    }
+}
+
+fn store_busy(e: impl std::fmt::Display) -> Reply {
+    refuse(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "SUBMIT_BUSY",
+        format!("store: {e}"),
+    )
+}
+
+/// The item's intent id once it may be stored; `Err` is the answer. A stored row answers before the guard's reads and the simulation;
+/// then the guard (the same one the lane runs again): a refusal is the client's 400 before any simulation, never a 202; then the
+/// simulation, from the lane a bound item is for, the only sender the contract takes.
+async fn admit(
+    c: &GwChain,
+    w: &mut Work,
+    item: &Item<'_>,
+    bound: Option<(Address, Option<&String>)>,
+) -> Result<alloy::primitives::B256, Reply> {
+    let digest = crate::guard::fill_digest(&c.chain, w).await;
+    let id = w.digest().unwrap_or_else(|| w.call_key());
+    if digest.is_ok() {
+        let origin = gateway_origin(&format!("{id:#x}"));
+        let ns = crate::external_pull::GATEWAY_NAMESPACE;
+        match c.queue.store.job_by_origin(ns, &origin).await {
+            Ok(None) => {}
+            Ok(Some(row)) => {
+                let stored = crate::store::Accept::Existing(row);
+                return Err(accepted(Ok(stored), &format!("{id:#x}")));
+            }
+            Err(e) => return Err(store_busy(e)),
+        }
+    }
+    // NODE-GW-0009: the operator's switch, the signing key's hourly bucket, a call taken this hour answered as queued
+    if let Some(op) = item.topic {
+        match c.guard.topic_intake(op, &w.data, now(), false) {
+            Ok(true) => {}
+            Ok(false) => {
+                let dup = crate::store::Accept::DuplicateDigest;
+                return Err(accepted(Ok(dup), &format!("{id:#x}")));
+            }
+            Err(e) => return Err(bad(e)),
+        }
+    }
+    if let Err(e) = c.guard.check(&c.chain, w).await {
+        return Err(match SimError::from(e) {
             SimError::Revert(r) => bad(r),
             t => sim_reply(t),
-        };
+        });
     }
     // group 3f (spec §11.1): a PQZ debit's verdict, rebuilt as on the lane (which reuses it), before the simulation; round 3t: a
     // `PQZ_FEE_MISMATCH` is the job's own (422 here), though the lane keeps such a job queued (a decrease may restore the word)
-    if let Err(e) = c.guard.pqz_fill(&c.chain, &mut w).await {
-        return fill_reply(e);
-    }
-    if let Err(e) = c.chain.simulate(w.to, w.data.clone()).await {
-        return sim_reply(e);
-    }
-    if let Err(e) = crate::guard::fill_digest(&c.chain, &mut w).await {
-        return sim_reply(e);
-    }
-    enqueue(c, w, "queued").await
+    c.guard.pqz_fill(&c.chain, w).await.map_err(fill_reply)?;
+    let from = match bound {
+        Some((r, None)) => return Err(bad(format!("RELAYER_NOT_OURS: {r:#x}"))),
+        Some((r, _)) => r,
+        None => c.chain.address(),
+    };
+    let sim = c.chain.simulate_from(from, w.to, w.data.clone()).await;
+    sim.map_err(sim_reply)?;
+    digest.map_err(sim_reply)?;
+    Ok(id)
 }
 
 async fn post_metatx(State(s): State<AppState>, Json(r): Json<SignedReq>) -> Reply {
@@ -342,8 +446,23 @@ async fn post_ua_metatx(State(s): State<AppState>, Json(r): Json<UaReq>) -> Repl
         Err(e) => return e,
     };
     // the UA ledger (`registry() ≠ 0`) only for a derived `from` or `to`: the guard's (R44, step 7a)
+    let mut payload = json!({"token": r.token, "m": r.m, "auth": r.auth});
+    for (k, v) in [("struct", &r.struct_), ("contract", &r.contract)] {
+        if let Some(v) = v {
+            payload[k] = json!(v);
+        }
+    }
+    let envelope = r.m.clone();
     match ua_work_of(r, c.fee_recipient) {
-        Ok(w) => relay(c, w).await,
+        Ok(w) => {
+            let item = Item {
+                kind: "ua_metatx",
+                payload,
+                envelope: &envelope,
+                topic: None,
+            };
+            relay(c, w, item).await
+        }
         Err(e) => e,
     }
 }
@@ -383,7 +502,7 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
         Ok(c) => c,
         Err(e) => return e,
     };
-    let (w, _) = match work_of_op(None, &r.op, c.fee_recipient) {
+    let (w, ua) = match work_of_op(None, &r.op, c.fee_recipient) {
         Ok(x) => x,
         Err(e) => return bad(format!("{e:#}")),
     };
@@ -399,6 +518,8 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
         if let Err(e) = chain_of(&s, r.chain, w.to) {
             return e;
         }
+    } else if c.queue.paused() {
+        return bad("chain not active");
     }
     // the bound of `/v1/metatx` on an address entry's `signature`
     if let Some(Err(e)) = r.op.get("signature").and_then(Value::as_str).map(sig_bytes) {
@@ -407,20 +528,18 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
     if let Err(e) = fresh(U256::from(w.valid_until)) {
         return e;
     }
-    // NODE-GW-0009: the operator's switch, the signing key's hourly bucket, a call taken this hour answered as queued
-    if topic {
-        match c.guard.topic_intake(&r.op, &w.data, now(), false) {
-            Ok(true) => {}
-            Ok(false) => return (StatusCode::OK, Json(json!({"status": "queued"}))),
-            Err(e) => return bad(e),
-        }
-    }
-    let (op, data) = (r.op, w.data.clone());
-    let out = relay(c, w).await;
-    if topic && out.0 == StatusCode::ACCEPTED {
-        let _ = c.guard.topic_intake(&op, &data, now(), true);
-    }
-    out
+    let signed = w.typed.as_ref().is_some_and(|t| t.struct_hash.is_some());
+    let item = Item {
+        kind: match (ua, signed) {
+            (true, _) => "ua_metatx",
+            (_, true) => "metatx",
+            _ => "call",
+        },
+        payload: r.op.clone(),
+        envelope: &r.op["envelope"],
+        topic: topic.then_some(&r.op),
+    };
+    relay(c, w, item).await
 }
 
 // ------------------------------------------------------------------- `/v1/ops` (plan T28, gateway.md)
@@ -573,33 +692,8 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         bus_scope: "restricted".into(),
         private_window_secs: 0,
     };
-    use crate::store::Accept;
-    match c.store.accept(&new, crate::store::now_ms()).await {
-        Ok(Accept::Created(_)) => (
-            StatusCode::ACCEPTED,
-            Json(json!({"status": "queued", "intent_id": intent})),
-        ),
-        Ok(Accept::Existing(row)) => (
-            StatusCode::OK,
-            Json(json!({"status": row.state.as_str(), "intent_id": intent})),
-        ),
-        Ok(Accept::DuplicateDigest) => (
-            StatusCode::OK,
-            Json(json!({"status": "queued", "intent_id": intent})),
-        ),
-        Ok(Accept::Quota) => refuse(
-            StatusCode::TOO_MANY_REQUESTS,
-            "QUOTA",
-            "the gateway's live jobs are at their cap",
-        ),
-        Ok(Accept::Expired) => refuse(StatusCode::BAD_REQUEST, "EXPIRED", "valid_until passed"),
-        Ok(a) => payload_refused(format!("{a:?}")),
-        Err(e) => refuse(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "SUBMIT_BUSY",
-            format!("store: {e}"),
-        ),
-    }
+    let now = crate::store::now_ms();
+    accepted(c.store.accept(&new, now).await, &intent)
 }
 
 fn gateway_origin(intent: &str) -> crate::store::Origin {
@@ -623,12 +717,12 @@ async fn get_intent(
             "no gateway intent with this id",
         )
     };
-    // every family chain shares one store; the first answers
-    let Some(c) = s.families.values().next() else {
+    // every chain shares one store; the first answers
+    let evm = s.chains.values().map(|c| &c.queue.store);
+    let Some(store) = s.families.values().map(|c| &c.store).chain(evm).next() else {
         return not_found();
     };
-    match c
-        .store
+    match store
         .job_by_origin(
             crate::external_pull::GATEWAY_NAMESPACE,
             &gateway_origin(&id),
@@ -643,11 +737,7 @@ async fn get_intent(
             (StatusCode::OK, Json(v))
         }
         Ok(None) => not_found(),
-        Err(e) => refuse(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "SUBMIT_BUSY",
-            format!("store: {e}"),
-        ),
+        Err(e) => store_busy(e),
     }
 }
 
@@ -807,6 +897,7 @@ async fn dex_orders(State(s): State<AppState>, Query(q): Query<MarketQuery>) -> 
 mod tests {
     use super::*;
     use crate::abi::UAMetaTransfer;
+    use crate::external_pull::tests::Rows;
     use axum::body::Body;
     use axum::http::Request;
 
@@ -960,10 +1051,10 @@ mod tests {
             ..Default::default()
         });
         k.balance(1);
-        let (tx, _rx) = mpsc::channel(1);
+        let rx = Rows::new(&cfg.chain_key()).await;
         let gw = GwChain {
             chain: Arc::new(Chain::with_signer(&cfg, signer).unwrap()),
-            tx,
+            queue: rx.queue.clone(),
             tokens: Arc::new(RwLock::new(vec![token])),
             dex: None,
             breaker: Some(Arc::new(Mutex::new(k))),
@@ -1023,13 +1114,13 @@ mod tests {
         };
         let token = Address::repeat_byte(0xcd);
         let tokens = Arc::new(RwLock::new(vec![token]));
-        let (tx, mut rx) = mpsc::channel(1);
+        let mut rx = Rows::new(&cfg.chain_key()).await;
         let gw = GwChain {
             chain: Arc::new(
                 Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random())
                     .unwrap(),
             ),
-            tx,
+            queue: rx.queue.clone(),
             tokens: tokens.clone(),
             dex: None,
             breaker: None,
@@ -1059,7 +1150,7 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&b)
         );
-        assert!(rx.try_recv().is_err(), "nothing queued");
+        assert!(rx.try_recv().await.is_err(), "nothing queued");
     }
 
     /// Fable recheck 5 R5-4: the same refusal read on a failover endpoint (the first down) is no verdict: 503 with
@@ -1088,13 +1179,13 @@ mod tests {
         };
         let token = Address::repeat_byte(0xcd);
         let tokens = Arc::new(RwLock::new(vec![token]));
-        let (tx, mut rx) = mpsc::channel(1);
+        let mut rx = Rows::new(&cfg.chain_key()).await;
         let gw = GwChain {
             chain: Arc::new(
                 Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random())
                     .unwrap(),
             ),
-            tx,
+            queue: rx.queue.clone(),
             tokens: tokens.clone(),
             dex: None,
             breaker: None,
@@ -1124,7 +1215,7 @@ mod tests {
             b.contains("FAILOVER_ANSWER") && b.contains("CHAIN_UID_MISMATCH"),
             "{b}"
         );
-        assert!(rx.try_recv().is_err(), "nothing queued");
+        assert!(rx.try_recv().await.is_err(), "nothing queued");
     }
 
     /// A `/v1/ua-metatx` request with a FIXED fee (ids).
@@ -1240,7 +1331,7 @@ mod tests {
     async fn gateway(
         code: &'static str,
         tokens: Vec<Address>,
-    ) -> (Router, mpsc::Receiver<Work>, Arc<Mutex<Vec<String>>>) {
+    ) -> (Router, Rows, Arc<Mutex<Vec<String>>>) {
         let log: Arc<Mutex<Vec<String>>> = Default::default();
         let l2 = log.clone();
         let uid = crate::typed::testkit::vectors()["ops"]["Wrap"]["domains"]["token"]["domain"]
@@ -1279,7 +1370,11 @@ mod tests {
                             r["params"][0]["to"].as_str().unwrap_or_default().parse().unwrap_or_default())}),
                     "eth_call" => json!({"jsonrpc": "2.0", "id": r["id"], "result": uid}),
                     "eth_getCode" => json!({"jsonrpc": "2.0", "id": r["id"], "result": code}),
-                    "eth_estimateGas" => json!({"jsonrpc": "2.0", "id": r["id"], "result": "0x5208"}),
+                    "eth_estimateGas" => {
+                        let from = r["params"][0]["from"].as_str().unwrap_or("none").to_lowercase();
+                        l2.lock().unwrap().push(format!("from {from}"));
+                        json!({"jsonrpc": "2.0", "id": r["id"], "result": "0x5208"})
+                    }
                     _ => json!({"jsonrpc": "2.0", "id": r["id"], "error": {"code": -32603, "message": "no"}}),
                 })
             }
@@ -1299,7 +1394,7 @@ mod tests {
             ..Default::default()
         };
         let tokens = Arc::new(RwLock::new(tokens));
-        let (tx, rx) = mpsc::channel(4);
+        let rx = Rows::new(&cfg.chain_key()).await;
         let gw = GwChain {
             chain: Arc::new(
                 crate::chain::tests::pinned_chain(
@@ -1308,7 +1403,7 @@ mod tests {
                 )
                 .unwrap(),
             ),
-            tx,
+            queue: rx.queue.clone(),
             tokens: tokens.clone(),
             dex: None,
             breaker: None,
@@ -1396,7 +1491,7 @@ mod tests {
                     "{kind} {}: {body}",
                     r.entry
                 );
-                assert!(rx.try_recv().is_err(), "{kind} {}: queued", r.entry);
+                assert!(rx.try_recv().await.is_err(), "{kind} {}: queued", r.entry);
                 assert!(log.lock().unwrap().is_empty(), "{kind} {}", r.entry);
             }
         }
@@ -1428,10 +1523,15 @@ mod tests {
     /// A `POST /v1/ua-metatx` body: a `UAMetaTransfer` `from` → `to` (ids) on the served token, `auth` a native `UASig` signed by
     /// the vector's key over the token's digest; a placeholder signature where `from` is not the key's.
     fn ua_body(from: B256, to: B256) -> Value {
+        ua_body_with(from, to, |_| {})
+    }
+
+    fn ua_body_with(from: B256, to: B256, change: impl FnOnce(&mut Value)) -> Value {
         let (chain, token, uid, key) = served();
         let z = format!("{:#x}", Address::ZERO);
-        let m = json!({"from": format!("{from:#x}"), "to": format!("{to:#x}"), "value": "1", "entryRef": format!("{:#x}", B256::ZERO),
+        let mut m = json!({"from": format!("{from:#x}"), "to": format!("{to:#x}"), "value": "1", "entryRef": format!("{:#x}", B256::ZERO),
             "batch": "0", "nonce": "0", "validUntil": "4000000000", "mode": 0, "relayer": z, "fee": "0", "feeRecipient": z});
+        change(&mut m);
         let mut sig = format!("0x{}", "11".repeat(65));
         if from == key.address().into_word() {
             let h = crate::metatx::UaMtx::from_wire(None, &m)
@@ -1475,12 +1575,12 @@ mod tests {
             let (app, mut rx, _) = gateway("0x", vec![token]).await;
             let (st, body) = post_op_body(app, chain, &op).await;
             assert_eq!(st, StatusCode::ACCEPTED, "{name}: {body}");
-            let w = rx.try_recv().unwrap();
+            let w = rx.try_recv().await.unwrap();
             let p = crate::typed::Op::parse(&op, None).unwrap();
             assert!(p.row.ua(), "{name}");
             assert_eq!(w.data, p.data, "{name}");
             assert_eq!(
-                w.digest(),
+                rx.digest,
                 p.typed.digest_on(chain, uid),
                 "{name}: the digest reached the lane"
             );
@@ -1503,7 +1603,7 @@ mod tests {
         let (app, mut rx, log) = gateway("0x", vec![token]).await;
         let (st, body) = post_to(app, "/v1/ua-metatx", &ua_body(from, to)).await;
         assert_eq!(st, StatusCode::ACCEPTED, "{body}");
-        let w = rx.try_recv().unwrap();
+        let w = rx.try_recv().await.unwrap();
         let (m, auth) = crate::metatx::UaMtx::from_calldata(&w.data).unwrap();
         assert!(
             matches!(m, crate::metatx::UaMtx::Transfer(ref t) if t.from == from && t.to == to),
@@ -1514,7 +1614,7 @@ mod tests {
             "a native UASig"
         );
         assert_eq!(w.to, token);
-        assert!(w.meta.is_some_and(|r| r.ua && r.from == from) && w.digest().is_some());
+        assert!(w.meta.is_some_and(|r| r.ua && r.from == from) && rx.digest.is_some());
         assert_eq!(calls(&log, "eth_estimateGas"), 1, "simulated once");
     }
 
@@ -1532,7 +1632,7 @@ mod tests {
                 body.contains("FEATURE_UNSUPPORTED") && body.contains("registry() = 0"),
                 "{body}"
             );
-            assert!(rx.try_recv().is_err(), "nothing queued");
+            assert!(rx.try_recv().await.is_err(), "nothing queued");
             assert_eq!(calls(&log, "eth_estimateGas"), 0, "zero simulations");
         }
     }
@@ -1552,7 +1652,7 @@ mod tests {
             "{b}"
         );
         assert!(
-            rx.try_recv().is_err() && log.lock().unwrap().is_empty(),
+            rx.try_recv().await.is_err() && log.lock().unwrap().is_empty(),
             "no chain read, nothing queued"
         );
     }
@@ -1575,7 +1675,7 @@ mod tests {
             assert_eq!(st, StatusCode::BAD_REQUEST, "{contract}: {b}");
             assert!(b.contains(why), "{contract}: {b}");
             assert!(
-                rx.try_recv().is_err() && log.lock().unwrap().is_empty(),
+                rx.try_recv().await.is_err() && log.lock().unwrap().is_empty(),
                 "{contract}: no chain read"
             );
         }
@@ -1598,8 +1698,8 @@ mod tests {
             Address::repeat_byte(0xb0),
         );
         let (cfg, _) = crate::guard::tests::factory_rpc(uid, factory, vec![(chat, 3, 1)]).await;
-        let door = |cfg: &crate::config::ChainCfg| {
-            let (tx, rx) = mpsc::channel(16);
+        async fn door(cfg: &crate::config::ChainCfg) -> (Router, Rows) {
+            let rx = Rows::new(&cfg.chain_key()).await;
             let gw = GwChain {
                 // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-0022)
                 chain: Arc::new(
@@ -1609,7 +1709,7 @@ mod tests {
                     )
                     .unwrap(),
                 ),
-                tx,
+                queue: rx.queue.clone(),
                 tokens: Default::default(),
                 dex: None,
                 breaker: None,
@@ -1623,7 +1723,7 @@ mod tests {
                 }),
                 rx,
             )
-        };
+        }
         let with = |k: &str, v: toml::Value| {
             let mut c = cfg.clone();
             c.params.insert(k.into(), v);
@@ -1636,29 +1736,29 @@ mod tests {
         };
         let n = cfg.evm_chain_number;
         for entry in PQCHAT_TOPIC_ENTRIES {
-            let (app, mut rx) = door(&cfg);
+            let (app, mut rx) = door(&cfg).await;
             let (st, body) = post_op_body(app, n, &op(entry, chat)).await;
             assert_eq!(st, StatusCode::ACCEPTED, "{entry}: {body}");
-            let w = rx.try_recv().unwrap();
+            let w = rx.try_recv().await.unwrap();
             assert_eq!(w.to, chat, "{entry}: queued for the instance");
         }
         // the SDK's body (scaas-sdk tests/app_core.rs `relay_app_call_posts_the_job_to_the_gateways`), one router for the rest
-        let (app, mut rx) = door(&cfg);
+        let (app, mut rx) = door(&cfg).await;
         let sdk = json!({"entry": "voteEntry", "contract": "pqchat", "token": format!("{chat:#x}"),
             "validUntil": (now() + 300).to_string(),
             "args": {"v": {"entryId": format!("0x{}", "11".repeat(32)), "voter": format!("0x{}", "a1".repeat(32)),
                 "value": -1, "seq": "3"}, "sig": {"keyData": "0x01", "signature": "0xabcd", "members": []}}});
         let (st, body) = post_op_body(app.clone(), n, &sdk).await;
         assert_eq!(st, StatusCode::ACCEPTED, "the SDK's body: {body}");
-        assert!(rx.try_recv().is_ok());
+        assert!(rx.try_recv().await.is_ok());
         // the same call again within the hour: answered queued, not queued twice (C-2)
         let (st, body) = post_op_body(app, n, &sdk).await;
         assert_eq!(
-            (st, body.contains("queued")),
+            (st, body.contains("leased")),
             (StatusCode::OK, true),
-            "{body}"
+            "the stored state: {body}"
         );
-        assert!(rx.try_recv().is_err(), "queued once");
+        assert!(rx.try_recv().await.is_err(), "queued once");
         // every other PqChat write: a namespace's job, refused unread
         let others: Vec<&str> = crate::typed::rows()
             .iter()
@@ -1667,11 +1767,11 @@ mod tests {
             .collect();
         assert_eq!(others.len(), 13, "the nineteen less the six");
         for e in others {
-            let (app, mut rx) = door(&cfg);
+            let (app, mut rx) = door(&cfg).await;
             let (st, body) = post_op_body(app, n, &op(e, chat)).await;
             assert_eq!(st, StatusCode::BAD_REQUEST, "{e}: {body}");
             assert!(body.contains("token not served"), "{e}: {body}");
-            assert!(rx.try_recv().is_err(), "{e}: nothing queued");
+            assert!(rx.try_recv().await.is_err(), "{e}: nothing queued");
         }
         // an unlisted instance; the switch off; a public chain by default; a key past its hourly bucket
         let public = crate::config::ChainCfg {
@@ -1698,13 +1798,13 @@ mod tests {
                 "PQCHAT_TOPICS_NOT_RELAYED",
             ),
         ] {
-            let (app, mut rx) = door(&c);
+            let (app, mut rx) = door(&c).await;
             let (st, body) = post_op_body(app, n, &o).await;
             assert_eq!(st, StatusCode::BAD_REQUEST, "{what}: {body}");
             assert!(body.contains(why), "{what}: {body}");
-            assert!(rx.try_recv().is_err(), "{what}: nothing queued");
+            assert!(rx.try_recv().await.is_err(), "{what}: nothing queued");
         }
-        let (app, mut rx) = door(&with("pqchat_topics_per_hour", toml::Value::Integer(2)));
+        let (app, mut rx) = door(&with("pqchat_topics_per_hour", toml::Value::Integer(2))).await;
         let keyed = |entry: &str, key: &str| {
             let mut o = op(entry, chat);
             o["args"]["sig"]["keyData"] = json!(key);
@@ -1717,11 +1817,14 @@ mod tests {
             let (st, body) = post_op_body(app.clone(), n, &keyed(entry, "0x0101")).await;
             if i < 2 {
                 assert_eq!(st, StatusCode::ACCEPTED, "{entry}: {body}");
-                assert!(rx.try_recv().is_ok());
+                assert!(rx.try_recv().await.is_ok());
             } else {
                 assert_eq!(st, StatusCode::BAD_REQUEST, "{entry}: {body}");
                 assert!(body.contains("PQCHAT_TOPICS_RATE"), "{body}");
-                assert!(rx.try_recv().is_err(), "past the bucket: nothing queued");
+                assert!(
+                    rx.try_recv().await.is_err(),
+                    "past the bucket: nothing queued"
+                );
             }
         }
         // another signing key: its own bucket
@@ -1788,7 +1891,7 @@ mod tests {
             let (st, body) = post_op_body(app, chain, &op).await;
             assert_eq!(st, StatusCode::BAD_REQUEST, "{what}: {body}");
             assert!(body.contains(why), "{what}: {body}");
-            assert!(rx.try_recv().is_err(), "{what}: nothing queued");
+            assert!(rx.try_recv().await.is_err(), "{what}: nothing queued");
             assert!(
                 log.lock().unwrap().is_empty(),
                 "{what}: zero simulations, no chain read at all"
@@ -1802,7 +1905,7 @@ mod tests {
         let (st, body) = post_op_body(app, chain, &late).await;
         assert_eq!(st, StatusCode::BAD_REQUEST, "{body}");
         assert!(body.contains("expired"), "{body}");
-        assert!(rx.try_recv().is_err());
+        assert!(rx.try_recv().await.is_err());
         assert!(log.lock().unwrap().is_empty());
         // the signature bound of `/v1/metatx`, one length each side of it; `the_gateway_checks_…` is the control at 65
         for n in [64, 2049] {
@@ -1813,7 +1916,7 @@ mod tests {
             assert_eq!(st, StatusCode::BAD_REQUEST, "{n}: {body}");
             assert!(body.contains("signature length"), "{n}: {body}");
             assert!(
-                rx.try_recv().is_err() && log.lock().unwrap().is_empty(),
+                rx.try_recv().await.is_err() && log.lock().unwrap().is_empty(),
                 "{n}"
             );
         }
@@ -1836,12 +1939,12 @@ mod tests {
         let (app, mut rx, log) = gateway("0x", vec![token]).await;
         let (st, body) = post_op_body(app, chain, &op).await;
         assert_eq!(st, StatusCode::ACCEPTED, "{body}");
-        let w = rx.try_recv().unwrap();
+        let w = rx.try_recv().await.unwrap();
         let p = crate::typed::Op::parse(&op, None).unwrap();
         assert_eq!(w.data, p.data);
         let uid = d["domain"]["salt"].as_str().unwrap().parse().unwrap();
         assert_eq!(
-            w.digest(),
+            rx.digest,
             p.typed.digest_on(chain, uid),
             "the digest reached the lane"
         );
@@ -1856,7 +1959,7 @@ mod tests {
         let (st, body) = post_op_body(app, chain, &bad_op).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(body.contains("BAD_SIGNATURE"), "{body}");
-        assert!(rx.try_recv().is_err(), "nothing queued");
+        assert!(rx.try_recv().await.is_err(), "nothing queued");
         let calls = |m: &str| log.lock().unwrap().iter().filter(|x| *x == m).count();
         assert_eq!(
             (calls("eth_estimateGas"), calls("eth_call")),
@@ -1866,7 +1969,7 @@ mod tests {
         let (app, mut rx, _) = gateway("0x60", vec![token]).await;
         let (st, body) = post_op_body(app, chain, &bad_op).await;
         assert_eq!(st, StatusCode::ACCEPTED, "a contract signer: {body}");
-        assert!(rx.try_recv().is_ok());
+        assert!(rx.try_recv().await.is_ok());
         // a wrong kind claim would change the digest: refused by name before the signature (Fable E N-6)
         let mut lie = op.clone();
         lie["contract"] = json!("zether");
@@ -1875,6 +1978,289 @@ mod tests {
             .await
             .1
             .contains("CONTRACT_KIND_MISMATCH"));
+    }
+
+    /// The served token's gateway and a good `/v1/ua-metatx` body of the vector's key, batch `n`.
+    async fn door_of(n: u64) -> (Router, Rows, Arc<Mutex<Vec<String>>>, Value) {
+        let (_, token, _, key) = served();
+        let (app, rx, log) = gateway("0x", vec![token]).await;
+        let (from, to) = (key.address().into_word(), Address::repeat_byte(0x5e));
+        let body = ua_body_with(from, to.into_word(), |m| m["batch"] = json!(n.to_string()));
+        (app, rx, log, body)
+    }
+
+    async fn ua_post(app: &Router, body: &Value) -> (StatusCode, Value) {
+        let (st, b) = post_to(app.clone(), "/v1/ua-metatx", body).await;
+        (st, serde_json::from_str(&b).unwrap_or(Value::Null))
+    }
+
+    async fn intent(app: &Router, id: &str) -> (StatusCode, Value) {
+        let req = Request::builder()
+            .uri(format!("/v1/intents/{id}"))
+            .body(Body::empty())
+            .unwrap();
+        let r = app.clone().oneshot(req).await.unwrap();
+        let st = r.status();
+        let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+        (st, serde_json::from_slice(&b).unwrap_or(Value::Null))
+    }
+
+    /// NODE-GW-0011: an accepted item is the job API's row of the same payload under its typed digest, there when the `202` is; a
+    /// second post is `200` with the row's state at any state, nothing simulated and nothing inserted.
+    #[tokio::test]
+    async fn evm_door_item_is_a_gateway_row_and_a_second_post_answers_its_state() {
+        use crate::store::{Fields, State};
+        let (app, rx, log, body) = door_of(1).await;
+        let (st, b) = ua_post(&app, &body).await;
+        assert_eq!(
+            (st, &b["status"]),
+            (StatusCode::ACCEPTED, &json!("queued")),
+            "{b}"
+        );
+        let id = b["intent_id"].as_str().unwrap().to_string();
+        let row = rx.row(&id).await.expect("a row under the intent id");
+        let digest = format!("0x{}", alloy::hex::encode(row.digest.as_ref().unwrap()));
+        assert_eq!(
+            (row.kind.as_str(), digest.as_str(), row.valid_until),
+            ("ua_metatx", id.as_str(), 4_000_000_000)
+        );
+        assert_eq!(
+            (row.lane_hint.as_deref(), row.bus_scope.as_str()),
+            (None, "restricted")
+        );
+        let stored: Value = serde_json::from_slice(row.payload.as_ref().unwrap()).unwrap();
+        let (mut keys, mut want) = (body.clone(), stored.clone());
+        keys.as_object_mut().unwrap().remove("chain");
+        want["token"] = json!(want["token"].as_str().unwrap().to_lowercase());
+        assert_eq!(
+            keys, want,
+            "the request's fields and nothing the door computed"
+        );
+        let sims = calls(&log, "eth_estimateGas");
+        assert_eq!(sims, 1);
+        let q = &rx.queue;
+        let state = |b: &Value| b["status"].as_str().unwrap().to_string();
+        let again = ua_post(&app, &body).await;
+        assert_eq!(
+            (again.0, state(&again.1)),
+            (StatusCode::OK, "queued".into())
+        );
+        let mut from = State::Queued;
+        for (to, f) in [
+            (
+                State::Leased,
+                Fields {
+                    lane_label: Some(Rows::LANE.into()),
+                    ..Default::default()
+                },
+            ),
+            (
+                State::Signed,
+                Fields {
+                    outer_nonce: Some(0),
+                    tx_hash: Some("0x01".into()),
+                    ..Default::default()
+                },
+            ),
+            (State::Mined, Fields::default()),
+        ] {
+            q.store.transition(row.uid, from, to, &f, 1).await.unwrap();
+            let again = ua_post(&app, &body).await;
+            assert_eq!(
+                (again.0, state(&again.1)),
+                (StatusCode::OK, to.as_str().into())
+            );
+            assert_eq!(again.1["intent_id"], json!(id));
+            let read = intent(&app, &id).await;
+            assert_eq!(
+                (read.0, &read.1["state"]),
+                (StatusCode::OK, &json!(to.as_str()))
+            );
+            from = to;
+        }
+        assert_eq!(
+            calls(&log, "eth_estimateGas"),
+            sims,
+            "zero simulations more"
+        );
+        assert!(q
+            .store
+            .queued_jobs("~gateway", &q.chain_key, "", 0, 9)
+            .await
+            .unwrap()
+            .is_empty());
+    }
+
+    /// NODE-GW-0011 "Deduplication": one digest signed twice (the bytes differ) leaves one row, the second post `200`, one after the
+    /// other and racing.
+    #[tokio::test]
+    async fn same_digest_other_bytes_racing_one_row_second_200() {
+        let (app, rx, _, body) = door_of(1).await;
+        // the same digest and signer, other bytes: the object names one field more by its default
+        let mut other = body.clone();
+        other["contract"] = json!("token");
+        let (a, b) = tokio::join!(ua_post(&app, &body), ua_post(&app, &other));
+        let mut codes = [a.0.as_u16(), b.0.as_u16()];
+        codes.sort_unstable();
+        assert_eq!(codes, [200, 202], "{} {}", a.1, b.1);
+        assert_eq!(a.1["intent_id"], b.1["intent_id"]);
+        let q = &rx.queue;
+        let rows = q
+            .store
+            .queued_jobs("~gateway", &q.chain_key, "", 0, 9)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        for body in [&body, &other] {
+            assert_eq!(ua_post(&app, body).await.0, StatusCode::OK);
+        }
+    }
+
+    /// NODE-GW-0011 "When": an insert the store refuses is `503 SUBMIT_BUSY` with nothing queued; the same post is taken once the
+    /// store writes again. A chain that is not `active` takes no item (NODE-STO-0002).
+    #[tokio::test]
+    async fn evm_door_store_failure_answers_503_nothing_queued() {
+        use crate::external_pull::tests::sql;
+        let (app, mut rx, _, body) = door_of(1).await;
+        sql(
+            &rx.url,
+            "CREATE TRIGGER full BEFORE INSERT ON job BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        .await;
+        let (st, b) = ua_post(&app, &body).await;
+        assert_eq!(
+            (st, &b["code"]),
+            (StatusCode::SERVICE_UNAVAILABLE, &json!("SUBMIT_BUSY")),
+            "{b}"
+        );
+        assert!(rx.try_recv().await.is_err(), "nothing queued");
+        sql(&rx.url, "DROP TRIGGER full").await;
+        assert_eq!(
+            ua_post(&app, &body).await.0,
+            StatusCode::ACCEPTED,
+            "the control"
+        );
+    }
+
+    /// NODE-GW-0011 "The bound of the queue": at the namespace's cap a chain's door answers `429 QUOTA` with nothing inserted, and
+    /// another chain's live rows do not count.
+    #[tokio::test]
+    async fn evm_door_at_the_live_job_cap_answers_quota_nothing_inserted() {
+        use crate::external_pull::tests::sql;
+        let (app, rx, _, body) = door_of(1).await;
+        let (_, _, _, second) = door_of(2).await;
+        sql(
+            &rx.url,
+            "UPDATE namespace SET max_live_jobs = 1 WHERE name = '~gateway'",
+        )
+        .await;
+        let q = &rx.queue;
+        let mut far = q
+            .store
+            .queued_jobs("~gateway", "evm:2", "", 0, 9)
+            .await
+            .unwrap();
+        assert!(far.is_empty());
+        let new = crate::store::NewJob {
+            namespace: "~gateway".into(),
+            origin: gateway_origin("0xfa"),
+            client_ref: None,
+            chain_key: "evm:2".into(),
+            kind: "ua_metatx".into(),
+            digest: Some([9; 32]),
+            payload: b"{}".to_vec(),
+            payload_hash: [9; 32],
+            valid_until: 4_000_000_000,
+            valid_until_block: None,
+            lane_hint: None,
+            bus_scope: "restricted".into(),
+            private_window_secs: 0,
+        };
+        q.store.accept(&new, 1).await.unwrap();
+        assert_eq!(
+            ua_post(&app, &body).await.0,
+            StatusCode::ACCEPTED,
+            "another chain is full"
+        );
+        let (st, b) = ua_post(&app, &second).await;
+        assert_eq!(
+            (st, &b["code"]),
+            (StatusCode::TOO_MANY_REQUESTS, &json!("QUOTA")),
+            "{b}"
+        );
+        assert_eq!(
+            ua_post(&app, &body).await.0,
+            StatusCode::OK,
+            "a repeat is no insert"
+        );
+        far = q
+            .store
+            .queued_jobs("~gateway", &q.chain_key, "", 0, 9)
+            .await
+            .unwrap();
+        assert_eq!(far.len(), 1, "nothing inserted at the cap");
+    }
+
+    /// NODE-GW-0011: an item bound to a relayer is hinted to that lane and simulated from it at intake; one bound to an address that
+    /// is no lane is refused by the guard's name, nothing queued.
+    #[tokio::test]
+    async fn bound_item_is_simulated_from_its_hinted_lane() {
+        let (_, _, _, key) = served();
+        let (from, to) = (
+            key.address().into_word(),
+            Address::repeat_byte(0x5e).into_word(),
+        );
+        for (relayer, ok) in [
+            (Rows::LANE.to_string(), true),
+            (format!("{:#x}", Address::repeat_byte(0xbb)), false),
+        ] {
+            let (app, rx, log, _) = door_of(1).await;
+            let body = ua_body_with(from, to, |m| {
+                (m["mode"], m["relayer"]) = (json!(1), json!(relayer));
+            });
+            let (st, b) = ua_post(&app, &body).await;
+            if !ok {
+                assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
+                assert!(
+                    b["error"].as_str().unwrap().contains("RELAYER_NOT_OURS"),
+                    "{b}"
+                );
+                continue;
+            }
+            assert_eq!(st, StatusCode::ACCEPTED, "{b}");
+            assert_eq!(
+                calls(&log, &format!("from {}", Rows::LANE)),
+                1,
+                "{:?}",
+                log.lock().unwrap()
+            );
+            let row = rx.row(b["intent_id"].as_str().unwrap()).await.unwrap();
+            assert_eq!(row.lane_hint.as_deref(), Some(Rows::LANE));
+        }
+    }
+
+    /// NODE-GW-0011: a live row of another namespace holds the digest: `200` `queued`, nothing inserted; the status route shows no
+    /// row of another origin.
+    #[tokio::test]
+    async fn evm_door_digest_live_elsewhere_answers_200_and_no_foreign_row() {
+        use crate::external_pull::tests::sql;
+        let (app, rx, _, body) = door_of(1).await;
+        let (_, b) = ua_post(&app, &body).await;
+        let id = b["intent_id"].as_str().unwrap().to_string();
+        assert_eq!(intent(&app, &id).await.0, StatusCode::OK, "the control");
+        sql(&rx.url, "UPDATE job SET namespace = (SELECT name FROM namespace WHERE name <> '~gateway' LIMIT 1)").await;
+        let (st, b) = ua_post(&app, &body).await;
+        assert_eq!(
+            (st, &b["status"]),
+            (StatusCode::OK, &json!("queued")),
+            "{b}"
+        );
+        assert!(rx.row(&id).await.is_none(), "nothing inserted");
+        assert_eq!(intent(&app, &id).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            intent(&app, &format!("0x{}", "00".repeat(32))).await.0,
+            StatusCode::NOT_FOUND
+        );
     }
 }
 
@@ -1962,7 +2348,14 @@ mod ops_tests {
     }
 
     async fn app_with(fams: Vec<(&str, Fam)>) -> (Router, crate::store::Store) {
-        let st = crate::external_pull::tests::own_store("soroban:t", "soroban", "pk:aa").await;
+        let (app, st, _) = app_at(fams).await;
+        (app, st)
+    }
+
+    /// [`app_with`] and its store's URL.
+    async fn app_at(fams: Vec<(&str, Fam)>) -> (Router, crate::store::Store, String) {
+        let (st, url) =
+            crate::external_pull::tests::own_store_at("soroban:t", "soroban", "pk:aa").await;
         let families = fams
             .into_iter()
             .map(|(k, a)| {
@@ -1981,7 +2374,7 @@ mod ops_tests {
             families: Arc::new(families),
             ..Default::default()
         };
-        (router(s), st)
+        (router(s), st, url)
     }
 
     /// A family whose node computes the op digest (the passing op's, `digest()`).
@@ -2063,7 +2456,7 @@ mod ops_tests {
             "TOKEN_NOT_SERVED"
         );
         assert!(
-            st.queued_jobs("~gateway", "soroban:t", 10)
+            st.queued_jobs("~gateway", "soroban:t", "", 0, 10)
                 .await
                 .unwrap()
                 .is_empty(),
@@ -2079,7 +2472,10 @@ mod ops_tests {
                 Some(digest().as_str())
             )
         );
-        let rows = st.queued_jobs("~gateway", "soroban:t", 10).await.unwrap();
+        let rows = st
+            .queued_jobs("~gateway", "soroban:t", "", 0, 10)
+            .await
+            .unwrap();
         assert_eq!(
             (rows.len(), rows[0].kind.as_str(), rows[0].digest.as_deref()),
             (1, "signed_op", Some(&[0x77; 32][..]))
@@ -2102,6 +2498,33 @@ mod ops_tests {
         )
         .await;
         assert_eq!(none.0, StatusCode::NOT_FOUND);
+    }
+
+    /// NODE-GW-0011: the cap of `/v1/ops` is each chain's own: a family chain at it answers `429 QUOTA`, another chain's post is taken.
+    #[tokio::test]
+    async fn ops_door_cap_is_per_chain() {
+        let of = |f: Family| fam(f);
+        let (app, _, url) = app_at(vec![
+            ("soroban:t", of(Family::Soroban)),
+            ("cosmos:t", of(Family::Cosmos)),
+        ])
+        .await;
+        crate::external_pull::tests::sql(
+            &url,
+            "UPDATE namespace SET max_live_jobs = 0 WHERE name = '~gateway'",
+        )
+        .await;
+        assert_eq!(code(&ops(&app, "soroban:t", &op()).await), "QUOTA");
+        crate::external_pull::tests::sql(
+            &url,
+            "UPDATE namespace SET max_live_jobs = 1 WHERE name = '~gateway'",
+        )
+        .await;
+        assert_eq!(ops(&app, "soroban:t", &op()).await.0, StatusCode::ACCEPTED);
+        let mut c = op();
+        c["family"] = json!("cosmos");
+        let r = ops(&app, "cosmos:t", &c).await;
+        assert_eq!(r.0, StatusCode::ACCEPTED, "another chain: {}", r.1);
     }
 
     /// Check 3: the node's digest is the key; a client digest that differs is refused, the same one and none are taken, and
@@ -2133,7 +2556,10 @@ mod ops_tests {
             (StatusCode::OK, Some(format!("{node:#x}").as_str())),
             "the duplicate of the node's digest"
         );
-        let rows = st.queued_jobs("~gateway", "soroban:t", 10).await.unwrap();
+        let rows = st
+            .queued_jobs("~gateway", "soroban:t", "", 0, 10)
+            .await
+            .unwrap();
         assert_eq!(
             (rows.len(), rows[0].digest.as_deref()),
             (1, Some(&[0x55; 32][..]))
@@ -2162,7 +2588,7 @@ mod ops_tests {
             "FAMILY_NOT_SUPPORTED"
         );
         assert!(st
-            .queued_jobs("~gateway", "cosmos:t", 10)
+            .queued_jobs("~gateway", "cosmos:t", "", 0, 10)
             .await
             .unwrap()
             .is_empty());
@@ -2204,7 +2630,7 @@ mod ops_tests {
             .await;
             assert_eq!(code(&ops(&app, "soroban:t", &op()).await), want);
             assert!(st
-                .queued_jobs("~gateway", "soroban:t", 10)
+                .queued_jobs("~gateway", "soroban:t", "", 0, 10)
                 .await
                 .unwrap()
                 .is_empty());

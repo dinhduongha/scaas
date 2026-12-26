@@ -2529,6 +2529,7 @@ mod tests {
             store: st.clone(),
             chain_key: "sui:localnet".into(),
             labels: [("n#0".to_string(), "lane".to_string())].into(),
+            mem: Default::default(),
         });
         for round in 0..8 {
             let worked = crate::adapter::lane_step(&a, &pull, 0, "n#0").await;

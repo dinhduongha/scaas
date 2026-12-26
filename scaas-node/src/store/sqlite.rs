@@ -204,6 +204,16 @@ impl SqliteStore {
         } else {
             None
         };
+        // its outer nonce has a receipt: whatever could settle it is known
+        if matches!(from, Signed | Broadcast) && !matches!(to, Broadcast | Consumed) {
+            sqlx::query(
+                "DELETE FROM pool_nonce_tx WHERE job_uid = ?1 \
+                 AND outer_nonce = (SELECT outer_nonce FROM job WHERE uid = ?1)",
+            )
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+        }
         if to == Leased && (hold || hint.is_some_and(|h| Some(h.as_str()) != lane)) {
             return Ok(moved);
         }
@@ -234,7 +244,7 @@ impl SqliteStore {
                outer_nonce = CASE WHEN ?1 = 'queued' THEN NULL ELSE COALESCE(?5, outer_nonce) END,
                tx_hash     = CASE WHEN ?1 = 'queued' THEN NULL ELSE COALESCE(?6, tx_hash) END,
                last_error  = COALESCE(?7, last_error),
-               attempt_count = attempt_count + (CASE WHEN ?1 = 'leased' THEN 1 ELSE 0 END) - ?10
+               attempt_count = attempt_count + (CASE WHEN ?1 = 'signed' THEN 1 ELSE 0 END)
              WHERE uid = ?8 AND state = ?9",
         )
         .bind(to.as_str())
@@ -246,7 +256,6 @@ impl SqliteStore {
         .bind(&f.error)
         .bind(uid)
         .bind(from.as_str())
-        .bind(i64::from(f.uncounted))
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -263,6 +272,11 @@ impl SqliteStore {
                     "job {uid}: its lane is not in the store"
                 )));
             }
+        }
+        if let (true, Some(n), Some(h), Some(l)) =
+            (f.nonce_tx, f.outer_nonce, &f.tx_hash, &leased_by)
+        {
+            nonce_tx_in(&mut tx, &chain_key, l, n, h, "operation", uid).await?;
         }
         let seq = event(&mut tx, uid, f.error.as_deref(), now).await?;
         tx.commit().await?;
@@ -311,10 +325,13 @@ impl SqliteStore {
         {
             return Ok(Some(Accept::PreviousGenerationLive { uid: r.uid }));
         }
+        // NODE-GW-0011: the gateway's cap is each chain's own
         let live: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT count(*) FROM job WHERE namespace = ? AND state IN {LIVE_SQL}"
+            "SELECT count(*) FROM job WHERE namespace = ?1 AND state IN {LIVE_SQL} \
+             AND (?1 <> '~gateway' OR chain_key = ?2)"
         )))
         .bind(&j.namespace)
+        .bind(&j.chain_key)
         .fetch_one(&mut *tx)
         .await?;
         if live >= max {
@@ -630,11 +647,27 @@ impl Backend for SqliteStore {
         &self,
         namespace: &str,
         chain_key: &str,
+        lane: &str,
+        now: i64,
         limit: i64,
     ) -> Result<Vec<JobRow>> {
         Ok(sqlx::query_as("SELECT * FROM job WHERE chain_key = ? AND state = 'queued' AND namespace = ? AND hold = 0 \
-                           ORDER BY uid LIMIT ?")
-            .bind(chain_key).bind(namespace).bind(limit).fetch_all(&self.pool).await?)
+                           AND (lane_hint IS NULL OR lane_hint = ?) AND valid_until >= ? ORDER BY updated_at, uid LIMIT ?")
+            .bind(chain_key).bind(namespace).bind(lane).bind(now).bind(limit).fetch_all(&self.pool).await?)
+    }
+
+    async fn expired_jobs(
+        &self,
+        namespace: &str,
+        chain_key: &str,
+        lane: &str,
+        now: i64,
+        after: i64,
+        limit: i64,
+    ) -> Result<Vec<JobRow>> {
+        Ok(sqlx::query_as("SELECT * FROM job WHERE chain_key = ? AND state = 'queued' AND namespace = ? AND hold = 0 \
+                           AND (lane_hint IS NULL OR lane_hint = ?) AND valid_until < ? AND uid > ? ORDER BY uid LIMIT ?")
+            .bind(chain_key).bind(namespace).bind(lane).bind(now).bind(after).bind(limit).fetch_all(&self.pool).await?)
     }
 
     async fn lane_live(&self, namespace: &str, chain_key: &str, lane: &str) -> Result<Vec<JobRow>> {
@@ -698,10 +731,16 @@ impl Backend for SqliteStore {
             .execute(&mut *tx).await?;
         event(&mut tx, uid, None, now).await?;
         // the row's own `queued -> leased -> signed`, each an edge of the table with its event
-        sqlx::query("UPDATE job SET state = 'leased', lane_label = ?, attempt_count = attempt_count + 1, updated_at = ? WHERE uid = ?")
-            .bind(lane).bind(now).bind(uid).execute(&mut *tx).await?;
+        sqlx::query(
+            "UPDATE job SET state = 'leased', lane_label = ?, updated_at = ? WHERE uid = ?",
+        )
+        .bind(lane)
+        .bind(now)
+        .bind(uid)
+        .execute(&mut *tx)
+        .await?;
         event(&mut tx, uid, None, now).await?;
-        sqlx::query("UPDATE job SET state = 'signed', outer_nonce = ?, tx_hash = ?, updated_at = ? WHERE uid = ?")
+        sqlx::query("UPDATE job SET state = 'signed', outer_nonce = ?, tx_hash = ?, attempt_count = attempt_count + 1, updated_at = ? WHERE uid = ?")
             .bind(nonce).bind(hash).bind(now).bind(uid).execute(&mut *tx).await?;
         event(&mut tx, uid, None, now).await?;
         sqlx::query("UPDATE lane SET journal_max = MAX(COALESCE(journal_max, ?1), ?1) WHERE chain_key = ?2 AND label = ?3")
@@ -718,9 +757,33 @@ impl Backend for SqliteStore {
         hash: &str,
         kind: &str,
         job_uid: i64,
+        why: Option<&str>,
     ) -> Result<()> {
         let mut tx = self.begin().await?;
         nonce_tx_in(&mut tx, chain_key, lane, nonce, hash, kind, job_uid).await?;
+        if why.is_some() {
+            sqlx::query("UPDATE job SET last_error = ? WHERE uid = ?")
+                .bind(why)
+                .bind(job_uid)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn drop_nonce_txs(&self, chain_key: &str, lane: &str, below: i64) -> Result<()> {
+        let mut tx = self.begin().await?;
+        sqlx::query(
+            "DELETE FROM pool_nonce_tx WHERE chain_key = ? AND lane_label = ? AND outer_nonce < ? \
+             AND NOT EXISTS (SELECT 1 FROM job WHERE uid = pool_nonce_tx.job_uid \
+               AND outer_nonce = pool_nonce_tx.outer_nonce AND state IN ('signed', 'broadcast'))",
+        )
+        .bind(chain_key)
+        .bind(lane)
+        .bind(below)
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(())
     }

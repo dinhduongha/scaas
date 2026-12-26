@@ -452,18 +452,18 @@ async fn nonce_tx_rows_keep_every_hash_and_kind() {
         ("0x02", "operation"),
         ("0x01", "gap_filler"),
     ] {
-        s.keep_nonce_tx(CHAIN, LANE, 7, hash, kind, 3)
+        s.keep_nonce_tx(CHAIN, LANE, 7, hash, kind, 3, None)
             .await
             .unwrap();
     }
-    s.keep_nonce_tx(CHAIN, LANE, 8, "0x01", "operation", 4)
+    s.keep_nonce_tx(CHAIN, LANE, 8, "0x01", "operation", 4, None)
         .await
         .unwrap();
     s.mark_restored(&audit("restore"), 5).await.unwrap();
     // the restore ends this owner; the node opens the store again
     drop(s);
     let s = SqliteStore::open(&t.url, "test").await.unwrap();
-    s.keep_nonce_tx(CHAIN, LANE, 7, "0x03", "gap_filler", 3)
+    s.keep_nonce_tx(CHAIN, LANE, 7, "0x03", "gap_filler", 3, None)
         .await
         .unwrap();
     let row = |h: &str, kind: &str, restore_epoch| NonceTx {
@@ -481,7 +481,7 @@ async fn nonce_tx_rows_keep_every_hash_and_kind() {
         ]
     );
     assert!(s
-        .keep_nonce_tx(CHAIN, LANE, 7, "0x04", "other", 3)
+        .keep_nonce_tx(CHAIN, LANE, 7, "0x04", "other", 3, None)
         .await
         .is_err());
     // the feeds' retention takes none of them
@@ -905,7 +905,6 @@ fn send_row(parent: i64, nonce: i64) -> NewJob {
 /// PWR-0014 step 4 (public wraps plan A7): a send row is journaled `queued -> leased -> signed` in one transaction only while
 /// its job is `leased` in it, so a cancel racing a send's journal ends either `cancelled` with zero sends or the row journaled
 /// and the cancel `TooLate` (the job unchanged); once every send row is settled the same cancel is accepted. A put-back marked
-/// `uncounted` writes `attempt_count - 1` (six of them leave a job `queued` at 0 attempts; control: a counted one is 1), and
 /// only `leased -> queued` takes the mark. The send count is the rows of the tie, read from the store.
 #[tokio::test]
 async fn public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt() {
@@ -976,10 +975,7 @@ async fn public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt() {
     );
     assert_eq!(s.sends(CHAIN, &sends_ref(j.uid)).await.unwrap().len(), 1);
     // put back between sends, the send still broadcast: still TOO_LATE from `queued`
-    let back = Fields {
-        uncounted: true,
-        ..Default::default()
-    };
+    let back = Fields::default();
     s.transition(row, Signed, Broadcast, &Fields::default(), 15)
         .await
         .unwrap();
@@ -1001,38 +997,7 @@ async fn public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt() {
         s.cancel(j.uid, 18).await.unwrap(),
         Cancel::Cancelled(_)
     ));
-    // six put-backs that count no attempt; control: a counted one
     let k = leased_job(&s, "pw-c", 0x33).await;
-    for n in 0..6 {
-        if n > 0 {
-            s.transition(k.uid, Queued, Leased, &lease(LANE), 20 + n)
-                .await
-                .unwrap();
-        }
-        s.transition(k.uid, Leased, Queued, &back, 20 + n)
-            .await
-            .unwrap();
-    }
-    let k = s.job(k.uid).await.unwrap().unwrap();
-    assert_eq!((k.state, k.attempt_count), (Queued, 0));
-    s.transition(k.uid, Queued, Leased, &lease(LANE), 30)
-        .await
-        .unwrap();
-    s.transition(k.uid, Leased, Queued, &Fields::default(), 31)
-        .await
-        .unwrap();
-    assert_eq!(
-        s.job(k.uid).await.unwrap().unwrap().attempt_count,
-        1,
-        "control"
-    );
-    s.transition(k.uid, Queued, Leased, &lease(LANE), 32)
-        .await
-        .unwrap();
-    assert!(matches!(
-        s.transition(k.uid, Leased, Dead, &back, 33).await,
-        Err(StoreError::Invalid(_))
-    ));
     // a lane the store does not know: nothing journaled
     assert!(s
         .journal_send(&send_row(k.uid, 2), Some(k.uid), "0xee", 2, "0xa2", 34)

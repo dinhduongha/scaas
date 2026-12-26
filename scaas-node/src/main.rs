@@ -22,7 +22,6 @@ use scaas_node::{
     adapters, admin, chain, config, dex, external_pull, gateway, gwauth, indexer, keys, store,
     submit,
 };
-use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tracing::{error, info, warn};
 
@@ -226,6 +225,20 @@ async fn main() -> Result<()> {
         let mut probe_lanes = Vec::new();
         // G2 (§8.4): MỘT tập digest in-flight mỗi chain, chung cho mọi lane.
         let digests = submit::InflightSet::default();
+        // plan T28, NODE-GW-0011: the chain's own queue, where the gateway's doors write and its lanes read
+        let queue = Arc::new(external_pull::OwnQueue {
+            store: st.clone(),
+            chain_key: cc.chain_key(),
+            labels: (0..signers.len())
+                .map(|l| {
+                    (
+                        format!("{node_id}#{}", cc.lanes[l]),
+                        lane_label(cc, &signers[l]),
+                    )
+                })
+                .collect(),
+            mem: Default::default(),
+        });
         if cc.uses_adapter() {
             let adapter = adapters::build(&cfg.adapter_cfg(cc), &signers)?;
             // plan T28: `POST /v1/ops` serves the families (not Hedera, an EVM-side chain); its `~gateway` jobs reach these
@@ -234,19 +247,7 @@ async fn main() -> Result<()> {
             if cfg.modules.submit {
                 let mut relay = legacy(&cfg, true)?;
                 if ops {
-                    let labels = (0..signers.len())
-                        .map(|l| {
-                            (
-                                format!("{node_id}#{}", cc.lanes[l]),
-                                lane_label(cc, &signers[l]),
-                            )
-                        })
-                        .collect();
-                    relay = relay.with_queue(external_pull::OwnQueue {
-                        store: st.clone(),
-                        chain_key: cc.chain_key(),
-                        labels,
-                    });
+                    relay = relay.with_queue(queue.clone());
                 }
                 let mut first_breaker = None;
                 for lane in 0..signers.len() {
@@ -343,9 +344,9 @@ async fn main() -> Result<()> {
         if let Some(g) = line.last() {
             info!(chain = num, generations = line.len(), newest = %g.registry, tx_gas_cap = g.tx_gas_cap, "ua registry line");
         }
-        let (mut first_tx, mut first_breaker) = (None, None);
+        let mut first_breaker = None;
         if cfg.modules.submit {
-            let relay = legacy(&cfg, true)?;
+            let relay = legacy(&cfg, true)?.with_queue(queue.clone());
             // Danh sách token NẠP TRƯỚC khi gateway mở (review P15), rồi làm mới mỗi 30 s.
             let nc = relay.node_config(num, None).await?;
             if let Ok(mut w) = tokens.write() {
@@ -354,10 +355,6 @@ async fn main() -> Result<()> {
             let all = std::iter::once(chain::Chain::connect_lanes(cc, &signers[..1])?.remove(0))
                 .chain(lanes);
             for (lane, c) in all.enumerate() {
-                let (tx, rx) = mpsc::channel::<submit::Work>(256);
-                if first_tx.is_none() {
-                    first_tx = Some(tx);
-                }
                 let worker = format!("{node_id}#{}", cc.lanes[lane]);
                 // T21 L63b: the store journals the lane's own jobs (NODE-JOB-0029 cache parts, `~node`)
                 let journal = Some((st.clone(), lane_label(cc, &signers[lane])));
@@ -378,7 +375,7 @@ async fn main() -> Result<()> {
                     first_breaker = Some(s.breaker());
                 }
                 set.spawn(async move {
-                    submit::run(s, rx, poll).await;
+                    submit::run(s, poll).await;
                     Err(anyhow!("submit loop ended"))
                 });
             }
@@ -420,7 +417,7 @@ async fn main() -> Result<()> {
             lanes: probe_lanes,
             failover: cc.failover.clone(),
         });
-        if let Some(tx) = first_tx {
+        if cfg.modules.submit {
             // DEX (R35): sổ lệnh bền ở ExternalPull + watcher riêng; settle qua outbox. Lệnh khoá `relayer` =
             // ví lane 0 (RS5-9) mà job outbox chưa ghim được lane (RS5-11) ⇒ DEX chỉ chạy một lane.
             let venue = match cc.dex {
@@ -448,7 +445,7 @@ async fn main() -> Result<()> {
                 num,
                 gateway::GwChain {
                     chain: shared,
-                    tx,
+                    queue,
                     tokens,
                     dex: venue,
                     breaker: first_breaker,

@@ -13,13 +13,12 @@ use alloy::providers::Provider;
 use alloy::rpc::types::TransactionReceipt;
 use alloy::sol_types::SolValue;
 use anyhow::Result;
-use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::breaker::Breaker;
 use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
-use crate::external_pull::{ExternalPull, Job, Report};
+use crate::external_pull::{ExternalPull, InflightJob, Job, Report};
 use crate::guard::{self, Guard, Refusal};
 use crate::metatx::{Mtx, UaMtx};
 use crate::nonce::{bump, plan, replaceable, Inflight};
@@ -159,6 +158,11 @@ impl InflightSet {
         })
     }
 
+    /// How many keys are held: at least the digests in flight.
+    pub fn held(&self) -> usize {
+        self.0.lock().map_or(0, |s| s.len())
+    }
+
     pub fn contains(&self, d: &B256) -> bool {
         self.0.lock().is_ok_and(|s| s.contains(d))
     }
@@ -276,6 +280,36 @@ struct Sent {
     /// T21 L81: a `call`-share send's fee exposure (the largest gas limit x max fee any of its versions was signed at, a restart's
     /// read of the tracked transaction), counted by [`Submitter::calls_stopped`] until the nonce settles; 0 for every other send.
     reserve: u128,
+}
+
+impl Sent {
+    /// The lane's 0-value self-transfer at a nonce, `hashes` those sent.
+    fn filler(fees: (u128, u128), hashes: Vec<B256>) -> Self {
+        Self {
+            work: None,
+            hashes,
+            gas: GAP_FILL_GAS,
+            fees,
+            at: Instant::now(),
+            _guard: None,
+            orphan: None,
+            refused: None,
+            ceiling: None,
+            own: None,
+            reserve: 0,
+        }
+    }
+}
+
+const NOT_SHOWN: &str = "not shown by the chain at node start; nonce gap-filled";
+/// The most rows a round takes from the outbox, and the most expired ones it reads.
+const WINDOW: u32 = 10;
+
+fn hashes_of(kept: &[String]) -> Result<Vec<B256>> {
+    Ok(kept
+        .iter()
+        .map(|h| h.parse())
+        .collect::<std::result::Result<_, _>>()?)
 }
 
 /// T21 L81 (owner O7): the EVM lane's `call` share: a cache part (NODE-JOB-0029), the lane's own or a producer's named job.
@@ -497,6 +531,26 @@ fn tree_entry(data: &[u8]) -> Option<&'static str> {
         .map(|r| r.entry)
 }
 
+/// NODE-GW-0009: a signed `PqChat` topic record, which has no typed digest: its call key is its intent and its in-flight key.
+fn topic_record(data: &[u8]) -> bool {
+    let Some(sel) = data.get(..4) else {
+        return false;
+    };
+    crate::typed::rows().iter().any(|r| {
+        r.selector[..] == *sel
+            && r.contracts.contains(&"pqchat")
+            && crate::gateway::PQCHAT_TOPIC_ENTRIES.contains(&r.entry)
+    })
+}
+
+/// The in-flight keys of a work: its typed digest and its call key; without a digest the call key alone, for a row of the own queue
+/// and for a topic record on any path.
+fn flight_keys(w: &Work) -> Option<(B256, B256)> {
+    let call = w.call_key();
+    let by_call = w.job_id.is_some_and(|id| id < 0) || topic_record(&w.data);
+    Some((w.digest().or(by_call.then_some(call))?, call))
+}
+
 /// A tree part's named op on the job's target, under the job's deadline.
 fn tree_op(w: &Work, entry: &str, args: serde_json::Value) -> serde_json::Value {
     serde_json::json!({"entry": entry, "contract": "pqchat", "token": format!("{:#x}", w.to),
@@ -672,6 +726,8 @@ pub struct Submitter {
     /// The work of an orphan whose payload was rebuilt (refused by the guard, unpriced, a debit without its verdict): never signed
     /// again, kept for its consumption read (NODE-LANE-0009: no `reverted` or `dead` before it).
     orphan_works: HashMap<i64, Work>,
+    /// Every nonce below has a receipt, and no hash is kept for it any more (NODE-STO-0011).
+    settled: u64,
 }
 
 impl Submitter {
@@ -756,9 +812,15 @@ impl Submitter {
             tree_orphans: Default::default(),
             requeued_orphans: HashMap::new(),
             orphan_works: HashMap::new(),
+            settled: 0,
         };
         for n in &p.gap_fill {
-            me.gap_fill(*n).await?;
+            // an EVM door row's nonce: the gap-filler's hash is kept before it is sent, and only gap-fillers follow
+            let door = nc.inflight.iter().find(|j| {
+                j.nonce == Some(*n) && p.beside.contains(&j.job_id) && !j.sent.is_empty()
+            });
+            let why = |j: &InflightJob| j.gap_only.clone().unwrap_or_else(|| NOT_SHOWN.into());
+            me.gap_fill(*n, door.map(|j| (j.job_id, why(j)))).await?;
         }
         for id in &p.requeue {
             let _ = me
@@ -779,10 +841,16 @@ impl Submitter {
             let Ok(hash) = h.parse::<B256>() else {
                 continue;
             };
-            if p.beside.contains(&j.job_id) {
+            let door = !j.sent.is_empty();
+            if p.beside.contains(&j.job_id) || j.gap_only.is_some() {
                 me.track_beside(j, n, hash).await?;
                 continue;
             }
+            // every hash of an EVM door row: a first transaction may have landed under its replacement (NODE-GW-0011)
+            let hashes = match door {
+                true => hashes_of(&j.sent)?,
+                false => vec![hash],
+            };
             let fees = me.chain.fees().await?;
             let work = match me.guard.work(&j.payload, me.cfg.fee_recipient) {
                 // A-2: a tree commit job's tracked transaction may be its record alone or its held piece, not the payload's
@@ -871,9 +939,10 @@ impl Submitter {
                 None => (None, None),
             };
             // Tập in-flight dựng lại từ việc đang theo dõi (§8.6).
-            let guard = work
-                .as_ref()
-                .and_then(|w| me.digests.try_acquire_op(w.digest()?, w.call_key()));
+            let guard = work.as_ref().and_then(|w| {
+                let (d, call) = flight_keys(w)?;
+                me.digests.try_acquire_op(d, call)
+            });
             let hold = work
                 .as_ref()
                 .and_then(|w| me.guard.subject(w))
@@ -883,6 +952,14 @@ impl Submitter {
             if let (Some(id), Some(w)) = (orphan, rebuilt) {
                 me.orphan_works.insert(id, w);
             }
+            // an EVM door row ends only by a receipt of its own: the gap-filler's puts it back, never `dead`
+            let refused = orphan.filter(|_| door).map(|id| {
+                let why = "not signed again after a restart; nonce gap-filled".to_string();
+                (
+                    hashes.len(),
+                    me.requeued_orphans.entry(id).or_insert(why).clone(),
+                )
+            });
             // T21 L81: a producer's cache part keeps its reservation across the restart
             let reserve = match &work {
                 Some(w) if in_call_share(w) => u128::from(gas)
@@ -893,13 +970,13 @@ impl Submitter {
                 n,
                 Sent {
                     work,
-                    hashes: vec![hash],
+                    hashes,
                     gas,
                     fees,
                     at: Instant::now(),
                     _guard: guard,
                     orphan,
-                    refused: None,
+                    refused,
                     ceiling,
                     own: None,
                     reserve,
@@ -1035,7 +1112,8 @@ impl Submitter {
     }
 
     /// Tx 0-value tự chuyển ở đúng `nonce` — lấp lỗ, không bao giờ bỏ nonce (R18).
-    async fn gap_fill(&mut self, nonce: u64) -> Result<()> {
+    /// `door`: the EVM door row whose nonce this is, and why it is not signed again.
+    async fn gap_fill(&mut self, nonce: u64, door: Option<(i64, String)>) -> Result<()> {
         let fees = self.chain.fees().await?;
         let (raw, hash) = self
             .chain
@@ -1047,27 +1125,23 @@ impl Submitter {
                 fees,
             )
             .await?;
+        if let Some((id, why)) = door {
+            self.keep(id, nonce, hash, Some(&why)).await?;
+        }
         if let Err(e) = self.chain.send_raw(&raw).await {
             warn!(nonce, "gap-fill send: {e:#}");
         }
-        self.inflight.insert(
-            nonce,
-            Sent {
-                work: None,
-                hashes: vec![hash],
-                gas: GAP_FILL_GAS,
-                fees,
-                at: Instant::now(),
-                _guard: None,
-                orphan: None,
-                refused: None,
-                ceiling: None,
-                own: None,
-                reserve: 0,
-            },
-        );
+        self.inflight.insert(nonce, Sent::filler(fees, vec![hash]));
         warn!(nonce, "gap-filled");
         Ok(())
+    }
+
+    /// NODE-STO-0011: no row, no send: `hash` of an EVM door row's nonce kept, `filler` the reason of a gap-filler.
+    async fn keep(&self, id: i64, nonce: u64, hash: B256, filler: Option<&str>) -> Result<()> {
+        let hash = format!("{hash:#x}");
+        self.external_pull
+            .keep_hash(id, &self.node_id, nonce, &hash, filler)
+            .await
     }
 
     /// The guard first (PAY-FIX2, NODE-GW-0007: before any read of the target, simulation or signature), then the typed
@@ -1075,6 +1149,17 @@ impl Submitter {
     /// gateway) is not signed twice.
     pub async fn submit(&mut self, w: Work) {
         self.failover_mark = self.chain.failover_answers();
+        // NODE-GW-0011 "At lease": an own-queue row's consumption read, then its deadline, before the guard
+        if w.job_id.is_some_and(|id| id < 0) {
+            if w.envelope_until < now() {
+                return self.refused(&w, guard::EXPIRED.into()).await;
+            }
+            match self.consumed(&w).await {
+                Ok(true) => return self.report_consumed(&w).await,
+                Ok(false) => {}
+                Err(e) => return self.requeue(&w, format!("mtxNonce: {e:#}")).await,
+            }
+        }
         match self.guard.check(&self.chain, &w).await {
             Ok(()) => {}
             // spec §11: a liquidity order the DEX already pulled landed (here or by another relayer): consumed, never dead (G6)
@@ -1178,9 +1263,9 @@ impl Submitter {
                 return self.requeue(&w, format!("chain_uid: {r}")).await
             }
         }
-        let guard = match w.digest() {
+        let guard = match flight_keys(&w) {
             None => None,
-            Some(d) => match self.digests.try_acquire_op(d, w.call_key()) {
+            Some((d, call)) => match self.digests.try_acquire_op(d, call) {
                 Some(g) => Some(g),
                 None => return self.requeue(&w, "in flight on another path".into()).await,
             },
@@ -2307,7 +2392,7 @@ impl Submitter {
         n: u64,
         hash: B256,
     ) -> Result<()> {
-        let why = "not shown by the chain at node start; nonce gap-filled".to_string();
+        let why = j.gap_only.clone().unwrap_or_else(|| NOT_SHOWN.into());
         let mut work = self.guard.work(&j.payload, self.cfg.fee_recipient).ok();
         if let Some(w) = work.as_mut() {
             if let Err(e) = guard::fill_digest(&self.chain, w).await {
@@ -2325,15 +2410,24 @@ impl Submitter {
             self.requeued_orphans.insert(j.job_id, why.clone());
         }
         let held = work.as_ref().and_then(|w| {
-            let g = self.digests.try_acquire_op(w.digest()?, w.call_key());
+            let (d, call) = flight_keys(w)?;
+            let g = self.digests.try_acquire_op(d, call);
             let hold = self.guard.subject(w);
             let hold = hold.and_then(|(k, relay)| self.digests.hold_subject(k, relay));
             self.digests.with_hold(g, hold)
         });
-        let s = self.inflight.get_mut(&n);
-        let s = s.ok_or_else(|| anyhow::anyhow!("job {}: nonce {n} not gap-filled", j.job_id))?;
-        s.hashes.insert(0, hash);
-        s.refused = Some((1, why));
+        // an EVM door row's own hashes and the gap-fillers of an earlier run, which may be in the pool with none sent now
+        let (own, fillers) = match j.sent.is_empty() {
+            true => (vec![hash], vec![]),
+            false => (hashes_of(&j.sent)?, hashes_of(&j.fillers)?),
+        };
+        let fees = self.chain.fees().await?;
+        let s = self
+            .inflight
+            .entry(n)
+            .or_insert_with(|| Sent::filler(fees, vec![]));
+        s.refused = Some((own.len(), why));
+        s.hashes = [own, fillers, std::mem::take(&mut s.hashes)].concat();
         s.orphan = work.is_none().then_some(j.job_id);
         (s.work, s._guard) = (work, held);
         Ok(())
@@ -2373,19 +2467,10 @@ impl Submitter {
             .as_ref()
             .and_then(|w| self.digests.try_acquire(w.call_key()));
         if n >= pending {
-            let s = self.inflight.entry(n).or_insert_with(|| Sent {
-                work: None,
-                hashes: Vec::new(),
-                gas: GAP_FILL_GAS,
-                fees,
-                at: Instant::now(),
-                _guard: None,
-                orphan: None,
-                refused: None,
-                ceiling: None,
-                own: None,
-                reserve: 0,
-            });
+            let s = self
+                .inflight
+                .entry(n)
+                .or_insert_with(|| Sent::filler(fees, vec![]));
             s.hashes.insert(0, h);
             (s.own, s.reserve) = (Some(r.uid), s.reserve.max(reserve));
             // review Codex G-3: the original may still land beside the gap-fill: its call key held until a receipt settles it
@@ -2540,8 +2625,8 @@ impl Submitter {
         };
         // an unreadable chain_uid: not known to be held, the submit path answers for it
         let _ = guard::fill_digest(&self.chain, &mut w).await;
-        w.digest()
-            .is_some_and(|d| self.digests.contains(&d) || self.digests.contains(&w.call_key()))
+        flight_keys(&w)
+            .is_some_and(|(d, call)| self.digests.contains(&d) || self.digests.contains(&call))
     }
 
     pub fn inflight_count(&self) -> usize {
@@ -2761,11 +2846,26 @@ impl Submitter {
                 let why = "expired while stuck; nonce gap-filled".to_string();
                 s.refused = Some((s.hashes.len(), why));
             }
-            let replaced = match self.chain.sign(n, to, data, gas, fees).await {
+            let door = self.inflight.get(&n).and_then(|s| {
+                let id = s.orphan.or_else(|| s.work.as_ref()?.job_id)?;
+                let why = s.refused.as_ref().map(|r| r.1.clone());
+                (id < 0).then_some((id, why))
+            });
+            let signed = match (self.chain.sign(n, to, data, gas, fees).await, &door) {
+                (Ok((raw, h)), Some((id, why))) => {
+                    let kept = self.keep(*id, n, h, why.as_deref()).await;
+                    kept.map(|()| (raw, h))
+                }
+                (s, _) => s,
+            };
+            let mut unsent = None;
+            let replaced = match signed {
                 Ok((raw, h)) => match self.chain.send_raw(&raw).await {
                     Ok(()) => Some(h),
                     Err(e) => {
                         warn!(nonce = n, "replace send: {e:#}");
+                        // an error does not say that the endpoint did not take it
+                        unsent = door.is_some().then_some(h);
                         None
                     }
                 },
@@ -2784,6 +2884,7 @@ impl Submitter {
                 info!(nonce = n, "replaced");
             }
             if let Some(s) = self.inflight.get_mut(&n) {
+                s.hashes.extend(unsent);
                 // Chỉ thêm hash khi bản thay thế THỰC SỰ vào mempool (review I4); hash cũ vẫn được hỏi receipt.
                 if let Some(h) = replaced {
                     s.hashes.push(h);
@@ -2817,10 +2918,10 @@ impl Submitter {
     async fn settle(&mut self, n: u64, h: B256, rc: TransactionReceipt) {
         let work = self.inflight.get(&n).and_then(|s| s.work.clone());
         let mut sent_gas = self.inflight.get(&n).map(|s| s.gas);
-        let orphan = self
-            .inflight
-            .get(&n)
-            .and_then(|s| Some((s.orphan?, s.hashes.first() == Some(&h))));
+        let orphan = self.inflight.get(&n).and_then(|s| {
+            let own = s.refused.as_ref().map_or(1, |r| r.0);
+            Some((s.orphan?, s.hashes[..own].contains(&h)))
+        });
         let own = self.inflight.get(&n).and_then(|s| s.own);
         let filler = self.inflight.get(&n).and_then(|s| {
             let (own, why) = s.refused.as_ref()?;
@@ -2984,13 +3085,102 @@ impl Submitter {
         }
     }
 
+    /// NODE-GW-0011 "A row never leased still ends": the expired rows of the chain's own queue, each ended through a lease after one
+    /// read of the latest block. It sends nothing, so it runs whatever the breaker and the room in flight.
+    pub async fn end_expired(&mut self) {
+        let chain = self.cfg.evm_chain_number.into();
+        let rows = match self
+            .external_pull
+            .expired(chain, &self.node_id, WINDOW)
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => return warn!("expired rows: {e:#}"),
+        };
+        for (id, job) in rows {
+            let work = job.and_then(|j| self.guard.work(&j, self.cfg.fee_recipient));
+            let mut w = match work {
+                Ok(w) => w,
+                Err(e) => {
+                    let why = format!("bad payload: {e:#}");
+                    if self.lease(id).await {
+                        self.report(id, "dead", None, None, Some(why)).await;
+                    }
+                    continue;
+                }
+            };
+            let _ = guard::fill_digest(&self.chain, &mut w).await;
+            // the same digest or bytes in flight on another path may still land: that receipt first
+            if flight_keys(&w)
+                .is_some_and(|(d, c)| self.digests.contains(&d) || self.digests.contains(&c))
+            {
+                continue;
+            }
+            self.failover_mark = self.chain.failover_answers();
+            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into()).await;
+            let behind = self.chain.failover_answers() != self.failover_mark;
+            match v {
+                // unread: no write, the step and the lease pass it until then
+                guard::Verdict::Hold(_, next) => self.external_pull.hold(id, next),
+                guard::Verdict::Requeue(_) => {}
+                guard::Verdict::Dead(_) if behind => {
+                    self.external_pull.hold(id, now() + guard::UNREAD_WAIT)
+                }
+                _ if !self.lease(id).await => {}
+                guard::Verdict::Consumed(None) => self.report_consumed(&w).await,
+                guard::Verdict::Consumed(why) => {
+                    self.report(id, "consumed", None, None, why).await;
+                }
+                guard::Verdict::Dead(why) => {
+                    self.report(id, "dead", None, None, Some(why)).await;
+                }
+            }
+        }
+    }
+
+    /// One round of the lane.
+    pub async fn round(&mut self) {
+        self.sample().await;
+        self.end_expired().await;
+        // Cầu dao mở: job ExternalPull và dòng `~gateway` nằm yên `queued`.
+        if self.accepting() {
+            self.drain_retry().await;
+            self.poll_outbox().await;
+        }
+        self.track().await;
+        // the hashes of a row that ended before its nonce had a receipt
+        let below = self.inflight.keys().next().copied().unwrap_or(self.next);
+        if below > self.settled {
+            match self.external_pull.settled(&self.node_id, below).await {
+                Ok(()) => self.settled = below,
+                Err(e) => warn!("kept hashes: {e:#}"),
+            }
+        }
+    }
+
+    /// The claim of one row of the own queue; another lane may have won it.
+    async fn lease(&self, id: i64) -> bool {
+        match self.external_pull.relay_claim(&[id], &self.node_id).await {
+            Ok(ids) => ids.contains(&id),
+            Err(e) => {
+                warn!(job = id, "relay_claim: {e:#}");
+                false
+            }
+        }
+    }
+
     pub async fn poll_outbox(&mut self) {
         if !self.room() {
             return;
         }
         let jobs = match self
             .external_pull
-            .relay_poll(self.cfg.evm_chain_number, 10)
+            .relay_poll(
+                self.cfg.evm_chain_number,
+                &self.node_id,
+                self.digests.held(),
+                WINDOW,
+            )
             .await
         {
             Ok(j) => j,
@@ -3038,26 +3228,10 @@ impl Submitter {
     }
 }
 
-pub async fn run(mut s: Submitter, mut rx: mpsc::Receiver<Work>, poll: Duration) {
+pub async fn run(mut s: Submitter, poll: Duration) {
     loop {
-        s.sample().await;
-        // Cầu dao mở: job ExternalPull nằm yên `queued`, việc gateway đợi trong kênh (đầy ⇒ gateway trả 503).
-        let accepting = s.accepting();
-        if accepting {
-            s.drain_retry().await;
-            s.poll_outbox().await;
-            while s.room() {
-                let Ok(w) = rx.try_recv() else { break };
-                s.submit(w).await;
-            }
-        }
-        // NODE-LANE-0024: a full lane takes no gateway work either (it waits in the channel)
-        let accepting = accepting && s.room();
-        s.track().await;
-        tokio::select! {
-            _ = tokio::time::sleep(poll) => {}
-            Some(w) = rx.recv(), if accepting => s.submit(w).await,
-        }
+        s.round().await;
+        tokio::time::sleep(poll).await;
     }
 }
 
@@ -15136,5 +15310,542 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             "simulate: x",
             "control"
         );
+    }
+
+    // ------------------------------------------------------------------ the durable EVM door (NODE-GW-0011)
+
+    /// The own queue of the fake chain on a store of its own, for lanes of key 1: what survives a restart.
+    struct Door {
+        st: crate::store::Store,
+        db: String,
+        url: String,
+        rpc: Rpc,
+    }
+
+    /// A transfer of the payer under `batch`, signed, its deadline `until`.
+    fn transfer(batch: u64, until: u64) -> Value {
+        let mut j = job(1);
+        j["m"]["batch"] = json!(batch.to_string());
+        j["m"]["validUntil"] = json!(until.to_string());
+        resign(j)
+    }
+
+    impl Door {
+        fn label() -> String {
+            let k = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
+            format!("{:#x}", k.address())
+        }
+
+        async fn new(e: Evm) -> Self {
+            let (url, rpc) = fake_evm(e).await;
+            let own = crate::external_pull::tests::own_store_at("evm:31337", "evm", &Self::label());
+            let (st, db) = own.await;
+            Self { st, db, url, rpc }
+        }
+
+        fn queue(&self) -> crate::external_pull::OwnQueue {
+            crate::external_pull::OwnQueue {
+                store: self.st.clone(),
+                chain_key: "evm:31337".into(),
+                labels: [("t#1".to_string(), Self::label())].into(),
+                mem: Default::default(),
+            }
+        }
+
+        /// A lane started on what the store and the chain hold, and its pull path handing out `jobs`.
+        async fn lane_of(
+            &self,
+            jobs: Vec<Value>,
+            set: InflightSet,
+            tweak: impl FnOnce(&mut ChainCfg),
+        ) -> (Submitter, Shared) {
+            let (pull, o) = fake_external_pull(Fake {
+                jobs,
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let pull = pull.with_queue(self.queue());
+            (lane_cfg(&self.url, pull, 1, set, tweak).await.unwrap(), o)
+        }
+
+        async fn lane(&self) -> Submitter {
+            self.lane_of(vec![], Default::default(), |_| {}).await.0
+        }
+
+        /// The row the door writes of `j`; its deadline is `until`, which may have passed.
+        async fn put(&self, j: &Value, until: u64) -> i64 {
+            self.put_hinted(j, until, None).await
+        }
+
+        async fn put_hinted(&self, j: &Value, until: u64, hint: Option<String>) -> i64 {
+            let job: Job = serde_json::from_value(j.clone()).unwrap();
+            let work = work_from_job(&job, None).ok();
+            let digest = work.and_then(|w| w.typed?.digest_on(31337, B256::from(U256::from(UID))));
+            let mut p = match j.get("op") {
+                Some(op) => op.clone(),
+                None => j.clone(),
+            };
+            for k in ["id", "kind", "digest"] {
+                p.as_object_mut().unwrap().remove(k);
+            }
+            let (payload, kind) = (p.to_string().into_bytes(), j["kind"].as_str().unwrap());
+            let hash = alloy::primitives::keccak256(&payload);
+            let new = crate::store::NewJob {
+                namespace: crate::external_pull::GATEWAY_NAMESPACE.into(),
+                origin: crate::store::Origin {
+                    scope: "gateway".into(),
+                    producer: "gateway".into(),
+                    key: format!("{hash:#x}"),
+                    generation: 0,
+                },
+                client_ref: None,
+                chain_key: "evm:31337".into(),
+                kind: kind.into(),
+                digest: (kind != "call").then(|| digest.unwrap_or(hash).0),
+                payload,
+                payload_hash: hash.0,
+                valid_until: until as i64,
+                valid_until_block: None,
+                lane_hint: hint,
+                bus_scope: "restricted".into(),
+                private_window_secs: 0,
+            };
+            let at = 1_000 * now().min(until - 1) as i64;
+            match self.st.accept(&new, at).await.unwrap() {
+                crate::store::Accept::Created(r) => r.uid,
+                a => panic!("{a:?}"),
+            }
+        }
+
+        async fn row(&self, uid: i64) -> crate::store::JobRow {
+            self.st.job(uid).await.unwrap().unwrap()
+        }
+
+        async fn state(&self, uid: i64) -> String {
+            self.row(uid).await.state.as_str().into()
+        }
+
+        async fn why(&self, uid: i64) -> String {
+            self.row(uid).await.last_error.unwrap_or_default()
+        }
+
+        /// The states row `uid` went through.
+        async fn path(&self, uid: i64) -> Vec<String> {
+            use sqlx::Connection;
+            let mut c = sqlx::SqliteConnection::connect(&self.db).await.unwrap();
+            sqlx::query_scalar("SELECT state FROM job_event WHERE job_uid = ? ORDER BY seq")
+                .bind(uid)
+                .fetch_all(&mut c)
+                .await
+                .unwrap()
+        }
+
+        /// The hashes kept at `nonce`, by kind.
+        async fn kept(&self, nonce: i64) -> Vec<(String, B256)> {
+            let l = Self::label();
+            let rows = self.st.nonce_txs("evm:31337", &l, nonce).await.unwrap();
+            rows.into_iter()
+                .map(|t| (t.kind, t.tx_hash.parse().unwrap()))
+                .collect()
+        }
+
+        fn chain<T>(&self, f: impl FnOnce(&mut Evm) -> T) -> T {
+            f(&mut self.rpc.lock().unwrap())
+        }
+
+        fn hashes(&self) -> Vec<B256> {
+            self.chain(|e| e.sent.iter().map(|s| s.0).collect())
+        }
+    }
+
+    fn unspent() -> Evm {
+        Evm {
+            mtx_nonce: Some(0),
+            ..Default::default()
+        }
+    }
+
+    /// Row -> lease -> the hash kept -> the send, by the store alone; a stop before the broadcast loses no item; no send when the
+    /// store does not take the `signed` row.
+    #[tokio::test]
+    async fn evm_door_item_survives_a_restart_and_is_journaled_before_its_send() {
+        let d = Door::new(unspent()).await;
+        let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+        drop(d.lane().await); // stopped before its first round
+        assert_eq!(d.state(uid).await, "queued");
+        let mut s = d.lane().await;
+        let block = "CREATE TRIGGER t BEFORE INSERT ON pool_nonce_tx BEGIN SELECT RAISE(ABORT, 'full'); END";
+        crate::external_pull::tests::sql(&d.db, block).await;
+        s.round().await;
+        assert!(d.hashes().is_empty(), "no row, no send");
+        crate::external_pull::tests::sql(&d.db, "DROP TRIGGER t").await;
+        let mut s = d.lane().await;
+        s.round().await;
+        let sent = d.hashes();
+        assert_eq!((sent.len(), d.state(uid).await.as_str()), (1, "broadcast"));
+        assert_eq!(d.kept(0).await, [("operation".to_string(), sent[0])]);
+        let row = d.row(uid).await;
+        assert_eq!((row.outer_nonce, row.attempt_count), (Some(0), 1));
+        d.chain(|e| {
+            e.receipts.insert(sent[0], true);
+            e.count = 1;
+        });
+        s.round().await;
+        assert_eq!(d.state(uid).await, "mined");
+        assert!(d.kept(0).await.is_empty(), "the nonce is settled");
+    }
+
+    /// The offer: a row hinted to another lane is not offered; its own lane's is.
+    #[tokio::test]
+    async fn row_hinted_to_another_lane_is_not_offered() {
+        let d = Door::new(unspent()).await;
+        let until = now() + 600;
+        let other = format!("{:#x}", Address::repeat_byte(0xbb));
+        let far = d
+            .put_hinted(&transfer(1, until), until, Some(other.clone()))
+            .await;
+        let own = d
+            .put_hinted(&transfer(2, until), until, Some(Door::label()))
+            .await;
+        let gone = d
+            .put_hinted(&transfer(3, now() - 9), now() - 9, Some(other))
+            .await;
+        let mut s = d.lane().await;
+        s.round().await;
+        assert_eq!(
+            (d.state(far).await, d.state(own).await),
+            ("queued".into(), "broadcast".into())
+        );
+        assert_eq!(d.state(gone).await, "queued", "its end is its lane's too");
+    }
+
+    /// The order: a window of rows put back under a refusal that waits, one more inserted after: the window's rows are offered once
+    /// more, then the new row is leased. The put-backs count no attempt.
+    #[tokio::test]
+    async fn ten_waiting_rows_do_not_hold_the_window() {
+        let d = Door::new(Evm {
+            sim: Some("transport"),
+            ..unspent()
+        })
+        .await;
+        let until = now() + 600;
+        let mut waiting = vec![];
+        for b in 1..=WINDOW as u64 {
+            waiting.push(d.put(&transfer(b, until), until).await);
+        }
+        let mut s = d.lane().await;
+        s.round().await;
+        for uid in &waiting {
+            assert_eq!(d.state(*uid).await, "queued", "{}", d.why(*uid).await);
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        let fresh = d.put(&transfer(99, until), until).await;
+        s.round().await;
+        assert!(
+            d.path(fresh).await.iter().all(|x| x != "leased"),
+            "behind the ten"
+        );
+        s.round().await;
+        assert!(
+            d.path(fresh).await.contains(&"leased".to_string()),
+            "in the round after next"
+        );
+        assert_eq!(d.row(waiting[0]).await.attempt_count, 0);
+    }
+
+    /// A row whose digest is in flight on another path is skipped before the claim, with no write, and the lane reads past it: a
+    /// window of such rows does not hide the row behind them.
+    #[tokio::test]
+    async fn row_with_its_digest_in_flight_is_skipped_and_read_past() {
+        let d = Door::new(unspent()).await;
+        let (until, set) = (now() + 600, InflightSet::default());
+        let (mut held, mut uids) = (vec![], vec![]);
+        for b in 1..=u64::from(WINDOW) + 1 {
+            let j = transfer(b, until);
+            let uid = d.put(&j, until).await;
+            let digest = B256::from_slice(d.row(uid).await.digest.as_ref().unwrap());
+            held.push(set.try_acquire(digest).unwrap());
+            uids.push(uid);
+        }
+        let free = d.put(&transfer(99, until), until).await;
+        let (mut s, _) = d.lane_of(vec![], set, |_| {}).await;
+        s.round().await;
+        assert_eq!(d.state(free).await, "broadcast");
+        for uid in &uids {
+            let row = d.row(*uid).await;
+            assert_eq!((row.state.as_str(), row.last_error), ("queued", None));
+        }
+        assert!(
+            !d.path(uids[0]).await.contains(&"leased".to_string()),
+            "no lease"
+        );
+        drop(held);
+        s.round().await;
+        assert_eq!(d.state(uids[0]).await, "broadcast", "the control");
+    }
+
+    /// One digest, a door row and a pulled job: sent once; the row waits in `queued` with no write while the job is in flight.
+    #[tokio::test]
+    async fn evm_door_digest_live_once_across_door_and_pull() {
+        let d = Door::new(unspent()).await;
+        let until = now() + 600;
+        let j = transfer(1, until);
+        let uid = d.put(&j, until).await;
+        let mut pulled = j.clone();
+        pulled["id"] = json!(7);
+        let (mut s, o) = d.lane_of(vec![pulled], Default::default(), |_| {}).await;
+        s.round().await;
+        s.round().await;
+        assert_eq!(d.hashes().len(), 1, "one transaction");
+        let one = (states(&o).last().cloned(), d.state(uid).await);
+        assert!(
+            one == (Some("broadcast".into()), "queued".into()) || one.1 == "broadcast",
+            "{one:?}"
+        );
+    }
+
+    /// "A row never leased still ends": expired rows are judged on the latest block, through a lease, whatever the breaker: spent
+    /// `consumed`; unspent past the signed deadline "expired before submit", not past it `SEND_WINDOW_CLOSED` naming it; no read, no
+    /// write and the row held. Nothing is sent.
+    #[tokio::test]
+    async fn expired_row_never_leased_ends_dead_or_consumed() {
+        let t = now() - 60;
+        for (nonce, head, deaf, want, why) in [
+            (0, t + 1, false, "dead", guard::EXPIRED),
+            (0, t, false, "dead", guard::SEND_WINDOW_CLOSED),
+            (1, t + 1, false, "consumed", ""),
+            (1, t, false, "consumed", ""),
+            (0, t + 1, true, "queued", ""),
+        ] {
+            let d = Door::new(Evm {
+                mtx_nonce: Some(nonce),
+                head_time: Some(head),
+                no_pinned_reads: deaf,
+                ..Default::default()
+            })
+            .await;
+            let uid = d.put(&transfer(1, t), t).await;
+            let budget = |c: &mut ChainCfg| c.breaker.gas_budget_per_hour = Some(1);
+            let (mut s, _) = d.lane_of(vec![], Default::default(), budget).await;
+            s.breaker().lock().unwrap().spend(now(), 9);
+            s.round().await;
+            let end = d.why(uid).await;
+            assert_eq!(d.state(uid).await, want, "{end}");
+            assert!(end.starts_with(why), "{end}");
+            assert!(d.hashes().is_empty());
+            let path = d.path(uid).await;
+            if deaf {
+                assert!(!path.contains(&"leased".to_string()), "no write: {path:?}");
+                assert!(s.external_pull.held_until(-uid).is_some(), "held");
+            } else {
+                assert_eq!(path[path.len() - 2..], ["leased", want], "through a lease");
+            }
+            if why == guard::SEND_WINDOW_CLOSED {
+                assert!(end.contains(&format!("the deadline {t}")), "{end}");
+            }
+        }
+    }
+
+    /// The step's window: rows that stay unreadable do not hold it: a readable row behind a window of them ends within two rounds; a
+    /// row whose work cannot be built is `dead` with no read.
+    #[tokio::test]
+    async fn unreadable_expired_rows_do_not_hold_the_expiry_step() {
+        let t = now() - 60;
+        let d = Door::new(Evm {
+            no_pinned_reads: true,
+            head_time: Some(t + 1),
+            ..unspent()
+        })
+        .await;
+        let mut deaf = vec![];
+        for b in 1..=u64::from(WINDOW) {
+            deaf.push(d.put(&transfer(b, t), t).await);
+        }
+        let mut bad = transfer(50, t);
+        bad["m"]["value"] = json!("not a number");
+        let bad = d.put(&bad, t).await;
+        let mut s = d.lane().await;
+        s.round().await;
+        s.round().await;
+        assert_eq!(d.state(bad).await, "dead");
+        assert!(
+            d.why(bad).await.starts_with("bad payload"),
+            "{}",
+            d.why(bad).await
+        );
+        for uid in deaf {
+            assert_eq!(d.state(uid).await, "queued");
+        }
+    }
+
+    /// A lost end is written by a later round: the store down while the row is ended, up again after.
+    #[tokio::test]
+    async fn an_end_lost_by_the_store_is_written_by_the_next_round() {
+        let t = now() - 60;
+        let d = Door::new(Evm {
+            head_time: Some(t + 1),
+            ..unspent()
+        })
+        .await;
+        let uid = d.put(&transfer(1, t), t).await;
+        let mut s = d.lane().await;
+        let block = "CREATE TRIGGER t BEFORE UPDATE ON job WHEN NEW.state = 'dead' BEGIN SELECT RAISE(ABORT, 'full'); END";
+        crate::external_pull::tests::sql(&d.db, block).await;
+        s.round().await;
+        assert_eq!(d.state(uid).await, "leased");
+        crate::external_pull::tests::sql(&d.db, "DROP TRIGGER t").await;
+        s.round().await;
+        assert_eq!(d.state(uid).await, "dead");
+    }
+
+    /// In flight past its deadline: only gap-fillers go out, each kept before its send, and the row stays `broadcast`. Its first
+    /// transaction mined: `mined`; the gap-filler mined: `queued` only then, and its next look ends it. The nonce used with no
+    /// receipt: `consumed` when spent, `queued` when not.
+    #[tokio::test]
+    async fn a_signed_row_is_queued_only_at_its_gap_filler() {
+        for (case, want) in [
+            ("own", "mined"),
+            ("filler", "queued"),
+            ("used, spent", "consumed"),
+            ("used, unspent", "queued"),
+        ] {
+            let d = Door::new(unspent()).await;
+            let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+            let mut s = d.lane().await;
+            s.poll_outbox().await;
+            assert_eq!(d.state(uid).await, "broadcast", "{case}");
+            let t = now() - 60;
+            let w = s.inflight.get_mut(&0).unwrap().work.as_mut().unwrap();
+            (w.valid_until, w.envelope_until) = (t, t);
+            w.enforced_until = Some(crate::typed::Bound::Time(t));
+            for _ in 0..2 {
+                s.track().await;
+                assert_eq!(d.state(uid).await, "broadcast", "{case}: no verdict");
+            }
+            let sent = d.hashes();
+            let kept = d.kept(0).await;
+            assert_eq!(kept.iter().map(|k| k.1).collect::<Vec<_>>(), sent, "{case}");
+            let kinds: Vec<_> = kept.iter().map(|k| k.0.as_str()).collect();
+            assert_eq!(kinds, ["operation", "gap_filler", "gap_filler"], "{case}");
+            assert!(
+                d.why(uid).await.starts_with("expired while stuck"),
+                "{case}"
+            );
+            d.chain(|e| {
+                e.count = 1;
+                match case {
+                    "own" => drop(e.receipts.insert(sent[0], true)),
+                    "filler" => drop(e.receipts.insert(sent[2], true)),
+                    "used, spent" => e.mtx_nonce = Some(1),
+                    _ => {}
+                }
+            });
+            s.track().await;
+            assert_eq!(d.state(uid).await, want, "{case}: {}", d.why(uid).await);
+            assert!(d.kept(0).await.is_empty(), "{case}: settled");
+        }
+    }
+
+    /// A restart after a replacement (H1, then H2): the row settles by whichever hash landed: H1 mined, H2 mined, H1 reverted with
+    /// the nonce spent or not. A row whose gap-filler is out is followed by gap-fillers alone, under the stored reason.
+    #[tokio::test]
+    async fn replaced_row_after_a_restart_settles_by_any_of_its_hashes() {
+        for (case, want) in [
+            ("first mined", "mined"),
+            ("second mined", "mined"),
+            ("first reverted, spent", "consumed"),
+            ("first reverted", "reverted"),
+        ] {
+            let d = Door::new(unspent()).await;
+            let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+            let mut s = d.lane().await;
+            s.poll_outbox().await;
+            s.track().await;
+            let sent = d.hashes();
+            assert_eq!(sent.len(), 2, "{case}: replaced");
+            let kept: Vec<_> = d.kept(0).await;
+            let op = "operation".to_string();
+            assert_eq!(kept, [(op.clone(), sent[0]), (op, sent[1])], "{case}");
+            drop(s);
+            d.chain(|e| {
+                e.count = 1;
+                let i = usize::from(case.starts_with("second"));
+                e.receipts.insert(sent[i], !case.contains("reverted"));
+                e.mtx_nonce = Some(u64::from(!case.ends_with("reverted")));
+            });
+            let mut s = d.lane().await;
+            s.track().await;
+            assert_eq!(d.state(uid).await, want, "{case}: {}", d.why(uid).await);
+            assert_eq!(d.hashes().len(), 2, "{case}: nothing sent again");
+        }
+    }
+
+    /// A `signed` or `broadcast` row whose transaction the chain does not show at start is gap-filled and waits: `broadcast` or
+    /// `signed` until a receipt, never requeued at start; the gap-filler's receipt puts it back, and it is sent again.
+    #[tokio::test]
+    async fn signed_row_unseen_at_start_is_gap_filled_and_waits() {
+        let d = Door::new(unspent()).await;
+        let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+        let mut s = d.lane().await;
+        s.poll_outbox().await;
+        drop(s);
+        let mut s = d.lane().await;
+        assert_eq!(d.state(uid).await, "broadcast", "waits");
+        let (sent, kept) = (d.hashes(), d.kept(0).await);
+        assert_eq!(sent.len(), 2);
+        assert_eq!(kept[1], ("gap_filler".to_string(), sent[1]));
+        assert!(d.chain(|e| e.sent[1].2.is_empty()), "a gap-filler");
+        s.track().await;
+        assert_eq!(d.state(uid).await, "broadcast");
+        assert!(
+            d.chain(|e| e.sent[1..].iter().all(|x| x.2.is_empty())),
+            "gap-fillers alone"
+        );
+        let filler = *d.hashes().last().unwrap();
+        d.chain(|e| {
+            e.count = 1;
+            e.receipts.insert(filler, true);
+        });
+        s.track().await;
+        assert_eq!(d.state(uid).await, "queued", "{}", d.why(uid).await);
+        s.round().await;
+        assert_eq!(
+            (d.state(uid).await, d.row(uid).await.outer_nonce),
+            ("broadcast".into(), Some(1))
+        );
+    }
+
+    /// "At lease": the consumption read first, before the guard and the simulation; an unreadable one puts the row back.
+    #[tokio::test]
+    async fn consumption_is_read_before_the_deadline_and_the_simulation() {
+        for (nonce, want) in [(Some(1), "consumed"), (None, "queued")] {
+            let d = Door::new(Evm {
+                mtx_nonce: nonce,
+                sim: Some("revert"),
+                ..Default::default()
+            })
+            .await;
+            let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+            let mut s = d.lane().await;
+            s.poll_outbox().await;
+            assert_eq!(d.state(uid).await, want, "{}", d.why(uid).await);
+            let sims = d.chain(|e| e.calls.iter().filter(|c| *c == "eth_estimateGas").count());
+            assert_eq!(sims, 0, "no simulation");
+        }
+    }
+
+    /// A chain that is not active gives no lease (NODE-STO-0002); its control leases.
+    #[tokio::test]
+    async fn a_paused_chain_leases_no_row() {
+        let d = Door::new(unspent()).await;
+        let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+        let mut s = d.lane().await;
+        crate::external_pull::tests::pause(&s.external_pull, true);
+        s.poll_outbox().await;
+        assert_eq!(d.state(uid).await, "queued");
+        crate::external_pull::tests::pause(&s.external_pull, false);
+        s.poll_outbox().await;
+        assert_eq!(d.state(uid).await, "broadcast");
     }
 }

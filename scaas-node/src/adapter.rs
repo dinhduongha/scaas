@@ -421,6 +421,8 @@ pub const OP_EXPIRED: &str = "OP_EXPIRED";
 pub const EXPIRED: &str = "expired before inclusion";
 /// `relay_poll`'s limit while `call` jobs are stopped: the most the client hands out, its own clamp.
 const HELD_CALLS_POLL: u32 = 50;
+/// The most rows a round asks for, and the most expired ones it reads.
+const WINDOW: u32 = 5;
 
 async fn report(external_pull: &ExternalPull, r: Report) -> bool {
     match external_pull.relay_report(&r).await {
@@ -1105,6 +1107,43 @@ fn calls_stopped(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>) -
         && breaker.is_some_and(|k| k.lock().is_ok_and(|mut k| k.calls_stopped(now(), 0)))
 }
 
+/// NODE-GW-0011 "A row never leased still ends", as the EVM lane's `end_expired`: each expired row of the own queue, by one read of
+/// the chain and through a lease. It sends nothing, so it runs whatever the breaker.
+async fn end_expired(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    inflight: &InflightSet,
+) -> Result<()> {
+    let chain = adapter.chain_key().into();
+    for (id, job) in external_pull.expired(chain, worker, WINDOW).await? {
+        let v = match job {
+            Err(e) => Verdict::Dead(format!("bad payload: {e:#}")),
+            // in flight on another path, which may still land
+            Ok(j) if job_digest(&j).is_some_and(|d| inflight.contains(&d)) => continue,
+            Ok(j) => match adapter.ops_digest(&j).await {
+                Err(SimError::Revert(e)) => Verdict::Dead(format!("bad payload: {e}")),
+                _ => {
+                    let read = adapter.expiry(&j, lane).await;
+                    expiry_verdict(adapter, &j, read, None).await
+                }
+            },
+        };
+        match v {
+            // unread: no write, the step and the poll pass it until then
+            Verdict::Hold(_, next) => external_pull.hold(id, next),
+            Verdict::Requeue(_) => {}
+            v => {
+                if external_pull.relay_claim(&[id], worker).await? == [id] {
+                    end(external_pull, id, v).await;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) async fn step_once(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
@@ -1113,6 +1152,7 @@ pub(crate) async fn step_once(
     breaker: Option<&Mutex<Breaker>>,
     inflight: &InflightSet,
 ) -> Result<Step> {
+    end_expired(adapter, external_pull, lane, worker, inflight).await?;
     if breaker.is_some_and(|k| {
         k.lock()
             .map(|mut k| k.open(now()))
@@ -1127,7 +1167,9 @@ pub(crate) async fn step_once(
     let jobs = external_pull
         .relay_poll_ref(
             adapter.chain_key().into(),
-            if held { HELD_CALLS_POLL } else { 5 },
+            worker,
+            inflight.held(),
+            if held { HELD_CALLS_POLL } else { WINDOW },
         )
         .await?;
     let mut job = None;
@@ -1740,6 +1782,7 @@ pub(crate) mod tests {
                 .iter()
                 .map(|(w, l)| (w.to_string(), l.to_string()))
                 .collect(),
+            mem: Default::default(),
         };
         // the control: a lane the queue does not know leases nothing
         let other = pull.clone().with_queue(queue(&[]));
@@ -1754,7 +1797,7 @@ pub(crate) mod tests {
         .expect("lane held")
         .unwrap());
         let row = st.job(uid).await.unwrap().unwrap();
-        assert_eq!((row.state, row.attempt_count), (State::Queued, 1));
+        assert_eq!((row.state, row.attempt_count), (State::Queued, 0));
         assert!(row
             .last_error
             .unwrap_or_default()

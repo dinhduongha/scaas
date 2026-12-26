@@ -40,14 +40,15 @@ use scaas_node::dex::venue::Venue;
 use scaas_node::dex::{
     cancel_digest, canon, dex_order_hash, domain, trade_order_hash, ua_invalidate_digest, WireOrder,
 };
-use scaas_node::external_pull::ExternalPull;
+use scaas_node::external_pull::{ExternalPull, OwnQueue};
 use scaas_node::gateway::{router, AppState, GwChain};
 use scaas_node::metatx::{Domain, UaMtx, MODE_RESTRICT_RELAYER};
-use scaas_node::submit::{work_from_job, Submitter, Work, BUMP_SKIPPED_CONSUMED};
+use scaas_node::submit::{work_from_job, Submitter, BUMP_SKIPPED_CONSUMED};
 use serde_json::{json, Value};
-use tokio::sync::mpsc;
 
 mod fork_gate;
+mod own_queue;
+use own_queue::own_queue;
 
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 /// Address of `DEPLOYER`: forge needs `--sender` when a script links libraries and deploys by CREATE2.
@@ -1351,10 +1352,8 @@ async fn send(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) {
     assert!(r.get_receipt().await.unwrap().status());
 }
 
-async fn drain(s: &mut Submitter, rx: &mut mpsc::Receiver<Work>) {
-    while let Ok(w) = rx.try_recv() {
-        s.submit(w).await;
-    }
+/// The lane takes what the doors queued, and tracks it to its end.
+async fn drain(s: &mut Submitter) {
     s.poll_outbox().await;
     for _ in 0..50 {
         s.track().await;
@@ -1541,7 +1540,9 @@ async fn dex_order_with_a_ua_trade_order_leg() {
 
     let relayer = key(RELAYER);
     let lane = relayer.address();
-    let cfg = chain_cfg(chain_id, &rpc, Some(dex));
+    let fee_wallet = Address::repeat_byte(0xfa);
+    let mut cfg = chain_cfg(chain_id, &rpc, Some(dex));
+    cfg.fee_recipient = Some(fee_wallet);
     let state = Arc::new(Mutex::new(FakeExternalPull {
         tokens: vec![format!("{token_a:#x}"), format!("{token_b:#x}")],
         dex: format!("{dex:#x}"),
@@ -1553,7 +1554,8 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         ],
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let queue = own_queue(&cfg, "e2e", lane).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let mut s = Submitter::start(
         Chain::with_signer(&cfg, relayer.clone()).unwrap(),
         external_pull.clone(),
@@ -1577,13 +1579,11 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         2,
         "both markets listed on the DEX, B SCaaS and USDC outside"
     );
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
-    let fee_wallet = Address::repeat_byte(0xfa);
     let tokens = Arc::new(RwLock::new(vec![token_a, token_b]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: shared.clone(),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: Some(venue.clone()),
         breaker: None,
@@ -1636,7 +1636,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     )
     .await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         (
             balance(&rpc, token_a, fee_wallet).await,
@@ -1737,9 +1737,9 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         (202, Some("filled")),
         "{body}"
     );
-    drain(&mut s, &mut rx).await; // the mtxSettle job went through the client outbox
-                                  // the maker gets 120 B less its fee ceil(120e6 × 1000 / 1e6); the taker 60 A less ceil(60e6 × 2000 / 1e6);
-                                  // half of each fee to the lane that submitted, half to the treasury
+    drain(&mut s).await; // the mtxSettle job went through the client outbox
+                         // the maker gets 120 B less its fee ceil(120e6 × 1000 / 1e6); the taker 60 A less ceil(60e6 × 2000 / 1e6);
+                         // half of each fee to the lane that submitted, half to the treasury
     assert_eq!(
         balance(&rpc, token_b, alice.address()).await,
         alice_b0 + U256::from(120_000_000u64 - 120_000)
@@ -1825,7 +1825,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     assert_eq!(st, 202, "{body}");
     assert!(venue.rows().await.is_empty());
     venue.sync_once().await.unwrap();
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let pulled = |token: Address, h: B256| {
         let rpc = rpc.clone();
         async move {
@@ -1901,7 +1901,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         venue.rows().await.is_empty(),
         "both sides traded again; nothing rests crossed"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         balance(&rpc, token_b, alice.address()).await,
         alice_b0 + U256::from(119_880_000u64 + 20_000_000 - 20_000)
@@ -1964,7 +1964,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     assert_eq!((st, body["orders"].as_u64()), (202, Some(1)), "{body}");
     assert!(venue.rows().await.is_empty());
     venue.sync_once().await.unwrap();
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let min = IToken::minNonceCall {
         from: alice.address().into_word(),
@@ -2024,7 +2024,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     );
     let take = order(&alice, usdc, 100_000_000, 200_000_000, 0, 31, lane, dex);
     assert_eq!(place(token_a, take, &alice).await.1["status"], "filled");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         balance(&rpc, usdc, alice.address()).await,
         U256::from(200_000_000u64)
@@ -2116,7 +2116,8 @@ async fn dex_fill_below_half_settles_on_anvil() {
         ],
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let queue = own_queue(&cfg, "e2e", lane).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let mut s = Submitter::start(
         Chain::with_signer(&cfg, relayer.clone()).unwrap(),
         external_pull.clone(),
@@ -2135,12 +2136,11 @@ async fn dex_fill_below_half_settles_on_anvil() {
     )
     .await
     .unwrap();
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
     let tokens = Arc::new(RwLock::new(vec![token_a, token_b]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: shared.clone(),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: Some(venue.clone()),
         breaker: None,
@@ -2200,7 +2200,7 @@ async fn dex_fill_below_half_settles_on_anvil() {
         .await["status"],
         "filled"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let stored = state.lock().unwrap().orders[&ask_hash].clone();
     assert_eq!(
         (stored["state"].as_str(), stored["remaining"].as_str()),
@@ -2225,7 +2225,7 @@ async fn dex_fill_below_half_settles_on_anvil() {
         .await["status"],
         "filled"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let stored = state.lock().unwrap().orders[&ask_hash].clone();
     assert_eq!(
         (stored["state"].as_str(), stored["remaining"].as_str()),
@@ -3928,22 +3928,39 @@ async fn outbox(
     rpc: &str,
     tokens: &[Address],
 ) -> (Arc<Mutex<FakeExternalPull>>, ExternalPull, Submitter) {
+    let (state, external_pull, s, _) = outbox_and_door(chain_id, rpc, tokens).await;
+    (state, external_pull, s)
+}
+
+/// [`outbox`] and the own queue its lane reads, for a gateway's doors.
+async fn outbox_and_door(
+    chain_id: u64,
+    rpc: &str,
+    tokens: &[Address],
+) -> (
+    Arc<Mutex<FakeExternalPull>>,
+    ExternalPull,
+    Submitter,
+    Arc<OwnQueue>,
+) {
     let state = Arc::new(Mutex::new(FakeExternalPull {
         tokens: tokens.iter().map(|t| format!("{t:#x}")).collect(),
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
     let cfg = chain_cfg(chain_id, rpc, None);
+    let worker = format!("e2e-{chain_id}");
+    let queue = own_queue(&cfg, &worker, key(RELAYER).address()).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let s = Submitter::start(
         Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
         external_pull.clone(),
         cfg,
-        format!("e2e-{chain_id}"),
+        worker,
         Default::default(),
     )
     .await
     .unwrap();
-    (state, external_pull, s)
+    (state, external_pull, s, queue)
 }
 
 /// Spec §8 invariant 4, R1 / C: an EOA's `UAMetaTransfer` at fee 0 (mode `NONE`, open relayer) on a token whose `registry()` is
@@ -4312,14 +4329,13 @@ async fn gateway_doors_end_to_end() {
     let payer = small_key(0xEE0D);
     let dep = deploy(&rpc, chain_id, payer.address());
     let token: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
-    let (_state, _external_pull, mut s) = outbox(chain_id, &rpc, &[token]).await;
+    let (_state, _external_pull, mut s, queue) = outbox_and_door(chain_id, &rpc, &[token]).await;
     let cfg = chain_cfg(chain_id, &rpc, None);
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
     let tokens = Arc::new(RwLock::new(vec![token]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: Arc::new(Chain::with_signer(&cfg, key(RELAYER)).unwrap()),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: None,
         breaker: None,
@@ -4378,12 +4394,12 @@ async fn gateway_doors_end_to_end() {
     // the UA door
     let (st, body) = post("/v1/ua-metatx", json!({"chain": chain_id, "token": token, "struct": kind, "m": wire, "auth": sign(&payer, &d, &m)})).await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(balance(&rpc, token, shop).await, U256::from(1_234u64));
     // door A: a named merged entry
     let (st, body) = post("/v1/op", json!({"chain": chain_id, "op": signed_op(&payer, cancel_op(payer.address(), token, 41, 42), chain_id, d.salt)})).await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         view(
             &rpc,

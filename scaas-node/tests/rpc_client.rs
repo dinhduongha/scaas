@@ -13,14 +13,15 @@ use scaas_node::gateway::{router, AppState, GwChain};
 use scaas_rpc::node::{NodeClient, NodeOutcome, UaMetaTxReq};
 use scaas_rpc::{Class, Endpoint, EndpointAuth, NodeList, Policy, RpcError, Secret};
 use serde_json::{json, Value};
-use tokio::sync::mpsc;
 use tower::ServiceExt;
+
+mod own_queue;
 
 const CHAIN: u64 = 7;
 const TOKEN: Address = Address::repeat_byte(0xcd);
 
-/// The gateway of chain 7 serving `TOKEN`, its chain RPC a fake that refuses every simulation; its lane receiver kept open.
-fn app() -> (axum::Router, mpsc::Receiver<scaas_node::submit::Work>) {
+/// The gateway of chain 7 serving `TOKEN`, its chain RPC a fake that refuses every simulation; its queue on a store of its own.
+async fn app() -> axum::Router {
     let cfg = ChainCfg {
         evm_chain_number: CHAIN,
         rpc_urls: vec!["http://127.0.0.1:9".into()],
@@ -28,7 +29,6 @@ fn app() -> (axum::Router, mpsc::Receiver<scaas_node::submit::Work>) {
         ..Default::default()
     };
     let tokens = Arc::new(RwLock::new(vec![TOKEN]));
-    let (tx, rx) = mpsc::channel(4);
     let gw = GwChain {
         chain: Arc::new(
             scaas_node::chain::Chain::with_signer(
@@ -37,20 +37,17 @@ fn app() -> (axum::Router, mpsc::Receiver<scaas_node::submit::Work>) {
             )
             .unwrap(),
         ),
-        tx,
+        queue: own_queue::own_queue(&cfg, "t#0", Address::repeat_byte(0xaa)).await,
         tokens: tokens.clone(),
         dex: None,
         breaker: None,
         fee_recipient: None,
         guard: Arc::new(scaas_node::guard::Guard::new(&cfg, tokens).unwrap()),
     };
-    (
-        router(AppState {
-            chains: Arc::new([(CHAIN, gw)].into_iter().collect()),
-            ..Default::default()
-        }),
-        rx,
-    )
+    router(AppState {
+        chains: Arc::new([(CHAIN, gw)].into_iter().collect()),
+        ..Default::default()
+    })
 }
 
 async fn serve(app: axum::Router) -> String {
@@ -128,7 +125,7 @@ fn ua_req(valid_until: &str, struct_: Option<&str>) -> UaMetaTxReq {
 
 #[tokio::test]
 async fn the_clients_bodies_reach_the_nodes_handlers() {
-    let (a, _rx) = app();
+    let a = app().await;
     let url = serve(a).await;
     let c = client(&url, None);
     // /v1/ua-metatx: expired; struct = call refused by name (HEX_DATA_REFUSED); a live one reaches the simulation (the fake
@@ -139,7 +136,7 @@ async fn the_clients_bodies_reach_the_nodes_handlers() {
         ua_req("4000000000", Some("transfer")),
     ] {
         let direct = oneshot(
-            app().0,
+            app().await,
             "POST",
             "/v1/ua-metatx",
             Some(&serde_json::to_value(&req).unwrap()),
@@ -154,7 +151,7 @@ async fn the_clients_bodies_reach_the_nodes_handlers() {
     ];
     for op in ops {
         let direct = oneshot(
-            app().0,
+            app().await,
             "POST",
             "/v1/op",
             Some(&json!({"chain": CHAIN, "op": op})),
@@ -165,17 +162,17 @@ async fn the_clients_bodies_reach_the_nodes_handlers() {
     // the DEX routes on a chain without a DEX
     let place =
         json!({"chain": CHAIN, "sellToken": format!("{TOKEN:#x}"), "order": {}, "auth": {}});
-    let direct = oneshot(app().0, "POST", "/v1/dex/orders", Some(&place)).await;
+    let direct = oneshot(app().await, "POST", "/v1/dex/orders", Some(&place)).await;
     same_refusal(c.dex_place_at(0, &place).await.unwrap(), direct);
     let cancel = json!({"chain": CHAIN, "orderHash": format!("{:#x}", B256::ZERO), "auth": {}});
-    let direct = oneshot(app().0, "POST", "/v1/dex/cancel", Some(&cancel)).await;
+    let direct = oneshot(app().await, "POST", "/v1/dex/cancel", Some(&cancel)).await;
     same_refusal(c.dex_cancel_at(0, &cancel).await.unwrap(), direct);
     let all = json!({"chain": CHAIN, "sellToken": format!("{TOKEN:#x}"), "from": format!("{:#x}", B256::ZERO), "batch": "0",
         "minNonce": "1", "auth": {}});
-    let direct = oneshot(app().0, "POST", "/v1/dex/cancel-all", Some(&all)).await;
+    let direct = oneshot(app().await, "POST", "/v1/dex/cancel-all", Some(&all)).await;
     same_refusal(c.dex_cancel_all_at(0, &all).await.unwrap(), direct);
     let direct = oneshot(
-        app().0,
+        app().await,
         "GET",
         &format!("/v1/dex/markets?chain={CHAIN}"),
         None,
@@ -195,7 +192,7 @@ async fn the_clients_bodies_reach_the_nodes_handlers() {
 async fn the_hmac_signer_passes_gwauth() {
     let secret = b"0123456789abcdef0123".to_vec();
     let auth = scaas_node::gwauth::Auth::from_mode("hmac", Some(secret.clone())).unwrap();
-    let url = serve(scaas_node::gwauth::wrap(app().0, auth)).await;
+    let url = serve(scaas_node::gwauth::wrap(app().await, auth)).await;
     let req = ua_req("1", None);
     let ok = client(
         &url,
@@ -204,7 +201,7 @@ async fn the_hmac_signer_passes_gwauth() {
         ))),
     );
     let direct = oneshot(
-        app().0,
+        app().await,
         "POST",
         "/v1/ua-metatx",
         Some(&serde_json::to_value(&req).unwrap()),
