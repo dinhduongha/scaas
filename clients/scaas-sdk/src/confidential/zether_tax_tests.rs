@@ -497,9 +497,12 @@ impl T {
             auth: None,
         };
         let (mut nodes, mut rpc) = (vec![], vec![]);
+        // one chain: a block hash has one time, whatever second each node is made in
+        let at = now();
         for _ in 0..n {
             let c = fake();
             state_on(&c);
+            c.lock().unwrap().timestamp = at;
             rpc.push(end(serve(c.clone()).await, class));
             nodes.push(c);
         }
