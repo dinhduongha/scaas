@@ -543,7 +543,7 @@ fn canon_unbound(kind: &str) {
     let v = ops();
     let rows = entry_rows();
     let mut checked = 0;
-    let mut seen_unbound = kind != "gov_router";
+    let mut seen_unbound = !matches!(kind, "gov_router" | "zether");
     let at_mode = |m: &Value, mode: u64, who: &str| -> Value {
         let mut m = m.clone();
         let t = if m.get("payment").is_some() {
