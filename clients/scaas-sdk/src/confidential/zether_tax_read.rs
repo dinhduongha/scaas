@@ -1174,7 +1174,8 @@ pub(crate) async fn others(
     let kept = others
         .into_iter()
         .filter(|(_, r)| !r.built.is_empty() && r.read.payee == now.payee)
-        .map(|(_, r)| r.read)
+        // where a new read waits for the person, what was sent is of the one before it
+        .map(|(_, r)| r.was.map_or(r.read, |was| *was))
         .map(|r| (r.block, r.tax_account));
     let token = hex(&now.token);
     let named = rows.iter().filter_map(|r| {

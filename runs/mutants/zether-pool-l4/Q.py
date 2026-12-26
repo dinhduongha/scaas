@@ -23,13 +23,21 @@ TASKS["Q"] = [
     # S1-01: two attempts that leave one change
     ("attempts-told-by-the-note", [(_QD, "            None => r.digest == b.salt,", "            None => r.pool.is_some() && b.note.is_some(),")], sdk_test(_QP + "taxpay_attempts_with_one_change", POOL)),
     # S1-02, R5-17: a prepare writes nothing, on the balance, from a note and on PQZ
-    ("prepare-writes-what-it-saw", [(_QT, "                false => unwritten(r, &follow::look(sdk, &r.op).await?)?,", "                false => unwritten(r, &op.state(r.op.clone()).await?)?,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
+    ("prepare-writes-what-it-saw", [(_QT, "                false => looks.push((r, follow::look(sdk, &r.op).await?)),", "                false => looks.push((r, op.state(r.op.clone()).await?)),")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-writes-what-it-saw", [(_QW, "            false => follow::look(sdk, &r.op).await,", "            false => op.state(r.op.clone()).await,")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-dead-job", [(_QW, "                    if write {\n", "                    if write || dead {\n")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("prepare-from-a-note-keeps-the-refusal", [(_QA, "        (Some(why), Some(k)) if fresh => k.report(sdk, &tries.rows, &why).await?,", "        (Some(why), Some(k)) if fresh || !why.is_empty() => k.report(sdk, &tries.rows, &why).await?,")], sdk_test(_QP + "taxpay_prepare_writes_nothing", POOL)),
     ("pqz-prepare-writes-what-it-saw", [(_QX, "            false => follow::look(sdk, &own.op).await?,", "            false => op.state(own.op.clone()).await?,")], sdk_test(_QQ + "taxpay_prepare_writes_nothing", POOL)),
-    ("unwritten-expiry-frees", [(_QT, "        OpState::Consumed { .. } | OpState::Expired { .. } => Err(SdkError::LaneCommitted),", "        OpState::Consumed { .. } | OpState::Expired { .. } => Ok(()),")], sdk_test(_QB + "taxpay_standing_refusal_ends", POOL)),
-    ("unwritten-landing-is-built-beside", [(_QT, "        OpState::Landed { .. } => Err(SdkError::PaymentLanded),", "        OpState::Landed { .. } => Ok(()),")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
+    ("unwritten-expiry-frees", [(_QS, "super::OpState::Expired { .. } => Some(End::Expired),", "super::OpState::Expired { .. } => None,")], sdk_test(_QB + "taxpay_standing_refusal_ends", POOL)),
+    ("unwritten-landing-is-built-beside", [(_QS, "super::OpState::Landed { .. } => Some(End::Landed),", "super::OpState::Landed { .. } => None,")], sdk_test(_QB + "taxpay_prepare_writes_nothing", POOL)),
+    # F1-1, F1-2: of several operations a landing decides, whichever is looked at first
+    ("first-look-decides", [(_QS, "seen.filter_map(end).max()", "seen.filter_map(end).next()")], sdk_test(_QB + "taxpay_second_attempt_landed", POOL), "PaymentNonceSpent"),
+    ("first-look-decides-from-a-note", [(_QS, "seen.filter_map(end).max()", "seen.filter_map(end).next()")], sdk_test(_QP + "taxpay_second_attempt_landed", POOL), "LaneCommitted"),
+    ("written-landing-gives-way-to-a-look", [(_QS, "ended: self.ended.max(new),", "ended: new.or(self.ended),")], sdk_test(_QB + "taxpay_second_attempt_landed", POOL), "PaymentNonceSpent"),
+    ("pqz-spent-nonce-before-the-landing", [(_QX, "    if all.spent() {", "    if all.spent() || looks.iter().any(|x| matches!(x.1, crate::events::OpState::Consumed { .. })) {")], sdk_test(_QQ + "taxpay_landing_outlives_a_spent_nonce", POOL), "PaymentNonceSpent"),
+    # F1-3, F1-4: the last tax account is of what was sent, from a note by the block of its read too
+    ("last-account-of-an-unconfirmed-read", [(_QD, "r.was.map_or(r.read, |was| *was)", "r.read")], sdk_test(_QB + "ztax_last_account_is_the_one_paid", POOL)),
+    ("last-account-of-a-note-without-its-block", [(_QA, "    let read_at = Some(p.record.read.block);", "    let read_at = Some(p.record.read.block).filter(|_| false);")], sdk_test(_QP + "zpool_tax_last_account_by_the_read_block", POOL)),
     # S1-03, R4-19: the last tax account of a balance's row, by the block of its read
     ("balance-row-has-no-parties", [(_QT, "    scaas_ua::derive_ua(ZETHER_KIND, &y?.concat(), false).ok()\n", "    let _ = y;\n    None\n")], sdk_test(_QB + "ztax_last_account_from_the_row", POOL)),
     ("last-account-by-the-signing-block", [(_QD, "Some((r.read_at?, account()?))", "Some((r.from_block, account()?))")], sdk_test(_QB + "ztax_last_account_by_the_read_block", POOL)),
@@ -56,6 +64,9 @@ TASKS["Q"] = [
     # SO-2: a reverted attempt may land
     ("reverted-attempt-not-shown", [(_QW, "    !s.is_terminal() || (r.payment.is_some() && matches!(s, OpState::Reverted { .. }))\n", "    let _ = r;\n    !s.is_terminal()\n")], sdk_test(_QP + "taxpay_reverted_row_binds", POOL)),
     ("reverted-attempt-of-another-payment-not-shown", [(_QA, "same && r.holds_nonce() && attempt(r)", "same && !r.terminal() && attempt(r)")], sdk_test(_QP + "taxpay_reverted_row_binds", POOL)),
+    ("reverted-attempt-not-shown-to-a-withdraw", [(_QW, "same && r.holds_nonce() && !group", "same && !r.terminal() && !group")], sdk_test(_QP + "taxpay_reverted_row_binds", POOL)),
+    # F1-6: the version an envelope names
+    ("envelope-opened-under-version-1", [("clients/scaas-sdk/src/confidential/tax_shared.rs", "        family,\n        version,\n    };\n    let k = view_at", "        family,\n        version: version.min(1),\n    };\n    let k = view_at")], sdk_test("--lib confidential::pool_tax::tests::zpool_tax_recovery_pages_only", POOL)),
     # R5-18: a record that does not open
     ("broken-record-is-none", [(_QD, "        let lost = was.is_some() && record.is_none();", "        let lost = false && record.is_none();")], sdk_test(_QB + "ztax_record_that_does_not_open_is_lost", POOL)),
     ("broken-record-of-a-note-is-none", [(_QA, "        tries.replaces(&mut fields);\n", "")], sdk_test(_QP + "taxpay_broken_record_is_said", POOL)),

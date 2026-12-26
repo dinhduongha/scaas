@@ -112,16 +112,19 @@ struct Party {
     y: Vec<u8>,
     ua: W,
     kem_pk: Vec<u8>,
+    /// the version of the key: 2 of the tax account's, 1 of every other
+    version: u64,
     sig: UASig,
 }
 
 fn party(w: &Wallet, a: u32) -> Party {
     let k = w.zether_key(COIN_EVM, a, USE_CONF).unwrap();
     let ua = k.ua();
-    let kem = w.payment_kem_key(ua, 1, 1).unwrap();
+    let version = 1 + u64::from(a == TAX);
+    let kem = w.payment_kem_key(ua, 1, version).unwrap();
     let shown = KemVersionShown {
         family: 1,
-        version: 1,
+        version,
         kem_pk_hash: kem.kem_pk_hash(),
         custody_terms: false,
     };
@@ -130,6 +133,7 @@ fn party(w: &Wallet, a: u32) -> Party {
         y: k.y(),
         ua,
         kem_pk: kem.kem_pk(),
+        version,
         sig: UASig {
             signature,
             ..UASig::default()
@@ -203,12 +207,12 @@ impl T {
         get(&self.d.r.c, &self.token(), slot)
     }
 
-    /// What the registry answers of `ua`'s version 1.
+    /// What the registry answers of `ua`'s version.
     fn serve_kem(&self, ua: &W, pk: Option<&[u8]>) {
         let call = paymentKemAtCall {
             ua: B256::from(*ua),
             family: 1,
-            version: 1,
+            version: self.who.iter().find(|p| p.ua == *ua).unwrap().version,
         };
         let data = hex(&call.abi_encode());
         let ret = pk.map(|pk| {
@@ -299,14 +303,14 @@ impl T {
     ) -> PoolTaxPayment {
         let kem = |p: &'_ Party| PaymentKemRead {
             ua: p.ua,
-            latest: Some(KemLatest::Version(1)),
+            latest: Some(KemLatest::Version(p.version)),
             record: None,
         };
         let record = |a: u32| {
             let p = self.of(a);
             PaymentKemRead {
                 record: Some(PaymentKemRecord {
-                    version: 1,
+                    version: p.version,
                     kem_pk: &p.kem_pk,
                     kem_pk_hash: scaas_ua::keccak256(&p.kem_pk),
                     sig: &p.sig,
@@ -520,7 +524,7 @@ async fn zpool_tax_recovery_pages_only() {
     }
     let (payee, tax) = (t.of(PAYEE).ua, t.of(TAX).ua);
     // the version each envelope names, a recipient asked again for each
-    let mut asked = [payee, tax, payee, payee].map(|ua| (ua, 1));
+    let mut asked = [(payee, 1), (tax, 2), (payee, 1), (payee, 1)];
     asked.sort();
     forget(&t.d.r.c);
     let paid = t.paid().await;
@@ -628,7 +632,7 @@ async fn zpool_tax_recovery_trace_equal() {
     // held warm: the same read, call for call
     assert_eq!(traced().await.0, sent);
     let calls = t.kem_calls();
-    let mut asked = [t.of(PAYEE).ua, t.of(TAX).ua].map(|ua| (ua, 1));
+    let mut asked = [(t.of(PAYEE).ua, 1), (t.of(TAX).ua, 2)];
     asked.sort();
     assert_eq!(calls, asked);
     // the payee's key is another than the envelope was sealed to; the tax account's is not answered

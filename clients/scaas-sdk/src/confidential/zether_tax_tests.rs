@@ -2913,6 +2913,24 @@ async fn ztax_last_account_by_the_read_block() {
     }
 }
 
+/// ZTX §6.5: a payment built and sent to one tax account keeps it as the last one while a new read of another waits for the person.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_last_account_is_the_one_paid() {
+    let t = T::one().await;
+    let a = t.pay("a");
+    let op = t.submit(t.both(&a).await.unwrap()).await;
+    t.refused(&op, "TaxAccountMismatch(bytes32,bytes32)").await;
+    t.all(|c| {
+        set_tax_account(c, SELLER, RELAYER);
+        let mut c = c.lock().unwrap();
+        (c.head, c.finalized) = (c.head + 0x10, c.finalized + 0x10);
+    });
+    let v = t.review(&a).await.unwrap();
+    assert!(!v.changes.is_empty(), "read anew, not confirmed");
+    let v = t.review(&t.pay("c")).await.unwrap();
+    assert_eq!(of(&v, "warning.taxAccount"), Some(hex(&ua(TAX))));
+}
+
 /// The longest text in `v`.
 pub(in super::super) fn longest(v: &Value) -> usize {
     match v {

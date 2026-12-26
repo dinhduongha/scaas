@@ -9,6 +9,7 @@ use crate::confidential::pool_read::tests::{
     fake_chain::{twin, Fake, CHAIN_ID},
 };
 use crate::confidential::pool_store::{self, names, remove};
+use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
 use crate::confidential::words::map_slot;
 use crate::confidential::zether_tax::tests::kem_holder;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
@@ -1760,11 +1761,14 @@ async fn taxpay_reverted_row_binds() {
         state::put_cursor(s.sdk(), "later", 1).await.unwrap();
         let other = s.ask("a", b);
         assert_eq!(code(s.review(&other).await), "LaneCommitted");
-        // the review of another attempt over its note names it, and so does one of another payment
-        let v = s.review(&own).await.unwrap();
-        assert!(of(&v, "live.0").is_some(), "{:?}", v.fields);
-        let p2 = s.both(&s.ask("b", a)).await.unwrap();
-        assert!(p2.review().iter().any(|f| f.name == "live.other.0"));
+        // what is built over its note names it: another attempt, another payment, a withdraw
+        // a second attempt is built beside it, at the other gateway
+        let shows = |p: &Prepared, k| p.review().iter().any(|f| f.name == k);
+        assert!(shows(&s.both(&own).await.unwrap(), "live.0"));
+        let taxed = s.both(&s.ask("b", a)).await.unwrap();
+        assert!(shows(&taxed, "live.other.0"));
+        let plain = s.t.d.r.api().zether_anon_withdraw(s.plain(a)).await;
+        assert!(shows(&plain.unwrap(), "live.other.0"));
         match lands {
             true => s.land(&p),
             false => s.passed(),
@@ -1844,7 +1848,71 @@ async fn zpool_tax_last_account_of_either_route() {
     }
 }
 
+/// ZTX-0005: of two payments from notes the last is the one read at the newest block, whichever was sent last, their records kept or
+/// lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_last_account_by_the_read_block() {
+    for lost in [false, true] {
+        let s = S::new(1).await;
+        s.takes(0, 0, None);
+        let later = || {
+            let mut c = s.c().lock().unwrap();
+            (c.head, c.finalized) = (c.head + 0x10, c.finalized + 0x10);
+        };
+        let mut r = vec![];
+        for id in ["a", "b", "c", "d"] {
+            r.push(s.ask(id, s.note(V).await));
+        }
+        s.review(&r[0]).await.unwrap();
+        later();
+        s.tax_account(FEE);
+        s.t.d.send(&s.both(&r[1]).await.unwrap()).await;
+        later();
+        s.t.d.send(&s.both(&r[0]).await.unwrap()).await;
+        if lost {
+            s.lose_records().await;
+        }
+        let warned = async |r| of(&s.review(r).await.unwrap(), "warning.taxAccount");
+        assert_eq!(warned(&r[2]).await, None, "{lost}: that of b");
+        s.tax_account(TAX);
+        assert_eq!(warned(&r[3]).await, Some(hex(&s.ua(FEE))), "{lost}");
+    }
+}
+
 impl S {
+    /// A withdraw of the note at `at` that is no taxed payment.
+    fn plain(&self, at: u64) -> ZetherAnonWithdraw {
+        ZetherAnonWithdraw {
+            scan: self.t.d.scan_of(&self.t.d.r.ua),
+            note: ZetherAnonNoteRef::Root { root: at },
+            leg: ZetherAnonLeg::Public,
+            recipient: hex(&[0x77; 32]),
+            amount: "500".into(),
+            relayers: vec![ZetherAnonRelayer {
+                gateway: 0,
+                relayer: native(0),
+                fee: "2".into(),
+            }],
+            payee: None,
+            confirmed: None,
+            change: None,
+            valid_blocks: OFFSET,
+        }
+    }
+
+    /// The record of every payment is lost.
+    async fn lose_records(&self) {
+        let r = &self.t.d.r;
+        let at = At::of(self.sdk(), "local", &r.token).unwrap();
+        let set = open_set(self.sdk(), &r.seed).unwrap();
+        let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
+        for n in names(&shelf).await.unwrap() {
+            if format!("{n:?}").contains("tax-") {
+                remove(&shelf, &n).await.unwrap();
+            }
+        }
+    }
+
     /// The row `op` in the state `state`, ended long ago, and a later write of the item, which prunes.
     async fn ended_long_ago(&self, op: &str, state: &str) {
         let mut row = state::row(self.sdk(), op).await.unwrap();

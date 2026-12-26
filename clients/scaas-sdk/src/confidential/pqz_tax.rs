@@ -11,7 +11,6 @@
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
 use super::tax_read::{build_read, Ask, Record, Slot};
-use crate::events::OpState;
 use crate::op::follow;
 use crate::op::{
     dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
@@ -437,25 +436,23 @@ async fn before_proof(
     let lost = slot.was.is_some() && held.is_none();
     let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
+    let mut looks = vec![];
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
         // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
         let now = match fresh {
             true => op.state(own.op.clone()).await?,
             false => follow::look(sdk, &own.op).await?,
         };
-        match now {
-            OpState::Landed { .. } if !r.paid_confirmed => return Err(SdkError::PayIdPaid),
-            OpState::Consumed { .. } => return Err(SdkError::PaymentNonceSpent),
-            _ => (),
-        }
+        looks.push((own, now));
     }
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
     let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
-    if past.landed() && !r.paid_confirmed {
+    let all = past.with(looks.iter().map(|(x, now)| (*x, now))).0;
+    if all.landed() && !r.paid_confirmed {
         return Err(SdkError::PayIdPaid);
     }
     // its nonce is spent and no landing of it was seen: nobody can say that it was not paid
-    if past.spent() {
+    if all.spent() {
         return Err(SdkError::PaymentNonceSpent);
     }
     let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());
