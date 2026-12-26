@@ -25,7 +25,7 @@ TASKS = {
                     S,
                     MSG,
                     MSG.replace(
-                        "purposeTag", "purposeTag == UAKinds.PURPOSE_METATX ? UAKinds.PURPOSE_TRADE : purposeTag"
+                        "purposeTag", "purposeTag == UAKinds.PURPOSE_TRADE ? UAKinds.PURPOSE_METATX : purposeTag"
                     ),
                 )
             ],

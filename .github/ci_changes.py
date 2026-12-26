@@ -369,6 +369,8 @@ RUNS_READ = {
     ],
     # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
     "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
+    # contract-evm-pins runs it (the step "gas tests behind a flag"); the job follows contract-evm's paths
+    "runs/2026-12-22-zether-tax-local-chain.py": ["contract-evm"],
     # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
     # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
     # contract-evm's output

@@ -6,6 +6,8 @@ ZetherTaxGas.t.sol and PoolWithdrawTaxGas.t.sol, proofs real), this script start
 with a gas limit of 2^24 + the state gas its row needs, so the regular part has 2^24 and no more (EIP-8037). Control first:
 an endless loop sent with 40,000,000 must stop at 2^24. Test only, UNAUDITED.
 From the repository's root: scripts/capped python3 -I runs/2026-12-22-zether-tax-local-chain.py
+The pool rows rose by 19,092, 27,744 and 27,874 on 2026-12-26: eca9d3604, the link's verifier refuses the identity in every
+point it needs, one check a point and leg (the only change of `src/zether/pool` since the first record, d0920d616).
 Record: runs/2026-12-22-zether-tax-local-chain.txt; forge's and anvil's output in the git-ignored .log beside it."""
 
 import json
