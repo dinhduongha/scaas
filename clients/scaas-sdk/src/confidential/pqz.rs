@@ -580,8 +580,11 @@ pub struct PqzBalanceRequest {
     pub key_version: u64,
 }
 
+// CLI-SDK-0002: a log line never holds a balance
+crate::text::name_only!(PqzBalance, PqzBalanceAll);
+
 /// A decrypted PQZ balance, for the holder only.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzBalance {
@@ -638,7 +641,7 @@ pub(crate) async fn call(
     cmd: &'static str,
     req: &Value,
 ) -> Result<Value, SdkError> {
-    let body = serde_json::to_vec(req).map_err(|_| SdkError::Internal)?;
+    let body = super::json_bytes(req)?;
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;
@@ -714,7 +717,7 @@ async fn decrypt(
 /// Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
 /// `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
 /// word set (R1 to R7), decrypted by its own key.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzBalanceAll {

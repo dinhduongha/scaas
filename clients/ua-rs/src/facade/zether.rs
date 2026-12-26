@@ -61,6 +61,7 @@ use std::sync::Arc;
 use zeroize::Zeroizing;
 use zether_prover::curve::{decode_point, decode_scalar, encode_scalar, Bls12381};
 use zether_prover::keys::ZetherKey as ProverKey;
+use zether_prover::ZError;
 
 /// The conf key's and the viewing key's `<use>` (zether-prover `USE_CONF`, `USE_DISCLOSURE`).
 pub const USE_CONF: u32 = zether_prover::keys::USE_CONF;
@@ -344,11 +345,21 @@ fn shape(field: &str, x: &Value) -> bool {
     }
 }
 
-/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. Public data only.
-#[derive(Clone, Debug, PartialEq)]
+/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. No secret of the key; its
+/// fields may hold a hidden amount.
+#[derive(Clone, PartialEq)]
 pub struct ZetherCmd {
     cmd: &'static str,
     v: Map<String, Value>,
+}
+
+/// Prints the command's name alone, as `PqzCmd`: its fields hold amounts.
+impl core::fmt::Debug for ZetherCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ZetherCmd {
@@ -438,6 +449,20 @@ pub(crate) fn derive(
     })
 }
 
+/// What the prover's `e` is to a caller: a fault of the device is never `Argument`, which is read as a refusal of the values.
+pub(crate) fn prover_error(e: ZError) -> Error {
+    match e {
+        ZError::Rng => Error::Rng,
+        ZError::Memory(_) | ZError::Generators(_) => Error::InternalFault,
+        _ => Error::Argument,
+    }
+}
+
+/// [`prover_error`] of an error text of the prover's JSON commands.
+pub(crate) fn run_error(e: String) -> Error {
+    zether_prover::device_fault(&e).map_or(Error::Argument, prover_error)
+}
+
 fn b64(b: &[u8]) -> String {
     Base64UrlUnpadded::encode_string(b)
 }
@@ -498,9 +523,7 @@ impl ZetherKey {
             &crate::ua_portable::purpose_payment_kem(),
             &d,
         );
-        self.with_key(|k| {
-            zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(|_| Error::Argument)
-        })
+        self.with_key(|k| zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(prover_error))
     }
 
     /// `f` over `x` under the store's read guard: `KeyRevoked` once the wallet was locked or freed.
@@ -543,7 +566,7 @@ impl ZetherKey {
             return self.with_key(|k| {
                 zether_prover::state::run(&p, k, rng)
                     .map(|o| o.to_string())
-                    .map_err(|_| Error::Argument)
+                    .map_err(run_error)
             });
         }
         #[cfg(feature = "vectors")]
@@ -555,7 +578,7 @@ impl ZetherKey {
         self.with_key(|k| {
             zether_prover::api::call_with_key(name, &v, k, rng)
                 .map(|o| o.to_string())
-                .map_err(|_| Error::Argument)
+                .map_err(run_error)
         })
     }
 

@@ -36,7 +36,13 @@ test("the statement's bytes, four forms", () => {
     }
   assert.throws(out({ words: { ...s.words, taxRateLo: "1000001" } }), /taxRateLo/);
   assert.throws(out({ header: { ...s.header, fee: String(2n ** 64n) } }), /fee/);
-  assert.throws(out({ header: { ...s.header, relayed: false } }), /envelopeBinding/);
+  // ABS-0011: a direct call's word is 0 exactly without the auditor's copies; both forms encode above
+  const [plain, copies] = ids.statements;
+  for (const [x, envelopeBinding] of [
+    [plain, copies.header.envelopeBinding],
+    [copies, plain.header.envelopeBinding],
+  ])
+    assert.throws(() => zetherTaxStatement({ ...x, header: { ...x.header, envelopeBinding } }), /envelopeBinding/);
   assert.throws(out({ dOut: s.dOut.slice(0, -2) }), /dOut/);
 });
 

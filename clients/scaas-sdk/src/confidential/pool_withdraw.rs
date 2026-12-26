@@ -24,6 +24,7 @@ use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
+use crate::op::follow;
 use crate::op::pool_door::{
     intent_id, relayers, status, Attempt, Door, Ends, Job, PoolRow, Priced,
 };
@@ -42,6 +43,9 @@ const CHOICE_RECORD: u8 = 2;
 /// `associationMode` `CHAIN_DERIVED` (ZAP-0044).
 pub(super) const CHAIN_DERIVED: u8 = 1;
 
+// CLI-SDK-0002: a log line never holds a hidden payout nor the change
+crate::text::name_only!(ZetherAnonWithdraw, ZetherAnonWithdrawHidden, Choice);
+
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonLeg {
@@ -52,7 +56,7 @@ pub enum ZetherAnonLeg {
 }
 
 /// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
@@ -78,7 +82,7 @@ pub struct ZetherAnonWithdraw {
 }
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
@@ -102,7 +106,7 @@ pub struct ZetherAnonWithdrawHidden {
 }
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAttempt {
     /// the operation id its `submit` answered
@@ -118,6 +122,21 @@ pub struct ZetherAnonAttempt {
     /// the payout and the change it was confirmed with; none while the wallet that keeps them is not open
     pub amount: Option<String>,
     pub change: Option<String>,
+}
+
+/// All but the hidden payout and the change (CLI-SDK-0002): a log of a withdraw that does not land needs the rest.
+impl core::fmt::Debug for ZetherAnonAttempt {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherAnonAttempt")
+            .field("op", &self.op)
+            .field("state", &self.state)
+            .field("relayer", &self.relayer)
+            .field("fee", &self.fee)
+            .field("valid_until_block", &self.valid_until_block)
+            .field("job", &self.job)
+            .field("job_reason", &self.job_reason)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
@@ -152,7 +171,7 @@ pub(super) enum Payout {
 }
 
 /// What the person confirmed of one attempt, sealed: the next build takes all of it and asks its caller nothing again.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Choice {
     /// the attempt's row: a choice under another's name is not its own
@@ -276,19 +295,23 @@ pub(super) struct Group {
 }
 
 impl Group {
-    pub(super) async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Group, SdkError> {
+    pub(super) async fn read(sdk: &Arc<Sdk>, id: &str, write: bool) -> Result<Group, SdkError> {
         let op = Op { sdk: sdk.clone() };
+        let state = async |r: &Row| match write {
+            true => op.state(r.op.clone()).await,
+            false => follow::look(sdk, &r.op).await,
+        };
         let all = rows_of(sdk, id).await?;
         let mut states = vec![];
         for r in &all {
-            states.push(op.state(r.op.clone()).await?);
+            states.push(state(r).await?);
         }
         // one nullifier: an attempt whose own look came before the block that ended another one is looked at again
         let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
         if states.iter().any(over) {
             for (r, st) in all.iter().zip(&mut states) {
                 if !st.is_terminal() {
-                    *st = op.state(r.op.clone()).await?;
+                    *st = state(r).await?;
                 }
             }
         }
@@ -308,7 +331,9 @@ impl Group {
                 // kept: a gateway may forget the job, the operation stays closed to a further build
                 if dead && !a.dead {
                     a.dead = true;
-                    state::put(sdk, &row).await?;
+                    if write {
+                        state::put(sdk, &row).await?;
+                    }
                 }
             }
             rows.push((row, st, job));
@@ -325,13 +350,13 @@ impl Group {
     }
 
     pub(super) fn live(&self) -> impl Iterator<Item = &(Row, OpState, Job)> {
-        self.rows.iter().filter(|(_, s, _)| !s.is_terminal())
+        self.rows.iter().filter(|(r, s, _)| lives(r, s))
     }
 
     /// `Argument`: a job read `dead`, an attempt that landed or lost its note, none left that can still land.
     pub(super) fn open(&self) -> Result<(), SdkError> {
-        let over = |s: &OpState| s.is_terminal() && !matches!(s, OpState::Expired { .. });
-        let ended = self.rows.iter().any(|(_, s, _)| over(s)) || self.live().next().is_none();
+        let over = |r: &Row, s: &OpState| !lives(r, s) && !matches!(s, OpState::Expired { .. });
+        let ended = self.rows.iter().any(|(r, s, _)| over(r, s)) || self.live().next().is_none();
         match self.dead() || ended {
             true => Err(SdkError::Argument),
             false => Ok(()),
@@ -347,10 +372,17 @@ impl Group {
             .all(|(r, _, job)| {
                 let none = *job == Job::Unknown || *job == Job::Unasked;
                 let refused = none && r.detail == "GivenUpByEveryNode";
-                let moved = *job == Job::Unknown && r.path == "self";
+                // an own account's: its gateway never got it or has no such job, and its transaction lands no more
+                let without = r.posted.is_empty() || *job == Job::Unknown;
+                let moved = r.path == "self" && without && r.self_relay_over();
                 moved || (refused && attempt(r).is_some_and(|a| !holds(head, &a.roots)))
             })
     }
+}
+
+/// Whether the chain may still take `r`, whose state is `s`: a taxed payment's may after a revert too (OPL-0010).
+fn lives(r: &Row, s: &OpState) -> bool {
+    !s.is_terminal() || (r.payment.is_some() && matches!(s, OpState::Reverted { .. }))
 }
 
 /// Whether the head's windows still hold both roots of a proof.
@@ -375,7 +407,7 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
         return Err(SdkError::PreparedStale);
     }
     if a.n > 0 {
-        Group::read(sdk, &a.group).await?.open()?;
+        Group::read(sdk, &a.group, true).await?.open()?;
     }
     match rows_of(sdk, &a.group).await?.len() == a.n as usize {
         true => Ok(()),
@@ -498,7 +530,7 @@ async fn build(
     };
     let group = match group {
         Some(id) => {
-            let g = Group::read(sdk, &id).await?;
+            let g = Group::read(sdk, &id, true).await?;
             g.open()?;
             Some(g)
         }
@@ -579,7 +611,7 @@ async fn build(
     others.retain(|r| {
         let same = matches!(r.pool.as_ref().map(|p| &p.ends), Some(Ends::Withdraw { nf: n, .. }) if *n == nf);
         let own = |g: &Group| attempt(r).is_some_and(|a| a.group == g.id);
-        same && !r.terminal() && !group.as_ref().is_some_and(own)
+        same && r.holds_nonce() && !group.as_ref().is_some_and(own)
     });
     finish(Built {
         at: &at,
@@ -917,7 +949,11 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
 
 /// Adds to the review of a later attempt what each earlier live one pays and leaves, as sealed with it.
 async fn earlier(sdk: &Arc<Sdk>, group: &str, p: &Prepared) -> Result<(), SdkError> {
-    for r in rows_of(sdk, group).await?.iter().filter(|r| !r.terminal()) {
+    for r in rows_of(sdk, group)
+        .await?
+        .iter()
+        .filter(|r| r.holds_nonce())
+    {
         let (Some(c), Some(a)) = (kept(sdk, r).await?, attempt(r)) else {
             continue;
         };
@@ -962,7 +998,7 @@ pub(crate) async fn again(
 async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<ZetherAnonWithdrawState, SdkError> {
     let row = state::row(sdk, op).await?;
     let group = attempt(&row).ok_or(SdkError::Argument)?.group.clone();
-    let g = Group::read(sdk, &group).await?;
+    let g = Group::read(sdk, &group, true).await?;
     let landed: Vec<&(Row, OpState, Job)> = g
         .rows
         .iter()

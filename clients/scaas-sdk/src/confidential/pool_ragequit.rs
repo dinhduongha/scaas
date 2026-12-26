@@ -27,6 +27,13 @@ use std::sync::Arc;
 
 const ENTRY: &str = "mtxPoolRagequit";
 
+// CLI-SDK-0002: until the exit lands, the note's value is its owner's and the depositor's alone
+crate::text::name_only!(
+    ZetherAnonRagequitTerms,
+    ZetherAnonRagequitHandoff,
+    ZetherAnonRagequitSign
+);
+
 /// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,7 +47,7 @@ pub struct ZetherAnonRagequit {
 }
 
 /// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitTerms {
     /// the label's depositor, `0x` + 64 hex
@@ -59,7 +66,7 @@ pub struct ZetherAnonRagequitProve {
 }
 
 /// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonRagequitHandoff {
     pub label: String,
@@ -72,7 +79,7 @@ pub struct ZetherAnonRagequitHandoff {
 }
 
 /// `zether_anon_ragequit_sign`: the depositor's half.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitSign {
     /// the pool and the depositor's UA

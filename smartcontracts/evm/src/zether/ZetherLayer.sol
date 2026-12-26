@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
+import {IERC20MetaTx} from "../metatx/IERC20MetaTx.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
 
 import {ERC20MetaTx} from "../metatx/ERC20MetaTx.sol";
@@ -882,8 +883,10 @@ abstract contract ZetherLayer is MetaTokenBase {
     }
 
     /// @dev The inner fee's beneficiary (CTR-ZTH-0005's Change of 2026-12-08): zero pays no fee, any other id is under
-    ///      the unshield's recipient rule (`_requireRecipient`; the token itself is refused by the move).
+    ///      the unshield's recipient rule (`_requireRecipient`). The token itself is refused here, not by the move: with an
+    ///      inner fee of 0 nothing moves.
     function _requireBeneficiary(bytes32 beneficiary) internal view {
+        if (beneficiary == MetaTxLib.pad(address(this))) revert IERC20MetaTx.TransferToSelf();
         if (beneficiary != 0) _requireRecipient(beneficiary);
     }
 

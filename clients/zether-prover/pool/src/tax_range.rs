@@ -75,7 +75,7 @@ pub(crate) fn prove_ranges(
 fn range_err(e: ZError) -> SigmaError {
     match e {
         ZError::Tax(name) => SigmaError::Tax(name),
-        ZError::Rng => SigmaError::Input("the random source"),
+        ZError::Rng => SigmaError::Rng,
         ZError::BadStatement(what) => SigmaError::Input(what),
         _ => SigmaError::Input("the range proofs"),
     }
@@ -91,6 +91,10 @@ pub(crate) fn verify_merged(
     ranges: &[u8],
     skip: &TaxSkip,
 ) -> Result<(), SigmaError> {
+    // the words before any scalar (ZPX-0005)
+    if skip.check.is_none() {
+        block.pool_ranges().map_err(|_| SigmaError::BadTaxSigma)?;
+    }
     let e = equations(p, digest, credit, sigma, skip)?;
     folded(&e, block, sigma, ranges, |f| {
         #[cfg(feature = "test-hooks")]

@@ -147,6 +147,8 @@ pub use pqz_tax::*;
 pub use tax_read::{PqzTaxChange, PqzTaxReread};
 #[cfg(feature = "pqz")]
 pub use tax_seller::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use tax_shared::json_bytes;
 #[cfg(feature = "pqz")]
 pub(crate) use verdict::epoch as verdict_epoch;
 #[cfg(feature = "pqz")]
@@ -227,9 +229,13 @@ pub struct ZetherBalanceRequest {
     pub bound_bits: Option<u32>,
 }
 
+// CLI-SDK-0002: a log line never holds a balance
+#[cfg(feature = "zether")]
+crate::text::name_only!(ZetherBalance);
+
 #[cfg(feature = "zether")]
 /// A decrypted balance, for the holder only.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherBalance {
@@ -277,7 +283,7 @@ pub(crate) async fn call(
     cmd: &'static str,
     req: Value,
 ) -> Result<Value, SdkError> {
-    let body = serde_json::to_vec(&req).map_err(|_| SdkError::Internal)?;
+    let body = json_bytes(&req)?;
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;

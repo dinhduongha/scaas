@@ -50,6 +50,23 @@ macro_rules! name_only {
 #[allow(unused_imports)]
 pub(crate) use name_only;
 
+/// `Debug` of an enum's variant alone, for one whose fields no log line may hold (CLI-SDK-0002): an amount, a reference, a link.
+/// Every variant is named, so a new one does not compile until it is here.
+#[allow(unused_macros)]
+macro_rules! variant_only {
+    ($t:ident { $($v:ident $({ $($f:tt)* })?),+ $(,)? }) => {
+        impl ::core::fmt::Debug for $t {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.write_str(match self {
+                    $($t::$v $({ $($f)* })? => stringify!($v),)+
+                })
+            }
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use variant_only;
+
 /// `b` as `0x` + lowercase hex.
 #[cfg_attr(not(any(feature = "account", feature = "wallet")), allow(dead_code))]
 pub(crate) fn hex(b: &[u8]) -> String {

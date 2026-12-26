@@ -10,7 +10,7 @@
     clippy::panic
 )]
 
-use crate::fake_chain::{fake, serve, uid, Fake};
+use crate::fake_chain::{fake, serve, twin, uid, Fake};
 use crate::pqz_world::*;
 use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
@@ -191,9 +191,10 @@ pub fn set_kem(c: &Fake, who: &W, version: u64, sig: Vec<u8>) {
         family: 2,
         version,
     };
+    let (pk, key) = kem(who, version);
     let r = (
-        kem(who, version).1,
-        B256::ZERO,
+        key,
+        B256::from(scaas_ua::keccak256(&pk)),
         alloy::primitives::Bytes::from(sig),
     );
     answer(c, REGISTRY, call, r.abi_encode_params());
@@ -241,6 +242,21 @@ pub fn tax_state(c: &Fake) {
     for i in [0, 2, 3, 4] {
         set_party(c, &ua(i), KIND, i, 1);
     }
+}
+
+/// A second token beside [`TOKEN`], of the same terms and balances.
+#[allow(dead_code)] // not every suite of this world
+pub fn second_token(w: &World) -> String {
+    let two = format!("0x{}", "c2".repeat(20));
+    w.all(|c| {
+        let slot = |of: &str| {
+            let mut a = [0u8; 32];
+            a[12..].copy_from_slice(&unhex(of));
+            hx(&add(&map(&a, &be(8)), 1))
+        };
+        twin(c, TOKEN, &two, (FACTORY, [slot(TOKEN), slot(&two)]))
+    });
+    two
 }
 
 pub struct World {
@@ -369,6 +385,31 @@ pub fn verify_row(signer: u16) -> scaas_sdk::GasVerify {
 
 pub async fn one_node() -> World {
     world(1, scaas_rpc::Class::Named, scaas_rpc::Policy::Failover).await
+}
+
+/// [`one_node`] with a second chain "far" whose contracts are those of the first.
+#[allow(dead_code)] // the taxed payments' suite only
+pub async fn two_chains() -> World {
+    let mut p = None;
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |x| {
+        p = Some(x.clone())
+    })
+    .await;
+    let p = p.unwrap();
+    let c = fake();
+    tax_state(&c);
+    let mut far = p.clone();
+    (far.key, far.chain_uid) = ("far".into(), crate::fake_chain::elsewhere(&c));
+    far.rpc = vec![endpoint(&serve(c.clone()).await)];
+    far.gateways = vec![endpoint(&serve(c).await)];
+    let (s, seed, store) = sdk_on(vec![p, far]).await;
+    World {
+        s,
+        seed,
+        store,
+        ..w
+    }
 }
 
 /// 100 net and 10 tax to key 0 in class 1, no fee.

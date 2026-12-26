@@ -128,6 +128,7 @@ impl Op {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
@@ -144,6 +145,7 @@ impl Op {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: p.t.pool.get().cloned(),
                     basis: None,
                 };

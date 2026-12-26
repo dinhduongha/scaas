@@ -21,13 +21,13 @@ use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax::{
-    envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
+    ended, envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
     ZetherTaxReview, PAYMENT_MAX,
 };
 use super::zether_tax_fit::TaxForm;
 use super::zether_tax_read::{
-    last_account, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place,
-    Record, Slot,
+    others, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place, Record,
+    Slot,
 };
 use crate::op::pool_door::{tax_doors, Attempt, Counted, Door, Ends, Job, PoolRow, TaxDoor};
 use crate::op::state;
@@ -125,7 +125,8 @@ fn fee_floor(r: &Read) -> Option<u128> {
 }
 
 /// The gateway the payment is built for and its public fee: the one the caller names, else the first that may take another
-/// attempt. `NoFreeRelayer`: each holds an earlier one; `SubmitPathNone`: none takes this payment, its hidden fee among the reasons.
+/// attempt. `NoFreeRelayer`: each holds an earlier one; `Tax(RecipientKeyMismatch)`: one names a hidden-fee account whose key is
+/// another's; `SubmitPathNone`: none takes this payment, its hidden fee among the reasons.
 fn door(
     all: Vec<TaxDoor>,
     r: &ZetherAnonTaxPay,
@@ -136,19 +137,23 @@ fn door(
     let scale: u128 = read.shield_scale.parse().map_err(|_| SdkError::Argument)?;
     let floor = fee_floor(read).and_then(|f| f.checked_mul(scale));
     let floor = floor.ok_or(SdkError::Argument)?;
-    let mut held = false;
+    let (mut held, mut mismatch) = (false, false);
     for d in all {
         if r.gateway.is_some_and(|g| g != d.gateway) {
             continue;
         }
         // a hidden fee to nobody this gateway names is counted nowhere and paid to a stranger
+        let own = d.hidden.and_then(|u| read.own_key(&u));
         let fee = match (leg, d.hidden) {
             (None, _) => None,
-            (Some(amount), Some(payee)) if read.has_key(&payee) => Some(HiddenFee {
+            (Some(amount), Some(payee)) if own == Some(true) => Some(HiddenFee {
                 payee,
                 amount: amount.into(),
             }),
-            _ => continue,
+            _ => {
+                mismatch |= own == Some(false);
+                continue;
+            }
         };
         let Some(at) = d.at(fee.map_or(0, |_| floor), scale) else {
             continue;
@@ -166,6 +171,7 @@ fn door(
     }
     Err(match held {
         true => SdkError::NoFreeRelayer,
+        false if mismatch => TaxRefusal::RecipientKeyMismatch.into(),
         false => SdkError::SubmitPathNone,
     })
 }
@@ -276,14 +282,15 @@ impl ZetherAnonTaxPay {
 async fn earlier(
     sdk: &Arc<Sdk>,
     k: Option<&Record>,
-    tries: &Tries,
-    reported: Option<&str>,
+    tries: &mut Tries,
+    (fresh, reported): (bool, Option<&str>),
 ) -> Result<Option<Group>, SdkError> {
     let last = tries.own().filter_map(attempt).last();
     let Some(group) = last.map(|a| a.group.clone()) else {
         return Ok(None);
     };
-    let g = Group::read(sdk, &group).await?;
+    let g = Group::read(sdk, &group, fresh).await?;
+    ended(&tries.past, g.rows.iter().map(|(r, now, _)| (r, now)))?;
     if g.rows.iter().any(|(r, ..)| r.state == "landed") {
         return Err(SdkError::PaymentLanded);
     }
@@ -292,8 +299,17 @@ async fn earlier(
         Some((_, _, Job::Is(s))) => s.reason.clone(),
         _ => None,
     };
-    if let (Some(why), Some(k)) = (reported.map(str::to_owned).or(said), k) {
-        k.report(sdk, &tries.rows, &why).await?;
+    match (reported.map(str::to_owned).or(said), k) {
+        (Some(why), Some(k)) if fresh => k.report(sdk, &tries.rows, &why).await?,
+        // a prepare minds it and writes it nowhere
+        (Some(why), Some(k)) => {
+            let last = k.rows(&tries.rows).pop().map(|(_, r)| r.op.clone());
+            let mut rows = tries.rows.iter_mut();
+            if let Some(r) = rows.find(|r| Some(&r.op) == last.as_ref()) {
+                r.refusal = Some(why);
+            }
+        }
+        _ => (),
     }
     let live = g.live().next().is_some();
     Ok(live.then_some(g))
@@ -372,12 +388,15 @@ async fn plan(
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let name = pay_name(&set, &r.payment, &seller)?;
-    let (mut slot, held) = Slot::load(place, name).await?;
+    let pool = (at.chain, r.scan.token.as_str());
+    let (mut slot, held) = Slot::load(place, name, pool).await?;
     let of = (NAME, "");
-    let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
-    let group = earlier(sdk, held.as_ref(), &tries, reported).await?;
-    // as that look at the chain left them
-    let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
+    let mut tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref(), fresh).await?;
+    let group = earlier(sdk, held.as_ref(), &mut tries, (fresh, reported)).await?;
+    if fresh {
+        // as that look at the chain left them
+        tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref(), fresh).await?;
+    }
     if doors.is_empty() {
         return match &group {
             Some(g) if fresh => Ok(Err(waiting(g)?)),
@@ -387,10 +406,9 @@ async fn plan(
     let known = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;
     tries.keeps(held.as_ref(), known)?;
     let ask = r.ask(seller, &doors, held.as_ref())?;
-    let pool = (at.chain, r.scan.token.as_str());
     let mut k = match fresh {
         true => refresh(sdk, &mut slot, held, pool, &ask, &tries.rows).await?,
-        false => Record::held(held, pool, &ask, &tries.rows)?,
+        false => Record::held(held, &ask, &tries.rows)?,
     };
     if !fresh {
         tries.standing(&k)?;
@@ -477,7 +495,7 @@ async fn plan(
         (k.meta, k.deposits) = (known, Some(counts.clone()));
         slot.keep(&k).await?;
     }
-    let last = last_account(
+    let others = others(
         sdk,
         &set,
         Some((&shelf, &h)),
@@ -495,7 +513,7 @@ async fn plan(
         auditor: auditor.as_ref(),
         auditor_check: 0,
         seal: r.reference.seal,
-        last_account: last,
+        others,
     };
     let (reference, mut fields) = of.side()?;
     let delivery = request.is_some();
@@ -568,6 +586,9 @@ async fn plan(
         fields.extend(attempts(g)?);
     }
     let confirm = shown(&fields, &k.changes())?;
+    if fresh {
+        tries.replaces(&mut fields);
+    }
     Ok(Ok(Plan {
         payment: of.payment(reference),
         h: h2,
@@ -823,7 +844,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     let others = state::rows(at.sdk).await?.into_iter().filter(|r| {
         let same = matches!(r.pool.as_ref().map(|p| &p.ends), Some(Ends::Withdraw { nf: n, .. }) if *n == nf);
-        same && !r.terminal() && attempt(r).is_none_or(|a| a.group != group)
+        same && r.holds_nonce() && attempt(r).is_none_or(|a| a.group != group)
     });
     for (i, r) in others.enumerate() {
         let of = r.pool.and_then(|p| p.paid).ok_or(SdkError::Internal)?;
@@ -849,7 +870,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     let to_other = match &c.request {
         Some(request) => Some((
-            leaf.clone(),
+            leaf,
             Paid {
                 request: request.clone(),
                 kem_pk_hash: text(request, "kemPkHash")?.to_owned(),
@@ -860,10 +881,11 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         None => None,
     };
     let built = Built {
-        salt: leaf,
+        salt: hex(&proven.out.digest),
         statement: String::new(),
         note: c.position,
     };
+    let read_at = Some(p.record.read.block);
     let kept = Kept {
         choice: p.choice,
         ua: p.ua,
@@ -872,6 +894,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     // the record is written on its shelf, just before the row
     let paying = state::Paying {
+        read_at,
         name: p.slot.0,
         seen: p.past,
         record: None,

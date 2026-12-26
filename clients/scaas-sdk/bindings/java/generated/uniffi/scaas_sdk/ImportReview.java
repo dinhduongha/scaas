@@ -275,6 +275,39 @@ public class ImportReview implements AutoCloseable, ImportReviewInterface {
     
 
   
+    /**
+     * What the user is told before the import, by code.
+     */
+    @Override
+    public java.util.List<java.lang.String> warnings()  {
+            try {
+                return FfiConverterSequenceString.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCall( (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_importreview_warnings(_allocator, uniffiHandle,
+            _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
 
   
 

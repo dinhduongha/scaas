@@ -206,7 +206,7 @@ fn zpool_tax_recovery_pages_only() {
         let [paid] = out.paid.as_slice() else {
             panic!("one payment")
         };
-        assert_eq!(paid.split, [500, 50, 5].map(PoolAmount::Value));
+        assert_eq!(paid.split, [500, 50, 5].map(PoolAmount::Unverified));
         assert_eq!(
             (paid.payee, paid.tax_account, paid.fee_payee),
             (x.bob.ua, x.dave.ua, Some(x.erin.ua))
@@ -229,7 +229,7 @@ fn zpool_tax_recovery_pages_only() {
         for r in &out.paid[0].references {
             assert!(*r == SentReference::Unavailable);
         }
-        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Value));
+        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Unverified));
 
         for (who, amount, receiver, kem) in [
             (&x.bob, 500, Receiver::Payee, Some(0)),
@@ -271,8 +271,31 @@ fn zpool_tax_recovery_pages_only() {
     }
 }
 
-/// A line of a public withdraw, a taxed payment and another: followed through every kind, the details of each payment whose record is
-/// given, and none guessed for one whose record is not.
+/// A payer whose own account is the payee: the credit is the leg's own amount with the Zether key and unknown without it, never the
+/// spend's `w`, which the payer's line beside it has.
+#[test]
+fn zpool_tax_recover_payer_as_payee() {
+    let mut x = world();
+    x.bob = holder(&x.w, "alice");
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &sealed_payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    for (with_key, amount) in [(true, PoolAmount::Value(500)), (false, PoolAmount::Unknown)] {
+        let w = [own_words(&x, &p)];
+        let out = pool.read(&h, &x.alice, with_key, &w).unwrap();
+        assert_eq!(out.lines[0].spends[0].w, PoolAmount::Value(555));
+        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Unverified));
+        let [c] = out.taxed.as_slice() else {
+            panic!("one credit")
+        };
+        assert_eq!((c.receiver, c.amount), (Receiver::Payee, amount));
+    }
+}
+
+/// A line of every kind: two taxed payments, a public and a hidden withdraw and a ragequit: followed to its end, the details of each
+/// payment whose record is given, and none guessed for one whose record is not.
 #[test]
 fn zpool_tax_recover_mixed_history() {
     let x = world();
@@ -288,38 +311,38 @@ fn zpool_tax_recover_mixed_history() {
     pool.paid(&p1);
     // 440 left: a public withdraw of 135 at fee 5
     let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
-    let kept = |entry| NoteOpening::Kept { version: 0, entry };
-    let page = pool.leaves.concat();
-    let pages = [&page[..]];
+    fn kept(entry: &str) -> NoteOpening<'_> {
+        NoteOpening::Kept { version: 0, entry }
+    }
     let d = domain(&x);
-    let w = h
-        .withdraw(
-            keys(),
-            &WithdrawArgs {
-                domain: &d,
-                creator: false,
-                auditor_link: false,
-                auditor: None,
-                index: 1,
-                from: &from,
-                pages: &pages,
-                path: None,
-                opening: kept(&e),
-                association: None,
-                payout: WithdrawPayout::Public { leg: 0 },
-                recipient: x.bob.ua,
-                amount: 135,
-                relayer: [0; 32],
-                fee: 5,
-                valid_until_block: 1_000_000,
-                payee: None,
-            },
-            None,
-        )
-        .unwrap();
-    pool.spends
-        .push(spend_record(w.out.nf, 1, 2, 135, 5, [0; 32]));
-    pool.leaves.push(w.out.change_leaf);
+    let withdraw = |leaves: &[Word], index, e: &str, payout, amount| {
+        let page = leaves.concat();
+        let pages = [&page[..]];
+        let args = WithdrawArgs {
+            domain: &d,
+            creator: false,
+            auditor_link: false,
+            auditor: None,
+            index,
+            from: &from,
+            pages: &pages,
+            path: None,
+            opening: kept(e),
+            association: None,
+            payout,
+            recipient: x.bob.ua,
+            amount,
+            relayer: [0; 32],
+            fee: 5,
+            valid_until_block: 1_000_000,
+            payee: None,
+        };
+        h.withdraw(keys(), &args, None).unwrap().out
+    };
+    let public = || WithdrawPayout::Public { leg: 0 };
+    let w = withdraw(&pool.leaves, 1, &e, public(), 135);
+    pool.spends.push(spend_record(w.nf, 1, 2, 135, 5, [0; 32]));
+    pool.leaves.push(w.change_leaf);
     // 300 left: a second payment, of 200 and 20
     let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
     let mut p = payment(&x);
@@ -331,6 +354,20 @@ fn zpool_tax_recover_mixed_history() {
         .pay_with_tax(keys(), &a, &x.read(), &p, &mut KemCache::default(), None)
         .unwrap();
     pool.paid(&p2);
+    // 75 left: a hidden withdraw of 20
+    let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
+    let y: [u8; 128] = x.bob.y.clone().try_into().unwrap();
+    let hidden = WithdrawPayout::Hidden {
+        y_rcpt: &y,
+        auditor_copy: false,
+    };
+    let w = withdraw(&pool.leaves, 3, &e, hidden, 20);
+    pool.spends.push(spend_record(w.nf, 3, 4, 0, 5, w.wmemo));
+    pool.leaves.push(w.change_leaf);
+    // 50 left, taken out by a ragequit of that note
+    let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
+    let nf = withdraw(&pool.leaves, 4, &e, public(), 1).nf;
+    pool.spends.push(spend_record(nf, 2, 0, 0, 0, [0; 32]));
 
     let both = [own_words(&x, &p1), own_words(&x, &p2)];
     for given in 0..=2 {
@@ -342,14 +379,16 @@ fn zpool_tax_recover_mixed_history() {
             [
                 (4, PoolAmount::Value(555)),
                 (1, PoolAmount::Value(135)),
-                (4, PoolAmount::Value(220))
+                (4, PoolAmount::Value(220)),
+                (3, PoolAmount::Value(20)),
+                (2, PoolAmount::Value(50))
             ]
         );
-        assert_eq!(line.live_v, PoolAmount::Value(75));
+        assert_eq!(line.end, LineEnd::Ragequit);
         let splits: Vec<_> = out.paid.iter().map(|p| (p.nf, p.split)).collect();
         let want = [
-            (p1.out.nf, [500, 50, 5].map(PoolAmount::Value)),
-            (p2.out.nf, [200, 20, 0].map(PoolAmount::Value)),
+            (p1.out.nf, [500, 50, 5].map(PoolAmount::Unverified)),
+            (p2.out.nf, [200, 20, 0].map(PoolAmount::Unverified)),
         ];
         assert_eq!(splits, want[..given]);
     }
@@ -397,6 +436,13 @@ fn zpool_tax_auditor_reads_every_leg() {
         got.legs,
         [(x.bob.ua, 500), (x.dave.ua, 50), (x.erin.ua, 5)].map(|(u, a)| (u, LinkCredit::Value(a)))
     );
+    // a table the device has no memory for: the copies were not read, the record is not refused
+    let mut large = ask(&x.auditor.k, &on);
+    large["tableBits"] = json!(19);
+    zether_prover::elgamal::set_mem_available(Some(0));
+    let fault = x.auditor.k.pool_taxed_copies(&large).err();
+    zether_prover::elgamal::set_mem_available(None);
+    assert_eq!(fault, Some(Error::InternalFault));
     let before = vectors_key_uses();
     let off = of(false);
     let got = x
@@ -502,4 +548,80 @@ fn zpool_tax_words_refused() {
     let got = three.read(&own, &x.bob.k, true, &[good]).err();
     assert_eq!(got, Some(Error::Argument));
     assert_eq!(vectors_key_uses(), before);
+}
+
+/// A recovery takes at most `POOL_RUN_WORDS` transfers and as many credits, counted before any is parsed, at this entry as at the
+/// command's.
+#[test]
+fn zpool_tax_recover_counts_the_words() {
+    let x = world();
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    let sent = landed(&x, &x.pay(&x.read(), &payment(&x)).unwrap());
+    let mut transfer = sent_words(&x, &sent, [None, None]);
+    transfer.as_object_mut().unwrap().remove("taxWords");
+    let y = x.alice.y();
+    let read = |transfers: usize, credits: usize| {
+        let (t, c) = (
+            vec![transfer.clone(); transfers],
+            vec![own_words(&x, &p); credits],
+        );
+        let input = RecoverInput {
+            transfers: &t,
+            ..pool.input(&c, &y)
+        };
+        h.pool_recover(&input, None).err()
+    };
+    assert_eq!(read(16, 16), None);
+    assert_eq!(read(17, 0), Some(Error::Argument), "transfers");
+    assert_eq!(read(0, 17), Some(Error::Argument), "credits");
+}
+
+/// A fault of the device ends a recovery and an auditor's read: a record that was not read is neither `unknown` nor refused. A table
+/// size no table has is the call's own.
+#[test]
+fn zpool_tax_device_fault_is_no_answer() {
+    use zether_prover::elgamal::set_mem_available;
+    let x = world();
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    let own = x.w.zether_pool_spend(x.bob.ua, x.chain_uid(), x.token());
+    let own = own.unwrap();
+    let sent = landed(&x, &x.pay(&x.read(), &payment(&x)).unwrap());
+    let mut transfer = sent_words(&x, &sent, [None, None]);
+    transfer.as_object_mut().unwrap().remove("taxWords");
+    let y = x.alice.y();
+    let with = |v: &Value, table: u32| {
+        let mut v = v.clone();
+        v["tableBits"] = json!(table);
+        [v]
+    };
+    let credit = |table| {
+        let w = with(&words(&x, &x.bob.k, &p), table);
+        pool.read(&own, &x.bob.k, true, &w).err()
+    };
+    let transferred = |table| {
+        let t = with(&transfer, table);
+        let input = RecoverInput {
+            transfers: &t,
+            ..pool.input(&[], &y)
+        };
+        h.pool_recover(&input, None).err()
+    };
+    // a size no test of this process holds in memory
+    set_mem_available(Some(0));
+    let got = credit(19);
+    set_mem_available(None);
+    assert_eq!(got, Some(Error::InternalFault), "no memory");
+    let before = vectors_key_uses();
+    assert_eq!(credit(99), Some(Error::Argument), "no such table");
+    assert_eq!(transferred(99), Some(Error::Argument), "nor for a transfer");
+    assert_eq!(vectors_key_uses(), before);
+    assert_eq!((credit(18), transferred(18)), (None, None), "control");
 }

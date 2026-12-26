@@ -17,7 +17,8 @@ use ark_bls12_381::Fr;
 use ark_ff::Zero;
 use zeroize::Zeroizing;
 use zether_prover::tax::Block;
-use zether_prover::tax_build::Envelope;
+use zether_prover::tax_build::{Envelope, ENVELOPE_LEN};
+use zether_prover::tax_pool::range_proofs_len;
 
 /// [`TaxWithdrawStmt`] in bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +39,11 @@ pub struct TaxWithdrawStmtBytes {
 }
 
 impl TaxWithdrawStmtBytes {
+    /// The count before a point is decoded.
     fn parse(&self) -> Result<TaxWithdrawStmt, SigmaError> {
+        if self.keys.len() != 2 + usize::from(self.block.fee_leg()) {
+            return Err(SigmaError::Input("keys: count"));
+        }
         Ok(TaxWithdrawStmt {
             domain: self.domain,
             pool_id: fr_in(&self.pool_id, "poolId")?,
@@ -144,9 +149,24 @@ impl TaxWithdrawBytes {
         }
     }
 
+    /// Every count and length first: nothing is decoded or copied for a proof of another size than the statement's.
     fn parse(&self, st: &TaxWithdrawStmt) -> Result<TaxWithdrawProof, SigmaError> {
         if self.proof.len() != crate::strict::proof_len(1 + usize::from(self.link.is_some())) {
             return Err(SigmaError::Input("proof: length"));
+        }
+        if self.legs.len() != st.keys.len() {
+            return Err(SigmaError::Input("legs: count"));
+        }
+        let ranges = range_proofs_len(&st.block).map_err(|_| SigmaError::BadTaxSigma)?;
+        if self.range_proofs.len() != ranges {
+            return Err(SigmaError::Input("rangeProofs: length"));
+        }
+        // at most one a role, in the entry's order
+        if !self.envelopes.is_sorted_by(|a, b| a.role < b.role) {
+            return Err(SigmaError::Input("envelopes: count"));
+        }
+        if self.envelopes.iter().any(|e| e.bytes.len() != ENVELOPE_LEN) {
+            return Err(SigmaError::Input("envelope: length"));
         }
         let (mut credit, mut sigma) = (Vec::new(), Vec::new());
         for l in &self.legs {

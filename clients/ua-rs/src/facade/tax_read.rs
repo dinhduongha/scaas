@@ -48,6 +48,8 @@ pub struct TermsRead {
 pub struct PaymentKemRecord<'a> {
     pub version: u64,
     pub kem_pk: &'a [u8],
+    /// `paymentKemAt`'s `kemPkHash`: the hash of the key's bytes, or the record is refused.
+    pub kem_pk_hash: Word,
     pub sig: &'a UASig,
     pub kind: u16,
     pub key_data: &'a [u8],
@@ -135,6 +137,8 @@ pub struct KemEntry {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KemCache {
     entries: Vec<KemEntry>,
+    /// those of `entries` that came from a file and were not checked here yet
+    imported: Vec<KemEntry>,
     #[cfg(feature = "vectors")]
     checks: usize,
 }
@@ -144,8 +148,10 @@ impl KemCache {
     pub fn entries(&self) -> &[KemEntry] {
         &self.entries
     }
+    /// The entries of the wallet's file. Each is checked in full at its first use here: a file says nothing of who wrote it.
     pub fn from_entries(entries: Vec<KemEntry>) -> Self {
         Self {
+            imported: entries.clone(),
             entries,
             #[cfg(feature = "vectors")]
             checks: 0,
@@ -156,7 +162,11 @@ impl KemCache {
     pub fn vectors_checks(&self) -> usize {
         self.checks
     }
+    fn checked(&self, e: &KemEntry) -> bool {
+        self.entries.contains(e) && !self.imported.contains(e)
+    }
     fn keep(&mut self, e: KemEntry) {
+        self.imported.retain(|x| *x != e);
         self.entries.retain(|x| {
             (x.chain_uid, x.registry, x.ua, x.family) != (e.chain_uid, e.registry, e.ua, e.family)
         });
@@ -166,7 +176,8 @@ impl KemCache {
 
 /// The payment KEM key of `family` an envelope to `ua` is sealed to: the version published last, its stored record's signature
 /// verified here, or once before for the same record (`cache`). `at`: the chain UID and the registry the read is of.
-/// `PayEnvelopeNoKey`: none published. `PayEnvelopeKeyUnverified`: a record of another version, one whose signature does not
+/// `PayEnvelopeNoKey`: none published. `PayEnvelopeKeyUnverified`: a record of another version, one whose `kemPkHash` is not its
+/// key's (looked at before the cache), one whose signature does not
 /// verify or cannot be decided, or an `msig`'s without the agreement of a majority of at least three nodes.
 pub(crate) fn payment_kem(
     reads: &[PaymentKemRead],
@@ -186,7 +197,8 @@ pub(crate) fn payment_kem(
     };
     let r = p.record.ok_or(TaxRefusal::ReadUnverified)?;
     let unverified = TaxRefusal::PayEnvelopeKeyUnverified;
-    if r.version != latest || (r.kind == MSIG && !served.majority()) {
+    let hashed = crate::keccak256(r.kem_pk) == r.kem_pk_hash;
+    if r.version != latest || !hashed || (r.kind == MSIG && !served.majority()) {
         return Err(unverified);
     }
     let entry = KemEntry {
@@ -199,7 +211,7 @@ pub(crate) fn payment_kem(
         kem_pk: r.kem_pk.to_vec(),
         sig: r.sig.clone(),
     };
-    if r.kind == MSIG || !cache.entries.contains(&entry) {
+    if r.kind == MSIG || !cache.checked(&entry) {
         #[cfg(feature = "vectors")]
         {
             cache.checks += 1;

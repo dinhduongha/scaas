@@ -5,7 +5,7 @@ package uniffi.scaas_sdk;
  */
 public class ZetherTaxChange {
     /**
-     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
      */
     private java.lang.String item;
     /**

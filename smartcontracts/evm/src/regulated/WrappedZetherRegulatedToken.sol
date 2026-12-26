@@ -501,6 +501,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error SSTORE2WriteFailed();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -514,6 +515,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error PayEnvelopeLength(uint8 role, uint256 length);
     error PayEnvelopeWithoutPayId();
     error BadTaxSigma();
+    error PageTooLarge(uint256 n);
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();

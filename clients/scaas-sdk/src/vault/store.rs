@@ -105,7 +105,8 @@ impl StoreLock {
     }
 }
 
-/// The platform's store of the SDK's items.
+/// The platform's store of the SDK's items. It takes an item of 16 MiB, the bound of `sdk.state`: a store that refuses less would
+/// refuse the row of an operation before the SDK can say `StateFull`.
 #[async_trait]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub trait SecureStore: Send + Sync {

@@ -69,7 +69,15 @@ fn prove(
     prover: WithdrawProver<'_>,
 ) -> Result<WithdrawBytes> {
     withdraw_variant(id).map_err(|_| Error::Argument)?;
-    prover(keys.key(id)?, id, st, wit).map_err(|_| Error::Argument)
+    prover(keys.key(id)?, id, st, wit).map_err(pool_error)
+}
+
+/// What the pool crate's `e` is to a caller: a failed generator is never `Argument`.
+pub(super) fn pool_error(e: SigmaError) -> Error {
+    match e {
+        SigmaError::Rng => Error::Rng,
+        _ => Error::Argument,
+    }
 }
 
 /// The token's auditor as read: its key `Y_a` (128 bytes) of epoch `epoch`, the copy mode `FULL` (`full`) or `OPTIONAL`.

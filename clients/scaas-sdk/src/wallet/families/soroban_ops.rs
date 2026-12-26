@@ -732,6 +732,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         imported: false,
         attempt: None,
         payment: None,
+        read_at: None,
         hidden: None,
         relayer_bound: false,
         gas_limit: None,
@@ -744,6 +745,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         fact: None,
         verdict: None,
         door: None,
+        posted: vec![],
         pool: None,
         basis: None,
     }
@@ -1491,6 +1493,7 @@ impl Wallet {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: false,
                     gas_limit: None,
@@ -1503,6 +1506,7 @@ impl Wallet {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: None,
                     basis: None,
                 };

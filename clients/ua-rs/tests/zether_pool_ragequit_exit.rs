@@ -232,6 +232,33 @@ fn args<'a>(
     }
 }
 
+/// The generator that fails under the ragequit's prover is `Rng`: the exit itself is a valid one.
+#[test]
+fn failed_generator_is_no_argument() {
+    let w = wallet();
+    let dep = ua(&w, 0);
+    let h = spend(&w, dep);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let run = || {
+        h.ragequit(
+            keys(),
+            &args(&d, &from, &pages, 0, own(&l), record(dep, &l), false),
+            &RagequitShown {
+                depositor: dep,
+                value: V,
+            },
+        )
+    };
+    zether_pool::sigma::fail_os_seed(true);
+    let got = run().err();
+    zether_pool::sigma::fail_os_seed(false);
+    assert_eq!(got, Some(Error::Rng));
+    accepted(&run().unwrap());
+}
+
 /// Each row of the two ragequit files reproduced byte for byte (its statement digest, `ctx`, leaf, nullifier and
 /// proof) through the facade's one path at the generator's seed, and accepted by `poolVerifyRagequit`; each file's count
 /// the one on `dev` (a loop over an empty list is a failure).

@@ -384,6 +384,7 @@ impl Payee {
             record: Some(PaymentKemRecord {
                 version: 1,
                 kem_pk: &self.kem,
+                kem_pk_hash: scaas_ua::keccak256(&self.kem),
                 sig: &self.sig,
                 kind: KIND,
                 key_data: &self.kd,

@@ -59,7 +59,7 @@ use rand_core::{CryptoRng, RngCore};
 use serde_json::{json, Map, Value};
 
 use crate::api::{
-    bsgs_params, ct_json, hx, open_memo_with, opt_fixed, prove_burn_with,
+    bsgs_bits, bsgs_params, ct_json, hx, open_memo_with, opt_fixed, prove_burn_with,
     prove_transfer_multi_with, prove_transfer_with, recover_transfer_with,
 };
 use crate::bulletproofs::Gens;
@@ -1579,6 +1579,12 @@ fn token_at(p: &Prepared) -> TokenAt {
         chain_uid: p.chain_uid,
         token: p.token,
     }
+}
+
+/// Whether the `tableBits` / `boundBits` of `v` are ones a table is made for: the caller's own setting, no word of the chain, so
+/// that a reader of many records refuses the call by it and no record.
+pub fn device_bits(v: &Value) -> R<()> {
+    bsgs_bits(v, BsgsParams::MOBILE).map(drop)
 }
 
 /// The receiver's credit a `taxedCredit` prepared names, its own leg decrypted and nothing else ([`TaxedCredit`]). `None`: no taxed

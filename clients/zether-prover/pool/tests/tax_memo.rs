@@ -484,7 +484,8 @@ fn tax_entry_refusals() {
     assert!(matches!(r, Err(SigmaError::Input(_))));
 }
 
-/// A split above `v − fee`: the builder's name, and no witness for the prover that does not check.
+/// A split above `v − fee`: the builder's name, and no witness for the prover that does not check. Of the payment that takes all
+/// of `v − fee`, the entry refuses one more to a leg, one more fee, and legs whose sum is `w` only modulo `2^64`.
 #[test]
 fn tax_overspend() {
     let mut st = stmt(false, false);
@@ -494,7 +495,29 @@ fn tax_overspend() {
     };
     let all = V - FEE;
     let honest = TaxForge::default();
-    assert!(pay(8, &st, [all - 1, 1, 0], None, &honest).is_ok());
+    let split = [all - 1, 1, 0];
+    let (good, _) = pay(8, &st, split, None, &honest).unwrap();
+    assert_eq!(verify(8, &st, &good), Ok(()));
+    let (mut more, mut o) = (st.clone(), good);
+    more.fee += 1;
+    o.public.fee = f(more.fee);
+    o.digest = digest_of(8, &more, &o);
+    o.public.ctx = Fr::from_be_bytes_mod_order(&o.digest);
+    assert_eq!(verify(8, &more, &o), Err(SigmaError::BadProof));
+    let l5 = TaxSkip {
+        eq: Some(TaxEq::L5),
+        ..TaxSkip::default()
+    };
+    for v in [[all, 1], [u64::MAX, all + 1]] {
+        let forge = TaxForge {
+            v: Some(v.map(f).to_vec()),
+            ..TaxForge::default()
+        };
+        let (o, _) = pay(8, &st, split, None, &forge).unwrap();
+        assert_eq!(verify(8, &st, &o), Err(SigmaError::BadTaxSigma), "{v:?}");
+        let but = verify_tax_withdraw_skipping(&keys(8).1, var(8), &st, &o, &l5);
+        assert_eq!(but, Ok(()), "{v:?}: the sum alone");
+    }
     let unchecked = TaxForge {
         unchecked: true,
         ..TaxForge::default()

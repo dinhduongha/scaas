@@ -892,6 +892,30 @@ contract OtherIdTaxVerifier {
     }
 }
 
+/// A taxed verifier in its role (`pool`: position 6's) whose `proofSystemIdTax()` answers, or reverts with, `ret`.
+contract RawIdTaxVerifier {
+    bytes internal ret;
+    bool internal immutable FAILS;
+    bool internal immutable POOL;
+
+    constructor(bytes memory ret_, bool fails, bool pool) {
+        (ret, FAILS, POOL) = (ret_, fails, pool);
+    }
+
+    fallback() external {
+        bytes memory r = ret;
+        bool ok = !FAILS;
+        if (msg.sig != bytes4(keccak256("proofSystemIdTax()"))) {
+            ok = msg.sig == (POOL ? bytes4(keccak256("taxRolePool()")) : bytes4(keccak256("taxRoleBalance()")));
+            r = abi.encode(true);
+        }
+        assembly ("memory-safe") {
+            if ok { return(add(r, 32), mload(r)) }
+            revert(add(r, 32), mload(r))
+        }
+    }
+}
+
 /// Answers each probe of `ZetherTaxLib.validateEnv` as the position it is asked for wants, told apart by a slot's warmth:
 /// `taxRoleBalance()` the first time only, `taxRolePool()` from the second time on. "No answer" returns nothing instead of
 /// reverting (a revert would make the slot cold again). Only the comparison of the two addresses refuses it.
@@ -1005,6 +1029,30 @@ contract FactoryTaxedReleaseTest is ZetherRegFixture {
         _check(e, true, "control: six");
         e.deps[5] = pool;
         _check(e, false, "six with the pool's taxed verifier at 5");
+    }
+
+    /// ZTX-0025: an id that is not answered, in either position, is `BadInit` as another id is: a call that fails, with
+    /// or without a reason, and an answer that is not one word. Control: the same contract answering the one word.
+    function test_env_taxVerifierIdUnanswered() public {
+        IFactoryToken.Env memory e = _env(7, true);
+        bytes32 id = ZetherTaxLib.PSID_TAX;
+        for (uint256 i; i < 2; ++i) {
+            bool pool = i == 1;
+            _idAnswer(e, abi.encode(id), false, pool, true, "control: the id");
+            _idAnswer(e, abi.encodeWithSignature("Error(string)", "no"), true, pool, false, "reverts with a reason");
+            _idAnswer(e, "", true, pool, false, "reverts without one");
+            _idAnswer(e, abi.encode(id), true, pool, false, "reverts with the id");
+            _idAnswer(e, "", false, pool, false, "nothing");
+            _idAnswer(e, abi.encodePacked(bytes31(id)), false, pool, false, "31 bytes");
+            _idAnswer(e, abi.encode(id, id), false, pool, false, "two words");
+        }
+    }
+
+    function _idAnswer(IFactoryToken.Env memory e, bytes memory ret, bool fails, bool pool, bool ok, string memory what)
+        private
+    {
+        address v = address(new RawIdTaxVerifier(ret, fails, pool));
+        _roles(pool ? e.deps[5] : v, pool ? v : e.deps[6], ok, string.concat(pool ? "at 6: " : "at 5: ", what));
     }
 
     function _roles(address five, address six, bool ok, string memory what) internal {

@@ -1584,6 +1584,7 @@ impl Account {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: false,
                     gas_limit: Some(quote.gas_limit),
@@ -1593,6 +1594,7 @@ impl Account {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: None,
                     #[cfg(feature = "pqz")]
                     pqz_pool: None,

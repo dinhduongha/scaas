@@ -139,6 +139,7 @@ impl Holder {
             record: Some(PaymentKemRecord {
                 version,
                 kem_pk: &self.kem_pk[i],
+                kem_pk_hash: scaas_ua::keccak256(&self.kem_pk[i]),
                 sig: &self.sig[i],
                 kind: KIND,
                 key_data: &self.y,

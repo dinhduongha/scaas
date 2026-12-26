@@ -31,7 +31,7 @@
 //!   ([`resend_opening`]) opens the payment kept under the note its caller named, and the lines and pages that find it, first:
 //!   it is the call's input, and nothing asked depends on what it holds.
 
-use super::pool::{on_handle, open_set, spend, Door};
+use super::pool::{open_record, open_set, seal_record, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
@@ -101,7 +101,7 @@ const PAID_RECORD: u8 = 2;
 /// opening is the leaf's) or, an in-pool transfer's, under its leaf (`paid-<leaf>`): the request as paid, the hash of
 /// its key kept with the payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the
 /// change's public inputs; no `ρ`, no key).
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Paid {
     pub request: Value,
@@ -171,9 +171,24 @@ const NAMED_ASP: u64 = 2;
 /// The spends of a line one record holds (about 160 bytes each, under the facade's bound of a command).
 const SPENDS_MAX: usize = 1_024;
 
+// CLI-SDK-0002: a log line never holds a hidden amount, a paid request or a reference
+crate::text::variant_only!(ZetherAnonAmount {
+    Value { .. },
+    Unknown,
+    AboveBound,
+    Unverified { .. },
+});
+crate::text::variant_only!(ZetherAnonTaxReference {
+    NoEnvelope,
+    Unavailable,
+    Opened { .. },
+});
+crate::text::name_only!(Paid);
+
 /// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
-/// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
+/// payment's total, [`ZetherAnonTaxDetail`]).
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonAmount {
     Value { amount: String },
     Unknown,
@@ -225,7 +240,7 @@ pub enum ZetherAnonExit {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNote {
     /// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
@@ -244,6 +259,21 @@ pub struct ZetherAnonNote {
     pub exit: Option<ZetherAnonExit>,
     /// the payment KEM version a received note was delivered under
     pub kem_version: Option<u64>,
+}
+
+/// Without what names the line's deposit (`root`, `label`, `depositor`): beside the live note's position a log line would link
+/// the two (CLI-SDK-0002).
+impl core::fmt::Debug for ZetherAnonNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherAnonNote")
+            .field("position", &self.position)
+            .field("value", &self.value)
+            .field("live_value", &self.live_value)
+            .field("state", &self.state)
+            .field("exit", &self.exit)
+            .field("kem_version", &self.kem_version)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The pool's notes as of a final block.
@@ -337,6 +367,7 @@ pub struct ZetherAnonTaxDetail {
     pub fee_payee: Option<String>,
     pub tax_class: u8,
     pub pay_id: String,
+    /// the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
     pub net: ZetherAnonAmount,
     pub tax: ZetherAnonAmount,
     pub hidden_fee: ZetherAnonAmount,
@@ -346,7 +377,7 @@ pub struct ZetherAnonTaxDetail {
 }
 
 /// A sent envelope, opened again by its payer.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonTaxReference {
     /// the payment has none
     NoEnvelope,
@@ -373,7 +404,8 @@ pub struct ZetherAnonScanRequest {
     /// no credit is read
     #[serde(default)]
     pub account: Option<u32>,
-    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's)
+    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+    /// with no memory for the table refuses the scan (`InternalFault`): give a smaller one
     #[serde(default)]
     pub table_bits: Option<u32>,
     #[serde(default)]
@@ -400,13 +432,15 @@ struct Line {
     depositor: Option<String>,
 }
 
-/// `line` without the live note's nullifier.
+/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier.
 impl std::fmt::Debug for Line {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut line = self.line.clone();
-        if let Some(l) = line.as_object_mut() {
-            l.remove("nullifier");
-        }
+        let line: Vec<&String> = self
+            .line
+            .as_object()
+            .into_iter()
+            .flat_map(|l| l.keys())
+            .collect();
         f.debug_struct("Line")
             .field("line", &line)
             .field("entry", &self.entry)
@@ -504,16 +538,7 @@ pub(super) fn seal<H: Door, T: serde::Serialize>(
     kind: u8,
     l: &T,
 ) -> Result<String, SdkError> {
-    let plain = super::pool::json_bytes(l)?;
-    let r = on_handle(
-        h,
-        "poolSealRecord",
-        &json!({"recordType": kind, "uaScope": false, "plaintext": crate::text::hex(&plain)}),
-    )?;
-    Ok(fld(&r, "record")
-        .as_str()
-        .ok_or(SdkError::Internal)?
-        .to_owned())
+    seal_record(h, kind, false, l)
 }
 
 pub(super) fn open<H: Door, T: serde::de::DeserializeOwned>(
@@ -521,13 +546,7 @@ pub(super) fn open<H: Door, T: serde::de::DeserializeOwned>(
     kind: u8,
     sealed: &str,
 ) -> Result<T, SdkError> {
-    let r = on_handle(
-        h,
-        "poolOpenRecord",
-        &json!({"recordType": kind, "uaScope": false, "record": sealed}),
-    )?;
-    let plain = crate::text::unhex(fld(&r, "plaintext").as_str().ok_or(SdkError::Internal)?)?;
-    serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
+    open_record(h, kind, false, sealed)
 }
 
 /// A sealed text that does not open or is no such record: what the store holds is not what was kept.

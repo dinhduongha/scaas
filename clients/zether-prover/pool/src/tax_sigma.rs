@@ -201,6 +201,8 @@ mod hooks {
         /// `s` and the `t_j` (a value of 0, two equal ones, those of another build).
         pub s: Option<Fr>,
         pub t: Option<Vec<Fr>>,
+        /// These draws of `γ_j` and of the link's nonces are 0, by the names of `GAMMA` and `K`, `k_s`, `k_r0`, `k_r1`.
+        pub zero: &'static [&'static str],
         /// The equation's own point of that leg made for its value plus 1, every other point honest.
         pub bump: Option<(TaxEq, usize)>,
         /// `a5`, `zR0`, `zR1` answer `cCpW` for leg 0 alone.
@@ -213,6 +215,14 @@ mod hooks {
         pub link_digest: Option<[u8; 32]>,
     }
 
+    impl TaxForge {
+        pub(crate) fn zeroed(&self, name: &str, x: &mut Fr) {
+            if self.zero.contains(&name) {
+                *x = Fr::zero();
+            }
+        }
+    }
+
     /// The reference verifier without the named checks.
     #[derive(Clone, Copy, Debug, Default)]
     pub struct TaxSkip {
@@ -223,6 +233,8 @@ mod hooks {
         pub recipients: bool,
         /// The copies' rules: all or none, `dA_j ≠ O`, none shared.
         pub copies: bool,
+        /// ZAP-0036: a point that is `O`.
+        pub identity: bool,
         /// A word range or a row of the range list.
         pub check: Option<Check>,
     }
@@ -279,8 +291,11 @@ impl LinkSecrets {
             t.iter_mut().for_each(|t| *t = Fr::rand(rng));
             tr.log("tax credit", 2, &T, &t);
         }
-        let gamma: Zeroizing<Vec<Fr>> = Zeroizing::new((0..m).map(|_| Fr::rand(rng)).collect());
+        let mut gamma: Zeroizing<Vec<Fr>> = Zeroizing::new((0..m).map(|_| Fr::rand(rng)).collect());
         tr.log("tax credit", 2, &GAMMA, &gamma);
+        for (g, name) in gamma.iter_mut().zip(GAMMA) {
+            forge.zeroed(name, g);
+        }
         if let Some(x) = forge.s {
             *s = x;
         }
@@ -379,8 +394,9 @@ pub(crate) fn prove_link(
     forge: &TaxForge,
 ) -> Result<(TaxSigma, [u8; 32]), SigmaError> {
     let (g, o, b) = (gen(), G1Affine::zero(), &p.bases);
-    let k_s = Fr::rand(rng);
+    let mut k_s = Fr::rand(rng);
     tr.log("tax credit Σ", 2, &["k_s"], &[k_s]);
+    forge.zeroed("k_s", &mut k_s);
     // per leg k_v, k_γ and, with the copies, k_t; wiped on drop, one block
     let mut k = Zeroizing::new(Vec::<[Fr; 3]>::with_capacity(p.legs.len()));
     for names in K.iter().take(p.legs.len()) {
@@ -390,10 +406,15 @@ pub(crate) fn prove_link(
             n[2] = Fr::rand(rng);
             tr.log("tax credit Σ", 2, &names[2..], &n[2..]);
         }
+        for (x, name) in n.iter_mut().zip(names) {
+            forge.zeroed(name, x);
+        }
         k.push(n);
     }
-    let (k_r0, k_r1) = (Fr::rand(rng), Fr::rand(rng));
+    let (mut k_r0, mut k_r1) = (Fr::rand(rng), Fr::rand(rng));
     tr.log("tax credit Σ", 2, &["k_r0", "k_r1"], &[k_r0, k_r1]);
+    forge.zeroed("k_r0", &mut k_r0);
+    forge.zeroed("k_r1", &mut k_r1);
     let k_w: Fr = if forge.l5_leg0 {
         k[0][0]
     } else {
@@ -433,6 +454,19 @@ pub(crate) fn prove_link(
         l.z_t = *k_t + e * x.t[j]; // 0 without the copies
     }
     Ok((sigma, state))
+}
+
+/// ZAP-0036: no point an equation of the link reads is `O`, the copies' where they are carried.
+fn points_ok(p: &Parties, c: &TaxCredit, s: &TaxSigma) -> bool {
+    let legs = c.legs.iter().zip(&s.legs);
+    let own = legs.clone().flat_map(|(c, s)| [c.c, c.v, s.a2, s.a6]);
+    let copies = legs.flat_map(|(c, s)| [c.c_a, s.a3, s.a4]);
+    let mut read = [s.a1, s.a5]
+        .into_iter()
+        .chain(p.legs.iter().map(|(y, _)| *y))
+        .chain(own)
+        .chain(copies.filter(|_| p.copies()));
+    !read.any(|x| x.is_zero())
 }
 
 /// The link's refusals by the points alone (ZPX-0004, ZPX-0007): as many legs as parties, no two equal keys, the copies all
@@ -483,7 +517,7 @@ pub(crate) fn equations(
     if c.d_w.is_zero() || c.ccp_w.is_zero() {
         return Err(SigmaError::BadCredit);
     }
-    if !shape_ok(p, c, s, skip) {
+    if !(shape_ok(p, c, s, skip) && (skip.identity || points_ok(p, c, s))) {
         return Err(SigmaError::BadTaxSigma);
     }
     let (e, rec) = transcript(p, digest, c, s);

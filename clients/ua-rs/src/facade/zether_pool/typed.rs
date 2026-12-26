@@ -13,7 +13,7 @@ use crate::wallet::{
     scaas_typed_data, to_hex, Error, PoolFamily, Result, TypedData,
 };
 use serde_json::{Map, Value};
-use zether_prover::tax_build::{env_hash, Envelope, Role};
+use zether_prover::tax_build::{env_hash, Envelope, Role, ENVELOPE_LEN};
 
 const Z: &str = "SCaaS ZetherToken";
 const ROUTER: &str = "SCaaS GovernanceRouter";
@@ -96,6 +96,19 @@ fn bytes_hash(v: &Value) -> Result<Value> {
     Ok(keccak_hex(
         &crate::wallet::from_hex(h).ok_or(Error::Argument)?,
     ))
+}
+
+/// A `bytes` field of one of the lengths `n`, its text measured before it is decoded.
+fn sized(v: &Value, n: &[usize]) -> Result<Vec<u8>> {
+    let h = v.as_str().ok_or(Error::Argument)?;
+    let digits = h
+        .strip_prefix("0x")
+        .or_else(|| h.strip_prefix("0X"))
+        .map_or(h.len(), str::len);
+    if !n.iter().any(|n| digits == 2 * n) {
+        return Err(Error::Argument);
+    }
+    crate::wallet::from_hex(h).ok_or(Error::Argument)
 }
 
 /// ZAP-0055: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(delivery))`.
@@ -310,7 +323,7 @@ pub fn withdraw_hidden(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
 
 /// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
 /// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
-/// `kemVersion…` is not 0.
+/// bytes are, at any published version, 0 too; `kemVersion…` is 0 where it is not.
 pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
     if obj(f)?.len() != 8 {
         return Err(Error::Argument);
@@ -322,13 +335,12 @@ pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
         (Role::Payee, "envelopePayee", "kemVersionPayee"),
         (Role::TaxAccount, "envelopeTax", "kemVersionTax"),
     ] {
-        let bytes = get(f, name)?.as_str().and_then(crate::wallet::from_hex);
-        let bytes = bytes.ok_or(Error::Argument)?;
+        let bytes = sized(get(f, name)?, &[0, ENVELOPE_LEN])?;
         let v = get(&p, version)?.as_str().and_then(|v| v.parse().ok());
         let kem_version: u64 = v.ok_or(Error::Argument)?;
         match (bytes.is_empty(), kem_version) {
             (true, 0) => {}
-            (false, 1..) => envelopes.push(Envelope {
+            (false, _) => envelopes.push(Envelope {
                 role,
                 kem_version,
                 bytes,
@@ -340,7 +352,7 @@ pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
         "p": p,
         "envHash": to_hex(&env_hash(&envelopes)),
         "creditHash": keccak_hex(&abi_encode(&["ZetherPoolTaxCredit"], &[get(f, "credit")?])?),
-        "memoHash": bytes_hash(get(f, "splitMemo")?)?,
+        "memoHash": keccak_hex(&sized(get(f, "splitMemo")?, &[24])?),
         "deliveryHash": delivery_hash(get(f, "delivery")?)?,
         "auditorLinkHash": link_hash(get(f, "link")?, on)?,
     });

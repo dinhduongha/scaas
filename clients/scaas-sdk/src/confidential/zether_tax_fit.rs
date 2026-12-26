@@ -3,7 +3,8 @@
 //! regular and state gas of this payment, not of its form alone, against the chain's own two limits. No gas figure is here. The
 //! form's figure is the row of its variant ([`TaxForm::variant`]), as the operation's own quote reads it, measured with every
 //! credit a first one; what an account's written slots save is a row of its own, taken off per slot. A chain without the form's
-//! row has no answer yet and refuses nothing; a slot without its row saves nothing.
+//! row has no answer yet and refuses nothing; one with it and without the signer's or the transaction's is `GasUnquoted`; a slot
+//! without its row saves nothing.
 //!
 //! The answer is the payer's early one and guards nothing: the node reads the chain itself at send time. UNAUDITED.
 use super::zether_tax_read::Occupied;
@@ -103,7 +104,7 @@ impl TaxForm {
         self.calldata + proof + usize::from(self.envelopes) * padded(1_680)
     }
 
-    /// The payment's `(regular, regular + state)` gas on `chain`; `None`: no row of its form.
+    /// The payment's `(regular, regular + state)` gas on `chain`; `None`: no row of its form; `GasUnquoted`: none of another part.
     pub(crate) fn cost(
         &self,
         sdk: &Sdk,

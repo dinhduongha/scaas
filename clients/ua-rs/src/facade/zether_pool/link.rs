@@ -8,7 +8,7 @@
 //! `[label]G` is `C_a − x_a·D_a` among the caller's `poolDeposits` labels (or none) and the copy's `w`, or `above bound`
 //! (the record kept, Task 22's rule); never `x_a` or a pad. `zetherPoolDepositRead` ([`ZetherKey::pool_deposit_read`]) reads a
 //! hidden deposit's copy the same way, bound to the deposit's own record. UNAUDITED.
-use crate::facade::zether::ZetherKey;
+use crate::facade::zether::{run_error, ZetherKey};
 use crate::wallet::{from_hex, to_hex, Error, Result};
 use rand_core::OsRng;
 use serde_json::{json, Value};
@@ -29,10 +29,21 @@ fn copy_of(c: &Value) -> Result<LinkCredit> {
 
 /// The spend's auditor link: `absent` (its record all zero), or present with the matching label (`None`: no label given
 /// matches).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LinkLabel {
     Absent,
     Present(Option<Word>),
+}
+
+/// Prints the variant, never the label a spend is linked to.
+impl core::fmt::Debug for LinkLabel {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            LinkLabel::Absent => "Absent",
+            LinkLabel::Present(None) => "Present(None)",
+            LinkLabel::Present(Some(_)) => "Present(Some(..))",
+        })
+    }
 }
 
 /// An auditor copy's amount, a hidden-amount withdraw's or a hidden deposit's: `absent` (no credit record, or the copy `(O,
@@ -83,8 +94,7 @@ impl ZetherKey {
         let p = state::prepare("poolTaxedCopies", words, &y).map_err(|_| Error::Argument)?;
         let t = p.pool_taxed().ok_or(Error::Argument)?;
         let copies = if t.auditor_on {
-            let r =
-                self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(|_| Error::Argument))?;
+            let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(run_error))?;
             let c = r.get("copies").and_then(Value::as_array);
             c.ok_or(Error::Argument)?
                 .iter()
@@ -124,7 +134,7 @@ impl ZetherKey {
         if l.link.is_none() && l.copy.is_none() {
             return Ok(out); // nothing present: no key use
         }
-        let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(|_| Error::Argument))?;
+        let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(run_error))?;
         if let Some(x) = r.get("link").filter(|x| !x.is_null()) {
             out.link = LinkLabel::Present(match &x["label"] {
                 Value::Null => None,
@@ -154,7 +164,7 @@ impl ZetherKey {
         if d.copy.is_none() {
             return Ok((d.label, LinkCredit::Absent));
         }
-        let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(|_| Error::Argument))?;
+        let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(run_error))?;
         Ok((d.label, copy_of(r.get("copy").ok_or(Error::Argument)?)?))
     }
 }

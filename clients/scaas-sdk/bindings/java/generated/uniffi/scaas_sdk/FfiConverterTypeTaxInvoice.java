@@ -15,8 +15,7 @@ public enum FfiConverterTypeTaxInvoice implements FfiConverterRustBuffer<TaxInvo
       FfiConverterOptionalInteger.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterOptionalTypeInvoiceReference.INSTANCE.read(buf),
-      FfiConverterOptionalLong.INSTANCE.read(buf),
-      FfiConverterTypeInvoiceSignature.INSTANCE.read(buf)
+      FfiConverterOptionalLong.INSTANCE.read(buf)
     );
   }
 
@@ -31,8 +30,7 @@ public enum FfiConverterTypeTaxInvoice implements FfiConverterRustBuffer<TaxInvo
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.taxRatePpm()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.taxAmount()) +
             FfiConverterOptionalTypeInvoiceReference.INSTANCE.allocationSize(value.reference()) +
-            FfiConverterOptionalLong.INSTANCE.allocationSize(value.validUntil()) +
-            FfiConverterTypeInvoiceSignature.INSTANCE.allocationSize(value.signature())
+            FfiConverterOptionalLong.INSTANCE.allocationSize(value.validUntil())
       );
   }
 
@@ -47,7 +45,6 @@ public enum FfiConverterTypeTaxInvoice implements FfiConverterRustBuffer<TaxInvo
       FfiConverterOptionalString.INSTANCE.write(value.taxAmount(), buf);
       FfiConverterOptionalTypeInvoiceReference.INSTANCE.write(value.reference(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.validUntil(), buf);
-      FfiConverterTypeInvoiceSignature.INSTANCE.write(value.signature(), buf);
   }
 }
 

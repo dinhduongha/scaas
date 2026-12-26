@@ -15,7 +15,7 @@ import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
-import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
+import {IZetherTaxVerifier, IZetherTaxVerifierCommon} from "./ZetherTaxVerifier.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherAuditorLib} from "./ZetherAuditorLib.sol";
@@ -66,11 +66,13 @@ library ZetherTaxLib {
         _role(d[ENV_ZETHER_POOL_TAX], ROLE_POOL, IZetherTaxVerifier.taxRoleBalance.selector);
     }
 
+    /// @dev The id is read by a raw call: one that fails, or answers anything but one word, is `BadInit` as another id is.
     function _role(address v, bytes4 own, bytes4 other) private view {
-        if (
-            !SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)
-                || IZetherTaxVerifier(v).proofSystemIdTax() != PSID_TAX
-        ) revert IZetherToken.BadInit();
+        if (!SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)) {
+            revert IZetherToken.BadInit();
+        }
+        (bool ok, bytes memory id) = v.staticcall(abi.encodeCall(IZetherTaxVerifierCommon.proofSystemIdTax, ()));
+        if (!ok || id.length != 32 || bytes32(id) != PSID_TAX) revert IZetherToken.BadInit();
     }
 
     // ------------------------------------------------------------------ the entry (ZTX-0020, ZTX-0022, ZTX-0023)
@@ -297,6 +299,7 @@ library ZetherTaxLib {
     ) private view {
         pp.to = _parties(c, pp.from, t);
         bytes memory ya = ZetherLib._auditorOn(c, _audOff(t, pp.to.length), pp.to.length, auditorUA, auditorCheck);
+        _auditorNoParty(c, pp.from, pp.to);
         if (t.sealedMemo.length != 1 + 40 * pp.to.length) revert IZetherToken.BadPayload(t.sealedMemo.length);
         (pp.salt, pp.memoHash) = (t.salt, keccak256(bytes.concat(t.salt, t.sealedMemo)));
         bytes32 envHash = _envHash(c, pp.to, t);
@@ -318,9 +321,7 @@ library ZetherTaxLib {
         }
     }
 
-    /// @dev ZTX-0022 step 3: the legs' UAs. The sender and each leg registered, pairwise distinct by name; on a token with an
-    ///      auditor key no party's key is the named auditor's (ABS-0001 (4)), or the shared auditor's when this payment carries
-    ///      no copy.
+    /// @dev ZTX-0022 step 3: the legs' UAs. The sender and each leg registered, pairwise distinct by name.
     function _parties(ZetherLib.Ctx memory c, ZetherTypes.UA from, IZetherTaxToken.ZetherTaxPay calldata t)
         private
         view
@@ -338,7 +339,12 @@ library ZetherTaxLib {
         if (to.length == 3 && (_same(to[2], to[0]) || _same(to[2], to[1]))) {
             revert IZetherToken.DuplicateRecipient(to[2]);
         }
-        if (c.auditorMode == ZetherTypes.AuditorMode.NONE) return to;
+    }
+
+    /// @dev Step 3, after the copies and the named auditor (`_auditorOn`): on a token with an auditor key no party's key is
+    ///      the named auditor's (ABS-0001 (4)), or the shared auditor's when this payment carries no copy.
+    function _auditorNoParty(ZetherLib.Ctx memory c, ZetherTypes.UA from, ZetherTypes.UA[] memory to) private pure {
+        if (c.auditorMode == ZetherTypes.AuditorMode.NONE) return;
         ZetherTypes.UA key = ZetherTypes.toUA(c.auditorKey);
         bool party = _same(from, key);
         for (uint256 j; j < to.length; ++j) {

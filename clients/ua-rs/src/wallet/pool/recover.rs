@@ -161,7 +161,8 @@ impl<'a> RecoverInput<'a> {
 }
 
 /// A pool amount: known, `unknown` (the handle lacks it), `above bound` (a discrete log above the device's bound), or
-/// `unverified` (a `wMemo` amount on a line of unknown value). `Debug` prints the variant, never the amount, so no answer
+/// `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed payment's split: the payer's memo states it, and
+/// only the sum of the parts is checked). `Debug` prints the variant, never the amount, so no answer
 /// that holds one (a line, a spend, a credit, the run's output) prints it (review B0 item 1, row 16's class).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PoolAmount {
@@ -281,13 +282,11 @@ pub struct RecoveredLine {
     pub nullifier: Option<Word>,
 }
 
-/// Without the live note's nullifier: whether there is one.
+/// Without the live note's nullifier (whether there is one), and without what names the line's deposit, `root`, `from` and
+/// `label`: beside the nullifiers of its spends they link the two.
 impl core::fmt::Debug for RecoveredLine {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("RecoveredLine")
-            .field("root", &self.root)
-            .field("from", &self.from)
-            .field("label", &self.label)
             .field("v", &self.v)
             .field("passed", &self.passed)
             .field("k", &self.k)
@@ -296,19 +295,29 @@ impl core::fmt::Debug for RecoveredLine {
             .field("end", &self.end)
             .field("live_v", &self.live_v)
             .field("nullifier", &self.nullifier.map(|_| ".."))
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 /// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
 /// the run continued it from), its own position and its mark.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct KeptEntry {
     pub root: Option<u64>,
     pub from: Option<u64>,
     pub position: u64,
     pub mark: u8,
     pub entry: String,
+}
+
+/// Without its line's root, as [`RecoveredLine`].
+impl core::fmt::Debug for KeptEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("KeptEntry")
+            .field("position", &self.position)
+            .field("mark", &self.mark)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.
@@ -345,7 +354,8 @@ pub struct PoolTaxPaid {
     pub fee_payee: Option<Word>,
     pub tax_class: u8,
     pub pay_id: Word,
-    /// `N`, `T`, `F` (0 without a fee leg): `unknown` when the memo does not sum to the spend's `w`, `unverified` with it.
+    /// `N`, `T`, `F` (0 without a fee leg) as the payer's memo states them, so `unverified` whatever the spend's `w` is: `unknown`
+    /// when they do not sum to it.
     pub split: [PoolAmount; 3],
     /// By role. A view handle opens none.
     pub references: [SentReference; 2],
@@ -458,7 +468,11 @@ fn hidden_value(k: &ZetherKey, p: &state::Prepared, at: &str) -> Result<PoolAmou
             .and_then(|a| a.parse().ok())
             .map_or(PoolAmount::Unknown, PoolAmount::Value),
         Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,
-        Err(_) => PoolAmount::Unknown,
+        Err(e) => match zether_prover::device_fault(&e) {
+            // nothing is known of the record: its value is not "unknown", it was not read
+            Some(e) => return Err(crate::facade::zether::prover_error(e)),
+            None => PoolAmount::Unknown,
+        },
     })
 }
 
@@ -610,6 +624,8 @@ pub(super) trait Recover: Reader {
         input.words_ok()?;
         if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX
             || input.spends.len() > RUN_MAX_PAGES * PAGE_MAX
+            || input.transfers.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
+            || input.credits.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
         {
             return Err(Error::Argument);
         }
@@ -635,6 +651,10 @@ pub(super) trait Recover: Reader {
         }
         if hidden.is_some_and(|k| k.ua() != self.holder()) {
             return Err(Error::Argument);
+        }
+        // a table size there is none of is the call's, never a record's `unknown`
+        for w in input.transfers.iter().chain(input.credits) {
+            state::device_bits(w).map_err(|_| Error::Argument)?;
         }
         // the transfers' words parsed, checked and rebuilt before any key (controller call 22g: `Y` is the key's, else
         // the caller's public `zether_y`; `prepare` binds the words' `ua` and `fromUA` to it)
@@ -1277,7 +1297,7 @@ pub(super) trait Recover: Reader {
                 (false, _) => 0,
             };
             let paid = match kind {
-                4 => self.paid(cx, s, ci, cl, &nsec, n.known)?,
+                4 => self.paid(cx, s, ci, cl, &nsec)?,
                 _ => None,
             };
             match self.change(input, cx.fvk, &n, &nf, ci, cl, v2)? {
@@ -1310,7 +1330,6 @@ pub(super) trait Recover: Reader {
         ci: u64,
         cl: &Word,
         nsec: &Zeroizing<Word>,
-        known: bool,
     ) -> Result<Option<PoolTaxPaid>> {
         let at = cx.taxed.iter().find_map(|p| {
             let t = p.pool_taxed().filter(|t| t.nf == s.nf)?;
@@ -1378,13 +1397,7 @@ pub(super) trait Recover: Reader {
         let Ok(Some(x)) = x else {
             return Ok(None);
         };
-        let amount = |a: u64| {
-            if known {
-                PoolAmount::Value(a)
-            } else {
-                PoolAmount::Unverified(a)
-            }
-        };
+        let split = x.split.map(|s| s.map(PoolAmount::Unverified));
         let reference = |role: Role| match x.references.iter().find(|r| r.0 == role) {
             None => SentReference::NoEnvelope,
             Some((_, None)) => SentReference::Unavailable,
@@ -1397,7 +1410,7 @@ pub(super) trait Recover: Reader {
             fee_payee: fee.first().copied(),
             tax_class: t.tax_class,
             pay_id: t.pay_id,
-            split: x.split.map_or([PoolAmount::Unknown; 3], |s| s.map(amount)),
+            split: split.unwrap_or([PoolAmount::Unknown; 3]),
             references: [reference(Role::Payee), reference(Role::TaxAccount)],
         }))
     }

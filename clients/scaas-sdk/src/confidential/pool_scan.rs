@@ -23,8 +23,11 @@ pub(crate) fn fld<'a>(v: &'a Value, k: &str) -> &'a Value {
     v.get(k).unwrap_or(&Value::Null)
 }
 
+// their notes and lines hold amounts and nullifiers (CLI-SDK-0002)
+crate::text::name_only!(Scanned, Roots);
+
 /// What one scan of the pages found.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Scanned {
     /// `poolScan`'s notes, in page order
     pub notes: Vec<Value>,
@@ -179,7 +182,7 @@ pub(crate) struct Span<'a> {
 
 /// The lines whose root lies in the leaves given, with no spend followed yet: each by its root position; the box's
 /// entries there, by name (those handed, as handed; a new line's opening); and the handed ones found stale.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Roots {
     pub lines: BTreeMap<u64, Value>,
     pub kept: BTreeMap<Name, String>,

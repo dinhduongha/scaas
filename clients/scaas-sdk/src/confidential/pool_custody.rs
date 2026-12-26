@@ -7,7 +7,7 @@
 // the calls land with the published request (Task 14) and the operations (Tasks 20 to 24)
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::pool::{free, json_bytes, on_handle, Door};
+use super::pool::{free, json_bytes, open_record, seal_record, Door};
 use super::pool_store::{put, stored, Name, Shelf};
 use super::words::W;
 use crate::text::hex;
@@ -152,14 +152,8 @@ async fn approved(
             continue;
         }
         let sealed = of.get(&n).await?;
-        let r = on_handle(
-            h,
-            "poolOpenRecord",
-            &json!({"recordType": KIND, "uaScope": true, "record": sealed.ok_or(SdkError::VaultFormat)?}),
-        )?;
-        let plain = r.get("plaintext").and_then(Value::as_str);
-        let plain = crate::text::unhex(plain.ok_or(SdkError::Internal)?)?;
-        out.push(serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)?);
+        let sealed = sealed.ok_or(SdkError::VaultFormat)?;
+        out.push(open_record(h, KIND, true, &sealed)?);
     }
     Ok(out)
 }
@@ -244,13 +238,7 @@ pub(crate) async fn approve_version(
     let version = number(record, "version")?;
     let member = check(at, h, g, asked, a).await?.member;
     let member = member.ok_or(SdkError::CustodyAttestationRefused)?;
-    let plain = json_bytes(a)?;
-    let r = on_handle(
-        h,
-        "poolSealRecord",
-        &json!({"recordType": KIND, "uaScope": true, "plaintext": hex(&plain)}),
-    )?;
-    let sealed = r.get("record").and_then(Value::as_str);
+    let sealed = seal_record(h, KIND, true, a)?;
     // the check held the attestation's digest to the record's
     let digest = a.get("recordDigest").and_then(Value::as_str);
     let digest = digest.ok_or(SdkError::Internal)?.to_ascii_lowercase();
@@ -259,7 +247,7 @@ pub(crate) async fn approve_version(
         kind: KIND,
         key: format!("{}{}", prefix(version), hex(&id).trim_start_matches("0x")),
     };
-    put(at, &name, sealed.ok_or(SdkError::Internal)?).await
+    put(at, &name, &sealed).await
 }
 
 #[cfg(test)]

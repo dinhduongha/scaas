@@ -2,7 +2,7 @@
 //! What both pool families seal for the caller's store and the tag a payment is known again by (`wallet/store_seal.rs`): the
 //! PQZ handle's index, names and tag, and the two families apart over one seed. The Zether handle's own cases are
 //! `zether_pool_delivery.rs`'s and `facade_zether.rs`'s. UNAUDITED.
-use scaas_ua::facade::pqz_pool::{PqzPoolRecordScope, POOL_INDEX_RECORD};
+use scaas_ua::facade::pqz_pool::{PqzPoolRecordScope, POOL_INDEX_RECORD, POOL_RECORD_MAX};
 use scaas_ua::wallet::{Error, Wallet};
 
 const WORDS: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
@@ -33,7 +33,7 @@ fn pqz_store_index_is_its_own_form() {
     let w = wallet();
     let h = w.pqz_pool_spend(UA).unwrap();
     // longer than a record may be, opened by a restore of the same words
-    let plain = vec![b'x'; 16_385];
+    let plain = vec![b'x'; POOL_RECORD_MAX + 1];
     let sealed = h.pool_index_seal(&POOL, &plain).unwrap();
     let restored = wallet();
     let again = restored.pqz_pool_spend(UA).unwrap();

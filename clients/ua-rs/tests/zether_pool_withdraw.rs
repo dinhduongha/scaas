@@ -535,6 +535,21 @@ fn own_deposit_withdrawn_change_from_the_derived_rho() {
     );
 }
 
+/// The generator that fails under the withdraw's prover is `Rng`, no fault of the withdraw.
+#[test]
+fn failed_generator_is_no_argument() {
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    zether_pool::sigma::fail_os_seed(true);
+    let got = h.withdraw(keys(), &args(&d, &from, &pages, 0, own(&l), false), None);
+    zether_pool::sigma::fail_os_seed(false);
+    assert_eq!(got.err(), Some(Error::Rng));
+}
+
 /// The note's path as the caller rebuilt it over leaves the handed page does not hold (L4 Task 22): proved against that
 /// tree's root; the page alone gives another root.
 #[test]

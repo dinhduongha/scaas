@@ -17,6 +17,7 @@ use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex, PoisonError};
+use zeroize::Zeroizing;
 
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 /// The purposes a Zether UA signs a SCaaS struct under (`sign_scaas`'s choices).
@@ -229,9 +230,12 @@ pub struct ZetherPaymentAuditor {
     pub to_uas: Vec<String>,
 }
 
+// CLI-SDK-0002: a log line never holds the amount, nor which legs are decoys and how many
+crate::text::name_only!(ZetherTransfer, ZetherLeg, ZetherTransferMulti);
+
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
 /// UA), the proof valid until block `valid_until_block`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTransfer {
@@ -308,7 +312,7 @@ pub struct ZetherUnshieldUnwrap {
 }
 
 /// One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherLeg {
@@ -321,7 +325,7 @@ pub struct ZetherLeg {
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTransferMulti {

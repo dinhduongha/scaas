@@ -34,6 +34,15 @@ pub fn hb() -> [u8; 128] {
     encode_point::<C>(&gens().h).try_into().expect("128 bytes")
 }
 
+/// The length of `block`'s range proofs ([`prove_ranges`]), so that a reader refuses another length before it reads them.
+pub fn range_proofs_len(block: &Block) -> Result<usize, ZError> {
+    let ranges = block.pool_ranges()?;
+    Ok(ranges
+        .iter()
+        .map(|r| RangeProof::<C>::wire_len(r.width))
+        .sum())
+}
+
 /// The pool list's range proofs (ZPX-0005) of the legs `(v_j, γ_j)`, in order, on the link's transcript after `e`. A value out
 /// of its range is refused.
 pub fn prove_ranges(

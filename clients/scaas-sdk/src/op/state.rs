@@ -104,6 +104,10 @@ pub(crate) struct Row {
     /// that shows no URL. `None` on every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub door: Option<String>,
+    /// the gateways a pool entry was posted to, each by its source id, written before the post: a gateway not among them never
+    /// got the job and is told nothing of it (ZPX §6.1)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posted: Vec<String>,
     /// what a pool entry prepared by this SDK committed to and what ends it ([`super::pool_door::PoolRow`]); `None` on every
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -118,6 +122,9 @@ pub(crate) struct Row {
     /// of a taxed payment: its name ([`Paying::name`]), one for every try of it on either route; absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payment: Option<String>,
+    /// of a Zether taxed payment: the block of the build read it was made from ([`Paying::read_at`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<u64>,
     /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
     /// item, announced by no event and listed when the set locks
     #[serde(skip)]
@@ -139,11 +146,31 @@ impl Row {
     fn end(&self) -> Option<End> {
         match self.state.as_str() {
             "landed" => Some(End::Landed),
-            "consumed" if self.pool.is_some() => Some(End::Expired),
+            "consumed" if self.spends_note() => Some(End::Expired),
             "consumed" => Some(End::Consumed),
             "expired" => Some(End::Expired),
             _ => None,
         }
+    }
+
+    /// Whether it is a PQZ pool's entry.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn pqz_pooled(&self) -> bool {
+        self.pqz_pool.is_some()
+    }
+    #[cfg(not(feature = "pqz"))]
+    pub(crate) fn pqz_pooled(&self) -> bool {
+        false
+    }
+
+    /// Whether a note is what it spends, so that another call that spent it ends this one: a pool's entry, but a PQZ pool's that is on
+    /// a nonce.
+    fn spends_note(&self) -> bool {
+        #[cfg(feature = "pqz")]
+        if let Some(p) = &self.pqz_pool {
+            return p.class.lane().is_none();
+        }
+        self.pool.is_some()
     }
 
     /// Whether the chain may still take it, as far as the row says: a reverted transaction spent nothing, and whoever has its
@@ -202,6 +229,24 @@ impl Row {
             && self.batch == o.batch
             && self.nonce == o.nonce
             && self.lane_target() == o.lane_target()
+    }
+
+    /// This stored row written over by `copy`, which may have been read before a post: a gateway that got the job has it, whatever the
+    /// copy says.
+    fn become_copy(&mut self, copy: &Row) {
+        let posted = std::mem::replace(self, copy.clone()).posted;
+        let new = posted.into_iter().filter(|s| !copy.posted.contains(s));
+        self.posted.extend(new);
+    }
+
+    /// Whether its own account's transaction can land no more: refused at its simulation and never sent, final and failed, or
+    /// replaced. One that was sent, or may have been, is not known to be gone by what an endpoint or a later simulation said.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn self_relay_over(&self) -> bool {
+        match self.detail.as_str() {
+            "SimRefused" => self.state == "signed",
+            d => d == "TxFinalFailed" || d == "TxReplaced",
+        }
     }
 
     /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
@@ -271,9 +316,11 @@ pub(crate) enum End {
 
 impl State {
     /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
-    /// leaves how it ended; until then a decided one is kept without what only a resend needs (OPL-0010).
+    /// leaves how it ended; until then a decided one, and one of a PQZ pool, is kept without what only a resend needs (OPL-0010):
+    /// its proof is the most of it.
     fn prune(&mut self, now: u64, keep: u64) {
-        for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
+        let large = |r: &&mut Row| r.payment.is_some() || r.pqz_pooled();
+        for r in self.ops.iter_mut().filter(large) {
             if r.end().is_some() {
                 r.calldata = String::new();
                 (r.raw, r.op_json, r.extra) = (None, Value::Null, Value::Null);
@@ -358,6 +405,29 @@ impl Past {
         self.ended == Some(End::Landed)
     }
 
+    /// This with what the chain has now of its operations `seen`, and whether that ends one that no row says is ended yet, which a
+    /// prepare does not write (OPL-0010, 3). The last of all the ends decides, whichever operation was looked at first: a landing
+    /// is no spent nonce's because another attempt on that nonce was looked at before it.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn with<'a>(
+        &self,
+        seen: impl Iterator<Item = (&'a Row, &'a super::OpState)>,
+    ) -> (Past, bool) {
+        let end = |(r, now): (&Row, &super::OpState)| match now {
+            _ if !r.may_land() => None,
+            super::OpState::Landed { .. } => Some(End::Landed),
+            super::OpState::Consumed { .. } if !r.spends_note() => Some(End::Consumed),
+            super::OpState::Consumed { .. } | super::OpState::Expired { .. } => Some(End::Expired),
+            _ => None,
+        };
+        let new = seen.filter_map(end).max();
+        let all = Past {
+            ended: self.ended.max(new),
+            ..self.clone()
+        };
+        (all, new.is_some())
+    }
+
     /// The nonce of an operation of it from a balance is spent and none is seen to have landed.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn spent(&self) -> bool {
@@ -370,6 +440,8 @@ impl Past {
 pub(crate) struct Paying {
     /// the payment's name: keyed from the seed, so that it says nothing of the caller's id
     pub name: String,
+    /// the block of a Zether payment's build read
+    pub read_at: Option<u64>,
     /// what its prepare was decided on
     pub seen: Past,
     /// the kept record of a balance's payment, this build in it; `None`: kept elsewhere
@@ -550,7 +622,7 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
             Some(r) if r.state == "landed" && row.state != "landed" => return None,
             Some(r) => {
                 let sent = r.state == "sent" && row.state == "signed" && r.raw == row.raw;
-                *r = row.clone();
+                r.become_copy(row);
                 if sent {
                     r.state = "sent".into();
                 }
@@ -650,7 +722,7 @@ pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, S
     let done = among(sdk, row, |ops| {
         let now = ops.iter_mut().find(|r| r.op == row.op);
         gone = now.is_none();
-        *now.filter(|now| read.unmoved(now))? = row.clone();
+        now.filter(|now| read.unmoved(now))?.become_copy(row);
         Some(())
     });
     Ok(match done.await? {
@@ -717,12 +789,14 @@ pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, 
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
 
-/// Every kept record of a taxed payment, by its name.
+/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed.
 #[cfg(feature = "zether")]
 pub(crate) async fn kept_taxes(
     sdk: &Sdk,
-) -> Result<std::collections::BTreeMap<String, Value>, SdkError> {
-    Ok(load(sdk).await?.1.tax)
+) -> Result<(std::collections::BTreeMap<String, Value>, Vec<String>), SdkError> {
+    let st = load(sdk).await?.1;
+    let landed = st.payments.into_iter().filter(|p| p.1 == End::Landed);
+    Ok((st.tax, landed.map(|p| p.0).collect()))
 }
 
 /// Keeps `v` as the record of the taxed payment `payment` in the place of `was`, the text of the one it was made from (`None`:

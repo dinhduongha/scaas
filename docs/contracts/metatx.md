@@ -507,7 +507,7 @@ shape — and returns `bool`. Steps, all or nothing and cheap first as [CTR-MTX-
 |---|---|---|
 | 1 | as [CTR-MTX-0017](#CTR-MTX-0017) step 1 on `t` (`from ≠ address(this)` always) | as there |
 | 2 | `auth` over the `UAMetaTransfer` digest (`mtxTransferDigest`), as step 2 there | `MetaTxBadSignature` |
-| 3 | `to ≠ 0`, `to` and a non-zero fee's recipient ∉ {`UA_POOL`, `SHIELD_POOL`} (before the nonce, as the UA twin; review C5-3); fee on `value` (`FeePolicy.compute`, `validateRecipient`, the payee check of [CTR-MTX-0008](#CTR-MTX-0008) with payee = `t.to`; `to`, fee recipient ≠ the token); balance ≥ value + fee | `PayToZero`, `TransferToSelf`, `UAPoolNotPayable`, `ShieldPoolNotPayable`, `FeeExceedsCap`, `FeeRecipientRequired`, `FeeRecipientIsPayee`, `MetaTxInsufficientForFee` |
+| 3 | `to ≠ 0`, `to` and a non-zero fee's recipient ∉ {`UA_POOL`, `SHIELD_POOL`} (before the nonce, as the UA twin; review C5-3); fee on `value` (`FeePolicy.compute`, `validateRecipient`, the payee check of [CTR-MTX-0008](#CTR-MTX-0008) with payee = `t.to`; `to`, fee recipient ≠ the token, in a fee mode also at a computed fee of 0; the self-call's `_callFee` the same); balance ≥ value + fee | `PayToZero`, `TransferToSelf`, `UAPoolNotPayable`, `ShieldPoolNotPayable`, `FeeExceedsCap`, `FeeRecipientRequired`, `FeeRecipientIsPayee`, `MetaTxInsufficientForFee` |
 | 4 | write `mtxNonce = expected + 1` | — |
 | 5 | transfer the fee, then the value (cannot fail after step 3); `entryRef ≠ 0` ⇒ `UAPaymentSettled(from, to, value, feeAmount, feeRecipient, entryRef)` | — |
 | 6 | `UAMetaTransactionExecuted(from, relayer, batch, nonce, digest, feeRecipient, fee)` | — |

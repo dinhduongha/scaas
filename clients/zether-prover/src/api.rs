@@ -327,19 +327,25 @@ fn payment_header<C: ZCurve>(v: &Value, y_aud: &G<C>) -> R<(Header, NamedAuditor
 /// (a same-size table already in memory needs nothing more, review N4); a browser tab stays at <= 2^24 (256 MiB) unless the
 /// caller opts in with `allowLargeTable`.
 pub(crate) fn bsgs_params<C: ZCurve>(v: &Value, d: BsgsParams) -> R<BsgsParams> {
+    let p = bsgs_bits(v, d)?;
+    if !cfg!(target_arch = "wasm32") && cached_table_bits::<C>() != Some(p.table_bits) {
+        check_ram(p.table_bits, mem_available()).map_err(e)?;
+    }
+    Ok(p)
+}
+
+/// [`bsgs_params`] without the device's memory: what the caller asks for alone.
+pub(crate) fn bsgs_bits(v: &Value, d: BsgsParams) -> R<BsgsParams> {
     let p = BsgsParams::new(
         opt_bits(v, "tableBits", d.table_bits)?,
         opt_bits(v, "boundBits", d.bound_bits)?,
     )
     .map_err(e)?;
-    if cfg!(target_arch = "wasm32") {
-        if p.table_bits > WASM_TABLE_BITS_DEFAULT_MAX
-            && v.get("allowLargeTable") != Some(&Value::Bool(true))
-        {
-            return Err("tableBits above 24 in wasm needs \"allowLargeTable\": true".into());
-        }
-    } else if cached_table_bits::<C>() != Some(p.table_bits) {
-        check_ram(p.table_bits, mem_available()).map_err(e)?;
+    if cfg!(target_arch = "wasm32")
+        && p.table_bits > WASM_TABLE_BITS_DEFAULT_MAX
+        && v.get("allowLargeTable") != Some(&Value::Bool(true))
+    {
+        return Err("tableBits above 24 in wasm needs \"allowLargeTable\": true".into());
     }
     Ok(p)
 }

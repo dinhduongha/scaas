@@ -323,6 +323,7 @@ fn digest_of(
 fn build_err(e: ZError) -> SigmaError {
     match e {
         ZError::Tax(name) => SigmaError::Tax(name),
+        ZError::Rng => SigmaError::Rng,
         ZError::BadStatement(what) => SigmaError::Input(what),
         _ => SigmaError::Input("the taxed withdraw's inputs"),
     }

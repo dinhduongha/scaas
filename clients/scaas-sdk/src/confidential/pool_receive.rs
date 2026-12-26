@@ -65,10 +65,7 @@ impl Receives for Zether {
         kind: u8,
         plain: &[u8],
     ) -> Result<String, SdkError> {
-        let body = json!({"recordType": kind, "uaScope": of_the_ua(kind), "plaintext": hex(plain)});
-        let r = on_handle(h, "poolSealRecord", &body)?;
-        let sealed = r.get("record").and_then(Value::as_str);
-        Ok(sealed.ok_or(SdkError::Internal)?.to_owned())
+        Ok(h.seal_bytes(kind, of_the_ua(kind), plain)?)
     }
 
     fn open_record(
@@ -77,10 +74,7 @@ impl Receives for Zether {
         kind: u8,
         sealed: &str,
     ) -> Result<Zeroizing<Vec<u8>>, SdkError> {
-        let body = json!({"recordType": kind, "uaScope": of_the_ua(kind), "record": sealed});
-        let r = on_handle(h, "poolOpenRecord", &body)?;
-        let plain = r.get("plaintext").and_then(Value::as_str);
-        Ok(Zeroizing::new(unhex(plain.ok_or(SdkError::Internal)?)?))
+        Ok(h.open_bytes(kind, of_the_ua(kind), sealed)?)
     }
 
     fn publishes(list: Held, p: &Publishes<'_>) -> Result<Held, SdkError> {

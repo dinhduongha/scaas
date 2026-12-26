@@ -1862,7 +1862,7 @@ sign each slot through Task D7's call; the opaque interfaces are called 0 times.
 **Closes** PTX-0040 ("Row"), PTX-0031 (node JSON), PTX-0021 (the node takes the id from the tax-id view).
 
 **Required properties.** The `ua_metatx` row of Task C10 builds its arguments from the named fields of PTX-0031 in
-snake case (`tax_class`, `sealed_ref`), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode is bounded by
+Solidity's spelling (`taxClass`, `sealedRef`; PTX-0031, controller call 2026-12-26), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode is bounded by
 length and depth; a hex or packed form is `HEX_ARGS_REFUSED`; an unknown field (a `tax_request`, a
 `tax_request_sig`) is refused; no new job kind; never on the mesh. The node asks for and attaches the verdict
 under the token's tax id, and a renewed verdict takes the same id. To the service it sends the built request
@@ -2315,7 +2315,7 @@ pool job class, its intake and its claims are not built (`scaas-node/src` holds 
 
 **Closes** PPX-0061 ("Row", "When it sends", "Never an oracle", "Fit", "Simulation", the operators' note).
 
-**Required properties.** The row of Task PC3 builds its arguments from PPX-0041's named fields in snake case,
+**Required properties.** The row of Task PC3 builds its arguments from PPX-0041's named fields in Solidity's spelling (PTX-0031),
 every decode bounded; an unsigned job of class `poolNoteOut`, never on the mesh; admitted only for a token of
 kind 12 or 13 whose catalogue version declares the entry. In modes (c) and (d) the floor check of Task F2 is the
 default: `feePayee` the operator's hidden-fee UA and the public floor at or above the quote, `pub` being `feeB`

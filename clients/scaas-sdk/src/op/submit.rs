@@ -756,11 +756,13 @@ impl Op {
                         .is_some_and(|m| m.bit(0)),
                     verdict: pending,
                     door,
+                    posted: vec![],
                     pool: prepared.t.pool.get().cloned(),
                     #[cfg(feature = "pqz")]
                     pqz_pool: prepared.t.pqz_pool.get().map(|p| p.sent_by(&quote.path)),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
+                    read_at: prepared.t.paying.get().and_then(|p| p.read_at),
                 };
                 #[cfg(feature = "zether-anon")]
                 let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {
@@ -999,6 +1001,10 @@ impl Op {
                             unhex(&row.calldata)?,
                         )?;
                         signed = Some(taken);
+                        // a new transaction, sent to no endpoint yet; an earlier one of this row may have been
+                        if row.raw.is_none() {
+                            row.state = "signed".into();
+                        }
                         row.raw = Some(hex(&raw));
                         row.tx_id = Some(id);
                         row.tx_nonce = Some(quote.tx_nonce);
@@ -1008,6 +1014,8 @@ impl Op {
                     }
                     _ => return Err(SdkError::Argument),
                 }
+                // what an earlier send met says nothing of this one, should it be cut
+                row.detail = format!("{:?}", InFlight::Signed);
                 // it ended meanwhile
                 if !state::put(&sdk, &row).await? {
                     return Err(SdkError::Argument);
@@ -1454,7 +1462,7 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     {
         return;
     }
-    let (detail, refusal) = send_once(sdk, &row)
+    let (detail, refusal) = send_once(sdk, &mut row)
         .await
         .unwrap_or((InFlight::Signed, None));
     move_floor(sdk, &row, detail);
@@ -1546,7 +1554,7 @@ fn refused(outcomes: &[(usize, scaas_rpc::node::NodeOutcome)]) -> Option<String>
 }
 
 /// One send's detail, with a refused simulation's reason (EXTRA (i)) or that of gateways which all refused.
-async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
+async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>), SdkError> {
     // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-0081)
     if awaiting(row) {
         return Err(SdkError::VerdictRefused);

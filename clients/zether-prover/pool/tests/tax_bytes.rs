@@ -187,3 +187,46 @@ fn tax_words_moved_alone_refused() {
     other.block.payee = other.block.tax_account;
     assert!(check(&other, &good).is_err(), "another payee");
 }
+
+/// A list of another count or a string of another length is refused by its size, before a byte of it is decoded: what is added here
+/// is no point, so a decoder that met it first would name the point.
+#[test]
+fn tax_sizes_refused_before_decoding() {
+    let file = load("zether-pool/tax_proofs.json");
+    let r = file["rows"].as_array().unwrap().iter().find(|r| {
+        r["circuitId"] == 9
+            && r["envelopes"].as_array().unwrap().len() == 2
+            && r["keys"].as_array().unwrap().len() == 3
+    });
+    let (st, good) = row(r.unwrap());
+    let vk = vk(9);
+    assert_eq!(verify_tax_withdraw_bytes(&vk, 9, &st, &good), Ok(()));
+    type Edit = fn(&mut TaxWithdrawStmtBytes, &mut TaxWithdrawBytes);
+    let edits: [(&str, Edit); 11] = [
+        ("keys: count", |s, _| s.keys.extend([[0xff; 128]; 1000])),
+        ("keys: count", |s, _| s.keys.truncate(2)),
+        ("legs: count", |_, o| {
+            let mut l = o.legs[0];
+            l.c = [0xff; 128];
+            o.legs.extend([l; 1000]);
+        }),
+        ("legs: count", |_, o| o.legs.clear()),
+        ("rangeProofs: length", |_, o| o.range_proofs.push(0)),
+        ("rangeProofs: length", |_, o| o.range_proofs.clear()),
+        ("envelopes: count", |_, o| {
+            o.envelopes.push(o.envelopes[0].clone())
+        }),
+        ("envelopes: count", |_, o| o.envelopes.swap(0, 1)),
+        ("envelope: length", |_, o| o.envelopes[1].bytes.push(0)),
+        ("envelope: length", |_, o| o.envelopes[0].bytes.clear()),
+        ("proof: length", |_, o| o.proof.push(0)),
+    ];
+    for (i, (what, edit)) in edits.into_iter().enumerate() {
+        let (mut s, mut o) = (st.clone(), good.clone());
+        edit(&mut s, &mut o);
+        // no later part of the proof is one that decodes
+        o.d_w = [0xff; 128];
+        let got = verify_tax_withdraw_bytes(&vk, 9, &s, &o);
+        assert_eq!(got, Err(SigmaError::Input(what)), "edit {i}");
+    }
+}

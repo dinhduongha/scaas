@@ -177,6 +177,15 @@ impl A {
 
     /// The scan of account `account`, no store used by it, with what it sent, in order.
     async fn scan(&self, account: u32) -> (Result<ZetherAnonAudit, SdkError>, Vec<Value>) {
+        self.scan_with(account, 18).await
+    }
+
+    /// [`Self::scan`] with a table of `table` bits.
+    async fn scan_with(
+        &self,
+        account: u32,
+        table: u32,
+    ) -> (Result<ZetherAnonAudit, SdkError>, Vec<Value>) {
         forget(&self.c);
         let before = self.store.1.load(SeqCst);
         let r = ZetherAnonAuditRequest {
@@ -184,7 +193,7 @@ impl A {
             account,
             chain: "local".into(),
             token: self.token.clone(),
-            table_bits: Some(18),
+            table_bits: Some(table),
             bound_bits: Some(20),
         };
         let got = self.s.confidential().zether_anon_audit_scan(r).await;
@@ -394,6 +403,15 @@ async fn one_bad_record_does_not_end_the_scan() {
         "{got:?}"
     );
     assert_eq!(sent, sent_bad);
+}
+
+/// A table size there is none of refuses the scan, never each record of it, and asks nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_such_table_refuses_the_scan() {
+    let a = A::rotated().await;
+    let (got, sent) = a.scan_with(0, 99).await;
+    assert!(matches!(got, Err(SdkError::Argument)), "{got:?}");
+    assert_eq!(sent, Vec::<Value>::new());
 }
 
 /// A copy above the device's bound is named so, its record kept at its position.

@@ -253,6 +253,25 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         assertEq(at.code.length, 0, "no instance at the predicted address");
     }
 
+    /// CTR-PQZ-0024: an auditor mode needs an auditor, whatever the key class. A token of its own key does not read the
+    /// auditor's key at creation (it cannot exist yet), and still names no zero UA. Control: the same configuration naming an
+    /// auditor; on an own key also one that has no key.
+    function test_config_zeroAuditor_everyKeyClass() public {
+        bool[2][4] memory f = [[false, false], [false, true], [true, false], [true, true]]; // own, opening
+        for (uint256 i; i < 4; ++i) {
+            IFactoryToken.TokenConfig memory c =
+                _cfgWith(i == 0 ? PqzCore.PRECOMPILE : PqzCore.OFFCHAIN, f[i][0], f[i][1]);
+            for (uint8 m = 1; m < 3; ++m) {
+                c.conf.auditorMode = m;
+                c.conf.auditorKey = abi.encode(bytes32(0));
+                vm.expectRevert(abi.encodeWithSelector(IPqzToken.AccountNotRegistered.selector, bytes32(0)));
+                _create(c, bytes32(16 * i + m));
+            }
+            c.conf.auditorKey = abi.encode(f[i][0] ? bytes32(uint256(0xA0D)) : aud);
+            assertGt(_create(c, bytes32(16 * i + 3)).code.length, 0, "the control");
+        }
+    }
+
     function test_config_invalidCombinations() public {
         _refused(_cfgWith(PqzCore.PRECOMPILE, true, false), "x1"); // registry + pqzOwnKey
         _refused(_cfgWith(PqzCore.PRECOMPILE, false, true), "x2"); // registry + pqzOpening

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.20;
 
+import {SSTORE2} from "../../src/common/SSTORE2.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {V2Fixture, Rate, wrappedInit} from "./helpers/V2Fixture.sol";
 import {RateAdminForwarder} from "./helpers/V2Mocks.sol";
@@ -296,6 +298,35 @@ contract WrappedTest is V2Fixture {
         _requireErrorsIn("PqzAuditorLib", "WrappedPqzToken");
         _requireErrorsIn("PqzAuditorLib", "NormalPqzRegulatedToken");
         _requireErrorsIn("PqzAuditorLib", "WrappedPqzRegulatedToken");
+    }
+
+    /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).
+    function test_taxLibraryErrorsAreInTheFaceAbi_zether() public view {
+        _requireErrorsIn("ZetherTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherTaxLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolTaxLib", "WrappedZetherRegulatedToken");
+    }
+
+    function test_taxLibraryErrorsAreInTheFaceAbi_pqz() public view {
+        _requireErrorsIn("PqzTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzTaxLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolTaxLib", "WrappedPqzRegulatedToken");
+    }
+
+    /// What the two families' libraries raise on every kind: the data contract that fails, and on PQZ a starved check.
+    function test_storeAndGasErrorsAreInTheBaseFaceAbi() public view {
+        string[4] memory kinds = ["NormalZetherToken", "WrappedZetherToken", "NormalPqzToken", "WrappedPqzToken"];
+        for (uint256 k; k < 4; ++k) {
+            (bytes4[] memory have,) = _errorSelectors(_artifact(kinds[k]));
+            (bool store, bool starved) = (false, k < 2);
+            for (uint256 j; j < have.length; ++j) {
+                store = store || have[j] == SSTORE2.SSTORE2WriteFailed.selector;
+                starved = starved || have[j] == UAKinds.UAVerifyGas.selector;
+            }
+            assertTrue(store && starved, string.concat(kinds[k], " ABI lacks SSTORE2WriteFailed or UAVerifyGas"));
+        }
     }
 
     function _requireErrorsIn(string memory libName, string memory tokName) internal view {

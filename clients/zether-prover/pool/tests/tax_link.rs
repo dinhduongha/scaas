@@ -254,6 +254,17 @@ fn tax_credit_refusals() {
         assert_eq!(check(&p, &x), Err(SigmaError::BadTaxSigma));
         assert_eq!(failures(&p, &DIGEST, &x.0, &x.1, &blind), Ok(vec![]));
     }
+    // one `cA` under two `dA`: `t_1` makes up for the values' difference, so that comparison alone refuses it
+    let t = [f(5), f(5) + (v[0] - v[1]) / f(0x7ec0 + 9), f(6)];
+    let forge = TaxForge {
+        t: Some(t.to_vec()),
+        ..TaxForge::default()
+    };
+    let x = build(&p, &v, w, forge);
+    let [a, b] = [&x.0.legs[0], &x.0.legs[1]];
+    assert!(a.c_a == b.c_a && a.d_a != b.d_a);
+    assert_eq!(check(&p, &x), Err(SigmaError::BadTaxSigma));
+    assert_eq!(failures(&p, &DIGEST, &x.0, &x.1, &blind), Ok(vec![]));
     let off = parties(true, false);
     let good = build(&off, &v, w, TaxForge::default());
     let edits: [fn(&mut (TaxCredit, TaxSigma)); 5] = [
@@ -271,6 +282,71 @@ fn tax_credit_refusals() {
     let mut short = good.clone();
     short.0.legs.pop();
     assert_eq!(check(&off, &short), Err(SigmaError::BadTaxSigma));
+}
+
+/// ZAP-0036: no point of the credit or of its link is `O`, but the copies' where they are left out. Each case holds every equation
+/// with that one point `O`, so what refuses it is the rule and no equation.
+#[test]
+fn tax_link_identity_each_point() {
+    type Of = fn(&(TaxCredit, TaxSigma)) -> G1Affine;
+    let y = |i: u64| f(0x7ec0 + i);
+    let (s, t) = (f(5), f(6));
+    let (value, own) = (f(1_000), TaxForge::default);
+    let zero = |zero| TaxForge { zero, ..own() };
+    let of_s = TaxForge {
+        s: Some(s),
+        ..own()
+    };
+    let of_t = TaxForge {
+        t: Some(vec![t, f(7), f(8)]),
+        ..own()
+    };
+    let cases: [(&str, bool, Fr, TaxForge, Of); 10] = [
+        ("c", false, -(s * y(0)), of_s, |x| x.0.legs[0].c),
+        ("V", false, f(0), zero(&["gamma_0"]), |x| x.0.legs[0].v),
+        ("a1", false, value, zero(&["k_s"]), |x| x.1.a1),
+        ("a2", false, value, zero(&["k_v0", "k_s"]), |x| {
+            x.1.legs[0].a2
+        }),
+        ("a6", false, value, zero(&["k_v0", "k_g0"]), |x| {
+            x.1.legs[0].a6
+        }),
+        (
+            "a5",
+            false,
+            value,
+            zero(&["k_v0", "k_v1", "k_v2", "k_r0", "k_r1"]),
+            |x| x.1.a5,
+        ),
+        ("cA", true, -(t * y(9)), of_t, |x| x.0.legs[0].c_a),
+        ("a3", true, value, zero(&["k_t0"]), |x| x.1.legs[0].a3),
+        ("a4", true, value, zero(&["k_v0", "k_t0"]), |x| {
+            x.1.legs[0].a4
+        }),
+        ("none", true, value, own(), |_| G1Affine::zero()),
+    ];
+    let blind = TaxSkip {
+        identity: true,
+        ..TaxSkip::default()
+    };
+    for (name, copied, first, forge, at) in cases {
+        for copies in [false, true] {
+            if copied && !copies {
+                continue; // the point is `O` there and no equation reads it
+            }
+            let p = parties(true, copies);
+            let v = [first, f(100), f(10)];
+            let x = build(&p, &v, v.iter().sum(), forge.clone());
+            assert!(at(&x).is_zero(), "{name}");
+            let held = failures(&p, &DIGEST, &x.0, &x.1, &blind);
+            assert_eq!(held, Ok(vec![]), "{name}: an equation fails");
+            let want = match name {
+                "none" => Ok(vec![]),
+                _ => Err(SigmaError::BadTaxSigma),
+            };
+            assert_eq!(check(&p, &x), want, "{name}, copies {copies}");
+        }
+    }
 }
 
 /// ZAP-0068: no two draws of a link are one value, within a link or across two of one payment; every role is there.

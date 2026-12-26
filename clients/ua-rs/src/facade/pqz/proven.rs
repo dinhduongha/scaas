@@ -1151,8 +1151,10 @@ fn header_of(
     }
 }
 
+name_alone!(DebitForm);
+
 /// A proof-path debit's form fields (§4.14.2: those of `proveTransfer`, `proveTransferMulti`, `proveBurn`, `proveRefresh`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum DebitForm {
     Transfer {
         to_ua: Word,

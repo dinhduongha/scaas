@@ -790,10 +790,16 @@ fn tax_layout(fee_leg: bool, auditor: bool) -> TaxStatement<Bls12381> {
                 .try_into()
                 .expect("32"),
             token: [0x5f; 20],
-            binding: if fee_leg {
-                Binding::Relayed(word(0))
-            } else {
-                Binding::Direct
+            binding: match (fee_leg, auditor) {
+                (true, _) => Binding::Relayed(word(0)),
+                (false, false) => Binding::Direct,
+                (false, true) => Binding::Unwrap(
+                    crate::envelope::NamedAuditor {
+                        ua: ua_of::<Bls12381>(&copy(2)),
+                        check: 1,
+                    }
+                    .binding(),
+                ),
             },
             send_counter: 7,
             acc_seq: 11,
@@ -839,8 +845,8 @@ fn tax_ids() -> Value {
         let st = tax_layout(f, a);
         let h = &st.header;
         let binding = |b| match b {
-            zether::Binding::Relayed(b) => b,
-            _ => [0; 32],
+            zether::Binding::Relayed(b) | zether::Binding::Unwrap(b) => b,
+            zether::Binding::Direct => [0; 32],
         };
         let p = |p: &crate::curve::G<Bls12381>| hx(&encode_point::<Bls12381>(p));
         json!({

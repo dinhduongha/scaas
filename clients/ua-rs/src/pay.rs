@@ -26,10 +26,12 @@ pub enum PayError {
     Tax,
 }
 
+name_alone!(PayMeta);
+
 /// `PayMeta {salt, payNo, save, schema, body}`, the last parameter of every pay entry (spec §3.1, ua-mtx-merge T83): `payNo`
 /// 32 bytes, 0 = none, recommended a right-aligned UUIDv7 ([`pay_no_from_uuid`]), any other id accepted and never parsed;
 /// `save` the payer's choice to store the payment's record under `payNo` on chain (`paymentsOf`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PayMeta {
     pub salt: [u8; 32],
     pub pay_no: [u8; 32],

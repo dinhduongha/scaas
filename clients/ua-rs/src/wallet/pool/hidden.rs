@@ -20,7 +20,7 @@ use super::deposit::{
 };
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
 use super::{Word, ZetherPoolSpend};
-use crate::facade::zether::ZetherKey;
+use crate::facade::zether::{prover_error, run_error, ZetherKey};
 use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::typed::{self, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
@@ -200,8 +200,8 @@ fn prove<Rn: RngCore + CryptoRng>(
         .statement
         .ok_or(Error::Argument)?
         .digest()?;
-    let (st, proof, w) = prove_pool_deposit(&Gens::<Bls12381>::new(), prep, digest, rng)
-        .map_err(|_| Error::Argument)?;
+    let (st, proof, w) =
+        prove_pool_deposit(&Gens::<Bls12381>::new(), prep, digest, rng).map_err(prover_error)?;
     let leg0 = st.legs.first().ok_or(Error::Argument)?;
     let entry_ref = schnorr::entry_ref(
         d.chain_id,
@@ -225,7 +225,8 @@ fn prove<Rn: RngCore + CryptoRng>(
         entry_ref,
     };
     let s = zeroize::Zeroizing::new(encode_scalar::<Bls12381>(&w.s));
-    let out = deposit(keys.key(18)?, &stmt, leg.v, &leg.right, &s).map_err(|_| Error::Argument)?;
+    let out = deposit(keys.key(18)?, &stmt, leg.v, &leg.right, &s)
+        .map_err(super::withdraw::pool_error)?;
     let transfer_proof = proof.encode();
     let fields = fields_of(&transfer_proof, sigma_value(Some(&out)), &out.proof);
     let built = typed::deposit_hidden(d, &fields)?;
@@ -248,7 +249,7 @@ pub(super) fn sign_zether<Rn: RngCore + CryptoRng>(
     rng: &mut Rn,
 ) -> Result<UASig> {
     let m = schnorr::ua_message::<Bls12381>(&schnorr::purpose_tag("zether-pool"), digest);
-    let signature = zkey.with_key(|k| schnorr::sign(k, &m, rng).map_err(|_| Error::Argument))?;
+    let signature = zkey.with_key(|k| schnorr::sign(k, &m, rng).map_err(prover_error))?;
     Ok(UASig {
         key_data: vec![],
         signature,
@@ -368,8 +369,7 @@ impl ZetherPoolSpend {
             args.valid_until_block,
         );
         let prep = zkey.with_key(|k| {
-            let (a, balance) =
-                zether_prover::state::debit(&read, k).map_err(|_| Error::Argument)?;
+            let (a, balance) = zether_prover::state::debit(&read, k).map_err(run_error)?;
             prepare_pool_deposit(
                 k,
                 hdr,
@@ -381,7 +381,7 @@ impl ZetherPoolSpend {
                 balance,
                 rng,
             )
-            .map_err(|_| Error::Argument)
+            .map_err(prover_error)
         })?;
         let mut draws = Draws::from_rng(rng)?;
         draws.salt = prep.statement().header.salt;
@@ -552,7 +552,7 @@ mod vectors {
                 balance,
                 rng,
             )
-            .map_err(|_| Error::Argument)
+            .map_err(prover_error)
         })?;
         let lbl = label(
             &d.chain_uid,

@@ -12,7 +12,7 @@ public enum FfiConverterTypePqzTaxPay implements FfiConverterRustBuffer<PqzTaxPa
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterByte.INSTANCE.read(buf)
           );
-        case 2 -> new PqzTaxPay.Invoice(FfiConverterTypeTaxInvoice.INSTANCE.read(buf),
+        case 2 -> new PqzTaxPay.Invoice(FfiConverterTypeIssuedInvoice.INSTANCE.read(buf),
           FfiConverterTypeInvoiceChoice.INSTANCE.read(buf)
           );
         default ->
@@ -31,7 +31,7 @@ public enum FfiConverterTypePqzTaxPay implements FfiConverterRustBuffer<PqzTaxPa
             + FfiConverterByte.INSTANCE.allocationSize(_class));
           case PqzTaxPay.Invoice(var invoice, var choice) ->
             (4L
-            + FfiConverterTypeTaxInvoice.INSTANCE.allocationSize(invoice)
+            + FfiConverterTypeIssuedInvoice.INSTANCE.allocationSize(invoice)
             + FfiConverterTypeInvoiceChoice.INSTANCE.allocationSize(choice));
         };
     }
@@ -48,7 +48,7 @@ public enum FfiConverterTypePqzTaxPay implements FfiConverterRustBuffer<PqzTaxPa
         }
         case PqzTaxPay.Invoice(var invoice, var choice) -> {
           buf.putInt(2);
-          FfiConverterTypeTaxInvoice.INSTANCE.write(invoice, buf);
+          FfiConverterTypeIssuedInvoice.INSTANCE.write(invoice, buf);
           FfiConverterTypeInvoiceChoice.INSTANCE.write(choice, buf);
         }
       };

@@ -57,8 +57,8 @@ TASKS["P14"] = [
         [
             (
                 "clients/scaas-sdk/src/confidential/zether_tax_read.rs",
-                "    why.contains(LIMIT)\n",
-                "    (false && why.contains(LIMIT))\n",
+                "    names(why, LIMIT)\n",
+                "    (false && names(why, LIMIT))\n",
             )
         ],
         sdk("pay::zpool_tax_fit_retry_after_rollover"),

@@ -25,7 +25,6 @@ public class TaxInvoice {
      * unix seconds
      */
     private java.lang.Long validUntil;
-    private InvoiceSignature signature;
 
     public TaxInvoice(
         java.lang.String chainUid, 
@@ -36,8 +35,7 @@ public class TaxInvoice {
         java.lang.Integer taxRatePpm, 
         java.lang.String taxAmount, 
         InvoiceReference reference, 
-        java.lang.Long validUntil, 
-        InvoiceSignature signature
+        java.lang.Long validUntil
     ) {
         
         this.chainUid = chainUid;
@@ -57,8 +55,6 @@ public class TaxInvoice {
         this.reference = reference;
         
         this.validUntil = validUntil;
-        
-        this.signature = signature;
     }
     
     public java.lang.String chainUid() {
@@ -96,10 +92,6 @@ public class TaxInvoice {
     public java.lang.Long validUntil() {
         return this.validUntil;
     }
-    
-    public InvoiceSignature signature() {
-        return this.signature;
-    }
     public void setChainUid(java.lang.String chainUid) {
         this.chainUid = chainUid;
     }
@@ -127,9 +119,6 @@ public class TaxInvoice {
     public void setValidUntil(java.lang.Long validUntil) {
         this.validUntil = validUntil;
     }
-    public void setSignature(InvoiceSignature signature) {
-        this.signature = signature;
-    }
 
     
 
@@ -155,9 +144,7 @@ public class TaxInvoice {
               
               java.util.Objects.equals(reference, t.reference) && 
               
-              java.util.Objects.equals(validUntil, t.validUntil) && 
-              
-              java.util.Objects.equals(signature, t.signature)
+              java.util.Objects.equals(validUntil, t.validUntil)
               
             );
         };
@@ -175,7 +162,6 @@ public class TaxInvoice {
         result = 31 * result + java.util.Objects.hashCode(taxAmount);
         result = 31 * result + java.util.Objects.hashCode(reference);
         result = 31 * result + java.util.Objects.hashCode(validUntil);
-        result = 31 * result + java.util.Objects.hashCode(signature);
         return result;
     }
 

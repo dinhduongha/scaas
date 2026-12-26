@@ -97,6 +97,13 @@ fn value(v: u64) -> ZetherAnonAmount {
     }
 }
 
+/// A part of a split, as the payer's memo states it.
+fn stated(v: u64) -> ZetherAnonAmount {
+    ZetherAnonAmount::Unverified {
+        amount: v.to_string(),
+    }
+}
+
 /// `(net, tax, hidden fee)`.
 type Split = (u64, u64, u64);
 
@@ -105,16 +112,19 @@ struct Party {
     y: Vec<u8>,
     ua: W,
     kem_pk: Vec<u8>,
+    /// the version of the key: 2 of the tax account's, 1 of every other
+    version: u64,
     sig: UASig,
 }
 
 fn party(w: &Wallet, a: u32) -> Party {
     let k = w.zether_key(COIN_EVM, a, USE_CONF).unwrap();
     let ua = k.ua();
-    let kem = w.payment_kem_key(ua, 1, 1).unwrap();
+    let version = 1 + u64::from(a == TAX);
+    let kem = w.payment_kem_key(ua, 1, version).unwrap();
     let shown = KemVersionShown {
         family: 1,
-        version: 1,
+        version,
         kem_pk_hash: kem.kem_pk_hash(),
         custody_terms: false,
     };
@@ -123,6 +133,7 @@ fn party(w: &Wallet, a: u32) -> Party {
         y: k.y(),
         ua,
         kem_pk: kem.kem_pk(),
+        version,
         sig: UASig {
             signature,
             ..UASig::default()
@@ -196,12 +207,12 @@ impl T {
         get(&self.d.r.c, &self.token(), slot)
     }
 
-    /// What the registry answers of `ua`'s version 1.
+    /// What the registry answers of `ua`'s version.
     fn serve_kem(&self, ua: &W, pk: Option<&[u8]>) {
         let call = paymentKemAtCall {
             ua: B256::from(*ua),
             family: 1,
-            version: 1,
+            version: self.who.iter().find(|p| p.ua == *ua).unwrap().version,
         };
         let data = hex(&call.abi_encode());
         let ret = pk.map(|pk| {
@@ -211,7 +222,8 @@ impl T {
                 x25519: B256::from_slice(&pk[1569..]),
             };
             let empty = alloy::primitives::Bytes::new();
-            hex(&(k, B256::ZERO, empty).abi_encode_params())
+            let hash = B256::from(scaas_ua::keccak256(pk));
+            hex(&(k, hash, empty).abi_encode_params())
         });
         let mut c = self.d.r.c.lock().unwrap();
         c.answers.retain(|(_, d, _)| *d != data);
@@ -220,8 +232,8 @@ impl T {
         c.answers.insert(0, answer);
     }
 
-    /// The accounts asked for their payment KEM key since the log was forgotten, sorted: a run's calls go out side by side.
-    fn kem_calls(&self) -> Vec<W> {
+    /// The payment KEM keys asked for since the log was forgotten, by UA and version, sorted: a run's calls go out side by side.
+    fn kem_calls(&self) -> Vec<(W, u64)> {
         let sel = hex(&paymentKemAtCall::SELECTOR);
         let calls = log(&self.d.r.c)
             .into_iter()
@@ -231,9 +243,16 @@ impl T {
                 let i = i.get("input").or_else(|| i.get("data"))?;
                 Some(i.as_str()?.to_owned())
             });
-        let mut out: Vec<W> = calls
+        let word = |i: &[u8], n: usize| -> W { i[4 + 32 * n..][..32].try_into().unwrap() };
+        let mut out: Vec<(W, u64)> = calls
             .filter(|i| i.starts_with(&sel))
-            .map(|i| unhex(&i).unwrap()[4..36].try_into().unwrap())
+            .map(|i| unhex(&i).unwrap())
+            .map(|i| {
+                (
+                    word(&i, 0),
+                    u64::from_be_bytes(i[4 + 88..][..8].try_into().unwrap()),
+                )
+            })
             .collect();
         out.sort();
         out
@@ -284,15 +303,16 @@ impl T {
     ) -> PoolTaxPayment {
         let kem = |p: &'_ Party| PaymentKemRead {
             ua: p.ua,
-            latest: Some(KemLatest::Version(1)),
+            latest: Some(KemLatest::Version(p.version)),
             record: None,
         };
         let record = |a: u32| {
             let p = self.of(a);
             PaymentKemRead {
                 record: Some(PaymentKemRecord {
-                    version: 1,
+                    version: p.version,
                     kem_pk: &p.kem_pk,
+                    kem_pk_hash: scaas_ua::keccak256(&p.kem_pk),
                     sig: &p.sig,
                     kind: 0x0141,
                     key_data: &p.y,
@@ -503,7 +523,8 @@ async fn zpool_tax_recovery_pages_only() {
         nf.push(hex(&p.out.nf));
     }
     let (payee, tax) = (t.of(PAYEE).ua, t.of(TAX).ua);
-    let mut asked = [payee, tax, payee, payee];
+    // the version each envelope names, a recipient asked again for each
+    let mut asked = [(payee, 1), (tax, 2), (payee, 1), (payee, 1)];
     asked.sort();
     forget(&t.d.r.c);
     let paid = t.paid().await;
@@ -518,7 +539,7 @@ async fn zpool_tax_recovery_pages_only() {
     );
     assert_eq!(
         (&d.net, &d.tax, &d.hidden_fee),
-        (&value(500), &value(50), &value(5))
+        (&stated(500), &stated(50), &stated(5))
     );
     assert_eq!((&d.payee, &d.tax_account), (&hex(&payee), &hex(&tax)));
     assert_eq!((&d.fee_payee, d.tax_class), (&Some(hex(&t.of(FEE).ua)), 1));
@@ -611,7 +632,7 @@ async fn zpool_tax_recovery_trace_equal() {
     // held warm: the same read, call for call
     assert_eq!(traced().await.0, sent);
     let calls = t.kem_calls();
-    let mut asked = [t.of(PAYEE).ua, t.of(TAX).ua];
+    let mut asked = [(t.of(PAYEE).ua, 1), (t.of(TAX).ua, 2)];
     asked.sort();
     assert_eq!(calls, asked);
     // the payee's key is another than the envelope was sealed to; the tax account's is not answered
@@ -623,7 +644,7 @@ async fn zpool_tax_recovery_trace_equal() {
         d.tax_reference,
         ZetherAnonTaxReference::Opened { .. }
     ));
-    assert_eq!(d.net, value(500), "the split needs no envelope");
+    assert_eq!(d.net, stated(500), "the split needs no envelope");
     // a wallet of another UA, whose pool holds no note: the reads of the pages are the same, the calls too
     forget(&t.d.r.c);
     let none = t.scan(&t.d.scan_of(&t.of(AUDITOR).ua)).await;
@@ -696,7 +717,7 @@ async fn zpool_tax_late_note_below_checkpoint() {
     let d = whole.paid[0].detail.as_ref().expect("recovered");
     assert_eq!(
         (&d.net, &d.tax, &d.hidden_fee),
-        (&value(500), &value(50), &value(5))
+        (&stated(500), &stated(50), &stated(5))
     );
     assert_eq!(whole.notes, late.notes);
 }

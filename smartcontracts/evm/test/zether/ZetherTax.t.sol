@@ -24,6 +24,36 @@ import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {WrappedZetherToken} from "../../src/zether/WrappedZetherToken.sol";
+import {IERC20MetaTx} from "../../src/metatx/IERC20MetaTx.sol";
+import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
+import {NormalZetherRegulatedToken} from "../../src/regulated/NormalZetherRegulatedToken.sol";
+import {WrappedZetherRegulatedToken} from "../../src/regulated/WrappedZetherRegulatedToken.sol";
+import {IZetherPoolTax} from "../../src/zether/pool/IZetherPoolTax.sol";
+import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
+import {IZetherUnwrapDirect} from "../as/confidential/ZetherRegFixture.sol";
+import {regArgs} from "../helpers/Catalogue.sol";
+import {kindArgs} from "../../script/KindModules.sol";
+
+interface IReenter {
+    function reenter(bytes calldata data) external;
+}
+
+/// Each regulated Zether kind with one guarded call-out to the caller (`reenter`): a frame that holds the guard.
+contract TaxGuardKind10 is NormalZetherRegulatedToken {
+    constructor(address f) NormalZetherRegulatedToken(f, kindArgs(10, f, regArgs())) {}
+
+    function holdGuard(bytes calldata data) external nonReentrant {
+        IReenter(msg.sender).reenter(data);
+    }
+}
+
+contract TaxGuardKind11 is WrappedZetherRegulatedToken {
+    constructor(address f) WrappedZetherRegulatedToken(f, kindArgs(11, f, regArgs())) {}
+
+    function holdGuard(bytes calldata data) external nonReentrant {
+        IReenter(msg.sender).reenter(data);
+    }
+}
 
 /// The entry (ZTX-0020): direct, named and generic relay, one stored form.
 abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
@@ -75,6 +105,42 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
 
     bytes internal constant REJECTED = abi.encodePacked(IZetherToken.ProofRejected.selector);
     bytes internal constant BAD_SIG = abi.encodePacked(IMetaTx.MetaTxBadSignature.selector);
+
+    /// CTR-MTX-0018: the taxed payment's two overloads and the pool's are `nonReentrant`: from a frame that holds the guard
+    /// each is refused by it; outside one, the same call gets past it to its own first check.
+    function test_taxedEntries_nonReentrant() public {
+        address h = _isWrapped()
+            ? address(new TaxGuardKind11(address(factory)))
+            : address(new TaxGuardKind10(address(factory)));
+        vm.etch(factory.implementationOf(_kind(), 1), h.code);
+        IZetherTaxToken.ZetherTaxPay memory t;
+        MetaTxLib.UAEnvelope memory e;
+        IUARegistry.UASig memory s;
+        ZetherPoolTypes.ZetherPoolPayWithTax memory p;
+        ZetherPoolTypes.ZetherPoolTaxCredit memory c;
+        ZetherPoolTypes.ZetherPoolTaxSigma memory z;
+        ZetherPoolTypes.ZetherPoolDelivery memory d;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory l;
+        bytes[3] memory calls = [
+            _direct(t, ""),
+            abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, 0, 0, "", s)),
+            abi.encodeCall(IZetherPoolTax.mtxPoolPayWithTax, (p, c, z, "", "", "", "", d, l, ""))
+        ];
+        for (uint256 i; i < 3; ++i) {
+            vm.expectRevert(IMetaTx.Reentrancy.selector);
+            TaxGuardKind10(address(tok)).holdGuard(calls[i]);
+            (bool ok, bytes memory ret) = address(tok).call(calls[i]);
+            assertTrue(!ok && bytes4(ret) != IMetaTx.Reentrancy.selector, "the control: not held");
+        }
+    }
+
+    /// The harness's call-out: back into the token.
+    function reenter(bytes calldata data) external {
+        (bool ok, bytes memory ret) = address(tok).call(data);
+        if (!ok) {
+            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
+        }
+    }
 
     /// The generic relay's inner data is the direct calldata, byte for byte; both land the same payment.
     function test_direct_and_relayed_sameCalldata() public {
@@ -447,6 +513,65 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         assertEq(_state(), s);
     }
 
+    /// The entries that name an inner fee's beneficiary, `ben`, without a proof; the taxed payment's is well formed, for its
+    /// first checks precede this one.
+    function _benCalls(bytes32 ben) internal view returns (bytes[] memory b) {
+        ZetherTypes.UA u = ZetherTypes.UA.wrap(ben);
+        Pay memory p = _pay(1000, 100);
+        p.ben = ben;
+        IZetherToken.ZetherMulti memory m;
+        m.beneficiaryUA = ben;
+        bytes32 to = nid(address(0xD00D));
+        b = new bytes[](_isWrapped() ? 6 : 5);
+        b[0] = abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (m, 0, 0, ""));
+        b[1] = abi.encodeCall(IZetherToken.mtxConfidentialTransferCompact, (m, 0, 0, ""));
+        b[2] = abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", u), 0, 0, ""));
+        b[3] = abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", u), 1, to, ""));
+        b[4] = abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (_args(p), audUA, 0, ""));
+        if (!_isWrapped()) return b;
+        b[5] = abi.encodeCall(
+            IZetherUnwrapDirect.mtxUnshieldUnwrap,
+            (_zBurn("", u), IConfidentialWrappedToken.Unwrap(address(usd), to, 1, 0), "")
+        );
+    }
+
+    /// CTR-ZTH-0005: the token itself is no beneficiary, with an inner fee and without one, before a proof is read; beside it
+    /// another native id is not refused there. (The hidden deposit's case is in `PoolDepositHidden.t`.)
+    function test_beneficiaryTokenItself_everyEntry() public {
+        for (uint256 f; f < 2; ++f) {
+            if (f == 1) _noInnerFee();
+            assertEq(tok.confidentialFee(), f == 0 ? FEE : 0);
+            bytes[] memory own = _benCalls(nid(address(tok)));
+            bytes[] memory other = _benCalls(nid(address(0xFEE0)));
+            for (uint256 i; i < own.length; ++i) {
+                (bool ok, bytes memory ret) = address(tok).call(own[i]);
+                assertFalse(ok);
+                assertEq(ret, _e(IERC20MetaTx.TransferToSelf.selector), string.concat("entry ", vm.toString(i)));
+                (ok, ret) = address(tok).call(other[i]);
+                assertTrue(!ok && bytes4(ret) != IERC20MetaTx.TransferToSelf.selector, "the control");
+            }
+        }
+    }
+
+    function _noInnerFee() internal {
+        IFactoryToken.TokenConfig memory c = _taxCfg();
+        c.conf.confidentialFee = 0;
+        _use(c, "no-inner-fee");
+    }
+
+    /// The same with a real proof on a token without an inner fee, where no move of the fee would refuse it.
+    function test_beneficiaryTokenItself_noInnerFee_provenPayment() public {
+        _noInnerFee();
+        Pay memory p = _pay(1000, 100);
+        p.ben = nid(address(tok));
+        IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        _refused(t, _proof(t, p, BAL + FEE, 0), _e(IERC20MetaTx.TransferToSelf.selector)); // the witness takes `FEE` off
+        p.ben = nid(address(0xFEE0)); // control: it lands
+        _land(p, BAL + FEE);
+        _hold(BAL - 1100, 1000, 100, 0);
+        assertEq(tok.balanceOf(address(0xFEE0)), 0, "no fee");
+    }
+
     /// The own deny list and the registry's deny mask on one token.
     function _strict() internal {
         IFactoryToken.TokenConfig memory c = _taxCfg();
@@ -747,6 +872,33 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         _reaches(_args(p));
     }
 
+    /// ZTX-0022 step 3's order (ABS-0001): a payment with the copies names a listed auditor under a known flag before a
+    /// party's key is held against the auditor's; for each party, in the entry and in the statement's view.
+    function test_auditorNamed_beforeThePartyCheck() public {
+        _floors(0, 5);
+        Pay memory p = _payFee(1000, 100, 5);
+        uint256[4] memory xs = [bob.x, taxU.x, dave.x, alice.x];
+        uint256 snap = vm.snapshotState();
+        for (uint256 i; i < 4; ++i) {
+            _auditorIs(xs[i], 1);
+            IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+            _refusedNaming(t, 0, 0, abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, bytes32(0)));
+            _refusedNaming(t, audUA, 3, abi.encodeWithSelector(IConfidentialToken.BadAuditorCheck.selector, uint8(3)));
+            _refusedNaming(t, audUA, 0, _e(IZetherToken.AuditorKeyAsParty.selector)); // control
+            vm.revertToState(snap);
+        }
+    }
+
+    /// `t` naming `ua` under `check` is refused with `err` before a proof is read, by the entry and by the view.
+    function _refusedNaming(IZetherTaxToken.ZetherTaxPay memory t, bytes32 ua, uint8 check, bytes memory err) private {
+        bytes32 s = _state();
+        vm.expectRevert(err);
+        _x().mtxConfidentialPayWithTax(t, ua, check, "");
+        assertEq(_state(), s, "nothing moved");
+        vm.expectRevert(err);
+        _x().taxStatement(t, ua, check, 0);
+    }
+
     /// ZTX-0002: an account set while valid, then the auditor key replaced by its key: refused with and without the copies,
     /// until the entry changes.
     function test_taxAccount_auditorKeyReplacedLater_paymentRefused() public {
@@ -880,6 +1032,8 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         _use(_taxCfg(), "full");
         _reaches(_args(_pay(1000, 100)));
         audOut = true;
+        _early(_args(_pay(1000, 100)), _e(IZetherToken.AuditorRequired.selector));
+        _auditorIs(bob.x, 1); // step 3's order: the copies first, then a party's key
         _early(_args(_pay(1000, 100)), _e(IZetherToken.AuditorRequired.selector));
     }
 

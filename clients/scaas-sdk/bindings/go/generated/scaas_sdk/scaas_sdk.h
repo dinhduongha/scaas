@@ -1271,7 +1271,7 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(uint64_t ptr,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_CONFIRM
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_CONFIRM
-uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(uint64_t ptr, RustBuffer payment, RustBuffer confirm
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer confirm
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_FIT
@@ -1286,7 +1286,7 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(uint64_t ptr, 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_REREAD
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_REREAD
-uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(uint64_t ptr, RustBuffer payment, RustBuffer fee_payee
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer fee_payee
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_SELLER_MATCH
@@ -2432,6 +2432,11 @@ uint32_t uniffi_scaas_sdk_fn_method_importreview_seeds(uint64_t ptr, RustCallSta
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SETTINGS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SETTINGS
 RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_WARNINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_WARNINGS
+RustBuffer uniffi_scaas_sdk_fn_method_importreview_warnings(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_SEEDBACKUP
@@ -4986,6 +4991,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_importreview_seeds(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
 uint16_t uniffi_scaas_sdk_checksum_method_importreview_settings(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_WARNINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_WARNINGS
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_warnings(void
     
 );
 #endif

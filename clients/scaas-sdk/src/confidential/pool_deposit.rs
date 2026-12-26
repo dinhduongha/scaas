@@ -37,6 +37,9 @@ use std::sync::Arc;
 /// `associationMode` (ZAP-0044).
 pub(super) const NAMED_ASP: u8 = 2;
 
+// CLI-SDK-0002: a log line never holds a hidden amount nor a payee's request
+crate::text::name_only!(ZetherAnonDepositHidden);
+
 /// A gateway a relayer-bound pool entry may go through, as it announces itself now.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,7 +75,7 @@ pub struct ZetherAnonDepositPublic {
 }
 
 /// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDepositHidden {
     pub seed: String,

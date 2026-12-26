@@ -6,17 +6,16 @@ use super::*;
 use crate::confidential::pool_deposit::tests::{relayer, with_field, zether_account};
 use crate::confidential::pool_read::tests::{
     chain_derived,
-    fake_chain::{Fake, CHAIN_ID},
+    fake_chain::{twin, Fake, CHAIN_ID},
 };
-use crate::confidential::pool_store::{names, remove};
+use crate::confidential::pool_store::{self, names, remove};
+use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
 use crate::confidential::words::map_slot;
 use crate::confidential::zether_tax::tests::kem_holder;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
 use crate::op::{ConfirmPayerLink, OpState, SubmitPath};
 use crate::tax::fit::{TaxFit, TaxFitOffer};
-use crate::tax::invoice::{
-    request, InvoiceChoice, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
-};
+use crate::tax::invoice::{request, InvoiceChoice, InvoiceSigned, IssuedInvoice, TaxInvoice};
 use crate::wallet::Envelope;
 use crate::{ChainProfile, GasBase, GasPerByte, GasRows, GasTable};
 use alloy::primitives::U256;
@@ -200,7 +199,12 @@ impl S {
                 mlkemEk: pk[1..1569].to_vec().into(),
                 x25519: B256::from_slice(&pk[1569..]),
             };
-            let ret = (key, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params();
+            let ret = (
+                key,
+                B256::from(kem.kem_pk_hash()),
+                alloy::primitives::Bytes::from(sig),
+            )
+                .abi_encode_params();
             let ua = id;
             let call = abi::paymentKemAtCall {
                 ua,
@@ -364,16 +368,56 @@ impl S {
         self.t.d.g.lock().unwrap().intent = Some((200, job));
     }
 
-    /// The record of the only payment is lost.
-    async fn lose_record(&self) {
+    /// The kept records as they are of notes of the balance's own UA: a review from a balance reads that one's shelf.
+    async fn as_of_the_balance(&self) {
+        use crate::confidential::{pool::spend, pool_notes, pool_store as store};
+        let r = &self.t.d.r;
+        let at = At::of(self.sdk(), "local", &r.token).unwrap();
+        let of = |ua| spend(self.sdk(), &r.seed, ua, at.chain_uid, at.token).unwrap();
+        let ((set, from), (_, to)) = (of(r.ua), of(self.ua(FEE2)));
+        let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
+        let all = names(&shelf).await.unwrap();
+        let to_shelf = at.shelf(&r.seed, &set, self.ua(FEE2)).unwrap();
+        for one in all.iter().filter(|n| format!("{n:?}").contains("tax-")) {
+            let text = store::get(&shelf, one).await.unwrap().unwrap();
+            let v: Value = pool_notes::open(&from, 2, &text).unwrap();
+            let text = pool_notes::seal(&to, 2, &v).unwrap();
+            store::put(&to_shelf, one, &text).await.unwrap();
+        }
+    }
+
+    /// The record of the payment that was sent, or of the only one, is `how`; "exchanged": with that of the other payment.
+    async fn lose_record(&self, how: &str) {
         let r = &self.t.d.r;
         let at = At::of(self.sdk(), "local", &r.token).unwrap();
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
         let of_tax = |n: &&crate::confidential::pool_store::Name| format!("{n:?}").contains("tax-");
-        let one = all.iter().find(of_tax).unwrap();
-        remove(&shelf, one).await.unwrap();
+        let rows = state::rows(self.sdk()).await.unwrap();
+        let sent = rows.first().and_then(|r| r.payment.as_ref());
+        let sent = sent.map_or("", |p| p.strip_prefix("zether:").unwrap());
+        let own = |n: &&pool_store::Name| format!("{n:?}").contains(sent);
+        let one = all.iter().filter(of_tax).find(own).unwrap();
+        let text = pool_store::get(&shelf, one).await.unwrap().unwrap();
+        match how {
+            "deleted" => remove(&shelf, one).await.unwrap(),
+            "changed" => {
+                let mut form: Value = serde_json::from_str(&text).unwrap();
+                let ct = form["ct"].as_str().unwrap();
+                let first = if ct.starts_with('A') { "B" } else { "A" };
+                form["ct"] = json!(format!("{first}{}", &ct[1..]));
+                pool_store::put(&shelf, one, &form.to_string())
+                    .await
+                    .unwrap();
+            }
+            _ => {
+                let two = all.iter().filter(of_tax).find(|n| !own(n)).unwrap();
+                let other = pool_store::get(&shelf, two).await.unwrap().unwrap();
+                pool_store::put(&shelf, one, &other).await.unwrap();
+                pool_store::put(&shelf, two, &text).await.unwrap();
+            }
+        }
     }
 
     async fn review(&self, r: &ZetherAnonTaxPay) -> Result<ZetherTaxReview, SdkError> {
@@ -627,7 +671,7 @@ async fn zpool_tax_confirmation_gate() {
     assert!(s.landed(&id).await);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
     let paid = s.t.paid().await;
-    assert_eq!(paid[0].detail.as_ref().unwrap().net, value(500));
+    assert_eq!(paid[0].detail.as_ref().unwrap().net, stated(500));
 }
 
 /// Under `CREATOR` the change may pay another owner, shown and confirmed, and the calldata the fit prices is the entry's.
@@ -892,6 +936,33 @@ async fn zpool_tax_read_trace() {
     assert_eq!(s.now().await.1, before.1);
 }
 
+/// ABS-0009: a payment from a note reads neither the token's list nor the seller's assignment, so one it could not take changes
+/// nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_reads_no_assignment() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let mut modes = s.t.get(&ROOT);
+    modes[31 - 26] = 1;
+    s.t.put(&ROOT, &modes);
+    // the seller's own auditor, its group's, and the auditor's entry, whose key is no key
+    let (seller, listed) = (s.ua(PAYEE), [7; 32]);
+    let own = map_slot(&seller, &add(&ROOT, 21));
+    let group = map_slot(&seller, &add(&ROOT, 22));
+    let entry = map_slot(&listed, &add(&ROOT, 20));
+    s.t.put(&own, &listed);
+    s.t.put(&entry, &be(1));
+    s.t.put(&add(&entry, 1), &be(3));
+    forget(s.c());
+    let v = s.review(&s.ask("a", at)).await;
+    let read = token_slots(s.c(), &s.t.token()).0;
+    for (what, slot) in [("own", own), ("group", group), ("entry", entry)] {
+        assert!(!read.contains(&hex(&slot)), "{what}");
+    }
+    assert_eq!(code(v), "Ok");
+}
+
 /// CTR-UA-0079: as `ztax_unusable_kem_key_is_refused`, from a note.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_unusable_kem_key_is_refused() {
@@ -991,7 +1062,7 @@ async fn zpool_tax_pending_record_reused() {
     let p = s.pay(&r, &v.confirm).await.unwrap();
     assert_eq!(p.t.extra["p"]["taxAccount"], json!(hex(&s.ua(FEE))));
     // a record that is lost is read again
-    s.lose_record().await;
+    s.lose_record("deleted").await;
     let before = s.now().await;
     s.nothing(s.pay(&r, &v.confirm).await, CHANGED, &before, "lost")
         .await;
@@ -1039,6 +1110,10 @@ async fn zpool_tax_auditor_replaced() {
                 .await;
             s.passed();
             let built = s.pay(&r, &v.confirm).await;
+            s.nothing(built, "LaneCommitted", &before, "an expiry nobody wrote")
+                .await;
+            s.t.d.state(&op).await;
+            let built = s.pay(&r, &v.confirm).await;
             s.nothing(built, "TaxRefusalStands", &before, "and no further proof")
                 .await;
             s.review(&r).await.unwrap();
@@ -1077,7 +1152,6 @@ async fn zpool_tax_cross_route_pay_id_warning() {
             tax_amount: None,
             reference: Some(opened()),
             valid_until: None,
-            signature: InvoiceSignature::Unsigned,
         };
         let pay = ZetherTaxPay::Invoice {
             invoice: s.issued(invoice),
@@ -1095,30 +1169,44 @@ async fn zpool_tax_cross_route_pay_id_warning() {
         let mut forged = note.clone();
         if let ZetherTaxPay::Invoice { invoice, .. } = &mut forged.pay {
             invoice.invoice.to = hex(&s.ua(FEE));
-            invoice.invoice.signature = InvoiceSignature::Valid;
         }
         forget(s.c());
         assert_eq!(code(s.review(&forged).await), "QrSignatureInvalid");
         assert!(trace(s.c()).is_empty(), "nothing read");
         let api = s.t.d.r.api();
         let warned = |v: &ZetherTaxReview| of(v, "warning.paid").is_some();
-        let (a, b) = if note_first {
+        let (op, a, b) = if note_first {
             let a = s.review(&note).await.unwrap();
-            s.t.d.send(&s.pay(&note, &a.confirm).await.unwrap()).await;
-            (a, api.zether_tax_review(balance, None).await.unwrap())
+            let op = s.t.d.send(&s.pay(&note, &a.confirm).await.unwrap()).await;
+            let b = api.zether_tax_review(balance.clone(), None).await.unwrap();
+            (op, a, b)
         } else {
             let a = api.zether_tax_review(balance.clone(), None).await.unwrap();
-            let p = api.prepare_zether_tax_payment(balance, a.confirm.clone());
-            s.t.d.send(&p.await.unwrap()).await;
+            let p = api.prepare_zether_tax_payment(balance.clone(), a.confirm.clone());
+            let op = s.t.d.send(&p.await.unwrap()).await;
             // the balance's sealed record is the same seed's: the note's route opens it for the seller's last tax account
             s.tax_account(FEE);
             let b = s.review(&note).await.unwrap();
             assert!(of(&b, "warning.taxAccount").is_some());
-            (a, b)
+            (op, a, b)
         };
         assert_eq!((warned(&a), warned(&b)), (false, true), "{note_first}");
-        let other = s.note(V).await;
-        assert!(!warned(&s.review(&s.ask("fresh", other)).await.unwrap()));
+        let fresh = s.ask("fresh", s.note(V).await);
+        assert!(!warned(&s.review(&fresh).await.unwrap()));
+        // its row gone and the wallet started again: its sealed record still has the reference
+        s.ended_long_ago(&op, "landed").await;
+        if note_first {
+            s.as_of_the_balance().await;
+        }
+        let again = s.t.d.r.reopened().await;
+        let api = again.confidential();
+        let b = match note_first {
+            true => api.zether_tax_review(balance, None).await,
+            false => api.zether_anon_tax_review(note, None).await,
+        };
+        assert!(warned(&b.unwrap()), "{note_first}: after the prune");
+        let fresh = api.zether_anon_tax_review(fresh, None).await.unwrap();
+        assert!(!warned(&fresh), "{note_first}: another reference");
     }
 }
 
@@ -1495,30 +1583,96 @@ async fn taxpay_one_id_one_route() {
     assert_eq!(on_rows[0], on_rows[1]);
 }
 
-/// OPL-0010, 5: with its record lost the payment is built again from its own note alone, and the review says so.
+/// OPL-0010, 5: with its record gone, changed or another payment's, the payment is built again from its own note alone, and the
+/// review says so.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_lost_record_rows_bind() {
+    for how in ["deleted", "changed", "exchanged"] {
+        lost_record_rows_bind(how).await;
+    }
+}
+
+async fn lost_record_rows_bind(how: &str) {
     let s = S::new(2).await;
     (0..2).for_each(|i| s.takes(i, 0, None));
     let (a, b) = (s.note(V).await, s.note(V).await);
     let r = s.ask("a", a);
     let first = s.both(&r).await.unwrap();
     s.t.d.send(&first).await;
-    s.lose_record().await;
+    let other = s.review(&s.ask("b", b)).await.unwrap();
+    let own = s.review(&r).await.unwrap();
+    for v in [&other, &own] {
+        assert_eq!(of(v, "warning.record"), None, "{how}: before");
+    }
+    s.lose_record(how).await;
     let before = s.now().await;
     s.nothing(
         s.review(&s.ask("a", b)).await,
         "LaneCommitted",
         &before,
-        "another note",
+        how,
     )
     .await;
     let v = s.review(&r).await.unwrap();
-    assert!(of(&v, "warning.record").is_some() && of(&v, "live.0").is_some());
+    assert!(
+        of(&v, "warning.record").is_some() && of(&v, "live.0").is_some(),
+        "{how}"
+    );
     let again = s.pay(&r, &v.confirm).await.unwrap();
     assert_eq!(s.written(&again).nf, s.written(&first).nf);
     s.t.d.send(&again).await;
     s.land(&first);
+    assert_eq!(code(s.review(&r).await), "PaymentLanded");
+}
+
+/// OPL-0010, 5: a record that does not open is a lost one though nothing was sent of it: the review that reads anew says so, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_broken_record_is_said() {
+    for how in ["deleted", "changed"] {
+        let s = S::new(1).await;
+        s.takes(0, 0, None);
+        let r = s.ask("a", s.note(V).await);
+        s.review(&r).await.unwrap();
+        s.lose_record(how).await;
+        let said = s.review(&r).await.unwrap();
+        let want = how == "changed";
+        assert_eq!(of(&said, "warning.record").is_some(), want, "{how}");
+        let v = s.review(&r).await.unwrap();
+        assert_eq!(of(&v, "warning.record"), None, "{how}: once");
+    }
+}
+
+/// OPL-0010, 2 and 5: two attempts that leave one change are told apart: neither is the other's loss, and a refusal is noted on the
+/// attempt it is of.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_attempts_with_one_change() {
+    let s = S::new(3).await;
+    (0..3).for_each(|i| s.takes(i, 0, None));
+    let r = s.ask("a", s.note(V).await);
+    let first = s.both(&r).await.unwrap();
+    let a = s.t.d.send(&first).await;
+    let second = s.both(&r).await.unwrap();
+    let b = s.t.d.send(&second).await;
+    assert_eq!(s.written(&first).leaf, s.written(&second).leaf, "the case");
+    let v = s.told(&r, Some("TaxTermsMismatch()")).await.unwrap();
+    assert_eq!(of(&v, "warning.record"), None);
+    let refusal = async |op: &str| state::row(s.sdk(), op).await.unwrap().refusal;
+    assert_eq!(refusal(&a).await, None);
+    assert_eq!(refusal(&b).await, Some("TaxTermsMismatch()".into()));
+}
+
+/// OPL-0010, 2: of two attempts over one note the second landed: the prepare after it says so, though the first one's note is spent.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_second_attempt_landed() {
+    let s = S::new(3).await;
+    (0..3).for_each(|i| s.takes(i, 0, None));
+    let r = s.ask("a", s.note(V).await);
+    s.t.d.send(&s.both(&r).await.unwrap()).await;
+    let second = s.both(&r).await.unwrap();
+    s.t.d.send(&second).await;
+    let v = s.review(&r).await.unwrap();
+    s.land(&second);
+    assert_eq!(code(s.pay(&r, &v.confirm).await), "PaymentLanded");
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
 }
 
@@ -1575,6 +1729,12 @@ async fn taxpay_reported_refusal_ends_nothing() {
             true => s.land(&p),
             false => s.passed(),
         }
+        let want = ["LaneCommitted", "PaymentLanded"][usize::from(lands)];
+        let built = s.pay(&r, &v.confirm).await;
+        s.nothing(built, want, &before, "decided, not written")
+            .await;
+        s.sdk().op().state(op).await.unwrap();
+        let before = s.now().await;
         let want = ["TaxRefusalStands", "PaymentLanded"][usize::from(lands)];
         let built = s.pay(&r, &v.confirm).await;
         s.nothing(built, want, &before, "decided").await;
@@ -1588,10 +1748,11 @@ async fn taxpay_reported_refusal_ends_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_reverted_row_binds() {
     for lands in [true, false] {
-        let s = S::new(1).await;
-        s.takes(0, 0, None);
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 0, None));
         let (a, b) = (s.note(V).await, s.note(V).await);
-        let p = s.both(&s.ask("a", a)).await.unwrap();
+        let own = s.ask("a", a);
+        let p = s.both(&own).await.unwrap();
         let op = s.t.d.send(&p).await;
         let mut row = state::row(s.sdk(), &op).await.unwrap();
         (row.state, row.ended_at) = ("reverted".into(), Some(1));
@@ -1600,6 +1761,14 @@ async fn taxpay_reverted_row_binds() {
         state::put_cursor(s.sdk(), "later", 1).await.unwrap();
         let other = s.ask("a", b);
         assert_eq!(code(s.review(&other).await), "LaneCommitted");
+        // what is built over its note names it: another attempt, another payment, a withdraw
+        // a second attempt is built beside it, at the other gateway
+        let shows = |p: &Prepared, k| p.review().iter().any(|f| f.name == k);
+        assert!(shows(&s.both(&own).await.unwrap(), "live.0"));
+        let taxed = s.both(&s.ask("b", a)).await.unwrap();
+        assert!(shows(&taxed, "live.other.0"));
+        let plain = s.t.d.r.api().zether_anon_withdraw(s.plain(a)).await;
+        assert!(shows(&plain.unwrap(), "live.other.0"));
         match lands {
             true => s.land(&p),
             false => s.passed(),
@@ -1609,6 +1778,50 @@ async fn taxpay_reverted_row_binds() {
         let end = if lands { "landed" } else { "expired" };
         assert_eq!(state::row(s.sdk(), &op).await.unwrap().state, end);
     }
+}
+
+/// ZPX §6.2 over ZTX-0005: a revert that says no reason makes no read about the seller; the control is a refusal by name.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_bare_revert_reads_nothing() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let r = s.ask("a", s.note(V).await);
+    let op = s.t.d.send(&s.both(&r).await.unwrap()).await;
+    let mut row = state::row(s.sdk(), &op).await.unwrap();
+    row.state = "reverted".into();
+    row.landed = Some((1, hex(&[1; 32])));
+    state::force(s.sdk(), &row).await.unwrap();
+    s.c().lock().unwrap().requests.clear();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.about_seller(), 0, "a bare revert");
+    row.refusal = Some("TaxTermsMismatch()".into());
+    state::force(s.sdk(), &row).await.unwrap();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.reads(), 1, "a refusal by name");
+}
+
+/// ZTX-0005: a relayer's account whose key is not its own is refused by that name where no other gateway takes the payment, and
+/// one without a key stays passed over; where another takes it, the payment goes there.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_relayer_key_mismatch_named() {
+    let s = S::new(2).await;
+    let at = s.note(V).await;
+    s.takes(0, 0, Some(s.ua(FEE)));
+    let ptr = hex(&[0x90 + FEE as u8; 20]);
+    let code_of = |a: u32| hex(&[&[0u8][..], &s.t.of(a).y].concat());
+    let set = |c: String| s.c().lock().unwrap().code.insert(ptr.clone(), c);
+    let ask = |id: &str| ZetherAnonTaxPay {
+        hidden_fee: Some("7".into()),
+        ..s.ask(id, at)
+    };
+    set(code_of(FEE2));
+    assert_eq!(code(s.review(&ask("a")).await), "RECIPIENT_KEY_MISMATCH");
+    set("0x".into());
+    assert_eq!(code(s.review(&ask("b")).await), "SubmitPathNone");
+    set(code_of(FEE2));
+    s.takes(1, 0, Some(s.ua(FEE2)));
+    let v = s.review(&ask("c")).await.unwrap();
+    assert_eq!(of(&v, "gateway"), Some("1".into()));
 }
 
 /// ZTX §6.5: the seller's tax account of this seed's last payment to it is known on either route from either.
@@ -1635,7 +1848,71 @@ async fn zpool_tax_last_account_of_either_route() {
     }
 }
 
+/// ZTX-0005: of two payments from notes the last is the one read at the newest block, whichever was sent last, their records kept or
+/// lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_last_account_by_the_read_block() {
+    for lost in [false, true] {
+        let s = S::new(1).await;
+        s.takes(0, 0, None);
+        let later = || {
+            let mut c = s.c().lock().unwrap();
+            (c.head, c.finalized) = (c.head + 0x10, c.finalized + 0x10);
+        };
+        let mut r = vec![];
+        for id in ["a", "b", "c", "d"] {
+            r.push(s.ask(id, s.note(V).await));
+        }
+        s.review(&r[0]).await.unwrap();
+        later();
+        s.tax_account(FEE);
+        s.t.d.send(&s.both(&r[1]).await.unwrap()).await;
+        later();
+        s.t.d.send(&s.both(&r[0]).await.unwrap()).await;
+        if lost {
+            s.lose_records().await;
+        }
+        let warned = async |r| of(&s.review(r).await.unwrap(), "warning.taxAccount");
+        assert_eq!(warned(&r[2]).await, None, "{lost}: that of b");
+        s.tax_account(TAX);
+        assert_eq!(warned(&r[3]).await, Some(hex(&s.ua(FEE))), "{lost}");
+    }
+}
+
 impl S {
+    /// A withdraw of the note at `at` that is no taxed payment.
+    fn plain(&self, at: u64) -> ZetherAnonWithdraw {
+        ZetherAnonWithdraw {
+            scan: self.t.d.scan_of(&self.t.d.r.ua),
+            note: ZetherAnonNoteRef::Root { root: at },
+            leg: ZetherAnonLeg::Public,
+            recipient: hex(&[0x77; 32]),
+            amount: "500".into(),
+            relayers: vec![ZetherAnonRelayer {
+                gateway: 0,
+                relayer: native(0),
+                fee: "2".into(),
+            }],
+            payee: None,
+            confirmed: None,
+            change: None,
+            valid_blocks: OFFSET,
+        }
+    }
+
+    /// The record of every payment is lost.
+    async fn lose_records(&self) {
+        let r = &self.t.d.r;
+        let at = At::of(self.sdk(), "local", &r.token).unwrap();
+        let set = open_set(self.sdk(), &r.seed).unwrap();
+        let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
+        for n in names(&shelf).await.unwrap() {
+            if format!("{n:?}").contains("tax-") {
+                remove(&shelf, &n).await.unwrap();
+            }
+        }
+    }
+
     /// The row `op` in the state `state`, ended long ago, and a later write of the item, which prunes.
     async fn ended_long_ago(&self, op: &str, state: &str) {
         let mut row = state::row(self.sdk(), op).await.unwrap();
@@ -1764,6 +2041,39 @@ async fn taxpay_failed_transaction_stays_in_flight() {
     assert!(s.landed(&id).await);
 }
 
+/// ZAP-0060 for a taxed payment: refused before it was sent from an own account it leaves its gateway free; once sent it does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_refused_self_relay_is_built_again() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let s = s.over(|c| c.gas = gas(rows())).await;
+    let r = s.ask("a", at);
+    let p = s.both(&r).await.unwrap();
+    let (payer, path) = s.own_account();
+    let op = s.sdk().op();
+    let q = op.quote(p.clone(), path).await.unwrap();
+    let from = crate::op::quote::payer_address(s.sdk(), &payer).unwrap();
+    let link = ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let needs = |n| std::mem::replace(&mut s.c().lock().unwrap().gas, n);
+    let own = needs(q.gas_limit * 2);
+    let id = op.submit_linked(p, q.clone(), link).await.unwrap();
+    for _ in 0..200 {
+        if state::row(s.sdk(), &id).await.unwrap().detail == "SimRefused" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    needs(own);
+    assert_eq!(code(s.both(&r).await), "Ok", "refused before it was sent");
+    op.resend(id, q).await.unwrap();
+    assert_eq!(s.c().lock().unwrap().sent.len(), 1);
+    let word = s.review(&r).await.unwrap().confirm;
+    assert_eq!(code(s.pay(&r, &word).await), "NoFreeRelayer", "sent");
+}
+
 /// OPL-0010, 2 (c): a note that another call spent, which its record shows, frees the payment: another note or the balance pays it.
 /// A balance's nonce spent does not: from the note too it is the same answer. Both the same once the row is pruned.
 #[tokio::test(flavor = "multi_thread")]
@@ -1793,6 +2103,58 @@ async fn taxpay_consumed_two_meanings() {
         assert_eq!(code(of_note), "PaymentNonceSpent", "{pruned}");
         let of_balance = s.balance_review(&s.balance("b")).await;
         assert_eq!(code(of_balance), "PaymentNonceSpent", "{pruned}");
+    }
+}
+
+/// OPL-0010, 3: a prepare writes nothing, whatever it sees of an earlier attempt or its gateway says of it. A landing refuses it; an
+/// expiry, or another call that spent the note, frees nothing until a review wrote it down.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing() {
+    for (then, want, after) in [
+        ("lives", "Ok", "Ok"),
+        ("said", "TaxReadUnconfirmed", "Ok"),
+        ("dead", "LaneCommitted", "Ok"),
+        ("lands", "PaymentLanded", "PaymentLanded"),
+        ("spent", "LaneCommitted", "Ok"),
+        ("passed", "LaneCommitted", "Ok"),
+    ] {
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 0, None));
+        let r = s.ask("a", s.note(V).await);
+        let p = s.both(&r).await.unwrap();
+        s.t.d.send(&p).await;
+        let v = s.review(&r).await.unwrap();
+        match then {
+            "said" => s.job_says(&p, "TaxTermsMismatch()"),
+            "dead" => {
+                let job = json!({"intent_id": p.id(), "state": "dead", "reason": "x"});
+                s.t.d.g.lock().unwrap().intent = Some((200, job));
+            }
+            "lands" => s.land(&p),
+            "spent" => {
+                s.t.spent(&s.written(&p).nf, 1, &be(99), 0, 10);
+                s.t.d.later();
+            }
+            "passed" => s.passed(),
+            _ => (),
+        }
+        // the pool's own scan is kept apart from the rows, the records and the stubs
+        let items = || s.t.d.r.store.items().get("sdk.state").cloned();
+        let before = items();
+        assert_eq!(code(s.pay(&r, &v.confirm).await), want, "{then}");
+        assert!(items() == before, "{then}: a prepare wrote");
+        let other = s.ask("a", s.note(V).await);
+        let next = if matches!(then, "spent" | "passed") {
+            &other
+        } else {
+            &r
+        };
+        assert_eq!(code(s.review(next).await), after, "{then}");
+        assert_eq!(
+            items() != before,
+            then != "lives",
+            "{then}: its review does"
+        );
     }
 }
 
@@ -1835,7 +2197,7 @@ async fn taxpay_full_store() {
         s.nothing(full, "StateFull", &before, "at its submit").await;
         s.room(None);
         if overtaken {
-            s.lose_record().await;
+            s.lose_record("deleted").await;
             s.review(&r).await.unwrap();
             let late = op.submit(p, q).await;
             s.nothing(late, "PreparedStale", &before, "overtaken").await;
@@ -1866,6 +2228,28 @@ async fn taxpay_id_is_per_payee() {
     s.land(&p);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
     assert_eq!(code(s.review(&other).await), "Ok");
+}
+
+/// OPL-0010, 1 and 2: one id to one payee is one payment on every token: an attempt from a note of one pool binds it in another's,
+/// where no record says so and no gateway need take it.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_live_binds_another_token() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let r = s.ask("a", s.note(V).await);
+    let v = s.review(&r).await.unwrap();
+    let p = s.pay(&r, &v.confirm).await.unwrap();
+    s.t.d.send(&p).await;
+    let two = [0xC2; 20];
+    let slots = [rec_slot(&s.t.addr()), rec_slot(&two)].map(|x| hex(&x));
+    twin(s.c(), &s.t.token(), &hex(&two), (FACTORY, slots));
+    let mut other = r.clone();
+    other.scan.token = hex(&two);
+    assert_eq!(code(s.review(&other).await), "LaneCommitted");
+    assert_eq!(code(s.pay(&other, &v.confirm).await), "LaneCommitted");
+    assert_eq!(code(s.review(&r).await), "Ok", "its own goes on");
+    s.land(&p);
+    assert_eq!(code(s.review(&other).await), "PaymentLanded");
 }
 
 /// OPL-0010, 4: a note's row drops its proof, ciphertexts and calldata once the chain decided it; its end stays readable.

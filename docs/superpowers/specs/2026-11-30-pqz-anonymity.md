@@ -1199,7 +1199,7 @@ files; the owner's rulings themselves are not reopened):
     ≈ 21.6 M regular, ≈ 122 M in all on the cached path, so without the precompile it splits by the regular cap (2^24)
     whatever the block, each step fitting (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey`
     ≈ 6.2 M regular and ≈ 13.8 M in all) [estimate from measured, `clients/scaas-sdk/gas/reference/` rows
-    `ua-0x0131`, `pqz-pop`, `kem`]; `setPaymentKemKey`'s §10 row is ≈ 2.5 M + ≈ 1,530 a signature byte; the threshold
+    `ua-0x0131`, `pqz-pop`, `kem`]; `setPaymentKemKey`'s §10 row is ≈ 2.5 M + ≈ 1,530 a signature byte (measured since, with the KEM key's check of CTR-UA-0079 in each entry (`smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json`, rows `payment-kem-0x0131`, `payment-kem-two-0x0131`): ≈ 4.6 M regular and ≈ 106–109 M in all on the precompile, ≈ 21.3 M regular and ≈ 123 M in all on the cached path, `register` with its proof ≈ 9.3 M regular, each `setPaymentKemKey` 6.04 M regular and 14.23 M in all, its state ≈ 3.1 M + ≈ 1,530 a signature byte; the split by the regular cap stands); the threshold
     is ARCH-POS-0033's block share, cited without a figure: the figure (66 %) is ARCH-POS-0033's Change on branch
     `register-split-66`, not merged here, and these texts follow ARCH-POS-0033 once it merges; the send order is
     `register`, `storePqzPop`, then one `setPaymentKemKey` per entry (ZAP-0054, its §10 rows, CLI-SDK-0009, both SDK

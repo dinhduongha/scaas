@@ -1075,6 +1075,7 @@ impl Payee {
             record: Some(PaymentKemRecord {
                 version,
                 kem_pk: &self.kem[i],
+                kem_pk_hash: keccak256(&self.kem[i]),
                 sig: &self.sig[i],
                 kind: KIND,
                 key_data: &self.kd,
@@ -1203,7 +1204,15 @@ fn tax_envelope_kem_record_checked() {
     flipped.signature[10] ^= 1;
     with(
         PaymentKemRecord {
+            kem_pk_hash: keccak256(&t.kem[0]),
+            ..good
+        },
+        "a hash of other bytes",
+    );
+    with(
+        PaymentKemRecord {
             kem_pk: &t.kem[0],
+            kem_pk_hash: keccak256(&t.kem[0]),
             ..good
         },
         "another holder's key under this record",
@@ -1211,6 +1220,7 @@ fn tax_envelope_kem_record_checked() {
     with(
         PaymentKemRecord {
             kem_pk: &s.kem[1],
+            kem_pk_hash: keccak256(&s.kem[1]),
             ..good
         },
         "the key of version 2 under version 1",
@@ -1234,6 +1244,7 @@ fn tax_envelope_kem_record_checked() {
             key_data: &t.kd,
             sig: &t.sig[0],
             kem_pk: &t.kem[0],
+            kem_pk_hash: keccak256(&t.kem[0]),
             ..good
         },
         "another UA's own good record",
@@ -1286,6 +1297,7 @@ fn tax_envelope_msig_record_majority() {
         record: Some(PaymentKemRecord {
             version: 1,
             kem_pk: &kem,
+            kem_pk_hash: keccak256(&kem),
             sig,
             kind: MSIG,
             key_data: &kd,

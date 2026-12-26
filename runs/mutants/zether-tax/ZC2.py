@@ -15,8 +15,8 @@ TASKS["ZC2"] = [
     ("fee-payee-seat", [(LAYER, "        _regName(feePayee);\n", "")], entry("test_creditSeats"), "[FAIL"),
     (
         "auditor-key-only-with-copies",
-        [(LIB, "if (c.auditorMode == ZetherTypes.AuditorMode.NONE) return to;",
-          "if (c.auditorMode == ZetherTypes.AuditorMode.NONE || _audOff(t, to.length) != 0) return to;")],
+        [(LIB, "        _auditorNoParty(c, pp.from, pp.to);",
+          "        if (_audOff(t, pp.to.length) == 0) _auditorNoParty(c, pp.from, pp.to);")],
         entry("test_auditorKeyAsParty_withoutCopies"),
         "[FAIL",
     ),

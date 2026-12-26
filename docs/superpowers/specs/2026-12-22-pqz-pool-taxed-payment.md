@@ -1069,7 +1069,7 @@ state these same types, and until they do this table is the reference:
 
 The payee is not an argument: it is the record's `recipient`. A field its form does not use is empty or 0, else
 `BadPayload`; an opening or `openingsHash` on the wrong token class is `PoolFieldForMode()`, as step B. Node JSON
-carries the same names in snake case (`tax_class`, `sealed_ref`, never `pay_ref`; no request field); a hex or packed form is `HEX_ARGS_REFUSED`. *Tests:* `PqzPoolTax.t.sol`
+carries the same names in Solidity's spelling, as PTX-0031 has it (`taxClass`, `sealedRef`, never `pay_ref`; no request field); a hex or packed form is `HEX_ARGS_REFUSED`. *Tests:* `PqzPoolTax.t.sol`
 `test_unusedField_refused` (one case per optional field and form); `test_openingsHash_bound`;
 `typed.json` and an ABI row pin the complete type string and the entry's calldata for one payment per form
 (a rate declared `uint256` gives another typehash and another selector, the negative row);

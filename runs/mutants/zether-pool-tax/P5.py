@@ -12,7 +12,7 @@ def pv(file, name):
 
 TASKS["P5"] = [
     ("the-word-ranges-removed", [(PV, "if (!_inRange(w) || (!w.feeLeg", "if ((!w.feeLeg")], pv("ZetherPoolTaxVerifier", "test_blockWordOutOfRange_refused"), "taxRateLo above 10^6: ACCEPTED"),
-    ("the-key-comparison-removed", [(PV, "if (_same(pts, i, o)) return false;", "")], pv("ZetherPoolTaxVerifier", "test_equalKeys_eachPair"), "equal keys: payee and tax account: ACCEPTED"),
+    ("the-key-comparison-removed", [(PV, "_same(pts, i, o) || ", "")], pv("ZetherPoolTaxVerifier", "test_equalKeys_eachPair"), "equal keys: payee and tax account: ACCEPTED"),
     # the last leg's proof not asked for: the row before the balance row dropped with it
     (
         "a-leg-proof-not-asked-for",

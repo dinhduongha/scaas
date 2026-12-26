@@ -1,4 +1,5 @@
-//! Hedged prover nonces (canon §3.1.4): `k_i = SHA-512(tag ‖ secrets ‖ rng32 ‖ i) mod r`.
+//! Hedged prover nonces (docs/contracts/zether.md), two hashes: `seed = SHA-512("ZETHER-NONCE-v1" ‖ be8(|secrets|) ‖ secrets ‖ rng32)`,
+//! then `k_i = SHA-512(seed ‖ be8(i)) mod r`, `i` from 1.
 //! A broken RNG degrades to deterministic-per-(secret, statement) nonces instead of reuse
 //! across statements, which is what leaks `x` (`x = (s1 - s2)/(c1 - c2)`).
 
@@ -54,5 +55,44 @@ impl Nonces {
 impl Drop for Nonces {
     fn drop(&mut self) {
         self.seed.zeroize();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::curve::{encode_scalar, Bls12381};
+
+    struct Fixed;
+
+    impl RngCore for Fixed {
+        fn next_u32(&mut self) -> u32 {
+            0x5a5a_5a5a
+        }
+        fn next_u64(&mut self) -> u64 {
+            0x5a5a_5a5a_5a5a_5a5a
+        }
+        fn fill_bytes(&mut self, b: &mut [u8]) {
+            b.fill(0x5a);
+        }
+        fn try_fill_bytes(&mut self, b: &mut [u8]) -> Result<(), rand_core::Error> {
+            b.fill(0x5a);
+            Ok(())
+        }
+    }
+    impl CryptoRng for Fixed {}
+
+    /// The first two draws of a fixed input, computed by Python's hashlib from the header's two lines.
+    #[test]
+    fn nonce_first_draws() {
+        let mut n = Nonces::new(b"secrets", &mut Fixed).unwrap();
+        for want in [
+            "6c50d4ea7fb43bd05b2046e938c8cd95ace8d4cb51274189e757962424152eaa",
+            "4fe01f1da6eddc59662ddbbeba90c3ea0e16bda49b803d140fbd832eef513fd2",
+        ] {
+            let k = encode_scalar::<Bls12381>(&n.next::<Bls12381>());
+            assert_eq!(hex::encode(k), want);
+        }
     }
 }

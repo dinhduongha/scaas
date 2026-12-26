@@ -189,6 +189,7 @@ impl Wallet {
                     imported: false,
                     attempt: None,
                     payment: None,
+                    read_at: None,
                     hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,
@@ -200,6 +201,7 @@ impl Wallet {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: None,
                     #[cfg(feature = "pqz")]
                     pqz_pool: None,

@@ -11,6 +11,7 @@
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
 use super::tax_read::{build_read, Ask, Record, Slot};
+use crate::op::follow;
 use crate::op::{
     dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
@@ -236,7 +237,8 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let (chain_profile, chain_id, pool) = evm(&sdk, &chain)?;
-                let invoice = invoice.checked(chain_id)?;
+                let checked = invoice.checked(chain_id)?;
+                let invoice = &checked.invoice;
                 let to = crate::op::addr20(&invoice.token.to_ascii_lowercase())?;
                 let (p, to) = (&pool, alloy::primitives::Address::from(to));
                 let (classes, scale) = crate::line::read_one(
@@ -258,7 +260,7 @@ impl super::Confidential {
                     classes,
                     shield_scale: scale.to_string(),
                 };
-                invoice_offer(&invoice, &token, sdk.now())
+                invoice_offer(&checked, &token, sdk.now())
             })
             .await
     }
@@ -270,7 +272,8 @@ impl super::Confidential {
     /// [`Self::pqz_tax_reread`] first.
     /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
     /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
-    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled. `PaymentNonceSpent`: the
+    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled and the
+    /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
     /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
     /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
     /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
@@ -284,7 +287,8 @@ impl super::Confidential {
 
     /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
     /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
-    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`.
+    /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+    /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
     pub async fn pqz_tax_fit(&self, r: PqzTaxPayment) -> Result<PqzTaxReview, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -340,8 +344,11 @@ fn amounts(
             class: *class,
             invoice: None,
         }),
-        PqzTaxPay::Invoice { invoice, choice } => {
-            let invoice = &invoice.invoice;
+        PqzTaxPay::Invoice {
+            invoice: issued,
+            choice,
+        } => {
+            let invoice = &issued.invoice;
             let token = InvoiceToken {
                 chain_uid: uid.into(),
                 token: r.token.clone(),
@@ -349,7 +356,7 @@ fn amounts(
                 classes: record.read.classes.clone(),
                 shield_scale: record.read.shield_scale.clone(),
             };
-            let p = invoice_payment(invoice, &token, choice, now)?;
+            let p = invoice_payment(&issued.taken(), &token, choice, now)?;
             Ok(Pay {
                 payee: w32(&p.payee)?,
                 net: p.net,
@@ -383,12 +390,10 @@ async fn before_proof(
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX {
         return Err(SdkError::Argument);
     }
-    // an invoice's signature is checked here, before anything is read: a caller's word for it counts nothing (PTX-0015)
-    let mut r = r.clone();
-    if let PqzTaxPay::Invoice { invoice, .. } = &mut r.pay {
-        invoice.invoice = invoice.checked(chain_id)?;
+    // an invoice's signature is checked here, before anything is read (PTX-0015)
+    if let PqzTaxPay::Invoice { invoice, .. } = &r.pay {
+        invoice.checked(chain_id)?;
     }
-    let r = &r;
     let (ua, key) = holder(sdk, &r.signer, r.key_version)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;
@@ -426,18 +431,28 @@ async fn before_proof(
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let (mut slot, held) = Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?;
+    // one of another token or chain is a lost one, as one that does not open: what was sent there answers below, by its rows
+    let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
+    let lost = slot.was.is_some() && held.is_none();
     let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
+    let mut looks = vec![];
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
-        op.state(own.op.clone()).await?;
+        // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
+        let now = match fresh {
+            true => op.state(own.op.clone()).await?,
+            false => follow::look(sdk, &own.op).await?,
+        };
+        looks.push((own, now));
     }
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
     let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
-    if past.landed() && !r.paid_confirmed {
+    let all = past.with(looks.iter().map(|(x, now)| (*x, now))).0;
+    if all.landed() && !r.paid_confirmed {
         return Err(SdkError::PayIdPaid);
     }
     // its nonce is spent and no landing of it was seen: nobody can say that it was not paid
-    if past.spent() {
+    if all.spent() {
         return Err(SdkError::PaymentNonceSpent);
     }
     let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());
@@ -454,10 +469,6 @@ async fn before_proof(
     }
     let record = match held {
         Some(mut k) => {
-            if (k.read.chain.as_str(), k.read.token, k.read.payee) != (r.chain.as_str(), t, payee) {
-                // another payment's record under this id
-                return Err(SdkError::Argument);
-            }
             if k.ask != ask {
                 if !fresh {
                     return Err(SdkError::TaxReadUnconfirmed);
@@ -468,9 +479,8 @@ async fn before_proof(
             }
             let since = k.salts.get(k.answered..).unwrap_or_default();
             let refused = rows.iter().any(|row| {
-                // a payment the chain reverted says no reason here: it is read again, and one with nothing changed goes on
                 row.entry == ENTRY
-                    && (row.state == "reverted" || changed(row))
+                    && changed(row)
                     && row
                         .message
                         .get("args")
@@ -494,7 +504,7 @@ async fn before_proof(
     let known = |x: &state::Row| salt(x).is_some_and(|s| record.salts.contains(&s));
     let own = hex(&ua);
     let ours = |x: &state::Row| x.pays(&slot.name) && x.from.eq_ignore_ascii_case(&own);
-    if rows.iter().any(|x| ours(x) && !known(x)) {
+    if lost || rows.iter().any(|x| ours(x) && !known(x)) {
         let v = "what this payment was built from was lost and is read anew";
         warn("warning.record", v);
     }
@@ -790,6 +800,7 @@ fn build(
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;
     record.salts.push(salt);
     let paying = state::Paying {
+        read_at: None,
         record: Some(slot.seal(&record)?),
         name: slot.name,
         seen,

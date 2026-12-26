@@ -94,6 +94,8 @@ struct KemKept {
     /// `None`: none published
     version: Option<u64>,
     kem_pk: String,
+    /// the registry's hash of the key, zero with no version
+    kem_pk_hash: W,
     /// the stored signature of the record
     sig: String,
     records: Vec<(W, Rec)>,
@@ -134,6 +136,8 @@ struct Raw {
     rec: W,
     env: Option<(W, [u8; 20])>,
     rest: Option<Kept>,
+    /// each seller asked about with its tax account
+    assigned: Vec<(W, W)>,
 }
 
 /// A key's bytes behind its `SSTORE2` pointer.
@@ -217,6 +221,7 @@ async fn payment_kem(
             ua,
             version: None,
             kem_pk: String::new(),
+            kem_pk_hash: [0; 32],
             sig: String::new(),
             records: vec![],
         });
@@ -229,6 +234,7 @@ async fn payment_kem(
         ua,
         version: Some(k.version),
         kem_pk: hex(&k.kem_pk),
+        kem_pk_hash: k.kem_pk_hash,
         sig: hex(&k.sig),
         records: recs.to_list(),
     })
@@ -255,6 +261,7 @@ async fn fetch(
             rec,
             env,
             rest: None,
+            assigned: vec![],
         });
     };
     let reg = Address::from(registry);
@@ -278,13 +285,14 @@ async fn fetch(
     // PTX-0043's batch: every seller by one order that names none of them as the payee, and below every account's keys by one too
     let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
     let mut accounts = sellers.clone();
-    let mut tax_account = [0; 32];
+    let (mut tax_account, mut assigned) = ([0; 32], vec![]);
     for s in sellers {
         let seller = Id::from(s);
         let account = view_at(pool, at, token, taxAccountOfCall { seller })
             .await?
             .0;
         accounts.insert(account);
+        assigned.push((s, account));
         if s == ask.payee {
             tax_account = account;
         }
@@ -292,30 +300,18 @@ async fn fetch(
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
     let scope = (verify_mode == 1).then_some(if own_key { token } else { Address::ZERO });
-    let of_payment: BTreeSet<W> = [
-        Some(ask.payee),
-        Some(tax_account),
-        ask.fee_payee,
-        Some(auditor),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|u| *u != [0; 32])
-    .collect();
-    accounts.extend(&of_payment);
+    accounts.extend(ask.fee_payee);
+    accounts.insert(auditor);
     accounts.remove(&[0; 32]);
     let mut parties = vec![];
     for ua in accounts {
-        let p = party(pool, at, reg, scope, opening, ua).await?;
-        // PTX-0043: an account that is no party leaves the read with the answer that carried it
-        if of_payment.contains(&ua) {
-            parties.push(p);
-        }
+        parties.push(party(pool, at, reg, scope, opening, ua).await?);
     }
     let mut kems: Vec<KemKept> = vec![];
     if ask.envelopes.contains(&true) {
         let line = Line::read(pool, at, reg).await?;
-        for (ua, on) in [ask.payee, tax_account].into_iter().zip(ask.envelopes) {
+        let of = |(s, a): &(W, W)| [(*s, ask.envelopes[0]), (*a, ask.envelopes[1])];
+        for (ua, on) in assigned.iter().flat_map(of) {
             if on && ua != [0; 32] && !kems.iter().any(|k| k.ua == ua) {
                 kems.push(payment_kem(pool, at, reg, &line, ua).await?);
             }
@@ -350,6 +346,7 @@ async fn fetch(
         rec,
         env,
         rest: Some(rest),
+        assigned,
     })
 }
 
@@ -378,6 +375,12 @@ pub(crate) async fn build_read(
         return Err(SdkError::ChainProfileMismatch);
     }
     kept.served = served;
+    // PTX-0043: an account that is no party leaves the read, once the nodes' whole answers were compared
+    let paid = [kept.payee, kept.tax_account];
+    let party = |u: &W| paid.contains(u) || ask.fee_payee == Some(*u) || kept.auditor == *u;
+    kept.parties.retain(|p| party(&p.ua));
+    let sealed = |u: &W| paid.iter().zip(ask.envelopes).any(|(p, on)| on && p == u);
+    kept.kems.retain(|k| sealed(&k.ua));
     Ok(kept)
 }
 
@@ -435,6 +438,7 @@ impl Kept {
                 record: k.version.map(|version| PaymentKemRecord {
                     version,
                     kem_pk: &s.kem_pk,
+                    kem_pk_hash: k.kem_pk_hash,
                     sig: &s.sig,
                     kind: s.kind,
                     key_data: &s.key_data,
@@ -627,7 +631,8 @@ const PAID_RECORD: u8 = 2;
 /// store's lock, so of two calls that read the same one the second to write is refused.
 pub(crate) struct Slot {
     pub name: String,
-    was: Option<String>,
+    /// the text that was there, of a lost record too
+    pub was: Option<String>,
     /// the paying account's own handle, which seals its records
     h: PqzPoolSpend,
 }
@@ -660,7 +665,7 @@ impl Slot {
 
     /// `r` as `sdk.state` keeps it: sealed, with the payment's name in it.
     pub(crate) fn seal(&self, r: &Record) -> Result<Value, SdkError> {
-        let plain = serde_json::to_vec(&(&self.name, r)).map_err(|_| SdkError::Internal)?;
+        let plain = super::json_bytes(&(&self.name, r))?;
         let of = &PqzPoolRecordScope::Ua;
         Ok(self.h.pool_record_seal(PAID_RECORD, of, &plain)?.into())
     }
