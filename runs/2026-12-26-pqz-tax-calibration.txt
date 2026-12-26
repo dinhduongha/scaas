@@ -30,3 +30,86 @@ S0F0A1 env 0 | 14,375,832 | 10,952,082 | 3,423,750 | 5,825,134
 S0F0A1 env 2 | 14,592,920 | 11,046,940 | 3,545,980 | 5,730,276
 S0F1A1 env 0 | 14,433,176 | 12,496,359 | 1,936,817 | 4,280,857
 S0F1A1 env 2 | 14,650,264 | 12,598,053 | 2,052,211 | 4,179,163
+#
+# Part B: op 1's two PQZL rows raised (CTR-PQZ-0011 #op1-raise), the commit after part A
+# 74,752: 3,552,000 -> 4,019,000; 93,312: 3,888,000 -> 4,716,000; selftestGas 2,232,000 unmoved. Schedules 0, 1 and 2.
+step | commit | rc | counts
+plugin SpecTests (as in part A) | B | 0 | 57 passed, 0 failed
+SDK_GAS_WRITE=true, SdkGasConfPqz test_sdkGas_pqzConfDebit{,Wrapped,Regulated,RegulatedWrapped}, one run each | B | 0 | 4 passed
+clients/scaas-sdk/gas/generate.py, then --check; test_generate.py | B | 0 | 11 files; ok
+forge, the suites that read the row (PqzStateGas, MtxSplitOverhead, PqzThreeKeysGas, PqzVerifierRest, ExplicitParamsCalldata,
+  PqzProofStoreGas, PqzPackGas, Gas8037ProofHash, PublicWrapsKind5) | B | 0 | 200 passed, 0 failed, 4 skipped (an n2048 test, inherited)
+SDK_GAS_SEEN=true forge test {test/gas/*,test/pqchat/PqChatSdkGas}.t.sol | B | 0 | 78 passed, 0 failed
+gas-inputs.py --check, t13-pool.py --check, add-schedule.py --check, check-provisional-ids.py, scripts/bench/test_bench.py | B | 0 | ok
+# NOT in part B: the hidden deposit's rows, which hold op 1's price: test/vectors/pqz-pool-gas/n2304-kmax4096.json and their copies in
+# test/vectors/sdk_gas/PqzToken.json. They are written by the manual CI job pqz-pool-gas-write; until then test/pqz/pool/PqzPoolGas and
+# PqzPoolRelease are expected red on those rows, NOT RUN here.
+# clients/scaas-sdk/gas/gas-8037-table.json is not regenerated: against its own inputs it was stale before this branch (729 rows moved,
+# 11 absent; no CI step checks it), op 1 moves 36 of its rows.
+#
+# test/vectors/sdk_gas/PqzToken.json: 64 keys, each + 827,992 (828,000 less the 8 gas by which GasBurner's last step ends differently)
+key | old | new
+pqz_mtxConfidentialTransferSingleCompact_fee_normal | 27,427,494 | 28,255,486
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg | 27,455,388 | 28,283,380
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_reg_regular | 5,255,088 | 6,083,080
+pqz_mtxConfidentialTransferSingleCompact_fee_normal_regular | 5,227,194 | 6,055,186
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped | 27,427,625 | 28,255,617
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg | 27,455,788 | 28,283,780
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_reg_regular | 5,255,488 | 6,083,480
+pqz_mtxConfidentialTransferSingleCompact_fee_wrapped_regular | 5,227,325 | 6,055,317
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal | 27,301,822 | 28,129,814
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg | 27,307,704 | 28,135,696
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg_regular | 5,205,324 | 6,033,316
+pqz_mtxConfidentialTransferSingleCompact_fresh_normal_regular | 5,199,442 | 6,027,434
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped | 27,301,953 | 28,129,945
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg | 27,308,104 | 28,136,096
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg_regular | 5,205,724 | 6,033,716
+pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_regular | 5,199,573 | 6,027,565
+pqz_mtxConfidentialTransferSingleCompact_ua_normal | 27,312,793 | 28,140,785
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_reg | 27,318,675 | 28,146,667
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_reg_regular | 5,216,295 | 6,044,287
+pqz_mtxConfidentialTransferSingleCompact_ua_normal_regular | 5,210,413 | 6,038,405
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped | 27,312,924 | 28,140,916
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_reg | 27,319,095 | 28,147,087
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_reg_regular | 5,216,715 | 6,044,707
+pqz_mtxConfidentialTransferSingleCompact_ua_wrapped_regular | 5,210,544 | 6,038,536
+pqz_mtxConfidentialTransferSingleCompact_used_normal | 27,203,902 | 28,031,894
+pqz_mtxConfidentialTransferSingleCompact_used_normal_reg | 27,209,784 | 28,037,776
+pqz_mtxConfidentialTransferSingleCompact_used_normal_reg_regular | 5,205,324 | 6,033,316
+pqz_mtxConfidentialTransferSingleCompact_used_normal_regular | 5,199,442 | 6,027,434
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped | 27,204,033 | 28,032,025
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg | 27,210,184 | 28,038,176
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg_regular | 5,205,724 | 6,033,716
+pqz_mtxConfidentialTransferSingleCompact_used_wrapped_regular | 5,199,573 | 6,027,565
+pqz_mtxConfidentialTransferSingle_fee_normal | 27,096,227 | 27,924,219
+pqz_mtxConfidentialTransferSingle_fee_normal_reg | 27,124,173 | 27,952,165
+pqz_mtxConfidentialTransferSingle_fee_normal_reg_regular | 5,217,633 | 6,045,625
+pqz_mtxConfidentialTransferSingle_fee_normal_regular | 5,189,687 | 6,017,679
+pqz_mtxConfidentialTransferSingle_fee_wrapped | 27,096,406 | 27,924,398
+pqz_mtxConfidentialTransferSingle_fee_wrapped_reg | 27,124,416 | 27,952,408
+pqz_mtxConfidentialTransferSingle_fee_wrapped_reg_regular | 5,217,876 | 6,045,868
+pqz_mtxConfidentialTransferSingle_fee_wrapped_regular | 5,189,866 | 6,017,858
+pqz_mtxConfidentialTransferSingle_fresh_normal | 26,970,555 | 27,798,547
+pqz_mtxConfidentialTransferSingle_fresh_normal_reg | 26,976,489 | 27,804,481
+pqz_mtxConfidentialTransferSingle_fresh_normal_reg_regular | 5,167,869 | 5,995,861
+pqz_mtxConfidentialTransferSingle_fresh_normal_regular | 5,161,935 | 5,989,927
+pqz_mtxConfidentialTransferSingle_fresh_wrapped | 26,970,734 | 27,798,726
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg | 26,976,732 | 27,804,724
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg_regular | 5,168,112 | 5,996,104
+pqz_mtxConfidentialTransferSingle_fresh_wrapped_regular | 5,162,114 | 5,990,106
+pqz_mtxConfidentialTransferSingle_ua_normal | 26,981,526 | 27,809,518
+pqz_mtxConfidentialTransferSingle_ua_normal_reg | 26,987,460 | 27,815,452
+pqz_mtxConfidentialTransferSingle_ua_normal_reg_regular | 5,178,840 | 6,006,832
+pqz_mtxConfidentialTransferSingle_ua_normal_regular | 5,172,906 | 6,000,898
+pqz_mtxConfidentialTransferSingle_ua_wrapped | 26,981,725 | 27,809,717
+pqz_mtxConfidentialTransferSingle_ua_wrapped_reg | 26,987,723 | 27,815,715
+pqz_mtxConfidentialTransferSingle_ua_wrapped_reg_regular | 5,179,103 | 6,007,095
+pqz_mtxConfidentialTransferSingle_ua_wrapped_regular | 5,173,105 | 6,001,097
+pqz_mtxConfidentialTransferSingle_used_normal | 26,872,635 | 27,700,627
+pqz_mtxConfidentialTransferSingle_used_normal_reg | 26,878,569 | 27,706,561
+pqz_mtxConfidentialTransferSingle_used_normal_reg_regular | 5,167,869 | 5,995,861
+pqz_mtxConfidentialTransferSingle_used_normal_regular | 5,161,935 | 5,989,927
+pqz_mtxConfidentialTransferSingle_used_wrapped | 26,872,814 | 27,700,806
+pqz_mtxConfidentialTransferSingle_used_wrapped_reg | 26,878,812 | 27,706,804
+pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular | 5,168,112 | 5,996,104
+pqz_mtxConfidentialTransferSingle_used_wrapped_regular | 5,162,114 | 5,990,106

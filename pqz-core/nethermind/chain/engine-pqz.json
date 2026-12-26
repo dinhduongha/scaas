@@ -19,13 +19,13 @@
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 74752,
-          "gas": 3552000
+          "gas": 4019000
         },
         {
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 93312,
-          "gas": 3888000
+          "gas": 4716000
         },
         {
           "op": 2,
@@ -212,13 +212,13 @@
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 74752,
-          "gas": 3552000
+          "gas": 4019000
         },
         {
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 93312,
-          "gas": 3888000
+          "gas": 4716000
         },
         {
           "op": 2,
@@ -784,13 +784,13 @@
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 74752,
-          "gas": 3552000
+          "gas": 4019000
         },
         {
           "op": 1,
           "id": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
           "stmtLen": 93312,
-          "gas": 3888000
+          "gas": 4716000
         },
         {
           "op": 2,

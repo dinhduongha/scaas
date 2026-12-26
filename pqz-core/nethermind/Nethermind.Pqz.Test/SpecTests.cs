@@ -310,13 +310,15 @@ public class SpecTests
 
     /// <summary>CTR-PQZ-0011 calibration-raise (owner 2026-12-13): the ops 1 to 7 rows of the genesis schedule raised from the
     /// archived reset-5 price to the figure of the quiet-host passes 3 and 4 (<c>runs/2026-12-13-t30-calib.md</c> §12):
-    /// (op, id prefix, stmtLen, legs, auditorOn, old, new). Every other row keeps the archive's price.</summary>
+    /// (op, id prefix, stmtLen, legs, auditorOn, old, new). The two PQZL rows of op 1 rose again, 3,552,000 and 3,888,000 to
+    /// the figures of the two passes of 2026-12-26 (<c>runs/2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-op16.txt</c>).
+    /// Every other row keeps the archive's price.</summary>
     private static readonly (int Op, string Id, int StmtLen, int? Legs, int? AuditorOn, long Old, long New)[] RaisedRows =
     [
         (1, "13c3adfc", 74752, null, null, 4_598_000, 5_445_000),
         (1, "13c3adfc", 93312, null, null, 5_492_000, 5_521_000),
-        (1, "9c2af7b3", 74752, null, null, 3_143_000, 3_552_000),
-        (1, "9c2af7b3", 93312, null, null, 3_302_000, 3_888_000),
+        (1, "9c2af7b3", 74752, null, null, 3_143_000, 4_019_000),
+        (1, "9c2af7b3", 93312, null, null, 3_302_000, 4_716_000),
         (2, "13c3adfc", 56192, null, null, 4_303_000, 4_463_000),
         (2, "9c2af7b3", 56192, null, null, 3_335_000, 3_502_000),
         (3, "13c3adfc", 18528, null, null, 3_313_000, 3_546_000),
