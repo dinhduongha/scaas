@@ -123,7 +123,7 @@ TASKS["18"] = [
     (
         # an unread announce fails the status (review finding 5)
         "door-status-fails-on-an-unread-announce",
-        [(_D, "            return Ok(vec![(i, Job::Unasked)]);", "            return Err(SdkError::SubmitPathNone);")],
+        [(_D, "            Err(_) => Job::Unasked,", "            Err(_) => return Err(SdkError::SubmitPathNone),")],
         sdk_test(f"{_DT}::job_status_ends_no_row", POOL),
         "SubmitPathNone",
     ),
