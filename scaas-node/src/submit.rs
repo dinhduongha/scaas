@@ -1983,7 +1983,10 @@ impl Submitter {
             return self
                 .fail(
                     &w,
-                    format!("{}; sends made {sends:?}", guard::window_closed(&w)),
+                    format!(
+                        "{}; sends made {sends:?}",
+                        guard::window_closed(w.enforced_until)
+                    ),
                 )
                 .await;
         }

@@ -413,14 +413,19 @@ fn is_payment_row(data: &[u8]) -> bool {
 /// A job past its own `validUntil` whose end could not be read ([`Chain::spent_past`]; an RPC that refuses a state read by block hash,
 /// a Hedera relay before EIP-1898): never `dead` on it, looked at again after [`UNREAD_WAIT`] seconds, the poll skipping it until then.
 pub const EXPIRY_UNREAD: &str = "EXPIRY_UNREAD";
-const UNREAD_WAIT: u64 = 60;
+pub const UNREAD_WAIT: u64 = 60;
+/// NODE-LANE-0009: the contract refused the op as expired in a state newer than the one the read may count (Solana: confirmed before
+/// finalised): back in the queue, no attempt counted, the poll reading past it for the seconds left to its
+/// deadline, [`NOT_PAST_WAIT`] at least and [`UNREAD_WAIT`] at most.
+pub const EXPIRY_NOT_PAST: &str = "EXPIRY_NOT_PAST";
+pub const NOT_PAST_WAIT: u64 = 10;
 
 /// The end of a job past its own `validUntil` whose bytes the chain may still take: this node sends it no more.
 pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";
 
 /// [`SEND_WINDOW_CLOSED`] with how long the bytes stay valid: the deadline they sign, or that they sign none.
-pub fn window_closed(w: &Work) -> String {
-    let until = match w.enforced_until {
+pub fn window_closed(until: Option<Bound>) -> String {
+    let until = match until {
         Some(until) => format!("sign the deadline {until}: they stay valid until then"),
         None => "sign no deadline: they stay valid".into(),
     };
@@ -450,7 +455,7 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
         return match chain.spent_past(w.meta.as_ref(), until).await {
             Ok((true, _)) => Verdict::Consumed(None),
             Ok((false, true)) => Verdict::Dead(reason),
-            Ok((false, false)) if closed => Verdict::Dead(window_closed(w)),
+            Ok((false, false)) if closed => Verdict::Dead(window_closed(w.enforced_until)),
             Ok((false, false)) => {
                 Verdict::Requeue(format!("{reason}: the latest block is not past it"))
             }

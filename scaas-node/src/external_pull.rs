@@ -109,6 +109,7 @@ impl OwnQueue {
                     // a held job waits for a read, not for a better attempt (NODE-LANE-0009)
                     e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)
                         || e.starts_with(crate::guard::EXPIRY_UNREAD)
+                        || e.starts_with(crate::guard::EXPIRY_NOT_PAST)
                 }),
             ..Fields::default()
         };
@@ -649,7 +650,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// PWR-0014 step 4 (public wraps plan A7): a store job put back under `PUBLIC_WRAPS_PENDING` six times is `queued` with no
+    /// PWR-0014 step 4 (public wraps plan A7): a store job put back under a reason that waits (`PUBLIC_WRAPS_PENDING`), six times each, is `queued` with no
     /// attempt counted (the lease counts one, the put-back writes `attempt_count - 1`), never `ATTEMPTS_EXHAUSTED`; control: a
     /// put-back under another reason counts its lease.
     #[tokio::test]
@@ -668,17 +669,18 @@ pub(crate) mod tests {
             error: Some(why.into()),
             ..Default::default()
         };
-        for _ in 0..6 {
-            assert!(q.claim(uid, "n#0").await.unwrap());
-            q.report(
-                uid,
-                &back(&format!(
-                    "{}: sends made [0x01]",
-                    crate::submit::PUBLIC_WRAPS_PENDING
-                )),
-            )
-            .await
-            .unwrap();
+        // NODE-LANE-0009: a job that waits for a state past its deadline as well
+        for why in [
+            crate::submit::PUBLIC_WRAPS_PENDING,
+            crate::guard::EXPIRY_UNREAD,
+            crate::guard::EXPIRY_NOT_PAST,
+        ] {
+            for _ in 0..6 {
+                assert!(q.claim(uid, "n#0").await.unwrap());
+                q.report(uid, &back(&format!("{why}: sends made [0x01]")))
+                    .await
+                    .unwrap();
+            }
         }
         let row = st.job(uid).await.unwrap().unwrap();
         assert_eq!((row.state, row.attempt_count), (State::Queued, 0));

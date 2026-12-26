@@ -14,7 +14,7 @@ use crate::breaker::Breaker;
 use crate::chain::SimError;
 use crate::external_pull::{ExternalPull, Job, Report};
 use crate::finality::next_range;
-use crate::guard::Verdict;
+use crate::guard::{self, Verdict, EXPIRY_NOT_PAST, EXPIRY_UNREAD, NOT_PAST_WAIT, UNREAD_WAIT};
 use crate::submit::{job_digest, now, InflightSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +138,18 @@ pub trait ChainAdapter: Send + Sync {
     async fn op_consumed(&self, _job: &Job) -> Result<Option<bool>> {
         Ok(None)
     }
+    /// NODE-LANE-0009, the families' read that ends a job by time (submit-lanes.md#expiry-family-read): the op's replay record and the
+    /// chain's time in one state of the first endpoint, never the node's clock, at the deadline the job's bytes sign. A state
+    /// that names no height, or another than the one asked, is `Err`: unread. The EVM and Hedera end a job by
+    /// [`crate::guard::revert_verdict`]. Default: no such read here, so nothing is ever called expired.
+    async fn expiry(&self, _job: &Job, _lane: usize) -> Result<Expiry> {
+        bail!("this family has no read that ends a job by time")
+    }
+    /// The contract's own refusal of the bytes as past the deadline [`Self::expiry`] judges (not an order's, not a mandate's): it
+    /// starts that read, and is no verdict by itself. Default: what `build` marked so.
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.starts_with(OP_EXPIRED)
+    }
     /// The second half of G2's key where a job's digest does not fix its bytes: an EVM op (`Work::call_key`, EVM and Hedera);
     /// `None` elsewhere.
     fn call_key(&self, _job: &Job) -> Option<alloy::primitives::B256> {
@@ -172,6 +184,10 @@ pub trait ChainAdapter: Send + Sync {
         None
     }
     /// The deadline of a job picked up after a restart, its bytes gone. Default: `op.valid_until`, 0 when it names none.
+    /// Whether the job's bytes sign a deadline at all (Soroban's registry writes sign none).
+    fn signs_deadline(&self, _job: &Job) -> bool {
+        true
+    }
     fn job_valid_until(&self, job: &Job) -> u64 {
         job.op
             .as_ref()
@@ -202,12 +218,113 @@ pub trait ChainAdapter: Send + Sync {
         if self.already_done(job, &reason) {
             return Verdict::Consumed(Some("already_invalidated".into()));
         }
+        if self.says_expired(&reason) {
+            // the lane's own sequence decides nothing for a job that was not sent
+            let read = self.expiry(job, 0).await;
+            return expiry_verdict(self, job, read, Some(reason)).await;
+        }
         match self.op_consumed(job).await {
             Ok(Some(true)) => Verdict::Consumed(None),
             Ok(_) => Verdict::Dead(format!("simulation: {reason}")),
             Err(e) => Verdict::Requeue(format!("op_consumed: {e:#}")),
         }
     }
+}
+
+/// What a family's expiry read found ([`ChainAdapter::expiry`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Expiry {
+    /// The op's record is spent: final at any block.
+    Spent,
+    /// Not spent, inside the time the chain keeps the record; the deadline its bytes sign, and whether the state read is past it.
+    Unspent(crate::typed::Bound, bool),
+    /// An op with no record to read, the deadline as above; the lane key's next sequence in that state decides for a transaction of
+    /// ours not seen (submit-lanes.md#expiry-family-read, 4).
+    NoRead(crate::typed::Bound, bool, Option<u64>),
+    /// The chain may have removed the record since, or it cannot be read (submit-lanes.md#expiry-retention).
+    OutOfReach,
+}
+
+impl Expiry {
+    /// Of a record read in a state of time `t`, the deadline `until` (inclusive) in seconds; `kept`: how long past the deadline
+    /// the chain keeps the record the op would have written (`None`: for ever).
+    pub fn at(spent: bool, until: u64, kept: Option<u64>, t: u64) -> Self {
+        let bound = crate::typed::Bound::Time(until);
+        match kept {
+            _ if spent => Self::Spent,
+            Some(k) if t > until.saturating_add(k) => Self::OutOfReach,
+            _ => Self::Unspent(bound, bound.past(t, 0)),
+        }
+    }
+}
+
+/// How a job past its deadline ends on `read`. `refused`: the contract called its bytes expired, so a state not past the deadline is
+/// only behind the one that refused, and the job is looked at again; without it this node sends the job no more, and says until
+/// when the bytes stay valid.
+async fn expiry_verdict<A: ChainAdapter + ?Sized>(
+    adapter: &A,
+    job: &Job,
+    read: Result<Expiry>,
+    refused: Option<String>,
+) -> Verdict {
+    let held = |why: String| Verdict::Hold(format!("{EXPIRY_UNREAD}: {why}"), now() + UNREAD_WAIT);
+    match (read, refused) {
+        (Ok(Expiry::Spent), _) => Verdict::Consumed(None),
+        (Ok(Expiry::OutOfReach), _) => Verdict::Consumed(Some(OUT_OF_REACH.into())),
+        // `until` is only how long this node's own transaction could land
+        (Ok(Expiry::Unspent(_, past) | Expiry::NoRead(_, past, _)), r)
+            if !adapter.signs_deadline(job) && (past || r.is_none()) =>
+        {
+            Verdict::Dead(guard::window_closed(None))
+        }
+        (Ok(Expiry::Unspent(_, true) | Expiry::NoRead(_, true, _)), r) => {
+            Verdict::Dead(r.unwrap_or_else(|| guard::EXPIRED.into()))
+        }
+        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, _)), None) => {
+            Verdict::Dead(guard::window_closed(Some(until)))
+        }
+        (Ok(Expiry::Unspent(until, false) | Expiry::NoRead(until, false, _)), Some(r)) => {
+            let why = format!("{EXPIRY_NOT_PAST}: {r}: the state read is not past {until}");
+            // the deadline far ahead: most likely a wrapped call's own expiry, under the same text (Cosmos)
+            let left = match until {
+                crate::typed::Bound::Time(d) => d.saturating_sub(now()),
+                _ => 0,
+            };
+            Verdict::Hold(why, now() + left.clamp(NOT_PAST_WAIT, UNREAD_WAIT))
+        }
+        // a spent record is final in any state
+        (Err(_), _) if matches!(adapter.op_consumed(job).await, Ok(Some(true))) => {
+            Verdict::Consumed(None)
+        }
+        (Err(e), r) => held(r.map_or(String::new(), |r| format!("{r}: ")) + &format!("{e:#}")),
+    }
+}
+
+/// Reports how `job` ends. `Some(why)`: it is back in the queue and the lane backs off; a held one is skipped by the next polls,
+/// so the lane goes on with the job behind it.
+async fn end(external_pull: &ExternalPull, job: i64, verdict: Verdict) -> Option<String> {
+    let (state, error) = match verdict {
+        Verdict::Consumed(label) => ("consumed", label.unwrap_or_else(|| "unknown".into())),
+        Verdict::Dead(e) => ("dead", e),
+        Verdict::Hold(e, next) => {
+            external_pull.hold(job, next);
+            ("queued", e)
+        }
+        Verdict::Requeue(e) => {
+            let r = Report {
+                error: Some(e.clone()),
+                ..rep(job, "queued")
+            };
+            report(external_pull, r).await;
+            return Some(e);
+        }
+    };
+    let r = Report {
+        error: Some(error),
+        ..rep(job, state)
+    };
+    report(external_pull, r).await;
+    None
 }
 
 /// Lỗi `submit` khi mạng TỪ CHỐI tx trước mempool (sequence lệch, thiếu phí, chữ ký sai…): gửi lại cùng bytes
@@ -285,7 +402,17 @@ const STATUS_POLL: Duration = Duration::from_millis(500);
 const BACKOFF_MIN: Duration = Duration::from_secs(1);
 const BACKOFF_MAX: Duration = Duration::from_secs(60);
 const EXPIRY_GRACE: u64 = 30;
-/// The runner's end of a job past its deadline.
+/// Rounds in a row (a minute, the pause doubling) a job in flight past its deadline is asked for before it is held, or, of a kind
+/// with no record to read, ends `unknown`.
+const ASK_ROUNDS: u32 = if cfg!(test) { 3 } else { 7 };
+/// The same minute at a used slot, asked every [`STATUS_POLL`]: a status may lag the sequence.
+const UNSEEN_ROUNDS: u32 = if cfg!(test) { 4 } else { 120 };
+const OUT_OF_REACH: &str =
+    "unknown: past its deadline, and no read of its record can show whether it ran: read the event feed";
+/// Before the reason of a refusal that `build` found to be the op's own deadline by the chain's clock at the state that refused,
+/// where the contract gives an order's or a mandate's the same code.
+pub const OP_EXPIRED: &str = "OP_EXPIRED";
+/// The Hedera lane's end of a job past its deadline.
 pub const EXPIRED: &str = "expired before inclusion";
 /// `relay_poll`'s limit while `call` jobs are stopped: the most the client hands out, its own clamp.
 const HELD_CALLS_POLL: u32 = 50;
@@ -465,6 +592,10 @@ async fn meter(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>, tx_
 
 const LOST: &str = "its transaction was not seen; its lane sequence moved on";
 
+fn unseen_end(tx_id: &str) -> String {
+    format!("unknown: {LOST}; sent {tx_id}")
+}
+
 /// Why a job past its deadline is back in the queue: its lane's own transfer took the slot.
 const FILLED: &str = "expired while unseen; its slot gap-filled";
 /// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
@@ -487,15 +618,24 @@ async fn lost(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> bool {
 
 /// What a job whose slot is used, its transaction not seen, is reported as. On Hedera (NODE-LANE-0009, RC-3) the subject's nonce
 /// decides: spent `consumed`, unspent back in the queue, and without such a read what is known, never sent again; `None`:
-/// unread, asked again. The other families: back in the queue, where the contract's replay guard answers.
-async fn lost_end(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> Option<(&'static str, String)> {
+/// unread, asked again. The other families: back in the queue, where the contract's replay guard answers; an op with no record to
+/// read is not (a second build would be refused, and `dead`, though it ran): a minute without a status, and it ends as Hedera's.
+async fn lost_end(
+    adapter: &dyn ChainAdapter,
+    f: &InFlight<'_>,
+    rounds: u32,
+) -> Option<(&'static str, String)> {
     if adapter.family() != Family::Hedera {
-        return Some(("queued", LOST.into()));
+        return match adapter.op_consumed(f.job).await {
+            Ok(None) if rounds < UNSEEN_ROUNDS => None,
+            Ok(None) => Some(("consumed", unseen_end(f.tx_id))),
+            _ => Some(("queued", LOST.into())),
+        };
     }
     match adapter.op_consumed(f.job).await {
         Ok(Some(true)) => Some(("consumed", "unknown".into())),
         Ok(Some(false)) => Some(("queued", LOST.into())),
-        Ok(None) => Some(("consumed", format!("unknown: {LOST}; sent {}", f.tx_id))),
+        Ok(None) => Some(("consumed", unseen_end(f.tx_id))),
         Err(e) => {
             warn!(chain = %adapter.chain_key(), job = f.job.id, "slot used, op_consumed unreadable; asked again: {e:#}");
             None
@@ -578,6 +718,9 @@ async fn follow(
     // rounds in a row that saw the slot used; the transfers sent for it, the rounds since the last one, a refusal reported
     let (mut used, mut fills, mut unseen, mut waits) = (0, vec![], 0, false);
     let mut pause = STATUS_POLL;
+    // NODE-LANE-0009: a family's job ends on the chain's time; the EVM contracts' (Hedera here) by the slot's gap-filler
+    let family = !evm_rules(adapter);
+    let mut asked = 0;
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
@@ -657,6 +800,10 @@ async fn follow(
                     if consumed {
                         return None;
                     }
+                    if adapter.says_expired(&r.0) {
+                        let v = adapter.revert_verdict(f.job, r.0.clone()).await;
+                        return end(external_pull, job, v).await;
+                    }
                     // as a simulation that refused: `consumed` first, and an unreadable answer goes back
                     let (state, error) = match adapter.op_consumed(f.job).await {
                         Ok(Some(true)) => ("consumed", "unknown".to_string()),
@@ -684,12 +831,71 @@ async fn follow(
                     return None;
                 }
                 // Before `Rejected`: a job past its deadline back in the queue would be rejected the same way on every claim.
-                let expired = now() > f.valid_until.saturating_add(EXPIRY_GRACE);
-                if expired {
-                    // Payload chủ thể đã hết hạn: tx (nếu còn đâu đó) sẽ bị contract từ chối.
-                    if consumed {
-                        return None;
+                // A family's deadline that cannot be read (0) is no deadline: its slot settles it.
+                let expired = match family {
+                    true => f.valid_until != 0 && now() > f.valid_until,
+                    false => now() > f.valid_until.saturating_add(EXPIRY_GRACE),
+                };
+                if expired && consumed {
+                    return None;
+                }
+                if expired && family {
+                    let read = adapter.expiry(f.job, f.lane).await;
+                    // Soroban: its transaction's own time bound is shorter than the signed deadline, so its bytes can land no more:
+                    // a new one is built, at the same sequence number
+                    let ahead = match &read {
+                        Ok(Expiry::Unspent(until, false)) => Some(until),
+                        Ok(Expiry::NoRead(until, false, next)) if *next == f.nonce => Some(until),
+                        _ => None,
+                    };
+                    let shorter = ahead.is_some_and(|until| match until {
+                        crate::typed::Bound::Time(d)
+                        | crate::typed::Bound::First { time: d, .. } => *d > f.valid_until,
+                        crate::typed::Bound::Block(_) => true,
+                    });
+                    if shorter && now() > f.valid_until.saturating_add(EXPIRY_GRACE) {
+                        let why = "its transaction's time bound passed before the signed deadline";
+                        report(
+                            external_pull,
+                            Report {
+                                error: Some(why.into()),
+                                ..rep(job, "queued")
+                            },
+                        )
+                        .await;
+                        return Some(why.into());
                     }
+                    // nothing yet says how it ends: the chain unread, or a kind with no record whose slot is used
+                    let open = match &read {
+                        Err(_) => true,
+                        Ok(Expiry::NoRead(_, true, next)) => match (next, f.nonce) {
+                            (Some(next), Some(n)) => *next > n,
+                            _ => true,
+                        },
+                        Ok(_) => false,
+                    };
+                    asked = if open { asked + 1 } else { 0 };
+                    let over = asked >= ASK_ROUNDS;
+                    let v = if over && matches!(adapter.op_consumed(f.job).await, Ok(None)) {
+                        // no read will ever tell: its transaction may have run
+                        Verdict::Consumed(Some(unseen_end(f.tx_id)))
+                    } else if open && read.is_ok() {
+                        Verdict::Requeue("its slot is used, its transaction not seen".into())
+                    } else {
+                        let ours = Some(guard::EXPIRED.to_string());
+                        expiry_verdict(adapter, f.job, read, ours).await
+                    };
+                    match v {
+                        // read again as a claimed job, never built
+                        v @ Verdict::Hold(..) if over => return end(external_pull, job, v).await,
+                        // its transaction may still land: `broadcast` while the state is not past the deadline
+                        Verdict::Requeue(why) | Verdict::Hold(why, _) => {
+                            warn!(chain = %adapter.chain_key(), job, "in flight past its deadline; asked again: {why}");
+                            pause = (pause * 2).min(BACKOFF_MAX);
+                        }
+                        v => return end(external_pull, job, v).await,
+                    }
+                } else if expired {
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
                     // unreadable answer is asked again, never `dead`
                     let op = adapter.op_consumed(f.job).await;
@@ -761,7 +967,7 @@ async fn follow(
                 if let Some(r) = sent
                     .as_ref()
                     .err()
-                    .filter(|_| !expired)
+                    .filter(|_| !expired || family)
                     .and_then(|e| e.downcast_ref::<Rejected>())
                 {
                     if consumed {
@@ -812,7 +1018,7 @@ async fn follow(
                         let end = match used {
                             0 | 1 => None,
                             _ if !fills.is_empty() && used < FILL_ROUNDS => None,
-                            _ => lost_end(adapter, &f).await,
+                            _ => lost_end(adapter, &f, used).await,
                         };
                         if let Some((state, why)) = end {
                             report(
@@ -882,6 +1088,11 @@ pub fn call_share_by_kind(j: &Job) -> bool {
         None | Some("signed_op") => j.op.as_ref().is_none_or(|o| o["kind"].is_null()),
         _ => false,
     }
+}
+
+/// The adapters whose jobs [`crate::guard::revert_verdict`] ends (one rule for every runner of the EVM contracts).
+fn evm_rules(adapter: &dyn ChainAdapter) -> bool {
+    matches!(adapter.family(), Family::Evm | Family::Hedera)
 }
 
 fn calls_stopped(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>) -> bool {
@@ -998,47 +1209,21 @@ pub(crate) async fn step_once(
         },
     };
     let _guard = inflight.with_hold(_guard, hold);
+    // NODE-LANE-0009: past its deadline a family's job is not built or sent: one read of the chain ends it
+    let until = adapter.job_valid_until(&job);
+    if !evm_rules(adapter) && until != 0 && now() > until {
+        let read = adapter.expiry(&job, lane).await;
+        let v = expiry_verdict(adapter, &job, read, None).await;
+        let back = end(external_pull, job.id, v).await;
+        return Ok(back.map_or(Step::Done, Step::Retry));
+    }
     let built = match adapter.build(&job, lane).await {
         Ok(b) => b,
         // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
-            let (state, error) = match adapter.revert_verdict(&job, r).await {
-                Verdict::Consumed(label) => ("consumed", label.unwrap_or_else(|| "unknown".into())),
-                Verdict::Dead(e) => ("dead", e),
-                Verdict::Hold(e, next) => {
-                    external_pull.hold(job.id, next);
-                    report(
-                        external_pull,
-                        Report {
-                            error: Some(e),
-                            ..rep(job.id, "queued")
-                        },
-                    )
-                    .await;
-                    // skipped by the next polls: the lane goes on with the job behind it
-                    return Ok(Step::Done);
-                }
-                Verdict::Requeue(e) => {
-                    report(
-                        external_pull,
-                        Report {
-                            error: Some(e.clone()),
-                            ..rep(job.id, "queued")
-                        },
-                    )
-                    .await;
-                    return Ok(Step::Retry(e));
-                }
-            };
-            report(
-                external_pull,
-                Report {
-                    error: Some(error),
-                    ..rep(job.id, state)
-                },
-            )
-            .await;
-            return Ok(Step::Done);
+            let v = adapter.revert_verdict(&job, r).await;
+            let back = end(external_pull, job.id, v).await;
+            return Ok(back.map_or(Step::Done, Step::Retry));
         }
         // cx B-3 (NODE-JOB-0022): a PQZ debit waiting for its verdict is checked against its subject's nonce first, as the
         // `Submitter` does: spent ⇒ `consumed`; unused ⇒ back in the queue under the verdict's name, never `rpc:`
@@ -1675,6 +1860,12 @@ pub(crate) mod tests {
         async fn submit(&self, _: &Signed) -> Result<()> {
             unreachable!("recovery has no bytes to send")
         }
+        async fn op_consumed(&self, _: &Job) -> Result<Option<bool>> {
+            Ok(Some(false))
+        }
+        async fn expiry(&self, _: &Job, _: usize) -> Result<Expiry> {
+            Ok(Expiry::Unspent(crate::typed::Bound::Time(9), true))
+        }
         async fn tx_status(&self, tx: &str) -> Result<TxStatus> {
             match tx {
                 "0x0a" => Ok(TxStatus::Mined {
@@ -1802,6 +1993,11 @@ pub(crate) mod tests {
     /// Adapter giả cho R80: build/gửi/trạng thái theo kịch bản, `op_consumed` cố định.
     struct Racy {
         build_revert: bool,
+        /// `build`'s refusal in place of [`Racy::build_revert`]'s; `EXPIRED_TEXT` is the contract's own expiry.
+        refusal: Option<&'static str>,
+        builds: std::sync::atomic::AtomicU32,
+        /// The expiry reads one by one (`None`: unread), the last repeated; none: by `consumed`, past the deadline.
+        reads: std::sync::Mutex<std::collections::VecDeque<Option<Expiry>>>,
         consumed: Option<bool>,
         /// Kết quả `submit` lần lượt (`true` = vào mempool); hết ⇒ lỗi mạng.
         sends: std::sync::Mutex<std::collections::VecDeque<bool>>,
@@ -1835,6 +2031,9 @@ pub(crate) mod tests {
     ) -> Racy {
         Racy {
             build_revert,
+            refusal: None,
+            builds: Default::default(),
+            reads: Default::default(),
             consumed,
             sends: std::sync::Mutex::new(sends.iter().copied().collect()),
             statuses: std::sync::Mutex::new(statuses.iter().cloned().collect()),
@@ -1875,8 +2074,13 @@ pub(crate) mod tests {
             })
         }
         async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+            self.builds
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if self.build_revert {
                 return Err(SimError::Revert("lane nonce already used".into()));
+            }
+            if let Some(r) = self.refusal.filter(|_| job.id == 5) {
+                return Err(SimError::Revert(r.into()));
             }
             Ok(Built {
                 job_id: job.id,
@@ -1952,6 +2156,21 @@ pub(crate) mod tests {
             }
             Ok(self.consumed)
         }
+        async fn expiry(&self, job: &Job, _: usize) -> Result<Expiry> {
+            let read = {
+                let mut q = self.reads.lock().unwrap();
+                if q.len() > 1 {
+                    q.pop_front()
+                } else {
+                    q.front().copied()
+                }
+            };
+            match read {
+                Some(r) => r.ok_or_else(|| anyhow!("no block")),
+                None if self.op_consumed(job).await? == Some(true) => Ok(Expiry::Spent),
+                None => Ok(NOT_SPENT_PAST),
+            }
+        }
         async fn tx_fee(&self, _: &str) -> Result<Option<u128>> {
             if self.fee_unreadable {
                 anyhow::bail!("rpc down");
@@ -1962,6 +2181,10 @@ pub(crate) mod tests {
             self.subject.map(|k| (k, true))
         }
     }
+
+    const EXPIRED_TEXT: &str = "OP_EXPIRED: contract: expired";
+    const NOT_SPENT_PAST: Expiry = Expiry::Unspent(crate::typed::Bound::Time(9), true);
+    const NOT_SPENT_YET: Expiry = Expiry::Unspent(crate::typed::Bound::Time(9), false);
 
     const DIGEST: &str = "0x7777777777777777777777777777777777777777777777777777777777777777";
 
@@ -1975,6 +2198,16 @@ pub(crate) mod tests {
         k: Option<&Mutex<Breaker>>,
     ) -> (Vec<String>, Shared) {
         let job = serde_json::json!({"id": 5, "kind": "signed_op", "op": {"op_kind": "pay", "digest": DIGEST}});
+        let (states, o, _) = race_job(a, inflight, k, job).await;
+        (states, o)
+    }
+
+    async fn race_job(
+        a: &Racy,
+        inflight: &InflightSet,
+        k: Option<&Mutex<Breaker>>,
+        job: Value,
+    ) -> (Vec<String>, Shared, ExternalPull) {
         let (external_pull, o) = fake_external_pull(Fake {
             jobs: vec![job],
             tokens: serde_json::json!([]),
@@ -1993,7 +2226,328 @@ pub(crate) mod tests {
             .iter()
             .map(|r| r["chain_state"].as_str().unwrap().to_string())
             .collect();
-        (states, o)
+        (states, o, external_pull)
+    }
+
+    /// A job of a family, its signed deadline `until`.
+    fn timed_job(until: u64) -> Value {
+        serde_json::json!({"id": 5, "kind": "signed_op",
+            "op": {"op_kind": "pay", "digest": DIGEST, "valid_until": until}})
+    }
+
+    /// NODE-LANE-0009 on the families (submit-lanes.md#expiry-family-read): a claimed job past its deadline by the node's clock is
+    /// not built: one read ends it, `dead` as expired only on a state past the deadline. Control: a deadline ahead is built.
+    #[tokio::test]
+    async fn a_family_job_ends_only_on_a_state_past_its_deadline() {
+        for (read, state, error) in [
+            (Some(Expiry::Spent), "consumed", "unknown"),
+            (Some(NOT_SPENT_PAST), "dead", crate::guard::EXPIRED),
+            (
+                Some(NOT_SPENT_YET),
+                "dead",
+                crate::guard::SEND_WINDOW_CLOSED,
+            ),
+            (None, "queued", crate::guard::EXPIRY_UNREAD),
+        ] {
+            let a = Racy {
+                reads: std::sync::Mutex::new([read].into()),
+                ..racy(false, Some(false), &[true], &[TxStatus::Unknown])
+            };
+            let (states, o, pull) =
+                race_job(&a, &InflightSet::default(), None, timed_job(now() - 1)).await;
+            assert_eq!(states, [state], "{read:?}");
+            let e = o.lock().unwrap().reports[0]["error"].clone();
+            assert!(e.as_str().unwrap().starts_with(error), "{read:?}: {e}");
+            assert_eq!(a.builds.load(std::sync::atomic::Ordering::SeqCst), 0);
+            match pull.held_until(5) {
+                Some(next) => assert!(read.is_none() && next > now() + 50),
+                None => assert!(read.is_some()),
+            }
+        }
+        let a = racy(
+            false,
+            Some(false),
+            &[true],
+            &[TxStatus::Mined {
+                height: 1,
+                tx_hash: None,
+            }],
+        );
+        let job = timed_job(now() + 600);
+        let (states, ..) = race_job(&a, &InflightSet::default(), None, job).await;
+        assert_eq!(states, ["signed", "broadcast", "mined"], "control");
+    }
+
+    /// submit-lanes.md#expiry-retention: a lane read outside the time its record is kept says nothing: `consumed` with `unknown`,
+    /// never `dead`, claimed or in flight. Control: inside it, `dead`.
+    #[tokio::test]
+    async fn an_expired_job_with_its_lane_out_of_reach_is_consumed_unknown_never_dead() {
+        for (read, state) in [(Expiry::OutOfReach, "consumed"), (NOT_SPENT_PAST, "dead")] {
+            let a = Racy {
+                reads: std::sync::Mutex::new([Some(read)].into()),
+                expired: true,
+                ..racy(false, Some(false), &[true], &[TxStatus::Unknown])
+            };
+            let (states, o, _) =
+                race_job(&a, &InflightSet::default(), None, timed_job(now() - 1)).await;
+            assert_eq!(states, [state], "claimed");
+            let e = o.lock().unwrap().reports[0]["error"].clone();
+            assert_eq!(
+                e.as_str().unwrap().starts_with("unknown"),
+                state == "consumed"
+            );
+            let (states, _) = race(&a, &InflightSet::default()).await;
+            assert_eq!(states, ["signed", "broadcast", state], "in flight");
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 4: a family without a gap-filler ends its job on the read while its own transaction is
+    /// unseen; while the state is not past the deadline the job stays `broadcast`, and one that stays unread is held, its lane
+    /// free.
+    #[tokio::test]
+    async fn an_unseen_transaction_does_not_keep_an_expired_job() {
+        for (reads, end) in [
+            (
+                vec![
+                    Some(NOT_SPENT_YET),
+                    Some(NOT_SPENT_YET),
+                    Some(NOT_SPENT_PAST),
+                ],
+                "dead",
+            ),
+            (vec![Some(NOT_SPENT_YET), Some(Expiry::Spent)], "consumed"),
+            (vec![None, Some(NOT_SPENT_PAST)], "dead"),
+            (vec![None], "queued"),
+        ] {
+            let a = Racy {
+                reads: std::sync::Mutex::new(reads.clone().into()),
+                expired: true,
+                ..racy(false, Some(false), &[true], &[TxStatus::Unknown])
+            };
+            let job = timed_job(now() + 600);
+            let (states, _, pull) = race_job(&a, &InflightSet::default(), None, job).await;
+            assert_eq!(states, ["signed", "broadcast", end], "{reads:?}");
+            assert_eq!(pull.held_until(5).is_some(), end == "queued", "{reads:?}");
+            assert_eq!(a.submits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        }
+        // the last read repeats: it is asked again, never a verdict, until the transaction shows
+        let a = Racy {
+            reads: std::sync::Mutex::new([Some(NOT_SPENT_YET)].into()),
+            expired: true,
+            ..racy(
+                false,
+                Some(false),
+                &[true],
+                &[
+                    TxStatus::Unknown,
+                    TxStatus::Unknown,
+                    TxStatus::Mined {
+                        height: 1,
+                        tx_hash: None,
+                    },
+                ],
+            )
+        };
+        let (states, _) = race(&a, &InflightSet::default()).await;
+        assert_eq!(states, ["signed", "broadcast", "mined"]);
+    }
+
+    /// NET-SOR-0015: a transaction whose own time bound is shorter than the signed deadline can land no more once that passed, while the
+    /// op still can: the job is built again. Control: the bound is the deadline itself, so it stays `broadcast` and is asked again.
+    #[tokio::test]
+    async fn a_transaction_whose_own_bound_passed_first_is_built_again() {
+        use crate::typed::Bound;
+        for (until, end) in [
+            (Bound::Time(now() + 60), "queued"),
+            (Bound::Block(9), "queued"),
+            (Bound::Time(9), "dead"),
+        ] {
+            let reads = [Some(Expiry::Unspent(until, false)), Some(NOT_SPENT_PAST)];
+            let a = Racy {
+                reads: std::sync::Mutex::new(reads.into()),
+                expired: true,
+                ..racy(false, Some(false), &[true], &[TxStatus::Unknown])
+            };
+            let job = timed_job(now() + 600);
+            let (states, _, pull) = race_job(&a, &InflightSet::default(), None, job).await;
+            assert_eq!(states, ["signed", "broadcast", end], "{until}");
+            assert_eq!(pull.held_until(5), None, "{until}: built again at once");
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: the wait of a job put back after an expiry refusal is its own next try, never the lane's:
+    /// the poll is oldest first, and the job behind it is sent by the next step, with no pause between.
+    #[tokio::test]
+    async fn a_put_back_job_does_not_stall_its_lane() {
+        let second = serde_json::json!({"id": 6, "kind": "signed_op",
+            "op": {"op_kind": "pay", "digest": format!("0x{}", "66".repeat(32)), "valid_until": now() + 600}});
+        let (external_pull, o) = fake_external_pull(Fake {
+            jobs: vec![timed_job(now() + 2_592_000), second],
+            tokens: serde_json::json!([]),
+            repeat: true,
+            ..Default::default()
+        })
+        .await;
+        let mined = TxStatus::Mined {
+            height: 1,
+            tx_hash: None,
+        };
+        let a = Racy {
+            refusal: Some(EXPIRED_TEXT),
+            reads: std::sync::Mutex::new([Some(NOT_SPENT_YET)].into()),
+            ..racy(false, Some(false), &[true], &[mined])
+        };
+        let set = InflightSet::default();
+        for _ in 0..2 {
+            let step = step_once(&a, &external_pull, 0, "n#0", None, &set);
+            assert!(
+                matches!(step.await.unwrap(), Step::Done),
+                "no pause of the lane"
+            );
+        }
+        let o = o.lock().unwrap();
+        let seen = |r: &Value| {
+            (
+                r["job_id"].as_i64().unwrap(),
+                r["chain_state"].as_str().unwrap().to_string(),
+            )
+        };
+        let seen: Vec<_> = o.reports.iter().map(seen).collect();
+        let want = [(5, "queued"), (6, "signed"), (6, "broadcast"), (6, "mined")];
+        assert_eq!(seen, want.map(|(id, s)| (id, s.to_string())));
+    }
+
+    /// submit-lanes.md#expiry-family-read, 4, row LT-1: an op with no record to read, its transaction unseen past the deadline (a status
+    /// may lag): `dead` only while the lane key is still at the job's slot in that state; past it, or unread, the transaction's
+    /// status decides, and with none it is `consumed` with `unknown` and the hash. At a used slot before the deadline (a restart) as
+    /// well: never back to a build the contract would refuse.
+    #[tokio::test]
+    async fn a_job_without_a_read_is_never_dead_with_its_transaction_unseen() {
+        let bound = crate::typed::Bound::Time(9);
+        let mined = TxStatus::Mined {
+            height: 1,
+            tx_hash: None,
+        };
+        let unknown = TxStatus::Unknown;
+        for (read, statuses, end) in [
+            (
+                Some(Expiry::NoRead(bound, true, Some(0))),
+                vec![unknown.clone()],
+                "dead",
+            ), // the slot of `race` is 0
+            (
+                Some(Expiry::NoRead(bound, true, Some(1))),
+                vec![unknown.clone()],
+                "consumed",
+            ),
+            (
+                Some(Expiry::NoRead(bound, true, None)),
+                vec![unknown.clone()],
+                "consumed",
+            ),
+            (None, vec![unknown.clone()], "consumed"),
+            (
+                Some(Expiry::NoRead(bound, true, Some(1))),
+                vec![unknown.clone(), mined.clone()],
+                "mined",
+            ),
+            (
+                Some(Expiry::NoRead(bound, false, Some(1))),
+                vec![unknown.clone(), mined.clone()],
+                "mined",
+            ),
+        ] {
+            let a = Racy {
+                reads: std::sync::Mutex::new([read].into()),
+                expired: true,
+                ..racy(false, None, &[true], &statuses)
+            };
+            let (states, o) = race(&a, &InflightSet::default()).await;
+            assert_eq!(states, ["signed", "broadcast", end], "{read:?}");
+            if end == "consumed" {
+                let e = o.lock().unwrap().reports[2]["error"].clone();
+                let e = e.as_str().unwrap();
+                assert!(e.starts_with("unknown") && e.ends_with("sent 0x0f"), "{e}");
+            }
+        }
+        // after a restart, its deadline ahead, its slot used
+        for (consumed, end) in [(None, "consumed"), (Some(false), "queued")] {
+            let inflight = serde_json::json!([{"job_id": 5, "state": "broadcast", "tx_hash": "0x0f", "nonce": 7,
+                "payload": timed_job(now() + 600)}]);
+            let (external_pull, o) = fake_external_pull(Fake {
+                inflight,
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            let a = racy(false, consumed, &[], &[TxStatus::Unknown]);
+            recover_lane(&a, &external_pull, 0, "n#0").await.unwrap();
+            let r = o.lock().unwrap().reports[0].clone();
+            assert_eq!(r["chain_state"], end, "{r}");
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: the contract's own refusal of the bytes as expired starts the read, whose answer
+    /// decides: not past yet, back in the queue as the EVM's; unread, held; never `dead` from the refusal alone. A transaction
+    /// of ours that failed so was billed: `reverted`. Control: another refusal asks nothing of the chain's time.
+    #[tokio::test]
+    async fn an_expiry_refusal_takes_the_read_and_is_never_held() {
+        let far = Expiry::Unspent(crate::typed::Bound::Time(now() + 2_592_000), false);
+        for (read, state, error) in [
+            (Some(Expiry::Spent), "consumed", "unknown"),
+            (Some(Expiry::OutOfReach), "consumed", "unknown"),
+            (Some(NOT_SPENT_PAST), "dead", EXPIRED_TEXT),
+            (Some(NOT_SPENT_YET), "queued", EXPIRY_NOT_PAST),
+            (Some(far), "queued", EXPIRY_NOT_PAST),
+            (None, "queued", crate::guard::EXPIRY_UNREAD),
+        ] {
+            let a = Racy {
+                refusal: Some(EXPIRED_TEXT),
+                reads: std::sync::Mutex::new([read].into()),
+                ..racy(false, Some(false), &[], &[TxStatus::Unknown])
+            };
+            let job = timed_job(now() + 600);
+            let (states, o, pull) = race_job(&a, &InflightSet::default(), None, job).await;
+            assert_eq!(states, [state], "{read:?}");
+            let e = o.lock().unwrap().reports[0]["error"].clone();
+            assert!(e.as_str().unwrap().starts_with(error), "{read:?}: {e}");
+            // LT-14: the poll reads past a job put back, for seconds where the chain was read
+            let wait = pull.held_until(5).map(|next| next.saturating_sub(now()));
+            let want = match read {
+                Some(NOT_SPENT_YET) => 9..=NOT_PAST_WAIT,
+                Some(r) if r == far => 59..=UNREAD_WAIT,
+                None => 59..=UNREAD_WAIT,
+                _ => {
+                    assert_eq!(wait, None, "{read:?}");
+                    continue;
+                }
+            };
+            assert!(
+                wait.is_some_and(|w| want.contains(&w)),
+                "{read:?}: {wait:?}"
+            );
+        }
+        let reason = EXPIRED_TEXT.to_string();
+        let a = racy(
+            false,
+            Some(false),
+            &[true],
+            &[TxStatus::Reverted { reason }],
+        );
+        assert_eq!(
+            race(&a, &InflightSet::default()).await.0,
+            ["signed", "broadcast", "reverted"]
+        );
+        let a = Racy {
+            refusal: Some("contract: paused"),
+            reads: std::sync::Mutex::new([None].into()),
+            ..racy(false, Some(false), &[], &[TxStatus::Unknown])
+        };
+        assert_eq!(
+            race(&a, &InflightSet::default()).await.0,
+            ["dead"],
+            "control"
+        );
     }
 
     /// A send rejected past the job's deadline: every claim would be rejected the same way, so `dead`, not back at the head of the queue.
@@ -2007,10 +2561,7 @@ pub(crate) mod tests {
         };
         let (states, o) = race(&a, &InflightSet::default()).await;
         assert_eq!(states, ["signed", "dead"]);
-        assert_eq!(
-            o.lock().unwrap().reports[1]["error"],
-            "expired before inclusion"
-        );
+        assert_eq!(o.lock().unwrap().reports[1]["error"], crate::guard::EXPIRED);
         let a = Racy {
             rejected: true,
             ..racy(false, Some(false), &[], &[TxStatus::Unknown])
