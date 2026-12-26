@@ -850,7 +850,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     let to_other = match &c.request {
         Some(request) => Some((
-            leaf.clone(),
+            leaf,
             Paid {
                 request: request.clone(),
                 kem_pk_hash: text(request, "kemPkHash")?.to_owned(),
@@ -861,7 +861,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         None => None,
     };
     let built = Built {
-        salt: leaf,
+        salt: hex(&proven.out.digest),
         statement: String::new(),
         note: c.position,
     };

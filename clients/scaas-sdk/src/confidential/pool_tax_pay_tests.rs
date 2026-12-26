@@ -1044,6 +1044,10 @@ async fn zpool_tax_auditor_replaced() {
                 .await;
             s.passed();
             let built = s.pay(&r, &v.confirm).await;
+            s.nothing(built, "LaneCommitted", &before, "an expiry nobody wrote")
+                .await;
+            s.t.d.state(&op).await;
+            let built = s.pay(&r, &v.confirm).await;
             s.nothing(built, "TaxRefusalStands", &before, "and no further proof")
                 .await;
             s.review(&r).await.unwrap();
@@ -1525,6 +1529,25 @@ async fn taxpay_lost_record_rows_bind() {
     s.t.d.send(&again).await;
     s.land(&first);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
+}
+
+/// OPL-0010, 2 and 5: two attempts that leave one change are told apart: neither is the other's loss, and a refusal is noted on the
+/// attempt it is of.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_attempts_with_one_change() {
+    let s = S::new(3).await;
+    (0..3).for_each(|i| s.takes(i, 0, None));
+    let r = s.ask("a", s.note(V).await);
+    let first = s.both(&r).await.unwrap();
+    let a = s.t.d.send(&first).await;
+    let second = s.both(&r).await.unwrap();
+    let b = s.t.d.send(&second).await;
+    assert_eq!(s.written(&first).leaf, s.written(&second).leaf, "the case");
+    let v = s.told(&r, Some("TaxTermsMismatch()")).await.unwrap();
+    assert_eq!(of(&v, "warning.record"), None);
+    let refusal = async |op: &str| state::row(s.sdk(), op).await.unwrap().refusal;
+    assert_eq!(refusal(&a).await, None);
+    assert_eq!(refusal(&b).await, Some("TaxTermsMismatch()".into()));
 }
 
 /// OPL-0010, limit (iii), ZAP-0078: a hidden set's taxed payment binds its id for its session and leaves nothing in the store.

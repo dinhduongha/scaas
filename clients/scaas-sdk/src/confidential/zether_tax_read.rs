@@ -621,7 +621,8 @@ pub struct ZetherTaxChange {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Built {
-    /// the statement's salt, or of a note's payment the leaf of its change: public once sent
+    /// what tells its row: the statement's salt, or of a note's payment the statement's digest (two attempts over
+    /// one note may leave the same change)
     pub salt: String,
     /// `0x` hex; the proof is in the operation's row. Empty of a note's payment, whose proof was checked before it was kept
     pub statement: String,
@@ -916,12 +917,11 @@ impl Record {
 
     /// The rows of this payment among `rows`, in the order they were built.
     pub(crate) fn rows<'a>(&self, rows: &'a [state::Row]) -> Vec<(usize, &'a state::Row)> {
-        let salt = |r: &state::Row| {
-            let m = &r.message;
-            let of = m.pointer("/args/salt").or(m.pointer("/p/changeLeaf"));
-            Some(of?.as_str()?.to_owned())
+        let is = |r: &state::Row, b: &Built| match r.message.pointer("/args/salt") {
+            Some(salt) => salt.as_str() == Some(&b.salt),
+            None => r.digest == b.salt,
         };
-        let of = |b: &Built| rows.iter().find(|r| salt(r).as_ref() == Some(&b.salt));
+        let of = |b: &Built| rows.iter().find(|r| is(r, b));
         self.built
             .iter()
             .enumerate()
