@@ -326,7 +326,11 @@ bytes + object ref + version), written in the `leased → signed` transaction, s
 ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)); `pay_tx` sets `TransactionExpiration::Epoch(current epoch + 1)`,
 so a held-back transaction never surfaces after one epoch. `build()` processes the journal first: landed, or the coin
 moved on (the old transaction can never run) ⇒ delete; still pending ⇒ resend the identical bytes and build the new
-transaction on ANOTHER coin (none free ⇒ wait).
+transaction on ANOTHER coin (none free ⇒ wait). **The end of a job frees no coin:** a job that ended while its
+transaction was unseen (also one whose payload cannot be read,
+[submit-lanes.md](../node/submit-lanes.md#unreadable-family-limits)) leaves its coin reserved, over restarts, until
+the coin's version moved or it is deleted; the lane goes on with another coin, and `scaas_lane_reserved_coin`
+names the reserved one.
 
 SPECIFIED. Why: as built the journal is a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
@@ -336,7 +340,8 @@ A is only logged (`sui.rs:523-527`), coin selection skips only the current entry
 can pick coin C1 vN again (the largest) and sign a second transaction on the same version — equivocation, C1 locked
 until the epoch ends; the directory (`:465-467`) does not follow the owner lock on failover; expiration is `None`
 (`sui.rs:317`). Tests: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
-with the same store ⇒ no equivocation; transactions carry an epoch expiration.
+with the same store ⇒ no equivocation; transactions carry an epoch expiration (SPECIFIED: the code signs
+`TransactionExpiration::None`; building the epoch expiration is a task of its own, after the EVM door).
 
 <a id="NET-SUI-0013"></a>**NET-SUI-0013** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op

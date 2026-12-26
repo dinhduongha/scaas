@@ -274,7 +274,13 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   underpriced); the operator may raise the cap (hot) ([runbooks.md#emergency](runbooks.md#emergency)).
 - **Generic lanes** (non-EVM): one transaction in flight per lane, status poll 500 ms, backoff 1 s → 60 s, expiry
   grace 30 s; Sui re-sends its journaled signed bytes on start so a gas coin is never equivocated; Solana lanes use a
-  per-lane durable nonce account ([NODE-LANE-0019](#NODE-LANE-0019)).
+  per-lane durable nonce account ([NODE-LANE-0019](#NODE-LANE-0019)). At a cold start a sent job whose payload
+  cannot be read ends `consumed` with kind `unknown` when its slot is used, or when its transaction was unseen for
+  the longest validity the family signs, by the chain's own time or height, counted from the first unseen round
+  after the restart; a family that signs none takes ten minutes. The lane does not wait for it, except on Hedera,
+  whose lane fills the slot. On Algorand a later round is no used slot
+  ([the families' table](#unreadable-family-limits); SPECIFIED: the code is on branch `node-generic-lane`,
+  uncompiled).
 - After a restore the chain may be ahead of the journal; `lane accept-nonce` adopts those nonces
   ([NODE-RUN-0003](runbooks.md#NODE-RUN-0003)).
 
@@ -757,6 +763,8 @@ families have no other head. A job sent before whose payload the build cannot re
    is the time judged here: the lane wallet refuses its message by its own shard block's time, and that shard is
    not the payer's. Anything not decided so is
    `consumed` with kind `unknown` and the hash sent, as the EVM's used nonce with no receipt; never `dead`.
+   A job whose payload cannot be read is not judged by this point: no deadline of it can be read, and "still at the
+   job's slot: `dead`" is the end its rule forbids. It ends by [the table below](#unreadable-family-limits).
    **The slot stays with the ended job's transaction until that is decided, as far as the family's sequence needs
    it.** Sui has no sequence, its slot is the gas coin's version: the transaction stays in the lane journal, the same
    bytes are sent again, and the next transaction takes another coin or waits
@@ -800,6 +808,57 @@ families have no other head. A job sent before whose payload the build cannot re
    job's own next try**, up to 60 s ahead as a held job's: the lane itself does not wait and goes on with other
    jobs, and a put-back job takes no place in the poll before its next try (as built the generic lane sleeps on a
    retry and claims oldest first, so one such job would stall its lane).
+
+<a id="unreadable-family-limits"></a>**A job in flight whose payload cannot be read, on a lane without a
+gap-filler** (review rows NL-2, NL-2a; controller calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**: as
+built such a job is ended by a used slot alone, and on Sui by nothing). [The rule](job-api.md#unreadable-in-flight)
+holds on every family; its end and its slot are two questions.
+
+*The end.* The job's own transaction, seen, decides as on every lane. Unseen for the family's limit, the job ends
+`consumed` with `unknown:` and the hash sent. The limit is the longest validity this node signs into a transaction
+of that family: a constant of the lane, never a value of the lost payload. A family whose transactions carry no
+limit takes ten minutes, since `consumed` with `unknown` says nothing false of a transaction that lands later. The
+limit is counted by the chain's own time, rounds or blocks at finalised reads, never by the node's clock, from the
+first round after the restart in which the transaction was unseen, and anew at each restart. The job is followed
+beside the lane, which does not wait for it (Hedera's lane does, for its fill).
+
+*The slot.* The lane signs its next transaction at the sequence the chain shows. Where the chain takes exactly
+one of two transactions at one slot, the old and the new exclude each other, and a new job that lost the slot to
+the old transaction goes back to `queued` (point 4). Where two on one slot do harm, no second one is signed on it:
+on Sui two transactions on one version of an owned object can lock it until the epoch ends, so the lane goes on
+with another gas coin and the job's coin stays reserved, after the job's end and over restarts, until its version
+moved or it is deleted ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010)): the end of a job frees no coin. The
+lane's health names a coin so reserved (`scaas_lane_reserved_coin`), and the journal's bound stands: at 16
+unresolved transactions the lane takes no job (`LANE_JOURNAL_FULL`).
+
+| Family | Limit: unseen for | What frees the slot |
+|---|---|---|
+| Hedera | 600 s (the relay's own transaction is valid at most 180 s) | the gap-filler, at the standing account nonce ([hedera.md](../networks/hedera.md#hedera-unreadable-in-flight)) |
+| NEAR | the chain's `transaction_validity_period`, in blocks, read from the chain; unread, the job stays open | the access key's nonce: one of two; or the block hash the transaction names too old |
+| Cosmos | 600 s: none signed (no `timeout_height`) | the account sequence: one of two |
+| Aptos | `params.tx_ttl_s` (600 s by default) | the sequence number: one of two; or the expiration passed |
+| Solana | 600 s: none signed (a durable nonce) | the lane advances its nonce at every start: a transaction signed before can land no more |
+| Algorand | 1,000 rounds | no slot: a later round is no used slot, and two groups do not exclude each other |
+| Soroban | 3,600 s | the account sequence: one of two; or `max_time` passed |
+| GRAM | the longest `valid_until` the lane signs: `LANE_TTL`, 30 days (as built refused further ahead only for a call to a token wallet and for a payment) | the wallet's `seqno`: one of two; or `valid_until` passed |
+| Sui | 600 s: none signed (as built `TransactionExpiration::None`; NET-SUI-0010's epoch expiration is SPECIFIED) | no time and no job's end: another gas coin, the job's coin reserved until its version moved or it is deleted |
+
+Tests (to write), each with its control one round, second or block before the limit:
+`adapter::tests::{an_unreadable_job_ends_consumed_unknown_at_the_lanes_limit,
+the_limit_is_counted_by_the_chains_time_from_the_first_unseen_round,
+a_job_that_lost_its_slot_to_an_unreadable_jobs_transaction_goes_back_to_queued}`, the first for each family of the
+table; `sui::tests::an_unreadable_jobs_coin_stays_reserved_over_a_restart` (the job ended, the node restarted: the
+next job is signed on another coin; the coin's version moved: free). Mutants `unreadable-limit-by-the-node-clock`,
+`unreadable-limit-from-the-payload`, `unreadable-job-dead-at-its-slot`, `sui-reserved-coin-freed-at-the-jobs-end`.
+
+<a id="sent-before-refused-build"></a>**A job sent before whose build is refused** (the families' runner; controller
+call 2026-12-26; owner: no, the owner may override; **SPECIFIED**: the code is on branch `node-generic-lane`,
+uncompiled). A job sent before whose build is refused while its nonce reads unused goes back to the queue, the
+attempt counted; it ends `dead` only when a claim at least one minute after the first such refusal finds the same.
+Sent before means `sent: true` on the row, or sent and put back by this process. The time of the first refusal is
+kept in memory and starts anew at a restart. The sentence covers every `dead` from a refused build of such a job: a
+transaction of it may still be on its way, and no job is `dead` while one may land. The EVM lane has its own runner
+and is not under this sentence.
 
 Tests (to write), each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
 an_answer_without_a_height_is_unread, an_answer_of_another_block_is_unread,

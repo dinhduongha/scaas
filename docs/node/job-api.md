@@ -2277,11 +2277,25 @@ shape of another release, met at a restart or after an upgrade), is never `dead`
 cannot build its work, so it has no consumption read, and another relayer may have landed the same signed call. Its
 own successful receipt makes it `mined`. Anything else that settles it (its own receipt that failed, its slot taken
 by another transaction or by a gap-filler, its claim after it was put back) ends it `consumed` with an error that
-starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. A job never sent whose payload cannot be
-read stays `dead` "bad payload". On the pull path the row's optional `sent: true` tells the two apart: it says that
-a transaction of the job was recorded before this claim; absent, none was, and the job ends as today. When its slot
-is filled is the lane's own rule: the EVM lane's [cold start](submit-lanes.md#NODE-LANE-0004) keeps its timing,
-[Hedera](../networks/hedera.md#hedera-unreadable-in-flight) waits ten minutes of the chain's time.
+starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. On a lane without a gap-filler none of
+these has to happen, so there the job also ends, the same way, once its transaction was unseen for the lane's own
+limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent whose
+payload cannot be read stays `dead` "bad payload". On the pull path the row's `sent: true` tells the two apart: it
+says that a transaction of the job was recorded before this claim. **The pull source declares that it sends the
+field** (review row NL-1): `node_config`'s answer says so in a named boolean, read at the node's start. From a source
+that declares it, a row without `sent` had no transaction recorded, and the job is `dead`. From one that does not, a
+claimed job whose payload cannot be read ends `consumed` with `unknown: not known whether a transaction was sent`,
+never `dead`: a sent job that an older build put back may have landed. The job shape changes, so `ops.md` carries
+the note for operators: the declaration, the field, and that a source without them gets `consumed` for every such
+job. When its slot is filled is the lane's own rule: the EVM lane's [cold start](submit-lanes.md#NODE-LANE-0004)
+keeps its timing, [Hedera](../networks/hedera.md#hedera-unreadable-in-flight) waits ten minutes of the chain's time,
+the other families follow their table.
+
+Tests (to write), each with its control: `submit::tests::{a_sent_job_that_cannot_be_read_ends_consumed_unknown,
+a_job_never_sent_that_cannot_be_read_is_dead, an_unreadable_job_of_a_source_without_sent_ends_consumed_unknown}` (a
+row with `sent: true`; one without it from a source that declares the field; one without it from a source that does
+not), the same three on the generic lane in `adapter::tests`; the Hedera and family tests are named beside their
+rules. Mutants `unreadable-sent-job-dead`, `unreadable-job-sent-again`, `undeclared-source-dead`.
 
 | From | To | Who |
 |---|---|---|
@@ -2435,8 +2449,8 @@ Transitional (BUILT). The node pulls work from the client database over the clie
 
 | Method | Caller key | In | Out / effect |
 |---|---|---|---|
-| `node_config` | relay worker or indexer | `evm_chain_number, relayer_address?` | chain params, finality, `indexed_block`, token `[{address, decimals}]`, `journal_max_nonce` and `inflight` (jobs `nonce_leased/signed/broadcast` of the relayer, with payload) for cold start |
-| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first; (SPECIFIED) optional `sent: true` on a job a transaction was recorded for before ([unreadable in flight](#unreadable-in-flight)); absent = none recorded |
+| `node_config` | relay worker or indexer | `evm_chain_number, relayer_address?` | chain params, finality, `indexed_block`, token `[{address, decimals}]`, `journal_max_nonce` and `inflight` (jobs `nonce_leased/signed/broadcast` of the relayer, with payload) for cold start; (SPECIFIED) a named boolean that says its `relay_poll` rows carry `sent` ([unreadable in flight](#unreadable-in-flight)) |
+| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first; (SPECIFIED) `sent: true` on a job a transaction was recorded for before ([unreadable in flight](#unreadable-in-flight)); absent = none recorded, from a source whose `node_config` declares the field; from any other source absent says nothing |
 | `relay_claim` | relay worker | `job_ids, worker` | the ids claimed (CAS `UPDATE … WHERE chain_state='queued' RETURNING id`) |
 | `relay_report` | relay worker | `job_id, chain_state, tx_hash?, outer_nonce?, error?` | transition per the client's allowed-transition table |
 | `chain_event_ingest` | indexer | `evm_chain_number, from_block, to_block, to_block_hash, events[]` | record events + apply effects + advance the cursor, **one transaction** |

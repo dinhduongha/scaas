@@ -256,6 +256,7 @@ Node, chains, jobs, lanes, RPC, store (SPECIFIED):
 | `scaas_submit_replacements_total` | counter | `chain`, `kind` (`bump`, `gapfill`, `resend`) | [submit-lanes.md#nonce-plan](submit-lanes.md#nonce-plan) |
 | `scaas_submit_reverted_total` | counter | `chain`, `class` (`race`, `other`) | [NODE-OPS-0006](#NODE-OPS-0006) |
 | `scaas_lane_inflight` | gauge | `chain`, `lane` | `signed` + `broadcast` rows + adopted nonces |
+| `scaas_lane_reserved_coin` (SPECIFIED: branch `node-generic-lane`, uncompiled) | gauge | `chain`, `lane`, `coin` | Sui: a gas coin kept out of the lane's choice by an unresolved transaction, after its job's end too, until its version moved or it is deleted ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010)) |
 | `scaas_lane_head_stuck_seconds` | gauge | `chain`, `lane` | seconds since `nonce_at(latest)` last advanced while `latest ≤ journal_max`; 0 otherwise (covers adopted nonces) |
 | `scaas_lane_foreign_nonce` | gauge 0/1, latched until the lane leases again | `chain`, `lane` | foreign-nonce state ([store.md#durability](store.md#durability); the counter stays) |
 | `scaas_lane_cost_native_total` | counter | `chain`, `lane` | measured fee paid ([NODE-OPS-0011](#NODE-OPS-0011)) |

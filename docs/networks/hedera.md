@@ -225,11 +225,16 @@ fill). The lane fills the slot only after the transaction was unseen for 10 minu
 block, read from the first endpoint, never by the node's clock. The 10 minutes count from the first round after the
 restart in which it was unseen, and anew when it is seen pending; the fill is sent only while the lane account's
 committed nonce still stands at the slot. A transaction on Hedera is valid for at most 180 seconds (the network's
-setting `transaction.maxValidDuration`; Hedera's documentation, transaction properties, read 2026-12-26), so none is
-still on its way then. The job ends by
+setting `transaction.maxValidDuration`; Hedera's documentation, transaction properties, read 2026-12-26), so no
+transaction the relay made of the job is still on its way then. The signed bytes themselves carry no time, and
+whoever holds them can have them wrapped again until the nonce is used: which is why the fill is sent only at the
+standing nonce and the job ends `consumed`, never `dead`. The job ends by
 [the rule of a job in flight that cannot be read](../node/job-api.md#unreadable-in-flight): its own successful receipt
 makes it `mined`, at any time, after the fill too; anything else ends it `consumed` with `unknown`; it is never `dead`,
-never back in the queue and never sent again.
+never back in the queue and never sent again. Tests (to write):
+`hedera::tests::{an_unreadable_jobs_slot_is_not_filled_before_ten_minutes_of_chain_time,
+the_unseen_count_starts_anew_when_seen_pending}` (the first with the node's clock an hour ahead and the chain's time
+at 9 minutes: no fill; at 10: the fill); mutant `unread-fill-by-the-node-clock`.
 A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
 kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
