@@ -41,9 +41,7 @@ forge, the suites that read the row (PqzStateGas, MtxSplitOverhead, PqzThreeKeys
   PqzProofStoreGas, PqzPackGas, Gas8037ProofHash, PublicWrapsKind5) | B | 0 | 200 passed, 0 failed, 4 skipped (an n2048 test, inherited)
 SDK_GAS_SEEN=true forge test {test/gas/*,test/pqchat/PqChatSdkGas}.t.sol | B | 0 | 78 passed, 0 failed
 gas-inputs.py --check, t13-pool.py --check, add-schedule.py --check, check-provisional-ids.py, scripts/bench/test_bench.py | B | 0 | ok
-# NOT in part B: the hidden deposit's rows, which hold op 1's price: test/vectors/pqz-pool-gas/n2304-kmax4096.json and their copies in
-# test/vectors/sdk_gas/PqzToken.json. They are written by the manual CI job pqz-pool-gas-write; until then test/pqz/pool/PqzPoolGas and
-# PqzPoolRelease are expected red on those rows, NOT RUN here.
+# The hidden deposit's rows, which hold op 1's price, are part C.
 # clients/scaas-sdk/gas/gas-8037-table.json is not regenerated: against its own inputs it was stale before this branch (729 rows moved,
 # 11 absent; no CI step checks it), op 1 moves 36 of its rows.
 #
@@ -113,3 +111,38 @@ pqz_mtxConfidentialTransferSingle_used_wrapped | 26,872,814 | 27,700,806
 pqz_mtxConfidentialTransferSingle_used_wrapped_reg | 26,878,812 | 27,706,804
 pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular | 5,168,112 | 5,996,104
 pqz_mtxConfidentialTransferSingle_used_wrapped_regular | 5,162,114 | 5,990,106
+#
+# Part C: the hidden deposit's pins, by the manual CI job pqz-pool-gas-write (run 51914093558 at 91df8cd84, green at the three sets)
+# 28 rows with a precompile call move (24 with the auditor's row, + 827,992; 4 without, + 467,055: op 1's + 828,000 and + 467,000
+# within one step of the stand-in's loop); the 4 OFFCHAIN rows make no call and stay; no other row moves. Regular, total and tx move
+# alike, state and calldata do not. sdk_gas/PqzToken.json: the copies of regular and total. n2048-kmax1024 and n2560-kmax16384: the
+# job's files equal the tree's byte for byte. generate.py --check, sdk_gas.py check: ok.
+key | regular old | regular new
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L0U1 | 5,735,948 | 6,563,940
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_mds_chain_A1C1L1U1 | 5,735,948 | 6,563,940
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k12_precompile_p2_chain_A1C1L0U1 | 5,266,610 | 6,094,602
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U0 | 4,869,964 | 5,337,019
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C0L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U0 | 4,869,964 | 5,337,019
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_all_A0C1L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_mds_named_A1C0L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C0L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_all_A0C1L0U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_UAEnvelope_k4_precompile_p2_named_A1C1L1U1 | 5,251,841 | 6,079,833
+pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L0U1 | 5,517,147 | 6,345,139
+pqz_pool_mtxPoolDepositHidden_k12_precompile_mds_chain_A1C1L1U1 | 5,517,147 | 6,345,139
+pqz_pool_mtxPoolDepositHidden_k12_precompile_p2_chain_A1C1L0U1 | 5,047,809 | 5,875,801
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U0 | 4,660,327 | 5,127,382
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C0L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L0U0 | 4,660,327 | 5,127,382
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_all_A0C1L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_named_A1C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_named_A1C0L1U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C0L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C1L0U1 | 5,041,845 | 5,869,837
+pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_named_A1C1L1U1 | 5,041,845 | 5,869,837
