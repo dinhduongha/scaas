@@ -848,7 +848,9 @@ impl super::Confidential {
     /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
     /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
     /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `PaymentLanded`, by either route;
-    /// `LaneCommitted`: what was sent of it from a note may still land, or another reference than that of an operation that may;
+    /// `LaneCommitted`: what was sent of it from a note, from another account or of another token or chain may still land, which a
+    /// review by that route, account, token and chain names (`warning.live`, `live.<n>`); or this is another reference than that of
+    /// an operation that may;
     /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
     /// known; `PreparedStale`: another call changed the payment
     /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;

@@ -468,8 +468,12 @@ struct T {
 }
 
 async fn open(p: ChainProfile, store: Arc<MemoryStore>) -> Arc<Sdk> {
+    open_all(vec![p], store).await
+}
+
+async fn open_all(chain_profiles: Vec<ChainProfile>, store: Arc<MemoryStore>) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        chain_profiles: vec![p],
+        chain_profiles,
         store,
         authenticator: None,
         rp_id: None,
@@ -690,6 +694,22 @@ impl T {
             store: self.store.clone(),
             chain_profile: self.chain_profile.clone(),
         }
+    }
+
+    /// The same wallet over the same store, with a second chain "far" whose contracts are those of this one.
+    async fn and_far(self) -> T {
+        let c = fake();
+        state_on(&c);
+        let mut far = self.chain_profile.clone();
+        (far.key, far.chain_uid) = ("far".into(), fake_chain::elsewhere(&c));
+        let url = serve(c).await;
+        far.rpc.truncate(1);
+        far.rpc[0].url = url.clone();
+        far.gateways[0].url = url;
+        let s = open_all(vec![self.chain_profile.clone(), far], self.store.clone()).await;
+        let pass = Unlock::Passphrase(sec(PASS));
+        s.vault().unlock(self.seed.clone(), pass).await.unwrap();
+        T { s, ..self }
     }
 
     /// The same wallet over the same store, started again.
@@ -2510,13 +2530,22 @@ async fn taxpay_id_is_per_payee() {
 /// asks for a review, the review reads anew, writes over it and says so. What was sent on that token answers first.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_record_of_another_token_is_lost() {
-    let t = T::one().await;
     let two = format!("0x{}", "c2".repeat(20));
+    for (chain, token) in [("local", two.as_str()), ("far", TOKEN)] {
+        another_token_or_chain(chain, token).await;
+    }
+}
+
+async fn another_token_or_chain(chain: &str, two: &str) {
+    let t = T::one().await.and_far().await;
     let slot = |of: &str| hex(&add(&map_slot(&pad(&addr(of)), &be(8)), 1));
-    t.all(|c| twin(c, TOKEN, &two, (FACTORY, [slot(TOKEN), slot(&two)])));
+    if chain == "local" {
+        t.all(|c| twin(c, TOKEN, two, (FACTORY, [slot(TOKEN), slot(two)])));
+    }
     let one = t.pay("a");
     let other = ZetherTaxPayment {
-        token: two.clone(),
+        chain: chain.into(),
+        token: two.into(),
         ..one.clone()
     };
     // seen on the wrong token, nothing sent
@@ -2529,7 +2558,14 @@ async fn taxpay_record_of_another_token_is_lost() {
     assert!(of(&t.review(&other).await.unwrap(), "warning.record").is_none());
     // the first token again: that one's record is the lost one now
     assert_eq!(code(t.prepare(&one, &v.confirm).await), CHANGED);
-    t.submit(t.both(&one).await.unwrap()).await;
+    // of two builds prepared before either was sent one is sent
+    let late = t.both(&other).await.unwrap();
+    let first = t.both(&one).await.unwrap();
+    let q = t.s.op().quote(late.clone(), SubmitPath::Gateway).await;
+    t.submit(first).await;
+    let late = t.s.op().submit(late, q.unwrap()).await;
+    assert_eq!(code(late), "PreparedStale");
+    assert_eq!(state::rows(&t.s).await.unwrap().len(), 1);
     // what was sent there binds the payment here, its record kept or not, and stays as it was
     let stored = || {
         let mut all = Value::Null;

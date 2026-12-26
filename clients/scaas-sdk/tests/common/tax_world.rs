@@ -387,6 +387,31 @@ pub async fn one_node() -> World {
     world(1, scaas_rpc::Class::Named, scaas_rpc::Policy::Failover).await
 }
 
+/// [`one_node`] with a second chain "far" whose contracts are those of the first.
+#[allow(dead_code)] // the taxed payments' suite only
+pub async fn two_chains() -> World {
+    let mut p = None;
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |x| {
+        p = Some(x.clone())
+    })
+    .await;
+    let p = p.unwrap();
+    let c = fake();
+    tax_state(&c);
+    let mut far = p.clone();
+    (far.key, far.chain_uid) = ("far".into(), crate::fake_chain::elsewhere(&c));
+    far.rpc = vec![endpoint(&serve(c.clone()).await)];
+    far.gateways = vec![endpoint(&serve(c).await)];
+    let (s, seed, store) = sdk_on(vec![p, far]).await;
+    World {
+        s,
+        seed,
+        store,
+        ..w
+    }
+}
+
 /// 100 net and 10 tax to key 0 in class 1, no fee.
 pub fn payment(seed: &str, id: &str) -> PqzTaxPayment {
     PqzTaxPayment {

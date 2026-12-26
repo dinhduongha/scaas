@@ -1029,9 +1029,19 @@ async fn taxpay_id_is_per_payee() {
 /// asks for a review, the review reads anew, writes over it and says so. What was sent on that token answers first.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_record_of_another_token_is_lost() {
-    let w = one_node().await;
-    let two = second_token(&w);
+    for chain in ["local", "far"] {
+        another_token_or_chain(chain).await;
+    }
+}
+
+async fn another_token_or_chain(chain: &str) {
+    let w = two_chains().await;
+    let two = match chain {
+        "local" => second_token(&w),
+        _ => TOKEN.to_owned(),
+    };
     let other = || PqzTaxPayment {
+        chain: chain.into(),
         token: two.clone(),
         ..w.pay("a")
     };
@@ -1047,7 +1057,14 @@ async fn taxpay_record_of_another_token_is_lost() {
     assert!(!lost(&fit(other()).await.unwrap()));
     // the first token again: that one's record is the lost one now
     assert_eq!(code(build(&w, w.pay("a")).await), "TaxReadUnconfirmed");
-    let op = sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    // of two builds prepared before either was sent one is sent
+    let late = pay(&w, other()).await.unwrap();
+    let first = pay(&w, w.pay("a")).await.unwrap();
+    let q = w.s.op().quote(late.clone(), SubmitPath::Gateway).await;
+    let op = sent(&w, first).await;
+    let late = w.s.op().submit(late, q.unwrap()).await;
+    assert_eq!(code(late), "PreparedStale");
+    assert_eq!(stored(&w).await["ops"].as_array().unwrap().len(), 1);
     // what was sent there binds the payment here, its record kept or not
     let held = stored(&w).await;
     for tax in [held["tax"].clone(), json!({})] {

@@ -863,6 +863,23 @@ pub fn twin(c: &Fake, from: &str, to: &str, (at, slots): (&str, [String; 2])) {
     }
 }
 
+/// Makes `c` another chain, its contracts, domains and gateway that one's: its `chain_uid`.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn elsewhere(c: &Fake) -> String {
+    let mut c = c.lock().unwrap();
+    c.genesis = format!("0x{}", "77".repeat(32));
+    let (was, now) = (uid(), uid_of(&c.genesis));
+    for code in c.code.values_mut() {
+        *code = code.replace(&was[2..], &now[2..]);
+    }
+    for d in c.domains.values_mut() {
+        d.1 = now.clone();
+    }
+    let gw = c.gw_info.to_string().replace(&was, &now);
+    c.gw_info = serde_json::from_str(&gw).unwrap();
+    now
+}
+
 pub fn fake() -> Fake {
     Arc::new(Mutex::new(Chain::default()))
 }

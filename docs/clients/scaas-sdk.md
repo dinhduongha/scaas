@@ -502,8 +502,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
   since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
   review whose record is lost carries `warning.record`; a record of another token or chain is a lost one, which that review writes
-  over and a prepare answers with `TaxReadUnconfirmed`. A review that follows a refusal with nothing changed, or that no gateway
-  can take
+  over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes over the
+  record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with nothing
+  changed, or that no gateway can take
   now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
   (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
   reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing, not even what it sees of an
