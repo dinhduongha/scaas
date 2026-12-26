@@ -244,7 +244,10 @@ is configured for it: scaas-rpc T24.10, owner 2026-11-18), `max_min_fee` and `ma
 empty list or `add_key_native` is a startup error). Job `payload` = hex of label ‖ ARC-4 `MetaOp`, `signature` = hex of
 the entry's `auth`, `contract` = the token app id; a relay fee adds `op.extra.call` and the target's `accounts`,
 `apps`, `boxes` and `carries` (any other key refused). Tx id = `0x` + hex of the lane's main transaction's txid.
-Confirmed ⇒ mined (one round); a pool error ⇒ reverted, never requeued; there is no refund on Algorand, so
+Confirmed ⇒ mined (one round); a pool error ⇒ reverted, never requeued (as built; **SPECIFIED** change,
+[NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026): a pool error is no outcome, the job stays `broadcast`
+until a round past the group's `LastValid` is read, and the lane box read at that round decides); there is no refund
+on Algorand, so
 `op_consumed` answers for every job kind. Quote = the group's pooled fee + its MBR payments (no resend term: a group
 lands at most once). Fee per transaction = max(min fee, algod `fee` per byte × the widest signed size), + one min fee per
 inner transaction. Startup: genesis = network; every app exists and its approval and clear hashes equal

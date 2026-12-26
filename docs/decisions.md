@@ -243,6 +243,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-LANE-0024](decisions/NODE-LANE-0024.md) | Per-lane in-flight depth: tunable default 16 | current | yes |
 | [NODE-LANE-0025](decisions/NODE-LANE-0025.md) | Breaker per (from, selector) for self-calls | current | no |
 | [NODE-LANE-0080](decisions/NODE-LANE-0080.md) | Six-member Family enum | superseded | no |
+| [NODE-LANE-0026](decisions/NODE-LANE-0026.md) | A failed transaction ends its job only once the chain shows that it can never land again | current | no |
 
 ## 6. Node — Indexer and feeds
 
@@ -1055,6 +1056,8 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [NET-COS-0012](decisions/NET-COS-0012.md) | Cosmos target: MetaCall/MetaTransfer JSON, Mtx messages | current | yes |
 | [NET-COS-0080](decisions/NET-COS-0080.md) | Cosmos passkey v1 derived address | superseded | no |
 | [NET-COS-0081](decisions/NET-COS-0081.md) | Cosmos passkey v2 20-byte derived address | superseded | yes |
+| [NET-COS-0013](decisions/NET-COS-0013.md) | A transaction listed in a block was executed; without that block's results the job ends by its nonce | current | no |
+| [NET-COS-0014](decisions/NET-COS-0014.md) | A transaction in a block that failed before its sequence was used is not settled; one that lost its sequence is built again | current | no |
 
 ## 30. Networks — Soroban
 
