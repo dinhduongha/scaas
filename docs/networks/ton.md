@@ -135,7 +135,9 @@ metaop$_ domain:bits120 network:int32 op:uint8 amount:uint128 nonce:uint64 valid
   `network` in the cell.
 - Pruning: `lanes` has two generations rotated every `LANE_TTL` (highload-wallet style): an entry written at t lives
   until ≥ t + LANE_TTL, and an op that ran at t is expired after t + LANE_TTL, so a dropped entry can never replay
-  ([NET-ALL-0001](README.md#NET-ALL-0001)). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
+  ([NET-ALL-0001](README.md#NET-ALL-0001)). When a zero or lower lane read after the deadline still says "not spent" is
+  decided from the wallet's `rotatedAt` and the account's own shard block time
+  ([NODE-LANE-0009](../node/submit-lanes.md#expiry-gram-window); SPECIFIED). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
   sandbox ≈ 0.00015 GRAM per entry per year), so a heavy, long-lived wallet is never frozen.
 
 <a id="NET-TON-0006"></a>**NET-TON-0006** — **The GRAM network domain is the `global_id` read on chain from config parameter
