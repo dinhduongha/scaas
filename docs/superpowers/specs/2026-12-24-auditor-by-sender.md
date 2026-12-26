@@ -441,8 +441,8 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   envelope key, the sender's own counters and bound, the node's `TX_EXCEEDS_CHAIN_LIMIT`. `AuditorKeyMoved` is
   on that list for PQZ rows only ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of
   2026-12-25, condition (2), and [ABS-0007](#ABS-0007)'s table: a Zether auditor's key is never rotated in
-  place, so on a Zether row the name opens no rebuild; as merged the name stood on the list for every row, and
-  the code that keeps it to PQZ rows is drafted on branch `pqz-pool-l4-draft`, `op/row.rs`, not committed).
+  place, so on a Zether row the name opens no rebuild; `clients/scaas-sdk/src/op/row.rs`, tests
+  `pqz_rebuild_is_the_refused_payment_only` and `zether_rebuild_after_a_named_refusal_only`).
   `StaleKeyVersion`, PQZ's `Expired(uint256)` and a refused proof open none for it: that attempt stays an
   operation of its own until its `validUntil` or its nonce ends it. If the rebuilt payment then meets "nonce
   spent", that alone does not say the earlier signed bytes landed: each attempt of the payment is read from the
