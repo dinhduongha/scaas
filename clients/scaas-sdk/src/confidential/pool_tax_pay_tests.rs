@@ -8,7 +8,7 @@ use crate::confidential::pool_read::tests::{
     chain_derived,
     fake_chain::{twin, Fake, CHAIN_ID},
 };
-use crate::confidential::pool_store::{names, remove};
+use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::words::map_slot;
 use crate::confidential::zether_tax::tests::kem_holder;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
@@ -387,16 +387,38 @@ impl S {
         }
     }
 
-    /// The record of the only payment is lost.
-    async fn lose_record(&self) {
+    /// The record of the payment that was sent is `how`; "exchanged": with that of the other payment.
+    async fn lose_record(&self, how: &str) {
         let r = &self.t.d.r;
         let at = At::of(self.sdk(), "local", &r.token).unwrap();
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
         let of_tax = |n: &&crate::confidential::pool_store::Name| format!("{n:?}").contains("tax-");
-        let one = all.iter().find(of_tax).unwrap();
-        remove(&shelf, one).await.unwrap();
+        let sent = state::rows(self.sdk()).await.unwrap();
+        let sent = sent[0].payment.as_ref().unwrap();
+        let sent = sent.strip_prefix("zether:").unwrap();
+        let own = |n: &&pool_store::Name| format!("{n:?}").contains(sent);
+        let one = all.iter().filter(of_tax).find(own).unwrap();
+        let text = pool_store::get(&shelf, one).await.unwrap().unwrap();
+        match how {
+            "deleted" => remove(&shelf, one).await.unwrap(),
+            "changed" => {
+                let mut form: Value = serde_json::from_str(&text).unwrap();
+                let ct = form["ct"].as_str().unwrap();
+                let first = if ct.starts_with('A') { "B" } else { "A" };
+                form["ct"] = json!(format!("{first}{}", &ct[1..]));
+                pool_store::put(&shelf, one, &form.to_string())
+                    .await
+                    .unwrap();
+            }
+            _ => {
+                let two = all.iter().filter(of_tax).find(|n| !own(n)).unwrap();
+                let other = pool_store::get(&shelf, two).await.unwrap().unwrap();
+                pool_store::put(&shelf, one, &other).await.unwrap();
+                pool_store::put(&shelf, two, &text).await.unwrap();
+            }
+        }
     }
 
     async fn review(&self, r: &ZetherAnonTaxPay) -> Result<ZetherTaxReview, SdkError> {
@@ -1014,7 +1036,7 @@ async fn zpool_tax_pending_record_reused() {
     let p = s.pay(&r, &v.confirm).await.unwrap();
     assert_eq!(p.t.extra["p"]["taxAccount"], json!(hex(&s.ua(FEE))));
     // a record that is lost is read again
-    s.lose_record().await;
+    s.lose_record("deleted").await;
     let before = s.now().await;
     s.nothing(s.pay(&r, &v.confirm).await, CHANGED, &before, "lost")
         .await;
@@ -1537,26 +1559,41 @@ async fn taxpay_one_id_one_route() {
     assert_eq!(on_rows[0], on_rows[1]);
 }
 
-/// OPL-0010, 5: with its record lost the payment is built again from its own note alone, and the review says so.
+/// OPL-0010, 5: with its record gone, changed or another payment's, the payment is built again from its own note alone, and the
+/// review says so.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_lost_record_rows_bind() {
+    for how in ["deleted", "changed", "exchanged"] {
+        lost_record_rows_bind(how).await;
+    }
+}
+
+async fn lost_record_rows_bind(how: &str) {
     let s = S::new(2).await;
     (0..2).for_each(|i| s.takes(i, 0, None));
     let (a, b) = (s.note(V).await, s.note(V).await);
     let r = s.ask("a", a);
     let first = s.both(&r).await.unwrap();
     s.t.d.send(&first).await;
-    s.lose_record().await;
+    let other = s.review(&s.ask("b", b)).await.unwrap();
+    let own = s.review(&r).await.unwrap();
+    for v in [&other, &own] {
+        assert_eq!(of(v, "warning.record"), None, "{how}: before");
+    }
+    s.lose_record(how).await;
     let before = s.now().await;
     s.nothing(
         s.review(&s.ask("a", b)).await,
         "LaneCommitted",
         &before,
-        "another note",
+        how,
     )
     .await;
     let v = s.review(&r).await.unwrap();
-    assert!(of(&v, "warning.record").is_some() && of(&v, "live.0").is_some());
+    assert!(
+        of(&v, "warning.record").is_some() && of(&v, "live.0").is_some(),
+        "{how}"
+    );
     let again = s.pay(&r, &v.confirm).await.unwrap();
     assert_eq!(s.written(&again).nf, s.written(&first).nf);
     s.t.d.send(&again).await;
@@ -1954,7 +1991,7 @@ async fn taxpay_full_store() {
         s.nothing(full, "StateFull", &before, "at its submit").await;
         s.room(None);
         if overtaken {
-            s.lose_record().await;
+            s.lose_record("deleted").await;
             s.review(&r).await.unwrap();
             let late = op.submit(p, q).await;
             s.nothing(late, "PreparedStale", &before, "overtaken").await;
