@@ -10,7 +10,6 @@ use super::world::*;
 use crate::confidential::PqzAnonStepTwo;
 use crate::op::{Prepared, SubmitPath};
 use crate::SdkError;
-use serde_json::{json, Value};
 use std::future::Future;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Arc;
@@ -20,28 +19,6 @@ const NONE: PqzAnonNoteId = PqzAnonNoteId::Deposit { deposit_no: 77 };
 
 fn hex(b: &[u8]) -> String {
     crate::text::hex(b)
-}
-
-/// What the node was asked since the last call: each request's method and parameters, those of the state between two others in one
-/// order, since some are sent together.
-fn trace(w: &World) -> Vec<Value> {
-    let all = std::mem::take(&mut w.node.c.lock().unwrap().requests);
-    let one = |v: Value| match v {
-        Value::Array(a) => a,
-        v => vec![v],
-    };
-    let all = all
-        .iter()
-        .flat_map(|r| one(serde_json::from_str(r).unwrap()));
-    let mut all: Vec<Value> = all.map(|x| json!([x["method"], x["params"]])).collect();
-    let state = |x: &Value| {
-        let m = x[0].as_str().unwrap();
-        ["eth_call", "eth_getStorageAt", "eth_getCode"].contains(&m)
-    };
-    for reads in all.chunk_by_mut(|a, b| state(a) == state(b)) {
-        reads.sort_by_cached_key(Value::to_string);
-    }
-    all
 }
 
 /// `refused` and `proved` ask the same: the first refused as `Argument` with no proof, the second one proof. The refused one runs once
@@ -55,23 +32,23 @@ where
     let was = proofs();
     let mut asked = vec![];
     for _ in 0..2 {
-        trace(w);
+        traced(&w.node);
         assert_eq!(refused().await.err().unwrap().code(), "Argument");
-        asked = trace(w);
+        asked = traced(&w.node);
     }
     assert_eq!(proofs(), was, "refused before its proof");
     let out = proved.await.unwrap();
     assert_eq!(proofs(), was + 1);
     assert!(!asked.is_empty());
-    assert_eq!(asked, trace(w));
+    assert_eq!(asked, traced(&w.node));
     out
 }
 
 /// The review's quote of `p` asks the node nothing.
 async fn quoted(w: &World, p: &Arc<Prepared>, path: SubmitPath) {
-    trace(w);
+    traced(&w.node);
     let q = w.sdk.op().quote(p.clone(), path).await;
-    assert!(trace(w).is_empty(), "{:?}", q.map(|_| ()));
+    assert!(traced(&w.node).is_empty(), "{:?}", q.map(|_| ()));
 }
 
 fn withdraw(w: &World, note: PqzAnonNoteId, amount: u64) -> PqzAnonWithdraw {
@@ -239,10 +216,10 @@ async fn pool_step_two_prepare_requests_equal_for_every_outcome() {
             c.code.insert(blob, hex(&b));
         }
         w.scan().await;
-        trace(&w);
+        traced(&w.node);
         let c = w.sdk.confidential();
         let r = c.pqz_anon_deposit_complete(w.r.clone(), 0, UNTIL).await;
-        asked.push(trace(&w));
+        asked.push(traced(&w.node));
         match r {
             Ok(PqzAnonStepTwo::Ready { prepared }) if !lying => {
                 quoted(&w, &prepared, SubmitPath::Gateway).await;

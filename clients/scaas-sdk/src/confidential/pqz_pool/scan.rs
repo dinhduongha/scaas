@@ -21,7 +21,9 @@
 use super::asp::{lists, Lists};
 use super::door::{set, Handle, Tier};
 use super::kept::{Kept, Seen};
-use super::lines::{id_of, number, parsed, End, Found, Line, Note, Sealed, Who, Words, NO_DEPOSIT};
+use super::lines::{
+    does_not_read, id_of, number, parsed, End, Found, Line, Note, Sealed, Who, Words, NO_DEPOSIT,
+};
 use super::pages::{node_fault, token_json, El, End as Stop, Facts, Reader, State, NAMED_ASP};
 use super::records::{kept, Kind, Name, PqzShelf};
 use super::request::Dedications;
@@ -39,7 +41,6 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::Ordering::Relaxed;
 
 /// The most bytes an opening's text may have: PQP-0115's resend is seven named hex fields of fixed length, under 4 KiB.
 const OPENING_MAX: usize = 8 << 10;
@@ -120,7 +121,7 @@ pub enum PqzAnonNoteState {
     Revocable,
     /// another owner's: an own deposit for them, or a change passed to them
     Outgoing,
-    /// a word its line needs was not in this read
+    /// a word its line needs was not in this read, or does not read: no balance until it does
     Waiting,
     /// under `CREATOR`, a delivered note whose opening has `β = 0`
     Unpassed,
@@ -298,8 +299,7 @@ impl<'a> On<'a> {
 /// How a scan's read ended: what it holds, and the facts of the block it is whole at, or why it stopped.
 pub(crate) struct Read {
     pub st: State,
-    /// with the source of its last pin
-    pub end: Result<(Facts, Vec<usize>), SdkError>,
+    pub end: Result<Facts, SdkError>,
 }
 
 /// The kept read `was` on to the end of every list: at the next source of PKR-0005's round, then through the list, at most
@@ -361,16 +361,13 @@ pub(crate) async fn read(
                     if !st.pos.recorded.is_empty() {
                         // a version without its key: the key's answer is false, or the blob that names it. Which one is not
                         // known, so the next scan reads both again, at another source first
-                        (st.pos.unread, st.pos.asked) = (true, vec![src.clone()]);
+                        (st.pos.unread, st.pos.asked) = (true, vec![src]);
                     } else if st.keys.lacks() {
                         st.pos.silent = st.keys.silent.or(st.pos.silent);
                     } else {
                         (st.pos.asked, st.pos.silent) = (vec![], None);
                     }
-                    return Ok(Read {
-                        st,
-                        end: Ok((*f, src)),
-                    });
+                    return Ok(Read { st, end: Ok(*f) });
                 }
                 Stop::Spent(e) => return Ok(Read { st, end: Err(e) }),
                 Stop::Fresh => {
@@ -445,13 +442,12 @@ fn delivered(deposit_no: u64, leaf: u32) -> Id {
 /// The answer `a` over the records `c`; none where one of them does not read: they go back to `left` in halves, and the one record that
 /// fails by itself is left out.
 fn one_apart<'c, T>(
-    w: &Words<'_>,
     a: Result<Value, SdkError>,
     c: &'c [T],
     left: &mut Vec<&'c [T]>,
 ) -> Result<Option<Value>, SdkError> {
     match a {
-        Err(e) if w.unread(&e) => {
+        Err(e) if does_not_read(&e) => {
             let (first, rest) = c.split_at(c.len() / 2);
             if !first.is_empty() {
                 left.extend([rest, first]);
@@ -553,7 +549,7 @@ impl Words<'_> {
                     self.who.h.call("poolScan", &b, &PqzPoolHandles::default())
                 })
                 .await;
-            let Some(a) = one_apart(self, a, c, &mut left)? else {
+            let Some(a) = one_apart(a, c, &mut left)? else {
                 continue;
             };
             let held = c.iter().map(|(i, mark, t)| (key(i), (*mark, t.clone())));
@@ -679,7 +675,7 @@ impl Words<'_> {
                     self.who.h.call("poolScan", &b, &PqzPoolHandles::default())
                 })
                 .await;
-            let Some(a) = one_apart(self, a, c, &mut left)? else {
+            let Some(a) = one_apart(a, c, &mut left)? else {
                 continue;
             };
             self.opened(a, BTreeMap::new(), out)?;
@@ -742,7 +738,7 @@ impl Words<'_> {
             for (no, d) in (0..self.f.deposits).zip(&self.h.deposits) {
                 if d.depositor.0 == self.who.ua && !of.notes.contains_key(&(0, no)) {
                     out.push(match self.own(no).await {
-                        Err(e) if self.unread(&e) => Line::unread(no),
+                        Err(e) if does_not_read(&e) => Line::waiting(no),
                         l => l?,
                     });
                 }
@@ -877,7 +873,7 @@ impl Shown<'_> {
                 .and_then(|n| n.position)
                 .filter(|_| l.end == End::Live && !incoming),
             value: value(first),
-            live_value: match incoming || l.end == End::Ragequit {
+            live_value: match incoming || matches!(l.end, End::Ragequit | End::Waiting) {
                 true => PqzAnonAmount::Unknown,
                 false => value(last),
             },
@@ -1019,7 +1015,9 @@ async fn once(
     let sdk = on.who.sdk;
     let (chain_profile, _, pool) = evm(sdk, on.chain)?;
     let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
-    was.pos.unread |= zero;
+    if zero {
+        was = State::default();
+    }
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
     let factory = addr20(&factory.to_ascii_lowercase())?;
     let reader = Reader {
@@ -1030,7 +1028,7 @@ async fn once(
         ua: on.who.ua,
     };
     let Read { mut st, end } = read(&reader, &was, false).await?;
-    let (f, src) = match end {
+    let f = match end {
         Ok(f) => f,
         Err(e) => {
             // the read stopped: its place is kept, nothing else of it (PKR-0006); a store fault would hide why it stopped
@@ -1149,12 +1147,6 @@ async fn once(
         received: received.clone(),
     };
     let refused_lists = asp.refused.clone();
-    // what no root proves and does not read is not kept as read
-    let doubts = w.doubts(&st.pos.doubts).await?;
-    st.pos.doubt(doubts, &src);
-    if w.unread.load(Relaxed) {
-        (st.pos.unread, st.pos.asked) = (true, vec![src]);
-    }
     st.held.evidence = now;
     st.pos.tried.clone_from(&f.versions);
     kept.commit(&on.at, &st, Some(seen), staged, removed)
@@ -1288,6 +1280,23 @@ impl crate::confidential::Confidential {
                 let h = spend_handle(&sdk, &req)?;
                 let on = On::of(&sdk, &req, &h, Tier::Spend)?;
                 Ok(scan(&on, &req, None).await?.0)
+            })
+            .await
+    }
+
+    /// [`Self::pqz_anon_scan`] of the whole pool from position 0, whatever the store holds: the requests of a fresh wallet, from
+    /// the source any scan would take. For an auditor's UA the audit's next scan goes on from it. The user's own call alone: the
+    /// SDK never starts, schedules or offers it, and an app must not offer it from a line's state, least of all from `Waiting`.
+    /// Its source learns that this UA read everything again; one that served a false word learns that it did not read, one answer
+    /// a call, and answers the same again. The remedy for a line that waits is `strict_majority` or another list of nodes
+    /// (PQP-0117, ARCH-POS-0013). The same errors.
+    pub async fn pqz_anon_replay(&self, req: PqzAnonScanRequest) -> Result<PqzAnonNotes, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let h = spend_handle(&sdk, &req)?;
+                let on = On::of(&sdk, &req, &h, Tier::Spend)?;
+                Ok(once(&on, &req, None, true).await?.0)
             })
             .await
     }

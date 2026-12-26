@@ -184,6 +184,7 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 43] = [
     ("Confidential", "pqz_anon_receive_quote"),
     ("Confidential", "pqz_anon_receive_resume"),
     ("Confidential", "pqz_anon_receive_submit"),
+    ("Confidential", "pqz_anon_replay"),
     ("Confidential", "pqz_anon_request"),
     ("Confidential", "pqz_anon_request_auth"),
     ("Confidential", "pqz_anon_scan"),

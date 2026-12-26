@@ -14,7 +14,7 @@ use super::*;
 use crate::confidential::pool_shelf::put;
 use crate::vault::MemoryStore;
 use scaas_rpc::{Class, Policy};
-use scaas_ua::facade::pqz_pack::VP;
+use scaas_ua::facade::pqz_pack::{PKP, VP};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use PqzAnonNoteState as S;
@@ -840,18 +840,199 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
         let got = w.scan().await;
         let two = [(deposit(0), S::Waiting), (deposit(1), S::Spendable)];
         assert_eq!(states(&got), two, "{what}");
-        assert_eq!(got.notes[1].live_value, value(70), "{what}");
+        let live = [PqzAnonAmount::Unknown, value(70)];
+        assert_eq!(
+            [0, 1].map(|i| got.notes[i].live_value.clone()),
+            live,
+            "{what}"
+        );
         w.node.c.lock().unwrap().code.insert(ptr, good);
         let good = w.restored(OWNER).await;
         assert_eq!(good.notes[0].live_value, value(689), "{what}: the control");
-        // the same install, once a node answers right: what did not read is asked for again, and then no more
+        // the same install, once a node answers right: a version without its key is public and asked for again, a payout that does not read
+        // by the user's own reread alone
         w.later();
-        assert_eq!(w.scan().await.notes, good.notes, "{what}: healed");
+        let mut got = w.scan().await.notes;
+        if ["payee", "version"].contains(&what) {
+            assert_eq!(got[0].state, S::Waiting, "{what}");
+            traced(&w.node);
+            let c = w.sdk.confidential();
+            got = c.pqz_anon_replay(w.r.clone()).await.unwrap().notes;
+            // but the chain's own two words, which an open SDK has asked for once
+            let lists = |l: Vec<serde_json::Value>| -> Vec<_> {
+                let chain = |x: &serde_json::Value| x[0] == "eth_chainId" || x[1][0] == "0x0";
+                l.into_iter().filter(|x| !chain(x)).collect()
+            };
+            let reread = lists(traced(&w.node));
+            w.restored(OWNER).await;
+            let fresh = lists(traced(&w.node));
+            assert!(
+                reread == fresh,
+                "{what}: a reread asks what a fresh wallet asks"
+            );
+        }
+        assert_eq!(got, good.notes, "{what}: healed");
         w.asked();
         w.later();
         w.scan().await;
         assert!(!w.asked().contains(&"leaves 0+3".into()), "{what}: once");
     }
+}
+
+/// A change of one word of what a node serves, by name.
+type Altered = (String, Box<dyn Fn(&Node)>);
+
+/// `code` at `ptr` with the byte `at` altered.
+fn blob_byte(ptr: Address, (what, at): (&str, usize)) -> Altered {
+    let f = move |n: &Node| {
+        let mut c = n.c.lock().unwrap();
+        let code = c.code.get_mut(&low(ptr)).unwrap();
+        let mut b = crate::text::unhex(code).unwrap();
+        b[at] ^= 1;
+        *code = crate::text::hex(&b);
+    };
+    (format!("blob {what}"), Box::new(f))
+}
+
+/// Each word of the first records of `w`'s lists altered alone, to another and, of a field element, to one no field has.
+fn altered(w: &World) -> Vec<Altered> {
+    use alloy::primitives::U256;
+    let mut out: Vec<Altered> = vec![];
+    macro_rules! alter {
+        ($list:ident: $($what:literal |$r:ident| $do:expr;)*) => {$(
+            out.push((format!("{} {}", stringify!($list), $what), Box::new(|n: &Node| {
+                let mut s = n.s.lock().unwrap();
+                let $r = &mut s.$list[0];
+                $do;
+            })));
+        )*};
+    }
+    let s = w.node.s.lock().unwrap();
+    if !s.spends.is_empty() {
+        alter!(spends:
+            "kind" |r| r.nullifier.kind = 2;
+            "w" |r| r.nullifier.w ^= 1;
+            "salt" |r| r.nullifier.salt.0[0] ^= 1;
+            "fee" |r| r.nullifier.fee ^= 1;
+            "fee past u64" |r| (r.nullifier.fee, r.stepA.feeB) = (u64::MAX, 1);
+            "change below" |r| r.nullifier.changeIndex = 0;
+            "vMemo" |r| r.nullifier.vMemo[0] ^= 1;
+            "vMemo no element" |r| r.nullifier.vMemo[0] = u64::MAX;
+            "recipient" |r| r.nullifier.recipient.0[0] ^= 1;
+            "step A cw" |r| r.stepA.cw.w0 ^= U256::from(1);
+            "step A cw no element" |r| r.stepA.cw.w0 = U256::MAX;
+            "step A wMemo" |r| r.stepA.wMemo.0[0] ^= 1;
+        );
+    }
+    if !s.deliveries.is_empty() {
+        fn first(b: &alloy::primitives::Bytes) -> alloy::primitives::Bytes {
+            let mut b = b.to_vec();
+            if let Some(x) = b.first_mut() {
+                *x ^= 1;
+            }
+            b.into()
+        }
+        alter!(deliveries:
+            "kemCt" |r| r.delivery.kemCt = first(&r.delivery.kemCt);
+            "sealedNote" |r| r.delivery.sealedNote = first(&r.delivery.sealedNote);
+            "creatorMemo" |r| r.delivery.creatorMemo = first(&r.delivery.creatorMemo);
+        );
+    }
+    alter!(deposits:
+        "commitment" |r| r.commitment.w0 ^= U256::from(1);
+        "commitment no element" |r| r.commitment.w0 = U256::MAX;
+        "salt" |r| r.salt.0[0] ^= 1;
+        "denomination" |r| r.denomination ^= 1;
+    );
+    out
+}
+
+/// PQP-0117's Change of 2026-12-27, point 6: of every handle, the requests of this scan and of the next one tell nothing of what its key
+/// read. Each word of the records and of the payout's blob is altered in turn: whether it reads or not, a handle of other words for
+/// the same UA, to which nothing of the pool opens, asks the same of each node, and so did this one before the word was altered.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_request_tells_whether_a_record_reads() {
+    let mut paid = World::owner(false).await;
+    paid.keyed(1);
+    let own = wallet(OWNER);
+    let me = own.pqz_pool_spend(OWNER_UA).unwrap();
+    let a = paid.sim.public(1_000);
+    paid.merged(&a, 300, &me);
+    paid.land();
+    let ptr = payout_ptr(&paid.sim.spends[0].key);
+    let (u, v, to) = (1 + 16, 1 + 16 + PKP, 1 + 16 + PKP + VP);
+    let blob = [("salt", 1), ("u", u + 5), ("v_t", v + 5), ("payee", to)];
+
+    let mut owed = World::owner(true).await;
+    let a = owed.sim.public(1_000);
+    owed.sim.mine(&a, 300, How::StepA, Change::Kept);
+    owed.land();
+
+    let mut had = World::payee(false).await;
+    let a = had.sim.paid(400, false, (1, 5));
+    had.sim.theirs(&a, 100);
+    had.sim.sunk(70, false, (1, 6));
+    had.land();
+
+    let mut told = vec![];
+    for (name, w, words, tiers) in [
+        ("payout", &paid, OWNER, &[Tier::Spend, Tier::Full][..]),
+        ("step A", &owed, OWNER, &[Tier::Spend, Tier::Full]),
+        (
+            "received",
+            &had,
+            PAYEE,
+            &[Tier::Spend, Tier::Full, Tier::Incoming, Tier::Version(1)],
+        ),
+    ] {
+        let other = [PAYEE, OWNER][usize::from(words == PAYEE)];
+        let mut words_of = altered(w);
+        if name == "payout" {
+            words_of.extend(blob.map(|at| blob_byte(ptr, at)));
+        }
+        for tier in tiers {
+            let good = runs(w, (words, *tier), &|_| (), None).await;
+            assert!(
+                good.0.as_ref().is_ok_and(|n| !n.is_empty()),
+                "{name} {tier:?}"
+            );
+            let mut unread = 0;
+            for (what, bad) in &words_of {
+                let own = runs(w, (words, *tier), bad, None).await;
+                let none = runs(w, (other, *tier), bad, None).await;
+                unread += usize::from(own.0 != good.0);
+                if own.1 != none.1 {
+                    told.push(format!("{name} {tier:?} {what}: another handle"));
+                }
+                // whose key the payout is under is public: every reader asks for the key at the version the blob names
+                if own.1 != good.1 && what != "blob payee" {
+                    told.push(format!("{name} {tier:?} {what}: before {:?}", own.0));
+                }
+            }
+            assert!(unread > 2, "{name} {tier:?}: {unread}");
+        }
+    }
+    assert_eq!(told, Vec::<String>::new());
+}
+
+/// The same of an import: an opening that is taken, and one that is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_request_tells_whether_an_opening_is_taken() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(400, false, (1, 5));
+    let good = w.resend(0);
+    w.garbled(0);
+    w.land();
+    let mut bad: serde_json::Value = serde_json::from_str(&good).unwrap();
+    let ct = bad["sealedNote"].as_str().unwrap().to_owned();
+    let last = if ct.ends_with('0') { "1" } else { "0" };
+    bad["sealedNote"] = format!("{}{last}", &ct[..ct.len() - 1]).into();
+    let me = (PAYEE, Tier::Spend);
+    let taken = runs(&w, me, &|_| (), Some(&good)).await;
+    let refused = runs(&w, me, &|_| (), Some(&bad.to_string())).await;
+    assert_eq!(taken.0.unwrap().len(), 1);
+    assert_eq!(refused.0, Ok(vec![]));
+    assert_eq!(taken.1, refused.1);
 }
 
 /// A blob a record names has its code since the record's own transaction: a node that answers none is failed over, and its answer is

@@ -13,14 +13,13 @@
 use super::door::{set, Handle, Tier};
 use super::kept::Kept;
 use super::pages::{
-    blob_versions, el, paid_to, Deposit, Doubt, Facts, Held, KeyAt, Sink, Spend, HIDDEN, LANDED,
-    SUNK,
+    blob_versions, el, paid_to, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK,
 };
 use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
-use alloy::primitives::{Address, B256};
+use alloy::primitives::B256;
 use scaas_ua::facade::pqz::PQZL_SPLIT_ID;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
@@ -30,8 +29,6 @@ use scaas_ua::wallet::Error;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Mutex, PoisonError};
 
 /// A deposit delivery's leaf index while the deposit is in the sink; a change's deposit number.
 const NO_LEAF: u32 = u32::MAX;
@@ -58,10 +55,6 @@ pub(crate) struct Words<'a> {
     spends: BTreeMap<B256, &'a Spend>,
     /// each deposit's delivery record
     delivered: BTreeMap<u64, usize>,
-    /// a record did not read, by itself or with the wallet's own words: no root proves it, so the next scan asks for it again
-    pub unread: AtomicBool,
-    /// the blobs of public places that did not read ([`Doubt`])
-    doubted: Mutex<BTreeSet<Address>>,
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
@@ -134,7 +127,7 @@ crate::text::name_only!(Found, Sealed, Spent, Note, Line);
 
 impl Line {
     /// The own deposit `no` whose record does not read.
-    pub(crate) fn unread(no: u64) -> Line {
+    pub(crate) fn waiting(no: u64) -> Line {
         let root = Note {
             position: None,
             v: None,
@@ -210,14 +203,13 @@ impl Row {
     }
 }
 
-impl<'a> Words<'a> {
-    /// Whether `e` says that the words handed do not hold together: one record's fault, which stops its own line alone.
-    pub(crate) fn unread(&self, e: &SdkError) -> bool {
-        let bad = matches!(e, SdkError::Argument | SdkError::Ua(Error::Argument));
-        self.unread.fetch_or(bad, Relaxed);
-        bad
-    }
+/// Whether `e` says that the words handed do not hold together: one record's fault, which is its own line's state and stops no other. No
+/// request follows from it, in this scan or a later one: a key or a match chose the record (PQP-0117's Change of 2026-12-27).
+pub(crate) fn does_not_read(e: &SdkError) -> bool {
+    matches!(e, SdkError::Argument | SdkError::Ua(Error::Argument))
+}
 
+impl<'a> Words<'a> {
     pub(crate) fn new(
         who: &'a Who<'a>,
         (kept, h, f): (&'a Kept<'a>, &'a Held, &'a Facts),
@@ -236,45 +228,7 @@ impl<'a> Words<'a> {
                 .filter(|(_, d)| d.depositNo != NO_DEPOSIT)
                 .map(|(i, d)| (d.depositNo, i))
                 .collect(),
-            unread: AtomicBool::new(false),
-            doubted: Mutex::default(),
         }
-    }
-
-    /// The blob at `a` did not read. Its place is public: never a payout of the reader's own spend.
-    pub(crate) fn doubt(&self, a: Address) {
-        let l = self.doubted.lock();
-        l.unwrap_or_else(PoisonError::into_inner).insert(a);
-    }
-
-    /// `had` with what did not read since.
-    pub(crate) async fn doubts(
-        &self,
-        had: &BTreeMap<Address, Doubt>,
-    ) -> Result<BTreeMap<Address, Doubt>, SdkError> {
-        let mut all = had.clone();
-        let l = self
-            .doubted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        if l.is_empty() {
-            return Ok(all);
-        }
-        let places = self.h.places();
-        for a in l {
-            let p = *places.get(&a).ok_or(SdkError::Internal)?;
-            let (code, mut keys) = (self.kept.code(self.h, &a).await?, vec![]);
-            for (ua, version) in self.h.readers(self.f, &self.who.ua, p, &code) {
-                keys.push(self.kept.key(self.h, &ua, version).await?);
-            }
-            // what was asked of these very words stands
-            let new = Doubt::of(&code, &keys)?;
-            if !had.get(&a).is_some_and(|d| d.told == new.told) {
-                all.insert(a, new);
-            }
-        }
-        Ok(all)
     }
 
     /// The fields every reading call takes, no word in them.
@@ -333,14 +287,14 @@ impl<'a> Words<'a> {
         self.f.opening && self.deposit(no).is_some_and(|d| d.source == HIDDEN)
     }
 
-    fn sink(&self, no: u64) -> Option<&'a Sink> {
-        let i = self.h.sinks.binary_search_by_key(&no, |s| s.no).ok()?;
-        self.h.sinks.get(i)
-    }
-
     /// The step-1 credit of the hidden deposit `no` with its blob and, where that carries an auditor's copy, the auditor's key.
     async fn sink_row(&self, no: u64) -> Result<Option<Value>, SdkError> {
-        let Some(s) = self.sink(no) else {
+        let sinks = &self.h.sinks;
+        let Some(s) = sinks
+            .binary_search_by_key(&no, |s| s.no)
+            .ok()
+            .and_then(|i| sinks.get(i))
+        else {
             return Ok(None);
         };
         let code = self.kept.code(self.h, &s.blob()).await?;
@@ -404,10 +358,12 @@ impl<'a> Words<'a> {
         let Some(signer) = self.who.signer else {
             return Ok(None);
         };
-        let Some((s, k)) = self
-            .sink(no)
-            .zip(self.kept.key(self.h, &self.who.ua, d.keyVersion).await?)
-        else {
+        let sinks = &self.h.sinks;
+        let s = sinks
+            .binary_search_by_key(&no, |s| s.no)
+            .ok()
+            .and_then(|i| sinks.get(i));
+        let Some((s, k)) = s.zip(self.kept.key(self.h, &self.who.ua, d.keyVersion).await?) else {
             return Ok(None);
         };
         let mut record = pad(&k.ptr.into_array());
@@ -488,19 +444,12 @@ impl<'a> Words<'a> {
                 ..Default::default()
             };
             row = match self.call(&ask(&with)?, &keys) {
+                // what the key decides is this answer's alone, a credit that is not its own too: no later request tells it (ARCH-POS-0013)
                 Ok(r) => Some(r),
                 // the registered key of that version is another seed's or scope's: its amount is not this wallet's to read
                 Err(SdkError::Ua(Error::Argument | Error::PqzScopedKeyUnsupported)) => None,
                 Err(e) => return Err(e),
             };
-            // or a node's false words, of the step 1 or of the key: the deposit is not this wallet's by them, or its amount unknown
-            let read = match &row {
-                Some((r, _)) => r.end()? != End::Dropped,
-                None => false,
-            };
-            if let Some(s) = self.sink(no).filter(|_| !read) {
-                self.doubt(s.blob());
-            }
         }
         let (row, _) = match row {
             Some(r) => r,
@@ -558,12 +507,13 @@ impl<'a> Words<'a> {
                 .and_then(|n| n.position)
                 .ok_or(SdkError::Internal)?;
             let row = match self.step(&l, &entry, at, s).await {
+                Ok(row) if row.end()? != End::Dropped => row,
+                Err(e) if !does_not_read(&e) => return Err(e),
                 // it is spent, and by what does not read: waited for, no balance, and no other line's to stop
-                Err(e) if self.unread(&e) => {
+                _ => {
                     l.end = End::Waiting;
                     break;
                 }
-                r => r?,
             };
             // the first note of the answer is the line's last one, spent
             l.notes.pop();
@@ -628,7 +578,7 @@ impl<'a> Words<'a> {
         // a payout that the wallet's own seed does not encrypt again is a node's false word: the line goes on without it, by its
         // change's own memo or waiting
         let (mut row, mut carries) = match first {
-            Err(e) if paid.is_some() && self.unread(&e) => {
+            Err(e) if paid.is_some() && does_not_read(&e) => {
                 set(&mut b, "spends", json!([bare]))?;
                 self.call(&b, &none)?
             }

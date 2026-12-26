@@ -25,7 +25,13 @@ TASKS["11"] = [
     ),
     (
         'incoming-tier-sums-a-balance',
-        [(_D + 'scan.rs', 'match incoming || l.end == End::Ragequit {', 'match l.end == End::Ragequit {')],
+        [
+            (
+                _D + 'scan.rs',
+                'match incoming || matches!(l.end, End::Ragequit | End::Waiting) {',
+                'match matches!(l.end, End::Ragequit | End::Waiting) {',
+            )
+        ],
         _t('view_tiers_show_no_balance'),
         'assertion `left == right` failed',
     ),

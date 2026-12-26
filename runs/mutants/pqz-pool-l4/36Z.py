@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # The second reading of PR 2's fixes: N-1 (what a store keeps by name), N-2 (what a source left), N-3 (a kept decoy) and the record of a
 # stranger that `poolScan` answered `Argument` for. The helpers are 36R's.
-# M-1: a blob or a key that does not read is asked of another source. M-3: a kept decoy whose key another UA of the list had first. M-4: a
+# M-1: no later request tells whether a ciphertext read (ARCH-POS-0013). M-3: a kept decoy whose key another UA of the list had first. M-4: a
 # stranger's hidden deposit left out alone.
 
 
@@ -12,25 +12,25 @@ def _36z_ua(name, file, old, new, test, target="pqz_pool_scan"):
 
 _LEFT = "a_false_node_that_stops_answering_leaves_nothing_behind"
 _ALONE = "an_unreadable_payout_stops_its_own_line_alone"
-_NEXT = "what_one_node_said_is_asked_of_the_next"
-_LINK = "a_link_and_a_payout_one_node_said_are_asked_of_the_next"
-_OWN = "an_own_step_one_one_node_said_is_asked_of_the_next"
+_READS = "what_a_registry_key_reads_shows_in_no_request"
+_OWNS = "whether_an_own_step_one_reads_shows_in_no_request"
+_WALLET = "no_request_tells_whether_a_record_reads"
 _BAD = "a_strangers_hidden_deposit_is_left_out_alone"
 
 TASKS["36Z"] = [
     _lib(
         "N-1-an-empty-key-is-kept",
         f"{_P}/pages.rs",
-        'let lacks = k.key == "0x" || k.open_kem',
-        "let lacks = k.key.is_empty() || k.open_kem",
+        'if k.key == "0x" || k.open_kem',
+        "if k.key.is_empty() || k.open_kem",
         _ALONE,
         "unkeyed: healed",
     ),
     _lib(
         "N-1-a-version-without-a-key-is-kept-as-read",
         f"{_P}/scan.rs",
-        "(st.pos.unread, st.pos.asked) = (true, vec![src.clone()]);",
-        "(st.pos.unread, st.pos.asked) = (false, vec![src.clone()]);",
+        "(st.pos.unread, st.pos.asked) = (true, vec![src]);",
+        "(st.pos.unread, st.pos.asked) = (false, vec![src]);",
         _ALONE,
         "unkeyed: healed",
     ),
@@ -88,100 +88,72 @@ TASKS["36Z"] = [
         "scan_takes_any_record_the_token_takes",
     ),
     _lib(
-        "M-1-a-refused-copy-is-final",
+        "M-1-a-refused-copy-is-asked-for-again",
         f"{_P}/audit.rs",
-        "        self.w.doubt(blob);\n        PqzAnonAuditAmount::Refused",
-        "        let _ = blob;\n        PqzAnonAuditAmount::Refused",
-        _NEXT,
-        "no op: the next one's",
+        "    // --- what is kept ---\n",
+        "    let mut st = st;\n    st.pos.unread = out.deposits.iter().any(|d| d.amount == PqzAnonAuditAmount::Refused);\n",
+        _READS,
+        "a deposit's credit",
     ),
     _lib(
-        "M-1-a-copy-not-there-is-final",
+        "M-1-a-refused-payout-is-asked-for-again",
         f"{_P}/audit.rs",
-        "        self.w.doubt(blob);\n        PqzAnonAuditAmount::Absent",
-        "        let _ = blob;\n        PqzAnonAuditAmount::Absent",
-        _NEXT,
-        "no copy: the next one's",
+        "    // --- what is kept ---\n",
+        "    let mut st = st;\n    st.pos.unread = out.spends.iter().any(|s| s.amount == PqzAnonAuditAmount::Refused);\n",
+        _READS,
+        "a payout",
     ),
     _lib(
-        "M-1-another-key-is-final",
+        "M-1-a-link-that-does-not-read-is-asked-for-again",
         f"{_P}/audit.rs",
-        "            self.w.doubt(blob);\n            return Ok(None);",
-        "            return Ok(None);",
-        _NEXT,
-        "another key: the next one's",
+        "    // --- what is kept ---\n",
+        "    let mut st = st;\n    st.pos.unread = out.spends.iter().any(|s| s.link == PqzAnonAuditLink::Refused);\n",
+        _READS,
+        "a link",
     ),
     _lib(
-        "M-1-a-link-that-does-not-read-is-final",
-        f"{_P}/audit.rs",
-        "            self.w.doubt(l.blob);\n",
-        "",
-        _LINK,
-        "the next one's",
+        "M-1-an-own-credit-that-is-not-is-asked-for-again",
+        f"{_P}/scan.rs",
+        "    st.held.evidence = now;\n",
+        "    st.pos.unread = lines.iter().any(|l| l.end == End::Dropped);\n    st.held.evidence = now;\n",
+        _OWNS,
     ),
     _lib(
-        "M-1-an-own-step-one-is-final",
-        f"{_P}/lines.rs",
-        "                self.doubt(s.blob());\n",
-        "                let _ = s;\n",
-        _OWN,
-        "no op, scan 0 after it",
+        "M-1-a-line-that-waits-starts-the-next-scan-at-0",
+        f"{_P}/scan.rs",
+        "    st.held.evidence = now;\n",
+        "    st.pos.unread = lines.iter().any(|l| l.end == End::Waiting);\n    st.held.evidence = now;\n",
+        _WALLET,
     ),
     _lib(
-        "M-1-an-own-step-one-of-another-credit-is-final",
-        f"{_P}/lines.rs",
-        "Some((r, _)) => r.end()? != End::Dropped,",
-        "Some(_) => true,",
-        _OWN,
-        "another credit, scan 0 after it",
+        "M-1-a-public-check-of-the-own-deposits-alone-starts-it",
+        f"{_P}/scan.rs",
+        "    st.held.evidence = now;\n",
+        "    st.pos.unread = lines.iter().any(|l| l.end == End::Waiting && l.received.is_none() && l.notes.iter().all(|n| n.position.is_none()));\n    st.held.evidence = now;\n",
+        _WALLET,
     ),
     _lib(
-        "M-1-the-same-source-is-asked-first-again",
-        f"{_P}/pages.rs",
-        "            self.asked = vec![src.to_vec()];\n",
-        "            let _ = src;\n",
-        _NEXT,
-        "the next one's",
+        "M-1-the-checkpoint-is-held-back-by-a-line-that-waits",
+        f"{_P}/scan.rs",
+        "    kept.commit(&on.at, &st, Some(seen), staged, removed)\n        .await?;\n",
+        "    if lines.iter().all(|l| l.end != End::Waiting) {\n        kept.commit(&on.at, &st, Some(seen), staged, removed).await?;\n    }\n",
+        _WALLET,
     ),
     _lib(
-        "M-1-one-source-twice-is-the-chains",
-        f"{_P}/pages.rs",
-        "!d.same && d.by.as_ref() != Some(by)",
-        "!d.same && Some(by).is_some()",
-        _NEXT,
-        "audit 2",
+        "M-1-the-users-reread-goes-on-from-the-kept",
+        f"{_P}/scan.rs",
+        "once(&on, &req, None, true)",
+        "once(&on, &req, None, false)",
+        _ALONE,
+        "payee: a reread",
     ),
     _lib(
-        "M-1-the-chains-own-is-asked-for-ever",
-        f"{_P}/pages.rs",
-        "                d.same = d.by.is_some();\n",
-        "",
-        _NEXT,
-        "audit 3",
-    ),
-    _lib(
-        "M-1-the-first-word-again-is-the-chains",
-        f"{_P}/pages.rs",
-        "                d.same = d.by.is_some();\n",
-        "                d.same = true;\n",
-        _NEXT,
-        "audit 2",
-    ),
-    _lib(
-        "M-1-the-new-words-are-not-kept",
-        f"{_P}/pages.rs",
-        "            h.stored.0.remove(&a);\n",
-        "",
-        _NEXT,
-        "no op: kept",
-    ),
-    _lib(
-        "M-1-the-new-key-is-not-kept",
-        f"{_P}/pages.rs",
-        "                        h.stored.1.remove(&n);\n",
-        "",
-        _NEXT,
-        "another key: kept",
+        "M-1-a-line-that-waits-shows-a-balance",
+        f"{_P}/scan.rs",
+        "matches!(l.end, End::Ragequit | End::Waiting)",
+        "matches!(l.end, End::Ragequit)",
+        _ALONE,
+        "payee",
     ),
     _own(
         "M-3-a-decoy-of-a-key-listed-twice-is-lost",

@@ -15,6 +15,7 @@
 #[path = "../../../tests/common/fake_chain.rs"]
 pub(super) mod fake_chain;
 
+use super::door::{Handle, Tier};
 use super::pages::abi::*;
 use super::pages::{el, sink_slot, El};
 use super::scan::{PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest};
@@ -145,6 +146,77 @@ pub(super) struct Node {
 
 pub(super) fn low(a: Address) -> String {
     format!("{a:#x}")
+}
+
+/// What the node was asked since the last call: each request's method and parameters, those of the state between two others in one
+/// order, since some are sent together.
+pub(super) fn traced(n: &Node) -> Vec<Value> {
+    let all = std::mem::take(&mut n.c.lock().unwrap().requests);
+    let one = |v: Value| match v {
+        Value::Array(a) => a,
+        v => vec![v],
+    };
+    let all = all
+        .iter()
+        .flat_map(|r| one(serde_json::from_str(r).unwrap()));
+    let mut all: Vec<Value> = all.map(|x| json!([x["method"], x["params"]])).collect();
+    let state = |x: &Value| {
+        let m = x[0].as_str().unwrap();
+        ["eth_call", "eth_getStorageAt", "eth_getCode"].contains(&m)
+    };
+    for reads in all.chunk_by_mut(|a, b| state(a) == state(b)) {
+        reads.sort_by_cached_key(Value::to_string);
+    }
+    all
+}
+
+/// What a handle's scan of [`runs`] says: its notes, or its error.
+pub(super) type Said = Result<Vec<PqzAnonNote>, &'static str>;
+/// What each of two nodes was asked by each scan of [`runs`].
+pub(super) type Asked = Vec<[Vec<Value>; 2]>;
+
+/// Two nodes of all `w` has, each changed by `bad`, and two scans of a new store over them by the handle of `tier` that `words` have for
+/// `w`'s UA; `import`: the first one with this opening. What the last one says and what each asked: all but the words is equal in two
+/// calls with other `words`.
+pub(super) async fn runs(
+    w: &World,
+    (words, tier): (&str, Tier),
+    bad: &dyn Fn(&Node),
+    import: Option<&str>,
+) -> (Said, Asked) {
+    let (a, b) = (w.second().await, w.second().await);
+    bad(&a);
+    bad(&b);
+    let sdk = sdk_on(MemoryStore::new(), &[&a.url, &b.url]).await;
+    let mut r = w.r.clone();
+    r.seed = words_in(&sdk, words).await;
+    if let Some(crate::op::KeyRef::Ua { seed, .. }) = &mut r.signer {
+        seed.clone_from(&r.seed);
+    }
+    let open = sdk.open_seed(&r.seed).unwrap();
+    let own = open
+        .wallet
+        .pqz_pool_spend(super::scan::word32(&r.ua).unwrap());
+    let own = own.unwrap();
+    let h = match tier {
+        Tier::Spend => Handle::Spend(own),
+        Tier::Full => Handle::Full(own.full_view().unwrap()),
+        Tier::Incoming => Handle::Incoming(own.incoming_view(None).unwrap()),
+        Tier::Version(v) => Handle::Incoming(own.incoming_view(Some(v)).unwrap()),
+    };
+    let on = super::scan::On::of(&sdk, &r, &h, tier).unwrap();
+    let ask = || [traced(&a), traced(&b)];
+    ask();
+    if let Some(o) = import {
+        let _ = super::scan::import(&on, &r, o).await;
+    } else {
+        let _ = super::scan::scan(&on, &r, None).await;
+    }
+    let first = ask();
+    let said = super::scan::scan(&on, &r, None).await;
+    let all = vec![first, ask()];
+    assert!(all.iter().all(|x| x.iter().any(|l| !l.is_empty())));
+    (said.map(|x| x.0.notes).map_err(|e| e.code()), all)
 }
 
 /// `PqzCore.entryRefOf`.
@@ -1130,16 +1202,6 @@ impl World {
         (c.code, c.storage, c.logs) = (code, storage, logs);
         drop(c);
         n
-    }
-    /// How often each of `nodes` was asked for the code at `ptr`, and for the list of leaves from its start, since the last call.
-    pub(super) fn asks(nodes: &[&Node], ptr: Address) -> Vec<(usize, usize)> {
-        let of = |n: &&Node| {
-            let l = std::mem::take(&mut *n.log.lock().unwrap());
-            let code = format!("code {}", low(ptr));
-            let whole = l.iter().filter(|x| x.starts_with("leaves 0+")).count();
-            (l.iter().filter(|x| **x == code).count(), whole)
-        };
-        nodes.iter().map(of).collect()
     }
     /// The same wallet's store under another SDK over `urls`.
     pub(super) async fn reopen(&mut self, urls: &[&str], policy: Policy) {

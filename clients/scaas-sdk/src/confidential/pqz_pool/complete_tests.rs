@@ -202,68 +202,24 @@ async fn a_step_two_goes_where_it_is_listed() {
     assert_eq!(g.lock().unwrap().bodies.len(), 0);
 }
 
-/// An own step 1 that does not read, by its words or by the key's, is one node's answer: the next scan on the same store asks the other
-/// for it and shows the amount. What two nodes gave alike is the chain's and not asked for again; one node alone is asked once more.
+/// ARCH-POS-0013, CLI-UAL-0037: whether an own step 1 is the credit the depositor's key makes again is told by no request, in the same
+/// scan or a later one.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_own_step_one_one_node_said_is_asked_of_the_next() {
-    use super::super::scan::{PqzAnonAmount, PqzAnonNoteState as S};
+async fn whether_an_own_step_one_reads_shows_in_no_request() {
+    use super::super::scan::{PqzAnonAmount, PqzAnonNote};
     let w = world().await;
-    let want = w.scan().await.notes;
-    assert!(matches!(want[0].value, PqzAnonAmount::Value { .. }));
-    let ptr = blob_ptr(0);
-    let code = |at: Address| unhex(&w.node.c.lock().unwrap().code[&low(at)]).unwrap();
-    // words of no op, another credit, another key
-    let (mut none, mut other, mut key) = (code(ptr), code(ptr), code(KEY_PTR));
-    none.pop();
-    other[40] ^= 1;
-    key[40] ^= 1;
-    for (what, at, bad) in [
-        ("no op", ptr, none),
-        ("another credit", ptr, other),
-        ("another key", KEY_PTR, key),
-    ] {
-        let (a, b) = (w.second().await, w.second().await);
-        let set = |n: &Node| n.c.lock().unwrap().code.insert(low(at), hex(&bad));
-        set(&a);
-        let of = async |urls: &[&str]| {
-            let sdk = sdk_on(crate::vault::MemoryStore::new(), urls).await;
-            let seed = words_in(&sdk, OWNER).await;
-            let mut r = w.r.clone();
-            let Some(KeyRef::Ua { kind, .. }) = r.signer else {
-                panic!("a UA's key")
-            };
-            r.seed.clone_from(&seed);
-            r.signer = Some(KeyRef::Ua {
-                seed,
-                kind,
-                account: 0,
-                index: 0,
-            });
-            (sdk, r)
-        };
-        let (sdk, r) = of(&[&a.url, &b.url]).await;
-        let c = sdk.confidential();
-        let shown = c.pqz_anon_scan(r.clone()).await.unwrap().notes;
-        assert_ne!(shown, want, "{what}: the first node's");
-        assert_eq!(World::asks(&[&a, &b], ptr), [(1, 0), (0, 0)], "{what}");
-        for (i, asks) in [[(0, 0), (1, 0)], [(0, 0), (0, 0)]].into_iter().enumerate() {
-            let got = c.pqz_anon_scan(r.clone()).await.unwrap().notes;
-            assert_eq!(got, want, "{what}, scan {i} after it");
-            assert_eq!(World::asks(&[&a, &b], ptr), asks, "{what}, scan {i}");
-        }
-        set(&b);
-        for (urls, asks) in [
-            (vec![&a.url[..], &b.url], [(1, 0), (0, 1), (1, 0), (0, 0)]),
-            (vec![&a.url[..]], [(1, 0), (1, 0), (0, 0), (0, 0)]),
-        ] {
-            let (sdk, r) = of(&urls).await;
-            for (i, (x, y)) in asks.into_iter().enumerate() {
-                let got = sdk.confidential().pqz_anon_scan(r.clone()).await.unwrap();
-                assert_eq!(got.notes, shown, "{what}, scan {i}");
-                let got = World::asks(&[&a, &b], ptr);
-                assert_eq!(got, [(x, 0), (y, 0)], "{what}, scan {i}");
-            }
-        }
-    }
-    assert_eq!(want[0].state, S::Pending);
+    let me = (OWNER, Tier::Spend);
+    let good = runs(&w, me, &|_| (), None).await;
+    let other = |n: &Node| {
+        let mut c = n.c.lock().unwrap();
+        let code = c.code.get_mut(&low(blob_ptr(0))).unwrap();
+        let mut b = unhex(code).unwrap();
+        b[40] ^= 1;
+        *code = hex(&b);
+    };
+    let other = runs(&w, me, &other, None).await;
+    let read = |n: &PqzAnonNote| matches!(n.value, PqzAnonAmount::Value { .. });
+    assert!(good.0.as_ref().is_ok_and(|n| n.iter().all(read)) && other.0.is_ok());
+    assert_ne!(good.0, other.0, "the second credit is not its own");
+    assert_eq!(good.1, other.1);
 }

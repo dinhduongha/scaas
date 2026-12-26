@@ -32,17 +32,9 @@ TASKS["36R"] = [
     _lib(
         "D-1-one-record-stops-every-line",
         f"{_P}/lines.rs",
-        "        self.unread.fetch_or(bad, Relaxed);\n        bad\n",
-        "        self.unread.fetch_or(bad, Relaxed);\n        false\n",
+        "    matches!(e, SdkError::Argument | SdkError::Ua(Error::Argument))\n}",
+        "    matches!(e, SdkError::Internal)\n}",
         "an_unreadable_payout_stops_its_own_line_alone",
-    ),
-    _lib(
-        "D-1-an-unread-record-is-kept-as-read",
-        f"{_P}/scan.rs",
-        "(st.pos.unread, st.pos.asked) = (true, vec![src]);",
-        "(st.pos.unread, st.pos.asked) = (false, vec![src]);",
-        "an_unreadable_payout_stops_its_own_line_alone",
-        "healed",
     ),
     _lib(
         "D-1-the-auditors-payee-is-the-nullifiers-word",
