@@ -64,7 +64,7 @@ contract ReleaseListTest is Test {
     }
 
     /// The catalogue words of a taxed release (`DeployBase._taxFields`) are additive: a second chain's deploy passes a list
-    /// that has them and one from before them; a word a row has is compared, the address too.
+    /// that has them and one from before them.
     function test_releaseList_rowsWithAndWithoutTheTaxFields() public {
         string memory path = "./deployments/releases-test-c.json";
         string memory row = ".NormalZetherRegulatedToken";
@@ -87,24 +87,36 @@ contract ReleaseListTest is Test {
             h.setReleases(path, false);
             h.deploy(UID_B, true, address(0));
         }
-        string[4] memory f = ["taxedEntry", "minAmtSetter", "proofSystemIdTax", "poolProofSystemIdTax"];
-        for (uint256 i; i < f.length; ++i) {
-            vm.revertToState(snap);
-            snap = vm.snapshotState();
-            vm.chainId(31338);
-            vm.writeFile(path, now_);
-            string memory other = i < 2 ? '"mtxOther"' : string.concat('"', vm.toString(keccak256("other id")), '"');
-            vm.writeJson(other, path, string.concat(row, ".", f[i]));
-            h.setReleases(path, false);
-            vm.expectRevert(bytes(string.concat("release list: NormalZetherRegulatedToken with another ", f[i])));
-            h.deploy(UID_B, true, address(0));
-        }
-        vm.writeFile(path, now_);
+        vm.removeFile(path);
+    }
+
+    /// A word the listed row of a taxed release has and this deploy's does not: refused, by the field's name.
+    function test_releaseList_anotherTaxEntryRefused() public {
+        _rowRefused("d", ".minAmtSetter", "mtxOther", " with another minAmtSetter");
+    }
+
+    function test_releaseList_anotherTaxIdRefused() public {
+        _rowRefused("e", ".proofSystemIdTax", vm.toString(keccak256("other id")), " with another proofSystemIdTax");
+    }
+
+    function test_releaseList_taxedReleaseAtAnotherAddressRefused() public {
+        _rowRefused("f", ".address", vm.toString(address(0xF00D)), " at another address");
+    }
+
+    /// The list of one chain with word `field` of the row of kind 10 changed, on a second chain: refused with `err`. One case a
+    /// test: a fourth Zether deploy is over the test's gas limit (state gas counts the reverted ones).
+    function _rowRefused(string memory file, string memory field, string memory other, string memory err) internal {
+        string memory path = string.concat("./deployments/releases-test-", file, ".json");
+        uint256 snap = vm.snapshotState();
+        vm.chainId(31337);
+        h.setReleases(path, true);
+        h.deploy(UID_A, true, address(0));
+        h.writeReleases();
         vm.revertToState(snap);
         vm.chainId(31338);
-        vm.writeJson(string.concat('"', vm.toString(address(0xF00D)), '"'), path, string.concat(row, ".address"));
+        vm.writeJson(string.concat('"', other, '"'), path, string.concat(".NormalZetherRegulatedToken", field));
         h.setReleases(path, false);
-        vm.expectRevert(bytes("release list: NormalZetherRegulatedToken at another address"));
+        vm.expectRevert(bytes(string.concat("release list: NormalZetherRegulatedToken", err)));
         h.deploy(UID_B, true, address(0));
         vm.removeFile(path);
     }

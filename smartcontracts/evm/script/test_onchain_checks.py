@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The on-chain run's own checks go red (offline; from smartcontracts/evm: python3 script/test_onchain_checks.py). Each case
 has its positive control: the negatives and reads of `coverage.py neg` against a stub node, the gate of `coverage.py note`,
-the control before the op 16 refusals (pqztax.py), sched.py's order, and zether.sh / zetherpool.sh with stub tools (no
+the control before the op 16 refusals (pqztax.py), sched.py's order, and zether.sh / zetherpool.sh / run.sh with stub tools (no
 broadcast record, no list of negatives, a part that did not run, a recompile on a remote target)."""
 
 import http.server
@@ -123,7 +123,9 @@ def op16_control():
     pq._rpc0 = rpc(True)
     want(pq.lands("0x0", "0x1", b"\1\2\3\4", "x") and len(pq.E.FAILS) == n, "op 16 control: a call that answers passes")
     pq._rpc0 = rpc(False)
-    want(not pq.lands("0x0", "0x1", b"\1\2\3\4", "x") and len(pq.E.FAILS) == n + 1, "op 16 control: a refused call fails")
+    want(
+        not pq.lands("0x0", "0x1", b"\1\2\3\4", "x") and len(pq.E.FAILS) == n + 1, "op 16 control: a refused call fails"
+    )
     del pq.E.FAILS[n:]
 
     seen = []
@@ -152,13 +154,13 @@ def op16_control():
 
 
 def runners(tmp):
-    """zether.sh (part `more`) and zetherpool.sh with stub `forge`, `cast`, `anvil` and prover."""
+    """zether.sh (part `more`), zetherpool.sh and run.sh with stub `forge`, `cast`, `anvil` and prover."""
     b = os.path.join(tmp, "bin")
     os.mkdir(b)
     stubs = {
         "cast": f'case "$1" in chain-id) echo {CHAIN} ;; wallet) echo 0x01 ;; *) echo 0x02 ;; esac',
         "anvil": "exit 0",
-        "forge": """n=$(basename "$2" .s.sol); s=
+        "forge": """n=$(basename "$2" .s.sol); s=run
 for a; do case $a in 'more()' | 'pool()' | 'taxed()') s=${a%??} ;; esac; done
 [ -n "${STUB_COMPILES:-}" ] || echo 'No files changed, compilation skipped'
 [ -z "${STUB_NOT_RUN:-}" ] || echo '  NOT RUN (a setting): a part'
@@ -172,10 +174,14 @@ for a; do case $a in 'more()' | 'pool()' | 'taxed()') s=${a%??} ;; esac; done
     for n, s in stubs.items():
         open(os.path.join(b, n), "w").write(f"#!/bin/sh\n{s}\n")
         os.chmod(os.path.join(b, n), stat.S_IRWXU)
-    base = dict(os.environ, PATH=b + os.pathsep + os.environ["PATH"], RPC="http://127.0.0.1:9", NET=NET, PRIVATE_KEY="0x1")
+    base = dict(
+        os.environ, PATH=b + os.pathsep + os.environ["PATH"], RPC="http://127.0.0.1:9", NET=NET, PRIVATE_KEY="0x1"
+    )
     base |= dict(MATRIX_OUT=tmp, ZETHER_PARTS="more", ZETHER_CLI=f"{b}/prover", ZETHER_POOL_VECTORS=f"{b}/prover")
     base |= dict(ONCHAIN_REMOTE="1", ONCHAIN_TIP="1", ONCHAIN_MAXFEE="1")
+    base |= dict(ONCHAIN_RPC="http://127.0.0.1:9", ONCHAIN_TRACE="0")
     more, pool = ["sh", "script/onchain/zether.sh"], ["sh", "script/onchain/zetherpool.sh"]
+    one = ["sh", "script/onchain/run.sh", NET, "Dex"]
     try:
         for cmd, env, rc, text in (
             (more, {"STUB_NEG_OK": "1"}, 0, ""),
@@ -187,13 +193,16 @@ for a; do case $a in 'more()' | 'pool()' | 'taxed()') s=${a%??} ;; esac; done
             (pool, {"STUB_NEG_OK": "1", "STUB_NO_RECORD": "1"}, 1, "FAIL no broadcast record broadcast/ZetherPool"),
             (pool, {}, 1, "BAD no list of negatives"),
             (pool, {"STUB_NEG_OK": "1", "STUB_COMPILES": "1"}, 1, "FAIL forge did not skip compilation"),
+            (one, {"STUB_NEG_OK": "1"}, 0, "] ok 0 records"),
+            (one, {"STUB_NEG_OK": "1", "STUB_NO_RECORD": "1"}, 1, "FAIL no broadcast record broadcast/Dex"),
+            (one, {}, 1, "FAIL BAD no list of negatives"),
         ):
             got, out = run(cmd, env=base | env)
             want((got != 0) == bool(rc) and text in out, f"{os.path.basename(cmd[1])} {env}: exit {got}")
             if (got != 0) != bool(rc) or text not in out:
                 print(out[-800:])
     finally:
-        for n in ("ZetherMore", "ZetherRegMore", "ZetherPool", "ZetherTax"):
+        for n in ("ZetherMore", "ZetherRegMore", "ZetherPool", "ZetherTax", "Dex"):
             shutil.rmtree(f"broadcast/{n}.s.sol/{CHAIN}", ignore_errors=True)
 
 
