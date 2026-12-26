@@ -13,14 +13,19 @@
 //!
 //! At most one attempt lands because all carry one nonce of the contract. The earlier attempt stays an operation of its own,
 //! followed until its `validUntil` or its nonce ends it. UNAUDITED.
-use super::{hex, state};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::hex;
+use super::row::Attempt;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::row::{names, refused, REJECTED};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::state;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use super::{unhex, Prepared, Reads};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::{Sdk, SdkError};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use alloy::primitives::U256;
-use serde::{Deserialize, Serialize};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use std::sync::Arc;
 
@@ -100,84 +105,12 @@ async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
     })
 }
 
-/// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
-pub(crate) const CHANGED: [&str; 11] = [
-    "TaxAccountMismatch(bytes32,bytes32)",
-    "TaxTermsMismatch()",
-    "FeeFloorMismatch()",
-    "ConfTaxClassRetired(uint8)",
-    "ConfTaxClassUnknown(uint8)",
-    // the last live class retired
-    "ConfTaxNotConfigured()",
-    "PayEnvelopeNoKey(bytes32,uint64)",
-    "AccountNotRegistered(bytes32)",
-    "AuditorKeyAsParty()",
-    "AuditorNotListed(bytes32)",
-    "AuditorNotAssigned(bytes32,bytes32)",
-];
-/// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022).
-const MOVED: [&str; 3] = [
-    "StaleAccSeq(uint256,uint256)",
-    "StaleSendCounter(uint256,uint256)",
-    "TransferExpired(uint256)",
-];
-/// The token's of a proof: it opens a rebuild where the wallet's own verifier accepts that proof (ZTX-0005).
-pub(crate) const REJECTED: &str = "ProofRejected()";
-/// The node's, of a payment that no longer fits the chain's limits (ZTX-0030): it sends nothing.
-pub(crate) const LIMIT: &str = "TX_EXCEEDS_CHAIN_LIMIT";
-
-/// The whole words of the refusal `why`, those of an error's arguments left out.
-fn said(why: &str) -> Vec<&str> {
-    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let (mut out, mut depth) = (vec![], 0usize);
-    for piece in why.split_inclusive(|c| !word(c)) {
-        let w = piece.trim_end_matches(|c| !word(c));
-        if depth == 0 && !w.is_empty() {
-            out.push(w);
-        }
-        // a parenthesis after a word opens its arguments; one of the text around does not
-        if piece.ends_with('(') && (depth > 0 || !w.is_empty()) {
-            depth += 1;
-        } else if piece.ends_with(')') {
-            depth = depth.saturating_sub(1);
-        }
-    }
-    out
-}
-
-/// Whether the refusal `why` is `error`, by its whole name as the endpoint decoded it or by the selector its data begins with.
-pub(crate) fn names(why: &str, error: &str) -> bool {
-    let name = error.split('(').next().unwrap_or(error);
-    let id = scaas_ua::keccak256(error.as_bytes());
-    let id = hex(id.get(..4).unwrap_or_default());
-    let selector = |w: &str| w.get(..10).is_some_and(|h| h.eq_ignore_ascii_case(&id));
-    said(why).into_iter().any(|w| w == name || selector(w))
-}
-
-/// What a payment's row keeps to be known again by.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Attempt {
-    /// the prepared id of the payment's first attempt, the same on each of its rows
-    pub group: String,
-    /// the holder's keyed tag of the payment (`0x` hex): random to all others, so the row stays public data
-    pub tag: String,
-}
-
 /// The attempt a prepared payment is, and the refused ones it was opened beside: what `submit` finds on the nonce is these.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Opened {
     pub attempt: Attempt,
     /// `None`: the payment's first attempt
     pub beside: Option<Vec<String>>,
-}
-
-/// Whether the last send of `r` was refused by a name of [`CHANGED`], [`MOVED`], [`REJECTED`] or [`LIMIT`].
-pub(crate) fn refused(r: &state::Row) -> bool {
-    r.refusal.as_deref().is_some_and(|why| {
-        let known = CHANGED.iter().chain(&MOVED).chain([&REJECTED, &LIMIT]);
-        known.into_iter().any(|e| names(why, e))
-    })
 }
 
 #[cfg(any(feature = "zether", feature = "pqz"))]

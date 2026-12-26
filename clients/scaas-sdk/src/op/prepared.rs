@@ -118,10 +118,10 @@ pub(crate) struct Typed {
     /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
-    pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
+    pub pool: std::sync::OnceLock<super::row::PoolRow>,
     /// the same of a PQZ pool's entry
     #[cfg(feature = "pqz")]
-    pub pqz_pool: std::sync::OnceLock<crate::confidential::pqz_pool::ops::PoolRow>,
+    pub pqz_pool: std::sync::OnceLock<super::row::pqz::PoolRow>,
     /// what a PQZ pool's deposit for another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "pqz")]
     pub pqz_keep: std::sync::OnceLock<crate::confidential::pqz_pool::public::Keep>,

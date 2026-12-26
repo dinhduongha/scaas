@@ -194,8 +194,8 @@ fn a_public_deposit_by_its_nonce_and_its_record() {
         Class::PublicDeposit,
         Ends::PublicDeposit {
             depositor: ME,
-            batch: U256::ZERO,
-            nonce: U256::from(3),
+            batch: [0; 32],
+            nonce: U256::from(3).to_be_bytes(),
             salt: [7; 16],
             commitment: d(5),
         },
@@ -229,8 +229,8 @@ fn an_asp_root_by_its_sequence() {
         Class::AspRoot,
         Ends::AspRoot {
             asp: ME,
-            batch: U256::ZERO,
-            nonce: U256::from(3),
+            batch: [0; 32],
+            nonce: U256::from(3).to_be_bytes(),
             root: d(9),
             seq: 31,
         },

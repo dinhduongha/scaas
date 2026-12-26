@@ -283,8 +283,8 @@ pub(crate) fn public(
     let salt = unhex(of("salt")?.as_str().ok_or(SdkError::Internal)?)?;
     let ends = Ends::PublicDeposit {
         depositor: p.at.ua,
-        batch: p.at.batch,
-        nonce: p.at.nonce,
+        batch: p.at.batch.to_be_bytes(),
+        nonce: p.at.nonce.to_be_bytes(),
         salt: salt.try_into().map_err(|_| SdkError::Internal)?,
         commitment: digest(of("precommitment")?)?,
     };
@@ -356,8 +356,8 @@ impl AspPost<'_> {
     pub(crate) fn ends(&self) -> Ends {
         Ends::AspRoot {
             asp: self.at.ua,
-            batch: self.at.batch,
-            nonce: self.at.nonce,
+            batch: self.at.batch.to_be_bytes(),
+            nonce: self.at.nonce.to_be_bytes(),
             root: self.root.to_vec(),
             seq: self.seq,
         }

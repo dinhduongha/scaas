@@ -5,6 +5,7 @@
 use super::*;
 use crate::confidential::pool::{free, rows_tests};
 use crate::op::pool_door::{self, Door, Priced};
+use crate::op::row;
 use scaas_rpc::node::IntentStatus;
 use scaas_ua::facade::zether_pool::typed::{self, PoolDomain};
 
@@ -107,9 +108,9 @@ async fn entry_of(
     }
     let sig = json!({"keyData": "0x01", "signature": "0x02", "members": []});
     let p = Op::build(&t.sdk, d, Some((sig, 0x0101)), r, None).unwrap();
-    let kept = pool_door::PoolRow {
+    let kept = row::PoolRow {
         paid,
-        ends: pool_door::Ends::Ragequit { nf: native(ZERO) },
+        ends: row::Ends::Ragequit { nf: native(ZERO) },
         from: (0, 0),
         until: u64::MAX,
         attempt: None,

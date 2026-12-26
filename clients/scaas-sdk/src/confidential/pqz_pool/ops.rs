@@ -6,53 +6,12 @@
 //! they read call these. PQZ != Zether. UNAUDITED.
 use super::door::W;
 use super::tax::{spend_event, SpendEvent};
+pub(crate) use crate::op::row::pqz::{Class, Digest, Ends, Lane, Path, PoolRow};
 use crate::SdkError;
 use alloy::primitives::U256;
-use serde::{Deserialize, Serialize};
-
-/// A pool element (a leaf, a root) as its 64 bytes.
-pub(crate) type Digest = Vec<u8>;
 
 /// The live slots of a root ring (`PqzPoolTree.RING`).
 const RING: u64 = 30;
-
-/// The transactions of S3 §2's rows. `pqz_anon_ragequit_prove` writes no row and is none of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Class {
-    StepOne,
-    StepTwo,
-    /// the public withdraw, the merged hidden withdraw, step A
-    FirstSpend,
-    /// step B, the taxed step B, the link
-    Continuation,
-    /// the cooperative exit's entry too
-    Ragequit,
-    PublicDeposit,
-    AspRoot,
-    ExcludeDirect,
-    ExcludeRelayed,
-    KemVersion,
-    PublishedRequest,
-}
-
-/// How a transaction reaches the chain.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Path {
-    Gateway,
-    /// a job-API submitter
-    Submitter,
-    SelfRelay,
-}
-
-/// What a class's nonce view is read with (OPL-0005).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Lane {
-    /// the envelope's UA nonce, as a PQZ debit's
-    Envelope,
-    /// `(ua, batch, nonce)` of the signed struct
-    Ua,
-    Router,
-}
 
 impl Class {
     /// The class of a row by its domain kind and entry; `None`: no pool transaction.
@@ -91,49 +50,11 @@ impl Class {
         }
     }
 
-    /// `None`: the class holds nothing, removes no row at its submit and has no cancel.
-    pub(crate) fn lane(self) -> Option<Lane> {
-        match self {
-            Class::StepOne => Some(Lane::Envelope),
-            Class::PublicDeposit | Class::AspRoot => Some(Lane::Ua),
-            Class::ExcludeRelayed => Some(Lane::Router),
-            _ => None,
-        }
-    }
-
     /// Whether its row on an `OFFCHAIN` token is written Committed: its verdict request carries the signature that lands it
     /// (OPL-0005 (b)). Every unsigned entry is Ready from its write ahead, also while its verdict is asked.
     pub(crate) fn commits_at_request(self) -> bool {
         self == Class::Ragequit
     }
-}
-
-/// What a row of the pool keeps beside its bytes; public, nothing of a note's opening.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PoolRow {
-    pub class: Class,
-    /// random, one for the transactions and the attempts of an operation
-    pub group: String,
-    pub path: Path,
-    /// the address the entry's `ctx` names; `None`: zero, or an entry that names none
-    pub relayer: Option<[u8; 20]>,
-    /// the one gateway a relayer-bound entry goes to, by its source id
-    pub door: Option<String>,
-    pub ends: Ends,
-    /// the first deposit and the first spend record it can have written
-    pub from: super::facts::From,
-    /// its `validUntilBlock`; `None`: a registry write or a native send has no block bound
-    pub until: Option<u64>,
-    /// its number among its operation's attempts of the same transaction, from 0
-    #[serde(default)]
-    pub n: u32,
-    /// what the entry pays the address its `ctx` names
-    #[serde(default)]
-    pub fee: u64,
-    /// a job of it read `dead` (PQP-0092): the SDK builds no further first spend of the operation
-    #[serde(default)]
-    pub dead: bool,
 }
 
 impl PoolRow {
@@ -162,55 +83,10 @@ impl Ends {
                 batch,
                 ..
             }
-            | Ends::AspRoot { asp: ua, batch, .. } => Some((*ua, *batch)),
+            | Ends::AspRoot { asp: ua, batch, .. } => Some((*ua, U256::from_be_bytes(*batch))),
             _ => None,
         }
     }
-}
-
-/// What this build committed to on the chain.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Ends {
-    /// step 1, the exclusions and the registry writes: the facts of a debit, a native send, a router op, a registry record
-    Shared,
-    StepTwo {
-        deposit_no: u64,
-        leaf: Digest,
-    },
-    /// the nullifier record's own values; `w` as the record holds it: 0 for a hidden payout, step A included
-    FirstSpend {
-        key: W,
-        event: u8,
-        salt: [u8; 16],
-        w: u64,
-        fee: u64,
-        recipient: W,
-        change: Digest,
-    },
-    /// the spend log's entry of the parent's nullifier: 4 the link, 5 step B, 6 the taxed step B
-    Continuation {
-        key: W,
-        event: u8,
-    },
-    Ragequit {
-        key: W,
-        salt: [u8; 16],
-    },
-    PublicDeposit {
-        depositor: W,
-        batch: U256,
-        nonce: U256,
-        salt: [u8; 16],
-        commitment: Digest,
-    },
-    /// `seq`: `aspSeq` as read when the post was built
-    AspRoot {
-        asp: W,
-        batch: U256,
-        nonce: U256,
-        root: Digest,
-        seq: u64,
-    },
 }
 
 /// An entry of the spend log with the record under its key, as `poolSpends` returns them, and the leaf at its `changeIndex`.
@@ -296,8 +172,9 @@ impl PoolRow {
             let mut all = f.spends.iter().filter(|s| s.key == *key);
             all.find(|s| matches!(s.event, 1..=3))
         };
-        let next = |ua: &W, batch: &U256| {
-            let mut n = f.nonces.iter().filter(|n| n.0 == *ua && n.1 == *batch);
+        let next = |ua: &W, batch: &W| {
+            let batch = U256::from_be_bytes(*batch);
+            let mut n = f.nonces.iter().filter(|n| n.0 == *ua && n.1 == batch);
             n.next().map(|n| n.2).ok_or(SdkError::Internal)
         };
         for s in &f.spends {
@@ -364,7 +241,7 @@ impl PoolRow {
                     d.depositor == *depositor && d.salt == *salt && d.commitment == *commitment
                 };
                 match (
-                    next(depositor, batch)? > *nonce,
+                    next(depositor, batch)? > U256::from_be_bytes(*nonce),
                     f.deposits.iter().any(|d| own(&d)),
                 ) {
                     (true, true) => End::Landed,
@@ -379,7 +256,7 @@ impl PoolRow {
                 root,
                 seq,
             } => {
-                if next(asp, batch)? <= *nonce {
+                if next(asp, batch)? <= U256::from_be_bytes(*nonce) {
                     absent
                 } else {
                     match held(f, root)? {

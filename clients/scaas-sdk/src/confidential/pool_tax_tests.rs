@@ -27,7 +27,7 @@ use crate::confidential::{
     ZetherTaxReceiver, COIN_EVM,
 };
 use crate::op::follow::{ended, Ended};
-use crate::op::pool_door::PoolRow;
+use crate::op::row::PoolRow;
 use crate::op::unhex;
 use crate::tax::invoice::InvoiceReference;
 use alloy::primitives::B256;

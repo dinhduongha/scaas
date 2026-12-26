@@ -12,8 +12,7 @@ use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
 
-/// The first deposit and the first spend record a row can have written: the lists' lengths at the final block of its prepare.
-pub(crate) type From = (u64, u64);
+pub(crate) use crate::op::row::pqz::From;
 
 impl Final {
     /// `next`, a later run at a block no older, after this one.

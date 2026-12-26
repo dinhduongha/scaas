@@ -57,8 +57,8 @@ async fn a_row_ends_by_the_pages_since_its_prepare() {
     // the public deposit: its record and the depositor's nonce past its own
     let public = |nonce: u64| Ends::PublicDeposit {
         depositor: OWNER_UA,
-        batch: U256::ZERO,
-        nonce: U256::from(nonce),
+        batch: [0; 32],
+        nonce: U256::from(nonce).to_be_bytes(),
         salt: own.salt,
         commitment: own.commitment.clone(),
     };

@@ -2880,6 +2880,7 @@ async fn zether_rebuild_followed_beside_the_first() {
 /// built on a fresh one, after a restart too.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_payment_rebuilt_on_its_nonce_only() {
+    use scaas_sdk::op::OpState;
     let store = MemoryStore::new();
     let (s, seed, c, k, k2, chain_profile) = pairs_on(&[0, 0x0141], store.clone()).await;
     let [shared, own, _] = auditors(&s, &seed, &c).await;
@@ -2919,6 +2920,16 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
     let digest = p.id();
     let second = sent_op(&s, p).await;
     body(&c, 1).await;
+    // its send is over: the row holds the gateway's answer, and no write of it is to come
+    let detail = scaas_sdk::op::InFlight::Queued;
+    let queued = OpState::InFlight { detail };
+    for _ in 0..200 {
+        if s.op().state(second.clone()).await.unwrap() == queued {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(s.op().state(second.clone()).await.unwrap(), queued);
     // another lane, another operation: not that payment
     let mut r = single(&seed, &k2);
     (r.batch, r.rebuilds) = ("1".into(), Some(first.clone()));
@@ -2940,9 +2951,18 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
     }
     // the control: a payment that builds none again takes the fresh nonce
     assert_eq!(shown(&again(None).await.unwrap(), "nonce"), "5");
-    // and once the row says so, before any request
-    s.op().state(first.clone()).await.unwrap();
+    // a prepare writes no row (OPL-0010): while the row of the attempt that landed does not say so, the chain is asked
+    let ended = s.op().state(first.clone()).await.unwrap();
+    assert!(matches!(ended, OpState::Consumed { .. }), "{ended:?}");
     c.lock().unwrap().requests.clear();
     assert_eq!(code(again(Some(&first)).await), "PaymentLanded");
-    assert!(log(&c).is_empty(), "no request");
+    assert!(!log(&c).is_empty(), "the control: the chain is asked");
+    // and once it says so, before any request, whichever is named
+    let ended = s.op().state(second.clone()).await.unwrap();
+    assert!(matches!(ended, OpState::Landed { .. }), "{ended:?}");
+    for op in [&first, &second] {
+        c.lock().unwrap().requests.clear();
+        assert_eq!(code(again(Some(op)).await), "PaymentLanded");
+        assert!(log(&c).is_empty(), "no request");
+    }
 }
