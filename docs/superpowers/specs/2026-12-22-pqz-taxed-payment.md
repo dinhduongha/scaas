@@ -2019,7 +2019,7 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
   with an empty `KeyCache` and writes no file. **Entries that come from a file are not taken as checked:** each
   is held as checked only after its first use here fetched the key's bytes and its stored proof and checked
   both, as a payment KEM entry read from a file is (`KemCache::from_entries`). For the key entries
-  (`KeyCache::from_entries`) that is SPECIFIED: the code is on branch `after-l4-small`, not compiled; before it
+  (`KeyCache::from_entries`) that is BUILT, UNAUDITED (test `tax_key_cache`); before it
   `ua-rs` took a file's entries as checked, so whoever wrote the file chose the key a payment is encrypted to.
   Not built: the sealed or authenticated file.
 
