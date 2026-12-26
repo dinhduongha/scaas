@@ -74,9 +74,10 @@ mkdir -p "$OUTD"
 # gained then; was pqz-pool L2 Task 29's over zether-pool L2 Task 36's: the pool's entries and views of the
 # four Zether and the four PQZ kinds (group O of entries.json), the Zether pool verifier set, both pools' libraries; was
 # zether-pool L2's, burner-wrap-caps' before it (round 3zb + 3zc)), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-21-matrix-coverage-entries/coverage.json "$OUTD/coverage.json"
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-26-onchain-tax/entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+ALL_GROUPS="tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits"
+GROUPS=${MATRIX_GROUPS:-$ALL_GROUPS}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -132,7 +133,7 @@ result() {
     python3 -I - "$OUTD" "$tgt" "$1" "$LOG" <<'PY'
 import glob, json, os, re, sys
 out, tgt, g, log = sys.argv[1:]
-pat = f"records-{tgt}-{g}{'*' if g in ('zether', 'pqzpool') else ''}.jsonl"  # zether: its four scripts'; pqzpool: its phases
+pat = f"records-{tgt}-{g}{'*' if g in ('zether', 'zetherpool', 'pqzpool') else ''}.jsonl"  # zether, zetherpool: their scripts'; pqzpool: its phases
 # wraplimits writes under its own subdirectory
 ps = glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat))
 # zether: never the zetherpool group's records (zether-pool L2 Task 36: its own line)
@@ -201,8 +202,8 @@ case $tgt in
         if [ -z "$PQ_RPC" ] && [ -n "${COPY:-}" ] && [ "$PQZ" != off ]; then
             export COPY
             say "" "copy (Nethermind, PQZ and ML-DSA precompiles) …"
-            { sh "$CS/copy.sh" init && sh "$CS/copy.sh" genesis0 "${COPY_ENGINE:-$CS/engine-pqz-provisional-n2304.json}" && python3 -I script/onchain/copygen.py "$COPY" &&
-                CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-pqz7}" genesis.pqz0.json; } \
+            { sh "$CS/copy.sh" init && sh "$CS/copy.sh" genesis0 "${COPY_ENGINE:-$CS/engine-pqz.json}" && python3 -I script/onchain/copygen.py "$COPY" &&
+                CP=1 && sh "$CS/copy.sh" up "${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096}" genesis.pqz0.json; } \
                 >>"$LOG" 2>&1 || fail "the copy did not start (copy.sh, see the log)"
             # the signer (no rate limit): its address read from docker-compose.copy.yml, the one copy (Fable D P3-6)
             # (its subnet's default there, or COPY_SUBNET when set: copy.sh's second-copy variable)
@@ -349,8 +350,9 @@ if [ -z "$SCOPE" ]; then
             fail "cargo build zether-cli"
         ;;
     esac
-    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
-    case " $GROUPS " in *" zetherpool "* | *" publicwraps "*)
+    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name); the
+    # zether group's e2e proves pool entries with it (zether-pool L2 Task 31)
+    case " $GROUPS " in *" zether "* | *" zetherpool "* | *" publicwraps "*)
         step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
         ;;
     esac
@@ -421,12 +423,13 @@ if [ -n "$SCOPE" ]; then
             zether) # zether.sh's prover, clients/zether-prover's zether-cli (cargo does nothing when it is current)
                 step "/$g" "" "" ../../scripts/capped sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
                     fail "cargo build zether-cli"
+                step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
                     forge build src script/ZetherE2E.s.sol script/onchain/ZetherMore.s.sol script/onchain/build/ZetherRegE2E.s.sol \
-                    script/onchain/build/ZetherRegMore.s.sol || fail "forge build of the Zether scripts"
+                    script/onchain/build/ZetherRegMore.s.sol script/onchain/ZetherTax.s.sol || fail "forge build of the Zether scripts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
-            pqzpool) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
+            pqzpool | pqzpublicwraps) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
                 step "/$g" "" "" ../../scripts/capped sh -c "$PPV_BUILD" || fail "cargo build pqz-pool-vectors / pqz_prove"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e \
                     script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol \
@@ -438,8 +441,8 @@ if [ -n "$SCOPE" ]; then
                     fail "cargo build zether-cli"
                 step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
-                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol script/onchain/PublicWraps.s.sol ||
-                    fail "forge build ZetherPool.s.sol / PublicWraps.s.sol"
+                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol script/onchain/ZetherTax.s.sol \
+                    script/onchain/PublicWraps.s.sol || fail "forge build ZetherPool.s.sol / ZetherTax.s.sol / PublicWraps.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
         esac
@@ -681,6 +684,23 @@ else
     rc=1
     say "" "FAIL table: $(tail -1 "$LOG")"
     row table fail
+fi
+# every state-changing entry called, or its reason recorded (coverage.py note, notrun.json): a whole run fails without; a
+# run of some groups only says how many are left (the caller runs the note over all its calls)
+STAGE=coverage
+whole=1 nopqz=
+for g in $ALL_GROUPS; do case " $GROUPS " in *" $g "*) ;; *) whole=0 ;; esac done
+[ "$PQZ" != off ] && [ -n "$PQ_RPC" ] || nopqz="ONCHAIN_PQZ=$PQZ$([ -n "$PQ_RPC" ] || echo ', no PQZ node for this target')"
+nrc=0
+python3 -I script/onchain/coverage.py note --net "$tgt" --no-pqz "$nopqz" >"$OUTD/note-$tgt.txt" 2>"$T/note.err" || nrc=$?
+cat "$T/note.err" >>"$LOG"
+left=$(sed -n 's/^(\([0-9]*\) without a reason)$/\1/p' "$OUTD/note-$tgt.txt")
+if [ $nrc != 0 ] && { [ $whole = 1 ] || [ -z "$left" ]; }; then
+    rc=1
+    say "" "FAIL coverage: $(tail -1 "$T/note.err") (NO REASON RECORDED in $OUTD/note-$tgt.txt)"
+    row coverage fail
+else
+    say "" "coverage: ${left:-0} entries not called without a reason$([ $whole = 1 ] || echo ' (some groups only: not judged)')"
 fi
 STAGE=done
 say "" "done: rc $rc (table $OUTD/table-$tgt.txt, log $LOG)"
