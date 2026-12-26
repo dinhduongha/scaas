@@ -15524,7 +15524,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
 
         async fn new(e: Evm) -> Self {
             let (url, rpc) = fake_evm(e).await;
-            let own = crate::external_pull::tests::own_store_at("evm:31337", "evm", &Self::label());
+            let label = Self::label();
+            let own = crate::external_pull::tests::own_store_at("evm:31337", "evm", &label);
             let (st, db) = own.await;
             Self { st, db, url, rpc }
         }
