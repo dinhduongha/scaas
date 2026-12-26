@@ -3376,9 +3376,10 @@ fn every_signing_command_asks_first() {
             "--relayer", "0x000000000000000000000000000000000000beef", "--flags", "0", "--batch", "7", "--valid-until", valid]);
         let register = json!(["--as", "w", "account", "prepare-register", "--key", ua_key.to_string(), "--chain", "local",
             "--attrs", "{\"pqz_key\":false,\"kem\":false,\"payment_kem\":{\"zether_pool\":false,\"pqz_pool\":false}}", "--payer", nk]);
-        // a registry write a session makes with nothing signed (`prepare-register` shows its review and asks, ZAP-0077)
+        // a registry write a session makes without asking (`prepare-register` shows its review and asks, ZAP-0077): the KEM key's
+        // next version, for version 0 is `register`'s
         let set_kem = json!(["--as", "w", "account", "prepare-set-kem-key", "--key",
-            json!({"Ua": {"seed": seed, "kind": MLDSA44, "account": 0, "index": 0}}).to_string(), "--chain", "local", "--version", "0", "--payer", nk]);
+            json!({"Ua": {"seed": seed, "kind": MLDSA44, "account": 0, "index": 0}}).to_string(), "--chain", "local", "--version", "1", "--payer", nk]);
         let app_key = |n: &str| json!(["--as", n, "app-core", "random-key", "--seed", seed, "--usage", "Derive"]);
         enum Run {
             /// one command, stdin answers `n`

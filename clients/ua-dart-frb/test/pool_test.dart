@@ -1436,7 +1436,7 @@ void main() {
         sets++;
       }
     }
-    eq([(st['histories'] as List).length, sets, handles, notes], [17, 28, 118, 1061], 'counts');
+    eq([(st['histories'] as List).length, sets, handles, notes], [19, 30, 126, 1061], 'counts');
     done();
   });
 
@@ -1651,7 +1651,7 @@ void main() {
       eq(st5, '', 'request $hash');
       // another count than the record's `seq` signs nothing
       final (st5b, _) = await spendCmd(s, 'poolSignPaymentRequest', merge(body, {'count': 2}), h);
-      eq(st5b, 'Argument', 'another count $hash');
+      eq(st5b, 'UAArgument', 'another count $hash');
       verifies(
         'paymentRequest $hash',
         dart_ua.paymentKemPurpose,

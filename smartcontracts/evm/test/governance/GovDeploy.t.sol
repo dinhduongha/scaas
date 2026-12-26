@@ -1134,8 +1134,9 @@ contract GovDeployTest is Test {
         // PTX-0008: the six ops of the confidential tax configuration): 0x40e38DB0f5dE4132EB37c6088000c486954D82b4; CTR-GOV-0038
         // (`mtxSetRoleHolderLevel`, `_preAt` in the linked `GovernanceRouterLib`): 0x4ebEBf4D677898Eb8C076403f16F8a8015659044;
         // CTR-GOV-0037 (the auditor list: `mtxEnrolAuditorUA`, `mtxEnrolAuditorKey` and the five shared ops; the leg hash in the linked
-        // `WrapLimitsHashLib`): -> this
-        assertEq(router, 0x44Acd56A695d71C80AFF8F7Da071EfD677E2CFe4, "GovernanceRouter");
+        // `WrapLimitsHashLib`): 0x44Acd56A695d71C80AFF8F7Da071EfD677E2CFe4; CTR-MTX-0023 (`MtxPipelineLib`: the token itself is no
+        // fee recipient at a fee of 0 either): -> this
+        assertEq(router, 0xBAb97613060e1A4478eeaFbb935Ed9eb55dF866a, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;
