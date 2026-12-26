@@ -322,11 +322,62 @@ contract GovDeployTest is Test {
             assertTrue(IZetherPoolTaxVerifier(e.deps[6]).taxRolePool(), "the pool's taxed verifier");
             assertEq(e.registry, vm.parseJsonAddress(json, ".ua_registry"));
             assertEq(f.govRouter(), vm.parseJsonAddress(json, ".governance_router"));
+            _taxedRow(h.releases(), i == 0 ? ".NormalZetherRegulatedToken" : ".WrappedZetherRegulatedToken", w, e);
         }
+        assertFalse(vm.keyExistsJson(h.releases(), ".NormalZetherToken.taxedEntry"), "kind 2 has no taxed entry");
         DeployHarness plain = new DeployHarness();
         (OpenFactory g,) = plain.deploy(ZUID, false, ska);
         assertEq(g.implementationOf(ks[0], 1), address(0), "no Zether stack, no regulated Zether release");
         assertFalse(g.tokenKindEnabled(ks[1]));
+    }
+
+    /// The catalogue words of a taxed release (`DeployBase._taxFields`) in its row `p` of the list `r`, against the release
+    /// `w` itself: each name written is an entry of its ABI (`script/modules/entries.json`) whose selectors `w` dispatches,
+    /// and the balance's id is what an instance of it under `e`, the release's env, answers. The Zether pool's id is its
+    /// verifier's in `e` (no token view has it). The PQZ split and pool ids are the set's: a token answers them only
+    /// configured so (`PqzTax*.t.sol`, `PoolTax*.t.sol`).
+    function _taxedRow(string memory r, string memory p, address w, IFactoryToken.Env memory e) internal {
+        assertEq(vm.parseJsonAddress(r, string.concat(p, ".address")), w, "the row");
+        this.entryOf(r, p, ".taxedEntry", "mtxConfidentialPayWithTax", w);
+        this.entryOf(r, p, ".minAmtSetter", "setConfMinAmt", w);
+        bytes32 id = vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTax"));
+        IFactoryToken.ChainEnv memory c;
+        (c.chainUid, c.registry, c.deps, c.params) = (ZUID, e.registry, e.deps, e.params);
+        assertEq(IZetherTaxVerifier(EnvKit.clone(w, c)).proofSystemIdTax(), id, "an instance's proofSystemIdTax()");
+        if (NormalZetherRegulatedToken(w).kind() < 12) {
+            assertEq(id, keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3/tax"), "ZTX-0010");
+            this.entryOf(r, p, ".taxedPoolEntry", "mtxPoolPayWithTax", w);
+            bytes32 pool = IZetherTaxVerifier(e.deps[6]).proofSystemIdTax();
+            assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTax")), pool, "the pool's tax id");
+            return;
+        }
+        assertEq(vm.parseJsonString(r, string.concat(p, ".pqzSet")), PqzSet.NAME);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTaxSplit")), PqzSet.PQZL_TAX_SPLIT_ID);
+        assertEq(vm.keyExistsJson(r, string.concat(p, ".taxedPoolEntry")), PqzSet.HAS_POOL, "the pool's entry");
+        if (!PqzSet.HAS_POOL) return;
+        this.entryOf(r, p, ".taxedPoolEntry", "mtxPoolPayWithTax", w);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxMds")), PqzSet.PQZH_POOL_TAX_ID_MDS);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxP2")), PqzSet.PQZH_POOL_TAX_ID_P2);
+    }
+
+    /// Word `f` of row `p` is `name`, and `name` is an entry of the release `w`: in its ABI, every selector of it in the
+    /// dispatcher of `w` (a `PUSH4`). External: its memory (the whole list) is its own frame's.
+    function entryOf(string calldata r, string calldata p, string calldata f, string calldata name, address w)
+        external
+        view
+    {
+        assertEq(vm.parseJsonString(r, string.concat(p, f)), name);
+        string memory kinds = vm.readFile("./script/modules/entries.json"); // {"kinds": {<release>: [{sel, sig, …}]}}
+        string memory mark = string.concat('\n  "', vm.split(p, ".")[1], '": [\n');
+        string memory rows = vm.split(vm.split(kinds, mark)[1], "\n  ]")[0];
+        // each part but the last ends with the selector of an entry `name(…)`
+        string[] memory parts = vm.split(rows, string.concat('",\n    "sig": "', name, "("));
+        assertGt(parts.length, 1, string.concat(name, " is no entry of the release's ABI"));
+        string memory code = vm.toString(w.code);
+        for (uint256 i; i + 1 < parts.length; ++i) {
+            string[] memory q = vm.split(parts[i], '"');
+            assertTrue(vm.contains(code, string.concat("63", q[q.length - 1])), string.concat(name, ": not dispatched"));
+        }
     }
 
     /// Plan T33 (regulated-kinds spec §6.1): each regulated release published as its stack deploys it: 8, 9 by
@@ -430,6 +481,7 @@ contract GovDeployTest is Test {
                     vm.parseJsonAddress(json, ".compliance_registry").codehash,
                     "the registry pin"
                 );
+                _taxedRow(h.releases(), k == 12 ? ".NormalPqzRegulatedToken" : ".WrappedPqzRegulatedToken", w, env);
             }
         }
     }

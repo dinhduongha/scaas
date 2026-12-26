@@ -269,6 +269,7 @@ if (a.fn === 'args') {
 } else console.log(a.fn === 'verify' ? P.verifyUA(a.name, h('pk'), h('purpose'), h('digest'), h('sig')) : B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
   : a.fn === 'msig' ? U.encodeMsig(a.threshold, a.members)
   : a.fn === 'reg' ? U.pqzRegMessage({ ...o, kind: a.kind })
+  : a.fn === 'paykem' ? (await import(process.argv[1] + '/src/payment-request.js')).paymentKemRecordDigest({ ua: o.ua, family: a.family, version: a.version, kemPk: o.kemPk })
   : a.fn === 'kem' ? U.kemRecordMessage(a.kind, { ua: o.ua, version: a.kemVersion, kemPk: o.kemPk })
   : a.fn === 'keyreg' ? U.uaMessage(0x0142, U.PQZ_KEY_TAG, U.pqzKeyDigest({ ua: o.ua, pqzKeyHash: U.keyHashOf(0x0142, o.pqzKey) }))
   : a.fn === 'keyrec' ? U.pqzKeyRecordMessage(a.kind, { ua: o.ua, pqzKey: o.pqzKey, pqzPopHash: h('pqzPopHash') }).message
@@ -590,8 +591,8 @@ def struct(names, vals):
     d = dict(zip(names, vals))
     if "salt" in d:
         d["salt"] = d["salt"][:16]
-    for k in ("openingTo", "openingAuditor"):  # the three-key model: a PqzOpening is a struct of its own, by name
-        if k in d and not isinstance(d[k], dict):
+    for k in d:  # the three-key model: a PqzOpening is a struct of its own, by name
+        if k.startswith("opening") and not isinstance(d[k], dict):
             d[k] = dict(zip(("mlkemCt", "x25519Eph", "sealedSeed"), d[k]))
             if isinstance(d[k]["x25519Eph"], int):  # NO_OPENING's ABI word 0: the typed field is a bytes32
                 d[k]["x25519Eph"] = d[k]["x25519Eph"].to_bytes(32, "big")
@@ -1291,11 +1292,12 @@ def verdict_hashes(v, uid):
     return sep, sh, kc(b"\x19\x01", sep, sh)
 
 
-def verdict(tok, stmt, proof):
+def verdict(tok, stmt, proof, psid=None):
     """The `PqzSignedVerdict` of `proof` over `stmt` (the bytes `tok`'s statement view returned for this op): the empty one
     on a PRECOMPILE token; on an OFFCHAIN token (`--zero-dep`) the `PqzVerdict` of spec §5.2 at the token's current
     `pqzVerifierEpoch`, valid `VERDICT_LIFE` s, signed by `VERIFIER` (the deployer EOA, a native id: its 65-byte low-s ECDSA
-    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members)."""
+    over the registry's `uaAuthDigest(ua, PURPOSE_PQZ_VERDICT, digest)`, empty keyData and members). `psid`: the statement's
+    proof system id where it is not the token's `proofSystemId()` (op 16, a regulated token's view)."""
     c = words(call(tok, cd("pqzVerifyConfig()", [])), 4)  # mode, verifier, fixed_, pqzVerifierEpoch, ...
     if int.from_bytes(c[0], "big") == 0:
         return NO_VERDICT
@@ -1304,7 +1306,7 @@ def verdict(tok, stmt, proof):
     v = [
         tok,
         CTX[0],
-        hb(call(tok, cd("proofSystemId()", []))),
+        psid or hb(call(tok, cd("proofSystemId()", []))),
         keccak256(stmt),
         keccak256(proof),
         int.from_bytes(c[3], "big"),
