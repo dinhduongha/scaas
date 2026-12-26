@@ -7,3 +7,7 @@ resume-writes-a-removed-row | killed | ../../scripts/capped cargo test --locked 
 prepare-on-committed-nonce-allowed | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz prepare_on_a_committed_lane_and_nonce_refused
 export-keeps-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test user_profile export_carries_no_pending_row
 7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 4 mutants at commit 4d88d6e08 (name | outcome | test)
+submit-leaves-earlier-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz submit_removes_the_pending_row_of_its_lane_and_nonce
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933549504, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

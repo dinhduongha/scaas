@@ -50,8 +50,8 @@ TASKS["17"] = [
         [
             (
                 _PS,
-                "            let (kl, kt, k0, k1) = (\n                Fr::rand(&mut rng),\n                Fr::rand(&mut rng),\n",
-                "            let (kl, kt, k0, k1) = (\n                Fr::rand(&mut rng),\n                Fr::from(7u64),\n",
+                "let (kl, kt, k0, k1) = (Fr::rand(rng), Fr::rand(rng), Fr::rand(rng), Fr::rand(rng));",
+                "let (kl, kt, k0, k1) = (Fr::rand(rng), Fr::from(7u64), Fr::rand(rng), Fr::rand(rng));",
             )
         ],
         _wd("sigma_nonces_fresh_per_proof"),

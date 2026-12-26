@@ -40,9 +40,9 @@ TASKS["10"] = [
     (
         # a second call signs again
         "register-signs-twice",
-        [(_V, "            .unwrap_or_else(PoisonError::into_inner)\n            .take()\n", "            .unwrap_or_else(PoisonError::into_inner)\n            .as_ref()\n            .map(|p| Parts { writes: p.writes.iter().map(|w| Unsigned { entry: w.entry.clone(), args: w.args.clone(), landed: w.landed, shape: w.shape.clone(), to: w.to, registration: w.registration.clone(), review: w.review.clone(), gas: w.gas.clone(), signs: w.signs.clone() }).collect(), records: p.records.clone(), signer: Signer::Parts })\n")],
+        [(_V, "            .unwrap_or_else(PoisonError::into_inner)\n            .take()\n", "            .unwrap_or_else(PoisonError::into_inner)\n            .as_ref()\n            .map(|p| Parts { kind: p.kind, proves: p.proves.clone(), writes: p.writes.iter().map(|w| Unsigned { entry: w.entry.clone(), args: w.args.clone(), landed: w.landed, shape: w.shape.clone(), to: w.to, registration: w.registration.clone(), review: w.review.clone(), gas: w.gas.clone(), from: w.from.clone(), signs: w.signs.clone() }).collect(), records: p.records.clone(), signer: match &p.signer { Signer::Fields(f) => Signer::Fields(f.clone()), Signer::Parts => Signer::Parts } })\n")],
         _FLOW,
-        "review_register_signs_and_sends_nothing",
+        "signed once",
     ),
     (
         # a kept entry's signature not taken: asked for again
@@ -87,14 +87,14 @@ TASKS["10"] += [
     ("register-stored-part-resent", [(_R, "Landed::Cached(_) | Landed::PqzPop(_)", "Landed::PqzPop(_)")], _s("a_part_stored_meanwhile_is_landed"), "stored meanwhile"),
     ("payment-kem-unauthorized-passes-off-holder", [(_V, ".filter(|_| holder.parse() == Ok(to))", ".filter(|_| holder.parse() == Ok(to) || true)")], _s("set_payment_kem_key_goes_to_the_holder"), "a target other than the holder"),
     # the oracle's own bound at the plain length
-    ("l1-bound-at-the-plain-length", [(_Q, "n.saturating_add(n.saturating_add(ENVELOPE_SIG).div_ceil(32))", "n")], _s("the_l1_fee_bound_holds_for_any_signature_bytes"), "the_l1_fee_bound_holds_for_any_signature_bytes"),
+    ("l1-bound-at-the-plain-length", [(_Q, "n.saturating_add(n.saturating_add(ENVELOPE_SIG).div_ceil(32))", "n")], _s("the_l1_fee_bound_holds_for_any_signature_bytes"), "every byte random"),
     ("l1-fee-read-on-the-placeholders", [(_Q, "        true => l1_bound(&chain_profile, &pool, unsigned.len()).await?,", "        true => l1_fee(&chain_profile, &pool, &unsigned).await?,")], _s("the_l1_fee_bound_holds_for_any_signature_bytes"), "the_l1_fee_bound_holds_for_any_signature_bytes"),
     ("linea-fee-request-in-the-registration", [(_Q, "Some(crate::L1Fee::Linea) if !registration =>", "Some(crate::L1Fee::Linea) if !registration || true =>")], _s("fee_requests_are_the_tables"), "fee_requests_are_the_tables"),
     # the record absent at an earlier final block decides
     ("reverted-from-an-earlier-record-read", [(_F, "self.decisive && !self.holds && self.block >= block", "self.decisive && !self.holds && (self.block >= block || true)")], _s("a_record_landed_by_another_sender_is_landed"), "landed between the two reads"),
     # the split with a cache part pending, and what a resumed registration sends
     ("register-split-ignores-pending-cache", [(_V, "                || (has_pop && proof && !cache.is_empty())\n", "")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "the proof with a cache part pending"),
-    ("pending-proof-dropped-at-the-signing", [(_V, "            if kept.proofs.iter().all(|p| p.proof != *proof) {", "            if kept.proofs.iter().all(|p| p.proof != *proof) && false {")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "RegistrationPopInvalid"),
+    ("pending-proof-dropped-at-the-signing", [(_V, "            if kept.proofs.iter().all(|p| p.proof != *proof) {", "            if kept.proofs.iter().all(|p| p.proof != *proof) && false {")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "a second one"),
     ("proof-not-held-to-the-registered-hash", [(_V, ".find(|p| unhex(p).is_ok_and(|b| scaas_ua::keccak256(&b) == want))", ".find(|p| unhex(p).is_ok_and(|b| scaas_ua::keccak256(&b) != [0; 32]) || want == [0; 32])")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "the proof of another registration"),
     ("pop-kept-by-ua-alone", [(_V, 'Ok(format!("{}:{}", p.chain_uid.to_ascii_lowercase(), hex(ua)))', "let _ = &p.chain_uid;\n    Ok(hex(ua))")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "kept by the UA alone"),
     # what a write's state is told from

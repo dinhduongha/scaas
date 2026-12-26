@@ -621,6 +621,15 @@ impl Prepared {
             .unwrap_or_else(PoisonError::into_inner)
             .push(f);
     }
+
+    /// The field `name` shown as `value` instead: what the holder confirmed was another operation.
+    #[cfg(all(test, feature = "zether-anon"))]
+    #[allow(clippy::unwrap_used)]
+    pub(crate) fn show(&self, name: &str, value: &str) {
+        let mut review = self.review.lock().unwrap();
+        let f = review.iter_mut().find(|f| f.name == name);
+        f.unwrap().value = value.into();
+    }
 }
 
 /// What `prepare` reads from the chain (CLI-SDK-0010's order; core-l0 T5a): the lane's next nonce where the message names none,
