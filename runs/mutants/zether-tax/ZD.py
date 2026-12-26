@@ -16,13 +16,13 @@ TASKS["ZD"] = [
         "another-version-than-the-latest",
         [(READ, "if r.version != latest || !hashed", "if !hashed")],
         ua("ztax_build", "ztax_envelope_latest_version"),
-        "FAILED",
+        "a record that names another version",
     ),
     (
         "another-payments-entry",
         [(f"{ZP}/src/state.rs", "    if e.entry_ref != *entry_ref || e.single ||", "    if e.single ||")],
         ua("ztax_read", "ztax_read_words_refused"),
-        "FAILED",
+        "another payment's entry",
     ),
     (
         "class-taken-from-the-invoice",
