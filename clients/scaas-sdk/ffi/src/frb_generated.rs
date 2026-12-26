@@ -7318,7 +7318,8 @@ fn wire__scaas_sdk__confidential__Confidential_pqz_invoice_offer_impl(
             >>::sse_decode(&mut deserializer);
             let api_chain = <String>::sse_decode(&mut deserializer);
             let api_buyer = <String>::sse_decode(&mut deserializer);
-            let api_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(&mut deserializer);
+            let api_invoice =
+                <scaas_sdk::tax::invoice::IssuedInvoice>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, SdkError>(
@@ -7380,7 +7381,9 @@ fn wire__scaas_sdk__confidential__Confidential_pqz_tax_confirm_impl(
             let api_that = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>,
             >>::sse_decode(&mut deserializer);
+            let api_signer = <scaas_sdk::op::KeyRef>::sse_decode(&mut deserializer);
             let api_payment = <String>::sse_decode(&mut deserializer);
+            let api_payee = <String>::sse_decode(&mut deserializer);
             let api_confirm = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
@@ -7405,7 +7408,9 @@ fn wire__scaas_sdk__confidential__Confidential_pqz_tax_confirm_impl(
                         let api_that_guard = api_that_guard.unwrap();
                         let output_ok = scaas_sdk::confidential::Confidential::pqz_tax_confirm(
                             &*api_that_guard,
+                            api_signer,
                             api_payment,
+                            api_payee,
                             api_confirm,
                         )
                         .await?;
@@ -7563,7 +7568,9 @@ fn wire__scaas_sdk__confidential__Confidential_pqz_tax_reread_impl(
             let api_that = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>,
             >>::sse_decode(&mut deserializer);
+            let api_signer = <scaas_sdk::op::KeyRef>::sse_decode(&mut deserializer);
             let api_payment = <String>::sse_decode(&mut deserializer);
+            let api_payee = <String>::sse_decode(&mut deserializer);
             let api_fee_payee = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
@@ -7588,7 +7595,9 @@ fn wire__scaas_sdk__confidential__Confidential_pqz_tax_reread_impl(
                         let api_that_guard = api_that_guard.unwrap();
                         let output_ok = scaas_sdk::confidential::Confidential::pqz_tax_reread(
                             &*api_that_guard,
+                            api_signer,
                             api_payment,
+                            api_payee,
                             api_fee_payee,
                         )
                         .await?;
@@ -9523,7 +9532,7 @@ fn wire__scaas_sdk__confidential__Confidential_zether_tax_invoice_check_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>,
             >>::sse_decode(&mut deserializer);
             let api_chain = <String>::sse_decode(&mut deserializer);
-            let api_i = <scaas_sdk::confidential::ZetherTaxInvoice>::sse_decode(&mut deserializer);
+            let api_i = <scaas_sdk::tax::invoice::IssuedInvoice>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, SdkError>(
@@ -21374,14 +21383,15 @@ fn wire__scaas_sdk__tax__invoice__invoice_offer_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(&mut deserializer);
+            let api_checked =
+                <scaas_sdk::tax::invoice::CheckedInvoice>::sse_decode(&mut deserializer);
             let api_token = <scaas_sdk::tax::invoice::InvoiceToken>::sse_decode(&mut deserializer);
             let api_now = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, SdkError>((move || {
                     let output_ok =
-                        scaas_sdk::tax::invoice::invoice_offer(&api_invoice, &api_token, api_now)?;
+                        scaas_sdk::tax::invoice::invoice_offer(&api_checked, &api_token, api_now)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -21410,7 +21420,8 @@ fn wire__scaas_sdk__tax__invoice__invoice_payment_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(&mut deserializer);
+            let api_checked =
+                <scaas_sdk::tax::invoice::CheckedInvoice>::sse_decode(&mut deserializer);
             let api_token = <scaas_sdk::tax::invoice::InvoiceToken>::sse_decode(&mut deserializer);
             let api_choice =
                 <scaas_sdk::tax::invoice::InvoiceChoice>::sse_decode(&mut deserializer);
@@ -21419,7 +21430,7 @@ fn wire__scaas_sdk__tax__invoice__invoice_payment_impl(
             move |context| {
                 transform_result_sse::<_, SdkError>((move || {
                     let output_ok = scaas_sdk::tax::invoice::invoice_payment(
-                        &api_invoice,
+                        &api_checked,
                         &api_token,
                         &api_choice,
                         api_now,
@@ -23111,6 +23122,11 @@ const _: fn() = || {
         let _: bool = ChainProfile.pinned_reads;
     }
     {
+        let CheckedInvoice = None::<scaas_sdk::tax::invoice::CheckedInvoice>.unwrap();
+        let _: scaas_sdk::tax::invoice::TaxInvoice = CheckedInvoice.invoice;
+        let _: bool = CheckedInvoice.signed;
+    }
+    {
         let ConfirmDeleteProfile = None::<scaas_sdk::user_profile::ConfirmDeleteProfile>.unwrap();
         let _: Arc<SecretBytes> = ConfirmDeleteProfile.name;
     }
@@ -23534,12 +23550,23 @@ const _: fn() = || {
         let _: String = InvoiceReference.pay_no;
     }
     {
+        let InvoiceSigned = None::<scaas_sdk::tax::invoice::InvoiceSigned>.unwrap();
+        let _: u16 = InvoiceSigned.kind;
+        let _: String = InvoiceSigned.key;
+        let _: String = InvoiceSigned.signature;
+    }
+    {
         let InvoiceToken = None::<scaas_sdk::tax::invoice::InvoiceToken>.unwrap();
         let _: String = InvoiceToken.chain_uid;
         let _: String = InvoiceToken.token;
         let _: String = InvoiceToken.buyer;
         let _: Vec<scaas_sdk::tax::TaxClassView> = InvoiceToken.classes;
         let _: String = InvoiceToken.shield_scale;
+    }
+    {
+        let IssuedInvoice = None::<scaas_sdk::tax::invoice::IssuedInvoice>.unwrap();
+        let _: scaas_sdk::tax::invoice::TaxInvoice = IssuedInvoice.invoice;
+        let _: Option<scaas_sdk::tax::invoice::InvoiceSigned> = IssuedInvoice.signed;
     }
     {
         let KdfParams = None::<crate::api::user_profile::KdfParams>.unwrap();
@@ -24034,7 +24061,7 @@ const _: fn() = || {
             let _: u8 = class;
         }
         scaas_sdk::confidential::PqzTaxPay::Invoice { invoice, choice } => {
-            let _: scaas_sdk::tax::invoice::TaxInvoice = invoice;
+            let _: scaas_sdk::tax::invoice::IssuedInvoice = invoice;
             let _: scaas_sdk::tax::invoice::InvoiceChoice = choice;
         }
     }
@@ -24074,6 +24101,11 @@ const _: fn() = || {
         let PqzTaxReread = None::<scaas_sdk::confidential::PqzTaxReread>.unwrap();
         let _: Vec<scaas_sdk::confidential::PqzTaxChange> = PqzTaxReread.changes;
         let _: String = PqzTaxReread.confirm;
+    }
+    {
+        let PqzTaxReview = None::<scaas_sdk::confidential::PqzTaxReview>.unwrap();
+        let _: Option<scaas_sdk::tax::fit::TaxFit> = PqzTaxReview.fit;
+        let _: Vec<scaas_sdk::op::ReviewField> = PqzTaxReview.warnings;
     }
     {
         let PqzTransfer = None::<scaas_sdk::confidential::PqzTransfer>.unwrap();
@@ -24512,7 +24544,6 @@ const _: fn() = || {
         let _: Option<String> = TaxInvoice.tax_amount;
         let _: Option<scaas_sdk::tax::invoice::InvoiceReference> = TaxInvoice.reference;
         let _: Option<u64> = TaxInvoice.valid_until;
-        let _: scaas_sdk::tax::invoice::InvoiceSignature = TaxInvoice.signature;
     }
     match None::<scaas_sdk::tax::seller::TaxKnown>.unwrap() {
         scaas_sdk::tax::seller::TaxKnown::Exact { tax } => {
@@ -25720,12 +25751,6 @@ const _: fn() = || {
         let _: Option<u32> = ZetherTaxCreditsRequest.bound_bits;
     }
     {
-        let ZetherTaxInvoice = None::<scaas_sdk::confidential::ZetherTaxInvoice>.unwrap();
-        let _: scaas_sdk::tax::invoice::TaxInvoice = ZetherTaxInvoice.invoice;
-        let _: Option<String> = ZetherTaxInvoice.key;
-        let _: Option<String> = ZetherTaxInvoice.signature;
-    }
-    {
         let ZetherTaxInvoiceRequest =
             None::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>.unwrap();
         let _: String = ZetherTaxInvoiceRequest.seed;
@@ -25766,7 +25791,7 @@ const _: fn() = || {
             let _: u8 = class;
         }
         scaas_sdk::confidential::ZetherTaxPay::Invoice { invoice, choice } => {
-            let _: scaas_sdk::tax::invoice::TaxInvoice = invoice;
+            let _: scaas_sdk::tax::invoice::IssuedInvoice = invoice;
             let _: scaas_sdk::tax::invoice::InvoiceChoice = choice;
         }
     }
@@ -27546,6 +27571,18 @@ impl SseDecode for scaas_sdk::config::ChainProfile {
     }
 }
 
+impl SseDecode for scaas_sdk::tax::invoice::CheckedInvoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(deserializer);
+        let mut var_signed = <bool>::sse_decode(deserializer);
+        return scaas_sdk::tax::invoice::CheckedInvoice {
+            invoice: var_invoice,
+            signed: var_signed,
+        };
+    }
+}
+
 impl SseDecode for crate::api::Class {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -28529,15 +28566,16 @@ impl SseDecode for scaas_sdk::tax::invoice::InvoiceReference {
     }
 }
 
-impl SseDecode for scaas_sdk::tax::invoice::InvoiceSignature {
+impl SseDecode for scaas_sdk::tax::invoice::InvoiceSigned {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <i32>::sse_decode(deserializer);
-        return match inner {
-            0 => scaas_sdk::tax::invoice::InvoiceSignature::Valid,
-            1 => scaas_sdk::tax::invoice::InvoiceSignature::Unsigned,
-            2 => scaas_sdk::tax::invoice::InvoiceSignature::Invalid,
-            _ => unreachable!("Invalid variant for InvoiceSignature: {}", inner),
+        let mut var_kind = <u16>::sse_decode(deserializer);
+        let mut var_key = <String>::sse_decode(deserializer);
+        let mut var_signature = <String>::sse_decode(deserializer);
+        return scaas_sdk::tax::invoice::InvoiceSigned {
+            kind: var_kind,
+            key: var_key,
+            signature: var_signature,
         };
     }
 }
@@ -28564,6 +28602,19 @@ impl SseDecode for isize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap() as _
+    }
+}
+
+impl SseDecode for scaas_sdk::tax::invoice::IssuedInvoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(deserializer);
+        let mut var_signed =
+            <Option<scaas_sdk::tax::invoice::InvoiceSigned>>::sse_decode(deserializer);
+        return scaas_sdk::tax::invoice::IssuedInvoice {
+            invoice: var_invoice,
+            signed: var_signed,
+        };
     }
 }
 
@@ -30105,6 +30156,19 @@ impl SseDecode for Option<scaas_sdk::tax::invoice::InvoiceReference> {
     }
 }
 
+impl SseDecode for Option<scaas_sdk::tax::invoice::InvoiceSigned> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::tax::invoice::InvoiceSigned>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::user_profile::KdfParams> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -30871,7 +30935,7 @@ impl SseDecode for scaas_sdk::confidential::PqzTaxPay {
             }
             1 => {
                 let mut var_invoice =
-                    <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(deserializer);
+                    <scaas_sdk::tax::invoice::IssuedInvoice>::sse_decode(deserializer);
                 let mut var_choice =
                     <scaas_sdk::tax::invoice::InvoiceChoice>::sse_decode(deserializer);
                 return scaas_sdk::confidential::PqzTaxPay::Invoice {
@@ -30967,6 +31031,18 @@ impl SseDecode for scaas_sdk::confidential::PqzTaxReread {
         return scaas_sdk::confidential::PqzTaxReread {
             changes: var_changes,
             confirm: var_confirm,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::confidential::PqzTaxReview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_fit = <Option<scaas_sdk::tax::fit::TaxFit>>::sse_decode(deserializer);
+        let mut var_warnings = <Vec<scaas_sdk::op::ReviewField>>::sse_decode(deserializer);
+        return scaas_sdk::confidential::PqzTaxReview {
+            fit: var_fit,
+            warnings: var_warnings,
         };
     }
 }
@@ -32170,8 +32246,6 @@ impl SseDecode for scaas_sdk::tax::invoice::TaxInvoice {
         let mut var_reference =
             <Option<scaas_sdk::tax::invoice::InvoiceReference>>::sse_decode(deserializer);
         let mut var_validUntil = <Option<u64>>::sse_decode(deserializer);
-        let mut var_signature =
-            <scaas_sdk::tax::invoice::InvoiceSignature>::sse_decode(deserializer);
         return scaas_sdk::tax::invoice::TaxInvoice {
             chain_uid: var_chainUid,
             token: var_token,
@@ -32182,7 +32256,6 @@ impl SseDecode for scaas_sdk::tax::invoice::TaxInvoice {
             tax_amount: var_taxAmount,
             reference: var_reference,
             valid_until: var_validUntil,
-            signature: var_signature,
         };
     }
 }
@@ -34921,20 +34994,6 @@ impl SseDecode for scaas_sdk::confidential::ZetherTaxCreditsRequest {
     }
 }
 
-impl SseDecode for scaas_sdk::confidential::ZetherTaxInvoice {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_invoice = <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(deserializer);
-        let mut var_key = <Option<String>>::sse_decode(deserializer);
-        let mut var_signature = <Option<String>>::sse_decode(deserializer);
-        return scaas_sdk::confidential::ZetherTaxInvoice {
-            invoice: var_invoice,
-            key: var_key,
-            signature: var_signature,
-        };
-    }
-}
-
 impl SseDecode for scaas_sdk::confidential::ZetherTaxInvoiceRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -35015,7 +35074,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherTaxPay {
             }
             1 => {
                 let mut var_invoice =
-                    <scaas_sdk::tax::invoice::TaxInvoice>::sse_decode(deserializer);
+                    <scaas_sdk::tax::invoice::IssuedInvoice>::sse_decode(deserializer);
                 let mut var_choice =
                     <scaas_sdk::tax::invoice::InvoiceChoice>::sse_decode(deserializer);
                 return scaas_sdk::confidential::ZetherTaxPay::Invoice {
@@ -38246,6 +38305,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::config::ChainProfil
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::invoice::CheckedInvoice> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.invoice.into_into_dart().into_dart(),
+            self.0.signed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::tax::invoice::CheckedInvoice>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::CheckedInvoice>>
+    for scaas_sdk::tax::invoice::CheckedInvoice
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::tax::invoice::CheckedInvoice> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::Class> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -39595,24 +39675,24 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::Invoi
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::invoice::InvoiceSignature> {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::invoice::InvoiceSigned> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self.0 {
-            scaas_sdk::tax::invoice::InvoiceSignature::Valid => 0.into_dart(),
-            scaas_sdk::tax::invoice::InvoiceSignature::Unsigned => 1.into_dart(),
-            scaas_sdk::tax::invoice::InvoiceSignature::Invalid => 2.into_dart(),
-            _ => unreachable!(),
-        }
+        [
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.key.into_into_dart().into_dart(),
+            self.0.signature.into_into_dart().into_dart(),
+        ]
+        .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for FrbWrapper<scaas_sdk::tax::invoice::InvoiceSignature>
+    for FrbWrapper<scaas_sdk::tax::invoice::InvoiceSigned>
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::InvoiceSignature>>
-    for scaas_sdk::tax::invoice::InvoiceSignature
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::InvoiceSigned>>
+    for scaas_sdk::tax::invoice::InvoiceSigned
 {
-    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::tax::invoice::InvoiceSignature> {
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::tax::invoice::InvoiceSigned> {
         self.into()
     }
 }
@@ -39637,6 +39717,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::Invoi
     for scaas_sdk::tax::invoice::InvoiceToken
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::tax::invoice::InvoiceToken> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::invoice::IssuedInvoice> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.invoice.into_into_dart().into_dart(),
+            self.0.signed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::tax::invoice::IssuedInvoice>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::tax::invoice::IssuedInvoice>>
+    for scaas_sdk::tax::invoice::IssuedInvoice
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::tax::invoice::IssuedInvoice> {
         self.into()
     }
 }
@@ -41204,6 +41305,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::PqzTa
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzTaxReview> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.fit.into_into_dart().into_dart(),
+            self.0.warnings.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::confidential::PqzTaxReview>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::PqzTaxReview>>
+    for scaas_sdk::confidential::PqzTaxReview
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::PqzTaxReview> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzTaxSeal> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -42680,7 +42802,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::invoice::TaxIn
             self.0.tax_amount.into_into_dart().into_dart(),
             self.0.reference.into_into_dart().into_dart(),
             self.0.valid_until.into_into_dart().into_dart(),
-            self.0.signature.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -45787,28 +45908,6 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::Zethe
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::ZetherTaxInvoice> {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.0.invoice.into_into_dart().into_dart(),
-            self.0.key.into_into_dart().into_dart(),
-            self.0.signature.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for FrbWrapper<scaas_sdk::confidential::ZetherTaxInvoice>
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::ZetherTaxInvoice>>
-    for scaas_sdk::confidential::ZetherTaxInvoice
-{
-    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::ZetherTaxInvoice> {
-        self.into()
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart
     for FrbWrapper<scaas_sdk::confidential::ZetherTaxInvoiceRequest>
 {
@@ -47112,6 +47211,14 @@ impl SseEncode for scaas_sdk::config::ChainProfile {
     }
 }
 
+impl SseEncode for scaas_sdk::tax::invoice::CheckedInvoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <scaas_sdk::tax::invoice::TaxInvoice>::sse_encode(self.invoice, serializer);
+        <bool>::sse_encode(self.signed, serializer);
+    }
+}
+
 impl SseEncode for crate::api::Class {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -47884,20 +47991,12 @@ impl SseEncode for scaas_sdk::tax::invoice::InvoiceReference {
     }
 }
 
-impl SseEncode for scaas_sdk::tax::invoice::InvoiceSignature {
+impl SseEncode for scaas_sdk::tax::invoice::InvoiceSigned {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(
-            match self {
-                scaas_sdk::tax::invoice::InvoiceSignature::Valid => 0,
-                scaas_sdk::tax::invoice::InvoiceSignature::Unsigned => 1,
-                scaas_sdk::tax::invoice::InvoiceSignature::Invalid => 2,
-                _ => {
-                    unimplemented!("");
-                }
-            },
-            serializer,
-        );
+        <u16>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.key, serializer);
+        <String>::sse_encode(self.signature, serializer);
     }
 }
 
@@ -47919,6 +48018,14 @@ impl SseEncode for isize {
             .cursor
             .write_i64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for scaas_sdk::tax::invoice::IssuedInvoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <scaas_sdk::tax::invoice::TaxInvoice>::sse_encode(self.invoice, serializer);
+        <Option<scaas_sdk::tax::invoice::InvoiceSigned>>::sse_encode(self.signed, serializer);
     }
 }
 
@@ -49091,6 +49198,16 @@ impl SseEncode for Option<scaas_sdk::tax::invoice::InvoiceReference> {
     }
 }
 
+impl SseEncode for Option<scaas_sdk::tax::invoice::InvoiceSigned> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::tax::invoice::InvoiceSigned>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::user_profile::KdfParams> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -49662,7 +49779,7 @@ impl SseEncode for scaas_sdk::confidential::PqzTaxPay {
             }
             scaas_sdk::confidential::PqzTaxPay::Invoice { invoice, choice } => {
                 <i32>::sse_encode(1, serializer);
-                <scaas_sdk::tax::invoice::TaxInvoice>::sse_encode(invoice, serializer);
+                <scaas_sdk::tax::invoice::IssuedInvoice>::sse_encode(invoice, serializer);
                 <scaas_sdk::tax::invoice::InvoiceChoice>::sse_encode(choice, serializer);
             }
             _ => {
@@ -49718,6 +49835,14 @@ impl SseEncode for scaas_sdk::confidential::PqzTaxReread {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<scaas_sdk::confidential::PqzTaxChange>>::sse_encode(self.changes, serializer);
         <String>::sse_encode(self.confirm, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::confidential::PqzTaxReview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<scaas_sdk::tax::fit::TaxFit>>::sse_encode(self.fit, serializer);
+        <Vec<scaas_sdk::op::ReviewField>>::sse_encode(self.warnings, serializer);
     }
 }
 
@@ -50587,7 +50712,6 @@ impl SseEncode for scaas_sdk::tax::invoice::TaxInvoice {
         <Option<String>>::sse_encode(self.tax_amount, serializer);
         <Option<scaas_sdk::tax::invoice::InvoiceReference>>::sse_encode(self.reference, serializer);
         <Option<u64>>::sse_encode(self.valid_until, serializer);
-        <scaas_sdk::tax::invoice::InvoiceSignature>::sse_encode(self.signature, serializer);
     }
 }
 
@@ -52252,15 +52376,6 @@ impl SseEncode for scaas_sdk::confidential::ZetherTaxCreditsRequest {
     }
 }
 
-impl SseEncode for scaas_sdk::confidential::ZetherTaxInvoice {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <scaas_sdk::tax::invoice::TaxInvoice>::sse_encode(self.invoice, serializer);
-        <Option<String>>::sse_encode(self.key, serializer);
-        <Option<String>>::sse_encode(self.signature, serializer);
-    }
-}
-
 impl SseEncode for scaas_sdk::confidential::ZetherTaxInvoiceRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -52315,7 +52430,7 @@ impl SseEncode for scaas_sdk::confidential::ZetherTaxPay {
             }
             scaas_sdk::confidential::ZetherTaxPay::Invoice { invoice, choice } => {
                 <i32>::sse_encode(1, serializer);
-                <scaas_sdk::tax::invoice::TaxInvoice>::sse_encode(invoice, serializer);
+                <scaas_sdk::tax::invoice::IssuedInvoice>::sse_encode(invoice, serializer);
                 <scaas_sdk::tax::invoice::InvoiceChoice>::sse_encode(choice, serializer);
             }
             _ => {

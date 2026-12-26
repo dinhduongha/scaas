@@ -99,7 +99,8 @@ abstract class Vault implements RustOpaqueInterface {
   });
 
   /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
-  /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
+  /// `backup: verified`; its answer alone carries [`crate::OTHER_STORE`] too; `SeedExists` when its fingerprint is held,
+  /// `LabelTaken`, `VaultPassphraseWeak`.
   Future<SeedInfo> importWords({required ImportWords req});
 
   /// Root (c)'s typed data for `account` and seed-set number `set`, as the JSON an EIP-712 wallet signs

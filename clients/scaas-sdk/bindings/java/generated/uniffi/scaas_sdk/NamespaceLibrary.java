@@ -490,19 +490,19 @@ final class NamespaceLibrary {
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != ((short) 48493)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != ((short) 32639)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != ((short) 51230)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != ((short) 21236)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != ((short) 47628)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != ((short) 26539)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != ((short) 25403)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received() != ((short) 18153)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread() != ((short) 5577)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread() != ((short) 2530)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match() != ((short) 5346)) {
@@ -595,10 +595,10 @@ final class NamespaceLibrary {
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != ((short) 47207)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != ((short) 5198)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != ((short) 26140)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != ((short) 56755)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != ((short) 20830)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match() != ((short) 6770)) {
@@ -1091,6 +1091,9 @@ final class NamespaceLibrary {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_settings() != ((short) 33723)) {
+            throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+        }
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_warnings() != ((short) 43297)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != ((short) 21191)) {

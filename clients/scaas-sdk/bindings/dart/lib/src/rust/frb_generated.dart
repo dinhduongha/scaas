@@ -750,16 +750,18 @@ abstract class ScaasSdkApi extends BaseApi {
     required Confidential that,
     required String chain,
     required String buyer,
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
   });
 
   Future<void> scaasSdkConfidentialConfidentialPqzTaxConfirm({
     required Confidential that,
+    required KeyRef signer,
     required String payment,
+    required String payee,
     required String confirm,
   });
 
-  Future<TaxFit?> scaasSdkConfidentialConfidentialPqzTaxFit({
+  Future<PqzTaxReview> scaasSdkConfidentialConfidentialPqzTaxFit({
     required Confidential that,
     required PqzTaxPayment r,
   });
@@ -771,7 +773,9 @@ abstract class ScaasSdkApi extends BaseApi {
 
   Future<PqzTaxReread> scaasSdkConfidentialConfidentialPqzTaxReread({
     required Confidential that,
+    required KeyRef signer,
     required String payment,
+    required String payee,
     String? feePayee,
   });
 
@@ -947,15 +951,15 @@ abstract class ScaasSdkApi extends BaseApi {
     required ZetherTaxCreditsRequest r,
   });
 
-  Future<ZetherTaxInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoice({
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoice({
     required Confidential that,
     required ZetherTaxInvoiceRequest r,
   });
 
-  Future<TaxInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
+  Future<CheckedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
     required Confidential that,
     required String chain,
-    required ZetherTaxInvoice i,
+    required IssuedInvoice i,
   });
 
   Future<ZetherTaxMatch> scaasSdkConfidentialConfidentialZetherTaxMatch({
@@ -1985,13 +1989,13 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<InvoiceChoice> scaasSdkTaxInvoiceInvoiceChoiceDefault();
 
   Future<InvoiceOffer> scaasSdkTaxInvoiceInvoiceOffer({
-    required TaxInvoice invoice,
+    required CheckedInvoice checked,
     required InvoiceToken token,
     required BigInt now,
   });
 
   Future<InvoicePayment> scaasSdkTaxInvoiceInvoicePayment({
-    required TaxInvoice invoice,
+    required CheckedInvoice checked,
     required InvoiceToken token,
     required InvoiceChoice choice,
     required BigInt now,
@@ -7265,7 +7269,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     required Confidential that,
     required String chain,
     required String buyer,
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -7277,7 +7281,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           );
           sse_encode_String(chain, serializer);
           sse_encode_String(buyer, serializer);
-          sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+          sse_encode_box_autoadd_issued_invoice(invoice, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -7306,7 +7310,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   @override
   Future<void> scaasSdkConfidentialConfidentialPqzTaxConfirm({
     required Confidential that,
+    required KeyRef signer,
     required String payment,
+    required String payee,
     required String confirm,
   }) {
     return handler.executeNormal(
@@ -7317,7 +7323,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
             that,
             serializer,
           );
+          sse_encode_box_autoadd_key_ref(signer, serializer);
           sse_encode_String(payment, serializer);
+          sse_encode_String(payee, serializer);
           sse_encode_String(confirm, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -7332,7 +7340,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
         constMeta: kScaasSdkConfidentialConfidentialPqzTaxConfirmConstMeta,
-        argValues: [that, payment, confirm],
+        argValues: [that, signer, payment, payee, confirm],
         apiImpl: this,
       ),
     );
@@ -7341,11 +7349,11 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaskConstMeta get kScaasSdkConfidentialConfidentialPqzTaxConfirmConstMeta =>
       const TaskConstMeta(
         debugName: "Confidential_pqz_tax_confirm",
-        argNames: ["that", "payment", "confirm"],
+        argNames: ["that", "signer", "payment", "payee", "confirm"],
       );
 
   @override
-  Future<TaxFit?> scaasSdkConfidentialConfidentialPqzTaxFit({
+  Future<PqzTaxReview> scaasSdkConfidentialConfidentialPqzTaxFit({
     required Confidential that,
     required PqzTaxPayment r,
   }) {
@@ -7366,7 +7374,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_tax_fit,
+          decodeSuccessData: sse_decode_pqz_tax_review,
           decodeErrorData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
@@ -7425,7 +7433,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   @override
   Future<PqzTaxReread> scaasSdkConfidentialConfidentialPqzTaxReread({
     required Confidential that,
+    required KeyRef signer,
     required String payment,
+    required String payee,
     String? feePayee,
   }) {
     return handler.executeNormal(
@@ -7436,7 +7446,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
             that,
             serializer,
           );
+          sse_encode_box_autoadd_key_ref(signer, serializer);
           sse_encode_String(payment, serializer);
+          sse_encode_String(payee, serializer);
           sse_encode_opt_String(feePayee, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -7451,7 +7463,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
         constMeta: kScaasSdkConfidentialConfidentialPqzTaxRereadConstMeta,
-        argValues: [that, payment, feePayee],
+        argValues: [that, signer, payment, payee, feePayee],
         apiImpl: this,
       ),
     );
@@ -7460,7 +7472,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaskConstMeta get kScaasSdkConfidentialConfidentialPqzTaxRereadConstMeta =>
       const TaskConstMeta(
         debugName: "Confidential_pqz_tax_reread",
-        argNames: ["that", "payment", "feePayee"],
+        argNames: ["that", "signer", "payment", "payee", "feePayee"],
       );
 
   @override
@@ -8774,7 +8786,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
-  Future<ZetherTaxInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoice({
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoice({
     required Confidential that,
     required ZetherTaxInvoiceRequest r,
   }) {
@@ -8795,7 +8807,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_zether_tax_invoice,
+          decodeSuccessData: sse_decode_issued_invoice,
           decodeErrorData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
@@ -8814,10 +8826,10 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
-  Future<TaxInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
+  Future<CheckedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
     required Confidential that,
     required String chain,
-    required ZetherTaxInvoice i,
+    required IssuedInvoice i,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -8828,7 +8840,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
             serializer,
           );
           sse_encode_String(chain, serializer);
-          sse_encode_box_autoadd_zether_tax_invoice(i, serializer);
+          sse_encode_box_autoadd_issued_invoice(i, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -8837,7 +8849,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_tax_invoice,
+          decodeSuccessData: sse_decode_checked_invoice,
           decodeErrorData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
@@ -17262,7 +17274,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @override
   Future<InvoiceOffer> scaasSdkTaxInvoiceInvoiceOffer({
-    required TaxInvoice invoice,
+    required CheckedInvoice checked,
     required InvoiceToken token,
     required BigInt now,
   }) {
@@ -17270,7 +17282,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+          sse_encode_box_autoadd_checked_invoice(checked, serializer);
           sse_encode_box_autoadd_invoice_token(token, serializer);
           sse_encode_u_64(now, serializer);
           pdeCallFfi(
@@ -17286,7 +17298,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
         constMeta: kScaasSdkTaxInvoiceInvoiceOfferConstMeta,
-        argValues: [invoice, token, now],
+        argValues: [checked, token, now],
         apiImpl: this,
       ),
     );
@@ -17295,12 +17307,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaskConstMeta get kScaasSdkTaxInvoiceInvoiceOfferConstMeta =>
       const TaskConstMeta(
         debugName: "invoice_offer",
-        argNames: ["invoice", "token", "now"],
+        argNames: ["checked", "token", "now"],
       );
 
   @override
   Future<InvoicePayment> scaasSdkTaxInvoiceInvoicePayment({
-    required TaxInvoice invoice,
+    required CheckedInvoice checked,
     required InvoiceToken token,
     required InvoiceChoice choice,
     required BigInt now,
@@ -17309,7 +17321,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+          sse_encode_box_autoadd_checked_invoice(checked, serializer);
           sse_encode_box_autoadd_invoice_token(token, serializer);
           sse_encode_box_autoadd_invoice_choice(choice, serializer);
           sse_encode_u_64(now, serializer);
@@ -17326,7 +17338,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
         constMeta: kScaasSdkTaxInvoiceInvoicePaymentConstMeta,
-        argValues: [invoice, token, choice, now],
+        argValues: [checked, token, choice, now],
         apiImpl: this,
       ),
     );
@@ -17335,7 +17347,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaskConstMeta get kScaasSdkTaxInvoiceInvoicePaymentConstMeta =>
       const TaskConstMeta(
         debugName: "invoice_payment",
-        argNames: ["invoice", "token", "choice", "now"],
+        argNames: ["checked", "token", "choice", "now"],
       );
 
   @override
@@ -20726,6 +20738,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  CheckedInvoice dco_decode_box_autoadd_checked_invoice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_checked_invoice(raw);
+  }
+
+  @protected
   ConfirmDeleteProfile dco_decode_box_autoadd_confirm_delete_profile(
     dynamic raw,
   ) {
@@ -20936,9 +20954,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSigned dco_decode_box_autoadd_invoice_signed(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_invoice_signed(raw);
+  }
+
+  @protected
   InvoiceToken dco_decode_box_autoadd_invoice_token(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_invoice_token(raw);
+  }
+
+  @protected
+  IssuedInvoice dco_decode_box_autoadd_issued_invoice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_issued_invoice(raw);
   }
 
   @protected
@@ -21946,12 +21976,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  ZetherTaxInvoice dco_decode_box_autoadd_zether_tax_invoice(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_zether_tax_invoice(raw);
-  }
-
-  @protected
   ZetherTaxInvoiceRequest dco_decode_box_autoadd_zether_tax_invoice_request(
     dynamic raw,
   ) {
@@ -22131,6 +22155,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       l1Fee: dco_decode_opt_box_autoadd_l_1_fee(arr[21]),
       disabledKinds: dco_decode_list_String(arr[22]),
       pinnedReads: dco_decode_bool(arr[23]),
+    );
+  }
+
+  @protected
+  CheckedInvoice dco_decode_checked_invoice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return CheckedInvoice(
+      invoice: dco_decode_tax_invoice(arr[0]),
+      signed: dco_decode_bool(arr[1]),
     );
   }
 
@@ -22940,9 +22976,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  InvoiceSignature dco_decode_invoice_signature(dynamic raw) {
+  InvoiceSigned dco_decode_invoice_signed(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return InvoiceSignature.values[raw as int];
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return InvoiceSigned(
+      kind: dco_decode_u_16(arr[0]),
+      key: dco_decode_String(arr[1]),
+      signature: dco_decode_String(arr[2]),
+    );
   }
 
   @protected
@@ -22964,6 +23007,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PlatformInt64 dco_decode_isize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  IssuedInvoice dco_decode_issued_invoice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return IssuedInvoice(
+      invoice: dco_decode_tax_invoice(arr[0]),
+      signed: dco_decode_opt_box_autoadd_invoice_signed(arr[1]),
+    );
   }
 
   @protected
@@ -23963,6 +24018,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSigned? dco_decode_opt_box_autoadd_invoice_signed(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_invoice_signed(raw);
+  }
+
+  @protected
   KdfParams? dco_decode_opt_box_autoadd_kdf_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_kdf_params(raw);
@@ -24484,7 +24545,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         );
       case 1:
         return PqzTaxPay_Invoice(
-          invoice: dco_decode_box_autoadd_tax_invoice(raw[1]),
+          invoice: dco_decode_box_autoadd_issued_invoice(raw[1]),
           choice: dco_decode_box_autoadd_invoice_choice(raw[2]),
         );
       default:
@@ -24554,6 +24615,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     return PqzTaxReread(
       changes: dco_decode_list_pqz_tax_change(arr[0]),
       confirm: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  PqzTaxReview dco_decode_pqz_tax_review(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzTaxReview(
+      fit: dco_decode_opt_box_autoadd_tax_fit(arr[0]),
+      warnings: dco_decode_list_review_field(arr[1]),
     );
   }
 
@@ -25449,8 +25522,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaxInvoice dco_decode_tax_invoice(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return TaxInvoice(
       chainUid: dco_decode_String(arr[0]),
       token: dco_decode_String(arr[1]),
@@ -25461,7 +25534,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       taxAmount: dco_decode_opt_String(arr[6]),
       reference: dco_decode_opt_box_autoadd_invoice_reference(arr[7]),
       validUntil: dco_decode_opt_box_autoadd_u_64(arr[8]),
-      signature: dco_decode_invoice_signature(arr[9]),
     );
   }
 
@@ -27529,19 +27601,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  ZetherTaxInvoice dco_decode_zether_tax_invoice(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return ZetherTaxInvoice(
-      invoice: dco_decode_tax_invoice(arr[0]),
-      key: dco_decode_opt_String(arr[1]),
-      signature: dco_decode_opt_String(arr[2]),
-    );
-  }
-
-  @protected
   ZetherTaxInvoiceRequest dco_decode_zether_tax_invoice_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -27602,7 +27661,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         );
       case 1:
         return ZetherTaxPay_Invoice(
-          invoice: dco_decode_box_autoadd_tax_invoice(raw[1]),
+          invoice: dco_decode_box_autoadd_issued_invoice(raw[1]),
           choice: dco_decode_box_autoadd_invoice_choice(raw[2]),
         );
       default:
@@ -29283,6 +29342,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  CheckedInvoice sse_decode_box_autoadd_checked_invoice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_checked_invoice(deserializer));
+  }
+
+  @protected
   ConfirmDeleteProfile sse_decode_box_autoadd_confirm_delete_profile(
     SseDeserializer deserializer,
   ) {
@@ -29521,11 +29588,27 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSigned sse_decode_box_autoadd_invoice_signed(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_invoice_signed(deserializer));
+  }
+
+  @protected
   InvoiceToken sse_decode_box_autoadd_invoice_token(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_invoice_token(deserializer));
+  }
+
+  @protected
+  IssuedInvoice sse_decode_box_autoadd_issued_invoice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_issued_invoice(deserializer));
   }
 
   @protected
@@ -30715,14 +30798,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  ZetherTaxInvoice sse_decode_box_autoadd_zether_tax_invoice(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_zether_tax_invoice(deserializer));
-  }
-
-  @protected
   ZetherTaxInvoiceRequest sse_decode_box_autoadd_zether_tax_invoice_request(
     SseDeserializer deserializer,
   ) {
@@ -30949,6 +31024,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       disabledKinds: var_disabledKinds,
       pinnedReads: var_pinnedReads,
     );
+  }
+
+  @protected
+  CheckedInvoice sse_decode_checked_invoice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_invoice = sse_decode_tax_invoice(deserializer);
+    var var_signed = sse_decode_bool(deserializer);
+    return CheckedInvoice(invoice: var_invoice, signed: var_signed);
   }
 
   @protected
@@ -31781,10 +31864,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  InvoiceSignature sse_decode_invoice_signature(SseDeserializer deserializer) {
+  InvoiceSigned sse_decode_invoice_signed(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return InvoiceSignature.values[inner];
+    var var_kind = sse_decode_u_16(deserializer);
+    var var_key = sse_decode_String(deserializer);
+    var var_signature = sse_decode_String(deserializer);
+    return InvoiceSigned(
+      kind: var_kind,
+      key: var_key,
+      signature: var_signature,
+    );
   }
 
   @protected
@@ -31808,6 +31897,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  IssuedInvoice sse_decode_issued_invoice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_invoice = sse_decode_tax_invoice(deserializer);
+    var var_signed = sse_decode_opt_box_autoadd_invoice_signed(deserializer);
+    return IssuedInvoice(invoice: var_invoice, signed: var_signed);
   }
 
   @protected
@@ -33257,6 +33354,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSigned? sse_decode_opt_box_autoadd_invoice_signed(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_invoice_signed(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   KdfParams? sse_decode_opt_box_autoadd_kdf_params(
     SseDeserializer deserializer,
   ) {
@@ -33967,7 +34077,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           class_: var_class_,
         );
       case 1:
-        var var_invoice = sse_decode_box_autoadd_tax_invoice(deserializer);
+        var var_invoice = sse_decode_box_autoadd_issued_invoice(deserializer);
         var var_choice = sse_decode_box_autoadd_invoice_choice(deserializer);
         return PqzTaxPay_Invoice(invoice: var_invoice, choice: var_choice);
       default:
@@ -34050,6 +34160,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_changes = sse_decode_list_pqz_tax_change(deserializer);
     var var_confirm = sse_decode_String(deserializer);
     return PqzTaxReread(changes: var_changes, confirm: var_confirm);
+  }
+
+  @protected
+  PqzTaxReview sse_decode_pqz_tax_review(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_fit = sse_decode_opt_box_autoadd_tax_fit(deserializer);
+    var var_warnings = sse_decode_list_review_field(deserializer);
+    return PqzTaxReview(fit: var_fit, warnings: var_warnings);
   }
 
   @protected
@@ -35086,7 +35204,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       deserializer,
     );
     var var_validUntil = sse_decode_opt_box_autoadd_u_64(deserializer);
-    var var_signature = sse_decode_invoice_signature(deserializer);
     return TaxInvoice(
       chainUid: var_chainUid,
       token: var_token,
@@ -35097,7 +35214,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       taxAmount: var_taxAmount,
       reference: var_reference,
       validUntil: var_validUntil,
-      signature: var_signature,
     );
   }
 
@@ -37742,19 +37858,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  ZetherTaxInvoice sse_decode_zether_tax_invoice(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_invoice = sse_decode_tax_invoice(deserializer);
-    var var_key = sse_decode_opt_String(deserializer);
-    var var_signature = sse_decode_opt_String(deserializer);
-    return ZetherTaxInvoice(
-      invoice: var_invoice,
-      key: var_key,
-      signature: var_signature,
-    );
-  }
-
-  @protected
   ZetherTaxInvoiceRequest sse_decode_zether_tax_invoice_request(
     SseDeserializer deserializer,
   ) {
@@ -37831,7 +37934,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           class_: var_class_,
         );
       case 1:
-        var var_invoice = sse_decode_box_autoadd_tax_invoice(deserializer);
+        var var_invoice = sse_decode_box_autoadd_issued_invoice(deserializer);
         var var_choice = sse_decode_box_autoadd_invoice_choice(deserializer);
         return ZetherTaxPay_Invoice(invoice: var_invoice, choice: var_choice);
       default:
@@ -39835,6 +39938,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_checked_invoice(
+    CheckedInvoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_checked_invoice(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_confirm_delete_profile(
     ConfirmDeleteProfile self,
     SseSerializer serializer,
@@ -40114,12 +40226,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_invoice_signed(
+    InvoiceSigned self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_invoice_signed(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_invoice_token(
     InvoiceToken self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_invoice_token(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_issued_invoice(
+    IssuedInvoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_issued_invoice(self, serializer);
   }
 
   @protected
@@ -41509,15 +41639,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_zether_tax_invoice(
-    ZetherTaxInvoice self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_zether_tax_invoice(self, serializer);
-  }
-
-  @protected
   void sse_encode_box_autoadd_zether_tax_invoice_request(
     ZetherTaxInvoiceRequest self,
     SseSerializer serializer,
@@ -41687,6 +41808,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_opt_box_autoadd_l_1_fee(self.l1Fee, serializer);
     sse_encode_list_String(self.disabledKinds, serializer);
     sse_encode_bool(self.pinnedReads, serializer);
+  }
+
+  @protected
+  void sse_encode_checked_invoice(
+    CheckedInvoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_tax_invoice(self.invoice, serializer);
+    sse_encode_bool(self.signed, serializer);
   }
 
   @protected
@@ -42371,12 +42502,11 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  void sse_encode_invoice_signature(
-    InvoiceSignature self,
-    SseSerializer serializer,
-  ) {
+  void sse_encode_invoice_signed(InvoiceSigned self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
+    sse_encode_u_16(self.kind, serializer);
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.signature, serializer);
   }
 
   @protected
@@ -42393,6 +42523,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_issued_invoice(IssuedInvoice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_tax_invoice(self.invoice, serializer);
+    sse_encode_opt_box_autoadd_invoice_signed(self.signed, serializer);
   }
 
   @protected
@@ -43665,6 +43802,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_invoice_signed(
+    InvoiceSigned? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_invoice_signed(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_kdf_params(
     KdfParams? self,
     SseSerializer serializer,
@@ -44281,7 +44431,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_u_8(class_, serializer);
       case PqzTaxPay_Invoice(invoice: final invoice, choice: final choice):
         sse_encode_i_32(1, serializer);
-        sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+        sse_encode_box_autoadd_issued_invoice(invoice, serializer);
         sse_encode_box_autoadd_invoice_choice(choice, serializer);
     }
   }
@@ -44338,6 +44488,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_pqz_tax_change(self.changes, serializer);
     sse_encode_String(self.confirm, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_tax_review(PqzTaxReview self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_tax_fit(self.fit, serializer);
+    sse_encode_list_review_field(self.warnings, serializer);
   }
 
   @protected
@@ -45073,7 +45230,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_opt_String(self.taxAmount, serializer);
     sse_encode_opt_box_autoadd_invoice_reference(self.reference, serializer);
     sse_encode_opt_box_autoadd_u_64(self.validUntil, serializer);
-    sse_encode_invoice_signature(self.signature, serializer);
   }
 
   @protected
@@ -46814,17 +46970,6 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
-  void sse_encode_zether_tax_invoice(
-    ZetherTaxInvoice self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_tax_invoice(self.invoice, serializer);
-    sse_encode_opt_String(self.key, serializer);
-    sse_encode_opt_String(self.signature, serializer);
-  }
-
-  @protected
   void sse_encode_zether_tax_invoice_request(
     ZetherTaxInvoiceRequest self,
     SseSerializer serializer,
@@ -46883,7 +47028,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_u_8(class_, serializer);
       case ZetherTaxPay_Invoice(invoice: final invoice, choice: final choice):
         sse_encode_i_32(1, serializer);
-        sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+        sse_encode_box_autoadd_issued_invoice(invoice, serializer);
         sse_encode_box_autoadd_invoice_choice(choice, serializer);
     }
   }
@@ -48349,7 +48494,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   Future<InvoiceOffer> pqzInvoiceOffer({
     required String chain,
     required String buyer,
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
   }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzInvoiceOffer(
     that: this,
     chain: chain,
@@ -48360,17 +48505,25 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
   /// now on. `Argument`: nothing waits, or another read does.
   Future<void> pqzTaxConfirm({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     required String confirm,
   }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzTaxConfirm(
     that: this,
+    signer: signer,
     payment: payment,
+    payee: payee,
     confirm: confirm,
   );
 
-  /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
-  /// of its form. Reads and keeps the read as [`Self::prepare_pqz_tax_payment`] does, so a payment is read once; proves nothing.
-  Future<TaxFit?> pqzTaxFit({required PqzTaxPayment r}) => ScaasSdk.instance.api
+  /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
+  /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
+  /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+  /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
+  Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r}) => ScaasSdk
+      .instance
+      .api
       .scaasSdkConfidentialConfidentialPqzTaxFit(that: this, r: r);
 
   /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
@@ -48384,16 +48537,20 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
     r: r,
   );
 
-  /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
-  /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
-  /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
-  /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+  /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
+  /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
+  /// a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was).
+  /// What changed is returned and waits: no build of this payment encrypts to it before [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
   Future<PqzTaxReread> pqzTaxReread({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     String? feePayee,
   }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzTaxReread(
     that: this,
+    signer: signer,
     payment: payment,
+    payee: payee,
     feePayee: feePayee,
   );
 
@@ -48430,14 +48587,18 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       .api
       .scaasSdkConfidentialConfidentialPreparePqzShield(that: this, r: r);
 
-  /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
-  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named, or may stand for, a value that is no longer the
-  /// record's, a new read waits for the person, or the record lacks what this call asks (the relayer's account, an envelope's
-  /// key, the agreement of three nodes): [`Self::pqz_tax_reread`] first.
+  /// Prepares the taxed payment `r` from the record its review ([`Self::pqz_tax_fit`]) read and kept; writes nothing.
+  /// `TaxReadUnconfirmed`: no such record, or its review asked something else of the read: review it again; a refusal of the
+  /// token named, or may stand for, a value that is no longer the record's, a new read waits for the person, or the record lacks
+  /// what this call asks (the relayer's account, an envelope's key, the agreement of three nodes):
+  /// [`Self::pqz_tax_reread`] first.
   /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
-  /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
-  /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
-  /// off-chain verifier.
+  /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
+  /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled and the
+  /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
+  /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
+  /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
+  /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
   Future<ArcPrepared> preparePqzTaxPayment({required PqzTaxPayment r}) =>
       ScaasSdk.instance.api
           .scaasSdkConfidentialConfidentialPreparePqzTaxPayment(
@@ -48571,10 +48732,11 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// Prepares the taxed payment `r` the person confirmed as [`Self::zether_tax_review`] showed it (`confirm`), from the kept
   /// record alone: nothing is asked about the seller. `TaxReadUnconfirmed`: what would be built is not what was shown, or a
-  /// new read is due: review it again, nothing proven. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
+  /// new read is due: review it again, nothing proven. `TaxRefusalStands`: the token refused these very values and nothing sent of
+  /// the payment may still land: review it again, which reads anew. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
   /// balance does not cover the payment and the received, not rolled-over amount does. A payment built before goes on its
-  /// own nonce and `PaymentLanded` once that is spent (ABS-0007); [`Self::prepare_zether_transfer`]'s codes of the holder's
-  /// side.
+  /// own nonce; once that is spent, `PaymentLanded` where an attempt of it landed and `PaymentNonceSpent` where none did (ABS-0007);
+  /// [`Self::prepare_zether_transfer`]'s codes of the holder's side.
   Future<ArcPrepared> prepareZetherTaxPayment({
     required ZetherTaxPayment r,
     required String confirm,
@@ -48689,9 +48851,10 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   );
 
   /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
-  /// states no class. Signed with the account's Zether key where asked: an invoice without a signature is as good, the
-  /// buyer's wallet shows that it is not signed. `QrMalformed`: fields no invoice has.
-  Future<ZetherTaxInvoice> zetherTaxInvoice({
+  /// states no class. It claims no check. Signed with the account's Zether key
+  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
+  /// no invoice has.
+  Future<IssuedInvoice> zetherTaxInvoice({
     required ZetherTaxInvoiceRequest r,
   }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialZetherTaxInvoice(
     that: this,
@@ -48700,9 +48863,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
   /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
-  Future<TaxInvoice> zetherTaxInvoiceCheck({
+  Future<CheckedInvoice> zetherTaxInvoiceCheck({
     required String chain,
-    required ZetherTaxInvoice i,
+    required IssuedInvoice i,
   }) => ScaasSdk.instance.api
       .scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck(
         that: this,
@@ -48724,12 +48887,19 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// Everything the taxed payment `r` will do, before anything of it is proven: the net, the tax and its class, the hidden
   /// fee, the tax account, the auditor, who can read the reference and under which key version, and what to be wary of (a
-  /// reference already paid, another tax account than the seller's last). The first call of a payment id reads what it is
+  /// reference already paid, an operation to this payee that a relayer refused and the chain may still take, a lost record,
+  /// another tax account than the seller's last). The first call of a payment id reads what it is
   /// built from and keeps it; a later one reads again only where a refusal showed a value changed, the record is lost, or
   /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
-  /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit; the names of
-  /// the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
-  /// very values and a new read shows no other; `PaymentLanded`; `AuditorNotListed`, `AuditorNotAssigned`;
+  /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
+  /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
+  /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `PaymentLanded`, by either route;
+  /// `LaneCommitted`: what was sent of it from a note, from another account or of another token or chain may still land, which a
+  /// review by that route, account, token and chain names (`warning.live`, `live.<n>`); or this is another reference than that of
+  /// an operation that may;
+  /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
+  /// known; `PreparedStale`: another call changed the payment
+  /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;
   /// `TokenUncatalogued`: no token with tax classes.
   Future<ZetherTaxReview> zetherTaxReview({
     required ZetherTaxPayment r,
@@ -49299,8 +49469,8 @@ class OpImpl extends RustOpaque implements Op {
   Future<int> resume() => ScaasSdk.instance.api.scaasSdkOpOpResume(that: this);
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-  /// `InFlight { Imported }`. `Argument`: no such operation.
+  /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+  /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpState(that: this, op: op);
 
@@ -50064,7 +50234,8 @@ class VaultImpl extends RustOpaque implements Vault {
   );
 
   /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
-  /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
+  /// `backup: verified`; its answer alone carries [`crate::OTHER_STORE`] too; `SeedExists` when its fingerprint is held,
+  /// `LabelTaken`, `VaultPassphraseWeak`.
   Future<SeedInfo> importWords({required ImportWords req}) => ScaasSdk
       .instance
       .api

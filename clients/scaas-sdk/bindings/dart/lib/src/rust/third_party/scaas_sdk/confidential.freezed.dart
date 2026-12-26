@@ -120,7 +120,7 @@ return invoice(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( IssuedInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PqzTaxPay_Amounts() when amounts != null:
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
@@ -142,7 +142,7 @@ return invoice(_that.invoice,_that.choice);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( TaxInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( IssuedInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
 switch (_that) {
 case PqzTaxPay_Amounts():
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice():
@@ -160,7 +160,7 @@ return invoice(_that.invoice,_that.choice);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( IssuedInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
 switch (_that) {
 case PqzTaxPay_Amounts() when amounts != null:
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
@@ -253,7 +253,7 @@ class PqzTaxPay_Invoice extends PqzTaxPay {
   const PqzTaxPay_Invoice({required this.invoice, required this.choice}): super._();
   
 
- final  TaxInvoice invoice;
+ final  IssuedInvoice invoice;
  final  InvoiceChoice choice;
 
 /// Create a copy of PqzTaxPay
@@ -288,7 +288,7 @@ abstract mixin class $PqzTaxPay_InvoiceCopyWith<$Res> implements $PqzTaxPayCopyW
   factory $PqzTaxPay_InvoiceCopyWith(PqzTaxPay_Invoice value, $Res Function(PqzTaxPay_Invoice) _then) = _$PqzTaxPay_InvoiceCopyWithImpl;
 @useResult
 $Res call({
- TaxInvoice invoice, InvoiceChoice choice
+ IssuedInvoice invoice, InvoiceChoice choice
 });
 
 
@@ -308,7 +308,7 @@ class _$PqzTaxPay_InvoiceCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? invoice = null,Object? choice = null,}) {
   return _then(PqzTaxPay_Invoice(
 invoice: null == invoice ? _self.invoice : invoice // ignore: cast_nullable_to_non_nullable
-as TaxInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as IssuedInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
 as InvoiceChoice,
   ));
 }
@@ -722,7 +722,7 @@ return invoice(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( IssuedInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case ZetherTaxPay_Amounts() when amounts != null:
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice() when invoice != null:
@@ -744,7 +744,7 @@ return invoice(_that.invoice,_that.choice);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( TaxInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( IssuedInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
 switch (_that) {
 case ZetherTaxPay_Amounts():
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice():
@@ -762,7 +762,7 @@ return invoice(_that.invoice,_that.choice);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( IssuedInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
 switch (_that) {
 case ZetherTaxPay_Amounts() when amounts != null:
 return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice() when invoice != null:
@@ -855,7 +855,7 @@ class ZetherTaxPay_Invoice extends ZetherTaxPay {
   const ZetherTaxPay_Invoice({required this.invoice, required this.choice}): super._();
   
 
- final  TaxInvoice invoice;
+ final  IssuedInvoice invoice;
  final  InvoiceChoice choice;
 
 /// Create a copy of ZetherTaxPay
@@ -890,7 +890,7 @@ abstract mixin class $ZetherTaxPay_InvoiceCopyWith<$Res> implements $ZetherTaxPa
   factory $ZetherTaxPay_InvoiceCopyWith(ZetherTaxPay_Invoice value, $Res Function(ZetherTaxPay_Invoice) _then) = _$ZetherTaxPay_InvoiceCopyWithImpl;
 @useResult
 $Res call({
- TaxInvoice invoice, InvoiceChoice choice
+ IssuedInvoice invoice, InvoiceChoice choice
 });
 
 
@@ -910,7 +910,7 @@ class _$ZetherTaxPay_InvoiceCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? invoice = null,Object? choice = null,}) {
   return _then(ZetherTaxPay_Invoice(
 invoice: null == invoice ? _self.invoice : invoice // ignore: cast_nullable_to_non_nullable
-as TaxInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as IssuedInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
 as InvoiceChoice,
   ));
 }

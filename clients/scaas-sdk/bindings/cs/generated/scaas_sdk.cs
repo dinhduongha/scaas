@@ -1658,6 +1658,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -3172,7 +3174,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(ulong @ptr,RustBuffer @payment,RustBuffer @confirm
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(ulong @ptr,RustBuffer @signer,RustBuffer @payment,RustBuffer @payee,RustBuffer @confirm
     );
 
     #if NET8_0_OR_GREATER
@@ -3205,7 +3207,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(ulong @ptr,RustBuffer @payment,RustBuffer @feePayee
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(ulong @ptr,RustBuffer @signer,RustBuffer @payment,RustBuffer @payee,RustBuffer @feePayee
     );
 
     #if NET8_0_OR_GREATER
@@ -5725,6 +5727,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_importreview_warnings(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -10564,6 +10577,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_warnings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
     );
 
@@ -11529,20 +11553,20 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer();
-            if (checksum != 32639) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer` checksum `32639`, library returned `{checksum}`");
+            if (checksum != 51230) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer` checksum `51230`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm();
-            if (checksum != 21236) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm` checksum `21236`, library returned `{checksum}`");
+            if (checksum != 47628) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm` checksum `47628`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit();
-            if (checksum != 26539) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit` checksum `26539`, library returned `{checksum}`");
+            if (checksum != 25403) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit` checksum `25403`, library returned `{checksum}`");
             }
         }
         {
@@ -11553,8 +11577,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread();
-            if (checksum != 5577) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread` checksum `5577`, library returned `{checksum}`");
+            if (checksum != 2530) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread` checksum `2530`, library returned `{checksum}`");
             }
         }
         {
@@ -11739,14 +11763,14 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice();
-            if (checksum != 5198) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice` checksum `5198`, library returned `{checksum}`");
+            if (checksum != 26140) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice` checksum `26140`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check();
-            if (checksum != 56755) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check` checksum `56755`, library returned `{checksum}`");
+            if (checksum != 20830) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check` checksum `20830`, library returned `{checksum}`");
             }
         }
         {
@@ -12731,6 +12755,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_settings();
             if (checksum != 33723) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_settings` checksum `33723`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_warnings();
+            if (checksum != 43297) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_warnings` checksum `43297`, library returned `{checksum}`");
             }
         }
         {
@@ -15939,15 +15969,15 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<PqzBalanceAll> PqzBalanceAll(PqzBalanceRequest @r);
     /// <exception cref="SdkException"></exception>
-    Task<InvoiceOffer> PqzInvoiceOffer(string @chain, string @buyer, TaxInvoice @invoice);
+    Task<InvoiceOffer> PqzInvoiceOffer(string @chain, string @buyer, IssuedInvoice @invoice);
     /// <exception cref="SdkException"></exception>
-    Task PqzTaxConfirm(string @payment, string @confirm);
+    Task PqzTaxConfirm(KeyRef @signer, string @payment, string @payee, string @confirm);
     /// <exception cref="SdkException"></exception>
-    Task<TaxFit?> PqzTaxFit(PqzTaxPayment @r);
+    Task<PqzTaxReview> PqzTaxFit(PqzTaxPayment @r);
     /// <exception cref="SdkException"></exception>
     Task<TaxReceived[]> PqzTaxReceived(PqzTaxReceivedRequest @r);
     /// <exception cref="SdkException"></exception>
-    Task<PqzTaxReread> PqzTaxReread(string @payment, string? @feePayee);
+    Task<PqzTaxReread> PqzTaxReread(KeyRef @signer, string @payment, string @payee, string? @feePayee);
     /// <exception cref="SdkException"></exception>
     Task<TaxSellerMatch> PqzTaxSellerMatch(TaxReceived @received, TaxInvoice @invoice, TaxOpened? @opened);
     /// <exception cref="SdkException"></exception>
@@ -16009,9 +16039,9 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<ZetherTaxCredits> ZetherTaxCredits(ZetherTaxCreditsRequest @r);
     /// <exception cref="SdkException"></exception>
-    Task<ZetherTaxInvoice> ZetherTaxInvoice(ZetherTaxInvoiceRequest @r);
+    Task<IssuedInvoice> ZetherTaxInvoice(ZetherTaxInvoiceRequest @r);
     /// <exception cref="SdkException"></exception>
-    Task<TaxInvoice> ZetherTaxInvoiceCheck(string @chain, ZetherTaxInvoice @i);
+    Task<CheckedInvoice> ZetherTaxInvoiceCheck(string @chain, IssuedInvoice @i);
     /// <exception cref="SdkException"></exception>
     Task<ZetherTaxMatch> ZetherTaxMatch(ZetherTaxReceived @credit, ZetherTaxMeant @meant);
     /// <exception cref="SdkException"></exception>
@@ -16154,11 +16184,11 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<InvoiceOffer> PqzInvoiceOffer(string @chain, string @buyer, TaxInvoice @invoice) {
+    public async Task<InvoiceOffer> PqzInvoiceOffer(string @chain, string @buyer, IssuedInvoice @invoice) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@buyer), FfiConverterTypeTaxInvoice.INSTANCE.Lower(@invoice));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@buyer), FfiConverterTypeIssuedInvoice.INSTANCE.Lower(@invoice));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -16176,10 +16206,10 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task PqzTaxConfirm(string @payment, string @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+    public async Task PqzTaxConfirm(KeyRef @signer, string @payment, string @payee, string @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(thisPtr, FfiConverterString.INSTANCE.Lower(@payment), FfiConverterString.INSTANCE.Lower(@confirm));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(thisPtr, FfiConverterTypeKeyRef.INSTANCE.Lower(@signer), FfiConverterString.INSTANCE.Lower(@payment), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterString.INSTANCE.Lower(@confirm));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
@@ -16194,7 +16224,7 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<TaxFit?> PqzTaxFit(PqzTaxPayment @r) {
+    public async Task<PqzTaxReview> PqzTaxFit(PqzTaxPayment @r) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
@@ -16209,7 +16239,7 @@ internal class Confidential : IConfidential, IDisposable {
         // Free
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
-        (result) => FfiConverterOptionalTypeTaxFit.INSTANCE.Lift(result),
+        (result) => FfiConverterTypePqzTaxReview.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -16238,11 +16268,11 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<PqzTaxReread> PqzTaxReread(string @payment, string? @feePayee) {
+    public async Task<PqzTaxReread> PqzTaxReread(KeyRef @signer, string @payment, string @payee, string? @feePayee) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(thisPtr, FfiConverterString.INSTANCE.Lower(@payment), FfiConverterOptionalString.INSTANCE.Lower(@feePayee));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(thisPtr, FfiConverterTypeKeyRef.INSTANCE.Lower(@signer), FfiConverterString.INSTANCE.Lower(@payment), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterOptionalString.INSTANCE.Lower(@feePayee));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -16920,7 +16950,7 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<ZetherTaxInvoice> ZetherTaxInvoice(ZetherTaxInvoiceRequest @r) {
+    public async Task<IssuedInvoice> ZetherTaxInvoice(ZetherTaxInvoiceRequest @r) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
@@ -16935,18 +16965,18 @@ internal class Confidential : IConfidential, IDisposable {
         // Free
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
-        (result) => FfiConverterTypeZetherTaxInvoice.INSTANCE.Lift(result),
+        (result) => FfiConverterTypeIssuedInvoice.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<TaxInvoice> ZetherTaxInvoiceCheck(string @chain, ZetherTaxInvoice @i) {
+    public async Task<CheckedInvoice> ZetherTaxInvoiceCheck(string @chain, IssuedInvoice @i) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterTypeZetherTaxInvoice.INSTANCE.Lower(@i));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterTypeIssuedInvoice.INSTANCE.Lower(@i));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -16957,7 +16987,7 @@ internal class Confidential : IConfidential, IDisposable {
         // Free
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
-        (result) => FfiConverterTypeTaxInvoice.INSTANCE.Lift(result),
+        (result) => FfiConverterTypeCheckedInvoice.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -18883,6 +18913,10 @@ internal interface IImportReview {
     /// Every setting with its item id, the kept ones marked (credential references are never listed).
     /// </summary>
     ReviewItem[] Settings();
+    /// <summary>
+    /// What the user is told before the import, by code.
+    /// </summary>
+    string[] Warnings();
 }
 /// <summary>
 /// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
@@ -19030,6 +19064,17 @@ internal class ImportReview : IImportReview, IDisposable {
         return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewItem.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_settings(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// What the user is told before the import, by code.
+    /// </summary>
+    public string[] Warnings() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_warnings(thisPtr,  ref _status)
 )));
     }
     
@@ -25253,6 +25298,45 @@ class FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSettings> {
 
 
 /// <summary>
+/// An issued invoice after the check of its signature (the payment request format's own, by the seller's UA).
+/// </summary>
+/// <param name="Signed">
+/// the payee signed these fields; `false`: no signature. A wrong one is refused, never told here
+/// </param>
+internal record CheckedInvoice (
+    TaxInvoice Invoice, 
+    /// <summary>
+    /// the payee signed these fields; `false`: no signature. A wrong one is refused, never told here
+    /// </summary>
+    bool Signed
+) {
+}
+
+class FfiConverterTypeCheckedInvoice: FfiConverterRustBuffer<CheckedInvoice> {
+    public static FfiConverterTypeCheckedInvoice INSTANCE = new FfiConverterTypeCheckedInvoice();
+
+    public override CheckedInvoice Read(BigEndianStream stream) {
+        return new CheckedInvoice(
+            Invoice: FfiConverterTypeTaxInvoice.INSTANCE.Read(stream),
+            Signed: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(CheckedInvoice value) {
+        return 0
+            + FfiConverterTypeTaxInvoice.INSTANCE.AllocationSize(value.Invoice)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Signed);
+    }
+
+    public override void Write(CheckedInvoice value, BigEndianStream stream) {
+            FfiConverterTypeTaxInvoice.INSTANCE.Write(value.Invoice, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Signed, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `delete`'s name typed again (spec §10), compared by `name_key`.
 /// </summary>
 internal record ConfirmDeleteProfile (
@@ -27283,6 +27367,55 @@ class FfiConverterTypeInvoiceReference: FfiConverterRustBuffer<InvoiceReference>
 
 
 /// <summary>
+/// The payee's signature over an invoice's fields, by a key of its own.
+/// </summary>
+/// <param name="Kind">
+/// the key's kind
+/// </param>
+/// <param name="Key">
+/// the public key and the signature, `0x` hex
+/// </param>
+internal record InvoiceSigned (
+    /// <summary>
+    /// the key's kind
+    /// </summary>
+    ushort Kind, 
+    /// <summary>
+    /// the public key and the signature, `0x` hex
+    /// </summary>
+    string Key, 
+    string Signature
+) {
+}
+
+class FfiConverterTypeInvoiceSigned: FfiConverterRustBuffer<InvoiceSigned> {
+    public static FfiConverterTypeInvoiceSigned INSTANCE = new FfiConverterTypeInvoiceSigned();
+
+    public override InvoiceSigned Read(BigEndianStream stream) {
+        return new InvoiceSigned(
+            Kind: FfiConverterUInt16.INSTANCE.Read(stream),
+            Key: FfiConverterString.INSTANCE.Read(stream),
+            Signature: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(InvoiceSigned value) {
+        return 0
+            + FfiConverterUInt16.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Signature);
+    }
+
+    public override void Write(InvoiceSigned value, BigEndianStream stream) {
+            FfiConverterUInt16.INSTANCE.Write(value.Kind, stream);
+            FfiConverterString.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Signature, stream);
+    }
+}
+
+
+
+/// <summary>
 /// What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
 /// </summary>
 /// <param name="ShieldScale">
@@ -27328,6 +27461,45 @@ class FfiConverterTypeInvoiceToken: FfiConverterRustBuffer<InvoiceToken> {
             FfiConverterString.INSTANCE.Write(value.Buyer, stream);
             FfiConverterSequenceTypeTaxClassView.INSTANCE.Write(value.Classes, stream);
             FfiConverterString.INSTANCE.Write(value.ShieldScale, stream);
+    }
+}
+
+
+
+/// <summary>
+/// An invoice as its seller hands it over. Whoever pays it checks it: nothing here says that `signed` is good.
+/// </summary>
+/// <param name="Signed">
+/// `None`: not signed
+/// </param>
+internal record IssuedInvoice (
+    TaxInvoice Invoice, 
+    /// <summary>
+    /// `None`: not signed
+    /// </summary>
+    InvoiceSigned? Signed
+) {
+}
+
+class FfiConverterTypeIssuedInvoice: FfiConverterRustBuffer<IssuedInvoice> {
+    public static FfiConverterTypeIssuedInvoice INSTANCE = new FfiConverterTypeIssuedInvoice();
+
+    public override IssuedInvoice Read(BigEndianStream stream) {
+        return new IssuedInvoice(
+            Invoice: FfiConverterTypeTaxInvoice.INSTANCE.Read(stream),
+            Signed: FfiConverterOptionalTypeInvoiceSigned.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(IssuedInvoice value) {
+        return 0
+            + FfiConverterTypeTaxInvoice.INSTANCE.AllocationSize(value.Invoice)
+            + FfiConverterOptionalTypeInvoiceSigned.INSTANCE.AllocationSize(value.Signed);
+    }
+
+    public override void Write(IssuedInvoice value, BigEndianStream stream) {
+            FfiConverterTypeTaxInvoice.INSTANCE.Write(value.Invoice, stream);
+            FfiConverterOptionalTypeInvoiceSigned.INSTANCE.Write(value.Signed, stream);
     }
 }
 
@@ -29967,6 +30139,53 @@ class FfiConverterTypePqzTaxReread: FfiConverterRustBuffer<PqzTaxReread> {
 
 
 /// <summary>
+/// What a taxed payment comes to before anything of it is proven.
+/// </summary>
+/// <param name="Fit">
+/// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
+/// </param>
+/// <param name="Warnings">
+/// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
+/// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+/// </param>
+internal record PqzTaxReview (
+    /// <summary>
+    /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
+    /// </summary>
+    TaxFit? Fit, 
+    /// <summary>
+    /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
+    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+    /// </summary>
+    ReviewField[] Warnings
+) {
+}
+
+class FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview> {
+    public static FfiConverterTypePqzTaxReview INSTANCE = new FfiConverterTypePqzTaxReview();
+
+    public override PqzTaxReview Read(BigEndianStream stream) {
+        return new PqzTaxReview(
+            Fit: FfiConverterOptionalTypeTaxFit.INSTANCE.Read(stream),
+            Warnings: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzTaxReview value) {
+        return 0
+            + FfiConverterOptionalTypeTaxFit.INSTANCE.AllocationSize(value.Fit)
+            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Warnings);
+    }
+
+    public override void Write(PqzTaxReview value, BigEndianStream stream) {
+            FfiConverterOptionalTypeTaxFit.INSTANCE.Write(value.Fit, stream);
+            FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Warnings, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
 /// version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
 /// </summary>
@@ -32440,8 +32659,7 @@ internal record TaxInvoice (
     /// <summary>
     /// unix seconds
     /// </summary>
-    ulong? ValidUntil, 
-    InvoiceSignature Signature
+    ulong? ValidUntil
 ) {
 }
 
@@ -32458,8 +32676,7 @@ class FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             TaxRatePpm: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
             TaxAmount: FfiConverterOptionalString.INSTANCE.Read(stream),
             Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream),
-            ValidUntil: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
-            Signature: FfiConverterTypeInvoiceSignature.INSTANCE.Read(stream)
+            ValidUntil: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
         );
     }
 
@@ -32473,8 +32690,7 @@ class FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TaxRatePpm)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.TaxAmount)
             + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference)
-            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.ValidUntil)
-            + FfiConverterTypeInvoiceSignature.INSTANCE.AllocationSize(value.Signature);
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.ValidUntil);
     }
 
     public override void Write(TaxInvoice value, BigEndianStream stream) {
@@ -32487,7 +32703,6 @@ class FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
             FfiConverterOptionalString.INSTANCE.Write(value.TaxAmount, stream);
             FfiConverterOptionalTypeInvoiceReference.INSTANCE.Write(value.Reference, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.ValidUntil, stream);
-            FfiConverterTypeInvoiceSignature.INSTANCE.Write(value.Signature, stream);
     }
 }
 
@@ -39823,14 +40038,14 @@ class FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield> {
 /// One value of a payment's build read that is no longer what it was.
 /// </summary>
 /// <param name="Item">
-/// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+/// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
 /// </param>
 /// <param name="Was">
 /// `-`: not held before
 /// </param>
 internal record ZetherTaxChange (
     /// <summary>
-    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
     /// </summary>
     string Item, 
     /// <summary>
@@ -39987,49 +40202,6 @@ class FfiConverterTypeZetherTaxCreditsRequest: FfiConverterRustBuffer<ZetherTaxC
             FfiConverterUInt64.INSTANCE.Write(value.Handled, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
-    }
-}
-
-
-
-/// <summary>
-/// An invoice as its seller hands it over.
-/// </summary>
-/// <param name="Key">
-/// the seller's Zether key `Y` and its signature, `0x` hex; both or neither
-/// </param>
-internal record ZetherTaxInvoice (
-    TaxInvoice Invoice, 
-    /// <summary>
-    /// the seller's Zether key `Y` and its signature, `0x` hex; both or neither
-    /// </summary>
-    string? Key, 
-    string? Signature
-) {
-}
-
-class FfiConverterTypeZetherTaxInvoice: FfiConverterRustBuffer<ZetherTaxInvoice> {
-    public static FfiConverterTypeZetherTaxInvoice INSTANCE = new FfiConverterTypeZetherTaxInvoice();
-
-    public override ZetherTaxInvoice Read(BigEndianStream stream) {
-        return new ZetherTaxInvoice(
-            Invoice: FfiConverterTypeTaxInvoice.INSTANCE.Read(stream),
-            Key: FfiConverterOptionalString.INSTANCE.Read(stream),
-            Signature: FfiConverterOptionalString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(ZetherTaxInvoice value) {
-        return 0
-            + FfiConverterTypeTaxInvoice.INSTANCE.AllocationSize(value.Invoice)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Key)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Signature);
-    }
-
-    public override void Write(ZetherTaxInvoice value, BigEndianStream stream) {
-            FfiConverterTypeTaxInvoice.INSTANCE.Write(value.Invoice, stream);
-            FfiConverterOptionalString.INSTANCE.Write(value.Key, stream);
-            FfiConverterOptionalString.INSTANCE.Write(value.Signature, stream);
     }
 }
 
@@ -40231,7 +40403,8 @@ class FfiConverterTypeZetherTaxMeant: FfiConverterRustBuffer<ZetherTaxMeant> {
 /// 0 none, 1 the auditor is the sender's, 2 the payee's
 /// </param>
 /// <param name="ReadWith">
-/// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+/// other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+/// them is paid; nothing of them is kept
 /// </param>
 /// <param name="TableBits">
 /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
@@ -40268,7 +40441,8 @@ internal record ZetherTaxPayment (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     /// <summary>
-    /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+    /// other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+    /// them is paid; nothing of them is kept
     /// </summary>
     string[] ReadWith, 
     /// <summary>
@@ -40558,7 +40732,8 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
 /// </param>
 /// <param name="Rebuilds">
-/// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+/// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+/// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 /// </param>
 internal record ZetherTransfer (
     string Seed, 
@@ -40588,7 +40763,8 @@ internal record ZetherTransfer (
     /// </summary>
     byte AuditorCheck = 0, 
     /// <summary>
-    /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     /// </summary>
     string? Rebuilds = null
 ) {
@@ -40674,7 +40850,8 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
 /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
 /// </param>
 /// <param name="Rebuilds">
-/// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+/// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+/// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 /// </param>
 internal record ZetherTransferMulti (
     string Seed, 
@@ -40703,7 +40880,8 @@ internal record ZetherTransferMulti (
     /// </summary>
     byte AuditorCheck = 0, 
     /// <summary>
-    /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     /// </summary>
     string? Rebuilds = null
 ) {
@@ -42885,57 +43063,6 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
 
 
 /// <summary>
-/// What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
-/// </summary>
-internal enum InvoiceSignature: int {
-    /// <summary>
-    /// the payee signed these fields
-    /// </summary>
-    Valid,
-    /// <summary>
-    /// no signature, or one of a signer this wallet cannot check
-    /// </summary>
-    Unsigned,
-    /// <summary>
-    /// a signature that is wrong or another's
-    /// </summary>
-    Invalid
-}
-
-class FfiConverterTypeInvoiceSignature: FfiConverterRustBuffer<InvoiceSignature> {
-    public static FfiConverterTypeInvoiceSignature INSTANCE = new FfiConverterTypeInvoiceSignature();
-
-    public override InvoiceSignature Read(BigEndianStream stream) {
-        var value = stream.ReadInt();
-        switch (value) {
-            case 1: return InvoiceSignature.Valid;
-            case 2: return InvoiceSignature.Unsigned;
-            case 3: return InvoiceSignature.Invalid;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInvoiceSignature.Read()", value));
-        }
-    }
-
-    public override int AllocationSize(InvoiceSignature value) {
-        return 4;
-    }
-
-    public override void Write(InvoiceSignature value, BigEndianStream stream) {
-        switch (value) {
-            case InvoiceSignature.Valid: stream.WriteInt(1); break;
-            case InvoiceSignature.Unsigned: stream.WriteInt(2); break;
-            case InvoiceSignature.Invalid: stream.WriteInt(3); break;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInvoiceSignature.Write()", value));
-        }
-    }
-}
-
-
-
-
-
-
-
-/// <summary>
 /// A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
 /// authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
 /// </summary>
@@ -43859,7 +43986,7 @@ internal record PqzTaxPay {
     /// a seller's invoice and what the buyer chose of it
     /// </summary>
     public record Invoice (
-        TaxInvoice InvoiceValue,
+        IssuedInvoice InvoiceValue,
         InvoiceChoice Choice
     ) : PqzTaxPay {}
     
@@ -43882,7 +44009,7 @@ class FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
                 );
             case 2:
                 return new PqzTaxPay.Invoice(
-                    FfiConverterTypeTaxInvoice.INSTANCE.Read(stream),
+                    FfiConverterTypeIssuedInvoice.INSTANCE.Read(stream),
                     FfiConverterTypeInvoiceChoice.INSTANCE.Read(stream)
                 );
             default:
@@ -43900,7 +44027,7 @@ class FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
                     + FfiConverterUInt8.INSTANCE.AllocationSize(variant_value.Class);
             case PqzTaxPay.Invoice variant_value:
                 return 4
-                    + FfiConverterTypeTaxInvoice.INSTANCE.AllocationSize(variant_value.InvoiceValue)
+                    + FfiConverterTypeIssuedInvoice.INSTANCE.AllocationSize(variant_value.InvoiceValue)
                     + FfiConverterTypeInvoiceChoice.INSTANCE.AllocationSize(variant_value.Choice);
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzTaxPay.AllocationSize()", value));
@@ -43918,7 +44045,7 @@ class FfiConverterTypePqzTaxPay : FfiConverterRustBuffer<PqzTaxPay>{
                 break;
             case PqzTaxPay.Invoice variant_value:
                 stream.WriteInt(2);
-                FfiConverterTypeTaxInvoice.INSTANCE.Write(variant_value.InvoiceValue, stream);
+                FfiConverterTypeIssuedInvoice.INSTANCE.Write(variant_value.InvoiceValue, stream);
                 FfiConverterTypeInvoiceChoice.INSTANCE.Write(variant_value.Choice, stream);
                 break;
             default:
@@ -45278,6 +45405,14 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+    /// `limits.state_retention_secs`.
+    /// </summary>
+    public class StateFull: SdkException {
+        public StateFull(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A taxed payment that is not built, by the names of its rule (PTX-0012).
     /// </summary>
     public class Tax: SdkException {
@@ -45469,10 +45604,11 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 153: return new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
             case 154: return new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.Read(stream));
             case 155: return new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.Read(stream));
-            case 156: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 157: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 158: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 159: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 156: return new SdkException.StateFull(FfiConverterString.INSTANCE.Read(stream));
+            case 157: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 158: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 159: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 160: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -45949,17 +46085,20 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.PaymentNonceSpent:
                 stream.WriteInt(155);
                 break;
-            case SdkException.Tax:
+            case SdkException.StateFull:
                 stream.WriteInt(156);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.Tax:
                 stream.WriteInt(157);
                 break;
-            case SdkException.Ua:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(158);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(159);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(160);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -47368,7 +47507,7 @@ internal record ZetherTaxPay {
     /// a seller's invoice and what the buyer chose of it
     /// </summary>
     public record Invoice (
-        TaxInvoice InvoiceValue,
+        IssuedInvoice InvoiceValue,
         InvoiceChoice Choice
     ) : ZetherTaxPay {}
     
@@ -47391,7 +47530,7 @@ class FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay>{
                 );
             case 2:
                 return new ZetherTaxPay.Invoice(
-                    FfiConverterTypeTaxInvoice.INSTANCE.Read(stream),
+                    FfiConverterTypeIssuedInvoice.INSTANCE.Read(stream),
                     FfiConverterTypeInvoiceChoice.INSTANCE.Read(stream)
                 );
             default:
@@ -47409,7 +47548,7 @@ class FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay>{
                     + FfiConverterUInt8.INSTANCE.AllocationSize(variant_value.Class);
             case ZetherTaxPay.Invoice variant_value:
                 return 4
-                    + FfiConverterTypeTaxInvoice.INSTANCE.AllocationSize(variant_value.InvoiceValue)
+                    + FfiConverterTypeIssuedInvoice.INSTANCE.AllocationSize(variant_value.InvoiceValue)
                     + FfiConverterTypeInvoiceChoice.INSTANCE.AllocationSize(variant_value.Choice);
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherTaxPay.AllocationSize()", value));
@@ -47427,7 +47566,7 @@ class FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay>{
                 break;
             case ZetherTaxPay.Invoice variant_value:
                 stream.WriteInt(2);
-                FfiConverterTypeTaxInvoice.INSTANCE.Write(variant_value.InvoiceValue, stream);
+                FfiConverterTypeIssuedInvoice.INSTANCE.Write(variant_value.InvoiceValue, stream);
                 FfiConverterTypeInvoiceChoice.INSTANCE.Write(variant_value.Choice, stream);
                 break;
             default:
@@ -48094,6 +48233,37 @@ class FfiConverterOptionalTypeInvoiceReference: FfiConverterRustBuffer<InvoiceRe
         } else {
             stream.WriteByte(1);
             FfiConverterTypeInvoiceReference.INSTANCE.Write((InvoiceReference)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeInvoiceSigned: FfiConverterRustBuffer<InvoiceSigned?> {
+    public static FfiConverterOptionalTypeInvoiceSigned INSTANCE = new FfiConverterOptionalTypeInvoiceSigned();
+
+    public override InvoiceSigned? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeInvoiceSigned.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(InvoiceSigned? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeInvoiceSigned.INSTANCE.AllocationSize((InvoiceSigned)value);
+        }
+    }
+
+    public override void Write(InvoiceSigned? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeInvoiceSigned.INSTANCE.Write((InvoiceSigned)value, stream);
         }
     }
 }

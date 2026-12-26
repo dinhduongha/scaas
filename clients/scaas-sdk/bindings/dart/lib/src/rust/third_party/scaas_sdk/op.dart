@@ -190,8 +190,8 @@ abstract class Op implements RustOpaqueInterface {
   Future<int> resume();
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-  /// `InFlight { Imported }`. `Argument`: no such operation.
+  /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+  /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op});
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;

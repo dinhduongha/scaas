@@ -35,7 +35,8 @@ public class ZetherTaxPayment {
     private long validUntilBlock;
     private Envelope envelope;
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+     * them is paid; nothing of them is kept
      */
     private java.util.List<java.lang.String> readWith;
     /**

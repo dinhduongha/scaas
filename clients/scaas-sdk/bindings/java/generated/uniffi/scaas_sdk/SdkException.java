@@ -1210,6 +1210,16 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+     * `limits.state_retention_secs`.
+     */
+    public static class StateFull extends SdkException {
+      public StateFull(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {

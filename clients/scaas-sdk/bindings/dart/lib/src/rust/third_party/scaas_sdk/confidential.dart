@@ -44,19 +44,23 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<InvoiceOffer> pqzInvoiceOffer({
     required String chain,
     required String buyer,
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
   });
 
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
   /// now on. `Argument`: nothing waits, or another read does.
   Future<void> pqzTaxConfirm({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     required String confirm,
   });
 
-  /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
-  /// of its form. Reads and keeps the read as [`Self::prepare_pqz_tax_payment`] does, so a payment is read once; proves nothing.
-  Future<TaxFit?> pqzTaxFit({required PqzTaxPayment r});
+  /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
+  /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
+  /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+  /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
+  Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r});
 
   /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
   /// tax words of its landing where the landed call is found, and the reference out of the seller's envelope. An answer of 256 or
@@ -64,12 +68,14 @@ abstract class Confidential implements RustOpaqueInterface {
   /// above 10,000 blocks.
   Future<List<TaxReceived>> pqzTaxReceived({required PqzTaxReceivedRequest r});
 
-  /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
-  /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
-  /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
-  /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+  /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
+  /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
+  /// a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was).
+  /// What changed is returned and waits: no build of this payment encrypts to it before [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
   Future<PqzTaxReread> pqzTaxReread({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     String? feePayee,
   });
 
@@ -90,14 +96,18 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
 
-  /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
-  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named, or may stand for, a value that is no longer the
-  /// record's, a new read waits for the person, or the record lacks what this call asks (the relayer's account, an envelope's
-  /// key, the agreement of three nodes): [`Self::pqz_tax_reread`] first.
+  /// Prepares the taxed payment `r` from the record its review ([`Self::pqz_tax_fit`]) read and kept; writes nothing.
+  /// `TaxReadUnconfirmed`: no such record, or its review asked something else of the read: review it again; a refusal of the
+  /// token named, or may stand for, a value that is no longer the record's, a new read waits for the person, or the record lacks
+  /// what this call asks (the relayer's account, an envelope's key, the agreement of three nodes):
+  /// [`Self::pqz_tax_reread`] first.
   /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
-  /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
-  /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
-  /// off-chain verifier.
+  /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
+  /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled and the
+  /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
+  /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
+  /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
+  /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
   Future<ArcPrepared> preparePqzTaxPayment({required PqzTaxPayment r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
@@ -165,10 +175,11 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// Prepares the taxed payment `r` the person confirmed as [`Self::zether_tax_review`] showed it (`confirm`), from the kept
   /// record alone: nothing is asked about the seller. `TaxReadUnconfirmed`: what would be built is not what was shown, or a
-  /// new read is due: review it again, nothing proven. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
+  /// new read is due: review it again, nothing proven. `TaxRefusalStands`: the token refused these very values and nothing sent of
+  /// the payment may still land: review it again, which reads anew. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
   /// balance does not cover the payment and the received, not rolled-over amount does. A payment built before goes on its
-  /// own nonce and `PaymentLanded` once that is spent (ABS-0007); [`Self::prepare_zether_transfer`]'s codes of the holder's
-  /// side.
+  /// own nonce; once that is spent, `PaymentLanded` where an attempt of it landed and `PaymentNonceSpent` where none did (ABS-0007);
+  /// [`Self::prepare_zether_transfer`]'s codes of the holder's side.
   Future<ArcPrepared> prepareZetherTaxPayment({
     required ZetherTaxPayment r,
     required String confirm,
@@ -233,17 +244,16 @@ abstract class Confidential implements RustOpaqueInterface {
   });
 
   /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
-  /// states no class. Signed with the account's Zether key where asked: an invoice without a signature is as good, the
-  /// buyer's wallet shows that it is not signed. `QrMalformed`: fields no invoice has.
-  Future<ZetherTaxInvoice> zetherTaxInvoice({
-    required ZetherTaxInvoiceRequest r,
-  });
+  /// states no class. It claims no check. Signed with the account's Zether key
+  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
+  /// no invoice has.
+  Future<IssuedInvoice> zetherTaxInvoice({required ZetherTaxInvoiceRequest r});
 
   /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
   /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
-  Future<TaxInvoice> zetherTaxInvoiceCheck({
+  Future<CheckedInvoice> zetherTaxInvoiceCheck({
     required String chain,
-    required ZetherTaxInvoice i,
+    required IssuedInvoice i,
   });
 
   /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the reference its
@@ -256,12 +266,19 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// Everything the taxed payment `r` will do, before anything of it is proven: the net, the tax and its class, the hidden
   /// fee, the tax account, the auditor, who can read the reference and under which key version, and what to be wary of (a
-  /// reference already paid, another tax account than the seller's last). The first call of a payment id reads what it is
+  /// reference already paid, an operation to this payee that a relayer refused and the chain may still take, a lost record,
+  /// another tax account than the seller's last). The first call of a payment id reads what it is
   /// built from and keeps it; a later one reads again only where a refusal showed a value changed, the record is lost, or
   /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
-  /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit; the names of
-  /// the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
-  /// very values and a new read shows no other; `PaymentLanded`; `AuditorNotListed`, `AuditorNotAssigned`;
+  /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
+  /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
+  /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `PaymentLanded`, by either route;
+  /// `LaneCommitted`: what was sent of it from a note, from another account or of another token or chain may still land, which a
+  /// review by that route, account, token and chain names (`warning.live`, `live.<n>`); or this is another reference than that of
+  /// an operation that may;
+  /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
+  /// known; `PreparedStale`: another call changed the payment
+  /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;
   /// `TokenUncatalogued`: no token with tax classes.
   Future<ZetherTaxReview> zetherTaxReview({
     required ZetherTaxPayment r,
@@ -578,7 +595,7 @@ sealed class PqzTaxPay with _$PqzTaxPay {
 
   /// a seller's invoice and what the buyer chose of it
   const factory PqzTaxPay.invoice({
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
     required InvoiceChoice choice,
   }) = PqzTaxPay_Invoice;
 }
@@ -762,6 +779,29 @@ class PqzTaxReread {
           runtimeType == other.runtimeType &&
           changes == other.changes &&
           confirm == other.confirm;
+}
+
+/// What a taxed payment comes to before anything of it is proven.
+class PqzTaxReview {
+  /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
+  final TaxFit? fit;
+
+  /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
+  /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+  final List<ReviewField> warnings;
+
+  const PqzTaxReview({this.fit, required this.warnings});
+
+  @override
+  int get hashCode => fit.hashCode ^ warnings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxReview &&
+          runtimeType == other.runtimeType &&
+          fit == other.fit &&
+          warnings == other.warnings;
 }
 
 /// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
@@ -1492,7 +1532,7 @@ class ZetherShield {
 
 /// One value of a payment's build read that is no longer what it was.
 class ZetherTaxChange {
-  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
   final String item;
 
   /// `-`: not held before
@@ -1602,29 +1642,6 @@ class ZetherTaxCreditsRequest {
           handled == other.handled &&
           tableBits == other.tableBits &&
           boundBits == other.boundBits;
-}
-
-/// An invoice as its seller hands it over.
-class ZetherTaxInvoice {
-  final TaxInvoice invoice;
-
-  /// the seller's Zether key `Y` and its signature, `0x` hex; both or neither
-  final String? key;
-  final String? signature;
-
-  const ZetherTaxInvoice({required this.invoice, this.key, this.signature});
-
-  @override
-  int get hashCode => invoice.hashCode ^ key.hashCode ^ signature.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ZetherTaxInvoice &&
-          runtimeType == other.runtimeType &&
-          invoice == other.invoice &&
-          key == other.key &&
-          signature == other.signature;
 }
 
 /// A seller's invoice to make.
@@ -1765,7 +1782,7 @@ sealed class ZetherTaxPay with _$ZetherTaxPay {
 
   /// a seller's invoice and what the buyer chose of it
   const factory ZetherTaxPay.invoice({
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
     required InvoiceChoice choice,
   }) = ZetherTaxPay_Invoice;
 }
@@ -1798,7 +1815,8 @@ class ZetherTaxPayment {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
-  /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+  /// other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+  /// them is paid; nothing of them is kept
   final List<String> readWith;
 
   /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
@@ -2050,7 +2068,8 @@ class ZetherTransfer {
   /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
   final int auditorCheck;
 
-  /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
   final String? rebuilds;
 
   const ZetherTransfer({
@@ -2140,7 +2159,8 @@ class ZetherTransferMulti {
   /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
   final int auditorCheck;
 
-  /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
   final String? rebuilds;
 
   const ZetherTransferMulti({

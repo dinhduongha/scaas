@@ -23,7 +23,7 @@ public sealed interface ZetherTaxPay {
      * a seller's invoice and what the buyer chose of it
      */
   record Invoice(
-    uniffi.scaas_sdk.TaxInvoice invoice, 
+    uniffi.scaas_sdk.IssuedInvoice invoice, 
     uniffi.scaas_sdk.InvoiceChoice choice) implements ZetherTaxPay {
     
     

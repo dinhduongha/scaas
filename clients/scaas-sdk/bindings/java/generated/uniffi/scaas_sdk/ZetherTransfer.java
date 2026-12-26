@@ -32,7 +32,8 @@ public class ZetherTransfer {
      */
     private byte auditorCheck;
     /**
-     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+     * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     private java.lang.String rebuilds;
 
