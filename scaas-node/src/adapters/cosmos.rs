@@ -20,7 +20,9 @@ use ripemd::Ripemd160;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed, TxStatus,
+};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
@@ -928,6 +930,17 @@ impl CosmosAdapter {
 
     /// A module query in the state at `height`, of the first CometBFT endpoint, whose answer must name that height.
     async fn state_at(&self, path: &str, request: &[u8], height: u64) -> Result<Vec<u8>> {
+        let a = self.answer_at(path, request, height).await?;
+        a.map_err(|log| anyhow!("query at block {height}: {log}"))
+    }
+
+    /// [`Self::state_at`], a refusal's log apart: the application's own (a contract that refuses the query, or has not the state).
+    async fn answer_at(
+        &self,
+        path: &str,
+        request: &[u8],
+        height: u64,
+    ) -> Result<std::result::Result<Vec<u8>, String>> {
         let data = alloy::hex::encode(request);
         let path = format!("abci_query?path=%22{path}%22&data=0x{data}&height={height}");
         let v = self.rpc(&path).await?["response"].take();
@@ -935,9 +948,47 @@ impl CosmosAdapter {
             bail!("the state was not read at block {height}: {}", v["height"]);
         }
         if v["code"].as_u64().unwrap_or(0) != 0 {
-            bail!("query at block {height}: {}", v["log"]);
+            return Ok(Err(v["log"].to_string()));
         }
-        Ok(B64.decode(v["value"].as_str().unwrap_or_default())?)
+        Ok(Ok(B64.decode(v["value"].as_str().unwrap_or_default())?))
+    }
+
+    /// The next nonce of a lane in the state at `height`. The smart query's refusal has one generic code for every cause, so wasmd's
+    /// own store tells them apart at that height: no contract there is an unused lane, a contract that is there answers nothing of
+    /// a lane ([`NoReading`]), and a height the endpoint keeps no more answers neither.
+    async fn nonce_at(&self, contract: &str, query: &Value, height: u64) -> Result<u64> {
+        let mut q = vec![];
+        bytes_field(1, contract.as_bytes(), &mut q);
+        bytes_field(2, query.to_string().as_bytes(), &mut q);
+        let smart = "/cosmwasm.wasm.v1.Query/SmartContractState";
+        let a = match self.answer_at(smart, &q, height).await? {
+            Ok(a) => a,
+            Err(log) => {
+                // `ContractKeyPrefix`, then the address (wasmd `x/wasm/types/keys.go`)
+                if let Ok((_, address)) = crate::addresses::bech32_decode(contract) {
+                    let key = [vec![0x02], address].concat();
+                    let there = self.state_at("/store/wasm/key", &key, height).await?;
+                    if there.is_empty() {
+                        return Ok(0);
+                    }
+                }
+                return Err(NoReading::new(format!("nonce query: {log}")).into());
+            }
+        };
+        // field 1: the contract's JSON answer, a number
+        let next = match pb(&a, 1) {
+            Some(Pb::Bytes(json)) => serde_json::from_slice(json).ok(),
+            _ => None,
+        };
+        next.ok_or_else(|| NoReading::new("nonce query: the answer is no number").into())
+    }
+
+    /// The head's height and time, by the first CometBFT endpoint's `status`.
+    async fn head_at(&self) -> Result<(u64, u64)> {
+        let head = self.rpc("status").await?["sync_info"].take();
+        let height = dec(&head["latest_block_height"]).ok_or_else(|| anyhow!("no head"))?;
+        let t = head["latest_block_time"].as_str().and_then(unix_seconds);
+        Ok((height, t.ok_or_else(|| anyhow!("the head has no time"))?))
     }
 
     /// (account_number, sequence đã commit).
@@ -1105,17 +1156,21 @@ impl ChainAdapter for CosmosAdapter {
     /// R80: `pay` ⇒ `QueryMsg::Nonce {owner, lane}` (`NONCES[(from, lane)]` của token) so với nonce đã ký. Token =
     /// `payload.contract` (một job relay-fee gửi tới router, không phải token).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some((contract, q, nonce)) = lane_of(job)? else {
+        let Some((contract, query, nonce)) = lane_of(job)? else {
             return Ok(None);
         };
-        let q = base64::engine::general_purpose::URL_SAFE.encode(q.to_string());
+        let q = base64::engine::general_purpose::URL_SAFE.encode(query.to_string());
         let (code, v) = self
             .rest_get(&format!("/cosmwasm/wasm/v1/contract/{contract}/smart/{q}"))
             .await?;
-        let next = v["data"]
-            .as_u64()
-            .filter(|_| code == 200)
-            .ok_or_else(|| anyhow!("nonce query: {code} {v}"))?;
+        let next = match v["data"].as_u64().filter(|_| code == 200) {
+            Some(next) => next,
+            // the gateway says no cause the node could rest on: the state at the head does
+            None => {
+                let (height, _) = self.head_at().await?;
+                self.nonce_at(&contract, &query, height).await?
+            }
+        };
         Ok(Some(next > nonce))
     }
 
@@ -1135,31 +1190,17 @@ impl ChainAdapter for CosmosAdapter {
     /// own: the lane key's sequence at that height.
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
         let until = self.job_valid_until(job);
-        let head = self.rpc("status").await?["sync_info"].take();
-        let height = dec(&head["latest_block_height"]).ok_or_else(|| anyhow!("no head"))?;
-        let t = head["latest_block_time"]
-            .as_str()
-            .and_then(unix_seconds)
-            .ok_or_else(|| anyhow!("the head has no time"))?;
-        let mut q = vec![];
+        let (height, t) = self.head_at().await?;
         let Some((contract, query, nonce)) = lane_of(job)? else {
             let key = self.lanes.get(lane);
             let key = key.ok_or_else(|| anyhow!("no lane {lane}"))?;
+            let mut q = vec![];
             bytes_field(1, key.address.as_bytes(), &mut q);
             let a = self.state_at("/cosmos.auth.v1beta1.Query/Account", &q, height);
             let next = sequence_of(&a.await?);
             return Ok(Expiry::NoRead(Bound::Time(until), t > until, next));
         };
-        bytes_field(1, contract.as_bytes(), &mut q);
-        bytes_field(2, query.to_string().as_bytes(), &mut q);
-        let a = self
-            .state_at("/cosmwasm.wasm.v1.Query/SmartContractState", &q, height)
-            .await?;
-        // field 1: the contract's JSON answer, a number
-        let Some(Pb::Bytes(json)) = pb(&a, 1) else {
-            bail!("nonce query: no answer");
-        };
-        let next: u64 = serde_json::from_slice(json)?;
+        let next = self.nonce_at(&contract, &query, height).await?;
         Ok(Expiry::at(next > nonce, until, None, t))
     }
 
@@ -2779,6 +2820,69 @@ mod tests {
             assert_eq!(r, Expiry::NoRead(until, true, Some(next)));
         }
         assert!(read(past, json!("76"), 0, &other).await.is_err());
+    }
+
+    /// submit-lanes.md#expiry-hold: the smart query is refused under one code for every cause, so wasmd's own store at the same height
+    /// tells: no contract at the address is an unused lane; one that is there and answers nothing of a lane is no reading, and so
+    /// is an address that is none; a pruned height, or a store that does not answer, stays unread. `op_consumed` as well, whose
+    /// gateway names no cause.
+    #[tokio::test]
+    async fn a_missing_contract_is_an_unused_lane() {
+        const D: u64 = 2_000_000_000;
+        let pruned = json!({"code": 18, "log": "failed to load state at height 77"});
+        let nothing = json!({"code": 0, "value": null});
+        let there = json!({"code": 0, "value": B64.encode([1, 2, 3])});
+        for (store, want, consumed) in [
+            (
+                nothing,
+                Some(Expiry::Unspent(Bound::Time(D), true)),
+                Some(false),
+            ),
+            (there, None, None),
+            (pruned, None, None),
+        ] {
+            let is_there = store["value"].is_string();
+            let mut key = vec![0x02];
+            key.extend(crate::addresses::bech32_decode(&token()).unwrap().1);
+            let key = format!("data=0x{}&", alloy::hex::encode(key));
+            let url = crate::adapters::stub(move |p, _| {
+                let v = match p.split_once('?') {
+                    None => json!({"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "77",
+                        "latest_block_time": "2033-05-18T03:33:21Z"}}),
+                    Some((_, q)) => {
+                        assert!(q.ends_with("&height=77"), "{q}");
+                        let mut a = match q.contains("%22/store/wasm/key%22") {
+                            true => {
+                                assert!(q.contains(&key), "{q}");
+                                store.clone()
+                            }
+                            false => json!({"code": 1, "log": "contract: not found"}),
+                        };
+                        a["height"] = json!("77");
+                        json!({"response": a})
+                    }
+                };
+                (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
+            })
+            .await;
+            let rest = crate::adapters::stub(|_, _| (500, json!({"code": 2}))).await;
+            let a = adapter_rpc(&url, &[&rest]);
+            let (read, op) = (
+                a.expiry(&plain_pay(), 0).await,
+                a.op_consumed(&plain_pay()).await,
+            );
+            match want {
+                Some(want) => {
+                    assert_eq!(read.unwrap(), want);
+                    assert_eq!(op.unwrap(), consumed);
+                }
+                None => {
+                    for e in [read.unwrap_err(), op.unwrap_err()] {
+                        assert_eq!(e.is::<NoReading>(), is_there, "{e:#}");
+                    }
+                }
+            }
+        }
     }
 
     /// job-api.md#unreadable-in-flight: another release's shape, a payload that is no `MetaOp`, and one that
