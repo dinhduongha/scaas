@@ -36,6 +36,9 @@ N = "scaas-node/src/adapters/near.rs"
 G = "scaas-node/src/adapters/algorand.rs"
 C = "scaas-node/src/adapters/cosmos.rs"
 SUI = "scaas-node/src/adapters/sui.rs"
+SOL = "scaas-node/src/adapters/solana.rs"
+SOL_SEND = "a_refused_solana_send_keeps_its_hash_while_the_nonce_stands"
+SOL_FROM = "a_solana_end_reads_from_the_failures_slot"
 UNCHECKED = "a_sui_failure_in_no_checkpoint_is_pending"
 LISTED = "a_listed_failure_is_told_by_the_sequence_at_its_block"
 AGAIN = "a_failed_cosmos_transaction_listed_again_is_mined"
@@ -200,6 +203,18 @@ MUTANTS = [
     family("sui", "sui-failure-final-at-once", SUI, '(Some("failure"), Some(h)) => TxStatus::Reverted {\n                height: Some(h),', '(Some("failure"), h) => TxStatus::Reverted {\n                height: h,', UNCHECKED),
     family("sui", "sui-failure-names-no-checkpoint", SUI, "height: Some(h),\n                reason: r[", "height: Some(h).filter(|_| false),\n                reason: r[", UNCHECKED),
     family("sui", "sui-mark-below-the-failure", SUI, "        if at < Some(height) {", "        if at.is_none() {", UNCHECKED),
+    family("solana", "solana-refused-send-forgotten", SOL, "Err(self.not_taken(lane, signed, e).await)", "Err(e)", SOL_SEND),
+    family("solana", "solana-refused-send-sent-again", SOL, "                    .remove(&signed.tx_id);\n                Err(self", "                    .get(&signed.tx_id);\n                Err(self", SOL_SEND),
+    family("solana", "solana-kept-past-its-nonce", SOL, "        if next != signed.sequence {\n            return refused;", "        if false {\n            return refused;", SOL_SEND),
+    family("solana", "solana-any-short-name-is-the-lanes", SOL, "Ok(Some(b)) if b < needed => Cause::Balance(needed),", "Ok(Some(_)) => Cause::Balance(needed),", SOL_SEND),
+    family("solana", "solana-needs-no-rent", SOL, "        named.unwrap_or(0),\n        RENT_FREE,", "        named.unwrap_or(0),", SOL_SEND),
+    family("solana", "solana-needs-no-named-figure", SOL, "        named.unwrap_or(0),", "        named.map_or(0, |_: u64| 0),", SOL_SEND),
+    family("solana", "solana-old-nonce-is-the-jobs", SOL, 'if names(&["BlockhashNotFound", "Blockhash not found"]) {\n            Cause::Slot', 'if names(&["BlockhashNotFound", "Blockhash not found"]) {\n            Cause::Job', SOL_SEND),
+    family("solana", "solana-nonce-below-the-failure", SOL, ".filter(|s| *s >= from);", ".filter(|_| true);", SOL_FROM),
+    family("solana", "solana-mark-below-the-failure", SOL, '.lane_and_clock(&op, "confirmed", Some(height)).await?;', '.lane_and_clock(&op, "confirmed", None).await?;', SOL_FROM),
+    family("solana", "solana-markless-by-its-nonce", SOL, "Ok(marked && self.sequence_from(lane, height)", "Ok(self.sequence_from(lane, height)", SOL_FROM),
+    family("solana", "solana-standing-nonce-is-over", SOL, ".await?.0 != nonce)", ".await?.0 == nonce)", SOL_FROM),
+    family("solana", "solana-failure-names-no-slot", SOL, "            height: Some(slot),\n            reason: err", "            height: Some(slot).filter(|_| false),\n            reason: err", SOL_FROM),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

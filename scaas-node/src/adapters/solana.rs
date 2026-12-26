@@ -18,8 +18,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
-    OP_EXPIRED,
+    signed_op, Built, Cause, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
+    Unused, OP_EXPIRED,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -992,6 +992,29 @@ fn instruction_error(err: &Value) -> Option<(u64, &Value)> {
     Some((a.first()?.as_u64()?, a.get(1)?))
 }
 
+/// What a signature costs its fee payer, and what the chain wants left on an account without data (lamports; from knowledge).
+const SIGNATURE_FEE: u64 = 5_000;
+const RENT_FREE: u64 = 890_880;
+
+/// The most lamports the lane needs for the transaction `raw`, refused with `why`: its signatures (each takes 96 bytes with its key),
+/// its priority fee, the figure `why` names as needed for an account it opens, and what must be left.
+fn needs(raw: &[u8], why: &str) -> Option<u128> {
+    let at = 42 + 32 * usize::from(*raw.get(41)?);
+    let priority = u64::from_le_bytes(raw.get(at..at + 8)?.try_into().ok()?);
+    let named = why.split("insufficient lamports").nth(1).and_then(|w| {
+        let w = w.split("need ").nth(1)?;
+        w.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
+    });
+    let signatures = 1 + raw.len() as u64 / 96;
+    let all = [
+        signatures * SIGNATURE_FEE,
+        priority,
+        named.unwrap_or(0),
+        RENT_FREE,
+    ];
+    Some(all.into_iter().map(u128::from).sum())
+}
+
 const BUDGET_ERRORS: &[&str] = &["ComputationalBudgetExceeded", "ProgramFailedToComplete"];
 const CLOCK: &str = "SysvarC1ock11111111111111111111111111111111";
 /// How long past its deadline a lane is kept (`account.rs`); then anyone may close it.
@@ -1013,7 +1036,7 @@ pub fn classify_landed(err: &Value, slot: u64) -> Result<TxStatus> {
             Err(Rejected(err.to_string()).into())
         }
         Some((i, _)) if i >= 1 => Ok(TxStatus::Reverted {
-            height: None,
+            height: Some(slot),
             reason: err.to_string(),
         }),
         _ => Err(Rejected(err.to_string()).into()),
@@ -1481,6 +1504,15 @@ impl SolanaAdapter {
         }
     }
 
+    /// The job's pay, whose lane is an account of this program under the payer's own Account only.
+    fn pay_here(&self, job: &Job) -> Result<MetaOp> {
+        signed_op(job, MetaOp::decode, |op, _| {
+            let here =
+                op.network == self.network && account_of(&self.program, &op.from) == op.contract;
+            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and program")
+        })
+    }
+
     /// `LanePda.next` of its account; 0 for none (never made, or pruned).
     fn lane_next(&self, pda: &Key, lane: Option<(Vec<u8>, Key)>) -> Result<u64> {
         match lane {
@@ -1694,6 +1726,67 @@ impl SolanaAdapter {
         bail!("nonce account {} not created", b58(&addr))
     }
 
+    /// The lane's sequence in a confirmed state of the first endpoint at slot `from` or later, and that state's slot.
+    async fn sequence_from(&self, lane: usize, from: u64) -> Result<(u64, u64)> {
+        let lk = self.lane_key(lane)?;
+        let config =
+            json!({"encoding": "base64", "commitment": "confirmed", "minContextSlot": from});
+        let params = json!([b58(&nonce_account(&lk)), config]);
+        let v = self.rpc("getAccountInfo", params).await?;
+        let slot = v["context"]["slot"].as_u64().filter(|s| *s >= from);
+        let slot = slot.ok_or_else(|| anyhow!("the nonce was not read at slot {from} or later"))?;
+        let Some((data, SYSTEM)) = account_of_answer(&v)? else {
+            bail!("lane {lane} has no nonce account");
+        };
+        let (value, authority) = parse_nonce(&data)?;
+        if authority != lk {
+            bail!("the nonce account is not lane {lane}'s");
+        }
+        Ok((nonce_sequence(&value), slot))
+    }
+
+    /// NODE-LANE-0026, 4: the node refused these bytes and another may hold them, so they stay the job's while the lane's nonce stands.
+    /// `Rejected` once it has moved: they can never land.
+    async fn not_taken(
+        &self,
+        lane: usize,
+        signed: &Signed,
+        refused: anyhow::Error,
+    ) -> anyhow::Error {
+        let reason = refused.to_string();
+        let (next, height) = match self.sequence_from(lane, 0).await {
+            Ok(r) => r,
+            Err(e) => return anyhow!("{reason}; the lane's nonce unread: {e:#}"),
+        };
+        if next != signed.sequence {
+            return refused;
+        }
+        let names = |all: &[&str]| all.iter().any(|n| reason.contains(n));
+        let cause = if names(&["BlockhashNotFound", "Blockhash not found"]) {
+            Cause::Slot
+        } else if names(&[
+            "InsufficientFundsForFee",
+            "InsufficientFundsForRent",
+            "AccountNotFound",
+            "insufficient lamports",
+        ]) {
+            let needed = needs(&signed.raw, &reason).unwrap_or(u128::MAX);
+            match self.lane_balance(lane).await {
+                Ok(Some(b)) if b < needed => Cause::Balance(needed),
+                Ok(_) => Cause::Job,
+                Err(e) => return anyhow!("{reason}; the lane's balance unread: {e:#}"),
+            }
+        } else {
+            Cause::Job
+        };
+        let u = Unused {
+            height,
+            reason,
+            cause,
+        };
+        u.into()
+    }
+
     async fn send_raw(&self, raw: &[u8]) -> Result<()> {
         let b64 = base64::engine::general_purpose::STANDARD.encode(raw);
         let r = self
@@ -1783,15 +1876,28 @@ impl ChainAdapter for SolanaAdapter {
 
     /// R80: `pay` ⇒ `LanePda.next` (8 byte sau discriminator; chưa tạo hoặc đã dọn = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        // the lane is an account of this program, under the payer's own Account only
-        let op = signed_op(job, MetaOp::decode, |op, _| {
-            let here =
-                op.network == self.network && account_of(&self.program, &op.from) == op.contract;
-            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and program")
-        })?;
+        let op = self.pay_here(job)?;
         let pda = find_pda(&[b"lane", &op.contract, &op.lane], &self.program).0;
         let lane = self.account_data(&pda, "confirmed").await?;
         Ok(Some(self.lane_next(&pda, lane)? > op.nonce))
+    }
+
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let op = self.pay_here(job)?;
+        let (next, _) = self.lane_and_clock(&op, "confirmed", Some(height)).await?;
+        Ok(Some(next > op.nonce))
+    }
+
+    /// NODE-LANE-0026, 2: a transaction here has no expiry, only its durable nonce, so without a mark nothing says it did not run.
+    async fn over(
+        &self,
+        lane: usize,
+        _tx: &str,
+        nonce: u64,
+        height: u64,
+        marked: bool,
+    ) -> Result<bool> {
+        Ok(marked && self.sequence_from(lane, height).await?.0 != nonce)
     }
 
     /// Its transactions sign a durable nonce, no blockhash. Mostly unused: the restart advances the nonce, which ends the job first.
@@ -1862,7 +1968,17 @@ impl ChainAdapter for SolanaAdapter {
                 last: Instant::now(),
             },
         );
-        self.send_raw(&signed.raw).await
+        match self.send_raw(&signed.raw).await {
+            Err(e) if e.is::<Rejected>() => {
+                // not sent again by the look for it
+                self.sent
+                    .lock()
+                    .map_err(|_| anyhow!("poisoned"))?
+                    .remove(&signed.tx_id);
+                Err(self.not_taken(lane, signed, e).await)
+            }
+            r => r,
+        }
     }
 
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
@@ -3862,6 +3978,121 @@ pub(crate) mod tests {
             (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
         })
         .await
+    }
+
+    /// An endpoint at slot 9 that refuses every send with `refusal`: the lane's nonce value, its lamports, the payer's next nonce.
+    async fn refusing(refusal: Value, nonce: u8, lamports: u64, next: u8) -> SolanaAdapter {
+        let url = crate::adapters::stub(move |_, b| {
+            let answer = |r: Value| (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}));
+            let context = json!({"slot": 9});
+            let mut lane = [0u8; 16];
+            lane[8] = next;
+            let lane = funded(key(PROGRAM).unwrap(), &lane);
+            match b["method"].as_str().unwrap() {
+                "getGenesisHash" => answer(json!(NETWORK)),
+                "getAccountInfo" => {
+                    let mut d = vec![0u8; NONCE_SPACE as usize];
+                    d[4..8].copy_from_slice(&1u32.to_le_bytes());
+                    d[8..40].copy_from_slice(&lane0_key());
+                    d[40..72].copy_from_slice(&[nonce; 32]);
+                    answer(json!({"context": context, "value": funded(SYSTEM, &d)}))
+                }
+                "getMultipleAccounts" => {
+                    answer(json!({"context": context, "value": [lane, clock_account(5)]}))
+                }
+                "getBalance" => answer(json!({"context": context, "value": lamports})),
+                "getSignatureStatuses" => answer(json!({"value": [null]})),
+                "sendTransaction" => (200, json!({"jsonrpc": "2.0", "id": 1, "error": refusal})),
+                m => panic!("{m}"),
+            }
+        })
+        .await;
+        adapter_on(&[&url])
+    }
+
+    /// A transaction of the lane that signs the nonce `[0x42; 32]`, with 7 lamports of priority.
+    fn signed_at_0x42() -> Signed {
+        let budget = Budget {
+            priority_lamports: 7,
+            cu: 1,
+            loaded_bytes: 1,
+        };
+        let (msg, _) = message_v1(&lane0_key(), &[0x42; 32], &[], &budget).unwrap();
+        Signed {
+            job_id: 5,
+            tx_id: hx(&[1; 64]),
+            raw: wire_v1(&msg, &lane0().sign(&msg).unwrap()),
+            valid_until: 0,
+            sequence: nonce_sequence(&[0x42; 32]),
+        }
+    }
+
+    /// NODE-LANE-0026, 4: a refused send is no outcome while the lane's nonce stands, and whose failure it is follows its name and the
+    /// lane's balance; once the nonce moved the bytes can never land.
+    #[tokio::test]
+    async fn a_refused_solana_send_keeps_its_hash_while_the_nonce_stands() {
+        let s = signed_at_0x42();
+        let err = |e: Value| json!({"code": -32002, "message": "Transaction simulation failed", "data": {"err": e, "logs": []}});
+        let logs = |l: &str| {
+            json!({"code": -32002, "message": "Transaction simulation failed",
+            "data": {"err": {"InstructionError": [2, {"Custom": 1}]}, "logs": [l]}})
+        };
+        let fee = needs(&s.raw, "").unwrap();
+        assert_eq!(fee, 2 * 5_000 + 7 + 890_880, "{}", s.raw.len());
+        let rent = "Transfer: insufficient lamports 100, need 2039280";
+        for (refusal, lamports, cause) in [
+            (err(json!("BlockhashNotFound")), 0, Cause::Slot),
+            (
+                err(json!({"InstructionError": [2, {"Custom": 6013}]})),
+                0,
+                Cause::Job,
+            ),
+            (
+                err(json!("InsufficientFundsForFee")),
+                fee - 1,
+                Cause::Balance(fee),
+            ),
+            (err(json!("InsufficientFundsForFee")), fee, Cause::Job),
+            (logs(rent), fee, Cause::Balance(fee + 2_039_280)),
+        ] {
+            let a = refusing(refusal.clone(), 0x42, lamports as u64, 0).await;
+            let e = a.submit(&s).await.unwrap_err();
+            let u = e
+                .downcast_ref::<Unused>()
+                .unwrap_or_else(|| panic!("{e:#}"));
+            assert_eq!((u.height, u.cause), (9, cause), "{refusal}");
+            assert!(a.sent.lock().unwrap().is_empty(), "not sent again");
+            let moved = refusing(refusal, 0x43, lamports as u64, 0).await;
+            assert!(moved.submit(&s).await.unwrap_err().is::<Rejected>());
+        }
+    }
+
+    /// NODE-LANE-0026, 1 and 2: the nonce and the payer's lane are read at the failure's slot or later, and without a mark a moved nonce
+    /// says nothing.
+    #[tokio::test]
+    async fn a_solana_end_reads_from_the_failures_slot() {
+        let landed = classify_landed(&json!({"InstructionError": [2, {"Custom": 6013}]}), 9);
+        assert!(matches!(
+            landed.unwrap(),
+            TxStatus::Reverted {
+                height: Some(9),
+                ..
+            }
+        ));
+        let a = refusing(Value::Null, 0x43, 0, 9).await;
+        let (used, stands) = (nonce_sequence(&[0x42; 32]), nonce_sequence(&[0x43; 32]));
+        for (nonce, height, marked, over) in [
+            (used, 9, true, Some(true)),
+            (stands, 9, true, Some(false)),
+            (used, 10, true, None),
+            (used, 9, false, Some(false)),
+        ] {
+            let r = a.over(0, "0x11", nonce, height, marked).await.ok();
+            assert_eq!(r, over, "{nonce} {height} {marked}");
+        }
+        let job: Job = serde_json::from_value(pay_of(MetaOp { nonce: 8, ..base() })).unwrap();
+        assert_eq!(a.op_consumed_from(&job, 9).await.unwrap(), Some(true));
+        assert!(a.op_consumed_from(&job, 10).await.is_err());
     }
 
     /// [`pay_job`] with this op, as the pull path hands it.

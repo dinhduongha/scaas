@@ -1356,7 +1356,7 @@ checkpoint or certified time that shows the failure.
    both sign the same mark and at most one lands for the subject, but it is a job
    [sent before](#sent-before-refused-build): no later refusal ends it `dead` while a kept hash is unsettled
    ([the gate](#settle-sent)). As built a refusal forgets the hash on every family
-   but Algorand.
+   but Algorand and Solana.
 5. **Billing follows the slot.** A failure that used its slot is billed as today ([NODE-LANE-0014](#NODE-LANE-0014)).
    One that left it unused is billed only what the chain is shown to have charged: nothing where the family's row says
    so, and that is shown on the family's local network before the code relies on it. Billed nothing, it is no billed
@@ -1365,7 +1365,8 @@ checkpoint or certified time that shows the failure.
 <a id="final-failure-built"></a>**As built** (branch `node-final-failure`; UNAUDITED). The families' runner
 (`scaas-node/src/adapter.rs`) keeps the unsettled jobs of a lane, the digest and the subject of each held, and looks at
 them before each claim. Built so far: NEAR ([NET-NEAR-0025](../networks/near.md#NET-NEAR-0025)), Algorand
-([NET-ALG-0016](../networks/algorand.md#NET-ALG-0016)), Cosmos ([NET-COS-0014](../networks/cosmos.md#NET-COS-0014)) and Sui ([its relayer](../networks/sui.md#relayer)). Until a family's own
+([NET-ALG-0016](../networks/algorand.md#NET-ALG-0016)), Cosmos ([NET-COS-0014](../networks/cosmos.md#NET-COS-0014)), Sui ([its relayer](../networks/sui.md#relayer)) and
+Solana ([NET-SOL-0002](../networks/solana.md#NET-SOL-0002)). Until a family's own
 part is built its failures end as before: by its arm of `tx_status`, the mark read at the latest state of the first
 endpoint with no height asked. Point 4 is built where a family says so: a refused send that keeps its hash is
 an unsettled job as in point 3. The pause is `[[chains]] rebuild_pause_secs`, default 60,
@@ -1404,7 +1405,7 @@ same mark, so that at most one of the two lands, or signs after the signed deadl
 | Algorand | none: no sequence and no lease | the group's `LastValid`, up to 1,000 rounds | a pool error: this node's pool dropped the group, which is no ledger outcome; the group stays valid and may sit in another node's pool | [NET-ALG-0016](../networks/algorand.md#NET-ALG-0016): a pool error is not an outcome. The job stays `broadcast` until a round past `LastValid` is read; the lane box read at that round then decides. A confirmed group is the outcome as before. A 4xx at `submit` keeps the hash until `LastValid` (point 4). A lane holds at most `max_inflight` unsettled jobs (point 3). BUILT (`scaas-node/src/adapters/algorand.rs`; UNAUDITED); the localnet runs have not run |
 | Aptos | the lane's sequence number | the transaction's expiration time | none known: a committed failure has used the sequence and a discarded transaction never enters the ledger. UNSURE, from knowledge alone | nothing until the localnet test `a_committed_aptos_failure_uses_its_sequence` (one lane transaction aborted, one out of gas; the sequence read before and after each) says otherwise. The hash of a refused send is kept until the expiration time (point 4) |
 | Sui | the gas coin's version | the epoch the transaction is signed for | none in one epoch: a failed execution moves the gas coin's version and is charged. A `failure` whose effects are in no checkpoint is pending, as [sui.md](../networks/sui.md#relayer) says. Open and UNSURE: effects in no checkpoint at the epoch's end may be undone and the bytes run again | the pending arm BUILT (`scaas-node/src/adapters/sui.rs`; UNAUDITED); the open point by the localnet test `a_sui_failure_before_a_checkpoint_survives_the_epoch`, not run yet. `sui start` cannot stop its checkpoints alone, so the test sends one failing lane transaction after another through three short epochs, notes which were read before a checkpoint held them, and compares each one's effects, and the coin's version, after the last epoch |
-| Solana | the lane's durable nonce | none | none: the nonce advances when execution fails; a rebuild after a transaction-level error signs the same durable nonce, so at most one lands | nothing; the hash of a refused send is kept (point 4) |
+| Solana | the lane's durable nonce | none | none: the nonce advances when execution fails; a rebuild after a transaction-level error signs the same durable nonce, so at most one lands | the hash of a refused send is kept (point 4), and the nonce and the mark are read at the failure's slot or later. BUILT (`scaas-node/src/adapters/solana.rs`; UNAUDITED) |
 | Soroban | the lane's sequence | the time bound | only bytes that can never land again: the sequence is skipped for `txBAD_SEQ` and `txNO_ACCOUNT` alone | nothing. The localnet check `a_failed_soroban_call_uses_its_sequence` shows it at Protocol 30 |
 | GRAM | the lane wallet's seqno | the external message's `valid_until` | none: the wallet stores `seqno + 1` and commits before its actions. Left over and UNSURE: gas running out between accept and commit on a lane with almost no balance | nothing; the sandbox check reads `seqno` on such a lane |
 | ICP | none for a lane; a call is its request id | the envelope's `ingress_expiry`; the subject's signed operation stays good until its `valid_until`, in a new envelope by any caller | `rejected`, or `replied` with an `Err`: the lane nonce is unspent | [NET-ICP-0014](../networks/icp.md#NET-ICP-0014), [NET-ICP-0015](../networks/icp.md#NET-ICP-0015). SPECIFIED, text only |

@@ -669,17 +669,28 @@ Submission and status:
   (optimistic confirmation); finality for clients comes from the `finalized` indexer.
 
 <a id="NET-SOL-0002"></a>**NET-SOL-0002** — **Solana outcome classes: preflight refusals free the lane; a `scaas` error is
-`Reverted`; the adapter rebroadcasts.** Preflight/RPC refusals ⇒ `adapter::Rejected` (rebuild; the next simulation decides
-`dead`): nonce mismatch / `BlockhashNotFound` (the nonce advanced), `InsufficientFundsForFee`, `InsufficientFundsForRent`,
+`Reverted`; the adapter rebroadcasts.** Preflight/RPC refusals leave the job unsettled while the lane's nonce stands
+([below](#refused-send)), and are `adapter::Rejected` once it has moved (rebuild; the next simulation decides `dead`): nonce mismatch / `BlockhashNotFound` (the nonce advanced), `InsufficientFundsForFee`, `InsufficientFundsForRent`,
 `SignatureFailure`, preflight `InstructionError`. A landed `InstructionError(i, Custom(_))` with `i` = a `scaas` instruction
 (including token-program errors inside the CPI) ⇒ `Reverted` (the op is wrong, used, or underfunded). BUILT.
+
+<a id="refused-send"></a>**A refused send is no outcome** ([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026), point 4; BUILT on
+branch `node-final-failure`, UNAUDITED). Another endpoint may hold the bytes, and they stay good until the lane's durable
+nonce moves: the job keeps the hash and says `SLOT_UNUSED: <the refusal>`; it is built again at the standing nonce after the
+lane's pause, no longer at once. The node does not send the refused bytes again. Whose failure it is: `BlockhashNotFound` is
+the nonce's; `InsufficientFundsForFee`, `InsufficientFundsForRent`, `AccountNotFound` and a log line `insufficient lamports`
+are the lane's where its balance is below what the transaction needs (its signatures, its priority fee, the figure that the
+line names, and the minimum left on an account), else the job's; every other refusal is the job's, which is built again once.
+A program that the transaction calls can write such a line too: the job then waits for a balance the lane never holds, by
+itself, until its deadline. A kind with no mark never ends by the nonce having moved, only by its own outcome or at its
+deadline, since the bytes have no expiry.
 
 <a id="NET-SOL-0023"></a>**NET-SOL-0023** — **Compute exhaustion is rebuilt once at `max_cu`, then `reverted`; lane-side faults
 retry once without grief.** Class table ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)):
 
 | Result | Class | Action |
 |---|---|---|
-| preflight/RPC refusal (list above) | not landed | `queued` |
+| preflight/RPC refusal (list above) | not landed | unsettled while the nonce stands ([a refused send](#refused-send)), else `queued` |
 | 429/5xx/timeout | transport | resend the same bytes |
 | landed, `InstructionError(i ≥ 1, …)` other than compute exhaustion | billed | `reverted` (consumption check first); counts for grief |
 | landed, `ComputationalBudgetExceeded`/`ProgramFailedToComplete`, CU limit < `max_cu` | billed | **one** `queued`; the rebuild sets CU = `max_cu` (meta `cu_retry`) |

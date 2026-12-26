@@ -1222,8 +1222,8 @@ MUTANTS = [
     m(
         "solana-policy-refusal-reads-no-nonce",
         "adapters/solana.rs",
-        "        // the lane is an account of this program, under",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        // the lane is an account of this program, under",
+        "        let op = self.pay_here(job)?;\n        let pda =",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let op = self.pay_here(job)?;\n        let pda =",
         "solana::tests::a_refused_solana_job_ends_by_its_nonce",
     ),
     m(
