@@ -310,7 +310,7 @@ pub fn withdraw_hidden(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
 
 /// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
 /// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
-/// `kemVersion…` is not 0.
+/// bytes are, at any published version, 0 too; `kemVersion…` is 0 where it is not.
 pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
     if obj(f)?.len() != 8 {
         return Err(Error::Argument);
@@ -328,7 +328,7 @@ pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
         let kem_version: u64 = v.ok_or(Error::Argument)?;
         match (bytes.is_empty(), kem_version) {
             (true, 0) => {}
-            (false, 1..) => envelopes.push(Envelope {
+            (false, _) => envelopes.push(Envelope {
                 role,
                 kem_version,
                 bytes,

@@ -137,6 +137,8 @@ pub struct KemEntry {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KemCache {
     entries: Vec<KemEntry>,
+    /// those of `entries` that came from a file and were not checked here yet
+    imported: Vec<KemEntry>,
     #[cfg(feature = "vectors")]
     checks: usize,
 }
@@ -146,8 +148,10 @@ impl KemCache {
     pub fn entries(&self) -> &[KemEntry] {
         &self.entries
     }
+    /// The entries of the wallet's file. Each is checked in full at its first use here: a file says nothing of who wrote it.
     pub fn from_entries(entries: Vec<KemEntry>) -> Self {
         Self {
+            imported: entries.clone(),
             entries,
             #[cfg(feature = "vectors")]
             checks: 0,
@@ -158,7 +162,11 @@ impl KemCache {
     pub fn vectors_checks(&self) -> usize {
         self.checks
     }
+    fn checked(&self, e: &KemEntry) -> bool {
+        self.entries.contains(e) && !self.imported.contains(e)
+    }
     fn keep(&mut self, e: KemEntry) {
+        self.imported.retain(|x| *x != e);
         self.entries.retain(|x| {
             (x.chain_uid, x.registry, x.ua, x.family) != (e.chain_uid, e.registry, e.ua, e.family)
         });
@@ -203,7 +211,7 @@ pub(crate) fn payment_kem(
         kem_pk: r.kem_pk.to_vec(),
         sig: r.sig.clone(),
     };
-    if r.kind == MSIG || !cache.entries.contains(&entry) {
+    if r.kind == MSIG || !cache.checked(&entry) {
         #[cfg(feature = "vectors")]
         {
             cache.checks += 1;

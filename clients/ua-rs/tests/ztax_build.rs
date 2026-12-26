@@ -542,6 +542,21 @@ fn ztax_kem_cache_fresh_hash() {
     assert_eq!(b.shown().envelopes, [(0, 2)], "a new latest version");
     assert_eq!(cache.entries()[0].kem_pk, x.bob.kem_pk[1]);
 
+    // an entry of a file is checked once here, whoever wrote it, and one that fails is no key to seal to
+    let mut cache = KemCache::from_entries(kept.clone());
+    for _ in 0..2 {
+        assert!(x.pay_at(&d, &x.read(), &p, &mut cache).is_ok());
+        assert_eq!((cache.vectors_checks(), cache.entries()), (1, &kept[..]));
+    }
+    let mut forged = kept.clone();
+    forged[0].kem_pk = x.dave.kem_pk[0].clone();
+    let mut r = x.read();
+    let of = r.payment_kem[0].record.as_mut().unwrap();
+    of.kem_pk = &x.dave.kem_pk[0];
+    of.kem_pk_hash = scaas_ua::keccak256(of.kem_pk);
+    let mut cache = KemCache::from_entries(forged);
+    assert_eq!(x.pay_at(&d, &r, &p, &mut cache).err(), unverified);
+
     // an entry of a file under this record's name with other bytes gives nothing
     let mut entries = kept.clone();
     entries[0].kem_pk = x.dave.kem_pk[0].clone();

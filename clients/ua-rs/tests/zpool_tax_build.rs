@@ -120,12 +120,15 @@ fn zpool_tax_builds_the_entry() {
             let same = at == "/p/feePayee" && fee_leg;
             assert_eq!(digest(&other) == got.out.digest, same, "{at}");
         }
-        // an envelope without its version, or a version without its envelope
-        for (at, v) in [("/envelopePayee", "0x"), ("/p/kemVersionTax", "0")] {
-            let mut bad = f.clone();
-            *bad.pointer_mut(at).unwrap() = json!(v);
-            assert!(pay_with_tax(&d, &bad).is_err(), "{at}");
-        }
+        // a version without its envelope; version 0 is a published one like any other (ZAP-0054)
+        let mut bad = f.clone();
+        *bad.pointer_mut("/envelopePayee").unwrap() = json!("0x");
+        assert!(pay_with_tax(&d, &bad).is_err());
+        *bad.pointer_mut("/p/kemVersionPayee").unwrap() = json!("0");
+        let none = digest(&bad);
+        let mut zero = f.clone();
+        *zero.pointer_mut("/p/kemVersionPayee").unwrap() = json!("0");
+        assert!(![none, got.out.digest].contains(&digest(&zero)));
         let p = &e["p"];
         assert_eq!(p["payee"], hw(&x.bob.ua));
         assert_eq!(p["taxAccount"], hw(&x.dave.ua));

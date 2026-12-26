@@ -180,6 +180,8 @@ impl KeyCache {
     pub fn entries(&self) -> &[KeyEntry] {
         &self.entries
     }
+    /// The entries of the wallet's file, each taken as checked (the result of a check is what R27 lets a wallet keep): the file must
+    /// be one that nobody else can write, sealed or authenticated by the wallet.
     pub fn from_entries(entries: Vec<KeyEntry>) -> Self {
         Self { entries }
     }
