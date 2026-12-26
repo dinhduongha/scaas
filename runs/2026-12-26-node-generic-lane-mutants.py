@@ -1215,8 +1215,8 @@ MUTANTS = [
     m(
         "aptos-policy-refusal-reads-no-nonce",
         "adapters/aptos.rs",
-        "        // the lane is read in this package, which",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        // the lane is read in this package, which",
+        "        let op = self.pay_here(job)?;\n        Ok(Some(self.lane_next",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let op = self.pay_here(job)?;\n        Ok(Some(self.lane_next",
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
     ),
     m(

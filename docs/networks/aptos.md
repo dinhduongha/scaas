@@ -438,10 +438,19 @@ Submission and status:
 <a id="NET-APT-0002"></a>**NET-APT-0002** — **Aptos outcome classes: validation refusals free the lane; a `scaas` abort is
 `Reverted`.** HTTP 400 with `vm_error_code` ∈ {`SEQUENCE_NUMBER_TOO_OLD`, `SEQUENCE_NUMBER_TOO_NEW`,
 `INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE`, `TRANSACTION_EXPIRED`, `INVALID_SIGNATURE`, `GAS_UNIT_PRICE_BELOW_MIN_BOUND`,
-`MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS`} ⇒ `adapter::Rejected` (resending the same bytes never passes, so the job
-returns to the queue at once); `mempool_is_full`, 5xx, timeout ⇒ ordinary error (retry the same bytes); a committed
+`MAX_GAS_UNITS_BELOW_MIN_TRANSACTION_GAS_UNITS`} ⇒ the job is unsettled while the lane's sequence number stands
+([below](#refused-send)), and `adapter::Rejected`, back in the queue, once it is used; `mempool_is_full`, 5xx, timeout ⇒ ordinary error (retry the same bytes); a committed
 `success=false` whose `vm_status` is a `scaas` abort (`Move abort in 0x…::meta: …`) ⇒ `Reverted` (the subject's op is
 wrong or used). BUILT.
+
+<a id="refused-send"></a>**A refused send is no outcome** ([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026), point 4; BUILT on
+branch `node-final-failure`, UNAUDITED). Another fullnode may hold the bytes until the lane's sequence number is used or the
+transaction's expiration time has passed: the job keeps the hash, says `SLOT_UNUSED: <the refusal>`, and is built again at
+the standing number after the lane's pause. Whose failure it is: a name with `SEQUENCE_NUMBER` is the slot's;
+`INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE` is the lane's where its balance is below the signed gas limit × price, else the
+job's; every other name is the job's, which is built again once. The expiration of a refused transaction is kept in memory:
+after a restart a kind with no mark waits for its own deadline instead. The height of a failure on this family is its ledger
+version, which every answer names in its header.
 
 <a id="NET-APT-0021"></a>**NET-APT-0021** — **A committed out-of-gas is rebuilt once at the gas cap, then `reverted`; every
 committed transaction is metered.** Class table ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)):

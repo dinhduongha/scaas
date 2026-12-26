@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 use sha3::{Digest, Sha3_256};
 
 use crate::adapter::{
-    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
+    signed_op, Built, Cause, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
+    Unused,
 };
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
@@ -26,7 +27,11 @@ const DOMAIN: &[u8] = b"scaas.metaop.v1";
 const OP_PAY: u8 = 0;
 /// A REST answer: its status, its JSON, and the ledger version and time (microseconds) it names.
 type Answer = (u16, Value, Option<(u64, u64)>);
+/// The ledger version and time (seconds) a view's answer names.
+type At = Option<(u64, u64)>;
 const DEFAULT_TTL: u64 = 600;
+/// How long after its expiration a refused send's bytes are remembered.
+const REFUSED_KEPT_S: u64 = 86_400;
 /// How long past its deadline a lane is kept (`meta.move`); then anyone may prune it.
 const PRUNE_DELAY_S: u64 = 2_592_000;
 const DEFAULT_MAX_GAS: u64 = 200_000;
@@ -663,6 +668,18 @@ pub fn signed_tx(raw: &[u8], pk: &[u8], sig: &[u8]) -> Vec<u8> {
     o
 }
 
+/// The most the signed transaction costs its sender, and its expiration (seconds): [`raw_tx`]'s last fields, before the 99 bytes of
+/// [`signed_tx`].
+fn limits_of(signed: &[u8]) -> Option<(u128, u64)> {
+    let tail = signed.get(signed.len().checked_sub(99 + 1 + 24)?..)?;
+    let at = |i: usize| {
+        Some(u64::from_le_bytes(
+            tail.get(i * 8..i * 8 + 8)?.try_into().ok()?,
+        ))
+    };
+    Some((u128::from(at(0)?) * u128::from(at(1)?), at(2)?))
+}
+
 /// Hash Aptos của tx người dùng: `sha3_256(sha3_256("APTOS::Transaction") ‖ 0x00 ‖ bcs(SignedTransaction))`.
 pub fn tx_hash(signed: &[u8]) -> [u8; 32] {
     let mut m = sha3(b"APTOS::Transaction").to_vec();
@@ -703,7 +720,8 @@ pub fn classify_committed(tx: &Value, height: u64) -> Result<TxStatus> {
         return Err(Rejected(vm).into());
     }
     Ok(TxStatus::Reverted {
-        height: None,
+        // the ledger version, which every later answer names
+        height: num(&tx["version"]),
         reason: vm,
     })
 }
@@ -817,6 +835,8 @@ pub struct AptosAdapter {
     lanes: Vec<Lane>,
     signers: Vec<LocalSigner>,
     relay_fee: RelayFeePolicy,
+    /// The refused sends whose bytes another node may hold, and when those expire (seconds).
+    refused: std::sync::Mutex<std::collections::HashMap<String, u64>>,
 }
 
 /// A view the first endpoint answered with a status other than 2xx: its status and body as it sent them (scaas-rpc T24.1).
@@ -937,6 +957,7 @@ impl AptosAdapter {
             lanes,
             signers: own,
             relay_fee: RelayFeePolicy::from_cfg(cfg, &package)?,
+            refused: Default::default(),
         })
     }
 
@@ -1064,7 +1085,7 @@ impl AptosAdapter {
         function: &str,
         type_args: &[&str],
         args: &[impl serde::Serialize],
-    ) -> Result<(Value, Option<u64>)> {
+    ) -> Result<(Value, At)> {
         let body = serde_json::to_vec(
             &json!({"function": function, "type_arguments": type_args, "arguments": args}),
         )?;
@@ -1080,7 +1101,7 @@ impl AptosAdapter {
             }
             .into());
         }
-        Ok((v[0].clone(), at.map(|(_, us)| us / 1_000_000)))
+        Ok((v[0].clone(), at.map(|(v, us)| (v, us / 1_000_000))))
     }
 
     async fn graphql(&self, query: &str, variables: Value) -> Result<Value> {
@@ -1142,15 +1163,76 @@ impl AptosAdapter {
         Ok(self.account_exists_at(owner).await?.0)
     }
 
-    async fn account_exists_at(&self, owner: &Addr) -> Result<(bool, Option<u64>)> {
+    async fn account_exists_at(&self, owner: &Addr) -> Result<(bool, At)> {
         let f = format!("{}::meta::exists_at", addr_hex(&self.package));
         let (v, t) = self.view_at(&f, &[], &[addr_hex(owner)]).await?;
         let open = v.as_bool();
         Ok((open.ok_or_else(|| anyhow!("bad exists_at {v}"))?, t))
     }
 
-    /// The payer's lane: the next nonce, 0 without an Account or a lane; and the times the two answers name.
-    async fn lane_next(&self, op: &MetaOp) -> Result<(u64, [Option<u64>; 2])> {
+    /// The job's pay, whose lane is read in this package: it knows the payer's own Account only.
+    fn pay_here(&self, job: &Job) -> Result<MetaOp> {
+        signed_op(job, MetaOp::decode, |op, _| {
+            let here =
+                op.chain_id == self.chain_id && account_of(&self.package, &op.from) == op.contract;
+            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and package")
+        })
+    }
+
+    /// The lane's sequence number, in a state of the first endpoint that names its version and time.
+    async fn sequence_at(&self, lane: usize) -> Result<(u64, u64, u64)> {
+        let f = "0x1::account::get_sequence_number";
+        let (v, at) = self
+            .view_at(f, &[], &[addr_hex(&self.lane_addr(lane)?)])
+            .await?;
+        let next = num(&v).ok_or_else(|| anyhow!("bad sequence number {v}"))?;
+        let (version, time) = at.ok_or_else(|| anyhow!("{f}: no ledger version"))?;
+        Ok((next, version, time))
+    }
+
+    /// NODE-LANE-0026, 4: the node refused these bytes and another may hold them, so they stay the job's until the lane's sequence is
+    /// used or they expired. `Rejected` once it is used: they can never land.
+    async fn not_taken(&self, signed: &Signed, refused: anyhow::Error) -> anyhow::Error {
+        let reason = refused.to_string();
+        let sender = signed.raw.get(..32).map(addr_hex);
+        let lane = self
+            .lanes
+            .iter()
+            .position(|l| Some(&l.address) == sender.as_ref());
+        let (Some(lane), Some((cost, expiration))) = (lane, limits_of(&signed.raw)) else {
+            return refused;
+        };
+        let (next, height) = match self.sequence_at(lane).await {
+            Ok((next, ..)) if next > signed.sequence => return refused,
+            Ok((next, version, _)) => (next, version),
+            Err(e) => return anyhow!("{reason}; the lane's sequence unread: {e:#}"),
+        };
+        let cause = if reason.contains("SEQUENCE_NUMBER") || next < signed.sequence {
+            Cause::Slot
+        } else if reason.contains("INSUFFICIENT_BALANCE") {
+            match self.lane_balance(lane).await {
+                Ok(Some(b)) if b < cost => Cause::Balance(cost),
+                Ok(_) => Cause::Job,
+                Err(e) => return anyhow!("{reason}; the lane's balance unread: {e:#}"),
+            }
+        } else {
+            Cause::Job
+        };
+        let Ok(mut all) = self.refused.lock() else {
+            return anyhow!("poisoned");
+        };
+        all.retain(|_, t| t.saturating_add(REFUSED_KEPT_S) > now());
+        all.insert(signed.tx_id.clone(), expiration);
+        let u = Unused {
+            height,
+            reason,
+            cause,
+        };
+        u.into()
+    }
+
+    /// The payer's lane: the next nonce, 0 without an Account or a lane; and the versions and times the two answers name.
+    async fn lane_next(&self, op: &MetaOp) -> Result<(u64, [At; 2])> {
         let (open, t0) = self.account_exists_at(&op.from).await?;
         if !open {
             return Ok((0, [t0; 2]));
@@ -1376,13 +1458,42 @@ impl ChainAdapter for AptosAdapter {
 
     /// R80: `pay` ⇒ view `meta::lane_nonce(from, lane)` (Account chưa mở ⇒ chưa gì bị tiêu thụ).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        // the lane is read in this package, which knows the payer's own Account only
-        let op = signed_op(job, MetaOp::decode, |op, _| {
-            let here =
-                op.chain_id == self.chain_id && account_of(&self.package, &op.from) == op.contract;
-            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and package")
-        })?;
+        let op = self.pay_here(job)?;
         Ok(Some(self.lane_next(&op).await?.0 > op.nonce))
+    }
+
+    /// NODE-LANE-0026, 1: the height of this family is the ledger version, which each answer names.
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let op = self.pay_here(job)?;
+        let (next, at) = self.lane_next(&op).await?;
+        for (version, _) in at.map(Option::unwrap_or_default) {
+            if version < height {
+                bail!("a lane answer of version {version}, asked {height} or later");
+            }
+        }
+        Ok(Some(next > op.nonce))
+    }
+
+    /// NODE-LANE-0026, 2: the sequence number is used, or the bytes expired: without a mark only the second says enough.
+    async fn over(
+        &self,
+        lane: usize,
+        tx: &str,
+        nonce: u64,
+        height: u64,
+        marked: bool,
+    ) -> Result<bool> {
+        let (next, version, time) = self.sequence_at(lane).await?;
+        if version < height {
+            bail!("the sequence number of version {version}, asked {height} or later");
+        }
+        let until = self
+            .refused
+            .lock()
+            .map_err(|_| anyhow!("poisoned"))?
+            .get(tx)
+            .copied();
+        Ok(marked && next > nonce || until.is_some_and(|t| time > t))
     }
 
     /// The ledger's time, which the chain compares, and the most seconds a transaction of this lane is signed for.
@@ -1397,7 +1508,7 @@ impl ChainAdapter for AptosAdapter {
     async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
         let op = self.work(job)?.op;
         let (next, times) = self.lane_next(&op).await?;
-        let [Some(a), Some(b)] = times else {
+        let [Some((_, a)), Some((_, b))] = times else {
             bail!("a lane answer names no ledger time");
         };
         let at = |t| Expiry::at(next > op.nonce, op.valid_until, Some(PRUNE_DELAY_S), t);
@@ -1472,7 +1583,10 @@ impl ChainAdapter for AptosAdapter {
             .net
             .post_text(0, "/transactions", signed.raw.clone(), BCS_SIGNED_TX)
             .await?;
-        classify_submit(status, &body)
+        match classify_submit(status, &body) {
+            Err(e) if e.is::<Rejected>() => Err(self.not_taken(signed, e).await),
+            r => r,
+        }
     }
 
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
@@ -3267,6 +3381,153 @@ pub(crate) mod tests {
         o["payload"] = json!(alloy::hex::encode(op.encode()));
         o["valid_until"] = json!(5);
         job
+    }
+
+    /// A fullnode at `at` (version, seconds) that refuses every send with `refusal`: the lane's sequence and balance, the payer's lane.
+    async fn refusing(
+        at: Option<(u64, u64)>,
+        refusal: &'static str,
+        [next, balance, mark]: [u64; 3],
+    ) -> AptosAdapter {
+        let app = axum::Router::new().fallback(
+            move |uri: axum::http::Uri, b: axum::body::Bytes| async move {
+                let f = serde_json::from_slice::<Value>(&b).unwrap_or_default()["function"].clone();
+                let f = f
+                    .as_str()
+                    .unwrap_or_default()
+                    .rsplit("::")
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                let (code, v) = match (
+                    uri.path().trim_start_matches("/v1").trim_end_matches('/'),
+                    f.as_str(),
+                ) {
+                    ("", _) => (
+                        200,
+                        json!({"chain_id": 4, "block_height": "3", "ledger_version": "9"}),
+                    ),
+                    ("/view", "get_sequence_number") => (200, json!([next.to_string()])),
+                    ("/view", "balance") => (200, json!([balance.to_string()])),
+                    ("/view", "exists_at") => (200, json!([true])),
+                    ("/view", "lane_nonce") => (200, json!([mark.to_string()])),
+                    ("/transactions", _) => {
+                        (400, json!({"message": refusal, "error_code": "vm_error"}))
+                    }
+                    (p, f) => (500, json!({"message": format!("{p} {f}")})),
+                };
+                let mut h = axum::http::HeaderMap::new();
+                if let Some((v, t)) = at {
+                    h.insert("X-Aptos-Ledger-Version", v.to_string().parse().unwrap());
+                    h.insert(
+                        "X-Aptos-Ledger-TimestampUsec",
+                        (t * 1_000_000).to_string().parse().unwrap(),
+                    );
+                }
+                (
+                    axum::http::StatusCode::from_u16(code).unwrap(),
+                    h,
+                    axum::Json(v),
+                )
+            },
+        );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/v1", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        adapter_on(&[url])
+    }
+
+    /// NODE-LANE-0026, 4: a refused send is no outcome until the lane's sequence is used or the bytes expired, and whose failure it is
+    /// follows its name and the lane's balance; once the sequence is used the bytes can never land.
+    #[tokio::test]
+    async fn a_refused_aptos_send_keeps_its_hash_until_it_expires() {
+        const FEE: &str =
+            "Invalid transaction: Type: Validation Code: INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE";
+        const OLD: &str = "Invalid transaction: Type: Validation Code: SEQUENCE_NUMBER_TOO_OLD";
+        const NEW: &str = "Invalid transaction: Type: Validation Code: SEQUENCE_NUMBER_TOO_NEW";
+        const SIZE: &str =
+            "Invalid transaction: Type: Validation Code: EXCEEDED_MAX_TRANSACTION_SIZE";
+        let until = now() + 60;
+        for (refusal, next, balance, cause) in [
+            (FEE, 4, 199, Some(Cause::Balance(200))),
+            (FEE, 4, 200, Some(Cause::Job)),
+            (NEW, 4, 0, Some(Cause::Slot)),
+            (SIZE, 4, 0, Some(Cause::Job)),
+            (OLD, 5, 0, None),
+        ] {
+            let a = refusing(Some((9, until)), refusal, [next, balance, 0]).await;
+            let sender = a.lane_addr(0).unwrap();
+            let raw = raw_tx(&sender, 4, &[0; 40], 2, 100, until, 4);
+            let s = Signed {
+                job_id: 5,
+                tx_id: "0x11".into(),
+                raw: signed_tx(&raw, &[1; 32], &[2; 64]),
+                valid_until: 0,
+                sequence: 4,
+            };
+            let e = a.submit(&s).await.unwrap_err();
+            let Some(cause) = cause else {
+                assert!(e.is::<Rejected>(), "{e:#}");
+                continue;
+            };
+            let u = e
+                .downcast_ref::<Unused>()
+                .unwrap_or_else(|| panic!("{e:#}"));
+            assert_eq!((u.height, u.cause), (9, cause), "{refusal}");
+            assert_eq!(a.refused.lock().unwrap()["0x11"], until);
+        }
+        let a = refusing(None, SIZE, [4, 0, 0]).await;
+        let raw = raw_tx(&a.lane_addr(0).unwrap(), 4, &[0; 40], 2, 100, until, 4);
+        let s = Signed {
+            job_id: 5,
+            tx_id: "0x11".into(),
+            raw: signed_tx(&raw, &[1; 32], &[2; 64]),
+            valid_until: 0,
+            sequence: 4,
+        };
+        let e = a.submit(&s).await.unwrap_err();
+        assert!(
+            !e.is::<Unused>() && !e.is::<Rejected>(),
+            "no version: {e:#}"
+        );
+    }
+
+    /// NODE-LANE-0026, 1 and 2: the sequence and the payer's lane are read at the failure's version or later. Without a mark a used
+    /// sequence says nothing; the time past the bytes' expiration does.
+    #[tokio::test]
+    async fn an_aptos_end_reads_from_the_failures_version() {
+        let failed = json!({"version": "9", "success": false, "vm_status": "Move abort in 0xb0b::meta: 0x4"});
+        let st = classify_committed(&failed, 3).unwrap();
+        assert!(
+            matches!(
+                st,
+                TxStatus::Reverted {
+                    height: Some(9),
+                    ..
+                }
+            ),
+            "{st:?}"
+        );
+        let a = refusing(Some((9, 1_000)), "", [5, 0, 1]).await;
+        a.refused.lock().unwrap().insert("0x11".into(), 999);
+        a.refused.lock().unwrap().insert("0x12".into(), 1_000);
+        for (tx, nonce, height, marked, over) in [
+            ("0x12", 4, 9, true, Some(true)),
+            ("0x12", 5, 9, true, Some(false)),
+            ("0x12", 4, 10, true, None),
+            ("0x12", 4, 9, false, Some(false)),
+            ("0x13", 4, 9, false, Some(false)),
+            ("0x11", 5, 9, false, Some(true)),
+        ] {
+            let r = a.over(0, tx, nonce, height, marked).await.ok();
+            assert_eq!(r, over, "{tx} {nonce} {height} {marked}");
+        }
+        let job: Job = serde_json::from_value(pay_of(MetaOp { nonce: 0, ..base() })).unwrap();
+        assert_eq!(a.op_consumed_from(&job, 9).await.unwrap(), Some(true));
+        assert!(a.op_consumed_from(&job, 10).await.is_err());
+        let unnamed = refusing(None, "", [5, 0, 1]).await;
+        assert!(unnamed.op_consumed_from(&job, 9).await.is_err());
+        assert!(unnamed.over(0, "0x12", 4, 9, true).await.is_err());
     }
 
     /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2 and #expiry-retention: the lane's answer names its own time (the ledger

@@ -39,6 +39,9 @@ SUI = "scaas-node/src/adapters/sui.rs"
 SOL = "scaas-node/src/adapters/solana.rs"
 SOL_SEND = "a_refused_solana_send_keeps_its_hash_while_the_nonce_stands"
 SOL_FROM = "a_solana_end_reads_from_the_failures_slot"
+APT = "scaas-node/src/adapters/aptos.rs"
+APT_SEND = "a_refused_aptos_send_keeps_its_hash_until_it_expires"
+APT_FROM = "an_aptos_end_reads_from_the_failures_version"
 UNCHECKED = "a_sui_failure_in_no_checkpoint_is_pending"
 LISTED = "a_listed_failure_is_told_by_the_sequence_at_its_block"
 AGAIN = "a_failed_cosmos_transaction_listed_again_is_mined"
@@ -215,6 +218,17 @@ MUTANTS = [
     family("solana", "solana-markless-by-its-nonce", SOL, "Ok(marked && self.sequence_from(lane, height)", "Ok(self.sequence_from(lane, height)", SOL_FROM),
     family("solana", "solana-standing-nonce-is-over", SOL, ".await?.0 != nonce)", ".await?.0 == nonce)", SOL_FROM),
     family("solana", "solana-failure-names-no-slot", SOL, "            height: Some(slot),\n            reason: err", "            height: Some(slot).filter(|_| false),\n            reason: err", SOL_FROM),
+    family("aptos", "aptos-refused-send-forgotten", APT, "Err(self.not_taken(signed, e).await)", "Err(e)", APT_SEND),
+    family("aptos", "aptos-kept-past-its-sequence", APT, "Ok((next, ..)) if next > signed.sequence => return refused,", "Ok((next, ..)) if next > signed.sequence + 1 => return refused,", APT_SEND),
+    family("aptos", "aptos-any-short-name-is-the-lanes", APT, "Ok(Some(b)) if b < cost => Cause::Balance(cost),", "Ok(Some(_)) => Cause::Balance(cost),", APT_SEND),
+    family("aptos", "aptos-wrong-sequence-is-the-jobs", APT, 'if reason.contains("SEQUENCE_NUMBER") || next < signed.sequence {\n            Cause::Slot', 'if reason.contains("SEQUENCE_NUMBER") || next < signed.sequence {\n            Cause::Job', APT_SEND),
+    family("aptos", "aptos-expiration-not-kept", APT, "        all.insert(signed.tx_id.clone(), expiration);", "        all.insert(signed.tx_id.clone(), expiration + 1);", APT_SEND),
+    family("aptos", "aptos-sequence-below-the-failure", APT, 'if version < height {\n            bail!("the sequence', 'if version == 0 {\n            bail!("the sequence', APT_FROM),
+    family("aptos", "aptos-mark-below-the-failure", APT, 'if version < height {\n                bail!("a lane answer', 'if version == u64::MAX {\n                bail!("a lane answer', APT_FROM),
+    family("aptos", "aptos-markless-by-its-sequence", APT, "Ok(marked && next > nonce ||", "Ok(next > nonce ||", APT_FROM),
+    family("aptos", "aptos-standing-sequence-is-over", APT, "Ok(marked && next > nonce ||", "Ok(marked && next >= nonce ||", APT_FROM),
+    family("aptos", "aptos-over-at-its-last-second", APT, "until.is_some_and(|t| time > t)", "until.is_some_and(|t| time >= t)", APT_FROM),
+    family("aptos", "aptos-failure-names-no-version", APT, '        height: num(&tx["version"]),', "        height: None,", APT_FROM),
 ]
 
 # one task by this name: the CI sweep cuts it into shards
