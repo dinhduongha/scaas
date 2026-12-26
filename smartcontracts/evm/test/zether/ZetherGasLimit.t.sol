@@ -294,7 +294,8 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                         ok ? " ok" : " FAIL"
                     )
                 );
-                if (reg + MARGIN > CAP) break;
+                if (reg + MARGIN > CAP && m > 1) break;
+                require(reg + MARGIN <= CAP, "one recipient fits the cap");
                 require(ok, "settles under the cap");
             }
         }

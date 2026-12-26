@@ -13,7 +13,8 @@ interface IZetherPoolVerifier {
     error PrecompileMissing();
 
     /// Reverts `BadProof` or `PrecompileMissing` unless `proof` verifies for `circuitId`'s key over `publicInputs` and
-    /// the committed columns `cCp` (ZAP-0064's order).
+    /// the committed columns `cCp` (ZAP-0064's order). A token passes the error on to its caller: a new one here needs its
+    /// row in `CALLED` of `script/modules/face_errors.py`, so that the Zether faces declare it.
     function verify(
         uint8 circuitId,
         uint256[] calldata publicInputs,

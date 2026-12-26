@@ -5,7 +5,10 @@
 - the errors of every library linked into the face or its modules (`linkReferences`, transitively) and of the modules, less
   the face's own, are exactly LEFT_OUT, kind by kind: a new error of a linked library is declared (`gen_faces.py`) or gets a
   row and a reason here, and a row nothing leaves out any more is removed;
-- the errors of CALLED, which a contract the token calls raises and the token passes on, are in the face.
+- the errors of CALLED, which a contract the token calls raises and the token passes on, are in the face. This list is kept by
+  hand, and so is what assembly raises by its selector: no ABI names such an error, so the first comparison cannot see it.
+
+Refused: other kinds than `entries.json`'s, a module without its artifact, artifacts of other sources than the tree's.
 
 usage (from smartcontracts/evm, after the release build): FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py
 [--self-test]
@@ -15,6 +18,10 @@ import glob
 import json
 import os
 import sys
+
+EVM = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
+sys.path.insert(0, os.path.join(EVM, "../../pqz-core/nethermind/chain"))
+from eth import keccak256  # stdlib Keccak-256, as deploybook.py
 
 NORMAL = {"NormalToken", "NormalZetherToken", "NormalPqzToken"}
 NORMAL |= {k.replace("Token", "RegulatedToken") for k in NORMAL}
@@ -90,6 +97,7 @@ LEFT_OUT = [
 CALLED = [
     (KINDS, ["UAUnauthorized(bytes32)", "UAKeyNotCached(bytes32)", "UAVerifyGas()"], "UARegistry.requireAuthorized"),
     (ZETHER, ["BadProof()", "PrecompileMissing()"], "ZetherPoolVerifier.verify"),
+    (PQZ, ["NonCanonical()"], "PqzPoolPermP2 and PqzPoolPermMds, in assembly"),
 ]
 
 
@@ -100,22 +108,29 @@ def errors(abi):
 def load(out):
     """kind -> (the face's errors, {error: where it comes from} of the face's libraries and modules)."""
 
+    sources = {}
+
     def art(src, name):
         with open(f"{out}/{src}.sol/{name}.json") as f:
-            return json.load(f)
+            j = json.load(f)
+        for s, v in j["metadata"]["sources"].items():
+            sources.setdefault(s, set()).add(v["keccak256"])
+        return j
 
     def links(j):
         for code in ("bytecode", "deployedBytecode"):
             for path, names in j[code].get("linkReferences", {}).items():
                 yield from ((os.path.basename(path)[:-4], n) for n in names)
 
+    with open(f"{EVM}/script/modules/entries.json") as f:
+        assert set(json.load(f)["kinds"]) == KINDS, "the kinds of entries.json are not this script's"
     res = {}
     for k in sorted(KINDS):
         face, reach, seen = art(k, k), {}, set()
-        # `<name>.via-ir.json` is the same contract from the other pipeline
-        mods = [os.path.basename(p)[:-5] for p in glob.glob(f"{out}/{k}Modules.sol/*.json")]
-        todo = [(k + "Modules", m) for m in mods if "." not in m] + list(links(face))
-        assert len(todo) > 1, f"{k}: no modules in {out}"
+        # `<name>.via-ir.json` is the same contract from the other pipeline: `<name>.json` must be there too
+        mods = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{out}/{k}Modules.sol/*.json")}
+        assert mods, f"{k}: no modules in {out}"
+        todo = [(k + "Modules", m) for m in mods] + list(links(face))
         while todo:
             x = todo.pop()
             if x in seen:
@@ -126,6 +141,9 @@ def load(out):
             for e in errors(j["abi"]):
                 reach.setdefault(e, x[1])
         res[k] = (errors(face["abi"]), reach)
+    for s, h in sources.items():
+        with open(f"{EVM}/{s}", "rb") as f:
+            assert h == {"0x" + keccak256(f.read()).hex()}, f"{out} was built from another {s}: build it again"
     return res
 
 

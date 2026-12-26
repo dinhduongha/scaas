@@ -747,7 +747,8 @@ jobs:
           sh script/release.sh --self-test
           script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json
           FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
-      # metatx-split R4: the faces are what their generator writes, and name every error a caller can receive
+      # metatx-split R4: the faces are what their generator writes, and name the errors of the
+      # linked libraries and the listed ones of the contracts a token calls
       - name: the token faces and the errors they name
         run: |
           python3 script/modules/gen_faces.py --check
