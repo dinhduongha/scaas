@@ -82,7 +82,7 @@ pub use recover::{
     PoolTaxPaid, ReceivedCredit, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
 pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
-pub use signed::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+pub use signed::{check_exclude, sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{

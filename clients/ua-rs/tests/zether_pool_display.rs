@@ -7,8 +7,8 @@
 use scaas_ua::facade::zether_pool::typed::{self, PoolDomain};
 use scaas_ua::ua_portable::{MsigMember, MsigStructure, PaymentRequestRecord};
 use scaas_ua::wallet::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, sign_scaas,
-    sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
+    check_exclude, sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request,
+    sign_scaas, sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
     DepositSigner, Error, ExcludeShown, Expect, KemVersionShown, KeyRef, NativeKey, Network,
     PaymentKemRecord, RecordSigner, RegistrationOptions, RequestShown, SignRequest, Signer, Slot,
     TypedData, UaKey, Wallet, ZetherPoolSpend,
@@ -17,6 +17,8 @@ use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/exclusion_msig.rs"]
+mod exclusion_msig;
 #[path = "support/request_counts.rs"]
 mod request_counts;
 
@@ -283,6 +285,45 @@ fn exclusion_row() {
         "a native id over the digest itself"
     );
     assert!(s.key_data.is_empty() && s.members.is_empty());
+}
+
+/// The same row signed by the members of an `msig` (CTR-GOV-0038): its checks are [`check_exclude`]'s, which takes no key.
+#[test]
+fn exclusion_by_an_msigs_members() {
+    let (router, chain_id, uid, mut m, _) = exclusion();
+    m["fee"] = json!("0");
+    let shown = ExcludeShown {
+        label: hexb(&m["label"]).try_into().unwrap(),
+        reference: hexb(&m["ref"]).try_into().unwrap(),
+        chain_uid: hexb(&m["chainUid"]).try_into().unwrap(),
+    };
+    let from = |id: &Word| {
+        let mut m = m.clone();
+        m["from"] = json!(hw(id));
+        m
+    };
+    let check = |m: &Value, s: &ExcludeShown| check_exclude(&router, chain_id, &uid, m, s);
+    let wrong = ExcludeShown {
+        label: [1; 32],
+        ..shown
+    };
+    assert_eq!(check(&m, &wrong).err(), Some(Error::Argument), "the label");
+    exclusion_msig::members_sign(
+        &wallet(),
+        |id| check(&from(id), &shown).unwrap(),
+        |id| Expect::Op {
+            op: "UAZetherPoolExclude".into(),
+            contract: router,
+            chain_id,
+            chain_uid: uid,
+            message: from(id),
+            max_fee: "0".into(),
+            fee_recipient: None,
+            relayer: None,
+            now: 1,
+            max_window: u64::MAX / 2,
+        },
+    );
 }
 
 /// The count of UA-key signatures made (feature `vectors`), else 0: "nothing signed" where a `UaKey` signs itself.

@@ -3415,7 +3415,7 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 }
 
 /// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
-/// `msig` UA (the only UA kind that role takes), the holder excludes a deposit's label through the router; the depositor's
+/// `msig` UA (CTR-GOV-0038: any holder may be given the role at level 0), the holder excludes a deposit's label through the router; the depositor's
 /// scan shows the note excluded, and its ragequit lands. UNAUDITED.
 #[cfg(all(feature = "zether-anon", feature = "account"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

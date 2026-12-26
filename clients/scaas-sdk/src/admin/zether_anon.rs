@@ -18,7 +18,7 @@ use crate::op::{addr20, dec, evm, field, hex, Draft, KeyRef, Op, Prepared, Revie
 use crate::wallet::ops::{id32, Envelope};
 use crate::wallet::{NativeQuote, NativeSend};
 use crate::{Sdk, SdkError};
-use scaas_ua::wallet::{sign_exclude, ExcludeShown, Signer};
+use scaas_ua::wallet::{check_exclude, sign_exclude, CheckedExclusion, ExcludeShown, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -30,9 +30,9 @@ const NAMED_ASP: u8 = 2;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonExclude {
-    /// the holder of `FREEZE` on the token: an `msig` UA by its slots, the one UA kind the contract gives the role to
-    /// (a contract holds it too, outside this SDK); another UA's key, or a native EVM key, which sends the call itself, is
-    /// refused by the chain unless the role takes it
+    /// the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+    /// which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+    /// contract, or a contract alone); the chain refuses a key that does not hold it
     pub key: KeyRef,
     pub chain: String,
     pub token: String,
@@ -181,26 +181,42 @@ pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
     }
 }
 
-/// The `UASig` of the exclusion `p` as its review shows it: `ua-rs` signs this struct by its own checked call alone.
+/// The router's chain id, its chain word and the terms of the exclusion `p` as its review shows them.
+fn shown(sdk: &Sdk, p: &Prepared) -> Result<(u64, [u8; 32], ExcludeShown), SdkError> {
+    let review = p.review();
+    let term = |n: &str| {
+        let f = review.iter().find(|f| f.name == n);
+        id32(&f.ok_or(SdkError::Internal)?.value)
+    };
+    let shown = ExcludeShown {
+        label: term("label")?,
+        reference: term("ref")?,
+        chain_uid: term("chainUid")?,
+    };
+    let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
+    Ok((chain_id, id32(&chain_profile.chain_uid)?, shown))
+}
+
+/// The `UASig` of the exclusion `p` as its review shows it: `ua-rs` signs this struct by its own checked calls alone.
 pub(crate) fn sign(
     sdk: &Sdk,
     p: &Prepared,
     key: &dyn Signer,
 ) -> Result<(Vec<u8>, Vec<u8>), SdkError> {
-    let review = p.review();
-    let shown = |n: &str| {
-        let f = review.iter().find(|f| f.name == n);
-        id32(&f.ok_or(SdkError::Internal)?.value)
-    };
-    let shown = ExcludeShown {
-        label: shown("label")?,
-        reference: shown("ref")?,
-        chain_uid: shown("chainUid")?,
-    };
-    let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
-    let uid = id32(&chain_profile.chain_uid)?;
-    let s = sign_exclude(key, &p.t.contract, chain_id, &uid, &p.t.message, &shown)?;
+    let (id, uid, shown) = shown(sdk, p)?;
+    let s = sign_exclude(key, &p.t.contract, id, &uid, &p.t.message, &shown)?;
     Ok((s.key_data, s.signature))
+}
+
+/// The exclusion `p` once the same checks have passed: what each member of an `msig` holder signs.
+pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkError> {
+    let (id, uid, shown) = shown(sdk, p)?;
+    let x = check_exclude(&p.t.contract, id, &uid, &p.t.message, &shown)?;
+    // the slots signed elsewhere and the row of the operation are of its id
+    if hex(&x.digest()) != p.id() {
+        return Err(SdkError::Internal);
+    }
+    Ok(x)
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {

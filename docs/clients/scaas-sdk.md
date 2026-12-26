@@ -747,7 +747,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
 A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
-ASP root, are refused (`Argument`); an `msig` excludes, the one UA kind the contract gives `FREEZE` to. A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
+ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
+[CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): its members sign the exclusion `ua-rs` has checked against the review, on one device or by `Op::member_sign` on several. A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
 signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new
 `zether_anon_deposit_hidden` call, an operation of its own at the same `sendCounter`, so at most one of the two lands and the other reads `consumed`. The recipient warning compares the depositor's UA alone. A hidden set's
 withdraws stay in the session, its other pool entries are refused (`WalletLocked`) ([CLI-SDK-0004](#CLI-SDK-0004)). A cooperative exit, a ragequit and an ASP root are signed at `submit`, a deposit by its build; either signature leaves the process at `submit` alone.

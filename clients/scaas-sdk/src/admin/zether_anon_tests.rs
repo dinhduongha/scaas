@@ -191,24 +191,285 @@ async fn exclusion_digest_and_refusals() {
     }
 }
 
-/// The contract gives `FREEZE` to a contract or an `msig` UA alone: the `msig`'s exclusion is prepared for the router, `from`
-/// its UA.
+const P256: u16 = 0x0101;
+
+alloy::sol! {
+    struct UAEnvelope { bytes32 from; uint256 batch; uint256 nonce; uint256 validUntil; uint32 mode; address relayer; uint256 fee; address feeRecipient; }
+    struct SentInner { uint16 index; bytes sig; }
+    struct SentMember { uint16 index; SentInner[] members; bytes sig; }
+    struct SentUASig { bytes keyData; bytes signature; SentMember[] members; }
+    function mtxZetherPoolExclude(UAEnvelope e, address target, bytes32 label, bytes32 ref, bytes32[32] siblings, bytes32 chainUid, SentUASig auth) external;
+}
+
+/// A 2-of-3 `msig` of the seed's p256 keys 0 to 2, registered, each slot enabled and accepted: a `FREEZE` holder.
+#[cfg(feature = "account")]
+struct Holder {
+    kd: Vec<u8>,
+    ua: W,
+    /// each slot's key: its index in the wallet, its key data
+    keys: Vec<(u32, Vec<u8>)>,
+}
+
+#[cfg(feature = "account")]
+impl Holder {
+    fn new(d: &D) -> Holder {
+        use scaas_ua::ua_portable::{MsigMember, MsigStructure};
+        let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
+        let mut all: Vec<(W, u32, Vec<u8>)> = (0..3)
+            .map(|i| {
+                let k = set.wallet.ua_key(P256, 0, i).unwrap();
+                (k.ua().unwrap(), i, k.key_data())
+            })
+            .collect();
+        all.sort();
+        let member = |(id, ..): &(W, u32, Vec<u8>)| MsigMember {
+            kind: P256,
+            id: *id,
+            weight: 1,
+        };
+        let kd = MsigStructure {
+            threshold: 2,
+            members: all.iter().map(member).collect(),
+        }
+        .key_data();
+        let h = Holder {
+            ua: scaas_ua::derive_ua(0x0120, &kd, false).unwrap(),
+            kd,
+            keys: all.into_iter().map(|(_, i, k)| (i, k)).collect(),
+        };
+        h.accepted(d, 0b111);
+        h
+    }
+
+    /// The registry's record of it, with these slots accepted.
+    fn accepted(&self, d: &D, accepted: u64) {
+        let rows =
+            crate::account::msig::tests::record_answers(&self.kd, &self.kd, 0, 0b111, accepted);
+        let mut c = d.r.c.lock().unwrap();
+        for (call, out) in rows {
+            c.answers.retain(|(_, p, _)| *p != call);
+            let registry = crate::confidential::pool_read::tests::REGISTRY;
+            c.answers.push((registry.into(), call, out));
+        }
+    }
+
+    /// Slot `i`, signed by `seed`'s own key of it.
+    fn slot(&self, seed: &str, i: u16) -> MsigSlot {
+        let key = KeyRef::Ua {
+            seed: seed.into(),
+            kind: P256,
+            account: 0,
+            index: self.keys[usize::from(i)].0,
+        };
+        MsigSlot::Member { index: i, key }
+    }
+
+    fn signer(&self, slots: Vec<MsigSlot>) -> KeyRef {
+        let ua = hex(&self.ua);
+        KeyRef::Msig { ua, slots }
+    }
+
+    /// The `n`-th transaction sent holds the exclusion `p` as it was prepared, and a signature the registry's rule takes:
+    /// each member's over `PURPOSE_MEMBER`, the `msig`'s message under `PURPOSE_METATX` and the operation's digest.
+    fn sent(&self, d: &D, n: usize, p: &Prepared) -> Vec<u16> {
+        use alloy::sol_types::SolCall;
+        use scaas_ua::ua_portable::{check_authorization_current, MemberSig};
+        let raw = d.r.c.lock().unwrap().sent[n].clone();
+        let raw = crate::op::unhex(&raw).unwrap();
+        let at = raw
+            .windows(4)
+            .position(|w| *w == mtxZetherPoolExcludeCall::SELECTOR)
+            .expect("the router's entry");
+        let call = mtxZetherPoolExcludeCall::abi_decode(&raw[at..]).unwrap();
+        let m = &p.t.message;
+        let siblings: Vec<String> = call.siblings.iter().map(|s| hex(&s.0)).collect();
+        assert_eq!(hex(&call.e.from.0), hex(&self.ua));
+        assert_eq!(json!(hex(call.target.as_slice())), m["target"]);
+        assert_eq!(json!(hex(&call.label.0)), m["label"]);
+        assert_eq!(json!(hex(&call.r#ref.0)), m["ref"]);
+        assert_eq!(json!(siblings), m["siblings"]);
+        assert_eq!(json!(hex(&call.chainUid.0)), m["chainUid"]);
+        assert!(call.auth.keyData.is_empty() && call.auth.signature.is_empty());
+        let slots: Vec<MemberSig> = call
+            .auth
+            .members
+            .iter()
+            .map(|s| MemberSig {
+                index: s.index,
+                members: vec![],
+                sig: s.sig.to_vec(),
+            })
+            .collect();
+        let member = |id: W| {
+            let mut keys = self.keys.iter();
+            keys.find(|(_, k)| scaas_ua::derive_ua(P256, k, false) == Ok(id))
+                .map(|(_, k)| (P256, k.clone()))
+        };
+        let domain = scaas_ua::Domain {
+            generation: 1,
+            chain_id: fake_chain::CHAIN_ID,
+            registry: addr20(crate::confidential::pool_read::tests::REGISTRY).unwrap(),
+            chain_uid: id32(&d.r.uid).unwrap(),
+        };
+        let checked = check_authorization_current(
+            &self.kd,
+            &self.ua,
+            &scaas_ua::purpose_tag("metatx").unwrap(),
+            &id32(&p.id()).unwrap(),
+            &call.auth.signature,
+            &slots,
+            &domain,
+            &member,
+            &|_, _| None,
+            Some(&|_, _| true),
+        );
+        assert_eq!(checked, Ok(()), "the registry's rule");
+        slots.iter().map(|s| s.index).collect()
+    }
+}
+
+/// CTR-GOV-0038, ZAP-0077: an `msig` holds `FREEZE` as a single-key UA may (level 0) or where the token asks for one (level
+/// 1). Its exclusion, prepared for the router with `from` its UA, is signed by its members and sent: the entry's own fields,
+/// and signatures the registry's rule takes.
+#[cfg(feature = "account")]
 #[tokio::test(flavor = "multi_thread")]
 async fn exclusion_by_an_msig_holder() {
     let d = D::new("lineage_bundle", "final").await;
     let (s, seed) = issuer(&d).await;
+    let h = Holder::new(&d);
     let label = positions(&d.r.c, &d.r.token)[0].label;
-    let ua = hex(&[0x5a; 32]);
-    let slot = MsigSlot::Member {
-        index: 0,
-        key: key(&seed),
+    let signer = h.signer(vec![h.slot(&seed, 2), h.slot(&seed, 0)]);
+    let p = routed(&s, request(&d, signer, &label)).await.unwrap();
+    assert_eq!(p.t.message["from"], json!(hex(&h.ua)));
+    let payer = SubmitPath::SelfRelay {
+        payer: native(&seed),
     };
-    let msig = KeyRef::Msig {
-        ua: ua.clone(),
-        slots: vec![slot],
+    // the reference table has no row of an `msig` signer: the app's own figure (ruling 5)
+    let op = s.op();
+    let quote = op.quote_with_gas(p.clone(), payer, 3_000_000).await;
+    let quote = quote.unwrap();
+    let op = s
+        .op()
+        .submit(p.clone(), quote)
+        .await
+        .expect("signed and sent");
+    crate::op::state::when(&s, &op, |r| r.state == "sent").await;
+    assert_eq!(h.sent(&d, 0, &p), [0, 2], "in index order");
+    {
+        let mut c = d.r.c.lock().unwrap();
+        let n = c.finalized;
+        c.logs
+            .push(fake_chain::executed_log(ROUTER, &p.id(), n, false));
+    }
+    let state = s.op().state(op).await.unwrap();
+    assert!(matches!(state, OpState::Landed { .. }), "{state:?}");
+}
+
+/// What `submit` answers for the exclusion of `q`, quoted first.
+#[cfg(feature = "account")]
+async fn submitted(s: &Arc<Sdk>, seed: &str, p: &Arc<Prepared>) -> Result<String, SdkError> {
+    let payer = SubmitPath::SelfRelay {
+        payer: native(seed),
     };
-    let p = routed(&s, request(&d, msig, &label)).await.unwrap();
-    assert_eq!(p.t.message["from"], json!(ua));
+    // the reference table has no row of an `msig` signer: the app's own figure (ruling 5)
+    let op = s.op();
+    let quote = op.quote_with_gas(p.clone(), payer, 3_000_000).await;
+    let quote = quote.unwrap();
+    s.op().submit(p.clone(), quote).await
+}
+
+/// M1: the members on two devices, each with its own store; either one's slot is the local one of the device that submits, or
+/// neither. A slot signed for another exclusion, a member twice, a set below the threshold and a slot not accepted are
+/// refused by name with nothing sent.
+#[cfg(feature = "account")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_by_an_msig_on_two_devices() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (s, seed) = issuer(&d).await;
+    let (away, away_seed) = issuer(&d).await;
+    let h = Holder::new(&d);
+    let label = positions(&d.r.c, &d.r.token)[0].label;
+    let of = |slots: Vec<MsigSlot>, case: u8| ZetherAnonExclude {
+        reference: hex(&[case; 32]),
+        ..request(&d, h.signer(slots), &label)
+    };
+    let signed = async |i: u16, case: u8| {
+        let p = routed(&away, of(vec![h.slot(&away_seed, i)], case)).await;
+        let member = away.op().member_sign(p.unwrap()).await.unwrap();
+        MsigSlot::Signed { index: i, member }
+    };
+    let sets = [
+        vec![signed(0, 1).await, h.slot(&seed, 2)],
+        vec![h.slot(&seed, 0), signed(2, 2).await],
+        vec![signed(2, 3).await, signed(0, 3).await],
+    ];
+    for (n, slots) in sets.into_iter().enumerate() {
+        let p = routed(&s, of(slots, n as u8 + 1)).await.unwrap();
+        let op = submitted(&s, &seed, &p).await.expect("signed and sent");
+        crate::op::state::when(&s, &op, |r| r.state == "sent").await;
+        assert_eq!(h.sent(&d, n, &p), [0, 2]);
+    }
+
+    let refused = async |slots: Vec<MsigSlot>| {
+        let p = routed(&s, of(slots, 9)).await.unwrap();
+        let e = code(submitted(&s, &seed, &p).await);
+        assert_eq!(d.r.c.lock().unwrap().sent.len(), 3, "{e}: nothing sent");
+        e
+    };
+    let local = |i| h.slot(&seed, i);
+    let stale = vec![signed(0, 8).await, local(2)];
+    assert_eq!(refused(stale).await, "PreparedStale", "another exclusion's");
+    assert_eq!(refused(vec![signed(0, 9).await, local(0)]).await, "UAPoP");
+    assert_eq!(refused(vec![local(2), local(2)]).await, "UAPoP");
+    assert_eq!(refused(vec![local(2)]).await, "UAPoP", "one of two");
+    assert_eq!(refused(vec![signed(0, 9).await]).await, "UAPoP");
+    let good = vec![signed(0, 9).await, local(2)];
+    h.accepted(&d, 0b001);
+    assert_eq!(refused(good.clone()).await, "MsigSlotInactive");
+    h.accepted(&d, 0b111);
+    let p = routed(&s, of(good, 9)).await.unwrap();
+    assert_eq!(code(submitted(&s, &seed, &p).await), "Ok", "the control");
+}
+
+/// ZAP-0075: each term is held to what the review shows before a member's key is opened, by `submit` and by `member_sign`: with
+/// slots of a seed this device has not, a wrong term is still what is refused. The generic route of an `msig` signs no
+/// exclusion.
+#[cfg(feature = "account")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_terms_are_checked_before_a_member_signs() {
+    use crate::account::msig::{sign_typed, Check};
+    let d = D::new("lineage_bundle", "final").await;
+    let (s, seed) = issuer(&d).await;
+    let h = Holder::new(&d);
+    let label = positions(&d.r.c, &d.r.token)[0].label;
+    let of = async |slots: Vec<MsigSlot>| {
+        let q = request(&d, h.signer(slots), &label);
+        routed(&s, q).await.unwrap()
+    };
+    let none = |i| h.slot("no-seed", i);
+    let (one, both) = (vec![none(0)], vec![none(0), none(2)]);
+    for term in ["label", "ref", "chainUid"] {
+        for slots in [&one, &both] {
+            let p = of(slots.clone()).await;
+            p.show(term, &hex(&[0x5a; 32]));
+            let e = match slots.len() {
+                1 => code(s.op().member_sign(p).await),
+                _ => code(submitted(&s, &seed, &p).await),
+            };
+            assert_eq!(e, "Argument", "{} slots: {term}", slots.len());
+        }
+    }
+    let e = s.op().member_sign(of(one).await).await;
+    assert_eq!(code(e), "WalletLocked", "the control: a key is asked");
+    let e = submitted(&s, &seed, &of(both).await).await;
+    assert_eq!(code(e), "WalletLocked", "the control: a key is asked");
+
+    let slots = vec![h.slot(&seed, 0), h.slot(&seed, 2)];
+    let p = of(slots.clone()).await;
+    let generic = Check::Entry(&p.t.td, &p.t.expect);
+    let e = sign_typed(&s, "local", &hex(&h.ua), &slots, &generic).await;
+    assert_eq!(code(e), "Argument", "the generic route");
+    assert!(d.r.c.lock().unwrap().sent.is_empty(), "nothing sent");
 }
 
 /// A native holder's own call: `poolExclude` with the label, the reference, the path and the chain word, to the token; a call

@@ -7,8 +7,8 @@
 //! custody record signs nothing. UNAUDITED.
 use pqz_ffi::pool::hash::PoolSet;
 use scaas_ua::facade::pqz_pool::{
-    custody_typed_data, sign_asp_root, sign_exclude, sign_ragequit, PqzPoolCustodyRecord,
-    PqzPoolCustodyShown, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
+    check_exclude, custody_typed_data, sign_asp_root, sign_exclude, sign_ragequit,
+    PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
 };
 use scaas_ua::ua_portable::{
     app_purpose, pop_v2_tag, purpose_payment_kem, MsigMember, MsigStructure, PaymentRequestRecord,
@@ -25,6 +25,8 @@ use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message, Domain, UAError};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/exclusion_msig.rs"]
+mod exclusion_msig;
 #[path = "support/request_counts.rs"]
 mod request_counts;
 
@@ -1976,6 +1978,33 @@ fn exclude_row() {
             assert!(scaas_ua::verify::native_ecdsa(&a, &d, &s.signature));
             assert!(s.key_data.is_empty() && s.members.is_empty());
         }
+    }
+}
+
+/// The same row signed by the members of an `msig` (CTR-GOV-0038): its checks are [`check_exclude`]'s, which takes no key; the
+/// path of a pool whose association step is 2 is empty.
+#[test]
+fn exclusion_by_an_msigs_members() {
+    let w = wallet();
+    for path in [None, Some(json!([]))] {
+        let of = |id: &[u8; 32]| {
+            let (mut m, router, chain, uid) = exclusion(*id);
+            if let Some(p) = &path {
+                m["path"] = p.clone();
+            }
+            (m, router, chain, uid)
+        };
+        let expect = |id: &[u8; 32]| {
+            let (m, router, chain, uid) = of(id);
+            exclusion_shown("UAPqzPoolExclude", &m, router, chain, uid)
+        };
+        let check = |id: &[u8; 32], shown: &Expect| {
+            let (m, router, chain, uid) = of(id);
+            check_exclude(&router, chain, &uid, &m, shown)
+        };
+        let e = check(&[1; 32], &expect(&[2; 32])).err();
+        assert_eq!(e, Some(Error::PolicyRefused), "shown from another id");
+        exclusion_msig::members_sign(&w, |id| check(id, &expect(id)).unwrap(), expect);
     }
 }
 

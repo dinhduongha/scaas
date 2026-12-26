@@ -48,6 +48,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/custody_rule.rs", "CustodyAttestation CustodyAttested CustodyMember CustodyShown CustodyVerdict"),
     ("wallet/pool/delivery.rs", "Delivery dummy_delivery open_delivery Opened POOL_DUMMY_DRAWS seal_delivery SealedDelivery vectors_creator_memo_open vectors_creator_memo_seal vectors_delivery_aad vectors_delivery_key vectors_dummy vectors_open_with vectors_seal_delivery vectors_seal_to"),
     ("wallet/pool/deposit.rs", "cosign_deposit_public deposit_public DepositShown DepositSigner OutgoingEntry PublicDeposit PublicDepositArgs vectors_deposit_public"),
+    ("wallet/pool/exclusion.rs", "CheckedExclusion digest sign_slot typed_data"),
     ("wallet/pool/group_record.rs", "DepositSignature RecordSigner sign_group_kem_record sign_group_request"),
     ("wallet/pool/hidden.rs", "deposit_hidden HiddenDeposit HiddenDepositArgs vectors_deposit_hidden vectors_deposit_hidden_row"),
     ("wallet/pool/issue.rs", "cosign_payment_request issue_request NotOwnSeed RequestShown sign_payment_request"),
@@ -57,7 +58,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/ragequit.rs", "LabelRecord ragequit Ragequit RagequitArgs RagequitShown sign_ragequit vectors_opening_rho vectors_ragequit_row"),
     ("wallet/pool/recover.rs", "KeptEntry LineEnd LineRoot open_pool_envelope PoolAmount PoolDepositRecord pool_recover PoolSpendRecord PoolTaxCredit PoolTaxPaid ReceivedCredit RecoveredLine RecoveredSpend RecoverInput RecoverOut vectors_pool_word_reads"),
     ("wallet/pool/scan.rs", "DeliveryRecord ImportOut kem_pk_hash pool_import PoolPages pool_resend pool_scan ResendFrom Resent ScanNote ScanOut vectors_pool_resend"),
-    ("wallet/pool/signed.rs", "AspRootShown ExcludeShown sign_asp_root sign_exclude"),
+    ("wallet/pool/signed.rs", "AspRootShown check_exclude ExcludeShown sign_asp_root sign_exclude"),
     ("wallet/pool/view.rs", "address chain_uid Dedication issue_request kem_pk_hash KemRecordPair kept_read open_delivery open_record POOL_DEDICATIONS_MAX pool_import POOL_KNOWN_VERSIONS_MAX pool_recover pool_scan POOL_VIEW_KEY_MAX scope seal_record sign_payment_request tier token ua vectors_box_key_aad vectors_pool_views vectors_view_key_parse version ViewFull ViewIncoming view_key_export view_key_export view_key_export ViewKeyExport ViewKeyImported ViewKeyNamed ViewKeyTerms ZetherPoolView ZetherPoolViewHandle zether_pool_view_import"),
     ("wallet/pool/withdraw.rs", "entry_args NoteOpening RowProver TransferShown vectors_withdraw vectors_withdraw_row withdraw Withdrawal WithdrawArgs WithdrawAuditor WithdrawPayout WithdrawRow"),
 ];
