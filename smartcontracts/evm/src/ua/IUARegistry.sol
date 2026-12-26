@@ -808,6 +808,8 @@ interface IUARegistry is IERC5267 {
     /// Derived SIGNING: `auth.keyData` (empty for stored kinds: Zether `zether-bls12381` included, UA-6 U8: a Schnorr by
     ///   `x` on `Y`) + `auth.signature`. msig: `auth.members` only (the structure from the record).
     /// Unregistered: UAUnauthorized.
+    /// A token passes what this reverts with on to its caller: a new error here needs its row in `CALLED` of
+    /// `script/modules/face_errors.py`, so that the token faces declare it.
     function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, UASig calldata auth) external view;
 }
 

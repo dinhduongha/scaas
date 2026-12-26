@@ -70,7 +70,8 @@ secp256k1 `m/44'/60'/0'/0/i`; mesh v1 yes. Contracts, relay and index are BUILT 
 ([chain-support.md](chain-support.md)). Exceptions are named in the Notes. **Tier** per [NET-EVM-0020](evm.md#NET-EVM-0020): **tier 1**
 supports Glamsterdam and deploys today; tier 2 deploys once the chain raises its code size; *tier 3* is not yet eligible. A chain
 profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-0019](evm.md#NET-EVM-0019)
-(`smartcontracts/evm/src/chains/<key>/`).
+(`smartcontracts/evm/src/chains/<key>/`). The four short columns at the end of the table summarise
+[chain-support.md §3.2.1](chain-support.md#pq-confidential-evm).
 
 | Chain | Chain id(s) | Tier | Chain profile | PQ signatures | PQZ | PQZ pool | Zether pool | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -94,6 +95,8 @@ profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-001
 | Sei | to survey | not classified | PLANNED, not surveyed | n/s | n/s | n/s | n/s | runs an EVM and CosmWasm side by side (owner 2026-12-05); see Cosmos in [§1.2](#families-non-evm) |
 
 ### <a id="families-non-evm"></a>1.2 Non-EVM
+
+The four short columns at the end of the table summarise [chain-support.md §3.2.2](chain-support.md#pq-confidential-non-evm).
 
 | Family | Chains | Meta-tx mechanism | Subject signature | Relayer lane key | Mesh v1 | Status | PQ signatures | PQZ | PQZ pool | Zether pool |
 |---|---|---|---|---|---|---|---|---|---|---|
