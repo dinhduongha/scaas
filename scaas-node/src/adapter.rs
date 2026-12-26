@@ -225,9 +225,16 @@ pub trait ChainAdapter: Send + Sync {
         }
         match self.op_consumed(job).await {
             Ok(Some(true)) => Verdict::Consumed(None),
+            Ok(_) if self.unread_refusal(&reason) => {
+                Verdict::Consumed(Some(format!("unknown: simulation: {reason}")))
+            }
             Ok(_) => Verdict::Dead(format!("simulation: {reason}")),
             Err(e) => Verdict::Requeue(format!("op_consumed: {e:#}")),
         }
+    }
+    /// A refusal this adapter cannot tell from a used lane nonce or a passed deadline: the op may have landed, so never `dead`.
+    fn unread_refusal(&self, _reason: &str) -> bool {
+        false
     }
 }
 
@@ -271,10 +278,8 @@ async fn expiry_verdict<A: ChainAdapter + ?Sized>(
     match (read, refused) {
         (Ok(Expiry::Spent), _) => Verdict::Consumed(None),
         (Ok(Expiry::OutOfReach), _) => Verdict::Consumed(Some(OUT_OF_REACH.into())),
-        // `until` is only how long this node's own transaction could land
-        (Ok(Expiry::Unspent(_, past) | Expiry::NoRead(_, past, _)), r)
-            if !adapter.signs_deadline(job) && (past || r.is_none()) =>
-        {
+        // not sent, so `until` is the job's own; a transaction of ours that is out is judged below, by `until` as its bound
+        (Ok(Expiry::Unspent(..) | Expiry::NoRead(..)), None) if !adapter.signs_deadline(job) => {
             Verdict::Dead(guard::window_closed(None))
         }
         (Ok(Expiry::Unspent(_, true) | Expiry::NoRead(_, true, _)), r) => {
@@ -1249,6 +1254,11 @@ pub(crate) async fn step_once(
                 Step::Retry(error)
             });
         }
+        // the lane can sign nothing: every job behind this one would meet the same, so the lane waits, no attempt counted
+        Err(SimError::Transport(r)) if r.starts_with(guard::LANE_JOURNAL_FULL) => {
+            let back = end(external_pull, job.id, Verdict::Requeue(r)).await;
+            return Ok(back.map_or(Step::Done, Step::Retry));
+        }
         Err(SimError::Transport(r)) => {
             report(
                 external_pull,
@@ -2017,6 +2027,8 @@ pub(crate) mod tests {
         rejected: bool,
         /// `build`'s deadline, past: `now() - 600`.
         expired: bool,
+        /// its jobs' bytes sign no deadline
+        no_deadline: bool,
         /// `sign` fails.
         unsignable: bool,
         /// `tx_status` fails this many times first (Fable recheck 6 R6-1).
@@ -2045,6 +2057,7 @@ pub(crate) mod tests {
             refused: false,
             rejected: false,
             expired: false,
+            no_deadline: false,
             unsignable: false,
             status_errors: Default::default(),
         }
@@ -2176,6 +2189,9 @@ pub(crate) mod tests {
                 anyhow::bail!("rpc down");
             }
             Ok(self.fee)
+        }
+        fn signs_deadline(&self, _: &Job) -> bool {
+            !self.no_deadline
         }
         fn subject(&self, _: &Job) -> Option<(alloy::primitives::B256, bool)> {
             self.subject.map(|k| (k, true))
@@ -2350,6 +2366,46 @@ pub(crate) mod tests {
         };
         let (states, _) = race(&a, &InflightSet::default()).await;
         assert_eq!(states, ["signed", "broadcast", "mined"]);
+    }
+
+    /// submit-lanes.md#expiry-deadline: bytes that sign no deadline (a registry write) end `SEND_WINDOW_CLOSED` only while they were
+    /// never handed out; once they were, the kind without a read's rule decides (submit-lanes.md#expiry-family-read, 4).
+    #[tokio::test]
+    async fn a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent() {
+        use crate::typed::Bound;
+        let slot = |next, past| Some(Expiry::NoRead(Bound::Time(9), past, Some(next)));
+        for (sent, read, end, why) in [
+            (
+                false,
+                slot(0, true),
+                "dead",
+                crate::guard::SEND_WINDOW_CLOSED,
+            ),
+            (
+                false,
+                slot(0, false),
+                "dead",
+                crate::guard::SEND_WINDOW_CLOSED,
+            ),
+            (true, slot(0, true), "dead", crate::guard::EXPIRED),
+            (true, slot(1, true), "consumed", "unknown:"),
+        ] {
+            let a = Racy {
+                reads: std::sync::Mutex::new([read].into()),
+                expired: true,
+                no_deadline: true,
+                ..racy(false, None, &[true], &[TxStatus::Unknown])
+            };
+            let until = if sent { now() + 600 } else { now() - 1 };
+            let (states, o, _) =
+                race_job(&a, &InflightSet::default(), None, timed_job(until)).await;
+            assert_eq!(states.last().unwrap(), end, "{sent} {read:?}");
+            assert_eq!(states.len() > 1, sent);
+            let last = o.lock().unwrap().reports.last().unwrap()["error"].clone();
+            let last = last.as_str().unwrap();
+            assert!(last.starts_with(why), "{sent} {read:?}: {last}");
+            assert!(sent || last.contains("sign no deadline"), "{last}");
+        }
     }
 
     /// NET-SOR-0015: a transaction whose own time bound is shorter than the signed deadline can land no more once that passed, while the

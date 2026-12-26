@@ -2265,8 +2265,8 @@ stateDiagram-v2
 - lease = CAS with `lane_hint`; `signed` is journaled before the send.
 - `published + cancel` ⇒ the job stays `queued` with `hold = 1` and the cancel gets `409 TOO_LATE`.
 - `broadcast → signed` (replace) re-signs at the same nonce; a job that expires in flight stays there until its nonce is settled, then goes back to `queued`
-  and ends by [the expiry read](submit-lanes.md#expiry-read) (EVM and Hedera; the other families' `dead` from the in-flight
-  side: expired, not seen).
+  and ends by [the expiry read](submit-lanes.md#expiry-read) (EVM and Hedera). On the other families the job ends from the in-flight side by
+  [their read](submit-lanes.md#expiry-family-read).
 - `consumed` comes from `leased`/`signed`/`broadcast` through the consumption classification, and for a pool job that
   waits under a `POOL_*` reason from `queued`, by its record ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED). The vector file does
   not carry this edge yet, and its shape cannot state the precondition: a build dependency of the node's pool round, which

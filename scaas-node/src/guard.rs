@@ -419,6 +419,9 @@ pub const UNREAD_WAIT: u64 = 60;
 /// deadline, [`NOT_PAST_WAIT`] at least and [`UNREAD_WAIT`] at most.
 pub const EXPIRY_NOT_PAST: &str = "EXPIRY_NOT_PAST";
 pub const NOT_PAST_WAIT: u64 = 10;
+/// A lane whose journal holds as many unresolved transactions as it may (Sui, NET-SUI-0010) signs no more: the job goes back to
+/// `queued`, no attempt counted, and the lane waits.
+pub const LANE_JOURNAL_FULL: &str = "LANE_JOURNAL_FULL";
 
 /// The end of a job past its own `validUntil` whose bytes the chain may still take: this node sends it no more.
 pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";

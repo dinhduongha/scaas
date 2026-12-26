@@ -689,12 +689,13 @@ on the **same** nonce; one that does not cancels the nonce. It never signs on a 
 or both may land.
 
 <a id="expiry-family-read"></a>**The families' read** (controller calls 2026-12-26, with those on the rows LT-1 to LT-16
-of its review; owner: no, the owner may override; **SPECIFIED**, nothing built: as built the generic lane ends a job past
-its deadline by the node's clock, a grace and one `op_consumed` at the latest state). The rule above is one rule on every
+of its review; owner: no, the owner may override; **BUILT** on branch `node-generic-lane` for NEAR, Cosmos, Aptos, Solana,
+Algorand, Soroban and Sui, UNAUDITED, on mocks: the localnet runs named below are to be made; GRAM's read, point 3, is
+**PLANNED** and until it is built a GRAM job past its deadline is held under `EXPIRY_UNREAD`, never `dead`). The rule above is one rule on every
 family, and its aim is one: a job is never `dead` as expired while its operation may land or has landed;
 `SEND_WINDOW_CLOSED` says the opposite and names the deadline. What differs by family is how a read names its block,
 and what the chain does with a transaction that is still out. Every read is of the finalised chain, where time does not
-go back: Solana `finalized` (as built `confirmed`), NEAR `final`; never `processed` or `optimistic`. The other
+go back: Solana `finalized`, NEAR `final`; never `processed` or `optimistic`. The other
 families have no other head.
 
 1. **A block the request names** (NEAR, Cosmos, GRAM). The read is [the EVM's](#expiry-read): one endpoint, that
@@ -729,7 +730,7 @@ families have no other head.
    than the masterchain block that names it, and the wallet's transactions run under their shard block's time, so the
    masterchain block's time proves nothing. The account answer and the get-method are `scaas-rpc`'s `Ton::account_at`
    and `Ton::run_get_at` ([NET-TON-0011](../networks/ton.md#NET-TON-0011)), `AccountAt` extended by `sync_utime` and the
-   data cell; both must name that seqno and carry one `last_transaction_id`, else unread. `sync_utime` is that shard
+   data cell (PLANNED, no local network that serves TON Center v2 was found to confirm it on); both must name that seqno and carry one `last_transaction_id`, else unread. `sync_utime` is that shard
    block's time, which is `t`, and the get-method runs under the same time; later shard blocks are not earlier.
    Source: tonlib at `ton-blockchain/ton` `0488cdb7` (`TonlibClient.cpp`: `sync_utime` and a get-method's `now` are the
    shard block header's `gen_utime`, `check-proof.cpp`; `validate-query.cpp`: a block's time is not earlier than its
@@ -789,36 +790,47 @@ families have no other head.
    deadline by name before the simulation.
 
    **Every such put-back is uncounted** ([NODE-LANE-0014](#NODE-LANE-0014)), on every family. **Its wait is the
-   job's own next try**, up to 60 s ahead as a held job's: the lane itself does not wait and goes on with other
-   jobs, and a put-back job takes no place in the poll before its next try (as built the generic lane sleeps on a
-   retry and claims oldest first, so one such job would stall its lane).
+   job's own next try**, the time left to its deadline, at least 10 s and at most 60 s: the lane itself does not wait and
+   goes on with other jobs, and a put-back job takes no place in the poll before its next try.
 
-Tests (to write), each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
-an_answer_without_a_height_is_unread, an_answer_of_another_block_is_unread,
+   **As built.** *Bytes that sign no deadline* (Soroban's registry writes `call` and `accept_membership`) end
+   `SEND_WINDOW_CLOSED` only while they were never handed to an endpoint; once they were, the rule of a kind without a
+   read decides (point 4). *Sui's dry run* names no clock and its text is not parsed yet: no refusal of it is told apart
+   from a used lane nonce or a passed deadline of an operation that landed, by this node or by another relayer, so the job
+   ends `consumed` with kind `unknown` after the consumption read, never `dead`; a refusal the node makes itself is `dead`
+   by name. The parser, by module and code, waits for the text a local network shows. *Algorand's simulation* names a
+   round and no time: a failed assert is judged by the time of the round that same answer names.
+
+Tests, each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
 an_unseen_transaction_does_not_keep_an_expired_job, a_job_without_a_read_is_never_dead_with_its_transaction_unseen,
-a_job_at_a_slot_the_ended_jobs_transaction_took_goes_back_to_queued,
+a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent, a_transaction_whose_own_bound_passed_first_is_built_again,
 an_expiry_refusal_takes_the_read_and_is_never_held}` (the last also: an order expired, the op's deadline ahead: `dead`
-by name, no hold); per adapter `{near,cosmos}::tests::the_expiry_read_names_its_block_in_both_reads`;
-`aptos::tests::the_expiry_read_takes_its_time_from_the_answer`;
+by name, no hold); a later job whose slot the ended job's transaction took goes back to `queued`:
+`adapter::tests::restart_settles_the_lanes_inflight_jobs`. An answer without a height, or of another block, is unread, per adapter: `{near,cosmos}::tests::the_expiry_read_names_its_block_in_both_reads`;
+`aptos::tests::{the_expiry_read_takes_its_time_from_the_answer, both_answers_are_past_the_deadline}`;
 `solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized` (the confirmed `Clock` before the op's deadline
 and the finalised simulation passing or not yet refusing: waits, uncounted; the same refusal at `finalized`: `dead` by
 name; the confirmed `Clock` past it: `queued`, uncounted);
 `solana::tests::an_answer_below_the_simulations_slot_is_unread`;
 `adapter::tests::a_put_back_job_does_not_stall_its_lane`;
-`{cosmos,aptos}::tests::an_expiry_refusal_without_a_clock_ends_nothing` (put back uncounted under the refusal's name,
+`{cosmos,aptos,soroban}::tests::an_expiry_refusal_without_a_clock_ends_nothing` (put back uncounted under the refusal's name,
 ended by its own deadline's read);
 `solana::tests::the_clock_and_the_lane_come_from_one_answer` (a `Clock` of a second call: unread);
-`sui::tests::a_lane_read_never_ends_a_job_dead`, `sui::tests::an_ended_jobs_coin_is_not_signed_again`;
-`ton::tests::{the_expiry_time_is_the_shard_block_time, answers_of_two_blocks_are_unread}`;
-`algorand::tests::the_lane_is_read_by_simulation_with_its_round`. A mock proves the field chosen, not what the endpoint
-serves: one opt-in localnet test per family names the run (`e2e` `gram_expiry_read_is_the_shard_block_time`: a
+`sui::tests::{a_lane_read_never_ends_a_job_dead, an_ended_jobs_coin_is_not_signed_again,
+an_abort_that_is_not_recognised_is_never_dead}`;
+`algorand::tests::{the_lane_is_read_by_simulation_with_its_round,
+a_failed_assert_is_the_deadlines_by_the_time_of_the_simulated_round}`. To write with GRAM's read:
+`ton::tests::{the_expiry_time_is_the_shard_block_time, answers_of_two_blocks_are_unread}`. A mock proves the field chosen, not what the endpoint
+serves: one opt-in localnet test per family names the run (written for Soroban, Algorand, Aptos and Sui, not yet run) (`e2e` `gram_expiry_read_is_the_shard_block_time`: a
 get-method at a seqno returns `now()` equal to `sync_utime`; `soroban_nonce_entry_is_kept_to_its_expiration_ledger`;
 `algorand_simulation_names_its_round`). Mutants `family-expired-by-the-node-clock`, `foreign-expiry-requeued`,
 `foreign-expiry-dead-at-confirmed`, `clock-below-the-simulations-slot-counted`, `put-back-waits-the-lane`,
 `expiry-refusal-judged-by-the-node-clock`, `expiry-refusal-put-back-counted`,
 `answer-without-a-height-counted`, `record-read-at-the-latest-state` (per adapter), `clock-from-a-second-call`,
 `gram-answers-of-two-blocks-counted`, `gram-time-from-the-masterchain-block`, `expiry-read-at-an-unfinalised-head`,
-`no-read-job-dead-with-a-transaction-unseen`, `expiry-refusal-ends-dead`, `expiry-refusal-held`.
+`no-read-job-dead-with-a-transaction-unseen`, `expiry-refusal-ends-dead`, `expiry-refusal-held`,
+`send-window-closed-after-a-send`, `sui-unrecognised-abort-dead`; the two of GRAM with its read, the others in
+`runs/2026-12-26-node-generic-lane-mutants.py`.
 
 <a id="expiry-hold"></a>**The only hold: `EXPIRY_UNREAD`** (**BUILT** on branch `node-pool-round` for the EVM and Hedera
 lanes, UNAUDITED). A job past its own `validUntil` whose read could not be made (the
@@ -826,8 +838,8 @@ endpoint refuses a state read by block hash, or the read fails) stays `queued` u
 its next check**, a fixed 60 s ahead, and the lane's poll skips it until then. That is the chain not read, never the
 signer's choice. A held job takes none of the poll's places (the EVM lane's poll takes 10 a round, oldest first): the
 round that first looks at a job holds it, and the next rounds read past it. At the check the job is read as any job
-(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)). On the families (SPECIFIED,
-[their read](#expiry-family-read)) a read is unread, and the job held the same way, when its answer names another block
+(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)). On the families (BUILT on branch
+`node-generic-lane`, [their read](#expiry-family-read)) a read is unread, and the job held the same way, when its answer names another block
 than the one asked or no height, or the time of that height cannot be read. An endpoint without the read (a TON Center
 without `/api/v2/`) holds every job of its chain that passes its deadline: the operator's
 to fix ([ops.md](ops.md#expiry-family-endpoints)).
@@ -837,7 +849,7 @@ path a poll asks for as many rows more as it holds, up to that path's limit of 5
 get fewer fresh rows once more than 40 jobs are held there, and none behind 50 held ones; the node's own queue has no
 such limit. On the families the put-backs of a refusal as expired ([their read](#expiry-family-read), point 5)
 count in that 50 as holds do, and whoever queues such jobs chooses for how long: no `valid_until` is capped there
-(SPECIFIED with them; `AUDITOR_REFUSED` waits the same way). An endpoint that never serves the read by block hash leaves every job of its chain that passes its
+(BUILT with them; `AUDITOR_REFUSED` waits the same way). An endpoint that never serves the read by block hash leaves every job of its chain that passes its
 `validUntil` unsent held, so there expired jobs alone reach the 50: the endpoint is the operator's to fix
 ([NET-HED-0008](../networks/hedera.md#NET-HED-0008) for a Hedera relay).
 
@@ -856,7 +868,7 @@ leases the fresh job; each held job is looked at once, and again at its time, no
 block number), `typed::tests::a_dex_call_ends_with_the_orders_it_carries` (the shapes, several settlements and exchange plans),
 `typed::tests::a_job_deadline_never_outlives_the_signed_one` (the send window),
 `chain::tests::an_expiry_read_is_one_block_of_one_endpoint` (with `l1BlockNumber` below and above `number`),
-`hedera::tests::an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`. To write with the families:
+`hedera::tests::an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`. With the families:
 `soroban::tests::an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound`.
 
 Mutants: `send-past-the-job-deadline`, `no-deadline-job-dead-as-expired`,
@@ -865,8 +877,8 @@ Mutants: `send-past-the-job-deadline`, `no-deadline-job-dead-as-expired`,
 `job-held-for-a-deadline`, `send-window-reason-without-the-deadline`, `block-number-from-the-smaller-header-word`,
 `used-nonce-job-dropped-unreported`, `used-nonce-without-the-second-ask`.
 
-<a id="expiry-retention"></a>**A removed record is not "not spent"** (controller call 2026-12-26; **SPECIFIED**: as built
-every family's `op_consumed` reads an absent lane as nonce 0 at any time, and the generic lane ends a job `dead` on it).
+<a id="expiry-retention"></a>**A removed record is not "not spent"** (controller call 2026-12-26; **BUILT** with
+[the families' read](#expiry-family-read) on branch `node-generic-lane`, UNAUDITED; GRAM's window PLANNED with its read).
 Where a contract or a host may remove a spent record, a "not spent" answer counts only when read at a block **inside the
 time the chain keeps the record these bytes would have written**; a "spent" answer counts at any block. Outside that
 time, or when the record cannot be read (an archived entry that needs a restore), the lane is **out of reach** and the
@@ -888,7 +900,7 @@ gives `t` is each adapter's to settle with the expiry read and was not verified 
 | Sui (`move/sui/sources/meta.move`) | `Account.lanes[lane]`, the next nonce | nothing as built; with [NET-SUI-0012](../networks/sui.md#NET-SUI-0012) (SPECIFIED) `prune` once `now > valid_until + LANE_HORIZON_S` | as built `t > D`; with NET-SUI-0012 `D < t ≤ D + LANE_HORIZON_S` |
 | GRAM (`ton/contracts/jetton-wallet.tolk`) | the wallet's two lane generations, read by `get_lane_nonce` as a rotation at the read's time would leave them. The wallet refuses `validUntil ≤ now` and `validUntil > now + LANE_TTL` | the rotation, every `LANE_TTL` (2,592,000 s): an entry written at `x` is kept to `x + LANE_TTL`, no longer promised. The Mandate's lanes never rotate | `D ≤ t` and, with `R` the wallet's `rotatedAt` in the same account answer and `T` = `LANE_TTL`: (a) `R ≤ D` and `t < R + T`; or (b) `R + T ≤ D` and `t < R + 2T`; or (c) `R + 2T ≤ D`, where the op never ran. Otherwise out of reach ([proof](#expiry-gram-window)). `t` is the account's own shard block time ([the families' read](#expiry-family-read), 3) |
 | Soroban `signed_op` | the host's nonce entry of the signer, temporary, kept to the auth entry's `signatureExpirationLedger` (the host's rule, not this repository's: confirmed on a local network before the node relies on it); for a payment root also `ref_used` on the token, persistent | the ledger after `signatureExpirationLedger` | an absent nonce entry counts only in an answer whose `latestLedger` is no later than that ledger and at which the bytes are already refused (its close time past the root's `valid_until`) or after which they are (that ledger itself). Later only a ref read answers (one that needs a restore: out of reach); a root with none is out of reach. A root that signs no `valid_until` and carries no ref (`transfer`, `approve`, a DEX `cancel`, any other root of a listed contract) has the ledger as its only deadline, the earliest of its entries'; an absent nonce entry counts in an answer past that ledger and no later than the read entry's own; first read after the read entry's ledger: `consumed` with `unknown`, never `dead`: another relayer may have sent it (controller call 2026-12-26) |
-| Soroban `ua_metatx` | persistent entries of the contract (`ua_ref_used`, `paid`, `ua_nonce`, `member_accepted`) | archival, not deletion: the view then needs a restore | a view that needs a restore is out of reach (as built "unknown", which the generic lane ends `dead` at expiry) |
+| Soroban `ua_metatx` | persistent entries of the contract (`ua_ref_used`, `paid`, `ua_nonce`, `member_accepted`) | archival, not deletion: the view then needs a restore | a view that needs a restore is out of reach |
 
 <a id="expiry-gram-window"></a>**GRAM's window, from the contract** (`jetton-wallet.tolk` `signedOp`, `rotateLanes`, `laneNext`;
 controller call 2026-12-26; it replaces the time `c` of an earlier read, for which the pull path has no field).
@@ -915,9 +927,9 @@ contract's own suite pins it too: a sandbox test in `smartcontracts/ton/tests` a
 A record with the same retention that no consumption read uses today (a mandate payment's ref on Aptos and Solana)
 takes the same window when one does; Solana's `Fill` is prunable from its own `valid_until` with no delay, so a read of
 it never counts "not spent" past the deadline. The node's copy of a contract constant (`PRUNE_DELAY_S`,
-`LANE_HORIZON_S`, `LANE_TTL`) is pinned to the contract's by a test. Tests (to write):
+`LANE_HORIZON_S`, `LANE_TTL`) is pinned to the contract's by a test. Tests:
 `adapter::tests::an_expired_job_with_its_lane_out_of_reach_is_consumed_unknown_never_dead`,
-`aptos::tests::an_absent_lane_past_the_prune_delay_is_out_of_reach`, `solana::tests::a_closed_lane_past_the_prune_delay_is_out_of_reach`,
+`aptos::tests::the_expiry_read_takes_its_time_from_the_answer`, `solana::tests::the_clock_and_the_lane_come_from_one_answer`,
 `soroban::tests::{an_absent_host_nonce_past_its_expiration_ledger_is_out_of_reach, a_view_that_needs_a_restore_is_out_of_reach_at_expiry}`,
 each with its control (the same read inside the window: `dead`). Mutants `absent-lane-unspent-past-the-window`,
 `out-of-reach-ended-dead`.

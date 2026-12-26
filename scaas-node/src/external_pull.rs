@@ -110,6 +110,7 @@ impl OwnQueue {
                     e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)
                         || e.starts_with(crate::guard::EXPIRY_UNREAD)
                         || e.starts_with(crate::guard::EXPIRY_NOT_PAST)
+                        || e.starts_with(crate::guard::LANE_JOURNAL_FULL)
                 }),
             ..Fields::default()
         };
