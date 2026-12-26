@@ -19,7 +19,7 @@ use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::{ReadAt, ReadError};
+use scaas_rpc::pool::{MaybeSend, ReadAt, ReadError};
 use scaas_ua::ua_portable::PaymentRequestRecord;
 use scaas_ua::wallet::{PaymentKemRecord, UaKey};
 use serde_json::{json, Value};
@@ -108,7 +108,7 @@ pub(crate) trait Receives:
         ua: W,
         pair: Pair,
         offers: bool,
-    ) -> impl Future<Output = Result<Self::Token, SdkError>> + Send;
+    ) -> impl Future<Output = Result<Self::Token, SdkError>> + MaybeSend;
     /// The index of the next request under `version`: the caller's `k`, or the next one no request used, `published` the
     /// `(version, k)` of the UA's requests on the registry. `Argument`: a `k` the pool refuses. With `take` it is kept as issued
     /// before it is returned.
@@ -118,7 +118,7 @@ pub(crate) trait Receives:
         published: &[(u64, u32)],
         of: (u64, Option<u32>),
         take: bool,
-    ) -> impl Future<Output = Result<u32, SdkError>> + Send;
+    ) -> impl Future<Output = Result<u32, SdkError>> + MaybeSend;
     /// The request form of `(version, k)` under the registry's `kemPkHash`. `KemKeyNotOwn`: that hash is not this seed's.
     fn issue(
         h: &Self::Handle,
