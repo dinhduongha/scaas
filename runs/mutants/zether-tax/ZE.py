@@ -38,7 +38,7 @@ TASKS["ZE"] = [
     ),
     (
         "proven-again-after-an-unchanged-read",
-        [(READ_, "            true => refused.flatten().or(r.stands),", "            true => refused.flatten().and(None),")],
+        [(READ_, "            true => refused.or(r.stands),", "            true => refused.and(None),")],
         lib("ztax_proof_rejected_reads_once"),
         "FAILED",
     ),
