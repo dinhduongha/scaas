@@ -889,7 +889,11 @@ its temporary CLI and binding exceptions and FRB exclusion with this task's rows
 by name without the rows and pass with them.
 
 **Required properties:** `pqz_anon_request_auth` gets its side of the class list, then its command or, by Task 3's
-test, its `EXCLUDED` row (its input holds a handed-over proof), and its list row or Rust-only row with the reason;
+test, its `EXCLUDED` row (its input holds a handed-over proof: the SDK's handoff type as built, the step-2 struct, the
+statement and the
+proof with their hashes, the verifier and its epoch, the signers, the last `verdictValidUntil` and the job's origin,
+with no field for the family, the registry, the release, the set or the class), and its list row or Rust-only row
+with the reason;
 `HandoffMismatch` and `ProofNotValid` by name through the binary if it is a command; the commands of Tasks 6–8
 are run once more on an `OFFCHAIN` token of the fake chain with L4's fake verifier: the review prints PQP-0114's
 verifier-request row where the SDK gives it, §20's refusals are printed under the SDK's codes, and a verdict's

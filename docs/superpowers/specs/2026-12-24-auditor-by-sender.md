@@ -368,7 +368,13 @@ paid through a pool is read by the shared auditor there.
   key in the same read as the other keys it encrypts to, under the node-list rule
   ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); the wallet shows the auditor and how it was chosen before
   it proves; after a refusal it reads and builds again on the same nonce, zero sends in between, and shows a
-  changed auditor before it signs again. If the rebuilt payment then meets "nonce spent", that alone does not say
+  changed auditor before it signs again. **The plain PQZ payment, as built** (2026-12-26; controller call; owner:
+  no, the owner may override; UNAUDITED): its rebuild opens on the one list of refusals by name that every family's
+  payment shares (`clients/scaas-sdk/src/op/rebuild.rs`), which is wider than ABS-0007's three and holds only
+  refusals that spend no nonce: a tax account, terms, a fee floor or a class that changed, a party's account or
+  envelope key, the sender's own counters and bound, the node's `TX_EXCEEDS_CHAIN_LIMIT`. `StaleKeyVersion`, PQZ's
+  `Expired(uint256)` and a refused proof open none for it: that attempt stays an operation of its own until its
+  `validUntil` or its nonce ends it. If the rebuilt payment then meets "nonce spent", that alone does not say
   the earlier signed bytes landed: each attempt of the payment is read from the chain
   ([OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change of 2026-12-25, condition (3)). One of them
   landed: the payment is reported as landed, with the attempt that did. None landed and the nonce is spent
