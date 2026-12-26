@@ -111,7 +111,8 @@ async fn dedications_confirmed_and_kept() {
     let two = confirm(&at, &h, &[e(&uid, &U, 5)], &more).await.unwrap();
     two.may_issue(&uid, &token, 2).unwrap();
     two.may_issue(&uid, &U, 5).unwrap();
-    let r = two.may_issue(&uid, &U, 2);
+    // a token with no version of its own: `U` is refused under 2 for its 5 alone
+    let r = two.may_issue(&uid, &T, 2);
     assert_eq!(code(r), "KemVersionDedicated", "the first entry kept");
     assert!(!store.holds_in_clear(&U), "the list sealed");
     // an empty list on another device of the seed
