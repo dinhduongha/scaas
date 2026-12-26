@@ -3,7 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** PLAN, not started (2026-12-09); checked on 2026-12-26 against the SDK as drafted, read and not run at
+`6b287242d` on branch `pqz-pool-l4-draft` (L4's second pull request, not in `dev`): its names hold but for the lines
+marked "as drafted", and a task reads the merged L4 again before it writes. The spec is SPECIFIED; nothing here is
+built.
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L5 is [its own plan](2026-12-09-zether-anonymity-l5.md).
@@ -149,6 +152,10 @@ real output; for **each** forbidden name the list holds, a positive control show
 output with that one line added, as the test's controls do today for three names). `one_pqz_set_at_most` stays as
 it is. The crate's source and manifest do not change.
 
+**As drafted (2026-12-26).** `scaas-ua`'s `pqz` feature links `pqz-ffi` and, with a set that has a pool, `pqzh-ligero`
+(the witness types of the pool's taxed payout): both are names of the list. The task still reads them from the tree at
+its base (controller call 2).
+
 - [ ] **Step 1: test:** add the `pqz-core` names the list lacks and one control per name. Red: the control for each
   added name fails ("not seen") before the list holds it.
 - [ ] **Steps 2–4:** the list; green; G-pqc.
@@ -188,6 +195,12 @@ shows the check sees an app core's name when one is there (the lock's text with 
 PQP-0138's "the SDK gains no app module for it" is read from L4's tree: the pool's files sit under
 `src/confidential/pqz_pool/` and `src/admin.rs`, none under `src/app_core/`; a file found elsewhere is a finding
 for L4, not fixed here.
+
+**As drafted (2026-12-26).** The pool's files sit under `src/confidential/pqz_pool/` and in `src/admin/pqz_anon.rs`,
+with two files both pools use (`src/confidential/receive.rs`, the receive plan's engine, and `src/admin/exclusion.rs`)
+and lines in the modules that carry the pool, among them `account`, `admin`, `op`, `events`, `config` (the signers'
+paths of PQP-0097) and `lib.rs`; `src/admin.rs` above reads so. Nothing under `src/app_core/` names a pool call. The
+pool's cell is the SDK's cell with `pqz` and one set: there is no pool feature to add to it.
 
 - [ ] **Step 1: test:** the second control. Red only if the check cannot see an added name; if it is green at once
   (or the Zether round built it), the task records that and goes to Step 5 (the mutant is then the proof it can
@@ -253,6 +266,9 @@ row. No rule moves to a component doc: `pqchat-core` and `pqvault-core` gain not
 ## Execution notes
 
 - **Order.** 1, 2 and 3 side by side (three crates, no shared file); 4; 5; 6. All after L4's merge (Q1).
+  Three agents at most, one a crate: Task 1 owns `clients/pqchat-core/tests/deps.rs`, Task 2 `clients/pqvault-core`'s
+  test file and manifest comment, Task 3 `clients/scaas-sdk/tests/app_core.rs`; 4, 5 and 6 by one agent after the
+  three are joined. L4 is not in `dev` on 2026-12-26.
 - **The round is small on purpose.** The spec cut every rule beyond the frame (§28.4); a task that grows beyond a
   test file is outside this plan.
 - **With the Zether L5 round.** The two rounds edit the same three test files. They run one after the other, or as
