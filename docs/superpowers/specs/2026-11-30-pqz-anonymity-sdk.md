@@ -1176,8 +1176,9 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   [PQP-0036](2026-11-30-pqz-anonymity-contract.md#PQP-0036) state it: the amounts of hidden deposits and of
   hidden payouts, the endpoints, the links. Three things the draft does not give, each a limit of the build
   and none a change of that promise:
-  - *A hidden payout on an `OFFCHAIN` token is not read yet.* On an opening token the read is the opening
-    `O_a` in the payout's blob (PQP-0027's layout), checked as a deposit's sink credit is: `O_a` alone is
+  - *A hidden payout on an `OFFCHAIN` token is not read yet* (controller call 2026-12-26)*.* On an opening
+    token the read is the opening `O_a` in the payout's blob (PQP-0027's layout), checked as a deposit's sink
+    credit is: `O_a` alone is
     opened, the ciphertexts are compared and never decrypted, the PQZ key is not used (ARCH-POS-0013). `ua-rs`
     has no such reader: `auditRead` refuses an `OFFCHAIN` token's payout, and the scoped handle's own read is
     the sink credit's, a deposit's. Until it is built the scan answers `NoRead` for that amount: the read was
@@ -1187,8 +1188,13 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
     auditor of a token whose keys are a scope's (the derived handle refuses an `msig`, whose record is made
     from a held key, [MOK-0014](2026-12-23-pqz-msig-opening-keys.md#MOK-0014)), and the auditor of an own-key `OFFCHAIN`
     token without the opening (that key exists only by its holder's acceptance of what the token's verifier
-    can learn of it, which the SDK never makes for them, CTR-PQZ-0037). Neither is answered row by row as
-    `NoRead` or as another key's. Their reads stay owed; no task of a plan holds them yet.
+    can learn of it, which the SDK never makes for them, CTR-PQZ-0037). Until their reads are built the scan
+    refuses as a whole: no row, never a 0 and never a sum over the part it could read, and under a name the
+    SDK has. For the token's class that is `PqzOpeningUnsupported`; for an `msig` only `Argument` exists, the
+    key facade's own refusal, and no narrower name is made for it. Both reads are built in the L6 round's
+    lane S, after Task 23 (the [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 24); the token's own
+    key is then taken on the caller's word, as
+    [ABS-0017](2026-12-24-auditor-by-sender.md#ABS-0017) takes it.
   - *A taxed payout's amounts are not in the scan* (controller call 2026-12-26)*.* A spend of event 6
     ([PPX-0043](2026-12-22-pqz-pool-taxed-payment.md#PPX-0043)) is listed with its link; `N`, `T` and `F` are
     read by the taxed route's own auditor read, from the blob record

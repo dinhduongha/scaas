@@ -343,7 +343,15 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   version and of the token's class, from the token's creation words read at the block and never from a blob: the
   registry key on a registry-key token, the token's own key on an own-key token without the opening, the scoped
   handle on an opening token ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The registry key
-  is handed no word of an own-key token (ARCH-POS-0013; review row PP-1). The call holds the registered record of
+  is handed no word of an own-key token (ARCH-POS-0013; review row PP-1). **The token's own key is taken on the
+  caller's word alone** (controller call 2026-12-26). That key exists only once its holder accepts that the
+  token's verifier can recover it, and that whoever holds it reads every amount it reads in that token; nothing
+  else is exposed (CTR-PQZ-0037). The SDK never makes that acceptance itself: the caller passes it as a named
+  parameter of this read, for the one token it names, and the answer says the exposure in words. Without it the
+  call refuses by
+  name with the key not derived, and no default, setting or earlier call stands in for it. On a token of another
+  class the parameter accepts nothing. The payer's list of its own taxed payments has no such parameter now and
+  refuses such a token. The call holds the registered record of
   that version equal to the key before the key is used. Refused before the secret is used: an entry without auditor
   copies
   (a token of mode NONE, a payment with the auditor off), one recorded to another auditor, a version the named
