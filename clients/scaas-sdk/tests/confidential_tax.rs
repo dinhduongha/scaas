@@ -20,8 +20,8 @@ use pqz_world::*;
 use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
-    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, InvoiceSigned, IssuedInvoice,
-    TaxChoice, TaxInvoice,
+    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxChoice,
+    TaxInvoice,
 };
 use scaas_sdk::tax::seller::{
     seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
@@ -591,7 +591,6 @@ fn invoice() -> TaxInvoice {
             salt: hx(&[0x5a; 32]),
             pay_no: hx(&[0x9a; 32]),
         }),
-        signature: InvoiceSignature::Valid,
     }
 }
 
@@ -674,7 +673,6 @@ async fn taxpay_invoice_checked_by_review() {
     let good = issued(&w);
     let mut forged = good.clone();
     forged.invoice.to = hx(&ua(0));
-    assert_eq!(forged.invoice.signature, InvoiceSignature::Valid);
     let cf = w.s.confidential();
     let asked = log(&w.nodes[0]).len();
     let r = from_issued(&w, "a", forged.clone());
@@ -683,7 +681,7 @@ async fn taxpay_invoice_checked_by_review() {
     let offer = |i: &IssuedInvoice| cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i.clone());
     assert_eq!(code(offer(&forged).await), "QrSignatureInvalid");
     assert_eq!(log(&w.nodes[0]).len(), asked, "nothing read");
-    // no signature: the caller's word makes none
+    // no signature
     let bare = IssuedInvoice {
         signed: None,
         ..good.clone()

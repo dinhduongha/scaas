@@ -533,7 +533,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   measured yet, so every credit counts as a first one.
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
-  signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice.
+  signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
+  (`CheckedInvoice.signed`).
   `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so

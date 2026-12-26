@@ -204,14 +204,13 @@ fn meta_of((salt, pay_no): (W, W)) -> PayMeta {
 }
 
 impl ZetherTaxPay {
-    /// The same with its invoice's signature checked on the chain of `chain_id`, before anything is read (ZTX-0003): from here on
-    /// what the invoice says of it is this wallet's own word. `QrSignatureInvalid`.
+    /// The same once its invoice's signature is checked on the chain of `chain_id`, before anything is read (ZTX-0003).
+    /// `QrSignatureInvalid`.
     pub(super) fn checked(&self, chain_id: u64) -> Result<ZetherTaxPay, SdkError> {
-        let mut pay = self.clone();
-        if let ZetherTaxPay::Invoice { invoice, .. } = &mut pay {
-            invoice.invoice = invoice.checked(chain_id)?;
+        if let ZetherTaxPay::Invoice { invoice, .. } = self {
+            invoice.checked(chain_id)?;
         }
-        Ok(pay)
+        Ok(self.clone())
     }
 
     /// The payee, once an invoice's own fields agree with each other: one that builds nothing asks nothing of a node.
@@ -248,8 +247,11 @@ impl ZetherTaxPay {
                 *class,
                 None,
             ),
-            ZetherTaxPay::Invoice { invoice, choice } => {
-                let invoice = &invoice.invoice;
+            ZetherTaxPay::Invoice {
+                invoice: issued,
+                choice,
+            } => {
+                let invoice = &issued.invoice;
                 let token = InvoiceToken {
                     chain_uid: uid.into(),
                     token: hex(&k.read.token),
@@ -257,7 +259,7 @@ impl ZetherTaxPay {
                     classes: k.read.classes.clone(),
                     shield_scale: k.read.shield_scale.clone(),
                 };
-                let p = invoice_payment(invoice, &token, choice, now)?;
+                let p = invoice_payment(&issued.taken(), &token, choice, now)?;
                 let stated = match (invoice.tax_rate_ppm, invoice.tax_amount.is_some()) {
                     (Some(rate), _) => StatedTax::Rate(rate),
                     (None, true) => StatedTax::Amount {

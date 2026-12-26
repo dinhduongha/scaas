@@ -238,7 +238,8 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let (chain_profile, chain_id, pool) = evm(&sdk, &chain)?;
-                let invoice = invoice.checked(chain_id)?;
+                let checked = invoice.checked(chain_id)?;
+                let invoice = &checked.invoice;
                 let to = crate::op::addr20(&invoice.token.to_ascii_lowercase())?;
                 let (p, to) = (&pool, alloy::primitives::Address::from(to));
                 let (classes, scale) = crate::line::read_one(
@@ -260,7 +261,7 @@ impl super::Confidential {
                     classes,
                     shield_scale: scale.to_string(),
                 };
-                invoice_offer(&invoice, &token, sdk.now())
+                invoice_offer(&checked, &token, sdk.now())
             })
             .await
     }
@@ -344,8 +345,11 @@ fn amounts(
             class: *class,
             invoice: None,
         }),
-        PqzTaxPay::Invoice { invoice, choice } => {
-            let invoice = &invoice.invoice;
+        PqzTaxPay::Invoice {
+            invoice: issued,
+            choice,
+        } => {
+            let invoice = &issued.invoice;
             let token = InvoiceToken {
                 chain_uid: uid.into(),
                 token: r.token.clone(),
@@ -353,7 +357,7 @@ fn amounts(
                 classes: record.read.classes.clone(),
                 shield_scale: record.read.shield_scale.clone(),
             };
-            let p = invoice_payment(invoice, &token, choice, now)?;
+            let p = invoice_payment(&issued.taken(), &token, choice, now)?;
             Ok(Pay {
                 payee: w32(&p.payee)?,
                 net: p.net,
@@ -387,12 +391,10 @@ async fn before_proof(
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX {
         return Err(SdkError::Argument);
     }
-    // an invoice's signature is checked here, before anything is read: a caller's word for it counts nothing (PTX-0015)
-    let mut r = r.clone();
-    if let PqzTaxPay::Invoice { invoice, .. } = &mut r.pay {
-        invoice.invoice = invoice.checked(chain_id)?;
+    // an invoice's signature is checked here, before anything is read (PTX-0015)
+    if let PqzTaxPay::Invoice { invoice, .. } = &r.pay {
+        invoice.checked(chain_id)?;
     }
-    let r = &r;
     let (ua, key) = holder(sdk, &r.signer, r.key_version)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;

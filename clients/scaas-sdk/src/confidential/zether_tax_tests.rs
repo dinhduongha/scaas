@@ -21,9 +21,7 @@ use super::super::{
 use super::*;
 use crate::op::SubmitPath;
 use crate::tax::fit::TaxFitOffer;
-use crate::tax::invoice::{
-    request, InvoiceReference, InvoiceSignature, InvoiceSigned, TaxChoice, TaxInvoice,
-};
+use crate::tax::invoice::{request, InvoiceReference, InvoiceSigned, TaxChoice, TaxInvoice};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
@@ -1558,7 +1556,6 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
         tax_amount: None,
         reference: Some(reference),
         valid_until: None,
-        signature: InvoiceSignature::Unsigned,
     };
     let (invoice, choice) = (issued(SELLER, invoice), InvoiceChoice::default());
     a.pay = ZetherTaxPay::Invoice { invoice, choice };
@@ -1615,23 +1612,20 @@ async fn ztax_invoice_signature_wallet_only() {
     };
     let i = api.zether_tax_invoice(q.clone()).await.unwrap();
     assert_eq!(i.invoice.to, hex(&ua(SELLER)));
-    assert_eq!(i.invoice.signature, InvoiceSignature::Unsigned);
     t.forget();
     let check = |i| api.zether_tax_invoice_check("local".into(), i);
     let good = check(i.clone()).await.unwrap();
-    assert_eq!(good.signature, InvoiceSignature::Valid);
+    assert!(good.signed && good.invoice == i.invoice);
     let mut bad = i.clone();
     bad.invoice.amount = Some("499".into());
     assert_eq!(code(check(bad).await), "QrSignatureInvalid");
     let mut bad = i.clone();
     bad.signed.as_mut().unwrap().key = hex(&who(TAX).1);
     assert_eq!(code(check(bad.clone()).await), "QrSignatureInvalid");
-    // the sender's own word is none
     let mut unsigned = i.clone();
     unsigned.signed = None;
-    unsigned.invoice.signature = InvoiceSignature::Valid;
     let said = check(unsigned.clone()).await.unwrap();
-    assert_eq!(said.signature, InvoiceSignature::Unsigned);
+    assert!(!said.signed);
     let pay = |invoice: &IssuedInvoice, ok: bool, id: &str| {
         let mut r = t.pay(id);
         r.pay = ZetherTaxPay::Invoice {
@@ -1677,7 +1671,7 @@ async fn ztax_invoice_signature_wallet_only() {
 }
 
 /// OPL-0010, 6: the review and the prepare check an invoice's signature themselves, before anything is read. A payee put in its
-/// place is refused whatever the caller says of the signature, and a word for a signature that is not there makes none.
+/// place is refused, and an invoice without a signature is one that is not signed.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_invoice_checked_by_review() {
     let t = T::one().await;
@@ -1691,7 +1685,6 @@ async fn taxpay_invoice_checked_by_review() {
         tax_amount: None,
         reference: None,
         valid_until: None,
-        signature: InvoiceSignature::Valid,
     };
     let mut r = t.pay("a");
     let pay = |i: IssuedInvoice| ZetherTaxPay::Invoice {

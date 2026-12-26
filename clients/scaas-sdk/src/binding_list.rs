@@ -166,7 +166,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether")] async zether_tax_credits / zether_tax_credits_blocking (r: ZetherTaxCreditsRequest) -> ZetherTaxCredits;
                 #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
                 #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> IssuedInvoice;
-                #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, i: IssuedInvoice) -> TaxInvoice;
+                #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, i: IssuedInvoice) -> CheckedInvoice;
                 #[cfg(feature = "zether")] async prepare_zether_shield / prepare_zether_shield_blocking (r: ZetherShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_wrap_shield / prepare_zether_wrap_shield_blocking (r: ZetherWrapShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_roll_over / prepare_zether_roll_over_blocking (r: ZetherRollOver) -> Arc<Prepared>;

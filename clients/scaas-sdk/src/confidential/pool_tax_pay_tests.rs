@@ -14,9 +14,7 @@ use crate::confidential::zether_tax::tests::kem_holder;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
 use crate::op::{ConfirmPayerLink, OpState, SubmitPath};
 use crate::tax::fit::{TaxFit, TaxFitOffer};
-use crate::tax::invoice::{
-    request, InvoiceChoice, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
-};
+use crate::tax::invoice::{request, InvoiceChoice, InvoiceSigned, IssuedInvoice, TaxInvoice};
 use crate::wallet::Envelope;
 use crate::{ChainProfile, GasBase, GasPerByte, GasRows, GasTable};
 use alloy::primitives::U256;
@@ -1126,7 +1124,6 @@ async fn zpool_tax_cross_route_pay_id_warning() {
             tax_amount: None,
             reference: Some(opened()),
             valid_until: None,
-            signature: InvoiceSignature::Unsigned,
         };
         let pay = ZetherTaxPay::Invoice {
             invoice: s.issued(invoice),
@@ -1144,7 +1141,6 @@ async fn zpool_tax_cross_route_pay_id_warning() {
         let mut forged = note.clone();
         if let ZetherTaxPay::Invoice { invoice, .. } = &mut forged.pay {
             invoice.invoice.to = hex(&s.ua(FEE));
-            invoice.invoice.signature = InvoiceSignature::Valid;
         }
         forget(s.c());
         assert_eq!(code(s.review(&forged).await), "QrSignatureInvalid");

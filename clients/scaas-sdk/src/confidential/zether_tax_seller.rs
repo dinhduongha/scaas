@@ -15,7 +15,7 @@ use super::{handle, set, ZETHER_KIND};
 use crate::line::{malformed, At};
 use crate::op::{addr20, evm, final_block, hex};
 use crate::tax::invoice::{
-    request, InvoiceReference, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
+    request, CheckedInvoice, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxInvoice,
 };
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -403,7 +403,7 @@ impl super::Confidential {
     }
 
     /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
-    /// states no class. It says of itself that it is not signed: only its check says otherwise. Signed with the account's Zether key
+    /// states no class. It claims no check. Signed with the account's Zether key
     /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
     /// no invoice has.
     pub async fn zether_tax_invoice(
@@ -432,7 +432,6 @@ impl super::Confidential {
                     tax_amount: r.tax_amount,
                     reference,
                     valid_until: r.valid_until,
-                    signature: InvoiceSignature::Unsigned,
                 };
                 let q = request(&invoice, chain_id)?;
                 q.digest().map_err(|_| SdkError::QrMalformed)?;
@@ -461,7 +460,7 @@ impl super::Confidential {
         &self,
         chain: String,
         i: IssuedInvoice,
-    ) -> Result<TaxInvoice, SdkError> {
+    ) -> Result<CheckedInvoice, SdkError> {
         let (_, chain_id, _) = evm(&self.sdk, &chain)?;
         i.checked(chain_id)
     }
