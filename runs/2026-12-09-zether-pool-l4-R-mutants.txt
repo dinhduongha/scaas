@@ -1,0 +1,51 @@
+# R mutants at commit f62fdeecd (name | outcome | test)
+deposit-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test sigma calls_fresh_per_role
+withdraw-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test sigma calls_fresh_per_role
+plain-withdraw-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test sigma plain_withdraw_blinded_anew
+blinding-seeded-beside-fresh-nonces | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test sigma calls_fresh_per_role
+nonces-seeded-beside-a-fresh-blinding | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test sigma calls_fresh_per_role
+taxed-withdraw-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test tax_memo tax_product_calls_share_nothing
+plain-prover-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --locked --offline -j2 --features test-hooks --test bench fresh_proofs_verify_from_bytes
+zether-call-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_zether_state two_debits_of_one_request_share_no_nonce
+zether-nonces-not-drawn | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_zether_state two_debits_of_one_request_share_no_nonce
+zether-tax-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test ztax_build ztax_two_proofs_of_one_payment
+hidden-deposit-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden two_product_deposits_share_nothing
+hidden-deposit-proof-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden no_nonce_from_caller
+pqz-call-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz two_proofs_differ
+token-key-call-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k a_token_key_without_the_opening
+token-key-tax-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_payment_by_a_token_key
+registry-key-tax-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_rebuild_after_change_fresh_salt
+handle-tax-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_rebuild_after_change_fresh_salt
+handle-transfer-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k two_proofs_of_one_debit_differ
+handle-migration-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k rotation_with_pending_credits
+handle-burn-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k burn_unwrap_and_refresh
+handle-registration-seeded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k registration_state_only_registers
+21 mutants, 21 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51944332638, 5 cells; the log of every kill read: a failed test, no signal, no deadline.
+# Inventory: every entry through which the product makes a proof, and the test that two of its proofs share no randomness.
+# "by reading": that the entry draws from the operating system is read in the code; the test and its mutant are the rest.
+# All entries draw from the operating system (by reading). [R] = a row of this list fixes the seed there; [no row] = the
+# test alone, no mutant of this list.
+# Zether pool
+#   deposit: calls_fresh_per_role, nonce_log_no_repeat, no_nonce_from_caller [R]
+#   withdraw, hidden or with a link: calls_fresh_per_role [R]
+#   plain withdraw: plain_withdraw_blinded_anew [R]
+#   taxed withdraw, its link and range proofs with it: tax_product_calls_share_nothing [R]
+#   ragequit: byte_entry (list 18 of L3, rqb-product-seeded)
+#   plonk::prove: fresh_proofs_verify_from_bytes [R]
+# Classical Zether
+#   transfer, multi transfer, burn: two_debits_of_one_request_share_no_nonce [R]
+#   taxed payment: ztax_two_proofs_of_one_payment [R]
+#   hidden deposit: two_product_deposits_share_nothing, with an auditor (without one A_aud and A_Daud are O by format) [R]
+# PQZ
+#   facade call: two_proofs_differ [R]
+#   token key, call and tax: a_token_key_without_the_opening, tax_payment_by_a_token_key [R]
+#   registry key's and scoped handle's tax: tax_rebuild_after_change_fresh_salt [R]
+#   handle transfer: two_proofs_of_one_debit_differ; burn and refresh: burn_unwrap_and_refresh [R]
+#   handle migration: rotation_with_pending_credits; registration: registration_state_only_registers [R]
+#   hidden deposit, step 1: every_deposit_draws_its_salt [no row here; list 13 of the PQZ pool's L3]; the product cannot prove one statement twice there, its
+#   salt is always new (by reading)
+# PQZ pool
+#   NOTE-IN, NOTE-OUT, withdraw, link, ragequit, tax: one prove for all (by reading), under
+#   real_prove_refused_when_randomness_fails_or_is_zero, step_b_reads_salt_from_record, fresh_differs, pool_tax_dispatch
+#   [no row]; its mutant b-seed-fixed-in-release is in list 16 of the PQZ pool's L0 and L1

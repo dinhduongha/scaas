@@ -6,3 +6,7 @@ ded-list-kept-in-clear | survived | CARGO_INCREMENTAL=0 ../../scripts/capped car
 ded-list-kept-in-clear | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_dedications::tests::dedications_confirmed_and_kept
 1 mutants, 0 killed, 1 survived (0 killed elsewhere), 0 not loaded
 # CI run 51933471362, 1 cell; the test was too weak for this row, not the code wrong.
+# 12 mutants at commit f62fdeecd (name | outcome | test)
+ded-list-kept-in-clear | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_dedications::tests::dedications_confirmed_and_kept
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51944329698, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
