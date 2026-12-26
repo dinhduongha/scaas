@@ -1099,6 +1099,16 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
   as every amount the CLI takes: what the CLI prints of a command's flags (`scaas commands`; it has no other help
   text today) says of every flag whose value names a payment (its id, its payee, an amount, a `pay_no`, so an
   inline `--payment` too) that the machine's process list shows its value while the command runs.
+- **An answer that holds a `salt` is written as the invoice is** (controller call 2026-12-26; review row ALL-6). Which
+  commands those are is fixed by the answer's type, never by its value: the issued invoice, the read of credits (a
+  credit carries its `reference`, which holds the `salt`) and the match (its `reference`). Each writes its answer to a
+  new file the caller names, created in one step, exclusive and owner-only (an existing path or a symlink there is
+  `Argument`, the destination unchanged), or to standard output only when the caller asks for that by name; with
+  neither it is `Argument` before any read, signature or confirm. Written to a file, the answer is in no other sink:
+  not standard output, not standard error, not the `--json` answer, which names the file. A command of this part whose
+  answer type holds no `salt` prints as every other command. The two sink flags are the CLI's own, as a record's file
+  form is: the flags' test lists them beside the SDK type's fields, for these commands alone. Task 20's Step 0 builds
+  it and holds its tests and mutants.
 - **Two spellings, neither changed by the CLI.** A command's flags and its `--json` answer carry the SDK's own
   field names (`tax_class`, `pay_id`, `from_ua` in a credit; `class` in the amounts). The job is the SDK's: the
   struct's names in Solidity's spelling (`taxClass`, `payId`) under `op.args.args`, and `auditorUA`, `auditorCheck`
@@ -1183,7 +1193,7 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 
 **Commands (built, no test of their own), reading but for the invoice's:** `confidential zether-tax-credits`
 (`Confidential::zether_tax_credits`; one flag per field of its request: `--seed`, `--account`, `--chain`, `--token`,
-`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (the credit as the read printed it,
+`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (the credit as the read wrote it,
 and `meant`: the invoice's net, class and reference; `meant` holds a `salt`, and so does a credit with its
 reference: each from its file form, this part's frame); `confidential zether-tax-invoice`, class `sign` (one flag
 per field of its request: the seed's name and the account, the chain, the token, the price, the tax as a rate or
@@ -1194,10 +1204,13 @@ process-list note; the `salt` is the SDK's own and is in no input); `confidentia
 **Required properties:** a seller and a tax account read with the same command, each under its own seed's name and
 account. The answer's `credits` (at most 64 a call), `refused` (the positions of credits whose words do not hold
 together or are above the bound: positions, never a value), `handled` (what the next call takes) and `complete` are
-printed as given. A credit names its `receiver` (`Payee`, `TaxAccount`, `FeePayee`) by that word and its own leg's
+given unchanged, in the sink this part's frame names for an answer that holds a `salt`: a credit's `reference`
+holds one, so the read of credits never prints to standard output unasked. A credit names its `receiver`
+(`Payee`, `TaxAccount`, `FeePayee`) by that word and its own leg's
 amount alone: the command derives no net, tax or rate for a tax account; a credit with no envelope it can open
 prints no reference, never an empty one. `--handled` is the caller's count: the command keeps none and defaults
-none. `zether-tax-match` prints `net`, `class`, `reference` and `paid` as given (the seller delivers on `paid`
+none. `zether-tax-match` gives `net`, `class`, `reference` and `paid` unchanged, in that sink too (the seller
+delivers on `paid`
 alone) and answers `Argument` for a tax account's or a fee payee's credit. The invoice command prints the invoice
 with what it states, which is no class; unsigned, it says so. No oracle
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): after a read or a match the command makes no request, the fake
@@ -1208,7 +1221,8 @@ call signs with the account's Zether key, the key that also spends, so the comma
 before the SDK call like every other one ([scaas-cli.md](../../clients/scaas-cli.md#CLI-SDK-0017) §2 "Confirm
 classes", which holds over the built command). It is class `sign` and asks at every call, as the class does: the
 CLI branches on no input's value. Answered `n`: `NotConfirmed`, nothing signed and no invoice printed; `y`: one
-invoice; `--yes` answers. **Where the invoice goes** (controller call 2026-12-26). The invoice holds its `salt`,
+invoice; `--yes` answers. **Where the invoice goes** (controller call 2026-12-26; this part's frame says it for
+every answer that holds a `salt`, the credits and the match among them). The invoice holds its `salt`,
 so it is written to a new file the caller names, created in one step, exclusive and owner-only, as Task 9 writes
 the view key's export (an existing path or a symlink there is `Argument`, the destination unchanged): the file the
 other commands read. It goes to standard output only when the caller asks for that by name. With neither, the
@@ -1222,10 +1236,13 @@ not standard output, not standard error, not the `--json` answer, which names th
   one invoice, the control) and `invoice_goes_to_an_owner_only_file` (the created file's mode; an existing path and
   a symlink each `Argument` with the target's bytes and mode unchanged; no sink named: `Argument`, nothing asked;
   written to a file, the `salt` in neither output nor the `--json` line; standard output asked for by name: there,
-  the control). Mutants (`ZPL6_TASK=20-0`, list `20-0.py`, its own record), each killed by those tests in this
+  the control; the same four cases for the read of credits, one credit carrying its reference, and for the match:
+  the `salt` in neither output unless standard output was asked for by name).
+  Mutants (`ZPL6_TASK=20-0`, list `20-0.py`, its own record), each killed by those tests in this
   lane's tree: `invoice-signs-before-the-answer` (the confirm asked after the SDK call), `invoice-file-0644` (the
   mode widened), `invoice-overwrites` (an existing file written through), `invoice-stdout-unasked` (standard
-  output the default sink).
+  output the default sink), `credits-print-the-salt` (the read of credits printed as before, to standard output
+  with no sink named).
 
 - [ ] **Step 1: tests:** two pages of credits (65 of them: 64, then 1, `complete` on the second alone); a refused
   credit beside a good one; one payment read by its payee, by its tax account and by its fee payee; the match's
