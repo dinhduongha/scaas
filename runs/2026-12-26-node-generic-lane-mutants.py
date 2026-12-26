@@ -437,6 +437,13 @@ MUTANTS = [
         LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
     ),
     m(
+        "sent-job-refused-once-is-dead",
+        "external_pull.rs",
+        "if !job.sent && !m.contains_key(&job.id) {",
+        "if true || !job.sent && !m.contains_key(&job.id) {",
+        LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
+    ),
+    m(
         "near-validity-period-assumed",
         "adapters/near.rs",
         'let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;',

@@ -614,7 +614,12 @@ pub(crate) async fn rejoin(
         signed: None,
         nonce: j.nonce,
     };
-    follow(adapter, external_pull, f, Ok(()), None).await;
+    if follow(adapter, external_pull, f, Ok(()), None)
+        .await
+        .is_some()
+    {
+        external_pull.sent_before(j.job_id);
+    }
 }
 
 /// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
@@ -1331,7 +1336,13 @@ pub(crate) async fn step_once(
         Err(SimError::Revert(r)) => {
             let v = match job.sent && unreadable(adapter, &job, until) {
                 true => Verdict::Consumed(Some(unread_end(&r))),
-                false => adapter.revert_verdict(&job, r).await,
+                false => match adapter.revert_verdict(&job, r).await {
+                    // sent before, and not seen as done: a node behind may answer so; the attempt counts, the poll goes past it
+                    Verdict::Dead(e) if !external_pull.refused_for_good(&job) => {
+                        Verdict::Hold(format!("sent before; {e}"), now() + UNREAD_WAIT)
+                    }
+                    v => v,
+                },
             };
             let back = end(external_pull, job.id, v).await;
             return Ok(back.map_or(Step::Done, Step::Retry));
@@ -1431,9 +1442,11 @@ pub(crate) async fn step_once(
         signed: Some(&signed),
         nonce: Some(seq),
     };
-    Ok(follow(adapter, external_pull, f, sent, breaker)
-        .await
-        .map_or(Step::Done, Step::Retry))
+    let back = follow(adapter, external_pull, f, sent, breaker).await;
+    if back.is_some() {
+        external_pull.sent_before(job.id);
+    }
+    Ok(back.map_or(Step::Done, Step::Retry))
 }
 
 /// Indexer chung cho adapter không phải EVM: đỉnh final → event → `chain_event_ingest`.
@@ -2368,8 +2381,9 @@ pub(crate) mod tests {
         /// a transaction sent here shows no receipt until its landed slot was read this many times
         receipt_after: u32,
         slot_reads: std::sync::atomic::AtomicU32,
-        /// job 6's `op_consumed` reads; the first comes from a state before its transaction
+        /// job 6's `op_consumed` reads; the first `op_behind` come from a node that has not seen its transaction
         op_reads: std::sync::atomic::AtomicU32,
+        op_behind: u32,
         /// `0x01`'s statuses while it has not landed, then `Unknown`
         statuses: Mutex<std::collections::VecDeque<TxStatus>>,
         /// `unread_clock`'s answers (`None`: unread), the last repeated
@@ -2391,6 +2405,7 @@ pub(crate) mod tests {
             receipt_after: 0,
             slot_reads: Default::default(),
             op_reads: Default::default(),
+            op_behind: 1,
             statuses: Default::default(),
             clock: Mutex::new(clock.iter().copied().collect()),
         }
@@ -2484,7 +2499,7 @@ pub(crate) mod tests {
             let asked = self
                 .op_reads
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(Some(asked > 0 && self.ours_landed()))
+            Ok(Some(asked >= self.op_behind && self.ours_landed()))
         }
         async fn unread_clock(&self) -> Result<(u64, u64)> {
             let mut q = self.clock.lock().unwrap();
@@ -2650,25 +2665,46 @@ pub(crate) mod tests {
 
     /// The slot was used by the job's own transaction, its receipt late. The receipt is asked again after each read that finds the
     /// slot used, before the job is put back: shown then, `mined`. Never shown, and the subject's nonce first read in an older state:
-    /// put back, and its second build, refused as already used, ends `consumed`. Never `dead`, and sent once.
+    /// put back, and its second build, refused as already used, ends `consumed`. Never `dead`, and sent once. Refused with the nonce
+    /// still read as unused: put back again for a minute, and `dead` only when a claim after it reads the same.
     #[tokio::test]
     async fn a_slot_used_by_the_jobs_own_transaction_is_never_dead() {
-        for (receipt_after, want) in [
-            (2, vec!["signed", "mined"]),
-            (u32::MAX, vec!["signed", "queued", "consumed"]),
+        for (receipt_after, op_behind, want) in [
+            (2, 1, vec!["signed", "mined"]),
+            (u32::MAX, 1, vec!["signed", "queued", "consumed"]),
+            (
+                u32::MAX,
+                3,
+                vec!["signed", "queued", "queued", "queued", "consumed"],
+            ),
+            (
+                u32::MAX,
+                u32::MAX,
+                vec!["signed", "queued", "queued", "queued", "dead"],
+            ),
         ] {
             let mut a = slots(Family::Cosmos, 7, &[None]);
-            a.receipt_after = receipt_after;
+            (a.receipt_after, a.op_behind) = (receipt_after, op_behind);
             let mut job = timed_job(now() + 600);
             job["id"] = serde_json::json!(6);
             let (pull, o) = slots_pull(vec![job.clone()]).await;
             let inflight = InflightSet::default();
             let steps = async {
-                let step = step_once(&a, &pull, 0, "n#0", None, &inflight).await;
-                if matches!(step.unwrap(), Step::Retry(_)) {
-                    o.lock().unwrap().jobs.push(job);
+                for round in 0..4 {
                     let step = step_once(&a, &pull, 0, "n#0", None, &inflight).await;
-                    assert!(matches!(step.unwrap(), Step::Done));
+                    let back = matches!(step.unwrap(), Step::Retry(_));
+                    assert!(!back || round == 0, "the lane goes on");
+                    if reported(&o, 6).0.last().unwrap() != "queued" {
+                        break;
+                    }
+                    if round > 0 {
+                        assert!(pull.held_until(6).unwrap() > now() + 50);
+                        pull.hold(6, 0);
+                    }
+                    if round == 2 {
+                        pull.refused_earlier(6, 60);
+                    }
+                    o.lock().unwrap().jobs.push(job.clone());
                 }
             };
             let ended = tokio::time::timeout(Duration::from_secs(10), steps).await;

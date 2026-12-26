@@ -19,6 +19,9 @@ pub struct ExternalPull {
     /// asks for as many rows more. ponytail: in memory, so a restart looks at each once; the pull path hands at most 50 rows, so
     /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap).
     held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
+    /// Jobs put back after a send, by id, and the second of the first refused build since ([`ExternalPull::refused_for_good`]).
+    /// ponytail: in memory, so a restart starts that minute anew and a job that ends another way leaves its row.
+    refused: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Option<u64>>>>,
 }
 
 /// The most rows `relay_poll` hands (job-api.md).
@@ -305,6 +308,7 @@ impl ExternalPull {
             key,
             queue: None,
             held: Default::default(),
+            refused: Default::default(),
         })
     }
 
@@ -406,6 +410,38 @@ impl ExternalPull {
         if let Ok(mut h) = self.held.lock() {
             h.insert(id, next);
         }
+    }
+
+    /// Job `id` is back in the queue after a send of this process.
+    pub fn sent_before(&self, id: i64) {
+        if let Ok(mut m) = self.refused.lock() {
+            m.insert(id, None);
+        }
+    }
+
+    /// Whether a refused build ends `job`: at once when it was never sent, else a minute after the first such refusal, since one URL
+    /// may hide a node that has not seen its transaction yet.
+    pub fn refused_for_good(&self, job: &Job) -> bool {
+        let Ok(mut m) = self.refused.lock() else {
+            return false;
+        };
+        if !job.sent && !m.contains_key(&job.id) {
+            return true;
+        }
+        let now = crate::submit::now();
+        let first = *m.entry(job.id).or_default().get_or_insert(now);
+        let over = now >= first + crate::guard::UNREAD_WAIT;
+        if over {
+            m.remove(&job.id);
+        }
+        over
+    }
+
+    /// Moves the first refusal of job `id` `by` seconds back.
+    #[cfg(test)]
+    pub fn refused_earlier(&self, id: i64, by: u64) {
+        let mut m = self.refused.lock().unwrap();
+        *m.get_mut(&id).unwrap().as_mut().unwrap() -= by;
     }
 
     #[cfg(test)]
