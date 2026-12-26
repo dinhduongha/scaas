@@ -1414,22 +1414,38 @@ fn calls_stopped(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>) -
 }
 
 /// NODE-GW-0011 "A row never leased still ends", as the EVM lane's `end_expired`: each expired row of the own queue, by one read of
-/// the chain and through a lease. It sends nothing, so it runs whatever the breaker.
+/// the chain and through a lease. It sends nothing, so it runs whatever the breaker. One put back after a send is leased first, asked
+/// for by its transactions, and ends as a claimed job ([`settle_sent`], [`claim_end`]).
 async fn end_expired(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
     lane: usize,
     worker: &str,
+    breaker: Option<&Mutex<Breaker>>,
     inflight: &InflightSet,
 ) -> Result<()> {
     let chain = adapter.chain_key().into();
-    for (id, job) in external_pull.expired(chain, worker, WINDOW).await? {
+    for (id, sent, job) in external_pull.expired(chain, worker, WINDOW).await? {
+        let bad = |why: String| match unread_claim(&sent, &why) {
+            Some(e) => Verdict::Consumed(Some(e)),
+            None => Verdict::Dead(why),
+        };
         let v = match job {
-            Err(e) => Verdict::Dead(format!("bad payload: {e:#}")),
+            Err(e) => bad(format!("bad payload: {e:#}")),
             // in flight on another path, which may still land
             Ok(j) if job_digest(&j).is_some_and(|d| inflight.contains(&d)) => continue,
             Ok(j) => match adapter.ops_digest(&j).await {
-                Err(SimError::Revert(e)) => Verdict::Dead(format!("bad payload: {e}")),
+                Err(SimError::Revert(e)) => bad(format!("bad payload: {e}")),
+                _ if sent != Sent::No => {
+                    if external_pull.relay_claim(&[id], worker).await? == [id] {
+                        let ended = settle_sent(adapter, external_pull, &j, lane, breaker).await;
+                        if ended.is_none() {
+                            let v = claim_end(adapter, external_pull, &j, lane, None).await;
+                            end(external_pull, id, v).await;
+                        }
+                    }
+                    continue;
+                }
                 _ => {
                     let read = adapter.expiry(&j, lane).await;
                     expiry_verdict(adapter, &j, read, None).await
@@ -1458,7 +1474,7 @@ pub(crate) async fn step_once(
     breaker: Option<&Mutex<Breaker>>,
     inflight: &InflightSet,
 ) -> Result<Step> {
-    end_expired(adapter, external_pull, lane, worker, inflight).await?;
+    end_expired(adapter, external_pull, lane, worker, breaker, inflight).await?;
     if breaker.is_some_and(|k| {
         k.lock()
             .map(|mut k| k.open(now()))
@@ -3081,6 +3097,47 @@ pub(crate) mod tests {
             let row = store.job(own).await.unwrap().unwrap();
             let end = crate::store::State::Dead;
             assert_eq!(row.state, end, "{restart}: {:?}", row.last_error);
+        }
+    }
+
+    /// Row N1 at the expiry step: an own row put back after a send whose outcome is unknown, its deadline past before its next lease, ends
+    /// as a claimed job: with no record to read `consumed`, with the hash, never `dead`. Control: its nonce read unused past its
+    /// deadline.
+    #[tokio::test]
+    async fn an_expired_own_row_that_was_sent_is_not_dead_without_a_record() {
+        use crate::external_pull::tests::{own_job_until, own_store};
+        for (consumed, end) in [(None, "consumed"), (Some(false), "dead")] {
+            let store = own_store("sui:t", "sui", "pk:aa").await;
+            let until = now() + 2;
+            let op = serde_json::json!({"op_kind": "pay", "valid_until": until});
+            let own = own_job_until(&store, "sui:t", 9, op, until as i64).await;
+            let queue = crate::external_pull::OwnQueue {
+                store: store.clone(),
+                chain_key: "sui:t".into(),
+                labels: [("n#0".to_string(), "pk:aa".to_string())].into(),
+                mem: Default::default(),
+            };
+            let (pull, o) = fake_external_pull(Fake::default()).await;
+            let pull = pull.with_queue(queue);
+            let read = match consumed {
+                None => Expiry::NoRead(crate::typed::Bound::Time(until), true, None),
+                Some(_) => NOT_SPENT_PAST,
+            };
+            let a = Racy {
+                rejected_again: true,
+                reads: Mutex::new([Some(read)].into()),
+                ..racy(false, consumed, &[false], &[TxStatus::Unknown])
+            };
+            claimed_from(&a, &pull, &o).await;
+            let row = store.job(own).await.unwrap().unwrap();
+            assert_eq!(row.state.as_str(), "queued", "{:?}", row.last_error);
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            claimed_from(&a, &pull, &o).await;
+            let row = store.job(own).await.unwrap().unwrap();
+            let e = row.last_error.unwrap_or_default();
+            assert_eq!(row.state.as_str(), end, "{e}");
+            assert_eq!(e.ends_with("sent 0x0f"), end == "consumed", "{e}");
+            assert_eq!(a.signs.load(std::sync::atomic::Ordering::SeqCst), 1);
         }
     }
 

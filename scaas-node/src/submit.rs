@@ -3113,15 +3113,18 @@ impl Submitter {
             Ok(r) => r,
             Err(e) => return warn!("expired rows: {e:#}"),
         };
-        for (id, job) in rows {
-            let sent = job.as_ref().map_or(SentBefore::No, SentBefore::row);
+        for (id, sent, job) in rows {
             let work = job.and_then(|j| self.guard.work(&j, self.cfg.fee_recipient));
             let mut w = match work {
                 Ok(w) => w,
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
+                    let (state, why) = match crate::adapter::unread_claim(&sent, &why) {
+                        Some(e) => ("consumed", e),
+                        None => ("dead", why),
+                    };
                     if self.lease(id).await {
-                        self.report(id, "dead", None, None, Some(why)).await;
+                        self.report(id, state, None, None, Some(why)).await;
                     }
                     continue;
                 }

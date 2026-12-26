@@ -111,6 +111,9 @@ pub struct QueueMem {
     paused: std::sync::atomic::AtomicBool,
 }
 
+/// An expired row of the own queue: its job id, whether one of its transactions was journaled, and its job.
+type Expired = (i64, Sent, Result<Job>);
+
 impl OwnQueue {
     /// The lane's `Job` of a stored row: `{"id": -uid, "kind", "digest", "op": <the stored op>}`, or the fields of a
     /// `ua_metatx` struct job as they are (`/v1/ua-metatx`), which name no `entry`. A row claimed
@@ -168,7 +171,7 @@ impl OwnQueue {
     }
 
     /// The next `limit` expired rows of the lane (NODE-GW-0011 "A row never leased still ends"), after those of the round before.
-    async fn expired(&self, worker: &str, limit: u32) -> Result<Vec<(i64, Result<Job>)>> {
+    async fn expired(&self, worker: &str, limit: u32) -> Result<Vec<Expired>> {
         self.pay_owed().await;
         let Some(label) = self.labels.get(worker) else {
             return Ok(vec![]);
@@ -195,7 +198,12 @@ impl OwnQueue {
         // the last window: the next round starts over
         let last = rows.last().filter(|_| rows.len() == limit as usize);
         after(Some(last.map_or(0, |r| r.uid)));
-        Ok(rows.iter().map(|r| (-r.uid, Self::job(r))).collect())
+        let sent = |r: &crate::store::JobRow| match r.attempt_count {
+            0 => Sent::No,
+            _ => Sent::Yes(vec![]),
+        };
+        let rows = rows.iter().map(|r| (-r.uid, sent(r), Self::job(r)));
+        Ok(rows.collect())
     }
 
     /// Reports the store did not take, once more: a row whose end is known neither holds its place nor its digest.
@@ -679,18 +687,18 @@ impl ExternalPull {
 
     /// The expired rows of the own queue `worker`'s lane ends this round (NODE-GW-0011), at most `limit`, held ones left out; `Err`: a
     /// payload that is no job.
-    pub async fn expired(
+    pub(crate) async fn expired(
         &self,
         chain: Value,
         worker: &str,
         limit: u32,
-    ) -> Result<Vec<(i64, Result<Job>)>> {
+    ) -> Result<Vec<Expired>> {
         let Some(q) = self.queue.as_ref().filter(|q| q.serves(&chain)) else {
             return Ok(vec![]);
         };
         let held = self.held_now();
         let mut rows = q.expired(worker, limit).await?;
-        rows.retain(|(id, _)| !held.contains(id));
+        rows.retain(|r| !held.contains(&r.0));
         Ok(rows)
     }
 
@@ -990,6 +998,16 @@ pub(crate) mod tests {
 
     /// Plan T28: a `~gateway` `signed_op` row as the gateway writes it (origin key = digest).
     pub(crate) async fn own_job(st: &crate::store::Store, key: &str, digest: u8, op: Value) -> i64 {
+        own_job_until(st, key, digest, op, 4_000_000_000).await
+    }
+
+    pub(crate) async fn own_job_until(
+        st: &crate::store::Store,
+        key: &str,
+        digest: u8,
+        op: Value,
+        valid_until: i64,
+    ) -> i64 {
         let payload = serde_json::to_vec(&op).unwrap();
         let j = crate::store::NewJob {
             namespace: GATEWAY_NAMESPACE.into(),
@@ -1005,7 +1023,7 @@ pub(crate) mod tests {
             digest: Some([digest; 32]),
             payload_hash: alloy::primitives::keccak256(&payload).0,
             payload,
-            valid_until: 4_000_000_000,
+            valid_until,
             valid_until_block: None,
             lane_hint: None,
             bus_scope: "restricted".into(),

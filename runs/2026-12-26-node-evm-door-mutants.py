@@ -190,6 +190,13 @@ MUTANTS = [
         "                0,\n",
         LN + "row_with_its_digest_in_flight_is_skipped_and_read_past",
     ),
+    m(
+        "expired-sent-row-ended-as-never-sent",
+        "adapter.rs",
+        "_ if sent != Sent::No => {",
+        "_ if false && sent != Sent::No => {",
+        "adapter::tests::an_expired_own_row_that_was_sent_is_not_dead_without_a_record",
+    ),
 ]
 
 if __name__ == "__main__":
