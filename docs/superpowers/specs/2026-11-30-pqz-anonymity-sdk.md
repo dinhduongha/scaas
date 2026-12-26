@@ -821,12 +821,54 @@ slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list u
 [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md) (failover by default, never mixing nodes; the strict-majority option where
 the client sets it), as §10's admission reads; a read that cannot be made sends nothing (`RECIPIENT_UNVERIFIED`).
 **Paths come from configuration:** per chain and verifier or member UA, the client's configuration names the signer's
-endpoints (the chain profile's verifier list, [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), asked in order
+endpoints (the chain profile's signer list, the Change below;
+[CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), asked in order
 with failover, and the stores (VS-0036 adapters) it puts requests into (never a disclosure's request, VS-0030); nothing names a path on chain. The verdict needs
 no majority: it is self-authenticating (`requireAuthorized`). The token refuses a verdict of a verifier it no longer
 names, of another epoch or of a changed shape (CTR-PQZ-0028, VS-0054), so neither the client nor the service pre-checks
 those (VS-0018). **A pool wallet never calls a pool statement view** with its own note values: it builds the statement
 locally (PQP-0092), and only a verifier, a relayer or a test calls the views (R1-2).
+
+<a id="pqz-signers"></a>**Change (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED, not built):
+the signers' paths are a field of the chain profile.** As built no production build names a signer's path: the
+SDK's table of them is filled by tests alone, so every `OFFCHAIN` operation is `at-send` without a word of why,
+and no signer of an `OFFCHAIN` token is counted. The chain profile's `verifiers` is one list for the chain,
+asked in the request's first form, and names no signer UA: it stays the `at-send` path and is not this field.
+
+- **The field** (feature `pqz`): `pqz_signers`, a list, empty by default. An entry names one signer of the
+  chain: `ua`, the verifier's or the `msig` member's UA (`0x` and 64 hex digits); `endpoints`, asked in order
+  with failover; and three caps its operator tells, each optional: `sig_max` (absent: 7,856 B, the least any
+  signer sets, VS-0005), `request_max_secs` (absent: 600, VS-0004's default) and `valid_max_secs` (absent: 300,
+  the least that (d) of PQP-0098 counts, since VS-0004 gives that cap no default: a `verdictValidUntil` within
+  it is in range at every signer that is counted). It is release data of the app, as `verifiers` and `tokens`
+  are. It holds no secret but an endpoint's own credential, which no log line and no `Debug` output shows.
+- **Refused at `Sdk::open`:** `Argument` for a `ua` of another form and for one UA twice in a chain;
+  `EndpointScheme` for an endpoint that is not HTTPS, loopback excepted. An entry without an endpoint is read:
+  its signer has no path and is not counted (PQP-0098 (a)).
+- **No store yet.** No store adapter is built (VS-0036), so the field names endpoints alone; a store's path is
+  SPECIFIED with its adapter.
+- **Without a path the SDK says so by name.** A signer the profile gives no path is not counted and not asked
+  (PQP-0098). On an `OFFCHAIN` token none of whose signers has one: `pqz_anon_availability` answers "not
+  available" with the signers as unreached; a hidden deposit is `AnonDepositUnavailable` before step 1, zero
+  sends; a ragequit is refused at its admission by the name its row gives (PQP-0116); a request of an
+  operation already begun is `NO_FITTING_PATH`, zero requests; an operation that would ask a signer is
+  `VerdictRefused`. A plain debit is not refused: its `commitment` is decided from the configuration alone
+  ([lifecycle](2026-12-08-confidential-op-lifecycle.md#OPL-0005)), so it stays `at-send` through `verifiers`,
+  and its review says `at-send` with the reason, that the profile names no path for the token's signers.
+- **An older profile file.** The profile carries no version. A build that knows the field reads a profile
+  without it as the empty list: it opens, and on an `OFFCHAIN` token it gets the answers above. A build that
+  does not know the field, an older one or one without feature `pqz`, refuses the whole profile that carries
+  it, as with `zether_pool`: both file forms refuse a field they do not know. So a release puts the field only
+  into a profile that no such build reads.
+
+*Tests (to write):* `pqz_signers_refused_at_open` (a malformed UA; one UA twice; an HTTP endpoint; the control:
+loopback HTTP opens); `pqz_signers_absent_is_named` (an `OFFCHAIN` token and an empty list: availability
+unreached, the deposit `AnonDepositUnavailable` with zero sends, a debit's review `at-send` with its reason;
+the control: with a path for the token's verifier the deposit is available); `pqz_signers_absent_caps` (an
+entry without caps is counted and asked within 7,856 B, 600 s and 300 s); `profile_without_signers_opens`;
+`profile_with_signers_refused_without_the_feature`. *Mutants:* an empty list leaves `at-send` without its
+reason; the later of two entries of one UA wins; an entry without an endpoint is counted; an absent
+`valid_max_secs` is taken as the largest VS-0004 allows.
 
 <a id="PQP-0098"></a>**PQP-0098 (was the second half of VS-0034) — What a client checks before it counts a signer** (D-V7,
 pool §10; the SDK's and any relayer's rule). For each signer a client would count (a single-key verifier, or an `msig`
