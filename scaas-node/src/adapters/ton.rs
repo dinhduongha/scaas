@@ -2282,9 +2282,6 @@ impl TonAdapter {
                 "payload network does not match the chain".into(),
             ));
         }
-        if m.valid_until <= now {
-            return Err(SimError::Revert("signed payload expired".into()));
-        }
         // A payment that could expire in transit (two hops: lane, router, payer wallet; E_EXPIRED) bounces at the
         // relayer's cost: the same floor as the relayed call (Q1); the lane tx expires half of it before the payment.
         if m.valid_until <= now + RELAY_DEADLINE_S {
@@ -2585,9 +2582,6 @@ impl TonAdapter {
             return Err(SimError::Revert(
                 "payload contract/network does not match the job".into(),
             ));
-        }
-        if m.valid_until <= crate::submit::now() {
-            return Err(SimError::Revert("signed payload expired".into()));
         }
         let me = self
             .lane_wallet(lane)
@@ -2937,6 +2931,15 @@ impl ChainAdapter for TonAdapter {
 
     fn lanes(&self) -> &[Lane] {
         &self.lanes
+    }
+
+    /// The `MetaOp`'s own deadline. Past it the job is held `EXPIRY_UNREAD` ([`ChainAdapter::expiry`]'s default): the read of one
+    /// shard block (submit-lanes.md#expiry-family-read, 3) is PLANNED; a spent lane is `consumed` at any time.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        let op = job.op.as_ref().and_then(|o| o["payload"].as_str());
+        let cell = op.and_then(|p| alloy::hex::decode(p.trim_start_matches("0x")).ok());
+        let m = cell.and_then(|b| boc_parse(&b).and_then(|c| parse_metaop(&c)).ok());
+        m.map_or(0, |m| m.valid_until)
     }
 
     /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
@@ -5116,7 +5119,7 @@ mod tests {
             .contains("not bound"));
         assert!(refused(relay_job(25, |m| m.valid_until = 1).0)
             .await
-            .contains("expired"));
+            .contains("must stay valid more than"));
         // the router-bound payment sent as a plain pay is refused (only the router may submit it), so is a non-string kind
         let (plain, _) = pay_job([3; 32], [4; 32], 0, 1, json!({}));
         let mut to_router = plain.op.clone().unwrap();
@@ -6078,6 +6081,20 @@ mod tests {
             ]),
             ..Default::default()
         }
+    }
+
+    /// submit-lanes.md#expiry-hold: no read of one shard block is built, so nothing ends a GRAM job by time; its own deadline is the
+    /// signed one.
+    #[tokio::test]
+    async fn a_gram_job_past_its_deadline_has_no_read_yet() {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let job = signed_pay();
+        let p = job.op.as_ref().unwrap()["payload"].as_str().unwrap();
+        let p = alloy::hex::decode(p.trim_start_matches("0x")).unwrap();
+        let m = parse_metaop(&boc_parse(&p).unwrap()).unwrap();
+        assert!(m.valid_until > 0);
+        assert_eq!(a.job_valid_until(&job), m.valid_until);
+        assert!(a.expiry(&job, 0).await.is_err());
     }
 
     /// F3: a status, `op_consumed` and the lane sequence are endpoint 0's only: with it down each is unread (asked again;
