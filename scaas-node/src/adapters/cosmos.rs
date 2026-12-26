@@ -86,11 +86,18 @@ pub fn account_address(prefix: &str, pk33: &[u8]) -> String {
     bech32(prefix, &Ripemd160::digest(Sha256::digest(pk33)))
 }
 
+/// The longest contract address and lane query together that are asked for: both go into the request's path, where one of any length
+/// is refused for its length each time. An address is at most 90 characters (BIP-173), a lane 64 hex digits, a payer a few hundred.
+const LANE_QUERY_MAX: usize = 1024;
+
 /// The lane that the payload spends: the token, its `QueryMsg::Nonce` and the op's nonce; `None`: another op than `pay`, whose replay
-/// guard this is not. The signed op decides, never the job's `op_kind`.
+/// guard this is not. The signed op decides, never the job's `op_kind`. JSON without an op is what a later release may read.
 fn lane_of(job: &Job, chain_id: &str) -> Result<Option<(String, Value, u64)>> {
     let p = job.op.as_ref().and_then(|op| payload_of(op).ok());
-    let (_, p) = p.filter(|p| p.1["op"].is_string()).ok_or(NoOperation)?;
+    let (_, p) = p.ok_or(NoOperation)?;
+    if !p["op"].is_string() {
+        return Err(NoReading::new("its payload does not decode here: no op").into());
+    }
     if p["network"] != chain_id {
         return Err(NoReading::new("its payload is of another chain").into());
     }
@@ -101,6 +108,9 @@ fn lane_of(job: &Job, chain_id: &str) -> Result<Option<(String, Value, u64)>> {
         return Ok(None);
     };
     let q = json!({"nonce": {"owner": p["from"], "lane": p["lane"]}});
+    if contract.len() + q.to_string().len() > LANE_QUERY_MAX {
+        return Err(NoReading::new("its payer and lane are longer than any on this chain").into());
+    }
     Ok((p["op"] == "pay").then(|| (contract.to_string(), q, nonce)))
 }
 
@@ -957,7 +967,14 @@ impl CosmosAdapter {
     ) -> Result<std::result::Result<Vec<u8>, String>> {
         let data = alloy::hex::encode(request);
         let path = format!("abci_query?path=%22{path}%22&data=0x{data}&height={height}");
-        let v = self.rpc(&path).await?["response"].take();
+        // a contract that a job names may answer it: read to a bound
+        let (client, probe) = (&self.net.rpc, &self.net);
+        let (status, mut v) = crate::adapter::view_first(client, probe, &path, None).await?;
+        if status != 200 || !v["error"].is_null() || v["result"].is_null() {
+            let said = scaas_rpc::error::endpoint_text(&v["error"].to_string());
+            bail!("rpc {path}: HTTP {status}: {said}");
+        }
+        let v = v["result"]["response"].take();
         if dec(&v["height"]) != Some(height) {
             bail!("the state was not read at block {height}: {}", v["height"]);
         }
@@ -1174,9 +1191,9 @@ impl ChainAdapter for CosmosAdapter {
             return Ok(None);
         };
         let q = base64::engine::general_purpose::URL_SAFE.encode(query.to_string());
-        let (code, v) = self
-            .rest_get(&format!("/cosmwasm/wasm/v1/contract/{contract}/smart/{q}"))
-            .await?;
+        let path = format!("/cosmwasm/wasm/v1/contract/{contract}/smart/{q}");
+        let (client, probe) = (&self.net.rest.client, &self.net.rest);
+        let (code, v) = crate::adapter::view_first(client, probe, &path, None).await?;
         let next = match v["data"].as_u64().filter(|_| code == 200) {
             Some(next) => next,
             // the gateway says no cause the node could rest on: the state at the head does
@@ -3001,10 +3018,52 @@ pub(crate) mod tests {
         let a = adapter_on(&[&url]);
         let mut job = nonce_pay(1, 2_000_000_000);
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, mut later] = crate::adapter::tests::without_op(&job);
+        later["op"]["payload"] = json!(alloy::hex::encode(r#"{"v":2}"#));
         let elsewhere = of_another(nonce_pay(0, 2_000_000_000), "network", json!("other-1"));
-        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
+    }
+
+    /// NODE-LANE-0009: the sender names the contract, and may have deployed it: an answer nested over the reader's depth or longer than the
+    /// bound, by the gateway or in the state, is no reading, never a failed endpoint. So is a payer or a lane that makes the request
+    /// longer than any gateway takes.
+    #[tokio::test]
+    async fn a_cosmos_contract_holds_no_job_by_its_answer() {
+        let deep = (0..80).fold(json!(1), |v, _| json!([v]));
+        let long = "7".repeat(crate::adapter::VIEW_MAX);
+        let mut value = vec![];
+        bytes_field(1, long.as_bytes(), &mut value);
+        let mut job = nonce_pay(0, 2_000_000_000);
+        job["op"]["kind"] = json!("of a later release");
+        for (smart, state) in [
+            (Some(deep), Value::Null),
+            (Some(json!(long)), Value::Null),
+            (None, json!(B64.encode(value))),
+        ] {
+            let url = crate::adapters::stub(move |p, _| {
+                let v = match p {
+                    p if p.contains("/node_info") => json!({"default_node_info": {"network": "c-1"}}),
+                    p if p.contains("/smart/") => match &smart {
+                        Some(v) => json!({"data": v}),
+                        None => return (400, json!({"code": 2, "message": "refused"})),
+                    },
+                    p if p.contains("abci_query") => {
+                        json!({"result": {"response": {"code": 0, "value": state, "height": "77"}}})
+                    }
+                    _ => json!({"result": {"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "77",
+                        "latest_block_time": "2033-05-18T03:33:21Z"}}}),
+                };
+                (200, v)
+            })
+            .await;
+            let a = adapter_rpc(&url, &[&url]);
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
+        let (url, _) = gateway(None).await;
+        for field in ["from", "lane"] {
+            let long = of_another(job.clone(), field, json!("7".repeat(LANE_QUERY_MAX)));
+            crate::adapter::tests::ends_without_a_reading(&adapter_on(&[&url]), &long).await;
+        }
     }
 
     /// `job` with `field` of its signed payload as `v`.

@@ -6551,7 +6551,15 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             .insert((TOKEN, name), 1u64.to_be_bytes().to_vec());
         assert_eq!(a.op_consumed(&j).await.unwrap(), Some(true));
         let e = a.op_consumed(&job(json!({"payload": "0x00"}))).await;
-        assert!(e.unwrap_err().is::<crate::adapter::NoOperation>());
+        assert!(e.unwrap_err().is::<NoReading>());
+        for none in [
+            json!({}),
+            json!({"payload": "0x"}),
+            json!({"payload": "no hex"}),
+        ] {
+            let e = a.op_consumed(&job(none)).await.unwrap_err();
+            assert!(e.is::<crate::adapter::NoOperation>(), "{e:#}");
+        }
     }
 
     proptest::proptest! {
@@ -6674,10 +6682,9 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         };
         let mut job = pay_of(TOKEN, pay(pay_op().network));
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
         let elsewhere = pay_of(TOKEN, pay([9; 32]));
-        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
     }
 
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or whose job names an app

@@ -1839,12 +1839,18 @@ impl ChainAdapter for SuiAdapter {
         let op = signed_op(job, MetaOp::decode, |op, _| {
             (op.op != OP_PAY).then_some("its payload is no pay")
         })?;
+        // the job names the object, whose nesting is its publisher's: over the reader's bound it is no lane
+        let bounded = |e: anyhow::Error| {
+            let over = e.downcast_ref().and_then(crate::adapter::over_bound);
+            over.map_or(e, Into::into)
+        };
         let a = self
             .rpc_first(
                 "sui_getObject",
                 json!([addr_hex(&op.contract), {"showContent": true}]),
             )
-            .await?;
+            .await
+            .map_err(bounded)?;
         // the node does not know `Root.network`, so an Account that is not here may be another network's
         if matches!(a["error"]["code"].as_str(), Some("notExists" | "deleted")) {
             let what = format!("no account {} on this network", addr_hex(&op.contract));
@@ -1863,7 +1869,8 @@ impl ChainAdapter for SuiAdapter {
                 "suix_getDynamicFieldObject",
                 json!([table, {"type": "vector<u8>", "value": op.lane}]),
             )
-            .await?;
+            .await
+            .map_err(bounded)?;
         if f["error"]["code"] == "dynamicFieldNotFound" {
             return Ok(Some(false));
         }
@@ -3040,6 +3047,29 @@ pub(crate) mod tests {
         MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap()
     }
 
+    /// NODE-LANE-0009: the sender names the object, and may have published its type: one nested over the reader's depth is no lane, never a
+    /// failed endpoint.
+    #[tokio::test]
+    async fn a_sui_object_holds_no_job_by_its_nesting() {
+        let deep = (0..80).fold(json!(1), |v, _| json!([v]));
+        let deep = json!({"data": {"content": {"fields": deep}}});
+        for (i, (account, field)) in [(Some(deep.clone()), None), (None, Some(deep))]
+            .into_iter()
+            .enumerate()
+        {
+            let (url, _f) = fake_sui(FakeSui {
+                account,
+                field,
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir(&format!("nested-{i}")));
+            let mut job = pay_of(MetaOp { nonce: 0, ..base() });
+            job["op"]["kind"] = json!("of a later release");
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
+    }
+
     /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
     pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
         let (url, _f) = fake_sui(FakeSui {
@@ -3050,16 +3080,15 @@ pub(crate) mod tests {
         let a = journal_adapter(&url, &tmp_dir("refused-ends"));
         let mut job = pay_of(MetaOp { nonce: 0, ..base() });
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
         let (url, _g) = fake_sui(FakeSui {
             account: Some(json!({"error": {"code": "notExists"}})),
             ..Default::default()
         })
         .await;
         let b = journal_adapter(&url, &tmp_dir("refused-ends-absent"));
-        let mut ends =
-            crate::adapter::tests::ends_of(&a, [job.clone(), undecodable, job.clone()]).await;
+        let jobs = [job.clone(), undecodable, job.clone(), later];
+        let mut ends = crate::adapter::tests::ends_of(&a, jobs).await;
         // this chain does not name its network in what the node reads: the Account is not there
         ends[2] = crate::adapter::tests::claimed(&b, job, false).await;
         ends

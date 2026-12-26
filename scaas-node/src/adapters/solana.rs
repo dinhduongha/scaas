@@ -3879,14 +3879,13 @@ pub(crate) mod tests {
         let a = adapter_on(&[&lane_at(0).await]);
         let mut job = pay_of(MetaOp { nonce: 0, ..base() });
         job["op"]["extra"]["asset"] = json!(b58(&[9; 32]));
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
         let elsewhere = MetaOp {
             nonce: 0,
             network: [9; 32],
             ..base()
         };
-        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere)]).await
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere), later]).await
     }
 
     /// NODE-LANE-0009: a pay that reads, refused for another token in the job: its lane is read first. One of another network, or on another

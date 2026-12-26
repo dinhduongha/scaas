@@ -1176,6 +1176,11 @@ fn relay_call(data: &[u8]) -> Option<RelayCall> {
     })
 }
 
+/// The call that the relay-fee router's `data` relays.
+pub(crate) fn relayed(data: &[u8]) -> Option<Bytes> {
+    relay_call(data).map(|c| c.call)
+}
+
 /// The router rule on a relay fee's inner call (spec 2026-11-02-governance §12.7), both directions: a call on one of
 /// `routers` is a `gov_router` row, and an entry only the router has runs only on one of `routers`.
 pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {

@@ -446,8 +446,8 @@ impl std::fmt::Display for PolicyRefused {
 
 impl std::error::Error for PolicyRefused {}
 
-/// How a job ends that gives no `Work`: `dead` where it says no operation and was never sent, unknown where it is an operation whose nonce
-/// this build cannot find ([`NoReading`]).
+/// How a job ends that gives no `Work`: `dead` where it carries no operation at all and was never sent, unknown where it carries one whose
+/// nonce this build cannot find ([`NoReading`]).
 fn unread_work(sent: &SentBefore, e: &anyhow::Error, why: String) -> (&'static str, String) {
     match crate::adapter::unread_claim(sent, &why) {
         Some(e) => ("consumed", e),
@@ -477,7 +477,7 @@ pub fn work_from_job_with(
         Ok(w) => PolicyRefused::new(why, w).into(),
         Err(e) => match e.downcast::<PolicyRefused>() {
             Ok(p) => PolicyRefused::new(why, *p.work).into(),
-            Err(e) if e.is::<NoReading>() => NoReading::new(why).into(),
+            Err(e) if e.is::<NoReading>() => NoReading::whole(why).into(),
             Err(_) => why,
         },
     })
@@ -533,6 +533,55 @@ fn job_work(
     if let Some(op) = &job.op {
         return op_work(job, op, fee_recipient, services);
     }
+    struct_work(job, fee_recipient).map_err(|e| {
+        let carried = [&job.m, &job.metatx, &job.call, &job.calldata, &job.data];
+        if e.is::<PolicyRefused>() || carried.iter().all(|x| x.is_none()) {
+            return e;
+        }
+        let why = format!("{e:#}");
+        match unbuilt_struct(job) {
+            Some(w) => PolicyRefused::new(why, w).into(),
+            None => NoReading::whole(why).into(),
+        }
+    })
+}
+
+/// What a transfer struct that is refused says of its nonce, whatever else is wrong with it: a later release may land it. Never sent.
+fn unbuilt_struct(job: &Job) -> Option<Work> {
+    let m = match (&job.m, &job.metatx) {
+        (Some(m), None) | (None, Some(m)) => m,
+        _ => return None,
+    };
+    let (token, from) = (job.token?, m.get("from")?);
+    let from = parse("bytes32", from, "from").or_else(|_| parse("address", from, "from"));
+    let from = crate::typed::word_of(&from.ok()?)?;
+    let num = |n: &str| Some(parse("uint256", m.get(n)?, n).ok()?.as_uint()?.0);
+    let until = num("validUntil").map(|u| u.saturating_to());
+    let meta = MetaRef {
+        token,
+        from,
+        batch: num("batch")?,
+        nonce: num("nonce")?,
+        digest: None,
+        ua: true,
+        addr_nonce: false,
+        gov_target: None,
+    };
+    Some(Work {
+        job_id: Some(job.id),
+        to: token,
+        data: Bytes::new(),
+        valid_until: until.unwrap_or(u64::MAX),
+        envelope_until: until.unwrap_or(u64::MAX),
+        enforced_until: until.map(crate::typed::Bound::Time),
+        meta: Some(meta),
+        marks: vec![],
+        entry: false,
+        typed: None,
+    })
+}
+
+fn struct_work(job: &Job, fee_recipient: Option<Address>) -> Result<Work> {
     // a transfer struct under a kind this node does not know (refused by `refuse_shape`) still says its nonce
     if job.kind.as_deref() == Some("ua_metatx") || !known_kind(job) {
         return ua_work(job, fee_recipient);
@@ -3325,6 +3374,11 @@ impl Submitter {
                 guard::Verdict::Consumed(None) => self.report_consumed(&w, "unknown".into()).await,
                 guard::Verdict::Consumed(why) => {
                     self.report(id, "consumed", None, None, why).await;
+                }
+                // each order keeps its own record, and nobody read them
+                guard::Verdict::Dead(why) if crate::mark::of_many(&w.data) => {
+                    let why = sent.unknown(&format!("{why}; {}", crate::adapter::NO_NONCE));
+                    self.report(id, "consumed", None, None, Some(why)).await;
                 }
                 guard::Verdict::Dead(why) => {
                     self.report(id, "dead", None, None, Some(why)).await;
@@ -7039,6 +7093,11 @@ pub(crate) mod tests {
         json!({"id": id, "kind": "call", "op": op})
     }
 
+    /// A relay fee's job of [`ua_relay_data`].
+    pub(crate) fn relay_job() -> Value {
+        call_job(7, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000))
+    }
+
     /// The relayed call of the relay-fee jobs: a named entry on `TARGET`, fee 0, the executor's to run.
     fn inner_op() -> Value {
         json!({"entry": "mtxCancelNonce", "contract": "token", "token": format!("{TARGET:#x}"), "args": {"lane": "9"},
@@ -7586,7 +7645,7 @@ pub(crate) mod tests {
         };
         // two jobs to a contract of another chain: both refused (a mismatch is never cached as bound)
         let mut j8 = job(8);
-        j8["metatx"]["batch"] = json!("8");
+        j8["m"]["batch"] = json!("8");
         let (r, rpc) = outcomes(
             Evm {
                 uid: Some(0x25),
@@ -14659,22 +14718,23 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// A struct job whose nonce is no number.
+    /// A job that carries no operation at all.
     fn undecodable() -> Value {
-        let mut j = job(7);
-        j["m"]["batch"] = json!("of a later release");
-        j
+        json!({"id": 7, "kind": "ua_metatx"})
     }
 
     /// This lane's row of `every_family_ends_a_refused_job_by_what_was_read`. A job says no network: its token has no code here.
     pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
         let mut later = job(7);
         later["kind"] = json!("of a later release");
+        let mut unread = job(7);
+        unread["m"]["batch"] = json!("of a later release");
         let mut ends = vec![];
         for (j, no_nonce) in [
             (later.clone(), false),
             (undecodable(), false),
             (later, true),
+            (unread, false),
         ] {
             let e = Evm {
                 mtx_nonce: Some(0),
@@ -14704,6 +14764,32 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let mismatch = pay_job(7, structured(), |t| t.entryRef = B256::repeat_byte(0x42));
         let mut retired = pay_job(7, structured(), |_| {});
         retired["op"]["entry"] = json!("mtxPayMeta");
+        // what a later release may land: a further field at any level, a record as hex, no contract kind, a lane that is not the mandate's
+        let pay = |at: &str, k: &str, v: Value| {
+            let mut j = pay_job(7, structured(), |_| {});
+            j.pointer_mut(at).unwrap()[k] = v;
+            j
+        };
+        let mut unnamed = pay("/op", "contract", Value::Null);
+        unnamed["op"].as_object_mut().unwrap().remove("contract");
+        let mut further = job(7);
+        further["m"]["further"] = json!("1");
+        let mut unsigned = job(7);
+        unsigned.as_object_mut().unwrap().remove("auth");
+        let mut address = job(7);
+        address["kind"] = json!("metatx");
+        address["metatx"] = address["m"].take();
+        let mut fee_further = other_kind.clone();
+        fee_further["op"]["further"] = json!("1");
+        let mut call_further = other_kind.clone();
+        call_further["op"]["call"]["further"] = json!("1");
+        let mandate = {
+            let v = crate::typed::testkit::vectors();
+            let mut op = crate::typed::testkit::op_of("UAPayUnderMandate", "wallet", &v).unwrap();
+            op["envelope"]["nonce"] = json!("0");
+            op["envelope"]["batch"] = json!("7");
+            json!({"id": 7, "kind": "ua_metatx", "op": op})
+        };
         other_kind["kind"] = json!("metatx");
         for (j, why) in [
             (with("payee_fee"), "PAYEE_FEE_REFUSED"),
@@ -14715,6 +14801,25 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (mismatch, "PAY_META_MISMATCH"),
             (retired, "ENTRY_RETIRED"),
             (other_kind, "OP_KIND_MISMATCH"),
+            (pay("/op", "further", json!("1")), "op.further: unknown"),
+            (
+                pay("/op/args", "further", json!("1")),
+                "args.further: unknown",
+            ),
+            (
+                pay("/op/args/t", "further", json!("1")),
+                "args.further: unknown",
+            ),
+            (pay("/op/args", "meta", json!("0x01")), "BAD_PAYLOAD"),
+            (pay("/op", "auth", json!("0x01")), "BAD_PAYLOAD"),
+            (pay("/op", "data", json!("0x01")), "HEX_DATA_REFUSED"),
+            (unnamed, "ENTRY_AMBIGUOUS"),
+            (mandate, "MANDATE_LANE"),
+            (fee_further, "op.further: unknown"),
+            (call_further, "op.further: unknown"),
+            (further, "unknown field"),
+            (unsigned, "without op, or token, m and auth"),
+            (address, "OP_KIND_MISMATCH"),
         ] {
             let read = work_from_job(&serde_json::from_value(j.clone()).unwrap(), None);
             let read = read.unwrap_err();
@@ -14787,12 +14892,38 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         later["op"]["entry"] = json!("mtxOfALaterRelease");
         let write = payment_writes()[0].1.clone();
         let harmless = payment_job(Address::repeat_byte(0x4d), write, now() + 600);
+        // the fee's own nonce is unused, and that says nothing of the orders behind it
+        let mut behind_fee = call_job(7, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000));
+        behind_fee["op"]["call"] = settle(now() + 600)["op"].take();
+        let mut refused_behind_fee = behind_fee.clone();
+        refused_behind_fee["op"]["further"] = json!("1");
+        let mut unread_behind_fee = behind_fee.clone();
+        unread_behind_fee["op"]["call"]["entry"] = json!("mtxOfALaterRelease");
+        // no nonce of it can be found: its envelope has none, or it is one hex string
+        let mut no_nonce = pay_job(7, structured(), |_| {});
+        no_nonce["op"]["args"]["t"] = json!("0x01");
+        let mut blob = no_nonce.clone();
+        blob["op"] = json!("0x01");
+        let call = json!({"id": 7, "kind": "call", "call": {"target": format!("{TOKEN:#x}"), "calldata": "0x1234"}});
+        let mut harmless_further = harmless.clone();
+        harmless_further["op"]["further"] = json!("1");
         for (j, state, why) in [
             (settle(now() + 600), "consumed", "CALL_TARGET_REFUSED"),
             (later, "consumed", "UNKNOWN_ENTRY"),
             (harmless, "dead", "CALL_TARGET_REFUSED"),
+            (harmless_further, "dead", "op.further: unknown"),
+            (behind_fee, "consumed", "CALL_TARGET_REFUSED"),
+            (refused_behind_fee, "consumed", "op.further: unknown"),
+            (unread_behind_fee, "consumed", "UNKNOWN_ENTRY"),
+            (no_nonce, "consumed", "BAD_PAYLOAD"),
+            (blob, "consumed", "HEX_DATA_REFUSED"),
+            (call, "consumed", "HEX_DATA_REFUSED"),
         ] {
-            let (r, rpc) = outcomes(Evm::default(), vec![j], |_| {}).await;
+            let e = Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![j], |_| {}).await;
             assert_eq!(states_of(&r), [state], "{why}: {r:?}");
             assert!(r[0].1.contains(why), "{why}: {r:?}");
             let unknown = r[0].1.starts_with("unknown: ");
@@ -15241,30 +15372,35 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
         let reg = Address::repeat_byte(0x5e);
-        let (r, rpc) = outcomes(
-            Evm {
-                mtx_nonce: Some(0),
-                estimate: Some(40_000_000),
-                ek: Some([false; 3]),
-                ek_uncacheable: true,
-                ..Default::default()
-            },
-            vec![call_job(9, reg, mldsa65_register())],
-            move |c| {
-                c.ua_registries = vec![reg];
-                c.max_gas_per_tx = 64_000_000;
-            },
-        )
-        .await;
-        assert!(
-            r.len() == 1
-                && r[0].0 == "dead"
-                && r[0]
-                    .1
-                    .starts_with("UA_KEY_NOT_CACHEABLE: part 0 refused: UAKeyCache"),
-            "{r:?}"
-        );
-        assert!(rpc.lock().unwrap().sent.is_empty());
+        // sent before or not: no transaction of it can land without the cache
+        for sent in [false, true] {
+            let mut j = call_job(9, reg, mldsa65_register());
+            j["sent"] = json!(sent);
+            let (r, rpc) = outcomes(
+                Evm {
+                    mtx_nonce: Some(0),
+                    estimate: Some(40_000_000),
+                    ek: Some([false; 3]),
+                    ek_uncacheable: true,
+                    ..Default::default()
+                },
+                vec![j],
+                move |c| {
+                    c.ua_registries = vec![reg];
+                    c.max_gas_per_tx = 64_000_000;
+                },
+            )
+            .await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0]
+                        .1
+                        .starts_with("UA_KEY_NOT_CACHEABLE: part 0 refused: UAKeyCache"),
+                "{sent}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
     }
 
     const PW_FACTORY: Address = Address::repeat_byte(0xfa);
@@ -16197,6 +16333,45 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert_eq!(d.row(waiting[0]).await.attempt_count, 0);
     }
 
+    /// Held rows take none of a poll's places in the node's own queue, however many: the fifty-first job goes on behind fifty. On the pull
+    /// path they do (`PULL_MAX`), for its source hands out no more than fifty rows.
+    #[tokio::test]
+    async fn fifty_held_rows_do_not_stop_the_next() {
+        let d = Door::new(unspent()).await;
+        let until = now() + 600;
+        let mut s = d.lane().await;
+        let mut held = vec![];
+        for b in 1..=50 {
+            let uid = d.put(&transfer(b, until), until).await;
+            s.external_pull.hold(-uid, now() + 60);
+            held.push(uid);
+        }
+        let fresh = d.put(&transfer(99, until), until).await;
+        s.round().await;
+        assert_eq!(d.state(fresh).await, "broadcast");
+        for uid in held {
+            assert_eq!(d.state(uid).await, "queued");
+        }
+    }
+
+    /// NODE-LANE-0009: a row of many orders past its deadline, never leased, has no reading: unknown, never `dead`.
+    #[tokio::test]
+    async fn an_expired_row_of_many_orders_is_unknown() {
+        let d = Door::new(unspent()).await;
+        let settle = crate::abi::ISCaaSDex::mtxSettleCall { s: vec![] };
+        let mut j = call_job(7, Address::repeat_byte(0x4d), settle.abi_encode());
+        let until = now() - 9;
+        j["op"]["validUntil"] = json!(until.to_string());
+        let uid = d.put(&j, until).await;
+        d.lane().await.round().await;
+        let why = d.why(uid).await;
+        assert_eq!(d.state(uid).await, "consumed", "{why}");
+        assert!(
+            why.starts_with("unknown: ") && why.contains(crate::adapter::NO_NONCE),
+            "{why}"
+        );
+    }
+
     /// A row whose digest is in flight on another path is skipped before the claim, with no write, and the lane reads past it: a
     /// window of such rows does not hide the row behind them.
     #[tokio::test]
@@ -16305,8 +16480,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// The step's window: rows that stay unreadable do not hold it: a readable row behind a window of them ends within two rounds; a
-    /// row whose work cannot be built is `dead` with no read.
+    /// The step's window: rows that stay unreadable do not hold it: a row behind a window of them ends within two rounds; one whose nonce
+    /// cannot be told ends as unknown with no read.
     #[tokio::test]
     async fn unreadable_expired_rows_do_not_hold_the_expiry_step() {
         let t = now() - 60;
@@ -16321,14 +16496,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             deaf.push(d.put(&transfer(b, t), t).await);
         }
         let mut bad = transfer(50, t);
-        bad["m"]["value"] = json!("not a number");
+        bad["m"]["nonce"] = json!("not a number");
         let bad = d.put(&bad, t).await;
         let mut s = d.lane().await;
         s.round().await;
         s.round().await;
-        assert_eq!(d.state(bad).await, "dead");
+        assert_eq!(d.state(bad).await, "consumed");
         assert!(
-            d.why(bad).await.starts_with("bad payload"),
+            d.why(bad).await.starts_with("unknown: bad payload"),
             "{}",
             d.why(bad).await
         );

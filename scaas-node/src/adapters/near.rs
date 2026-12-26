@@ -2355,6 +2355,31 @@ impl NearAdapter {
         Ok(at)
     }
 
+    /// `lane_nonce` of the op's lane, by the contract the op names, on the first endpoint and in the state `at` names: the query's
+    /// result. That contract may be anyone's, so its answer is read to a bound ([`crate::adapter::view_first`]).
+    async fn lane_view(&self, op: &MetaOp, mut at: Value) -> Result<Value> {
+        at["request_type"] = json!("call_function");
+        at["account_id"] = json!(op.contract);
+        at["method_name"] = json!("lane_nonce");
+        at["args_base64"] = json!(b64(&lane_args(op)));
+        let q = json!({"jsonrpc": "2.0", "id": 1, "method": "query", "params": at});
+        let (client, probe) = (&self.net.client, &self.net);
+        let (status, mut v) = crate::adapter::view_first(client, probe, "", Some(q)).await?;
+        if status >= 500 {
+            bail!("query: HTTP {status}");
+        }
+        if !v["error"].is_null() {
+            return Err(near_error(scaas_rpc::family::FamilyError::Rpc {
+                method: "query".into(),
+                error: v["error"].take(),
+            }));
+        }
+        match v.get_mut("result") {
+            Some(r) => Ok(r.take()),
+            None => bail!("query: no result"),
+        }
+    }
+
     async fn view_at(
         &self,
         first: bool,
@@ -2948,10 +2973,9 @@ impl ChainAdapter for NearAdapter {
                 (op.op != OP_PAY || op.network != self.network)
                     .then_some("its payload is no pay of this chain")
             })?;
-            let next = self.view(&op.contract, "lane_nonce", &lane_args(&op)).await;
-            let next = match next {
+            let next = match self.lane_view(&op, json!({"finality": "final"})).await {
                 Err(e) if cause_of(&e).is_none_or(|c| !NO_VIEW.contains(&c)) => return Err(e),
-                r => r.and_then(u64_of),
+                r => r.and_then(|v| u64_of(view_bytes("lane_nonce", &v)?)),
             };
             let next = next.map_err(|e| NoReading::new(format!("lane_nonce: {e:#}")))?;
             return Ok(Some(next > op.nonce));
@@ -2960,10 +2984,8 @@ impl ChainAdapter for NearAdapter {
         if matches!(w.entry, Entry::FeeRouter { .. }) {
             return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());
         }
-        let b = self
-            .view(&w.op.contract, "lane_nonce", &lane_args(&w.op))
-            .await?;
-        Ok(Some(u64_of(b)? > w.op.nonce))
+        let v = self.lane_view(&w.op, json!({"finality": "final"})).await?;
+        Ok(Some(u64_of(view_bytes("lane_nonce", &v)?)? > w.op.nonce))
     }
 
     /// A transaction names a final block and lives the chain's own `transaction_validity_period` after it, in blocks: read, never
@@ -2995,9 +3017,7 @@ impl ChainAdapter for NearAdapter {
             let until = w.op.valid_until;
             return Ok(Expiry::NoRead(Bound::Time(until), t > until, next, None));
         }
-        let q = json!({"request_type": "call_function", "block_id": hash, "account_id": w.op.contract,
-                       "method_name": "lane_nonce", "args_base64": b64(&lane_args(&w.op))});
-        let v = self.rpc("query", q).await?;
+        let v = self.lane_view(&w.op, json!({"block_id": hash})).await?;
         if v["block_hash"] != *hash {
             bail!("the lane was not read at block {hash}: {}", v["block_hash"]);
         }
@@ -7819,16 +7839,18 @@ pub(crate) mod tests {
         };
         let mut job = pay_of(pay(op_of("pay").network));
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
-        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(pay([9; 32]))]).await
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(pay([9; 32])), later]).await
     }
 
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or of a contract that answers
     /// none, is unknown; a token this node is not configured for is read all the same has no reading here.
     #[tokio::test]
     async fn a_refused_near_job_ends_by_its_nonce() {
+        const LONG: &str = "long.test.near";
         let mut w = pay_world();
+        w.views
+            .insert((LONG.into(), "lane_nonce".into()), vec![0; 40_000]);
         for token in [TOKEN, TOKENB] {
             let next = 1u64.to_le_bytes().to_vec();
             w.views.insert((token.into(), "lane_nonce".into()), next);
@@ -7853,6 +7875,8 @@ pub(crate) mod tests {
         let other = |n| on(TOKENB, n);
         crate::adapter::tests::ends_by_its_nonce(&a, &down, &other, "not a configured token").await;
         crate::adapter::tests::ends_without_a_reading(&a, &on("nobody.test.near", 1)).await;
+        // an answer longer than a nonce can be is the contract's own, not a failed endpoint
+        crate::adapter::tests::ends_without_a_reading(&a, &on(LONG, 0)).await;
         let elsewhere = MetaOp {
             nonce: 0,
             network: [9; 32],

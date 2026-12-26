@@ -17,36 +17,39 @@ use crate::finality::next_range;
 use crate::guard::{self, Verdict, EXPIRY_NOT_PAST, EXPIRY_UNREAD, NOT_PAST_WAIT, UNREAD_WAIT};
 use crate::submit::{job_digest, now, InflightSet};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
-    Evm,
-    Hedera,
-    Sui,
-    Soroban,
-    Cosmos,
-    Ton,
-    Solana,
-    Aptos,
-    Near,
-    Algorand,
+/// One list: a family that is added is parsed, and is in `ALL`, which the tests over every family walk.
+macro_rules! families {
+    ($($family:ident = $name:literal,)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Family {
+            $($family,)*
+        }
+
+        impl Family {
+            #[cfg(test)]
+            pub(crate) const ALL: &[Self] = &[$(Self::$family,)*];
+
+            pub fn parse(s: &str) -> Option<Self> {
+                Some(match s {
+                    $($name => Self::$family,)*
+                    _ => return None,
+                })
+            }
+        }
+    };
 }
 
-impl Family {
-    pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "evm" => Self::Evm,
-            "hedera" => Self::Hedera,
-            "sui" => Self::Sui,
-            "soroban" => Self::Soroban,
-            "cosmos" => Self::Cosmos,
-            "ton" => Self::Ton,
-            "solana" => Self::Solana,
-            "aptos" => Self::Aptos,
-            "near" => Self::Near,
-            "algorand" => Self::Algorand,
-            _ => return None,
-        })
-    }
+families! {
+    Evm = "evm",
+    Hedera = "hedera",
+    Sui = "sui",
+    Soroban = "soroban",
+    Cosmos = "cosmos",
+    Ton = "ton",
+    Solana = "solana",
+    Aptos = "aptos",
+    Near = "near",
+    Algorand = "algorand",
 }
 
 /// Một lane relayer: địa chỉ/khoá công khai dạng chuẩn của họ (chỉ để log và báo ExternalPull).
@@ -348,12 +351,9 @@ async fn claim_end(
                 return Verdict::Consumed(Some(sent.unknown(&why)))
             }
             (Verdict::Dead(why), Sent::Yes(_)) => Some(why),
-            // `dead` says that the nonce is unused, and nobody read it
-            (Verdict::Dead(why), Sent::No)
-                if matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>
-            {
-                let why = format!("{why}; {NO_NONCE}");
-                return Verdict::Consumed(Some(sent.unknown(&why)));
+            // `dead` says that the nonce is unused: what this read says of it is the end, whatever one before it said
+            (Verdict::Dead(why), Sent::No) => {
+                return refused_end(adapter, &sent, job, why, "op_consumed").await
             }
             // its nonce unread because the contract answers nothing of it: asked again it answers the same
             (Verdict::Requeue(back), _) if !waits => match adapter.op_consumed(job).await {
@@ -448,6 +448,11 @@ impl NoReading {
     /// The answer is a contract's own text: its first 200 characters.
     pub fn new(what: impl std::fmt::Display) -> Self {
         Self(what.to_string().chars().take(200).collect())
+    }
+
+    /// This node's own words, whole.
+    pub(crate) fn whole(what: impl std::fmt::Display) -> Self {
+        Self(what.to_string())
     }
 }
 
@@ -806,9 +811,10 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
 pub(crate) const REFUND_SPENDS: &str =
     "a relay that was refunded has used the payment's nonce too: it does not say how the job ended";
 
-/// [`ChainAdapter::op_consumed`]'s answer for a job with nothing that somebody could have landed for its subject: its bytes decode to no
-/// operation, or its entry changes nothing a second time ([`crate::mark::NO_MARK`]). The one answer on which a refused job never sent
-/// ends `dead` with nothing read (NODE-LANE-0009): an adapter says it, it is never the default.
+/// [`ChainAdapter::op_consumed`]'s answer for a job with nothing that somebody could have landed for its subject: it carries no payload
+/// at all, or one that is no hex (Cosmos: no JSON), or its entry changes nothing a second time ([`crate::mark::NO_MARK`]). Bytes that
+/// this build does not decode are not among them: a newer node may land them ([`NoReading`]). The one answer on which a refused job
+/// never sent ends `dead` with nothing read (NODE-LANE-0009): an adapter says it, it is never the default.
 #[derive(Debug)]
 pub struct NoOperation;
 
@@ -824,8 +830,9 @@ impl std::error::Error for NoOperation {}
 pub(crate) const NO_NONCE: &str = "no record of this kind tells whether another sender landed it";
 
 /// The op a job's `payload` signs, for the read of its nonce alone: this node's own rules may refuse the job, and the op has a nonce all
-/// the same (NODE-LANE-0009). [`NoOperation`]: the bytes do not decode. `elsewhere`: why the nonce cannot be read on this chain or with
-/// this configuration, [`NoReading`].
+/// the same (NODE-LANE-0009). [`NoOperation`]: there is no payload, or it is no hex. [`NoReading`]: this build does not decode it (another
+/// label, a holder tag, a further field, bytes behind it), where a later one may; or `elsewhere` says why the nonce cannot be read on
+/// this chain or with this configuration.
 pub(crate) fn signed_op<T>(
     job: &Job,
     decode: impl FnOnce(&[u8]) -> Result<T>,
@@ -834,10 +841,59 @@ pub(crate) fn signed_op<T>(
     let o = job.op.as_ref().ok_or(NoOperation)?;
     let hex = o["payload"].as_str().unwrap_or_default().trim();
     let bytes = alloy::hex::decode(hex.trim_start_matches("0x")).ok();
-    let op = bytes.and_then(|b| decode(&b).ok()).ok_or(NoOperation)?;
+    let bytes = bytes.filter(|b| !b.is_empty()).ok_or(NoOperation)?;
+    let op = decode(&bytes)
+        .map_err(|e| NoReading::new(format!("its payload does not decode here: {e:#}")))?;
     match elsewhere(&op, o) {
         Some(why) => Err(NoReading::new(why).into()),
         None => Ok(op),
+    }
+}
+
+/// The longest answer read of a contract that a job names, where a nonce or a flag is asked of it. The sender may have deployed it, so an
+/// answer over this bound, or nested over the reader's, is its own and no reading ([`over_bound`]), never an endpoint that failed: that
+/// would hold the job for as long as its sender likes.
+pub(crate) const VIEW_MAX: usize = 64 << 10;
+
+/// One request to the first endpoint for such an answer: its status and its JSON (`null` for no body), at most [`VIEW_MAX`] read.
+pub(crate) async fn view_first<P: scaas_rpc::pool::Probe>(
+    client: &scaas_rpc::family::Client,
+    probe: &P,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> Result<(u16, serde_json::Value)> {
+    use scaas_rpc::family::{admit_first, FamilyError};
+    admit_first(client, probe, 0).await?;
+    let method = match body {
+        Some(_) => reqwest::Method::POST,
+        None => reqwest::Method::GET,
+    };
+    let (body, json) = (body.map(|b| b.to_string().into()), "application/json");
+    let answer = client.raw_any_at(0, method, path, body, json, VIEW_MAX, None);
+    let read = answer.await.and_then(|(status, b)| {
+        if b.iter().all(u8::is_ascii_whitespace) {
+            return Ok((status, serde_json::Value::Null));
+        }
+        let v = scaas_rpc::http::decode(&b, VIEW_MAX);
+        let failed = |k| scaas_rpc::EndpointFailure::new(0, k, "the answer");
+        Ok((status, v.map_err(|k| FamilyError::Failure(failed(k)))?))
+    });
+    read.map_err(|e| over_bound(&e).map_or_else(|| e.into(), Into::into))
+}
+
+/// [`NoReading`] of an answer over a bound, [`VIEW_MAX`]'s or the nesting's.
+pub(crate) fn over_bound(e: &scaas_rpc::family::FamilyError) -> Option<NoReading> {
+    use scaas_rpc::{family::FamilyError, FailureKind};
+    match e {
+        FamilyError::Failure(f)
+            if matches!(
+                f.kind,
+                FailureKind::AnswerTooLarge | FailureKind::AnswerTooDeep
+            ) =>
+        {
+            Some(NoReading::new(format!("the contract's answer: {e}")))
+        }
+        _ => None,
     }
 }
 
@@ -861,6 +917,14 @@ async fn refused_end(
             None => Verdict::Dead(why),
         },
         Err(e) if e.is::<NoReading>() => {
+            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
+        }
+        // a job of ours waits for the read; another no longer than its own deadline for an answer that may be its contract's
+        Err(e)
+            if adapter.family() == Family::Ton
+                && !matches!(sent, Sent::Yes(_))
+                && crate::adapters::ton::waited(&e, adapter.job_valid_until(job)) =>
+        {
             Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
         }
         Err(e) => Verdict::Hold(format!("{unread}: {e:#}; {why}"), now() + UNREAD_WAIT),
@@ -2652,6 +2716,9 @@ pub(crate) mod tests {
             .all(|r| r["chain_state"] == "queued"));
     }
 
+    type OpReads =
+        Mutex<std::collections::VecDeque<std::result::Result<Option<bool>, &'static str>>>;
+
     /// Adapter giả cho R80: build/gửi/trạng thái theo kịch bản, `op_consumed` cố định.
     struct Racy {
         build_revert: bool,
@@ -2661,6 +2728,8 @@ pub(crate) mod tests {
         /// The expiry reads one by one (`None`: unread), the last repeated; none: by `consumed`, past the deadline.
         reads: std::sync::Mutex<std::collections::VecDeque<Option<Expiry>>>,
         consumed: Option<bool>,
+        /// The answers of `op_consumed` one by one, before `consumed`.
+        op_reads: OpReads,
         /// Kết quả `submit` lần lượt (`true` = vào mempool); hết ⇒ lỗi mạng.
         sends: std::sync::Mutex<std::collections::VecDeque<bool>>,
         /// `tx_status` lần lượt; phần tử cuối lặp lại.
@@ -2715,6 +2784,7 @@ pub(crate) mod tests {
             builds: Default::default(),
             reads: Default::default(),
             consumed,
+            op_reads: Default::default(),
             sends: std::sync::Mutex::new(sends.iter().copied().collect()),
             statuses: std::sync::Mutex::new(statuses.iter().cloned().collect()),
             submits: Default::default(),
@@ -2856,6 +2926,9 @@ pub(crate) mod tests {
                 self.consumed_unreadable
                     .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
                 anyhow::bail!("rpc down");
+            }
+            if let Some(read) = self.op_reads.lock().unwrap().pop_front() {
+                return read.map_err(|e| anyhow!(e));
             }
             if self.no_reading {
                 return Err(NoReading::new("nonce query: no such method").into());
@@ -3185,8 +3258,31 @@ pub(crate) mod tests {
         }
     }
 
+    /// NODE-LANE-0009: a simulation refuses a job never sent, and the read before it ends says that its nonce is used, that nothing reads
+    /// it, or fails: that is the end, whatever the read before it said. Control: unused both times.
+    #[tokio::test]
+    async fn the_last_read_of_a_refused_job_is_its_end() {
+        for (last, state, why) in [
+            (Ok(Some(true)), "consumed", "unknown"),
+            (Ok(None), "consumed", NO_NONCE),
+            (Err("rpc down"), "queued", "op_consumed: rpc down"),
+            (Ok(Some(false)), "dead", "simulation: "),
+        ] {
+            for first in [Ok(Some(false)), Ok(None)] {
+                let a = Racy {
+                    op_reads: Mutex::new([first, last].into()),
+                    ..racy(true, None, &[], &[TxStatus::Unknown])
+                };
+                let job = said(timed_job(now() + 600), Some(false));
+                let (states, e) = claimed(&a, job, false).await;
+                assert_eq!(states, [state], "{first:?} {last:?}: {e}");
+                assert!(e.contains(why), "{first:?} {last:?}: {e}");
+            }
+        }
+    }
+
     /// How each of `jobs`, never sent, ends on one claim: its states and its reason.
-    pub(crate) async fn ends_of(a: &dyn ChainAdapter, jobs: [Value; 3]) -> Vec<Ends> {
+    pub(crate) async fn ends_of(a: &dyn ChainAdapter, jobs: [Value; 4]) -> Vec<Ends> {
         let mut ends = vec![];
         for job in jobs {
             ends.push(claimed(a, job, false).await);
@@ -3196,24 +3292,22 @@ pub(crate) mod tests {
 
     pub(crate) type Ends = (Vec<String>, String);
 
-    /// NODE-LANE-0009 over every family, of jobs never sent: one that this node's own rule refuses, its nonce read unused; one whose
-    /// bytes decode to no operation; one of another network, or whose contract is not on this one. Only the first two are `dead`. A
-    /// family that has no row does not compile.
+    /// `job` with a payload that is no hex, and with one that this build does not decode.
+    pub(crate) fn without_op(job: &Value) -> [Value; 2] {
+        ["no hex", "00"].map(|payload| {
+            let mut j = job.clone();
+            j["op"]["payload"] = serde_json::json!(payload);
+            j
+        })
+    }
+
+    /// NODE-LANE-0009 over every family of the enum, of jobs never sent: one that this node's own rule refuses, its nonce read unused; one
+    /// that carries no operation; one of another network, or whose contract is not on this one; one whose bytes a later release may
+    /// read. Only the first two are `dead`. A family that has no row does not compile.
     #[tokio::test]
     async fn every_family_ends_a_refused_job_by_what_was_read() {
         use crate::adapters as of;
-        for family in [
-            Family::Evm,
-            Family::Hedera,
-            Family::Sui,
-            Family::Soroban,
-            Family::Cosmos,
-            Family::Ton,
-            Family::Solana,
-            Family::Aptos,
-            Family::Near,
-            Family::Algorand,
-        ] {
+        for family in Family::ALL {
             let ends = match family {
                 Family::Evm => crate::submit::tests::refused_ends().await,
                 Family::Hedera => of::hedera::tests::refused_ends().await,
@@ -3230,6 +3324,7 @@ pub(crate) mod tests {
                 ("by policy", "dead"),
                 ("undecodable", "dead"),
                 ("elsewhere", "consumed"),
+                ("of a later release", "consumed"),
             ];
             assert_eq!(ends.len(), want.len());
             for ((states, e), (job, state)) in ends.iter().zip(want) {

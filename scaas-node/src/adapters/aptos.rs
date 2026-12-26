@@ -2914,14 +2914,13 @@ pub(crate) mod tests {
         let a = adapter_after(OPEN, &[]).await;
         let mut job = pay_of(MetaOp { nonce: 1, ..base() });
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
         let elsewhere = MetaOp {
             nonce: 0,
             chain_id: 9,
             ..base()
         };
-        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere)]).await
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere), later]).await
     }
 
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another chain, or on another package's Account, has no reading here.

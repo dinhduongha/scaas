@@ -297,10 +297,10 @@ second mechanism, and the in-memory queue leaves the build.
     end one row once. The step sends nothing, so it runs whatever the lane's breaker and its room in flight, apart
     from the poll. A round makes at most one window of consumption reads and goes on where the round before
     stopped, so rows that stay unreadable do not hold the step: of *k* expired rows each is read within
-    ⌈*k* / window⌉ rounds. Two rows end with no read: one whose work cannot be built from its payload is `dead`
-    "bad payload", and one that has no consumption read (no subject nonce the node reads: a `PqChat` topic record,
-    a family operation whose adapter names none) is `dead` on the block alone, by the same two
-    reasons. **Both are for a row never sent**, one with no attempt counted
+    ⌈*k* / window⌉ rounds. Two rows end with no read: one that carries no operation at all is `dead` "bad payload",
+    and one with no mark by design (a registry write, a cancel) is `dead` on the block alone, by the same two
+    reasons. One whose payload this build does not decode, and one of many orders, has no reading:
+    [`consumed` with `unknown:`](submit-lanes.md#own-refusal). **The first two are for a row never sent**, one with no attempt counted
     ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)). A row
     put back after a send is leased first, asked for by its transactions and ended as a claimed job
     ([the gate](submit-lanes.md#settle-sent), [the runner's rule](submit-lanes.md#sent-before-refused-build)):

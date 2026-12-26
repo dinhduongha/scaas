@@ -216,8 +216,9 @@ impl ChainAdapter for HederaAdapter {
             Err(e) if e.is::<NoReading>() => return Err(e),
             Err(e) => *e.downcast::<PolicyRefused>().map_err(|_| NoOperation)?.work,
         };
+        let many = crate::mark::of_many(&w.data);
         if w.marks().is_empty() {
-            return match crate::mark::of_many(&w.data) {
+            return match many {
                 true => Ok(None),
                 false => Err(NoOperation.into()),
             };
@@ -229,7 +230,8 @@ impl ChainAdapter for HederaAdapter {
         if chain.failover_answers() != mark {
             bail!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again");
         }
-        Ok(Some(spent))
+        // a relay fee's nonce unused says nothing of the many orders behind it
+        Ok(Some(spent).filter(|spent| *spent || !many))
     }
 
     /// RC-2: to the lane's own address, no value. The JSON-RPC relay takes it from value 0 and 21,000 gas on (its public source,
@@ -262,7 +264,8 @@ impl ChainAdapter for HederaAdapter {
         let w = work_from_job(job, self.inner.fee_recipient)?;
         let chain = self.inner.lane(0)?;
         let (spent, past) = crate::guard::spent_past(chain, &w, w.enforced_until).await?;
-        Ok(match (spent, !w.marks().is_empty(), w.enforced_until) {
+        let marked = !w.marks().is_empty() && !crate::mark::of_many(&w.data);
+        Ok(match (spent, marked, w.enforced_until) {
             (Some(_), ..) => Expiry::Spent,
             (_, true, Some(until)) => Expiry::Unspent(until, past),
             (_, _, until) => Expiry::NoRead(
@@ -1275,20 +1278,21 @@ pub(crate) mod tests {
 
     /// A struct job whose nonce is no number.
     fn undecodable() -> Value {
-        let mut j = job(now() + 600);
-        j["m"]["batch"] = json!("of a later release");
-        j
+        json!({"id": 7, "kind": "ua_metatx"})
     }
 
     /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`. A job says no network: its token has no code here.
     pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
         let mut later = job(now() + 600);
         later["kind"] = json!("of a later release");
+        let mut unread = job(now() + 600);
+        unread["m"]["batch"] = json!("of a later release");
         let mut ends = vec![];
         for (j, no_nonce) in [
             (later.clone(), false),
             (undecodable(), false),
-            (later, true),
+            (later.clone(), true),
+            (unread, false),
         ] {
             let net = Net {
                 balance: "0x1",
@@ -2004,7 +2008,11 @@ pub(crate) mod tests {
         let settle = crate::abi::ISCaaSDex::mtxSettleCall { s: vec![] };
         let settle = alloy::sol_types::SolCall::abi_encode(&settle);
         let many = crate::submit::tests::call_job(7, DEX, settle);
+        let mut behind_fee = crate::submit::tests::relay_job();
+        behind_fee["op"]["call"] = many["op"].clone();
         for (j, nonce, want) in [
+            (&behind_fee, 1, Some(true)),
+            (&behind_fee, 0, None),
             (&owner, 1, Some(true)),
             (&owner, 0, Some(false)),
             (&deploy, 1, None),

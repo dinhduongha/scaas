@@ -163,27 +163,35 @@ pub fn auth_entry(x: &Value) -> Result<(SorobanAuthorizationEntry, InvokeContrac
     let SorobanAuthorizedFunction::ContractFn(call) = &root.function else {
         bail!("a payload invokes a contract function")
     };
-    let from = x["from"]
-        .as_str()
-        .ok_or_else(|| anyhow!("op.from missing"))?;
-    let address = ScAddress::from_str(from).map_err(|_| anyhow!("bad subject address {from}"))?;
-    let ScVal::I64(nonce) = ua_value("i64", nonce)? else {
-        bail!("payload.nonce is an i64")
-    };
-    let signature = credential_signature(&address, &x["signature"]).context("op.signature")?;
+    let mut own = credentials_of(&x["from"], nonce, expiry)?;
+    own.signature = credential_signature(&own.address, &x["signature"]).context("op.signature")?;
     let call = call.clone();
     Ok((
         SorobanAuthorizationEntry {
-            credentials: SorobanCredentials::Address(SorobanAddressCredentials {
-                address,
-                nonce,
-                signature_expiration_ledger: num_of(expiry)?,
-                signature,
-            }),
+            credentials: SorobanCredentials::Address(own),
             root_invocation: root,
         },
         call,
     ))
+}
+
+/// Whose authorization it is and the host's nonce of it, its signature left out.
+fn credentials_of(
+    from: &Value,
+    nonce: &Value,
+    expiry: &Value,
+) -> Result<SorobanAddressCredentials> {
+    let from = from.as_str().ok_or_else(|| anyhow!("op.from missing"))?;
+    let address = ScAddress::from_str(from).map_err(|_| anyhow!("bad subject address {from}"))?;
+    let ScVal::I64(nonce) = ua_value("i64", nonce)? else {
+        bail!("payload.nonce is an i64")
+    };
+    Ok(SorobanAddressCredentials {
+        address,
+        nonce,
+        signature_expiration_ledger: num_of(expiry)?,
+        signature: ScVal::Void,
+    })
 }
 
 /// `op.auth` or `extra.auth`: absent, or a list of `{payload, from, signature}`.
@@ -685,16 +693,21 @@ impl SorobanAdapter {
     /// token of the chain (the same payer paid or cancelled that ref under another signature); a `relay` root on the configured router
     /// reads `ref_used(signer, relay_ref(target, func, args, salt))` on its signed `token`, the ref its inner `pay` consumes. The first endpoint's
     /// answer only; one with no `latestLedger` is an `Err` (no conclusion). The host keeps the nonce's entry until the entry's last ledger, and
-    /// a contract that is not on this network has no nonce to read here: no reading.
+    /// a contract that is not on this network has no nonce to read here: no reading. The payload and `from` name the nonce, so it is read
+    /// whatever this build makes of the signature, of a further field and, for a nonce already used, of the invocation.
     async fn signed_op_consumed(&self, op: &Value) -> Result<Option<bool>> {
-        let (entry, call) = auth_entry(op).map_err(|_| NoOperation)?;
-        let SorobanCredentials::Address(c) = &entry.credentials else {
-            return Ok(None);
-        };
+        let p = &op["payload"];
+        let c = &credentials_of(&op["from"], &p["nonce"], &p["expiry"])
+            .map_err(|e| NoReading::new(format!("its payload does not read here: {e:#}")))?;
         let (at, spent) = self.host_nonce(c).await?;
         if spent {
             return Ok(Some(true));
         }
+        let root = invocation_of(&p["invocation"])
+            .map_err(|e| NoReading::new(format!("its invocation does not read here: {e:#}")))?;
+        let SorobanAuthorizedFunction::ContractFn(call) = root.function else {
+            return Ok(None);
+        };
         if let Some(r) = self.signed_ref(c, &call)? {
             return self.consumed_by(&r).await;
         }
@@ -827,10 +840,8 @@ impl SorobanAdapter {
 
     /// NET-SOR-0012: the persistent record a `ua_metatx` leaves, a payment's ref or its lane's nonce; `None`: none the node can read.
     async fn ua_record(&self, job: &Job) -> Result<Option<Record>> {
-        if job.kind.as_deref() == Some("call") {
-            return Ok(None);
-        }
-        // of a job this node refuses as well: a contract it does not serve, a field or an `op.kind` it does not know
+        // of a job this node refuses as well: a contract it does not serve, a field or an `op.kind` it does not know. A registry write
+        // is no `ua_metatx` function
         let Some(Ok((call, f))) = job.op.as_ref().map(|op| ua_call(&known_fields(op))) else {
             return Ok(None);
         };
@@ -1568,25 +1579,20 @@ impl ChainAdapter for SorobanAdapter {
     /// mandate's `paid(pay_ref)`), or the UA's lane past the job's nonce (`ua_nonce(ua, lane) > nonce`; a mandate owner
     /// entry reads `owner()` first), or a slot accepted (`member_accepted`). A view that needs a restore or that the host refuses, a
     /// native signer, or a job without a lane is unknown.
-    /// A `signed_op` (or no kind): [`Self::signed_op_consumed`]. A registry write (`call`) changes nothing a second time, and an op of an
-    /// unknown job kind is read by its shape.
+    /// An op is read by its shape, never by the job's `kind`, which nobody signs: one with a payload is a `signed_op`
+    /// ([`Self::signed_op_consumed`]), a registry write changes nothing a second time, and what does not read here has no reading.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         let op = job.op.as_ref().ok_or(NoOperation)?;
-        match job.kind.as_deref() {
-            Some("call") => return Err(NoOperation.into()),
-            None | Some("signed_op") => return self.signed_op_consumed(op).await,
-            Some(k) if k != "ua_metatx" && op["payload"].is_object() => {
-                return self.signed_op_consumed(op).await
-            }
-            // a function of another release is an operation that this build does not know
-            _ if ua_call(&known_fields(op)).is_err() && !unknown_function(op) => {
-                return Err(NoOperation.into())
-            }
-            _ => {}
-        }
-        match self.ua_record(job).await? {
-            Some(r) => self.consumed_by(&r).await,
-            None => Ok(None),
+        match (&op["payload"], op["function"].as_str()) {
+            (Value::Null, None) => Err(NoOperation.into()),
+            (_, None) => self.signed_op_consumed(op).await,
+            // one op or the other: neither alone says that nothing landed
+            (p, Some(_)) if !p.is_null() => Ok(None),
+            (_, Some(f)) if REGISTRY_WRITES.contains(&f) => Err(NoOperation.into()),
+            _ => match self.ua_record(job).await? {
+                Some(r) => self.consumed_by(&r).await,
+                None => Ok(None),
+            },
         }
     }
 
@@ -2612,13 +2618,6 @@ fn known_fields(op: &Value) -> Value {
     op
 }
 
-/// Whether `op` names a function, and none of [`UA_FNS`].
-fn unknown_function(op: &Value) -> bool {
-    op["function"]
-        .as_str()
-        .is_some_and(|f| UA_FNS.iter().all(|x| x.name != f))
-}
-
 /// The `ua_metatx` op (SOR-D14, the explicit parameters of owner 2026-10-31): `{contract, function, args, auth?: [{payload, from,
 /// signature}], valid_until?}`, `args` every argument by name, `auth` included, any other field refused ⇒ the call and its table
 /// row. The digest and the XDR both come from this one call.
@@ -3434,6 +3433,17 @@ fn args_of(what: &str, table: &[(&str, &str)], v: &Value) -> Result<Vec<ScVal>> 
         .map(|((name, ty), x)| ua_value(ty, x).with_context(|| format!("{what}.{name}")))
         .collect()
 }
+
+/// The functions of [`ua_portable_write`].
+const REGISTRY_WRITES: [&str; 7] = [
+    "register",
+    "register_msig",
+    "register_webauthn",
+    "register_frost",
+    "set_kem_key",
+    "set_pqz_key",
+    "store_pqz_pop",
+];
 
 /// UA8-D23, S15, the explicit parameters of owner 2026-10-31: `op = {contract, function, args, valid_until}`, `args` the
 /// contract's own arguments by name, bytes `0x…` hex, a `#[contracttype]` struct an object of its fields, `relayer` null or a
@@ -5463,7 +5473,8 @@ pub(crate) mod tests {
     }
 
     /// N2, the owner's explicit parameters: a blob where a job has named fields is `HEX_ARGS_REFUSED` on every Soroban job kind, at
-    /// every level. Each case is a job that passes, with one thing changed: the job goes `dead` on its one claim and nothing is sent.
+    /// every level. Each case is a job that passes, with one thing changed: the job ends on its one claim and nothing is sent:
+    /// `dead` where its record or the host's nonce still reads, unused, or where it leaves none; else as unknown (NODE-LANE-0009).
     #[tokio::test]
     async fn soroban_hex_args_refused() {
         let hexed = |args: Vec<ScVal>| {
@@ -5487,9 +5498,9 @@ pub(crate) mod tests {
         });
         let net = network_id("x");
         let (a, calls) = stub_adapter(answer, true).await;
-        let refused = async |job: Value, what: &str| {
+        let refused = async |job: Value, end: &str, what: &str| {
             let (sent, state, error) = job_step(&a, &calls, job).await;
-            assert_eq!((sent, state.as_str()), (0, "dead"), "{what}: {error}");
+            assert_eq!((sent, state.as_str()), (0, end), "{what}: {error}");
             assert!(error.contains(HEX_ARGS_REFUSED), "{what}: {error}");
         };
 
@@ -5500,23 +5511,23 @@ pub(crate) mod tests {
         assert_eq!(job_step(&a, &calls, job(&ua)).await.0, 1, "the passing job");
         let mut o = ua.clone();
         o["args"] = hexed(args);
-        refused(job(&o), "op.args").await;
+        refused(job(&o), "consumed", "op.args").await;
         for (k, v) in [
             ("auth", hexed(vec![auth_arg()])),
             ("to", hexed(vec![h_ua(UA)])),
         ] {
             let mut o = ua.clone();
             o["args"][k] = v;
-            refused(job(&o), k).await;
+            refused(job(&o), "consumed", k).await;
         }
         let mut o = ua.clone();
         o["extra"] = json!({"call": call_xdr});
-        refused(job(&o), "extra.call on a ua_metatx").await;
+        refused(job(&o), "dead", "extra.call on a ua_metatx").await;
         let mut o = ua.clone();
         o["auth"] = json!([{"payload": PREIMAGE, "from": FROM, "signature": sig()}]);
-        refused(job(&o), "a hex op.auth payload").await;
+        refused(job(&o), "dead", "a hex op.auth payload").await;
         o["auth"] = json!(PREIMAGE);
-        refused(job(&o), "op.auth as a blob").await;
+        refused(job(&o), "dead", "op.auth as a blob").await;
         let mut o = ua.clone();
         o["auth"] = json!([{"payload": payload(inv(CONTRACT, "pay", vec![], vec![])), "from": FROM, "signature": sig()}]);
         assert_eq!(
@@ -5534,7 +5545,7 @@ pub(crate) mod tests {
         );
         let mut o = relay.clone();
         o["args"]["args"] = hexed(vec![addr(OWNER)]);
-        refused(job(&o), "a relayed call's args").await;
+        refused(job(&o), "consumed", "a relayed call's args").await;
 
         // signed_op: a plain pay, and the relay fee
         let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
@@ -5547,18 +5558,18 @@ pub(crate) mod tests {
         );
         let mut o = pay.clone();
         o["extra"]["call"] = call_xdr.clone();
-        refused(signed(&o), "extra.call on a signed_op").await;
+        refused(signed(&o), "dead", "extra.call on a signed_op").await;
         let mut o = pay.clone();
         o["args"] = hexed(vec![]);
-        refused(signed(&o), "op.args on a signed_op").await;
+        refused(signed(&o), "dead", "op.args on a signed_op").await;
         let mut o = pay.clone();
         o["payload"] = json!(PREIMAGE);
-        refused(signed(&o), "a hex payload").await;
+        refused(signed(&o), "consumed", "a hex payload").await;
         let mut o = pay.clone();
         o["extra"]["auth"] = json!([{"payload": PREIMAGE, "from": FROM, "signature": sig()}]);
-        refused(signed(&o), "a hex extra.auth payload").await;
+        refused(signed(&o), "dead", "a hex extra.auth payload").await;
         o["extra"]["auth"] = json!(PREIMAGE);
-        refused(signed(&o), "extra.auth as a blob").await;
+        refused(signed(&o), "dead", "extra.auth as a blob").await;
         let mut o = pay.clone();
         o["extra"]["auth"] = json!([{"payload": payload(inv(WALLET, "co", vec![], vec![])), "from": FROM, "signature": sig()}]);
         assert_eq!(
@@ -5587,7 +5598,7 @@ pub(crate) mod tests {
             "the passing relay fee"
         );
         fee["extra"]["call"] = call_xdr.clone();
-        refused(signed(&fee), "extra.call on a relay fee").await;
+        refused(signed(&fee), "dead", "extra.call on a relay fee").await;
 
         // an order: `ua_cancel` needs `params.dex`
         let (ad, callsd) = allow_adapter().await;
@@ -5604,7 +5615,7 @@ pub(crate) mod tests {
         let mut o = cancel.clone();
         o["args"]["order"] = hexed(vec![]);
         let (sent, state, error) = job_step(&ad, &callsd, job(&o)).await;
-        assert_eq!((sent, state.as_str()), (0, "dead"), "an order: {error}");
+        assert_eq!((sent, state.as_str()), (0, "consumed"), "an order: {error}");
         assert!(error.contains(HEX_ARGS_REFUSED), "an order: {error}");
 
         // call: `store_pqz_pop`
@@ -5631,7 +5642,8 @@ pub(crate) mod tests {
 
     type Change = fn(&mut Value);
 
-    /// N2: the parser's own refusals, one change from a passing job each: dead on its one claim, nothing sent.
+    /// N2: the parser's own refusals, one change from a passing job each: ended on its one claim, nothing sent. An unknown field beside
+    /// `args` leaves the lane readable, and unused; a change of `args` leaves nothing to read (NODE-LANE-0009).
     #[tokio::test]
     async fn soroban_job_bad_fields_refused() {
         let (a, calls) = stub_adapter(void_answer(), false).await;
@@ -5678,7 +5690,8 @@ pub(crate) mod tests {
             let mut o = ok.clone();
             change(&mut o);
             let (sent, state, error) = job_step(&a, &calls, job(&o)).await;
-            assert_eq!((sent, state.as_str()), (0, "dead"), "case {i}: {error}");
+            let want = if i == 0 { "dead" } else { "consumed" };
+            assert_eq!((sent, state.as_str()), (0, want), "case {i}: {error}");
             assert!(error.contains(why), "case {i}: {error}");
         }
     }
@@ -11046,17 +11059,72 @@ pub(crate) mod tests {
         json!({"id": 7, "kind": "ua_metatx", "op": ua_op(contract, f, args)})
     }
 
+    /// NODE-LANE-0009: the payload and `from` name the host's nonce, so it is read whatever the job's kind, its signature's shape or a field of
+    /// another release; an invocation that does not read says nothing of a nonce unused. A registry write is none under any kind.
+    #[tokio::test]
+    async fn a_soroban_nonce_is_read_by_the_ops_shape() {
+        let answer: Answer = Arc::new(|_| view_ok(u64v(0)));
+        let (a, _, net) = spend_adapter(answer, Net::default(), false).await;
+        let with = |at: &str, k: &str, v: Value| {
+            let mut j = signed_on(7, CONTRACT, "approve");
+            j.pointer_mut(at).unwrap()[k] = v;
+            j
+        };
+        let reading = |used: bool, j: Value| {
+            net.lock().unwrap().nonces = match used {
+                true => vec![(sc(FROM), 42)],
+                false => vec![],
+            };
+            let (a, j) = (a.clone(), serde_json::from_value::<Job>(j).unwrap());
+            async move { a.op_consumed(&j).await }
+        };
+        for (j, unused) in [
+            (with("", "kind", json!("call")), true),
+            (with("/op", "signature", json!({"later": 1})), true),
+            (with("/op/payload", "further", json!(1)), true),
+            (
+                with("/op/payload", "invocation", json!({"later": 1})),
+                false,
+            ),
+        ] {
+            assert_eq!(reading(true, j.clone()).await.unwrap(), Some(true), "{j}");
+            match reading(false, j.clone()).await {
+                Ok(read) => assert!(unused && read == Some(false), "{j}: {read:?}"),
+                Err(e) => assert!(!unused && e.is::<NoReading>(), "{j}: {e:#}"),
+            }
+        }
+        let e = reading(true, with("/op", "from", json!("later"))).await;
+        assert!(e.unwrap_err().is::<NoReading>());
+        for kind in ["call", "ua_metatx", "of a later release"] {
+            for f in REGISTRY_WRITES {
+                let op = json!({"contract": REGISTRY, "function": f, "args": {"further": 1}});
+                let write = json!({"id": 7, "kind": kind, "op": op});
+                let e = reading(false, write.clone()).await.unwrap_err();
+                assert!(e.is::<NoOperation>(), "{f}: {e:#}");
+                let mut both = write;
+                both["op"]["payload"] = json!({});
+                assert_eq!(reading(false, both).await.unwrap(), None);
+            }
+        }
+    }
+
     /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`. An auth entry says no network: its contract is not here.
     pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
         let answer: Answer = Arc::new(|_| view_ok(u64v(0)));
         let (a, _, net) = spend_adapter(answer, Net::default(), false).await;
         let mut job = ua_transfer_at(CONTRACT, 0);
         job["op"]["kind"] = json!("of a later release");
-        let mut undecodable = job.clone();
-        undecodable["op"]["args"] = json!({});
+        let mut later = job.clone();
+        later["op"]["args"] = json!({});
+        let undecodable = json!({"id": 7, "kind": "ua_metatx", "op": {"contract": CONTRACT}});
         let mut ends = vec![];
-        for job in [job, undecodable, signed_on(7, &unserved(), "approve")] {
-            // the last job's contract alone is read
+        for job in [
+            job,
+            undecodable,
+            signed_on(7, &unserved(), "approve"),
+            later,
+        ] {
+            // the third job's contract alone is read
             net.lock().unwrap().executable = None;
             ends.push(crate::adapter::tests::claimed(&*a, job, false).await);
         }
@@ -11076,6 +11144,12 @@ pub(crate) mod tests {
             job
         };
         let unlisted = |n| ua_transfer_at(WALLET, n);
+        // the job's kind is nobody's signature
+        let labelled = |n| {
+            let mut job = ua_transfer_at(CONTRACT, n);
+            job["kind"] = json!("call");
+            job
+        };
         let later = |n| {
             let mut job = ua_transfer_at(CONTRACT, n);
             job["kind"] = json!("of a later release");
@@ -11084,6 +11158,7 @@ pub(crate) mod tests {
         for (job, why) in [
             (&kind as &dyn Fn(u64) -> Value, "carries no op.kind"),
             (&unlisted, "is not allowed on"),
+            (&labelled, "bad payload"),
             (&later, "of a later release"),
         ] {
             crate::adapter::tests::ends_by_its_nonce(&a, &down, job, why).await;

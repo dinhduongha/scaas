@@ -1707,12 +1707,21 @@ impl Api {
         method: &str,
         stack: Vec<Value>,
     ) -> Result<Vec<Value>> {
-        let v = self
-            .post(
-                "runGetMethod",
-                json!({"address": addr.raw(), "method": method, "stack": stack}),
-            )
-            .await?;
+        let (route, body) = (
+            "runGetMethod",
+            json!({"address": addr.raw(), "method": method, "stack": stack}),
+        );
+        let v = match building() {
+            true => self.post(route, body).await?,
+            // a contract that a job names may answer: over the reader's bound that is no reading
+            false => {
+                let answer = self.net.post(0, route, &body).await;
+                answer.map_err(|e| match crate::adapter::over_bound(&e) {
+                    Some(n) => n.into(),
+                    None => anyhow::Error::from(e).context(route),
+                })?
+            }
+        };
         let code = v.get("exit_code").and_then(Value::as_i64).unwrap_or(0);
         if code != 0 {
             return Err(NoReading::new(format!("{method}: exit code {code}")).into());
@@ -1722,6 +1731,20 @@ impl Api {
             .cloned()
             .unwrap_or_default())
     }
+}
+
+/// Whether the never sent job of a getter that failed so waits for it no longer: the endpoint answered with an error status, which may be
+/// its way to say that the contract has no such getter (unread at the source, [`Api::run_get`]), and by this node's clock the op is past
+/// its deadline, or signs one further ahead than any contract takes. No claim about the deadline: the job ends as unknown.
+pub(crate) fn waited(e: &anyhow::Error, valid_until: u64) -> bool {
+    use scaas_rpc::{family::FamilyError, FailureKind};
+    let answered = match e.downcast_ref() {
+        Some(FamilyError::Failure(f)) => f.kind == FailureKind::Http,
+        Some(FamilyError::Status { .. }) => true,
+        _ => false,
+    };
+    let now = crate::submit::now();
+    answered && !(now..=now + LANE_TTL_S).contains(&valid_until)
 }
 
 /// A number of an answered stack; an answer that is none is no reading ([`NoReading`]).
@@ -2977,6 +3000,11 @@ impl ChainAdapter for TonAdapter {
                 (!here).then_some("its payload is no pay of this chain")
             }
         })?;
+        // TON has the masterchain and one workchain: no contract is on another
+        if !matches!(m.contract.wc, -1 | 0) {
+            let what = format!("no contract is on workchain {}", m.contract.wc);
+            return Err(NoReading::new(what).into());
+        }
         let next = self
             .api
             .run_get(
@@ -6229,23 +6257,27 @@ pub(crate) mod tests {
         assert!(e.starts_with("rpc: "), "{e}");
     }
 
-    /// job-api.md#unreadable-in-flight: another release's cell, a digest that is not the payload's, a deadline past `LANE_TTL`, another
-    /// contract.
+    /// job-api.md#unreadable-in-flight: a payload that is no hex.
     #[tokio::test]
     async fn a_gram_content_refusal_ends_by_what_was_sent() {
         let a = adapter("http://127.0.0.1:9");
         let good: Job = serde_json::from_value(expired_pay()).unwrap();
         assert_eq!(a.unreadable(&good, 0), None, "control");
-        let mut job = expired_pay();
-        job["op"]["payload"] = json!("00");
+        let [job, _] = crate::adapter::tests::without_op(&expired_pay());
         crate::adapter::tests::ends_by_content(&a, &job, "bad payload").await;
     }
 
     /// [`pay_job`]'s plain pay with this deadline, nonce, network and op code, as the pull path hands it.
     fn pay_of(ahead: u64, nonce: u64, network: i32, code: u8) -> Value {
+        pay_with(nonce, |m| {
+            m.valid_until = crate::submit::now() + ahead;
+            (m.network, m.op) = (network, code);
+        })
+    }
+
+    fn pay_with(nonce: u64, tweak: impl FnOnce(&mut MetaOp)) -> Value {
         let (job, mut m) = pay_job([3; 32], [4; 32], nonce, 1, json!({}));
-        m.valid_until = crate::submit::now() + ahead;
-        (m.network, m.op) = (network, code);
+        tweak(&mut m);
         let cell = metaop_cell(&m);
         let mut op = job.op.unwrap();
         op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
@@ -6258,10 +6290,9 @@ pub(crate) mod tests {
         let a = adapter(&fake_api(lane_at(0)).await);
         let mut job = pay_of(600, 0, -239, 1);
         job["op"]["digest"] = json!(hex0x(&[7; 32]));
-        let mut undecodable = job.clone();
-        undecodable["op"]["payload"] = json!("00");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
         let elsewhere = pay_of(600, 0, -3, 1);
-        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
     }
 
     /// NODE-LANE-0009: a cell that reads, refused for a digest that is not its own, for another contract in the job, or for a deadline past
@@ -6287,9 +6318,50 @@ pub(crate) mod tests {
             crate::adapter::tests::ends_by_its_nonce(&a, &adapter(DOWN), job, why).await;
         }
         // of another network; an op of another code, which the unsigned `op_kind` calls a pay
-        for other in [pay_of(600, 0, -3, 1), pay_of(600, 0, -239, 4)] {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        // nor of a contract on a workchain that TON has not
+        let nowhere = pay_with(0, |m| m.contract.wc = 5);
+        for other in [pay_of(600, 0, -3, 1), pay_of(600, 0, -239, 4), nowhere] {
             crate::adapter::tests::ends_without_a_reading(&a, &other).await;
         }
+    }
+
+    /// NODE-LANE-0009: whether an error status is the contract's answer is not known, so a refused job that was never sent waits for the read
+    /// no longer than its own deadline, and not at all with one further ahead than any contract takes. One of ours waits on, and so does
+    /// any where the endpoint does not answer.
+    #[tokio::test]
+    async fn a_gram_job_waits_for_a_status_to_its_deadline() {
+        for (code, sent, until, state) in [
+            (404, false, 600, "queued"),
+            (404, false, -10, "consumed"),
+            (500, false, -10, "consumed"),
+            (404, false, LANE_TTL_S as i64 + 600, "consumed"),
+            (404, true, -10, "queued"),
+            (0, false, -10, "queued"),
+        ] {
+            let url = match code {
+                0 => DOWN.to_string(),
+                _ => crate::adapters::stub(move |_, _| (code, json!({"error": "?"}))).await,
+            };
+            let mut job = pay_with(0, |m| {
+                m.valid_until = crate::submit::now().saturating_add_signed(until);
+            });
+            job["op"]["digest"] = json!(hex0x(&[7; 32]));
+            job["sent"] = json!(sent);
+            let (states, e) = crate::adapter::tests::claimed(&adapter(&url), job, false).await;
+            assert_eq!(states, [state], "{code} {sent} {until}: {e}");
+            assert_eq!(e.starts_with("unknown: "), state == "consumed", "{e}");
+        }
+    }
+
+    /// A getter's stack nested over the reader's depth is the contract's own answer: no reading.
+    #[tokio::test]
+    async fn a_nested_stack_is_no_reading() {
+        let deep = (0..80).fold(json!(1), |v, _| json!([v]));
+        let url =
+            crate::adapters::stub(move |_, _| (200, json!({"exit_code": 0, "stack": deep}))).await;
+        let e = adapter(&url).op_consumed(&signed_pay()).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
     }
 
     /// Whatever the status, one other than 2xx is the endpoint's failure and the read is asked again: a contract that has no such getter,

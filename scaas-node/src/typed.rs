@@ -2598,8 +2598,30 @@ impl Op {
     }
 
     /// [`Op::parse`] with the chain's services (`contract: "service"`, [`crate::service::op`]), on the direct path and as a
-    /// relay fee's inner call.
+    /// relay fee's inner call. An op that this build refuses to build may be one that a later release lands, so its refusal carries what
+    /// it says of its mark ([`OpRefused`], [`unbuilt`]), else it is [`NoReading`]: never that there is no operation (NODE-LANE-0009).
     pub fn parse_with(
+        op: &Value,
+        fee_recipient: Option<Address>,
+        services: &crate::service::Types,
+    ) -> Result<Self> {
+        Self::build(op, fee_recipient, services).map_err(|e| {
+            if e.is::<OpRefused>() || e.is::<NoReading>() {
+                return e;
+            }
+            let why = format!("{e:#}");
+            match unbuilt(op, services) {
+                Some(op) => OpRefused {
+                    why,
+                    op: Box::new(op),
+                }
+                .into(),
+                None => NoReading::whole(why).into(),
+            }
+        })
+    }
+
+    fn build(
         op: &Value,
         fee_recipient: Option<Address>,
         services: &crate::service::Types,
@@ -2781,10 +2803,7 @@ impl Op {
                 // no `fee_recipient`: the payer hashed these bytes (`callDataHash`), the lane must not rewrite them; an unbound
                 // `relayer` / `feeRecipient` of the inner call goes as 0, which is what the client hashes (job-api.md §5.3)
                 // Fable E N-5: a nested relay fee is refused by name before the recursion, never bounded by depth alone
-                if c.get("entry")
-                    .and_then(Value::as_str)
-                    .is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
-                {
+                if names_relay_fee(c) {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
                 let c = match Op::parse_with(c, None, services) {
@@ -2975,6 +2994,174 @@ impl Op {
             }
             .into()),
             None => Ok(op),
+        }
+    }
+}
+
+/// Whether `op` names a relay fee.
+fn names_relay_fee(op: &Value) -> bool {
+    let entry = op.get("entry").and_then(Value::as_str);
+    entry.is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
+}
+
+/// `v` without the fields that this build does not know, at any level; the type bounds the walk.
+fn known(ty: &str, v: &Value) -> Value {
+    match (ty.strip_suffix("[]"), nested(ty), v) {
+        (Some(el), _, Value::Array(a)) => a.iter().map(|x| known(el, x)).collect(),
+        (_, Some(f), Value::Object(o)) => {
+            let of = |(t, n): &(String, String)| Some((n.clone(), known(t, o.get(n)?)));
+            Value::Object(f.iter().filter_map(of).collect())
+        }
+        _ => v.clone(),
+    }
+}
+
+/// What an op that [`Op::build`] refuses says of its mark, whatever else is wrong with it: a field of another release, hex where a record
+/// belongs, a lane or a contract kind that this node does not take. Never sent: no signature, no digest, `data` for its selector
+/// alone. `None`: no entry of this build, or none that says one mark, whichever of its structs and contracts it is.
+fn unbuilt(op: &Value, services: &crate::service::Types) -> Option<Op> {
+    let text = |k: &str| op.get(k).and_then(Value::as_str);
+    let token = addr(text("token")?).ok()?;
+    let (contract, name) = (text("contract"), text("struct"));
+    if contract == Some("service") {
+        let args = op.get("args")?;
+        let pull = addr(args.get("pullToken")?.as_str()?).ok()?;
+        let t = parse(
+            "UAMetaTransfer",
+            &known("UAMetaTransfer", args.get("t")?),
+            "t",
+        )
+        .ok()?;
+        let lane = Some(payment_lane(&t)?);
+        return Some(Op::of_marks(&SERVICE_ROW, "service", token, pull, lane));
+    }
+    let entry = text("entry").filter(|e| !e.is_empty())?;
+    let rows = rows().iter().filter(|r| r.entry == entry);
+    let mut read = rows
+        .filter(|r| name.is_none_or(|n| r.name == n))
+        .flat_map(|r| r.contracts.iter().map(move |c| (r, *c)))
+        .filter(|(_, c)| contract.is_none_or(|x| x == *c))
+        .map(|(row, c)| unbuilt_row(op, row, c, token, services));
+    let first = read.next()??;
+    let marks = |op: &Op| {
+        let own = op.meta().as_ref().map(Mark::nonce);
+        own.into_iter()
+            .chain(op.marks.iter().cloned())
+            .collect::<Vec<_>>()
+    };
+    read.all(|x| x.is_some_and(|x| marks(&x) == marks(&first)))
+        .then_some(first)
+}
+
+/// [`unbuilt`] of one row on one contract kind.
+fn unbuilt_row(
+    op: &Value,
+    row: &'static Row,
+    contract: &'static str,
+    token: Address,
+    services: &crate::service::Types,
+) -> Option<Op> {
+    let args = op.get("args");
+    let arg = |n: &str| args.and_then(|a| a.get(n));
+    // a pay's signed payment as `args.t`, as `Op::build` takes it
+    let t = arg("t").filter(|_| pos(&row.fields, "t").is_none());
+    let envelope = match (op.get("envelope"), t) {
+        (Some(_), Some(_)) => return None,
+        (e, t) => e.or(t),
+    };
+    let mut vals = HashMap::new();
+    for (ty, n) in &row.fields {
+        let v = match n.as_str() {
+            n if row.enveloped && (n == "from" || ENV.contains(&n)) => {
+                envelope.and_then(|e| e.get(n))
+            }
+            "payment" => t.or(arg("payment")),
+            n => arg(n),
+        };
+        if let Some(Ok(v)) = v.map(|v| parse(ty, &known(ty, v), n)) {
+            vals.insert(n.clone(), v);
+        }
+    }
+    let lane = match row.enveloped {
+        true => lane_of(&vals),
+        false => vals.get("payment").and_then(payment_lane),
+    };
+    let domain_of = match extras(row).iter().any(|x| x.0 == "underlying") {
+        true => addr(arg("underlying")?.as_str()?).ok()?,
+        false => token,
+    };
+    let own = match lane {
+        Some(_) => None,
+        // the order's hash, which a field unknown here is part of
+        None if row.name == "UAWrapOrder" || row.entry == "mtxLiquidity" => return None,
+        None => mark::of_row(row, &vals, token),
+    };
+    if lane.is_none() && own.is_none() && !mark::no_mark(row.entry) {
+        return None;
+    }
+    let mut out = Op::of_marks(row, contract, token, domain_of, lane);
+    out.marks.extend(own);
+    // the nonce of a derived subject is kept by target
+    if contract == "gov_router" && pos(&row.fields, "target").is_some() {
+        out.gov_target = Some(vals.get("target")?.as_address()?);
+    }
+    let until = match vals.get("payment").and_then(Val::as_tuple) {
+        Some(p) => p.get(6).and_then(Val::as_uint),
+        None => vals.get("validUntil").and_then(Val::as_uint),
+    };
+    if let Some((until, _)) = until {
+        out.valid_until = until.saturating_to();
+        out.enforced_until = Some(Bound::Time(out.valid_until));
+    }
+    if row.relay_fee() {
+        // the fee's nonce alone does not say how the call ended
+        let call = op.get("call").filter(|c| !names_relay_fee(c))?;
+        let call = match Op::parse_with(call, None, services) {
+            Ok(c) => c,
+            Err(e) => *e.downcast::<OpRefused>().ok()?.op,
+        };
+        out.marks.extend(call.meta().as_ref().map(Mark::nonce));
+        out.marks.extend(call.marks);
+        out.data = call.data;
+    }
+    Some(out)
+}
+
+impl Op {
+    /// An op for the read of its marks alone.
+    fn of_marks(
+        row: &'static Row,
+        contract: &'static str,
+        to: Address,
+        domain_of: Address,
+        lane: Option<(B256, U256, U256)>,
+    ) -> Self {
+        let typed = Typed {
+            contract,
+            domain_of,
+            struct_hash: None,
+            lane_hash: None,
+            signer: None,
+            payee: None,
+            digest: None,
+            derived_signer: false,
+            derived_side: false,
+            pay_meta_len: 0,
+            pqz_parties: vec![],
+            pqz_auditor: false,
+            pqz_verdict: None,
+            pqz_fee: None,
+        };
+        Self {
+            row,
+            to,
+            data: row.selector.to_vec().into(),
+            typed,
+            lane,
+            valid_until: u64::MAX,
+            enforced_until: None,
+            gov_target: None,
+            marks: vec![],
         }
     }
 }
@@ -5596,6 +5783,61 @@ mod tests {
             for k in ["zether", "pqz"] {
                 let (r, kind) = find(e, Some(k), None).unwrap();
                 assert_eq!((r.entry, kind, r.contracts), (e, k, &[k][..]), "{e}");
+            }
+        }
+    }
+
+    /// NODE-LANE-0009: an op with a field of another release is refused with the mark it still names; one that names two marks, or whose
+    /// mark hashes what this build does not know, is no reading. Neither says that there is no operation.
+    #[test]
+    fn a_refused_op_says_its_mark_or_that_it_has_no_reading() {
+        let v = vectors();
+        let further = |mut op: Value| {
+            op["args"]["further"] = json!("1");
+            op
+        };
+        let without = |mut op: Value, at: &str, k: &str| {
+            let o = op.pointer_mut(at).unwrap().as_object_mut().unwrap();
+            o.remove(k).unwrap();
+            op
+        };
+        let of = |name: &str, kind: &str| op_of(name, kind, &v).unwrap();
+        // both rows of the entry read: the envelope's lane, and the account's own count
+        let own = of("ZetherSetRollOverMode", "zether");
+        let mut both = of("UASetRollOverMode", "zether");
+        both["args"]["modeNonce"] = own["args"]["modeNonce"].clone();
+        both["args"]["mode"] = own["args"]["mode"].clone();
+        let two = without(both.clone(), "", "struct");
+        let fee = {
+            let sub = json!({"from": format!("{:#x}", B256::repeat_byte(1)), "payee": format!("{:#x}", B256::repeat_byte(2)),
+                "value": "1", "batch": "0", "nonce": "0", "validUntil": "1800000300", "relayer": format!("{:#x}", Address::ZERO)});
+            let token = format!("{:#x}", Address::repeat_byte(3));
+            json!({"entry": "mtxRelayFee", "contract": "token", "token": token, "args": sub, "call": further(of("UABurn", "token"))})
+        };
+        let mut nested = fee.clone();
+        nested["call"] = fee.clone();
+        let cancel = of("UACancelNonceFor", "gov_router");
+        let liquidity = json!({"entry": "mtxLiquidity", "contract": "dex",
+            "token": format!("{:#x}", Address::repeat_byte(4)), "args": {"p": {}, "interactions": []}});
+        for (op, marks) in [
+            (further(of("UABurn", "token")), 1),
+            (further(both), 1),
+            (further(own), 1),
+            (fee, 2),
+            (further(cancel.clone()), 1),
+            (two, 0),
+            (nested, 0),
+            (without(further(cancel), "/args", "target"), 0),
+            (further(of("UAWrapOrder", "token")), 0),
+            (liquidity, 0),
+        ] {
+            let e = Op::parse(&op, FEE).unwrap_err();
+            match e.downcast_ref::<OpRefused>() {
+                Some(r) => {
+                    let read = r.op.marks.len() + usize::from(r.op.meta().is_some());
+                    assert_eq!(read, marks, "{op}: {e:#}");
+                }
+                None => assert!(marks == 0 && e.is::<NoReading>(), "{op}: {e:#}"),
             }
         }
     }

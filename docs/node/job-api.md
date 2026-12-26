@@ -2288,20 +2288,21 @@ own successful receipt makes it `mined`. Anything else that settles it (its own 
 by another transaction or by a gap-filler, its claim after it was put back) ends it `consumed` with an error that
 starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. On a lane without a gap-filler none of
 these has to happen, so there the job also ends, the same way, once its transaction was unseen for the lane's own
-limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent whose
-bytes do not decode to an operation stays `dead` "bad payload"; one whose signed operation decodes ends by
-[the refusal's rule](submit-lanes.md#own-refusal), which reads its mark or calls it "no reading". On the pull path
+limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent
+that carries no operation at all (no payload, or one that is no hex or no JSON) stays `dead` "bad payload"; every other
+one ends by [the refusal's rule](submit-lanes.md#own-refusal), which reads its mark or calls it "no reading", a payload
+that this build does not decode among them: a newer node may have landed it. On the pull path
 the row's `sent: true` tells the two apart: it
 says that a transaction of the job was recorded before this claim. **The pull source declares that it sends the
 field** (review row NL-1): `relay_poll_sent: true` in its `node_config` answer, absent meaning false, read at the
 node's start and at each later answer. From a source that declares it, a row without `sent` had no transaction
-recorded, and the job is `dead`. From one that does not, a claimed job whose payload cannot be read ends `consumed`
+recorded, and the job ends as one never sent. From one that does not, a claimed job whose payload cannot be read ends `consumed`
 with `unknown: not known whether a transaction was sent`, never `dead`: a sent job that an older build put back may
 have landed. For such a source "cannot be read" covers every refusal of the job's content, a named one too
 (`HEX_ARGS_REFUSED`, an entry not on the allow-list): the job may have been sent under an earlier build, so it ends
 `consumed` (controller call 2026-12-26). From a source that declares the field, and in the node's own queue, a payload
 that decodes and that this node's configuration refuses is not one that cannot be read: it is the node's own
-refusal, ended after its mark's read ([submit-lanes.md](submit-lanes.md#own-refusal); SPECIFIED). The job shape
+refusal, ended after its mark's read ([submit-lanes.md](submit-lanes.md#own-refusal); BUILT there). The job shape
 changes, so operators need a note: the declaration, the
 field, and that a source without them gets `consumed` for every such job. It is the row
 `relay-poll-sent` of `ops.md`'s upgrade notes. When its slot is
@@ -2322,7 +2323,7 @@ not); the other family tests are named beside their rules. Mutants `evm-unread-c
 | `queued` (`hold = 0`, past `lease_hold_after_start_secs` = 15 s) | `leased` (`lane_label`, `claim_block`) | lane scheduler (replaces the legacy `relay_claim`) |
 | `queued`, `leased` (never published) | `cancelled` | cancel |
 | `queued` (published) | `queued` + `hold = 1` | cancel ⇒ `409 TOO_LATE, published: true` |
-| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload` (a job never sent; one sent before ends `consumed`, [unreadable in flight](#unreadable-in-flight)); `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
+| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload` (a job never sent that carries no operation; every other one ends by its mark's read or `consumed`, [unreadable in flight](#unreadable-in-flight)); `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
 | `queued`, `leased` | `dead` (never published) or `hold = 1` (published) | deny entry added ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
 | `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)); a direct public-wraps job between its sends or while one is unsettled, `error = PUBLIC_WRAPS_PENDING: …`, no attempt counted, as no put-back is ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014); [public wraps](#public-wraps-lane)) |
 | `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana), or under the gate's limit where an earlier transaction of the job was not seen ([submit-lanes.md](submit-lanes.md#billed-revert-retry), BUILT, UNAUDITED); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |

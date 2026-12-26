@@ -1349,9 +1349,9 @@ MUTANTS = [
     m(
         "refused-simulation-of-no-reading-dead",
         "adapter.rs",
-        "if matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>",
-        "if false && matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>",
-        LANE + "a_sent_job_without_a_read_never_ends_dead_on_its_next_claim",
+        "            (Verdict::Dead(why), Sent::No) => {\n",
+        "            (Verdict::Dead(why), Sent::No) if false => {\n",
+        LANE + "the_last_read_of_a_refused_job_is_its_end",
     ),
     m(
         "deadline-of-no-reading-dead",
@@ -1370,9 +1370,80 @@ MUTANTS = [
     m(
         "undecodable-family-job-as-no-reading",
         "adapter.rs",
-        ".and_then(|b| decode(&b).ok()).ok_or(NoOperation)?;",
-        '.and_then(|b| decode(&b).ok()).ok_or_else(|| NoReading::new("undecodable"))?;',
+        "bytes.filter(|b| !b.is_empty()).ok_or(NoOperation)?;",
+        'bytes.filter(|b| !b.is_empty()).ok_or_else(|| NoReading::new("nothing"))?;',
         LANE + "every_family_ends_a_refused_job_by_what_was_read",
+    ),
+    m(
+        "payload-of-a-later-release-as-no-operation",
+        "adapter.rs",
+        '.map_err(|e| NoReading::new(format!("its payload does not decode here: {e:#}")))?;\n    match elsewhere',
+        ".map_err(|_| NoOperation)?;\n    match elsewhere",
+        LANE + "every_family_ends_a_refused_job_by_what_was_read",
+    ),
+    m(
+        "cosmos-payload-of-a-later-release-as-no-operation",
+        "adapters/cosmos.rs",
+        'return Err(NoReading::new("its payload does not decode here: no op").into());',
+        "return Err(NoOperation.into());",
+        LANE + "every_family_ends_a_refused_job_by_what_was_read",
+    ),
+    *(
+        m(
+            f"{family}-answer-over-its-bound-as-a-failed-endpoint",
+            "adapter.rs",
+            "        FamilyError::Failure(f)\n            if matches!(",
+            "        FamilyError::Failure(f)\n            if false && matches!(",
+            f"{family}::tests::{test}",
+        )
+        for family, test in (
+            ("near", "a_refused_near_job_ends_by_its_nonce"),
+            ("cosmos", "a_cosmos_contract_holds_no_job_by_its_answer"),
+            ("sui", "a_sui_object_holds_no_job_by_its_nesting"),
+            ("ton", "a_nested_stack_is_no_reading"),
+        )
+    ),
+    m(
+        "cosmos-lane-of-any-length-asked",
+        "adapters/cosmos.rs",
+        "if contract.len() + q.to_string().len() > LANE_QUERY_MAX {",
+        "if false && contract.len() + q.to_string().len() > LANE_QUERY_MAX {",
+        "cosmos::tests::a_cosmos_contract_holds_no_job_by_its_answer",
+    ),
+    m(
+        "gram-status-held-past-the-deadline",
+        "adapters/ton.rs",
+        "    answered && !(now..=now + LANE_TTL_S).contains(&valid_until)",
+        "    false && answered && !(now..=now + LANE_TTL_S).contains(&valid_until)",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
+    ),
+    m(
+        "gram-status-not-waited-for",
+        "adapters/ton.rs",
+        "    answered && !(now..=now + LANE_TTL_S).contains(&valid_until)",
+        "    answered && (true || !(now..=now + LANE_TTL_S).contains(&valid_until))",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
+    ),
+    m(
+        "gram-silent-endpoint-waited-for-to-the-deadline-only",
+        "adapters/ton.rs",
+        "    answered && !(now..=now + LANE_TTL_S).contains(&valid_until)",
+        "    (true || answered) && !(now..=now + LANE_TTL_S).contains(&valid_until)",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
+    ),
+    m(
+        "gram-sent-job-waits-to-its-deadline-only",
+        "adapter.rs",
+        "                && !matches!(sent, Sent::Yes(_))\n                && crate::adapters::ton::waited",
+        "                && crate::adapters::ton::waited",
+        "ton::tests::a_gram_job_waits_for_a_status_to_its_deadline",
+    ),
+    m(
+        "gram-contract-on-no-workchain-read",
+        "adapters/ton.rs",
+        "if !matches!(m.contract.wc, -1 | 0) {",
+        "if false && !matches!(m.contract.wc, -1 | 0) {",
+        "ton::tests::a_refused_gram_job_ends_by_its_nonce",
     ),
     m(
         "cosmos-nonce-of-another-network",
@@ -1419,9 +1490,45 @@ MUTANTS = [
     m(
         "soroban-unknown-function-as-no-operation",
         "adapters/soroban.rs",
-        "ua_call(&known_fields(op)).is_err() && !unknown_function(op)",
-        "ua_call(&known_fields(op)).is_err()",
+        "(_, Some(f)) if REGISTRY_WRITES.contains(&f) =>",
+        "(_, Some(f)) if REGISTRY_WRITES.contains(&f) || UA_FNS.iter().all(|x| x.name != f) =>",
         "soroban::tests::a_refused_soroban_job_ends_by_its_nonce",
+    ),
+    m(
+        "soroban-registry-write-as-no-reading",
+        "adapters/soroban.rs",
+        "(_, Some(f)) if REGISTRY_WRITES.contains(&f) =>",
+        "(_, Some(f)) if false && REGISTRY_WRITES.contains(&f) =>",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    m(
+        "soroban-op-of-two-shapes-as-no-operation",
+        "adapters/soroban.rs",
+        "(p, Some(_)) if !p.is_null() => Ok(None),",
+        "(p, Some(_)) if false && !p.is_null() => Ok(None),",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    m(
+        "soroban-payload-of-a-later-release-as-no-operation",
+        "adapters/soroban.rs",
+        '.map_err(|e| NoReading::new(format!("its payload does not read here: {e:#}")))?;',
+        ".map_err(|_| NoOperation)?;",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    m(
+        "soroban-invocation-of-a-later-release-as-no-operation",
+        "adapters/soroban.rs",
+        '.map_err(|e| NoReading::new(format!("its invocation does not read here: {e:#}")))?;',
+        ".map_err(|_| NoOperation)?;",
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
+    ),
+    m(
+        "soroban-nonce-behind-the-signatures-shape",
+        "adapters/soroban.rs",
+        '        let c = &credentials_of(&op["from"], &p["nonce"], &p["expiry"])\n',
+        '        auth_entry(op).map_err(|e| NoReading::new(format!("{e:#}")))?;\n'
+        '        let c = &credentials_of(&op["from"], &p["nonce"], &p["expiry"])\n',
+        "soroban::tests::a_soroban_nonce_is_read_by_the_ops_shape",
     ),
     m(
         "soroban-host-nonce-past-its-ledger-unused",
@@ -1447,8 +1554,22 @@ MUTANTS = [
     m(
         "hedera-job-of-many-orders-as-no-operation",
         "adapters/hedera.rs",
-        "match crate::mark::of_many(&w.data) {",
-        "match false && crate::mark::of_many(&w.data) {",
+        "            return match many {",
+        "            return match false && many {",
+        "hedera::tests::a_hedera_job_answers_by_its_own_mark",
+    ),
+    m(
+        "hedera-many-orders-behind-an-unused-fee-unused",
+        "adapters/hedera.rs",
+        "Ok(Some(spent).filter(|spent| *spent || !many))",
+        "Ok(Some(spent))",
+        "hedera::tests::a_hedera_job_answers_by_its_own_mark",
+    ),
+    m(
+        "hedera-expiry-of-many-orders-behind-a-fee-unspent",
+        "adapters/hedera.rs",
+        "let marked = !w.marks().is_empty() && !crate::mark::of_many(&w.data);",
+        "let marked = !w.marks().is_empty();",
         "hedera::tests::a_hedera_job_answers_by_its_own_mark",
     ),
     m(
@@ -1461,16 +1582,8 @@ MUTANTS = [
     m(
         "gram-endpoint-failure-as-no-reading",
         "adapters/ton.rs",
-        """                json!({"address": addr.raw(), "method": method, "stack": stack}),
-            )
-            .await?;""",
-        """                json!({"address": addr.raw(), "method": method, "stack": stack}),
-            )
-            .await
-            .map_err(|e| match e.is::<HttpStatus>() {
-                true => NoReading::new(format!("{e:#}")).into(),
-                false => e,
-            })?;""",
+        "None => anyhow::Error::from(e).context(route),",
+        'None => anyhow::Error::from(NoReading::new(format!("{e}"))),',
         "ton::tests::a_status_of_the_endpoint_is_a_failed_read",
     ),
 ]

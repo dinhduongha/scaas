@@ -469,14 +469,22 @@ pub const NO_MARK: &[(&str, &str)] = &[
     ("addVaultWraps", ANYONE),
 ];
 
-/// Whether `data` calls an operator's job of many orders: no mark says how it ended, and landing it twice is not harmless, so it has no
-/// reading (NODE-LANE-0009).
+/// Whether `entry` stands in [`NO_MARK`].
+pub(crate) fn no_mark(entry: &str) -> bool {
+    NO_MARK.iter().any(|n| n.0 == entry)
+}
+
+/// Whether `data` calls an operator's job of many orders, itself or behind a relay fee: no mark says how it ended, and landing it twice
+/// is not harmless, so it has no reading (NODE-LANE-0009). The fee's own nonce unused does not say that the orders are.
 pub fn of_many(data: &[u8]) -> bool {
     let named = |entry: &str| NO_MARK.iter().any(|n| n.0 == entry && n.1 == MANY);
-    data.get(..4).is_some_and(|sel| {
-        let mut rows = crate::typed::rows().iter();
-        rows.any(|r| r.selector[..] == *sel && named(r.entry))
-    })
+    let many = |data: &[u8]| {
+        data.get(..4).is_some_and(|sel| {
+            let mut rows = crate::typed::rows().iter();
+            rows.any(|r| r.selector[..] == *sel && named(r.entry))
+        })
+    };
+    many(data) || crate::guard::relayed(data).is_some_and(|call| many(&call))
 }
 
 #[cfg(test)]
