@@ -5,8 +5,9 @@
 //! An exclusion's `siblings` are rebuilt here from the token's deposit pages and checked against its newest association root;
 //! the label is in no request. A native holder of `FREEZE` sends `poolExclude` itself; a UA goes through the chain profile's
 //! router. A deposit that lands meanwhile makes the path stale: the operation is then `PreparedStale` before anything is
-//! signed, and the same call again rebuilds the siblings alone, for a new confirmation. Nothing here signs a second time by
-//! itself. UNAUDITED.
+//! signed, by `submit` as by an `msig` member's `Op::member_sign`, and the same call again rebuilds the siblings alone, for a
+//! new confirmation; members on several devices then all prepare and sign again. Nothing here signs a second time by itself.
+//! UNAUDITED.
 use super::{Admin, Row};
 use crate::confidential::pool_deposit::{At, Depositor};
 use crate::confidential::pool_gas::{PoolEntry, PoolFacts};

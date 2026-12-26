@@ -23,7 +23,7 @@ use crate::facade::pqz::{
 };
 use crate::ua_portable::UASig;
 use crate::wallet::{
-    confirmed, encode_atom, from_hex, pqz_auth_typed_data, scaas_typed_data, signer_id, to_hex,
+    confirmed, encode_atom, from_hex, pqz_auth_typed_data, scaas_typed_data, to_hex,
     CheckedExclusion, Error, Expect, Result, Signer, TypedData,
 };
 use pqz_ffi::stmt as st;
@@ -184,11 +184,7 @@ pub fn sign_exclude(
     message: &Value,
     shown: &Expect,
 ) -> Result<UASig> {
-    let checked = check_exclude(router, chain_id, chain_uid, message, shown)?;
-    if *checked.from() != signer_id(&key.key_ref())? {
-        return Err(Error::Argument);
-    }
-    checked.sign(key)
+    check_exclude(router, chain_id, chain_uid, message, shown)?.sign(key)
 }
 
 /// The router's `UAPqzPoolExclude` `message` (every field by name) in the router's domain `(router, chain_id, chain_uid)`, once
@@ -204,10 +200,7 @@ pub fn check_exclude(
 ) -> Result<CheckedExclusion> {
     let td = scaas_typed_data(EXCLUDE, None, router, chain_id, chain_uid, message)?;
     let m = td.message();
-    if word(m, "ref")? == [0; 32]
-        || encode_atom("uint256", m.get("fee"))? != [0; 32]
-        || word(m, "chainUid")? != *chain_uid
-    {
+    if word(m, "ref")? == [0; 32] || encode_atom("uint256", m.get("fee"))? != [0; 32] {
         return Err(Error::Argument);
     }
     let digest = op_confirmed(&td, EXCLUDE, shown)?;

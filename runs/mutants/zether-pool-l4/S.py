@@ -30,5 +30,11 @@ TASKS["S"] = [
     ("member-key-opened-before-the-checks-at-submit", [("clients/scaas-sdk/src/op/submit.rs", "    let check = crate::account::msig::Check::of(sdk, p)?;\n", "    if let Some(super::MsigSlot::Member { key, .. }) = slots.first() {\n        super::key_opened(sdk, key).await?;\n    }\n    let check = crate::account::msig::Check::of(sdk, p)?;\n")], _ST, "WalletLocked"),
     ("exclusion-by-the-generic-route", [(_SM, "if p.t.name == crate::admin::zether_anon::EXCLUDE {", "if p.t.name == crate::admin::zether_anon::EXCLUDE && p.t.ids {")], sdk_test(_SA + "exclusion_by_an_msig_holder", POOL), "signed and sent"),
     ("slot-of-another-exclusion-is-combined", [(_SM, "|| got(\"digest\")? != *digest {", "|| got(\"digest\")? == [0; 32] {")], _S2, "another exclusion's"),
-    ("set-judged-after-the-keys-sign", [(_SM, "    slots_minimal(v, slots)?;\n", "")], _SG, "UAPoP"),
+    ("set-judged-after-the-keys-sign", [(_SM, "    slots_minimal(&views, v, slots)?;\n", "")], _SG, "UAPoP"),
+    # the review's rows (opus-F, F-1, F-2, F-5, F-7)
+    ("single-key-signs-for-another-id", [(_SX, "if signer_id(&key.key_ref())? != self.from {", "if signer_id(&key.key_ref())? == [0; 32] {")], _su("--test zether_pool_display exclusion_row"), "exclusion: another id"),
+    ("chain-word-of-another-domain", [(_SX, "!= word(td.domain().get(\"salt\"))? {", "== [0; 32] {")], _su("--test zether_pool_display exclusion_row"), "exclusion: another chain"),
+    ("inner-leaves-judged-after-the-keys", [(_SM, "    let mut sets = leaves(views, &structure(&v.current)?, slots)?;\n", "    let mut sets: Vec<(&View, Vec<u16>)> = leaves(views, &structure(&v.current)?, &[])?;\n")], sdk_test(_SA + "exclusion_by_a_nested_and_a_native_member", POOL), "a leaf short"),
+    ("stale-path-is-signed-by-a-member", [(_SM, "if matches!(check, Check::Exclusion(_)) {", "if matches!(check, Check::Exclusion(_)) && slots.len() > 1 {")], sdk_test(_SA + "exclusion_a_member_signs_is_the_one_prepared", POOL), "PreparedStale"),
+    ("another-digest-than-the-operations", [("clients/scaas-sdk/src/admin/zether_anon.rs", "if hex(&x.digest()) != p.id() {", "if p.id().is_empty() {")], sdk_test(_SA + "exclusion_a_member_signs_is_the_one_prepared", POOL), "another chain id"),
 ]

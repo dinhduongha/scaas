@@ -69,7 +69,8 @@ pub fn sign_asp_root(
 }
 
 /// The `UASig` of the exclusion [`check_exclude`] takes: a UA key over `uaMessage(kind, PURPOSE_METATX, digest)`, a native
-/// EVM key over the digest itself (`{"", r ‖ s ‖ v, []}`). `Argument`, nothing signed, otherwise.
+/// EVM key over the digest itself (`{"", r ‖ s ‖ v, []}`). `Argument`, nothing signed, otherwise, and for an exclusion
+/// `from` another id than the key's.
 pub fn sign_exclude(
     key: &dyn Signer,
     router: &[u8; 20],
@@ -82,7 +83,8 @@ pub fn sign_exclude(
 }
 
 /// The router's `UAZetherPoolExclude` `message` (every field by name) in the router's domain `(router, chain_id, chain_uid)`,
-/// once `shown` equals its label, `ref` and chain word, `ref` is non-zero and the fee 0 (fee mode `NONE`): what its holder's
+/// once `shown` equals its label, `ref` and chain word, the chain word is the domain's, `ref` is non-zero and the fee 0 (fee
+/// mode `NONE`): what its holder's
 /// key signs ([`sign_exclude`]), or each member of an `msig` holder ([`CheckedExclusion::sign_slot`]). `Argument` otherwise.
 pub fn check_exclude(
     router: &[u8; 20],

@@ -210,6 +210,23 @@ struct Holder {
     keys: Vec<(u32, Vec<u8>)>,
 }
 
+/// The registry's record of the `msig` `kd`, its slots enabled, these accepted.
+#[cfg(feature = "account")]
+fn recorded(d: &D, kd: &[u8], accepted: u64) {
+    let enabled = 0b111
+        >> (3 - scaas_ua::ua_portable::MsigStructure::from_key_data(kd)
+            .unwrap()
+            .members
+            .len());
+    let rows = crate::account::msig::tests::record_answers(kd, kd, 0, enabled, accepted);
+    let mut c = d.r.c.lock().unwrap();
+    for (call, out) in rows {
+        c.answers.retain(|(_, p, _)| *p != call);
+        let registry = crate::confidential::pool_read::tests::REGISTRY;
+        c.answers.push((registry.into(), call, out));
+    }
+}
+
 #[cfg(feature = "account")]
 impl Holder {
     fn new(d: &D) -> Holder {
@@ -243,14 +260,7 @@ impl Holder {
 
     /// The registry's record of it, with these slots accepted.
     fn accepted(&self, d: &D, accepted: u64) {
-        let rows =
-            crate::account::msig::tests::record_answers(&self.kd, &self.kd, 0, 0b111, accepted);
-        let mut c = d.r.c.lock().unwrap();
-        for (call, out) in rows {
-            c.answers.retain(|(_, p, _)| *p != call);
-            let registry = crate::confidential::pool_read::tests::REGISTRY;
-            c.answers.push((registry.into(), call, out));
-        }
+        recorded(d, &self.kd, accepted);
     }
 
     /// Slot `i`, signed by `seed`'s own key of it.
@@ -269,63 +279,80 @@ impl Holder {
         KeyRef::Msig { ua, slots }
     }
 
-    /// The `n`-th transaction sent holds the exclusion `p` as it was prepared, and a signature the registry's rule takes:
-    /// each member's over `PURPOSE_MEMBER`, the `msig`'s message under `PURPOSE_METATX` and the operation's digest.
     fn sent(&self, d: &D, n: usize, p: &Prepared) -> Vec<u16> {
-        use alloy::sol_types::SolCall;
-        use scaas_ua::ua_portable::{check_authorization_current, MemberSig};
-        let raw = d.r.c.lock().unwrap().sent[n].clone();
-        let raw = crate::op::unhex(&raw).unwrap();
-        let at = raw
-            .windows(4)
-            .position(|w| *w == mtxZetherPoolExcludeCall::SELECTOR)
-            .expect("the router's entry");
-        let call = mtxZetherPoolExcludeCall::abi_decode(&raw[at..]).unwrap();
-        let m = &p.t.message;
-        let siblings: Vec<String> = call.siblings.iter().map(|s| hex(&s.0)).collect();
-        assert_eq!(hex(&call.e.from.0), hex(&self.ua));
-        assert_eq!(json!(hex(call.target.as_slice())), m["target"]);
-        assert_eq!(json!(hex(&call.label.0)), m["label"]);
-        assert_eq!(json!(hex(&call.r#ref.0)), m["ref"]);
-        assert_eq!(json!(siblings), m["siblings"]);
-        assert_eq!(json!(hex(&call.chainUid.0)), m["chainUid"]);
-        assert!(call.auth.keyData.is_empty() && call.auth.signature.is_empty());
-        let slots: Vec<MemberSig> = call
-            .auth
-            .members
-            .iter()
-            .map(|s| MemberSig {
-                index: s.index,
-                members: vec![],
-                sig: s.sig.to_vec(),
-            })
-            .collect();
         let member = |id: W| {
             let mut keys = self.keys.iter();
             keys.find(|(_, k)| scaas_ua::derive_ua(P256, k, false) == Ok(id))
                 .map(|(_, k)| (P256, k.clone()))
         };
-        let domain = scaas_ua::Domain {
-            generation: 1,
-            chain_id: fake_chain::CHAIN_ID,
-            registry: addr20(crate::confidential::pool_read::tests::REGISTRY).unwrap(),
-            chain_uid: id32(&d.r.uid).unwrap(),
-        };
-        let checked = check_authorization_current(
-            &self.kd,
-            &self.ua,
-            &scaas_ua::purpose_tag("metatx").unwrap(),
-            &id32(&p.id()).unwrap(),
-            &call.auth.signature,
-            &slots,
-            &domain,
-            &member,
-            &|_, _| None,
-            Some(&|_, _| true),
-        );
-        assert_eq!(checked, Ok(()), "the registry's rule");
-        slots.iter().map(|s| s.index).collect()
+        sent(d, n, p, &self.kd, &member)
     }
+}
+
+/// The `n`-th transaction sent holds the exclusion `p` as it was prepared, `from` the `msig` `kd`, and a signature the
+/// registry's rule takes: each member's over `PURPOSE_MEMBER`, the `msig`'s message under `PURPOSE_METATX` and the
+/// operation's digest; `member`: the members' keys by id. Its slots.
+#[cfg(feature = "account")]
+fn sent(
+    d: &D,
+    n: usize,
+    p: &Prepared,
+    kd: &[u8],
+    member: &scaas_ua::ua_portable::Members,
+) -> Vec<u16> {
+    use alloy::sol_types::SolCall;
+    use scaas_ua::ua_portable::{check_authorization_current, InnerSig, MemberSig};
+    let ua = scaas_ua::derive_ua(0x0120, kd, false).unwrap();
+    let raw = d.r.c.lock().unwrap().sent[n].clone();
+    let raw = crate::op::unhex(&raw).unwrap();
+    let at = raw
+        .windows(4)
+        .position(|w| *w == mtxZetherPoolExcludeCall::SELECTOR)
+        .expect("the router's entry");
+    let call = mtxZetherPoolExcludeCall::abi_decode(&raw[at..]).unwrap();
+    let m = &p.t.message;
+    let siblings: Vec<String> = call.siblings.iter().map(|s| hex(&s.0)).collect();
+    assert_eq!(hex(&call.e.from.0), hex(&ua));
+    assert_eq!(json!(hex(call.target.as_slice())), m["target"]);
+    assert_eq!(json!(hex(&call.label.0)), m["label"]);
+    assert_eq!(json!(hex(&call.r#ref.0)), m["ref"]);
+    assert_eq!(json!(siblings), m["siblings"]);
+    assert_eq!(json!(hex(&call.chainUid.0)), m["chainUid"]);
+    assert!(call.auth.keyData.is_empty() && call.auth.signature.is_empty());
+    let inner = |l: &SentInner| InnerSig {
+        index: l.index,
+        sig: l.sig.to_vec(),
+    };
+    let slots: Vec<MemberSig> = call
+        .auth
+        .members
+        .iter()
+        .map(|s| MemberSig {
+            index: s.index,
+            members: s.members.iter().map(inner).collect(),
+            sig: s.sig.to_vec(),
+        })
+        .collect();
+    let domain = scaas_ua::Domain {
+        generation: 1,
+        chain_id: fake_chain::CHAIN_ID,
+        registry: addr20(crate::confidential::pool_read::tests::REGISTRY).unwrap(),
+        chain_uid: id32(&d.r.uid).unwrap(),
+    };
+    let checked = check_authorization_current(
+        kd,
+        &ua,
+        &scaas_ua::purpose_tag("metatx").unwrap(),
+        &id32(&p.id()).unwrap(),
+        &call.auth.signature,
+        &slots,
+        &domain,
+        member,
+        &|_, _| None,
+        Some(&|_, _| true),
+    );
+    assert_eq!(checked, Ok(()), "the registry's rule");
+    slots.iter().map(|s| s.index).collect()
 }
 
 /// CTR-GOV-0038, ZAP-0077: an `msig` holds `FREEZE` as a single-key UA may (level 0) or where the token asks for one (level
@@ -470,6 +497,132 @@ async fn exclusion_terms_are_checked_before_a_member_signs() {
     let e = sign_typed(&s, "local", &hex(&h.ua), &slots, &generic).await;
     assert_eq!(code(e), "Argument", "the generic route");
     assert!(d.r.c.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
+/// A 2-of-2 holder of the seed's EVM key and an inner 2-of-2 of its p256 keys: the native member signs in the registry's
+/// domain, the inner one by its leaves. An inner list short of its threshold or with a leaf twice, local or signed elsewhere,
+/// is `UAPoP` before any key is opened (its keys are a seed's this device has not).
+#[cfg(feature = "account")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_by_a_nested_and_a_native_member() {
+    use crate::op::MsigLeaf;
+    use scaas_ua::ua_portable::{MsigMember, MsigStructure};
+    use scaas_ua::wallet::Network;
+    let d = D::new("lineage_bundle", "final").await;
+    let (s, seed) = issuer(&d).await;
+    let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
+    let of = |mut members: Vec<MsigMember>| {
+        members.sort_by_key(|m| m.id);
+        let s = MsigStructure {
+            threshold: 2,
+            members,
+        };
+        let kd = s.key_data();
+        (scaas_ua::derive_ua(0x0120, &kd, false).unwrap(), kd, s)
+    };
+    let member = |kind: u16, id: W| MsigMember {
+        kind,
+        id,
+        weight: 1,
+    };
+    let keys: Vec<(W, u32, Vec<u8>)> = (0..2)
+        .map(|i| {
+            let k = set.wallet.ua_key(P256, 0, i).unwrap();
+            (k.ua().unwrap(), i, k.key_data())
+        })
+        .collect();
+    let (inner_ua, inner_kd, inner) = of(keys.iter().map(|k| member(P256, k.0)).collect());
+    let evm = set.wallet.native_key(Network::Evm, 0, None).unwrap();
+    let mut id = [0; 32];
+    id[12..].copy_from_slice(&addr20(&evm.address().unwrap().to_ascii_lowercase()).unwrap());
+    let (ua, kd, outer) = of(vec![member(0x0001, id), member(0x0120, inner_ua)]);
+    recorded(&d, &inner_kd, 0b11);
+    recorded(&d, &kd, 0b11);
+    let at = |kind: u16| outer.members.iter().position(|m| m.kind == kind).unwrap() as u16;
+    let own = |seed: &str| MsigSlot::Member {
+        index: at(0x0001),
+        key: native(seed),
+    };
+    let nested = |seed: &str, leaves: &[u16]| MsigSlot::Msig {
+        index: at(0x0120),
+        members: leaves
+            .iter()
+            .map(|&index| {
+                let id = inner.members[usize::from(index)].id;
+                let key = KeyRef::Ua {
+                    seed: seed.into(),
+                    kind: P256,
+                    account: 0,
+                    index: keys.iter().find(|k| k.0 == id).unwrap().1,
+                };
+                MsigLeaf { index, key }
+            })
+            .collect(),
+    };
+    let label = positions(&d.r.c, &d.r.token)[0].label;
+    let prepared = async |slots: Vec<MsigSlot>| {
+        let ua = hex(&ua);
+        let q = request(&d, KeyRef::Msig { ua, slots }, &label);
+        routed(&s, q).await.unwrap()
+    };
+
+    let p = prepared(vec![nested(&seed, &[0, 1])]).await;
+    let member = s.op().member_sign(p).await.unwrap();
+    let signed = |member: String| MsigSlot::Signed {
+        index: at(0x0120),
+        member,
+    };
+    let mut short: Value = serde_json::from_str(&member).unwrap();
+    short["members"].as_array_mut().unwrap().pop();
+    for (what, slot) in [
+        ("a leaf short", nested("no-seed", &[1])),
+        ("a leaf twice", nested("no-seed", &[1, 1])),
+        ("a leaf short, elsewhere", signed(short.to_string())),
+    ] {
+        let p = prepared(vec![own("no-seed"), slot]).await;
+        assert_eq!(code(submitted(&s, &seed, &p).await), "UAPoP", "{what}");
+    }
+    let p = prepared(vec![own("no-seed"), signed(member.clone())]).await;
+    let e = code(submitted(&s, &seed, &p).await);
+    assert_eq!(e, "WalletLocked", "the control: a key is asked");
+    assert!(d.r.c.lock().unwrap().sent.is_empty(), "nothing sent");
+
+    let p = prepared(vec![own(&seed), signed(member)]).await;
+    let op = submitted(&s, &seed, &p).await.expect("signed and sent");
+    crate::op::state::when(&s, &op, |r| r.state == "sent").await;
+    let known = |id: W| match id == inner_ua {
+        true => Some((0x0120, inner_kd.clone())),
+        false => keys.iter().find(|k| k.0 == id).map(|k| (P256, k.2.clone())),
+    };
+    assert_eq!(sent(&d, 0, &p, &kd, &known), [0, 1]);
+}
+
+/// A deposit since the prepare makes a member's signature as stale as the submission; what a chain profile of another chain
+/// id would sign is not the operation the member prepared.
+#[cfg(feature = "account")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_a_member_signs_is_the_one_prepared() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (s, seed) = issuer(&d).await;
+    let h = Holder::new(&d);
+    let label = positions(&d.r.c, &d.r.token)[0].label;
+    let q = request(&d, h.signer(vec![h.slot(&seed, 0)]), &label);
+    let p = routed(&s, q).await.unwrap();
+    assert_eq!(
+        hex(&checked(&s, &p).unwrap().digest()),
+        p.id(),
+        "the control"
+    );
+    let edit = |c: &mut crate::ChainProfile| {
+        c.router = Some(ROUTER.into());
+        c.chain_id = c.chain_id.map(|id| id + 1);
+    };
+    let (other, _) = d.r.peer(edit).await;
+    assert_eq!(code(checked(&other, &p)), "Internal", "another chain id");
+    assert_eq!(code(s.op().member_sign(p.clone()).await), "Ok");
+    deposit(&d, 1000).await;
+    let late = s.op().member_sign(p).await;
+    assert_eq!(code(late), "PreparedStale");
 }
 
 /// A native holder's own call: `poolExclude` with the label, the reference, the path and the chain word, to the token; a call

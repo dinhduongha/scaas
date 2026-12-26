@@ -212,6 +212,17 @@ fn exclusion_row() {
     let key = w.ua_key(0x0108, 0, 0).unwrap();
     let c = Counted::new(&key);
     let (router, chain_id, uid, m, digest) = exclusion();
+    let of = |m: &Value| typed::exclude(&router, chain_id, &uid, m).unwrap();
+    let digest_of = |m: &Value| of(m).signed.unwrap().digest().unwrap();
+    assert_eq!(digest_of(&m), digest, "the vector's digest");
+    // the row's `from` and chain word are fillers: its key's own, and the domain's
+    let m = {
+        let mut m = m;
+        m["from"] = json!(hw(&derive_ua(0x0108, &key.key_data(), false).unwrap()));
+        m["chainUid"] = json!(hw(&uid));
+        m
+    };
+    let digest = digest_of(&m);
     let shown = ExcludeShown {
         label: hexb(&m["label"]).try_into().unwrap(),
         reference: hexb(&m["ref"]).try_into().unwrap(),
@@ -265,10 +276,20 @@ fn exclusion_row() {
         (Some(Error::Argument), 0),
         "exclusion: a fee (fee mode NONE)"
     );
+    for (what, k) in [("another id", "from"), ("another chain", "chainUid")] {
+        let mut x = m.clone();
+        x[k] = json!(hw(&[1; 32]));
+        let s = ExcludeShown {
+            chain_uid: hexb(&x["chainUid"]).try_into().unwrap(),
+            ..shown
+        };
+        let e = (sign(&x, &s).err(), c.count());
+        assert_eq!(e, (Some(Error::Argument), 0), "exclusion: {what}");
+    }
     let s = sign(&m, &shown).expect("exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "exclusion under metatx over the vector digest"
+        "exclusion under metatx over its digest"
     );
     let mut relayed = m.clone();
     relayed["relayer"] = json!("0x00000000000000000000000000000000000000aa");
@@ -276,9 +297,16 @@ fn exclusion_row() {
     let s = sign(&relayed, &shown).expect("relayed exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "relayed exclusion over the vector digest"
+        "relayed exclusion over the same digest"
     );
     let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let e = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).err();
+    assert_eq!(e, Some(Error::Argument), "a native key for a UA");
+    let mut m = m;
+    let mut id = [0; 32];
+    id[12..].copy_from_slice(&native_addr(&nat));
+    m["from"] = json!(hw(&id));
+    let digest = digest_of(&m);
     let s = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).expect("native exclusion");
     assert!(
         scaas_ua::verify::native_ecdsa(&native_addr(&nat), &digest, &s.signature),
@@ -292,6 +320,7 @@ fn exclusion_row() {
 fn exclusion_by_an_msigs_members() {
     let (router, chain_id, uid, mut m, _) = exclusion();
     m["fee"] = json!("0");
+    m["chainUid"] = json!(hw(&uid));
     let shown = ExcludeShown {
         label: hexb(&m["label"]).try_into().unwrap(),
         reference: hexb(&m["ref"]).try_into().unwrap(),

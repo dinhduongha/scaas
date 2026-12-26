@@ -8,7 +8,7 @@
 //! struct's digest: a single key signs `uaMessage(kind, PURPOSE_METATX, digest)`, an `msig`'s member the member message
 //! over the `msig`'s own `uaMessage` of the same two (CTR-UA-0009). The generic routes refuse both structs for every key
 //! (`policy.rs` `pool_struct`). UNAUDITED.
-use super::uasig::{msig_slot_sig_current, Slot};
+use super::uasig::{msig_slot_sig_current, signer_id, Slot};
 use super::{encode_atom, metatx_sig, Error, Result, Signer, TypedData};
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::{derive_ua, purpose_tag, Domain};
@@ -25,7 +25,8 @@ pub struct CheckedExclusion {
 }
 
 impl CheckedExclusion {
-    /// `td` of digest `digest`, its family's checks done. `Argument`: any other struct than the two exclusions.
+    /// `td` of digest `digest`, its family's checks done. `Argument`: any other struct than the two exclusions, a chain word
+    /// that is not the domain's (the router refuses it, CTR-GOV-0034).
     pub(crate) fn new(td: TypedData, digest: [u8; 32]) -> Result<Self> {
         if !matches!(
             td.primary_type(),
@@ -33,7 +34,11 @@ impl CheckedExclusion {
         ) {
             return Err(Error::Argument);
         }
-        let from = encode_atom("bytes32", td.message().get("from"))?;
+        let word = |v| encode_atom("bytes32", v);
+        if word(td.message().get("chainUid"))? != word(td.domain().get("salt"))? {
+            return Err(Error::Argument);
+        }
+        let from = word(td.message().get("from"))?;
         Ok(Self { td, digest, from })
     }
 
@@ -47,14 +52,12 @@ impl CheckedExclusion {
         self.digest
     }
 
-    /// The id the exclusion is `from`.
-    #[cfg(feature = "pqz")]
-    pub(crate) fn from(&self) -> &[u8; 32] {
-        &self.from
-    }
-
-    /// A single key's `UASig`: a UA key under `PURPOSE_METATX`, a native EVM key over the digest itself.
+    /// A single key's `UASig`: a UA key under `PURPOSE_METATX`, a native EVM key over the digest itself. `Argument`, nothing
+    /// signed: an exclusion `from` another id than the key's.
     pub(crate) fn sign(&self, key: &dyn Signer) -> Result<UASig> {
+        if signer_id(&key.key_ref())? != self.from {
+            return Err(Error::Argument);
+        }
         metatx_sig(key, &self.td, &self.digest)
     }
 
@@ -100,14 +103,17 @@ mod tests {
         );
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let of = |name: &str| {
-            let m = &v["ops"][name]["message"];
+            let mut m = v["ops"][name]["message"].clone();
+            if let Some(uid) = m.get_mut("chainUid") {
+                *uid = crate::wallet::to_hex(&[2; 32]).into();
+            }
             let td = crate::wallet::scaas_typed_data(
                 name,
                 Some("SCaaS GovernanceRouter"),
                 &[1; 20],
                 1,
                 &[2; 32],
-                m,
+                &m,
             );
             let td = td.unwrap();
             let digest = td.digest().unwrap();
