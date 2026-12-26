@@ -521,6 +521,27 @@ MUTANTS = [
         LANE + "a_refused_job_of_a_source_that_says_nothing_is_consumed_at_once",
     ),
     m(
+        "unsent-job-parked-by-a-wrapped-calls-expiry",
+        "adapter.rs",
+        "if adapter.says_expired(&r) && !matches!(sent, Sent::Yes(_)) => {",
+        "if false && adapter.says_expired(&r) && !matches!(sent, Sent::Yes(_)) => {",
+        LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
+    ),
+    m(
+        "sent-job-dead-by-a-wrapped-calls-expiry",
+        "adapter.rs",
+        "if adapter.says_expired(&r) && !matches!(sent, Sent::Yes(_)) => {",
+        "if adapter.says_expired(&r) => {",
+        LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
+    ),
+    m(
+        "unsent-expired-job-dead-with-its-nonce-unread",
+        "adapter.rs",
+        'Verdict::Hold(format!("{EXPIRY_UNREAD}: {r}: {e:#}"), now() + UNREAD_WAIT)',
+        "{ let _ = e; Verdict::Dead(why) }",
+        LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
+    ),
+    m(
         "sent-job-window-closed-before-the-deadline",
         "adapter.rs",
         "None => (!never).then(|| guard::EXPIRED.to_string()),",
@@ -558,8 +579,8 @@ MUTANTS = [
     m(
         "no-reading-of-a-refused-job-requeued",
         "adapter.rs",
-        "Err(e) if e.is::<NoReading>() => {",
-        "Err(e) if false && e.is::<NoReading>() => {",
+        "Err(e) if e.is::<NoReading>() => {\n                    let what",
+        "Err(e) if false && e.is::<NoReading>() => {\n                    let what",
         LANE + "an_answer_that_reads_no_nonce_holds_nothing",
     ),
     m(
@@ -669,9 +690,9 @@ MUTANTS = [
     ),
     m(
         "hedera-deadline-taken-for-a-refusal",
-        "adapters/hedera.rs",
-        "reason == crate::adapter::EXPIRED || reason",
-        "false && reason == crate::adapter::EXPIRED || reason",
+        "adapter.rs",
+        "|| (r == EXPIRED && !never) => Some(r),",
+        "|| (false && r == EXPIRED && !never) => Some(r),",
         "hedera::tests::a_sent_hedera_job_ends_only_on_a_block_past_its_deadline",
     ),
     m(

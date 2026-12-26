@@ -257,9 +257,8 @@ impl ChainAdapter for HederaAdapter {
         })
     }
 
-    /// The node's own look at the job's deadline, and the contract's.
     fn says_expired(&self, reason: &str) -> bool {
-        reason == crate::adapter::EXPIRED || reason.contains("MetaTxExpired")
+        reason.contains("MetaTxExpired")
     }
 
     fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {

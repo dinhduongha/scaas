@@ -2935,7 +2935,7 @@ mod tests {
             .await;
             let a = adapter_rpc(&url, &["http://r"]);
             let why = "execute wasm contract failed: metaop: expired";
-            match a.revert_verdict(&plain_pay(), why.into()).await {
+            match crate::adapter::tests::refused_after_a_send(&a, &plain_pay(), why.into()).await {
                 Verdict::Hold(e, _) if !dead => {
                     assert!(e.starts_with(EXPIRY_NOT_PAST) && e.contains(why), "{e}")
                 }

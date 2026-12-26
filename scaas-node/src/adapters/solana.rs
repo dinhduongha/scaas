@@ -4006,7 +4006,9 @@ mod tests {
             let SimError::Revert(r) = a.build(&job, 0).await.unwrap_err() else {
                 panic!("not a refusal");
             };
-            let (Verdict::Dead(e) | Verdict::Hold(e, _)) = a.revert_verdict(&job, r).await else {
+            let (Verdict::Dead(e) | Verdict::Hold(e, _)) =
+                crate::adapter::tests::refused_after_a_send(&a, &job, r).await
+            else {
                 panic!("{end}");
             };
             assert!(e.starts_with(end), "{end}: {e}");

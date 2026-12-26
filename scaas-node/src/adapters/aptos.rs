@@ -3287,7 +3287,7 @@ mod tests {
             let SimError::Revert(r) = a.build(&job, 0).await.unwrap_err() else {
                 panic!("{sim}: not a refusal");
             };
-            match a.revert_verdict(&job, r).await {
+            match crate::adapter::tests::refused_after_a_send(&a, &job, r).await {
                 Verdict::Hold(e, _) if end == EXPIRY_NOT_PAST => {
                     assert!(e.starts_with(end) && e.contains("Move abort"), "{e}")
                 }

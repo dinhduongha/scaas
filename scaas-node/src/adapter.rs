@@ -233,11 +233,6 @@ pub trait ChainAdapter: Send + Sync {
         if self.already_done(job, &reason) {
             return Verdict::Consumed(Some("already_invalidated".into()));
         }
-        if self.says_expired(&reason) {
-            // the lane's own sequence decides nothing for a job that was not sent
-            let read = self.expiry(job, 0).await;
-            return expiry_verdict(self, job, read, Some(reason)).await;
-        }
         match self.op_consumed(job).await {
             Ok(Some(true)) => Verdict::Consumed(None),
             Ok(_) if self.unread_refusal(&reason) => {
@@ -283,8 +278,8 @@ impl Expiry {
 /// How a job past its deadline ends on `read`. `refused`: the contract called its bytes expired, so a state not past the deadline is
 /// only behind the one that refused, and the job is looked at again; without it this node sends the job no more, and says until
 /// when the bytes stay valid.
-async fn expiry_verdict<A: ChainAdapter + ?Sized>(
-    adapter: &A,
+async fn expiry_verdict(
+    adapter: &dyn ChainAdapter,
     job: &Job,
     read: Result<Expiry>,
     refused: Option<String>,
@@ -323,8 +318,8 @@ async fn expiry_verdict<A: ChainAdapter + ?Sized>(
 /// How a claimed job that is not built or not sent ends (submit-lanes.md#sent-before-refused-build, #expiry-family-read). `refused`:
 /// why its simulation, or the network at its send, refused it; `None`: its deadline is past by the node's clock. A job never sent
 /// is `dead` on that alone. One that was sent is `dead` only on a state past its deadline, and held until then; with no record to
-/// read it is `consumed` as unknown. One nobody says anything of is taken as sent at its deadline only: held on a refusal, it
-/// would cost its sender nothing and hide the jobs behind it.
+/// read it is `consumed` as unknown. One nobody says anything of is taken as sent at its deadline only: held on a refusal, a
+/// wrapped call's own expiry included, it would cost its sender nothing and hide the jobs behind it.
 async fn claim_end(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
@@ -338,8 +333,23 @@ async fn claim_end(
     let waits = adapter.family() == Family::Ton && matches!(sent, Sent::Yes(_));
     let why = match refused {
         None => (!never).then(|| guard::EXPIRED.to_string()),
-        // the contract called the bytes expired: the read decides
-        Some(r) if adapter.says_expired(&r) && !(never && evm_rules(adapter)) => Some(r),
+        // the contract's own word, and nothing of ours to wait for: only a nonce already used says more
+        Some(r) if adapter.says_expired(&r) && !matches!(sent, Sent::Yes(_)) => {
+            let why = format!("{}: {r}", guard::EXPIRED);
+            return match adapter.op_consumed(job).await {
+                Ok(Some(true)) => Verdict::Consumed(None),
+                Err(e) if e.is::<NoReading>() => {
+                    Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
+                }
+                Err(e) => {
+                    Verdict::Hold(format!("{EXPIRY_UNREAD}: {r}: {e:#}"), now() + UNREAD_WAIT)
+                }
+                Ok(_) if never => Verdict::Dead(why),
+                Ok(_) => Verdict::Consumed(Some(sent.unknown(&why))),
+            };
+        }
+        // one of ours may land until the finalised state is past it (Hedera's adapter gives the deadline by the node's clock)
+        Some(r) if adapter.says_expired(&r) || (r == EXPIRED && !never) => Some(r),
         Some(r) => match (adapter.revert_verdict(job, r.clone()).await, &sent) {
             (Verdict::Dead(why), Sent::Unsaid) => {
                 return Verdict::Consumed(Some(sent.unknown(&why)))
@@ -2754,6 +2764,66 @@ pub(crate) mod tests {
         }
     }
 
+    /// How a job this process sent ends when its next build is refused with `reason`; a refusal that is no expiry, as one never sent.
+    pub(crate) async fn refused_after_a_send(
+        a: &dyn ChainAdapter,
+        job: &Job,
+        reason: String,
+    ) -> Verdict {
+        if !a.says_expired(&reason) {
+            return a.revert_verdict(job, reason).await;
+        }
+        let (pull, _) = fake_external_pull(Fake::default()).await;
+        pull.sent_before(job.id, "0x0f");
+        claim_end(a, &pull, job, 0, Some(reason)).await
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: the contract calls the bytes expired, by a wrapped call's own deadline, the payment's a
+    /// month ahead. Nobody parks a job for that month: only one that was sent waits for the finalised state. A used nonce ends each, and
+    /// a nonce not read holds each.
+    #[tokio::test]
+    async fn a_wrapped_calls_expiry_holds_only_a_job_that_was_sent() {
+        let month = now() + 2_592_000;
+        for (undeclared, sent, state, why) in [
+            (false, Some(true), "queued", EXPIRY_NOT_PAST.to_string()),
+            (
+                false,
+                None,
+                "dead",
+                format!("expired before submit: {EXPIRED_TEXT}"),
+            ),
+            (
+                true,
+                None,
+                "consumed",
+                format!("{UNSAID}expired before submit: {EXPIRED_TEXT}"),
+            ),
+        ] {
+            for (consumed, unread) in [(false, false), (true, false), (false, true)] {
+                let unspent = Expiry::Unspent(crate::typed::Bound::Time(month), false);
+                let read = match (unread, consumed) {
+                    (true, _) => None,
+                    (_, true) => Some(Expiry::Spent),
+                    _ => Some(unspent),
+                };
+                let a = Racy {
+                    refusal: Some(EXPIRED_TEXT),
+                    reads: std::sync::Mutex::new([read].into()),
+                    consumed_unreadable: if unread { 9 } else { 0 }.into(),
+                    ..racy(false, Some(consumed), &[], &[TxStatus::Unknown])
+                };
+                let (states, e) = claimed(&a, said(timed_job(month), sent), undeclared).await;
+                let (state, why) = match (unread, consumed) {
+                    (true, _) => ("queued", EXPIRY_UNREAD),
+                    (_, true) => ("consumed", "unknown"),
+                    _ => (state, why.as_str()),
+                };
+                assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
+                assert!(e.starts_with(why), "{undeclared} {sent:?}: {e}");
+            }
+        }
+    }
+
     /// A held job is off the lane: the jobs behind it go on, on the pull path and in the node's own queue.
     #[tokio::test]
     async fn a_held_job_lets_the_jobs_behind_it_go_on() {
@@ -3378,7 +3448,7 @@ pub(crate) mod tests {
         let second = serde_json::json!({"id": 6, "kind": "signed_op",
             "op": {"op_kind": "pay", "digest": format!("0x{}", "66".repeat(32)), "valid_until": now() + 600}});
         let (external_pull, o) = fake_external_pull(Fake {
-            jobs: vec![timed_job(now() + 2_592_000), second],
+            jobs: vec![said(timed_job(now() + 2_592_000), Some(true)), second],
             tokens: serde_json::json!([]),
             repeat: true,
             ..Default::default()
@@ -3502,7 +3572,7 @@ pub(crate) mod tests {
                 reads: std::sync::Mutex::new([read].into()),
                 ..racy(false, Some(false), &[], &[TxStatus::Unknown])
             };
-            let job = timed_job(now() + 600);
+            let job = said(timed_job(now() + 600), Some(true));
             let (states, o, pull) = race_job(&a, &InflightSet::default(), None, job).await;
             assert_eq!(states, [state], "{read:?}");
             let e = o.lock().unwrap().reports[0]["error"].clone();
