@@ -11,6 +11,9 @@
 //! - every attempt before it was refused by name, for a reason that spends nothing, and not sent since: one in flight, lost or
 //!   refused for anything else is not opened, so one rebuild is open at a time, at the prepare and again at the submit.
 //!
+//! The attempts of a payment with decoys have the same legs in the same order ([`Earlier::kept`], [`slots`]): who saw two of them would
+//! else read its payees as the legs both have. The earlier legs are read from the message that attempt signed.
+//!
 //! At most one attempt lands because all carry one nonce of the contract. The earlier attempt stays an operation of its own,
 //! followed until its `validUntil` or its nonce ends it. UNAUDITED.
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -80,6 +83,29 @@ pub(crate) async fn earlier(
     })
 }
 
+/// The legs of a payment in their order, `None` a decoy to draw. A first build: the payees `real`, then `decoys`, their order still
+/// to be drawn. A payment built again: its earlier legs `kept` as they stand, a decoy that is not `usable` any more drawn alone,
+/// which tells of that leg only that it was a decoy.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn slots(
+    kept: Option<&[[u8; 32]]>,
+    real: &[[u8; 32]],
+    decoys: u32,
+    usable: impl Fn(&[u8; 32]) -> bool,
+) -> Vec<Option<[u8; 32]>> {
+    match kept {
+        Some(k) => k
+            .iter()
+            .map(|u| (real.contains(u) || usable(u)).then_some(*u))
+            .collect(),
+        None => real
+            .iter()
+            .map(|u| Some(*u))
+            .chain((0..decoys).map(|_| None))
+            .collect(),
+    }
+}
+
 /// What became of the payment of the attempts `group` whose nonce is spent, each read from the chain: `PaymentLanded`: one of
 /// them landed; `PaymentNonceSpent`: none did (a cancel took the nonce); `PreparedStale`: not final yet.
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -115,6 +141,39 @@ pub(crate) struct Opened {
 
 #[cfg(any(feature = "zether", feature = "pqz"))]
 impl Earlier {
+    /// The UAs of the legs its signed message pays, in that order: a PQZ leg names its own, a Zether leg the key it is of.
+    fn legs(&self) -> Option<Vec<[u8; 32]>> {
+        let args = self.row.message.get("args")?;
+        let one = |leg: &serde_json::Value| match leg.get("yTo") {
+            Some(y) => {
+                let word = |k: &str| unhex(y.get(k)?.as_str()?).ok();
+                let all = ["x0", "x1", "y0", "y1"].into_iter().map(word);
+                let key: Option<Vec<Vec<u8>>> = all.collect();
+                scaas_ua::derive_ua(0x0141, &key?.concat(), false).ok()
+            }
+            None => {
+                let ua = leg.get("ua").or_else(|| leg.get("toUA"))?;
+                unhex(ua.as_str()?).ok()?.try_into().ok()
+            }
+        };
+        match args.get("legs").and_then(serde_json::Value::as_array) {
+            Some(l) => l.iter().map(one).collect(),
+            None => Some(vec![one(args)?]),
+        }
+    }
+
+    /// The legs a build of the same payment to `real` with `decoys` decoys takes over, in their order. Other payees or another count
+    /// is another payment: `LaneCommitted` while this one holds its nonce, `Argument` after.
+    pub(crate) fn kept(&self, real: &[[u8; 32]], decoys: u32) -> Result<Vec<[u8; 32]>, SdkError> {
+        let count = u64::from(decoys).checked_add(real.len() as u64);
+        self.legs()
+            .filter(|l| Some(l.len() as u64) == count && real.iter().all(|u| l.contains(u)))
+            .ok_or(match self.row.holds_nonce() {
+                true => SdkError::LaneCommitted,
+                false => SdkError::Argument,
+            })
+    }
+
     /// The lane's nonce `now` is still the earlier payment's. Spent: [`ended`]'s; `PreparedStale`: an endpoint behind the
     /// block the earlier payment was built on.
     pub(crate) async fn unspent(&self, sdk: &Arc<Sdk>, now: U256) -> Result<(), SdkError> {

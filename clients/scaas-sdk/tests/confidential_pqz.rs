@@ -3078,16 +3078,118 @@ async fn pqz_auditor_never_a_decoy() {
     for i in 0..20 {
         assert_eq!(code(one(None, 1).await), "Ok", "run {i}");
     }
-    // OPL-0005: a decoy is owed nothing, so a rebuild that draws others, or none, is the same payment
-    refuse(&c, "AuditorNotListed(bytes32)");
-    let p = one(None, 1).await.unwrap();
-    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
-    let first = s.op().submit(p, q).await.unwrap();
-    refused(&s, &first, "AuditorNotListed").await;
-    for decoys in [0, 1] {
-        let r = one(Some(&first), decoys).await;
-        assert_eq!(code(r), "Ok", "{decoys} decoys");
+}
+
+/// ABS-0007 with CTR-UA-0029 (review F-1): who saw two attempts of a payment reads no payee from what both have. A rebuild has the
+/// earlier attempt's legs in their order, whatever else the list holds; a decoy the token would refuse now is drawn again alone, in its
+/// place; another count of decoys is another payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_keeps_its_legs_and_their_order() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    // the auditor, then six holders, each with a key of its own: "A v0"'s with another lane's low bit cleared
+    let r0 = row("A v0");
+    let rec = w(&r0["request"]["keyRecord"]);
+    let ptr = |r: &W| format!("0x{}", hex_tail(r));
+    let mut all = vec![];
+    for i in 2..9 {
+        all.push(ua_of(&s, &seed, i).await);
     }
+    pqz_state(&c, &all[0], &r0);
+    let key = unhex(&c.lock().unwrap().code[&ptr(&rec)]);
+    let lanes = (0..(key.len() - 1) / 8).map(|j| 1 + 8 * j + 7);
+    let mut odd = lanes.filter(|b| key[*b] & 1 == 1);
+    let sel = |sig: &str| fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+    let n = |v: u64| format!("{v:064x}");
+    let word = |u: &W| hx(u)[2..].to_string();
+    for (i, ua) in all.iter().enumerate() {
+        let mut own = rec;
+        if i > 0 {
+            own[12..].copy_from_slice(&[0xc0 + i as u8; 20]);
+            let mut k = key.clone();
+            k[odd.next().unwrap()] &= 0xfe;
+            c.lock().unwrap().code.insert(ptr(&own), hx(&k));
+        }
+        for v in 0..4 {
+            put(&c, REGISTRY, &map(&be(v), &map(ua, &be(2))), &own);
+        }
+        let versions = w(&r0["request"]["keyVersions"]);
+        put(&c, REGISTRY, &map(ua, &be(17)), &versions);
+        c.lock().unwrap().answers.push((
+            REGISTRY.into(),
+            format!("{}{}", sel("pqzKeyOf(bytes32)"), word(ua)),
+            format!("0x{}{}{}{}", n(1), word(&own), n(0), n(1)),
+        ));
+    }
+    let auditor = |ua: &W| put(&c, TOKEN, &add(&root(), 7), ua);
+    auditor(&all[0]);
+    let listed: String = all.iter().map(word).collect();
+    let count = all.len() as u64;
+    for (f, v) in [
+        ("predecessor()", n(0)),
+        ("kindEnabled(uint16)", n(1)),
+        ("uaCount(uint16)", n(count)),
+        (
+            "uaPage(uint16,uint256,uint256)",
+            format!("{}{}{listed}", n(32), n(count)),
+        ),
+    ] {
+        let mut c = c.lock().unwrap();
+        c.answers.push((REGISTRY.into(), sel(f), format!("0x{v}")));
+    }
+    let cf = s.confidential();
+    let build = |rebuilds: Option<&str>, decoys| {
+        cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![PqzLeg {
+                to_ua: hx(&a),
+                amount: "10".into(),
+            }],
+            decoys,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: rebuilds.map(Into::into),
+        })
+    };
+    refuse(&c, "AuditorNotListed(bytes32)");
+    // builds, sends and is refused: its id and the UAs of its legs, as signed
+    let attempt = async |rebuilds: Option<&str>| {
+        let p = build(rebuilds, 3).await.unwrap();
+        let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+        let op = s.op().submit(p, q).await.unwrap();
+        refused(&s, &op, "AuditorNotListed").await;
+        let row = row_of(&store, &op).await.unwrap();
+        let legs = row["message"]["args"]["legs"].as_array().unwrap().clone();
+        let ua = |l: &Value| w(&l["ua"]);
+        (op, legs.iter().map(ua).collect::<Vec<W>>())
+    };
+    let (mut op, legs) = attempt(None).await;
+    assert!(legs.len() == 4 && legs.contains(&a) && !legs.contains(&all[0]));
+    for i in 0..4 {
+        let (next, got) = attempt(Some(&op)).await;
+        assert_eq!(got, legs, "rebuild {i}");
+        op = next;
+    }
+    for decoys in [0, 1, 7] {
+        let r = build(Some(&op), decoys).await;
+        assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
+    }
+    // a decoy that is the auditor now
+    let at = legs.iter().position(|u| *u != a).unwrap();
+    auditor(&legs[at]);
+    let (_, got) = attempt(Some(&op)).await;
+    for (i, (was, now)) in legs.iter().zip(&got).enumerate() {
+        assert_eq!(was == now, i != at, "leg {i}");
+    }
+    assert!(!legs.contains(&got[at]) && all.contains(&got[at]));
 }
 
 /// The token's auditor `aud`, a third UA: registered with row "A v0"'s key (another key than the recipient's) at versions 0 to 3,

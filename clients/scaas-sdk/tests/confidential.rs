@@ -2525,6 +2525,100 @@ async fn zether_multi_one_transfer_per_auditor() {
     );
 }
 
+/// ABS-0007 with CTR-UA-0029 (review F-1): who saw two attempts of a payment reads no payee from what both have. A rebuild has the
+/// earlier attempt's legs in their order, whatever else the list holds; a decoy the token would refuse now (it is the auditor; under
+/// flag 2, of another auditor) is drawn again alone, in its place; another count of decoys is another payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_keeps_its_legs_and_their_order() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    use scaas_sdk::vault::SecureStore;
+    for check in [0, 2] {
+        let store = MemoryStore::new();
+        let (s, seed, c, k, k2, _) = pairs_on(&[0, 0x0141], store.clone()).await;
+        let [_, own, _] = auditors(&s, &seed, &c).await;
+        let cf = s.confidential();
+        let mut all = vec![k.clone(), k2.clone()];
+        for i in 6..12u32 {
+            let d = cf.zether_key(seed.clone(), i).await.unwrap();
+            register(
+                &c,
+                &d,
+                &format!("0x5ca00000000000000000000000000000000001{i:02x}"),
+            );
+            all.push(d);
+        }
+        list(&c, &all.iter().collect::<Vec<_>>());
+        let build = |rebuilds: Option<&str>, decoys| {
+            cf.prepare_zether_transfer_multi(ZetherTransferMulti {
+                seed: seed.clone(),
+                account: 0,
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                recipients: vec![ZetherLeg {
+                    to_ua: k2.ua.clone(),
+                    amount: "1".into(),
+                }],
+                decoys,
+                decoy_fee: "0".into(),
+                ua_signer_gas: 0,
+                valid_until_block: 1000,
+                envelope: env(),
+                table_bits: Some(18),
+                bound_bits: Some(18),
+                auditor: None,
+                auditor_of: None,
+                auditor_check: check,
+                rebuilds: rebuilds.map(Into::into),
+            })
+        };
+        refuse(&c, &by_name("AuditorNotListed(bytes32)"));
+        // builds, sends and is refused: its id and whose its legs are, by their keys as signed
+        let attempt = async |rebuilds: Option<&str>| {
+            let op = sent_op(&s, build(rebuilds, 2).await.unwrap()).await;
+            refusal(&s, &op, "AuditorNotListed").await;
+            let item = store.get("sdk.state".into(), "test".into()).await;
+            let v: Value = serde_json::from_slice(&item.unwrap().unwrap().bytes).unwrap();
+            let rows = v["ops"].as_array().unwrap();
+            let row = rows.iter().find(|r| r["op"] == json!(op)).unwrap();
+            let of = |l: &Value| {
+                let y = ["x0", "x1", "y0", "y1"].map(|w| unhex(l["yTo"][w].as_str().unwrap()));
+                let y = y.concat();
+                all.iter().position(|k| unhex(&k.y) == y).unwrap()
+            };
+            let legs = row["message"]["args"]["legs"].as_array().unwrap();
+            (op, legs.iter().map(of).collect::<Vec<_>>())
+        };
+        let (mut op, legs) = attempt(None).await;
+        assert!(legs.len() == 3 && legs.contains(&1) && !legs.contains(&0));
+        for i in 0..4 {
+            let (next, got) = attempt(Some(&op)).await;
+            assert_eq!(got, legs, "flag {check}, rebuild {i}");
+            op = next;
+        }
+        for decoys in [0, 1, 3] {
+            let r = build(Some(&op), decoys).await;
+            assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
+        }
+        let at = legs.iter().position(|i| *i != 1).unwrap();
+        let gone = &all[legs[at]];
+        match check {
+            0 => auditor_list(&c, gone),
+            _ => put(
+                &c,
+                TOKEN,
+                &map(&word_of(gone), &add(&ROOT, 21)),
+                &word_of(&own),
+            ),
+        }
+        let (_, got) = attempt(Some(&op)).await;
+        for (i, (was, now)) in legs.iter().zip(&got).enumerate() {
+            assert_eq!(was == now, i != at, "flag {check}, leg {i}");
+        }
+        assert!(!legs.contains(&got[at]) && got[at] > 1);
+    }
+}
+
 /// The refusals that open a payment's rebuild: of its auditor (ABS-0007), of what else it was built from (ZTX-0005).
 const REOPENS: [&str; 14] = [
     "AuditorNotListed(bytes32)",

@@ -486,7 +486,11 @@ A token without a list resolves to its shared auditor.
   random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
 - **A PQZ payment** (BUILT, UNAUDITED) is built again by the same two rules: `rebuilds` of `prepare_pqz_transfer`,
   `prepare_pqz_transfer_multi` and their compact forms, the tag keyed from the PQZ key under a label of its own. The auditor and
-  its key version are the ones read then; a decoy is owed nothing, so another draw is the same payment.
+  its key version are the ones read then.
+- **A rebuild with decoys** (BUILT, UNAUDITED; both families): it has the legs of the attempt it names in the same order, read from
+  that attempt's signed message, since who saw two draws would read the payees as the legs both have. A decoy that the token would
+  refuse now (its key is gone, it is the auditor, or under flag 2 its auditor is another) is drawn again alone, in its place: that
+  tells only that it was a decoy. Another count of decoys is another payment: `LaneCommitted` while the earlier one holds the nonce.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.

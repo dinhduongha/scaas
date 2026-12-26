@@ -439,6 +439,19 @@ struct Proof {
     rebuilds: Option<String>,
 }
 
+/// The facade's draw `req` (`pickDecoys`, its CSPRNG).
+async fn picked(
+    sdk: &Sdk,
+    (seed, account): (&str, u32),
+    req: Value,
+) -> Result<Vec<[u8; 32]>, SdkError> {
+    let d = call(sdk, handle(sdk, seed, account)?, "pickDecoys", req).await?;
+    let l = at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)?;
+    l.iter()
+        .map(|x| w32(x.as_str().ok_or(SdkError::Internal)?))
+        .collect()
+}
+
 /// The payments of this module that name an auditor.
 const PAYMENTS: [&str; 3] = [
     "UAZetherTransferSingle",
@@ -1107,6 +1120,11 @@ impl super::Confidential {
                     Some((legs, _)) => legs.iter().map(|l| l.0).collect(),
                     None => p.others.clone(),
                 };
+                let decoys = p.multi.as_ref().map_or(0, |m| m.1);
+                let kept = match &earlier {
+                    Some(e) => Some(e.kept(&real, decoys)?),
+                    None => None,
+                };
                 // core-l0 cx F-3: the decoys are drawn against the auditor `read::candidates` saw; when `read::zether`'s words
                 // (a later final block) show another auditor, the draw is taken again against it, once; a second change is
                 // `PreparedStale`
@@ -1115,14 +1133,21 @@ impl super::Confidential {
                     let mut others = p.others.clone();
                     let mut amounts = vec![];
                     let mut drawn_aud = None;
-                    if let Some((legs, decoys)) = &p.multi {
+                    if let Some((legs, _)) = &p.multi {
                         // CTR-UA-0029: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
-                        // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
+                        // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only. A
+                        // payment built again keeps its earlier legs and their order, but a decoy the token would refuse now
+                        // (`rebuild::slots`); a key stays its UA's for good
+                        let old = kept.as_deref().unwrap_or_default();
                         let mut exclude = vec![hex(&ua)];
-                        exclude.extend(legs.iter().map(|l| hex(&l.0)));
+                        exclude.extend(real.iter().map(|u| hex(u)));
+                        exclude.extend(old.iter().filter(|u| !real.contains(u)).map(|u| hex(u)));
                         // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
-                        let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
-                        let ask = asked(&p.of, p.check, &ua, &real)?;
+                        let want = u64::from(decoys).saturating_add(exclude.len() as u64 + 1);
+                        let mut ask = asked(&p.of, p.check, &ua, &real)?;
+                        if p.check == 2 {
+                            ask.parties.extend(old);
+                        }
                         let mut s =
                             read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
                                 .await?;
@@ -1139,25 +1164,30 @@ impl super::Confidential {
                             exclude.push(hex(&n));
                             drawn = Some(n);
                         }
+                        let usable = |u: &[u8; 32]| {
+                            drawn.is_none_or(|n| {
+                                let same = || s.auditors.of(u).is_ok_and(|a| a.0.ua == n);
+                                *u != n && (p.check != 2 || same())
+                            })
+                        };
+                        let slots = rebuild::slots(kept.as_deref(), &real, decoys, usable);
                         let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
+                        let count = slots.iter().filter(|s| s.is_none()).count();
                         let req =
-                            json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
-                        let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
-                            .await?;
-                        let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
-                        for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
-                            all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
-                        }
-                        let n = all.len();
-                        let req = json!({"candidates": all, "exclude": [], "count": n});
-                        let order =
-                            call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
-                                .await?;
-                        for x in at(&order, &["decoys"])?
-                            .as_array()
-                            .ok_or(SdkError::Internal)?
-                        {
-                            let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
+                            json!({"candidates": hx(&s.list), "exclude": exclude, "count": count});
+                        let mut new = picked(&sdk, (&p.seed, p.account), req).await?.into_iter();
+                        let all = slots
+                            .into_iter()
+                            .map(|s| s.or_else(|| new.next()).ok_or(SdkError::Internal))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        let order = match kept {
+                            Some(_) => all,
+                            None => {
+                                let req = json!({"candidates": hx(&all), "exclude": [], "count": all.len()});
+                                picked(&sdk, (&p.seed, p.account), req).await?
+                            }
+                        };
+                        for u in order {
                             amounts.push(
                                 legs.iter()
                                     .find(|l| l.0 == u)

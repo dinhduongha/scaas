@@ -459,8 +459,17 @@ impl super::Confidential {
                     Form::Multi { legs, .. } => Some(legs.iter().map(|l| (l.0, l.1.to_string())).collect()),
                     _ => None,
                 };
+                let kept = match (&earlier, &d.form) {
+                    (Some(e), Form::Single { to, .. }) => Some(e.kept(&[*to], 0)?),
+                    (Some(e), Form::Multi { legs, decoys, .. }) => {
+                        let real: Vec<W> = legs.iter().map(|l| l.0).collect();
+                        Some(e.kept(&real, *decoys)?)
+                    }
+                    _ => None,
+                };
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
-                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &d.token, &ua, legs, *decoys).await?;
+                    let of = (d.chain.as_str(), d.token.as_str(), &ua);
+                    *legs = drawn(&sdk, (&d.signer, d.key_version), of, legs, *decoys, kept.as_deref()).await?;
                 }
                 let pk = key.1.pk();
                 let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
@@ -755,52 +764,62 @@ impl super::Confidential {
 /// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
 /// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
 /// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
-#[allow(clippy::too_many_arguments)]
+/// A payment built again takes its earlier legs `kept` in their order; a decoy that is no candidate now, or the auditor, is drawn
+/// again in its place ([`rebuild::slots`]).
 async fn drawn(
     sdk: &Sdk,
-    signer: &KeyRef,
-    version: u64,
-    chain: &str,
-    token: &str,
-    ua: &W,
+    (signer, version): (&KeyRef, u64),
+    (chain, token, ua): (&str, &str, &W),
     legs: &[(W, u64)],
     decoys: u32,
+    kept: Option<&[W]>,
 ) -> Result<Vec<(W, u64)>, SdkError> {
-    let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
+    let owes = |u: W| legs.iter().find(|l| l.0 == u).map_or((u, 0), |l| *l);
+    let real: Vec<W> = legs.iter().map(|l| l.0).collect();
+    let mut all = kept.unwrap_or(&real).to_vec();
     if decoys > 0 {
         let (registry, pool) = crate::line::bound(sdk, chain)?;
         let cands = crate::line::decoy_candidates(&pool, registry).await?;
-        let mut exclude = vec![hex(ua)];
-        exclude.extend(all.iter().cloned());
-        exclude.extend(
-            super::pqz::auditor_party(sdk, chain, token)
-                .await?
-                .map(|a| hex(&a)),
-        );
-        let cands: Vec<String> = cands.iter().map(|u| hex(u)).collect();
-        let req = json!({"candidates": cands, "exclude": exclude, "count": decoys});
-        let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;
-        for x in d
-            .get("decoys")
-            .and_then(Value::as_array)
-            .ok_or(SdkError::Internal)?
-        {
-            all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
-        }
+        let auditor = super::pqz::auditor_party(sdk, chain, token).await?;
+        let usable = |u: &W| cands.contains(u) && auditor != Some(*u);
+        let slots = rebuild::slots(kept, &real, decoys, usable);
+        let mut exclude = vec![*ua];
+        exclude.extend(&real);
+        exclude.extend(kept.unwrap_or_default());
+        exclude.extend(auditor);
+        let count = slots.iter().filter(|s| s.is_none()).count();
+        let mut new = picked(sdk, (signer, version), &cands, &exclude, count)
+            .await?
+            .into_iter();
+        all = slots
+            .into_iter()
+            .map(|s| s.or_else(|| new.next()).ok_or(SdkError::Internal))
+            .collect::<Result<_, _>>()?;
     }
-    let req = json!({"candidates": all, "exclude": [], "count": all.len()});
-    let order = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;
-    let mut out = Vec::with_capacity(all.len());
-    for x in order
-        .get("decoys")
-        .and_then(Value::as_array)
-        .ok_or(SdkError::Internal)?
-    {
-        let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
-        out.push(legs.iter().find(|l| l.0 == u).map_or((u, 0), |l| *l));
+    let order = match kept {
+        Some(_) => all,
+        None => picked(sdk, (signer, version), &all, &[], all.len()).await?,
+    };
+    Ok(order.into_iter().map(owes).collect())
+}
+
+/// `count` of `from` but `exclude`, in a drawn order; none asked of the facade for 0.
+async fn picked(
+    sdk: &Sdk,
+    (signer, version): (&KeyRef, u64),
+    from: &[W],
+    exclude: &[W],
+    count: usize,
+) -> Result<Vec<W>, SdkError> {
+    if count == 0 {
+        return Ok(vec![]);
     }
-    if out.len() != all.len() {
-        return Err(SdkError::Internal);
-    }
-    Ok(out)
+    let hx = |v: &[W]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
+    let req = json!({"candidates": hx(from), "exclude": hx(exclude), "count": count});
+    let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;
+    let l = d.get("decoys").and_then(Value::as_array);
+    let l = l.filter(|l| l.len() == count).ok_or(SdkError::Internal)?;
+    l.iter()
+        .map(|x| w32(x.as_str().ok_or(SdkError::Internal)?))
+        .collect()
 }
