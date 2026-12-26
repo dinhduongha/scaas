@@ -344,6 +344,8 @@ interface INormalPqzTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
+    error SSTORE2WriteFailed();
+    error UAVerifyGas();
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
