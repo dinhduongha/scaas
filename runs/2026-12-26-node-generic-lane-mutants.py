@@ -489,7 +489,7 @@ MUTANTS = [
         "adapter.rs",
         "(Verdict::Dead(why), Sent::Yes(_)) => Some(why),",
         "(Verdict::Dead(why), Sent::Yes(_)) => return Verdict::Dead(why),",
-        LANE + "a_sent_job_without_a_read_never_ends_dead_on_its_next_claim",
+        LANE + "a_refusal_for_good_after_an_unknown_send_is_never_dead",
     ),
     m(
         "sent-near-job-dead-in-the-margin",
@@ -507,6 +507,14 @@ MUTANTS = [
     ),
     m(
         "sent-job-without-a-record-dead",
+        "adapter.rs",
+        "(None, _) if !never && read.is_ok() =>",
+        "(None, _) if false && !never && read.is_ok() =>",
+        LANE + "a_refusal_for_good_after_an_unknown_send_is_never_dead",
+    ),
+    # the same line on a claim: past its deadline, from a source that does not say whether it was sent
+    m(
+        "undeclared-job-without-a-record-dead",
         "adapter.rs",
         "(None, _) if !never && read.is_ok() =>",
         "(None, _) if false && !never && read.is_ok() =>",
@@ -1057,7 +1065,7 @@ MUTANTS = [
         "sui-no-field-is-a-reading",
         "adapters/sui.rs",
         'false => anyhow!("bad lane nonce {f}"),',
-        'false => NoReading::new(format!("bad lane nonce {f}")).into(),',
+        'false => anyhow::Error::from(NoReading::new(format!("bad lane nonce {f}"))),',
         "sui::tests::a_lane_value_that_is_no_number_is_no_reading",
     ),
     m(

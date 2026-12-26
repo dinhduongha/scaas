@@ -2937,7 +2937,8 @@ pub(crate) mod tests {
 
     /// submit-lanes.md#sent-before-refused-build: a job with no record that says whether it ran (a NEAR router job, a Cosmos entry
     /// other than `pay`), its first send's outcome unknown and its resend rejected: its next claim, whose simulation would refuse it or
-    /// which is past its deadline, ends `consumed` with the hash, not built. Control: never sent, `dead`.
+    /// which is past its deadline, ends `consumed` with the hash, not built. Control: never sent, `dead`. From a source that does
+    /// not say, past its deadline: `consumed` too, for an earlier process may have sent it.
     #[tokio::test]
     async fn a_sent_job_without_a_read_never_ends_dead_on_its_next_claim() {
         let slot_used = Some(Expiry::NoRead(
@@ -2954,6 +2955,11 @@ pub(crate) mod tests {
             let job = timed_job(if refused { now() + 600 } else { now() - 1 });
             let (states, e) = claimed(&next, job.clone(), false).await;
             assert_eq!(states, ["dead"], "control, {refused}: {e}");
+            if !refused {
+                let (states, e) = claimed(&next, job.clone(), true).await;
+                assert_eq!(states, ["consumed"], "undeclared: {e}");
+                assert!(e.starts_with(UNSAID) && e.contains(NO_RECORD), "{e}");
+            }
 
             let first = Racy {
                 rejected_again: true,
@@ -3481,13 +3487,17 @@ pub(crate) mod tests {
     /// `consumed` with its hash. Control: the first send is refused, `dead`.
     #[tokio::test]
     async fn a_refusal_for_good_after_an_unknown_send_is_never_dead() {
-        for (sends, end) in [(1, "consumed"), (0, "dead")] {
+        for (sends, past, end) in [
+            (1, false, "consumed"),
+            (1, true, "consumed"),
+            (0, false, "dead"),
+        ] {
             let a = Racy {
                 refused_after: Some(sends),
                 reads: Mutex::new(
                     [Some(Expiry::NoRead(
                         crate::typed::Bound::Time(9),
-                        false,
+                        past,
                         None,
                         None,
                     ))]
@@ -3496,8 +3506,9 @@ pub(crate) mod tests {
                 ..racy(false, None, &[false], &[TxStatus::Unknown])
             };
             let (states, e) = claimed(&a, timed_job(now() + 600), false).await;
-            assert_eq!(states, ["signed", end], "{e}");
+            assert_eq!(states, ["signed", end], "past {past}: {e}");
             assert_eq!(e.ends_with("sent 0x0f"), sends == 1, "{e}");
+            assert_eq!(e.contains(NO_RECORD), sends == 1, "{e}");
         }
     }
 
