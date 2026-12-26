@@ -6,7 +6,8 @@
 **Status:** PLAN, not started (2026-12-09); brought to the built SDK on 2026-12-26, read at `0cafbfc68` (the L4
 head on branch `zether-l4-fix`): [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
-taxed payment made from a balance (controller calls 2026-12-26), and [§ Lanes](#lanes) says what each task waits
+balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
+each task waits
 for and which
 files it owns. The spec is SPECIFIED. Built of this plan's subject, with L4's taxed round: the balance route's six
 taxed commands and their binding rows, with no test of their own through the binary (Tasks 19, 20).
@@ -143,11 +144,12 @@ task needs and the tree lacks is a row for the controller, never a call the task
 | 10 | `Admin::zether_anon_exclude`, `Admin::zether_anon_set_asp_root` | the exclusion's answer has two forms; the SDK has no rebuild call and names no `AssociationPathStale` |
 | 11 | `Op`'s state, resume, resend and hand-off calls on a pool row; `Op::resend_linked`; `zether_anon_withdraw_state` | the link is asked by the linked calls, the generic ones refuse |
 | 21 | `zether_anon_tax_review`, `zether_anon_tax_pay` | not in the plan of 2026-12-09 |
-| 22 | `zether_payment_auditors`, `Admin::sign_zether_auditor_list_consent`, the six holder entries of `admin.rs`; the auditor's read of a taxed payment made from a balance (Task 25's call) | not in the plan of 2026-12-09 |
+| 22 | `zether_payment_auditors`, `Admin::sign_zether_auditor_list_consent`, the six holder entries of `admin.rs`; the auditor's read of a balance entry (Task 25's call) | not in the plan of 2026-12-09 |
 
 - **Not public at `0cafbfc68`:** the custody attestation and its check (L4 Task 15 built them in
-  `confidential/pool_custody.rs`, called by its own tests alone); an auditor's read of a taxed payment made from a
-  balance (no call at all). Both are this round's by the controller's rulings of 2026-12-26 (open points 7 and 10):
+  `confidential/pool_custody.rs`, called by its own tests alone); an auditor's read of a balance entry, an ordinary
+  transfer's or a taxed payment's (no call at all). Both are this round's by the controller's rulings of 2026-12-26
+  (open points 7 and 10):
   Part F's Tasks 24 and 25, in lane S. Their commands are in Tasks 4, 8 and 22, their list rows in Task 13.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
@@ -272,9 +274,9 @@ every pin it moves; the full matrix runs once, at the round's end. No PQZ gate a
 9. **An approval on a false attestation.** A cosigner shown a member, a payee or a record other than the one the
    attestation binds; an attestation taken for another deposit, or held to a member set the SDK did not read itself
    (Tasks 24, 4, 8).
-10. **An auditor's read that decrypts more than it was asked, or guesses.** A copy opened for a payment recorded to
-    another auditor or epoch; an amount filled in for a copy that did not open; a request made after the read
-    (Tasks 25, 22).
+10. **An auditor's read that decrypts more than it was asked, or guesses.** A copy opened for an entry recorded to
+    another auditor or epoch; an amount filled in for a copy that did not open; a request made after the read; a
+    tax record read for another entry than the one opened (Tasks 25, 22).
 11. **A `salt` on a command line, or a signature nobody was asked for.** An inline value with a `salt` that runs; a
     signed invoice printed after `n` (Tasks 19, 20, 21).
 
@@ -326,7 +328,8 @@ Who owns which file while the round runs: [§ Lanes](#lanes).
    `tests/cli.rs`, so that the taxed tests have a writer who is not the pool commands' ([§ Lanes](#lanes)). It needs no
    manifest row: the file guards itself by the feature it needs and brings its own few lines that run the binary.
 7. **Part F's names** (2026-12-26). The custody calls keep ZAP-0077's names. The auditor's read is named by its
-   writer in the pattern of the built taxed reads (`zether_tax_…`), and its command is the one CLI-SDK-0017 gives
+   writer in the pattern of the built Zether calls (`zether_…`, as `zether_payment_auditors`), with no word that
+   says taxed: it reads an ordinary transfer too, and its command is the one CLI-SDK-0017 gives
    that name. The file form of an input is the input's own flag name with `-file`, its value a path or `-` for
    standard input.
 
@@ -899,7 +902,7 @@ task ends with it empty and deleted. Beyond the text above, the rows are every c
 and `Op::resend_linked` with the payer's link as a named record; `ZetherAnonReceive` and `ZetherAnonViewKey` as
 objects with their methods; the pool's taxed pair; `zether_payment_auditors`,
 `Admin::sign_zether_auditor_list_consent` and the six holder entries of `admin.rs`; the two custody calls and the
-auditor's read of a taxed payment (Tasks 24 and 25, whose names lane S added to the constant: 49 and those). The
+auditor's read of a balance entry (Tasks 24 and 25, whose names lane S added to the constant: 49 and those). The
 exclusion's answer carries an
 operation object or a native quote: it crosses as a named type, or its call is a Rust-only row with that reason, by
 the test. The auditor list's pairs of `surface.rs` are moved by Task 22, with their commands: this task writes their
@@ -1265,8 +1268,9 @@ one flag per field of its request (`--chain`, `--token`, `--from-ua`, `--to-uas`
 `admin.rs`, class `op`, each with its struct's named fields as flags: `admin ua-enrol-auditor-key`,
 `admin ua-enable-auditor`, `admin ua-disable-auditor`, `admin ua-set-ua-auditor`, `admin ua-set-ua-auditor-group`,
 `admin ua-set-group-auditor`; the command of Task 25's call, reading (controller call 7 for its name): the
-auditor's seed by its name and its account, the chain, the token, the payment by its `fromUA` and `sendCounter`, the
-table and the bound as the other reads take them. Built and read here, not added: a payment's own auditor inputs
+auditor's seed by its name and its account, the chain, the token, the entry by its `fromUA` and `sendCounter`, the
+table and the bound as the other reads take them, and no flag that says what the entry is. Built and read here, not
+added: a payment's own auditor inputs
 (`auditor`,
 `auditor_of`, `auditor_check`; Tasks 19, 21), `admin sign-zether-auditor-consent`, `admin ua-set-auditor-key`,
 `admin ua-set-auditor-ua`, and the pool auditor's scan (Task 4).
@@ -1278,12 +1282,16 @@ consent shows what it signs and asks before the SDK call: `n`, zero signatures. 
 CLI's one confirm of an operation. The auditor reads with its own key, named by a seed and an account: the pool by
 `zether-anon-audit-scan`, which prints a taxed payment's copies leg by leg and a record it refuses at its position
 as `Refused` with its public fields, goes on, and makes no request after the read (the fake chain's record equal
-for a record that opens and one that does not). For a taxed payment made from a balance the call is Task 25's
-([ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032)): its command prints the block, the auditor the
-payment recorded and what it was read under, and each leg's amount or that its copy did not open, as the SDK gives
-them. A leg that did not open is printed as not opened, never as 0 and never left out; a payment the reader
-refuses is the SDK's code, with nothing of it printed; after the read the command makes no request (the fake
-chain's record equal for a payment that opens, one with a leg that does not, and one refused). **The entry
+for a record that opens and one that does not). For an entry made from a balance, an ordinary transfer or a taxed
+payment, the call is Task 25's
+([ABS-0016](../specs/2026-12-24-auditor-by-sender.md#ABS-0016), with the tax parts of
+[ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032)): one command for both, which prints the block,
+what the entry is as the SDK read it, the auditor the entry recorded and what it was read under, and each leg's
+amount or that its copy did not open, as the SDK gives them, with the tax parts where the entry has them. A leg
+that did not open is printed as not opened, never as 0 and never left out; a leg that opened to 0 (a decoy's) is
+printed as 0; an entry the reader refuses is the SDK's code, with nothing of it printed; after the read the
+command makes no request (the fake chain's record equal for an entry that opens, one with a leg that does not,
+and one refused, each for an ordinary transfer and for a taxed payment). **The entry
 table.** The auditor list's seven pairs of
 `surface.rs` (the six `gov_router` ops and `AuditorListConsent` under `zether`) move from `PLANNED` to `ENTRY_POINTS`
 in this task's commit: the CLI's scan reads a macro-made entry from `ENTRY_POINTS`, so a holder entry's command is red
@@ -1430,50 +1438,64 @@ for them ends here.
 **Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. Its commands: Tasks 4 and 8; a
 group's deposit through the binary: Task 6; its list rows: Task 13.
 
-### Task 25: An auditor's read of a taxed payment made from a balance (ZTX-0032; ABS-0008; ARCH-POS-0013)
+### Task 25: An auditor's read of a balance entry, ordinary or taxed (ABS-0016; ZTX-0032; ARCH-POS-0013)
 
 **Files:** new code under `clients/scaas-sdk/src/confidential/`, beside the seller's reads, with its unit tests; the
 list line of this part's frame.
 
 **Waits for:** Task 24 (one lane). Task 22 waits for it.
 
-**Rule.** [ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032), written on 2026-12-26 for this task:
-no rule of ZTX, ABS or the SDK's gave the call its properties. The pool's auditor keeps its own scan
-(`zether_anon_audit_scan`, ZAP-0074); this call is for kinds 10 and 11.
+**Rule.** [ABS-0016](../specs/2026-12-24-auditor-by-sender.md#ABS-0016), with the tax parts of
+[ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); both written on 2026-12-26 for this task: no
+rule of ZTX, ABS or the SDK's gave the call its properties. **One call** for every balance entry an auditor is
+named for (controller call 2026-12-26): an ordinary transfer, single or multi-recipient, and a taxed payment
+(kinds 2, 3, 10 and 11), the tax parts present where the entry has them. The pool's auditor keeps its own scan
+(`zether_anon_audit_scan`, ZAP-0074).
 
-**Required properties:** ZTX-0032's five, not repeated here: what the caller names; the block; the key and its
-version; what is returned; no oracle. With them:
+**Required properties:** ABS-0016's five, not repeated here: what the caller names; the block; the key and its
+version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. With them:
 
-- The call is under feature `zether`, as the other taxed reads from a balance are.
+- The call is under feature `zether`, as the other reads of a Zether balance are.
+- The caller names no kind and no format. The call asks for a tax record's words at every entry and returns the
+  tax parts when the record is there and is that entry's.
 - It decrypts through `ua-rs`'s built reader of one leg's auditor copy, which refuses another auditor's or
   epoch's entry before the key is used ([ABS-0008](../specs/2026-12-24-auditor-by-sender.md#ABS-0008)), on the raw
   words the SDK read. Whether that reader serves a taxed entry whole (the tax record held to the entry it opens,
   every leg named) is read at the task's base; what it lacks is a row for the controller (this part's frame).
-- Tests, on the SDK tests' fake chain with L4's taxed token:
-  - `ztax_audit_read_opens_the_named_payment`: a payment with and without a hidden fee leg, under the shared
-    auditor and under a listed one on a token with a list; every leg's amount is the one paid, and the answer
-    names the block by number and hash and the auditor with the epoch or the list entry it was read under.
-  - `ztax_audit_read_refuses_before_the_key`: a payment recorded to another listed auditor; one recorded to the
+- Tests, on the SDK tests' fake chain with L4's taxed token and a token of kind 2 or 3 beside it; each test runs
+  on an ordinary transfer and on a taxed payment but where it names one:
+  - `zether_audit_read_opens_the_named_entry`: an ordinary transfer in the single format; one in the
+    multi-recipient format with a decoy, whose leg is returned as 0 beside the paid legs; a taxed payment with and
+    without a hidden fee leg, with its class, parties and `payId`. Each under the shared auditor and under a
+    listed one on a token with a list; every leg's amount is the one paid, and the answer names the block by
+    number and hash, what the entry is, and the auditor with the epoch or the list entry it was read under.
+  - `zether_audit_read_refuses_before_the_key`: an entry recorded to another listed auditor; one recorded to the
     shared line's earlier epoch, read with the key that replaced it, and read with the earlier key as the control;
-    one that left the auditor out; on a token with a list, a node that answers zero for the entry's auditor word.
+    one that left the auditor out, and one on a token of mode NONE; on a token with a list, a node that answers
+    zero for the entry's auditor word; a taxed payment whose tax record the node answers from another payment.
     Each is refused with nothing decrypted.
-  - `ztax_audit_read_unopened_leg_is_reported`: a net above the caller's bound is reported as not opened, the tax
-    and the fee beside it are returned, and no field of the answer holds an amount for the leg.
-  - `ztax_audit_read_same_requests`: the request traces of a payment that opens, of one with a leg that does not
-    and of one refused are equal, and none has a request after the reader ran.
-  - `ztax_audit_read_final_block_only`: a payment that landed and is not final is not read; a discovered node is
+  - `zether_audit_read_unopened_leg_is_reported`: a taxed payment's net above the caller's bound is reported as not
+    opened, the tax and the fee beside it are returned, and no field of the answer holds an amount for the leg;
+    the same for one leg of a multi-recipient transfer.
+  - `zether_audit_read_same_requests`: the request traces of an entry that opens, of one with a leg that does not
+    and of one refused are equal, and none has a request after the reader ran; an ordinary transfer's trace holds
+    the request for a tax record's words, as a taxed payment's does.
+  - `zether_audit_read_final_block_only`: an entry that landed and is not final is not read; a discovered node is
     refused but under the majority option with three nodes.
 
 - [ ] **Step 1: tests** as above. Red: no such call.
 - [ ] **Steps 2–4:** the code; green; G-sdk with the task's traces.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=25`): `audit-read-present-auditor` (the key resolved from the token's present
-  auditor, not from the payment's record), killed by the replaced-key case; `audit-read-unopened-as-zero` and
+  auditor, not from the entry's record), killed by the replaced-key case; `audit-read-unopened-as-zero` and
   `audit-read-unopened-from-the-other-legs` (the leg filled from the class's rate), killed by the unopened-leg
-  test; `audit-read-second-try` (a wider bound or another epoch's key tried after a failure) and
-  `audit-read-follow-up-read`, killed by the traces; `audit-read-at-the-head`, killed by the final-block test.
-- [ ] **Step 6: Commit** `zether-pool L6 T25: an auditor's read of a taxed payment made from a balance`.
+  test; `audit-read-zero-leg-left-out` (a leg that opened to 0 dropped from the answer), killed by the decoy case;
+  `audit-read-tax-record-not-held-to-the-entry`, killed by the foreign-record case; `audit-read-second-try` (a
+  wider bound or another epoch's key tried after a failure), `audit-read-follow-up-read` and
+  `audit-read-tax-words-by-kind` (the tax record asked only where the caller or an earlier answer said taxed),
+  killed by the traces; `audit-read-at-the-head`, killed by the final-block test.
+- [ ] **Step 6: Commit** `zether-pool L6 T25: an auditor's read of a balance entry`.
 
-**Closes:** open point 10; ZTX-0032 at the SDK. Its command: Task 22; its list row: Task 13.
+**Closes:** open point 10; ABS-0016 and ZTX-0032 at the SDK. Its command: Task 22; its list row: Task 13.
 
 ## Part D — docs, the round
 ## Part D — docs, the round
@@ -1685,11 +1707,13 @@ owner may override each):**
    standard input, and the built inline form goes with no compatibility kept. The amounts and `pay_no` stay flags,
    as every amount the CLI takes, and the CLI's text on a command's flags says that the process list shows them.
    Part E's frame; Task 19's Step 0, Tasks 20 and 21.
-10. **The auditor's read of a taxed payment made from a balance.** The pool's auditor has `zether_anon_audit_scan`;
-    no public call reads an auditor's copies of a taxed payment made from a balance. **Ruled:** an auditor must be
-    able to read it. No rule gave such a call its properties, so
-    [ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032) is written first. Task 25, in lane S; its
-    command in Task 22.
+10. **The auditor's read of an entry made from a balance.** The pool's auditor has `zether_anon_audit_scan`; no
+    public call reads an auditor's copies of a balance entry, an ordinary transfer's or a taxed payment's.
+    **Ruled:** an auditor must be able to read every balance entry it is named for, through one call, the tax
+    parts present where the entry has them. No rule gave such a call its properties, so
+    [ABS-0016](../specs/2026-12-24-auditor-by-sender.md#ABS-0016) is written first, beside the readers of the
+    auditor copy, and [ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032) states the tax parts.
+    Task 25, in lane S; its command in Task 22.
 
 ## Appendix — rule → task
 
@@ -1716,5 +1740,5 @@ owner may override each):**
 | ZTX-0005, ZTX-0021 at the CLI | 19, 20, 23 | the commands are built; the tests are new; the signed invoice's confirm and the `salt`'s file form: controller calls 2026-12-26 |
 | ZPX-0012 to ZPX-0015 at the CLI | 4, 21, 23 | |
 | ABS-0012 at the CLI and the bindings | 22, 13 | |
-| ZTX-0032 (an auditor's read of a taxed payment made from a balance) | 25, 22, 13 | controller call 2026-12-26 |
+| ABS-0016 (an auditor's read of a Zether balance entry), ZTX-0032 (a taxed payment's parts in it) | 25, 22, 13 | controller calls 2026-12-26 |
 | ZAP-0053, ZAP-0077 group custody at the SDK's surface; a group's deposit | 24, 4, 6, 8, 13 | controller call 2026-12-26; ARCH-POS-0018 |

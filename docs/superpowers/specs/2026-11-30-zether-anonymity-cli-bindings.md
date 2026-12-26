@@ -51,9 +51,10 @@ question 7 marked answered). No rule id is added.
 ZAP-0086, read from the SDK as built at `0cafbfc68`. No rule id is added.
 
 **Revision 9 (2026-12-26).** §23.9, the same paragraph, on the controller's rulings of that day: a `salt` is never
-a flag's value; the signed invoice asks; the custody calls and an auditor's read of a taxed payment made from a
-balance get their command and row with the SDK's calls. No rule id is added here;
-[ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032) is new in its own spec.
+a flag's value; the signed invoice asks; the custody calls and an auditor's read of a balance entry, an ordinary
+transfer or a taxed payment, get their command and row with the SDK's calls. No rule id is added here;
+[ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016) and [ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)
+are new in their own specs.
 
 ## 23. CLI and bindings (part of §23)
 
@@ -123,9 +124,11 @@ inline value that holds one is refused with no second form kept. The payment's a
 word are ordinary values, and what the CLI prints of a command's flags says that the machine's process list shows
 an amount and a `pay_no`. **A signed invoice is a signature:** its command asks before the SDK call, as every
 signing command does. **Two calls the SDK gains in the L6 round** take ZAP-0082 and ZAP-0086 like the rest: the
-group custody's attestation and check (ZAP-0077's row, made public) and an auditor's read of a taxed payment made
-from a balance ([ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)), whose command prints a copy that did not
-open as not opened and makes no request after the read. Every command is a new process, so a payment's state
+group custody's attestation and check (ZAP-0077's row, made public) and an auditor's read of a balance entry
+([ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016); a taxed payment's parts,
+[ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)), one command for an ordinary transfer and a taxed payment,
+which prints a copy that did not open as not opened and makes no request after the read. Every command is a new
+process, so a payment's state
 after a restart is read
 from the user profile's kept rows and the chain by the same commands, in the SDK's words (`PaymentLanded`,
 `PaymentNonceSpent`, `LaneCommitted`), never as "not paid" for one that may still land. Tasks: the
