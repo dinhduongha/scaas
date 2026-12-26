@@ -4955,6 +4955,8 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     #[test]
     fn pool_entries_equal_pqp124_table() {
         const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
+        const OBLIGATION: &str =
+            "PERMISSIONLESS(a proof of the recorded obligation; ctx binds every payee)";
         const CREDIT: &str =
             "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
         let table: [(&str, &str, &str); 12] = [
@@ -4964,7 +4966,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             ("mtxPoolWithdrawHidden", OPEN, "call"),
             ("mtxPoolWithdrawStepA", OPEN, "call"),
             ("mtxPoolWithdrawStepB", OPEN, "call"),
-            ("mtxPoolPayWithTax", OPEN, "call"), // PPX-0040, on 12 and 13
+            ("mtxPoolPayWithTax", OBLIGATION, "call"), // PPX-0040, on 12 and 13
             ("mtxPoolLink", OPEN, "call"),
             ("mtxPoolRagequit", "SIGNED", "call"),
             ("mtxPoolDepositPublic", "SIGNED", "call"),

@@ -4,7 +4,8 @@ every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed 
 REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
-an endpoint is shown before the row is written).
+an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
+pool's taxed payment that had no test).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -319,6 +320,74 @@ TASKS["L1FEE"] = [
         [(QUOTE, "        _ => probe(signed),", "        _ => probe(unsigned),")],
         L1FEE,
         "of its length",
+    ),
+]
+
+PLIB = "smartcontracts/evm/src/pqz/pool/PqzPoolTaxLib.sol"
+
+
+def pooltax(name):
+    """One test of the pool's taxed payment on kind 12."""
+    run = "../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol"
+    return f"cd smartcontracts/evm && {run} --match-contract PqzPoolTax12Test --match-test '^{name}[(]'"
+
+
+_PARTIES = "        _checkParties(b, payee);\n"
+_CLASS = "        ConfTaxLib.requireLive(b.taxClass);\n"
+_RECORD = "        (payee, feeB) = _checkRecord(b);\n"
+_ENV1 = "        if (o.envTax.length != 0) m = "
+
+TASKS["POOLTAX"] = [
+    (
+        "the-keys-before-the-class",
+        [(PLIB, _PARTIES, ""), (PLIB, _RECORD, _RECORD + _PARTIES)],
+        pooltax("test_refusalOrder"),
+        "StaleKeyVersion",
+    ),
+    (
+        "the-record-before-a-live-class",
+        [(PLIB, _CLASS + _RECORD, _RECORD + _CLASS)],
+        pooltax("test_refusalOrder"),
+        "PoolStepAUnknown",
+    ),
+    (
+        "the-recorded-fee-has-no-cap",
+        [(PLIB, "        PqzPoolWithdrawLib._feeAmounts(0, feeB, 0);\n", "")],
+        pooltax("test_recordBackstops_refused"),
+        "FAIL",
+    ),
+    (
+        "the-payee-may-be-the-auditor",
+        [(PLIB, "if (h[3] != 0 && ua[j] == ua[3])", "if (j != 0 && h[3] != 0 && ua[j] == ua[3])")],
+        pooltax("test_recordBackstops_refused"),
+        "KeyReused",
+    ),
+    (
+        "keys-compared-by-pointer",
+        [
+            (PLIB, "h[3] = ka.codehash;", "h[3] = bytes32(uint256(uint160(ka)));"),
+            (PLIB, "h[j] = k.codehash;", "h[j] = bytes32(uint256(uint160(k)));"),
+        ],
+        pooltax("test_keyReused_eachPair"),
+        "FAIL",
+    ),
+    (
+        "the-second-envelope-lost-in-one-layout",
+        [(PLIB, _ENV1, "        if (o.envTax.length != 0 && !(f.shared && o.envPayee.length != 0)) m = ")],
+        pooltax("test_everyForm_precompile"),
+        "the main blob",
+    ),
+    (
+        "the-floor-in-force-without-a-fee-leg",
+        [
+            (
+                PLIB,
+                "abi.encode(b.minAmt, b.feeRateLo, b.feeFloor,",
+                "abi.encode(b.minAmt, b.feeRateLo, f.feeLeg ? b.feeFloor : 7,",
+            )
+        ],
+        pooltax("test_noFeeLeg_floorsInForce_wordsZero"),
+        "the fee words",
     ),
 ]
 

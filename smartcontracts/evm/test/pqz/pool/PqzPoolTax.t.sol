@@ -43,10 +43,10 @@ import {IWrappedPqzRegulatedTokenAbi} from "../../../src/regulated/WrappedPqzReg
 abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     // ------------------------------------------------------------------ landing, on every form (PPX-0014, 0043, 0044, 0045)
 
-    /// Both fee forms with and without `feeB`, every envelope or reference: the statement view equals the bytes built here, the
-    /// precompile (or the verdict) takes exactly them, and every object is in state.
+    /// Both fee forms with and without `feeB`, each with every choice of envelopes or of the reference: the statement view
+    /// equals the bytes built here, the precompile (or the verdict) takes exactly them, and every object is in state.
     function _everyForm(bool s, bool a_, uint256 from) internal {
-        for (uint256 i = from; i < from + (s ? 4 : 5); ++i) {
+        for (uint256 i = from; i < from + (s ? 4 : 8); ++i) {
             bool f = i & 1 != 0;
             _stepA(i, f ? 0 : FEEB);
             Pay memory p = _pp(s, f, a_, i);
@@ -338,6 +338,50 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _refusedP(q, _err(IPqzPool.PoolStepAConsumed.selector));
     }
 
+    /// PPX-0042's first refusals: of two checks a call breaks, the earlier one's name; the same payment lands with neither.
+    function test_refusalOrder() public {
+        _stepA(2, 0);
+        uint256 snap = vm.snapshotState();
+        Pay memory p = _pp(false, true, true, 2);
+        p.b.payeeKeyVersion = 1;
+        _refusedP(p, abi.encodeWithSelector(IPqzToken.StaleKeyVersion.selector, bob, uint64(1), uint64(0)));
+        _retire(1);
+        _refusedP(p, abi.encodeWithSelector(IConfidentialTax.ConfTaxClassRetired.selector, uint8(1)));
+        _retire(2);
+        bytes memory none = _err(IConfidentialTax.ConfTaxNotConfigured.selector);
+        _refusedP(p, none);
+        p.b.nullifier = _nf(9); // no record
+        _refusedP(p, none);
+        p.b.validUntilBlock = uint64(block.number - 1);
+        _refusedP(p, _err(IPqzPool.PoolExpired.selector));
+        vm.revertToState(snap);
+        _landP(_pp(false, true, true, 2));
+    }
+
+    /// What no entry sequence records, step A having refused it, written here into the record: a `feeB` above the pool's
+    /// `maxFee`, the epoch's auditor as the payee.
+    function test_recordBackstops_refused() public {
+        _stepA(2, FEEB);
+        _stepA(3, 0);
+        uint256 snap = vm.snapshotState();
+        Pay memory p = _pp(false, false, true, 2);
+        // `wMemo ‖ feeB ‖ auditorEpoch 0 ‖ consumed false`, from the low end
+        uint256 w = uint64(bytes8("memo"));
+        bytes memory q = abi.encodeCall(IPqzPool.poolStepA, (p.b.nullifier));
+        _put(bytes32(w | uint256(FEEB) << 64), bytes32(w | uint256(101) << 64), q);
+        assertEq(_pool().poolStepA(p.b.nullifier).feeB, 101);
+        _refusedP(p, _err(IPqzPool.PoolFeeTooHigh.selector));
+        _put(bytes32(w | uint256(101) << 64), bytes32(w | uint256(100) << 64), q);
+        _landP(p);
+        vm.revertToState(snap);
+        p = _pp(false, false, true, 3);
+        _put(bob, aud, abi.encodeCall(IPqzPool.poolStepA, (p.b.nullifier)));
+        p.b.payeeKeyVersion = _ver(aud);
+        _refusedP(p, _err(IPqzToken.AuditorAsParty.selector, aud));
+        vm.revertToState(snap);
+        _landP(_pp(false, false, true, 3));
+    }
+
     /// A nullifier whose words are not canonical is refused as one, whatever record its bytes would name.
     function test_nullifier_canonical() public {
         _stepA(2, 0);
@@ -625,6 +669,24 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _landP(_pp(false, true, true, 2));
     }
 
+    /// PPX-0014 with a fixed floor in force and no fee leg: words 8 and 9 of the statement are 0 and the payment lands; the floor
+    /// named by the caller is refused.
+    function test_noFeeLeg_floorsInForce_wordsZero() public {
+        _stepA(2, 0);
+        bytes32 c = _uid();
+        vm.prank(minter34);
+        _t().setConfFeeFloors(0, 7, c);
+        Pay memory p = _pp(false, false, true, 2);
+        p.b.feeFloor = 7;
+        _refusedP(p, _bad(7));
+        p.b.feeFloor = 0;
+        // after the header, `π` and `cw`
+        bytes memory st = _ptax().poolPayWithTaxStatement(p.b, p.o);
+        assertEq(_slice(st, 192 + 48 + 64 + 8 * 32, 64), new bytes(64), "the fee words");
+        assertEq(st, _stRef(p, aud), "the statement");
+        _landChecked(p, 0);
+    }
+
     /// The configuration changed between the steps refuses the old split and takes a new one; an announced change counts from its
     /// `eta`, a disable of feature 23 meanwhile or not; the blob keeps the words the payment landed under.
     function test_between_termsChanged() public {
@@ -694,18 +756,18 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _stepA(2, 0);
         Pay memory p = _pp(false, false, true, 2);
         uint256 snap = vm.snapshotState();
-        _zero(bob, abi.encodeCall(IPqzPool.poolStepA, (p.b.nullifier)));
+        _put(bob, 0, abi.encodeCall(IPqzPool.poolStepA, (p.b.nullifier)));
         _refusedP(p, _err(IPqzToken.AccountNotRegistered.selector, bytes32(0)));
         vm.revertToState(snap);
-        _zero(carol, abi.encodeCall(IConfidentialTax.confTaxAccount, ()));
+        _put(carol, 0, abi.encodeCall(IConfidentialTax.confTaxAccount, ()));
         p.b.taxAccount = 0;
         _refusedP(p, _err(IPqzToken.AccountNotRegistered.selector, bytes32(0)));
         vm.revertToState(snap);
         _landP(_pp(false, false, true, 2));
     }
 
-    /// Every slot the view `q` reads that holds `x` set to 0.
-    function _zero(bytes32 x, bytes memory q) internal {
+    /// Every slot the view `q` reads that holds `x` set to `y`.
+    function _put(bytes32 x, bytes32 y, bytes memory q) internal {
         vm.record();
         (bool ok,) = address(tok).staticcall(q);
         assertTrue(ok);
@@ -713,7 +775,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         uint256 hits;
         for (uint256 i; i < r.length; ++i) {
             if (vm.load(address(tok), r[i]) != x) continue;
-            vm.store(address(tok), r[i], 0);
+            vm.store(address(tok), r[i], y);
             ++hits;
         }
         assertGt(hits, 0);
@@ -782,8 +844,8 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         }
     }
 
-    /// Two of the four keys equal by their bytes under distinct UAs (possible on an `OFFCHAIN` token): `KeyReused` names the UA
-    /// of the later one, for every pair, in one group and in two.
+    /// Two of the four keys equal by their bytes, at two pointers, under distinct UAs (possible on an `OFFCHAIN` token):
+    /// `KeyReused` names the UA of the later one, for every pair, in one group and in two.
     function test_keyReused_eachPair() public {
         for (uint256 s; s < 2; ++s) {
             _useOffchain(s == 1, bytes32(s + 7));
@@ -795,7 +857,8 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
                     bytes memory q = abi.encodeCall(IUARegistry.pqzScopedKeyOf, (who[j], address(tok)));
                     (, bytes memory own) = address(reg).staticcall(q);
                     (uint64 v, address k, bytes32 h, bool pr) = reg.pqzScopedKeyOf(who[i], address(tok));
-                    vm.mockCall(address(reg), q, abi.encode(v, k, h, pr));
+                    vm.etch(COPY, k.code);
+                    vm.mockCall(address(reg), q, abi.encode(v, COPY, h, pr));
                     _refusedP(p, _err(IPqzToken.KeyReused.selector, who[j]));
                     vm.mockCall(address(reg), q, own);
                 }
@@ -803,6 +866,8 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             _landP(p);
         }
     }
+
+    address internal constant COPY = address(0xC0B1); // another pointer to the same key bytes
 
     /// PPX-0042 step 6: the tax account and the fee payee take the fee-leg seat at every payment, `feeB` or not; the payee is
     /// read as the untaxed step B reads it: a denied one holds both forms, a frozen one receives by both.
