@@ -6,8 +6,9 @@
 **Goal:** every party to a confidential payment finds it from contract state alone
 ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)): a credit leads to its payment's reference, sender and counter on
 Zether and on PQZ (Part A); a taxed payment leads to the exact terms and fee it was proven against, at any later time
-(Part B); an order record names its order (Part C); on an `OFFCHAIN` token a pool link's record holds the hash of its
-proof (Part E), and the auditor's reader may ask a verifier service that keeps proofs (Part D).
+(Part B); an order record names its order, and an administrative act leaves its latest reference (Part C); a shield
+names its payer (Part A); on an `OFFCHAIN` token a pool link's record holds the hash of its proof (Part E), and the
+auditor's reader may ask a verifier service that keeps proofs (Part D).
 
 **Architecture:** three contract parts that do not depend on each other, each built, tested and committed alone on the
 code branch `payment-from-state` (this text is on branch `zether-credit-index`), bottom-up inside a part: the
@@ -19,9 +20,10 @@ round in `dev`.
 **Tech Stack:** Foundry 1.9.0 with solc 0.8.38; Rust 1.100.1 (`ua-rs`, `zether-prover`, `scaas-sdk`, `scaas-cli`,
 `scaas-pqz-verifier`, `scaas-node`); Node (`clientkeys`); anvil.
 
-**Spec:** [2026-12-27-payment-from-state.md](../specs/2026-12-27-payment-from-state.md), rules PFS-0001 to
-PFS-0031. No spec is reopened here: a task cites a rule by its id and restates only what a test asserts. Code
-facts below were read at `086167e43`.
+**Spec:** [2026-12-27-payment-from-state.md](../specs/2026-12-27-payment-from-state.md), rules PFS-0001 to PFS-0031
+(PFS-0008, PFS-0009 and PFS-0023 to PFS-0025 by the owner's ruling of 2026-12-27 on the spec's former rows 1 and 4).
+No spec is reopened here: a task cites a rule by its id and restates only what a test asserts. Code facts below were
+read at `086167e43`.
 
 ## Prerequisites and merge order
 
@@ -30,8 +32,8 @@ facts below were read at `086167e43`.
 - **A stored layout and its readers land together.** Nothing is live, so no reader keeps an old layout
   (PFS-0004). A contract task's commit may leave client tests red on the branch; the branch is merged only with
   the readers' tasks of the same part done, since CI's cross tests read the same vectors.
-- **Task M** runs after the contract tasks of the three parts (A1, A1p, A2, B1, B2, B4, C1) and before the branch's
-  review.
+- **Task M** runs after the contract tasks of the three parts (A1, A1p, A1s, A2, A2s, B1, B2, B4, C1, C3) and before
+  the branch's review.
 - **Parts D and E** wait for the second part of the PQZ pool's L4 round (the auditor's reader, `pqz_pool/audit.rs`,
   and the link as it then stands) in `dev`. Task E1 touches the pool's contract, E2 the record's decoders and the kept
   evidence, E3 the auditor's reader, D1 its one more source; D1 follows E3. The link proof store is Task 21 (optional)
@@ -89,6 +91,11 @@ The Global Constraints and the gate recipes (**R-forge**, **R-size**, **R-node**
    (PFS-0031).
 9. A full verification run for each try of a fee row, a try made on a `PRECOMPILE` token, or the fee in force now
    taken for a past debit's (PFS-0016); `pqzVerifyConfig()` grown by a word (PFS-0015).
+10. A shield's record naming the relayer, or whoever instructed a calling contract; a pool payout writing a shield
+    record, or a shield touching pool storage; on PQZ a changed merge, a record rewritten after another followed it, a
+    shield refused because of its list, a balance scan that reads the list (PFS-0008, PFS-0009).
+11. A reference written under the wrong subject, a stale act byte, a reference made optional where it is required or
+    required where it is optional, a zero reason written (PFS-0023).
 
 ## File Structure
 
@@ -99,8 +106,11 @@ Names this plan gives; none is an interface.
 | `smartcontracts/evm/test/zether/ZetherCreditIndex.t.sol` | Task A1: the index and the record over every transfer entry |
 | `smartcontracts/evm/test/zether/pool/PoolCreditIndex.t.sol` | Task A1p: the index over every pool payout |
 | `smartcontracts/evm/test/pqz/PqzBlobOrigin.t.sol` | Task A2: the origin over every crediting op |
+| `smartcontracts/evm/test/zether/ZetherShieldRecord.t.sol` | Task A1s: a shield's record |
+| `smartcontracts/evm/test/pqz/PqzShieldPayers.t.sol` | Task A2s: the list under a shield's slot |
 | `smartcontracts/evm/test/as/confidential/ConfTaxVersions.t.sol` | Tasks B1, B2: versions, rows, the four taxed forms |
 | `smartcontracts/evm/test/as/Record.t.sol` | Task C1 (existing) |
+| `smartcontracts/evm/test/as/AdminRefs.t.sol` | Task C3: the latest reference of each administrative act |
 | `smartcontracts/evm/test/pqz/pool/PoolLinkProofHash.t.sol` | Task E1: the link's proof hash |
 | `smartcontracts/evm/runs/2026-12-27-payment-from-state-mutants.py`, `runs/mutants/payment-from-state/<task>.py` | the runner and its lists |
 | `smartcontracts/evm/runs/2026-12-27-payment-from-state-pins.txt` | Task M: every pin, old → new |
@@ -109,11 +119,12 @@ Names this plan gives; none is an interface.
 
 - [ ] Record, on the branch's base: the figures today of every pin Task M will move (PFS-0006, PFS-0013, PFS-0022);
   the size rows of every contract this plan edits; by search, every reader of `taxedCredits`, `taxedEntries`, the two
-  pointer words, a PQZ blob's tail and `order(recordId)`, in contracts and clients, against the spec's lists
-  (PFS-0001, PFS-0004). The search covers the scripts (`script/pqz/`, `script/onchain/`, `script/modules/`) and the
-  app cores above the SDK, which the spec says hold no reader. A reader the spec does not name is added to its task
-  and told to the controller. Also recorded: the regular and state totals of op 16 and op 17 with a fee blob at the
-  two largest sets, against the 60 M and 64 M limits of the table `pqz-unsupported` (PFS-0006).
+  pointer words, a PQZ blob's tail, a PQZ shield slot's word, `order(recordId)`, and the records PFS-0023 changes (the
+  freeze record, the regulated configuration, both pools' deposit records, a leg), in contracts and clients, against
+  the spec's lists (PFS-0001, PFS-0004). The search covers the scripts (`script/pqz/`, `script/onchain/`,
+  `script/modules/`) and the app cores above the SDK, which the spec says hold no reader. A reader the spec does not
+  name is added to its task and told to the controller. Also recorded: the regular and state totals of op 16 and op 17
+  with a fee blob at the two largest sets, against the 60 M and 64 M limits of the table `pqz-unsupported` (PFS-0006).
 - [ ] - [ ] **The whole search is repeated on the merged tree** once the PQZ pool's L4 round is in `dev` (it changes
   the same pool libraries, `ua-rs` facade and SDK): the tail readers, the pointer-word readers and the `proofStore`
   checks that round adds, not only `poolLink`'s decoders. Its additions go to the tasks' records the same way.
@@ -161,6 +172,23 @@ differ. Named, changing with the rule: `test_creditIndex_poolPaymentHasNone` now
 - [ ] **Mutants:** the spec's for PFS-0007, one per payout for the missing word.
 - [ ] **Commit** `payment-from-state A1p: pool payouts in the Zether credit index`.
 
+### Task A1s: Zether: a shield's record (L2)
+
+**Closes** PFS-0008 in the contract. **Depends on** A1 (the index's view and name).
+
+**Required properties.** Every shield and wrap-shield, on every Zether kind, direct and signed, writes one record at
+the `pendingSeq` its credit produced: the payer, the amount in shielded units and the block in one word when the payer
+is an address; a second word with the UA when the payer is a derived UA, the first then holding `UA_POOL`. The payer
+is the id debited: the caller, also a contract, or the signer, never the relayer. `shieldAt` is declared on kinds 2,
+3, 10 and 11 and answers all zero for every other credit; `creditAt` stays 0 for a shield. No pool payout writes a
+record and a shield writes no pool storage. A block number above the field is refused by name.
+
+**Tests:** the spec's for PFS-0008.
+
+- [ ] **Red / Green:** R-forge on `ZetherShieldRecord.t.sol`, `test/zether/` and `test/zether/pool/`; R-size.
+- [ ] **Mutants:** the spec's five of PFS-0008.
+- [ ] **Commit** `payment-from-state A1s: a Zether shield records its payer, amount and block`.
+
 ### Task A2: PQZ: the origin in every blob a slot can name (L2)
 
 **Closes** PFS-0003 and the contracts' part of PFS-0004.
@@ -178,10 +206,29 @@ lands over the new blobs; both `test_blobSize_underCeiling` with the origin in t
 - [ ] **Mutants:** the spec's five of PFS-0003; `rOf` reading the old tail length.
 - [ ] **Commit** `payment-from-state A2: the origin of a PQZ credit in its blob`.
 
+### Task A2s: PQZ: the payers under a shield's slot (L2)
+
+**Closes** PFS-0009 in the contract. Independent of A2 (a shield's slot names no blob).
+
+**Required properties.** The merge of a shield into its block's slot is the built one, to the byte of every word but
+the slot's 16 `uOff` bits, which hold the number of records less one. Each shield writes one record under its slot
+(two words for a derived UA), or adds to the slot's last record when that record's payer is the same; nothing searches
+the list and no record that another followed is written again. At 65,536 records the next shield by another payer
+opens a slot; no shield is refused. `pqzShieldPayers` returns records by place and bound. `shieldIn` writes none.
+**Not touched:** `pqzl`, `pqzh`, `stmt`, `ffi`, the precompile's input, any statement, the entry hash's rule; if one
+of them must move, the task stops and the controller is told.
+
+**Tests:** the spec's contract tests of PFS-0009, with the statement and the window's total over a merged slot
+compared byte for byte with the parent commit's for the same amounts, and the signed rollover over a merged slot.
+
+- [ ] **Red / Green:** R-forge on `PqzShieldPayers.t.sol` and `test/pqz/`; R-size.
+- [ ] **Mutants:** the spec's five of PFS-0009.
+- [ ] **Commit** `payment-from-state A2s: a PQZ shield records its payer under its slot`.
+
 ### Task A3: The readers and the vectors (L0, L3)
 
 **Closes** PFS-0004 outside the contracts, and the readers of PFS-0001, PFS-0002 and PFS-0007, the SDK's among them.
-**Depends on** A1, A1p, A2.
+**Depends on** A1, A1p, A1s, A2, A2s.
 
 **Required properties.** `zether-prover` (its layout rows, the record and credit readers and their commands) and
 `ua-rs` read the index and the record under their new labels, return the sender and the counter for every transfer,
@@ -193,24 +240,32 @@ name before any secret is used. The opening credit's reference in `ua-rs` comes 
 `zether_tax_sent.rs`, `pool_read.rs`) and of a tail (`confidential/pqz.rs`, `tax_seller.rs`, `pqz_tax_sent.rs`,
 `pqz_pool/tax.rs`, the pool's pages). They find slots by the prover's labels, so the label rows of the prover and of
 the SDK are renamed together in this task; a test that compares labels with `namespaces.json` stays red until Task M
-and is listed. The stored-blob vectors are regenerated by their generators and read by every language.
+and is listed. **The shields:** the prover and `ua-rs` read a Zether shield's record under its label; the readers of a
+PQZ shield slot's word (`ua-rs`, `clientkeys`, the SDK, `pqz-read`) keep taking the amount and the block by their
+fields and pass the word whole to the entry hash, and `ua-rs` and `clientkeys` read the list by its length; one
+known-answer row of the entry hash over a merged slot is added by `clientkeys`' script and read by `ua-rs`. The
+stored-blob vectors are regenerated by their generators and read by every language.
 
 **Tests:** each reader over the regenerated rows; one refusal row of the old layout per reader; `clientkeys` and
 `ua-rs` agree on the origin of every row; the cross tests (R-cross, the PQZ state tests of `ua-rs`).
 
 - [ ] **Red / Green:** R-zp, R-ua, R-ck, R-sdk, the verifier service's tests, the vectors' `--check`; the scripts of
   PFS-0004's list parse the new tail (their own checks, no chain run here).
-- [ ] **Mutants:** a reader taking the origin after the count byte; the old layout accepted; the kind ignored.
+- [ ] **Mutants:** a reader taking the origin after the count byte; the old layout accepted; the kind ignored; a
+  shield slot's amount read with the length's bits; the entry hash made from the amount and the block instead of the
+  word.
 - [ ] **Commit** `payment-from-state A3: the readers of the credit index and the blob origin`.
 
 ### Task A4: The SDK: the payments a UA received, from state (L4)
 
 **Closes** PFS-0005. **Depends on** A3.
 
-**Required properties.** PFS-0005's two calls, their bounds and their resumed walk; `zether_tax_credits` and
-`pqz_tax_received` are those walks filtered, and the PQZ one needs no log; reads under the spec's read rules
-(storage and code only, one final block, the list of nodes, the mark that they feed a decryption); the new source
-files are in the SDK's source-order test. Binding rows with their blocking forms and one CLI row each.
+**Required properties.** PFS-0005's two calls, their bounds and their resumed walk; a Zether shield returned with its
+payer, amount and block from `shieldAt`, no key used; a PQZ shield with its payers up to the caller's bound and "more
+payers" with the length beyond it, while a balance scan reads no record; `zether_tax_credits` and `pqz_tax_received`
+are those walks filtered, and the PQZ one needs no log; reads under the spec's read rules (storage and code only, one
+final block, the list of nodes, the mark that they feed a decryption); the new source files are in the SDK's
+source-order test. Binding rows with their blocking forms and one CLI row each.
 
 **Tests:** the spec's for PFS-0005 against a local chain whose node serves no logs and no old transactions, for
 each origin of the spec's §2; the lying-node and discovered-node rows; the counted key uses.
@@ -343,23 +398,63 @@ through the SDK against a local chain, then force-transferred and revoked, each 
 - [ ] **Mutants:** the spec's fourth of PFS-0021; a missing input signed as a non-zero default.
 - [ ] **Commit** `payment-from-state C2: order records read from state, a missing document hash shown as none`.
 
+### Task C3: The latest reference of each administrative act (L2)
+
+**Closes** PFS-0023 in the contract.
+
+**Required properties.** PFS-0023's table: the reference and, where the table has one, the act's byte, written by the
+freeze, the unfreeze and the revocation that ends a freeze; the pause and the unpause; the operator transfer, under
+the account debited; the exclusion of a deposit in each pool, once; `disableWrap`, once and only for a reason that is
+not 0. Each view of the table returns them. Every reference stays required or optional as its call has it today. No
+signed struct, typehash or event changes; no field of a built record moves (the new words are appended, the bytes
+stand in free bits). Module O of the two PQZ regulated kinds is 51 B and 65 B under its line: the deposit view's new
+field goes to a linked library first.
+
+**Tests:** the spec's for PFS-0023, in `AdminRefs.t.sol` and the two pools' exclusion tests.
+
+- [ ] **Red / Green:** R-forge on `test/as/`, `test/zether/pool/`, `test/pqz/pool/`, `test/v2/`, `test/governance/`;
+  R-size (module O first, then `ZetherPoolLib`).
+- [ ] **Mutants:** the spec's six of PFS-0023.
+- [ ] **Commit** `payment-from-state C3: the latest reference of each administrative act`.
+
+### Task C4: The readers of the changed records (L3, L4, node)
+
+**Closes** PFS-0024. **Depends on** C3.
+
+**Required properties.** Every decoder of PFS-0024's list reads the changed records: the node's copies and its venue's
+reads, the prover's layout rows with the SDK's raw reads of the pause word and of the Zether pool's deposit record,
+the SDK's leg reader. The SDK returns the reference and the act with each record, with a CLI row and a binding row
+where none exists (Task 0's record says which exist); the node's decoded record of each carries them; a zero
+`disableReason` is "none given". Because `IRegulatedToken` gains `operatorRefOf`, the node's copy and pin of its id
+move here if B1 has not run, else in B1's way (old → new against the forge artifact).
+
+**Tests:** the spec's for PFS-0024.
+
+- [ ] **Red / Green:** R-zp, R-sdk, R-node (with the filter `abi::tests` and the venue's tests), the CLI's and the
+  bindings' list tests.
+- [ ] **Mutants:** the spec's three of PFS-0024.
+- [ ] **Commit** `payment-from-state C4: the references of administrative acts read from state`.
+
 ## Task M: One measurement of gas, size and layout
 
-**Depends on** A1, A1p, A2, B1, B2, B4, C1. **Closes** PFS-0006, PFS-0013, PFS-0022 and PFS-0015's pins.
+**Depends on** A1, A1p, A1s, A2, A2s, B1, B2, B4, C1, C3. **Closes** PFS-0006, PFS-0013, PFS-0022, PFS-0025 and
+PFS-0015's pins.
 
 - [ ] Measure and move, each old → new in `runs/2026-12-27-payment-from-state-pins.txt` and in the commit: the layout
-  pin (`test/v2/layout/namespaces.json`, keys `zether`, `pqz`, `zetherPool`, `regulated`, and its readers in the
-  prover and the SDK); the gas rows of `test/vectors/sdk_gas/` and the SDK's reference tables; `ZetherGasLimit`'s
-  edges and the prover's `gas_limits` table; `PqzStateGas`, `PqzTaxGas`, `PqzPoolTaxGas`,
-  `test/vectors/pqz-pool-gas/`; the Zether pool's gas rows; the router's rows of the order's two calls; the pins of
-  `ProofStoreInvalid`; the interface ids of `IZetherToken` (`ZetherPairs.t.sol`), `IRegulatedToken` (the forge side;
-  the node's pin moved in B1) and `IPqzTaxedPayment` where a test pins one; the module entry lists and `Groups.t.sol`
-  for every new view; the per-set gas files `test/vectors/pqz-gas/<set>.json` and `pqz-pool-gas/<set>.json`, at each
-  set by CI's per-set run; the size baseline. Every reader that finds a slot by a label (the prover's rows, the SDK's)
-  is checked against the moved `namespaces.json`. The figures of the table `pqz-unsupported` (limits 60 M and 64 M)
-  are read again from the new totals and a row that no longer fits is told to the controller before the doc moves.
-  Task E1's layout row (key `pqzPool`), size row and the link's gas rows are measured here when E1 is in the tree by
-  then; else E1 moves them itself, old → new, by the same recipes.
+  pin (`test/v2/layout/namespaces.json`, keys `zether`, `pqz`, `zetherPool`, `pqzPool`, `regulated`, `underlying`, and
+  its readers in the prover and the SDK); the gas rows of `test/vectors/sdk_gas/` and the SDK's reference tables;
+  `ZetherGasLimit`'s edges and the prover's `gas_limits` table; `PqzStateGas`, `PqzTaxGas`, `PqzPoolTaxGas`,
+  `test/vectors/pqz-pool-gas/`; the Zether pool's gas rows; the shields' rows (`zether_mtxShield_*`,
+  `zether_mtxWrapShield_*`, `pqz_mtxShield_*`, `pqz_mtxWrapShield_*`, `PqzStateGas`'s first, append and merge); the
+  router's rows of the order's two calls and of the eight administrative acts, with the direct exclusion rows and
+  `GAS_EXCLUDE`; the pins of `ProofStoreInvalid`; the interface ids of `IZetherToken` (`ZetherPairs.t.sol`),
+  `IRegulatedToken` (the forge side; the node's pin moved in B1) and `IPqzTaxedPayment` where a test pins one; the
+  module entry lists and `Groups.t.sol` for every new view; the per-set gas files `test/vectors/pqz-gas/<set>.json`
+  and `pqz-pool-gas/<set>.json`, at each set by CI's per-set run; the size baseline. Every reader that finds a slot by
+  a label (the prover's rows, the SDK's) is checked against the moved `namespaces.json`. The figures of the table
+  `pqz-unsupported` (limits 60 M and 64 M) are read again from the new totals and a row that no longer fits is told to
+  the controller before the doc moves. Task E1's layout row (key `pqzPool`), size row and the link's gas rows are
+  measured here when E1 is in the tree by then; else E1 moves them itself, old → new, by the same recipes.
 
 ## Part D — a verifier service's store as one more source
 
@@ -461,4 +556,4 @@ two proof hashes (a `ua-rs` test; nothing of `pqz-core` is edited).
   writer. ZTX-0023, PTX-0034, ZPX-0012, PQP-0036 and CTR-AS-0004 are rewritten as built by the spec's writer, with
   their status; the second auditor's spec takes PFS-0001 and PFS-0003 at its next change. The figures of the table
   `pqz-unsupported` move with Task M's totals, by the code's writer.
-- [ ] The rows of the spec's §7 are the owner's: none is built by this plan.
+- [ ] What is left in the spec's §7 is the owner's: none of it is built by this plan.

@@ -26,4 +26,6 @@ stay in state when a class changes (this reverses Z-R13 of 2026-12-22); an order
 `documentHash` and the revocation's `reasonRef`; a proof, and only a proof, may live outside state when no other way
 exists, and what an auditor or an operator keeps of it is its own business; the verifier fee keeps its versions as the
 tax words do, so the fee of every landing comes from state and the option `NONE_FEE` of 2026-12-22 (R28) is removed;
-on an `OFFCHAIN` token a pool link's record keeps the hash of its proof.
+on an `OFFCHAIN` token a pool link's record keeps the hash of its proof; a shield names its payer in state, and on
+Zether its amount, at one new word a shield; the latest reference of a freeze, an unfreeze, a pause, an unpause, an
+operator transfer, a pool exclusion and `disableWrap` is kept, one word a subject, without history.
