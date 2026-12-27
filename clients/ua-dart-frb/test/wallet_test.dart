@@ -913,6 +913,24 @@ void main() {
         reason: c,
       );
     }
+    // ABS-0016: the auditor's read of an entry, its known answers and its refusals
+    final auds = {
+      'auditor': await wl.zetherKey(coin: 60, account: 0, keyUse: 8),
+      'dave': await wl.zetherKey(coin: 60, account: 1, keyUse: 8),
+    };
+    expect(st['auditorRead'], isNotEmpty);
+    expect(st['auditorReadRefused'], isNotEmpty);
+    for (final r in st['auditorRead'] as List) {
+      final out = await auds[r['key']]!.call(cmd: 'auditorRead', requestJson: jsonEncode(r['request']));
+      expect(jsonDecode(out), r['answer'], reason: r['name'] as String);
+    }
+    for (final r in st['auditorReadRefused'] as List) {
+      expect(
+        await code(() => auds[r['key']]!.call(cmd: 'auditorRead', requestJson: jsonEncode(r['request']))),
+        r['error'],
+        reason: r['name'] as String,
+      );
+    }
   });
 
   // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge

@@ -972,6 +972,14 @@ class Zether(Case):
         self.assertEqual(code(lambda: bob.call("balance", words("alice"))), "UAArgument", "another holder's words")
         for c in raw:
             self.assertEqual(code(lambda: alice.call(c, {})), "UAArgument", c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.keep(w.zether_key(60, 0, 8)), "dave": self.keep(w.zether_key(60, 1, 8))}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(json.loads(auds[r["key"]].call("auditorRead", r["request"])), r["answer"], r["name"])
+        for r in rows["auditorReadRefused"]:
+            got = code(lambda: auds[r["key"]].call("auditorRead", r["request"]))
+            self.assertEqual(got, r["error"], r["name"])
 
     def test_cache_box_rows(self):
         for r in ZJ["cacheBox"]:

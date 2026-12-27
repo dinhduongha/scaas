@@ -332,7 +332,7 @@ fn the_other_reads_answer_by_name() {
         &args.iter().map(String::as_str).collect::<Vec<_>>(),
     ));
     let listed = v["versions"].as_array().unwrap();
-    assert_eq!((listed.len(), &listed[0][0]), (1, &json!(1)), "{v}");
+    assert_eq!((listed.len(), &listed[0]["version"]), (1, &json!(1)), "{v}");
     let args = flags(&json!({"seed": w.seed, "account": 0, "chain": "local", "token": token}));
     let v = only(&pool_cmd(
         &w,

@@ -241,10 +241,12 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 2] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 3] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
+    // the auditor's read of a balance entry (ABS-0016)
+    "Confidential::zether_audit_read",
 ];
 
 #[test]
@@ -319,9 +321,9 @@ fn pool_commands_follow_the_feature_bit() {
         "the CLI's build has no pool"
     );
     let pool = pool_calls();
-    // the scan by the source finds every pool call the coverage list still holds (all but the auditor list's two), whatever
+    // the scan by the source finds every pool call the coverage list still holds (all but the three of a balance's auditor), whatever
     // its name, and no other Zether call
-    for c in &ZETHER_POOL_UNTIL_L6[2..] {
+    for c in &ZETHER_POOL_UNTIL_L6[3..] {
         assert!(pool.contains(*c), "{c}: not a pool call by its source");
     }
     assert!(!pool.contains("Confidential::zether_balance"), "control");
@@ -4175,7 +4177,7 @@ fn dedications_confirmed_by_repeated_flags() {
     let o = confirm(most, "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
     let versions = lines(&o)[1]["versions"].as_array().unwrap().clone();
-    let own = |v: &&Value| v[1]["Dedicated"].is_object();
+    let own = |v: &&Value| v["used"]["Dedicated"].is_object();
     assert_eq!(versions.iter().filter(own).count(), most);
     assert_eq!(versions.len(), most + 1, "one listed version is shared");
     // one entry above the most is the SDK's refusal; a flag given once is a list of one

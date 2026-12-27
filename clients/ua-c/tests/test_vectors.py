@@ -2926,6 +2926,13 @@ class WalletZether(WalletCase):
         self.assertEqual(self.call(bob, "balance", words("alice")), ("UAArgument", None), "another holder's words")
         for c in raw:
             self.assertEqual(self.call(alice, c, {}), ("UAArgument", None), c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.zk(w, 60, 0, 8), "dave": self.zk(w, 60, 1, 8)}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), ("", r["answer"]), r["name"])
+        for r in rows["auditorReadRefused"]:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), (r["error"], None), r["name"])
 
     def test_a_key_field_in_command_json_is_refused(self):
         k = self.zk(self.zw())
