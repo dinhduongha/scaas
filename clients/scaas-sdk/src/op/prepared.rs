@@ -115,6 +115,9 @@ pub(crate) struct Typed {
     /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
     /// on every other operation
     pub door: Option<super::pool_door::Door>,
+    /// the user's own account a pool entry is built for in place of a gateway (ZAP-0059 "The own account"); `None`: any other operation,
+    /// a public deposit too, whose path alone is the choice
+    pub own: Option<Address>,
     /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
@@ -138,6 +141,10 @@ pub(crate) struct Typed {
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
+    /// of an `msig`'s deposit into a Zether pool: its building member's attestation, checked again before a slot signs
+    #[cfg(feature = "zether-anon")]
+    pub attestation:
+        std::sync::OnceLock<crate::confidential::pool_custody::ZetherAnonCustodyAttestation>,
     /// the choice a pool withdraw seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub choice: std::sync::OnceLock<crate::confidential::pool_withdraw::Kept>,
@@ -682,6 +689,7 @@ pub(crate) struct Reads {
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
     door: Option<super::pool_door::Door>,
+    own: Option<Address>,
     listing: Option<Vec<u32>>,
     /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
     /// nonce, and those of its account ([`Self::held_by`])
@@ -709,9 +717,19 @@ impl Reads {
     }
 
     /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
-    #[cfg(feature = "zether-anon")]
+    #[cfg(all(test, feature = "zether-anon"))]
     pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
         self.door = Some(door);
+        self
+    }
+
+    /// With the path a relayer-bound pool entry is built for ([`super::pool_door::Way`]).
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn by(mut self, way: super::pool_door::Way) -> Self {
+        match way {
+            super::pool_door::Way::Gateway(d) => self.door = Some(d),
+            super::pool_door::Way::Own(a) => self.own = Some(a),
+        }
         self
     }
 
@@ -949,6 +967,7 @@ impl Op {
             now,
             quote: None,
             door: None,
+            own: None,
             listing: None,
             committed,
             lane: None,
@@ -990,7 +1009,7 @@ impl Op {
             lane = Some((from.to_vec(), *batch, nonce));
         }
         let now = r.now;
-        let (quote, door, listing) = (r.quote, r.door, r.listing);
+        let (quote, door, own, listing) = (r.quote, r.door, r.own, r.listing);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = match d.name {
@@ -1233,8 +1252,11 @@ impl Op {
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
+                attestation: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
                 choice: std::sync::OnceLock::new(),
                 door,
+                own,
                 listing,
                 pool: std::sync::OnceLock::new(),
                 seen: r.seen,

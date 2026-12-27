@@ -116,6 +116,8 @@ impl Pass {
         };
         let native = |i| format!("0x{}{}", "00".repeat(12), &relayer(i)[2..]);
         let mut r = ZetherAnonWithdraw {
+            own_account: None,
+            own_link: None,
             scan: self.d.scan_of(&self.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: self.at },
             position: self.live_at().await,
@@ -140,6 +142,8 @@ impl Pass {
         }
         let (recipient, y_rcpt) = self.account();
         api.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
+            own_account: r.own_account,
+            own_link: r.own_link,
             scan: r.scan,
             note: r.note,
             position: r.position,
@@ -188,7 +192,8 @@ impl Pass {
     }
 
     async fn next(&self, op: &str) -> Result<Arc<Prepared>, SdkError> {
-        self.d.r.api().zether_anon_withdraw_next(op.into()).await
+        let api = self.d.r.api();
+        api.zether_anon_withdraw_next(op.into(), None, None).await
     }
 
     fn posts(&self) -> Vec<usize> {
@@ -854,6 +859,8 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     needs(q.gas_limit * 2);
     let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
     row(&id, "SimRefused").await;
+    // the call goes on beside a dropped caller and may ask again: it then sends, and is held as sent
+    needs(own);
     let asked = {
         let mut c = c.lock().unwrap();
         c.stall = true;
@@ -909,7 +916,7 @@ async fn pool_relayer_held_by_first_account() {
     let after = s.d.r.reopened().await;
     s.scan(&after).await;
     let api = after.confidential();
-    let r = api.zether_anon_withdraw_next(id.clone()).await;
+    let r = api.zether_anon_withdraw_next(id.clone(), None, None).await;
     assert_eq!(code(r), "NoFreeRelayer", "after a restart");
     set(&a0, None);
     assert_eq!(next(&id).await, "NoFreeRelayer", "no answer");
@@ -1066,6 +1073,8 @@ async fn hidden_withdraw_credits_its_recipient() {
     let before = s.now().await;
     let (recipient, y_rcpt) = s.account();
     let of = |recipient: String, auditor| ZetherAnonWithdrawHidden {
+        own_account: None,
+        own_link: None,
         scan: s.d.scan_of(&s.d.r.ua),
         note: ZetherAnonNoteRef::Root { root: s.at },
         position: s.at,
@@ -1141,6 +1150,8 @@ async fn hidden_withdraw_shows_the_auditor_copy() {
         put_word(c, &t, &at, &w);
         let before = s.now().await;
         let r = ZetherAnonWithdrawHidden {
+            own_account: None,
+            own_link: None,
             scan: s.d.scan_of(&s.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: s.at },
             position: s.at,
@@ -1457,7 +1468,7 @@ async fn chosen_change_kept_and_revised() {
         let revise = |s: &Arc<Sdk>, q: Option<u64>, w: Option<u64>| {
             let (s, op) = (s.clone(), op.clone());
             let text = |x: Option<u64>| x.map(|x| x.to_string());
-            async move { s.op().revise(op, text(q), text(w)).await }
+            async move { s.op().revise(op, text(q), text(w), None, None).await }
         };
         // its requests are a made one's (BCF-0003)
         let trace = || {
@@ -1488,7 +1499,7 @@ async fn chosen_change_kept_and_revised() {
         let again = s.d.r.reopened().await;
         let next = |s: &Arc<Sdk>| {
             let (api, op) = (s.confidential(), op.clone());
-            async move { api.zether_anon_withdraw_next(op).await }
+            async move { api.zether_anon_withdraw_next(op, None, None).await }
         };
         assert_eq!(code(next(&again).await), "WalletLocked", "not scanned yet");
         s.scan(&again).await;
@@ -1538,7 +1549,9 @@ async fn revise_and_submit_refused_elsewhere() {
     let before = s.now().await;
     for id in [&dep, &op] {
         let o = s.sdk().op();
-        let r = o.revise(id.clone(), Some("68".into()), None).await;
+        let r = o
+            .revise(id.clone(), Some("68".into()), None, None, None)
+            .await;
         s.nothing(r, "Argument", &before, "no chosen change").await;
     }
     let x = s.next(&op).await.unwrap();
@@ -1631,9 +1644,11 @@ async fn entry_above_the_block_refused_before_the_scan() {
     let api = s.d.r.api();
     let deposit = crate::confidential::pool_deposit::tests::hidden(&s.d, 100).await;
     let exit = crate::confidential::pool_ragequit::ZetherAnonRagequit {
+        own_account: None,
         scan: s.d.scan_of(&s.d.r.ua),
         key: s.d.public(100).key,
         note: ZetherAnonNoteRef::Root { root: s.at },
+        value: "100".into(),
         valid_until_block: deposit.valid_until_block,
     };
     let was = s.d.r.c.lock().unwrap().block_gas_limit;
@@ -1676,4 +1691,286 @@ async fn the_same_withdraw_again_is_no_second_payment() {
             .await;
     }
     s.prepare(ask(false, 30)).await.unwrap();
+}
+
+impl Pass {
+    /// The same wallet over a chain profile, edited by `edit`, that lists no gateway.
+    async fn alone(name: &str, edit: impl FnOnce(&mut crate::ChainProfile)) -> Pass {
+        let s = Pass::new(name, &[2]).await;
+        let d = s.d.alone(edit).await;
+        let s = Pass { d, ..s };
+        s.scan(s.sdk()).await;
+        s
+    }
+
+    /// `a` for the own account `index`, on the confirmation of the account `link`.
+    async fn own(
+        &self,
+        a: Ask,
+        index: u32,
+        link: Option<u32>,
+        f: impl FnOnce(&mut ZetherAnonWithdraw),
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let payer = |i: u32| self.d.own(i).1;
+        let r = self.prepare_of(Ask { to: vec![], ..a }, |r| {
+            r.own_account = Some(payer(index));
+            r.own_link = link.map(|i| ConfirmPayerLink { payer: payer(i) });
+            f(r);
+        });
+        r.await
+    }
+
+    /// The next attempt of `op` from the own account 0, on the confirmation of the account `link`.
+    async fn next_own(&self, op: &str, link: Option<u32>) -> Result<Arc<Prepared>, SdkError> {
+        let payer = |i: u32| self.d.own(i).1;
+        let link = link.map(|i| ConfirmPayerLink { payer: payer(i) });
+        let api = self.d.r.api();
+        api.zether_anon_withdraw_next(op.into(), Some(payer(0)), link)
+            .await
+    }
+}
+
+/// ZAP-0059 "The own account" (1), (3), (7): with no gateway in the chain profile each form and leg goes from the account the person chose
+/// and confirmed, no relayer and no fee in it, no gateway asked; unconfirmed, or confirmed for another account, nothing is read of the
+/// pool, proved or sent, and no other path takes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_withdraws_with_no_gateway() {
+    let s = Pass::alone("lineage_bundle", |_| ()).await;
+    let own = s.d.own(0).1;
+    for (hidden, leg) in [
+        (false, ZetherAnonLeg::Public),
+        (false, ZetherAnonLeg::Zether),
+        (true, ZetherAnonLeg::Public),
+    ] {
+        let before = s.now().await;
+        let token = s.d.r.token.to_ascii_lowercase();
+        for (what, link) in [("unconfirmed", None), ("another", Some(1))] {
+            forget(&s.d.r.c);
+            let r = s.own(ask(hidden, 10), 0, link, |r| r.leg = leg).await;
+            s.nothing(r, "ConfirmationMissing", &before, what).await;
+            let read = token_slots(&s.d.r.c, &token).1;
+            assert_eq!(read, 0, "{what}: the pool was read");
+        }
+        let p = s.own(ask(hidden, 10), 0, Some(0), |r| r.leg = leg);
+        let p = p.await.unwrap();
+        let w = &p.t.message["w"];
+        let nobody = (&json!(hex(&[0; 32])), &json!("0"));
+        assert_eq!((&w["relayer"], &w["fee"]), nobody);
+        assert_eq!(line(&p, "own-account").as_deref(), Some(own.as_str()));
+        assert_eq!(line(&p, "relayer.confirmation"), None, "no relayer");
+        s.d.one_path(&p, 0).await;
+        let op = s.d.own_send(&p, 0, None).await.unwrap();
+        s.land(&p);
+        let st = s.state(&op).await;
+        assert!(matches!(st.state, OpState::Landed { .. }), "{:?}", st.state);
+        let a = &st.attempts[0];
+        assert_eq!((&a.fee, &a.relayer), (&"0".into(), &hex(&[0; 32])));
+        s.scan(s.sdk()).await;
+    }
+    s.d.unasked();
+}
+
+/// (1): a note received from another wallet, which only its depositor's signature exits, is withdrawn with no gateway.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_withdraws_a_received_note() {
+    let s = Pass::alone("creator_bundle", |_| ()).await;
+    let paid = s.d.paying(40, s.payee.clone()).await;
+    let p = s.d.r.api().zether_anon_deposit_public(paid).await.unwrap();
+    let at = s.d.land(&p, None);
+    let of = s.d.scan_of(&s.payee_ua);
+    let got = scan(s.sdk(), &of).await.unwrap().notes;
+    let n = got.iter().find(|n| n.root == at);
+    let position = n.unwrap().position.unwrap();
+    let p = s.own(ask(false, 40), 0, Some(0), |r| {
+        r.scan = of;
+        r.note = ZetherAnonNoteRef::Root { root: at };
+        r.position = position;
+    });
+    let p = p.await.unwrap();
+    let op = s.d.own_send(&p, 0, None).await.unwrap();
+    s.land(&p);
+    let st = s.state(&op).await.state;
+    assert!(matches!(st, OpState::Landed { .. }), "{st:?}");
+    s.d.unasked();
+}
+
+/// (2): with no gateway and no choice the answer is `SubmitPathNone` before a proof; a gateway that refuses the job is not followed by the
+/// payer `Auto` named; a relayer beside the own account is `Argument`.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_is_never_a_fallback() {
+    let s = Pass::alone("lineage_bundle", |_| ()).await;
+    let before = s.now().await;
+    for hidden in [false, true] {
+        let r = s.prepare(ask(hidden, 30)).await;
+        s.nothing(r, "SubmitPathNone", &before, "no choice").await;
+    }
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let before = s.now().await;
+    for hidden in [false, true] {
+        let r = s.own(ask(hidden, 30), 0, Some(0), |r| {
+            r.relayers = vec![ZetherAnonRelayer {
+                gateway: 0,
+                relayer: format!("0x{}{}", "00".repeat(12), &relayer(0)[2..]),
+                fee: "2".into(),
+            }];
+        });
+        s.nothing(r.await, "Argument", &before, "both named").await;
+    }
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let payer = Some(payer(&s.d));
+    let q = s
+        .sdk()
+        .op()
+        .quote(p.clone(), SubmitPath::Auto { payer })
+        .await;
+    let q = q.unwrap();
+    assert_eq!((&q.path, &q.payer), (&SubmitPath::Gateway, &None));
+    s.d.g.lock().unwrap().gw = Gw::Down;
+    let op = s.sdk().op().submit(p, q).await.unwrap();
+    s.sdk().op().resume().await.unwrap();
+    s.state(&op).await;
+    assert_eq!(s.now().await.3, before.3, "no transaction of its own");
+}
+
+/// (4): another account sends the pending call first: the user's transaction fails, the operation is landed by the record.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_call_sent_first_by_another() {
+    let s = Pass::alone("lineage_bundle", |_| ()).await;
+    let p = s.own(ask(false, 30), 0, Some(0), |_| ()).await.unwrap();
+    let op = s.d.own_send(&p, 0, None).await.unwrap();
+    // the copy lands: the same words, whoever sent it
+    s.land(&p);
+    let tx = state::row(s.sdk(), &op).await.unwrap().tx_id.unwrap();
+    s.d.r.c.lock().unwrap().receipts.insert(tx, false);
+    let st = s.state(&op).await;
+    assert!(matches!(st.state, OpState::Landed { .. }), "{:?}", st.state);
+    assert_eq!(st.landed, [op]);
+}
+
+/// (5): every gateway holds a job: `NoFreeRelayer`, nothing sent; the own account, chosen, is the next attempt of the same operation at no
+/// fee, the earlier one shown, and a gateway's after it is told what it can tie. A chosen change a fee of 0 does not leave is `Argument`
+/// until it is revised.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_is_the_next_attempt_when_chosen() {
+    let paying = |w, q| Ask {
+        pay: true,
+        q,
+        ..ask(false, w)
+    };
+    let s = Pass::new("creator_bundle", &[2, 3]).await;
+    s.d.g.lock().unwrap().gw = Gw::Down;
+    let one = s.prepare(paying(30, None)).await.unwrap();
+    let op = s.send(s.sdk(), &one).await;
+    let before = s.now().await;
+    for link in [None, Some(1)] {
+        let r = s.next_own(&op, link).await;
+        s.nothing(r, "ConfirmationMissing", &before, "unconfirmed")
+            .await;
+    }
+    let two = s.next_own(&op, Some(0)).await.unwrap();
+    assert_eq!(two.t.message["w"]["fee"], json!("0"));
+    assert_eq!(line(&two, "payee.amount").as_deref(), Some("70"));
+    assert_eq!(line(&two, "live.0.change").as_deref(), Some("68"));
+    let id = s.d.own_send(&two, 0, None).await.unwrap();
+    let st = s.state(&id).await;
+    let live = |a: &ZetherAnonAttempt| matches!(a.state, OpState::InFlight { .. });
+    assert!(st.attempts.len() == 2 && st.attempts.iter().all(live));
+    let three = s.next(&op).await.unwrap();
+    assert_eq!(line(&three, "fee").as_deref(), Some("3"));
+    let tied = line(&three, "live.1").unwrap();
+    let who = s.d.own(0).1.to_ascii_lowercase();
+    assert!(
+        tied.contains(&who) && tied.contains("tie its client"),
+        "{tied}"
+    );
+    s.land(&two);
+    let st = s.state(&op).await;
+    assert_eq!(st.landed, [id]);
+    assert!(matches!(st.attempts[0].state, OpState::Consumed { .. }));
+
+    let s = Pass::new("creator_bundle", &[2]).await;
+    s.d.g.lock().unwrap().gw = Gw::Down;
+    let one = s.prepare(paying(91, Some(7))).await.unwrap();
+    let op = s.send(s.sdk(), &one).await;
+    let before = s.now().await;
+    let r = s.next(&op).await;
+    s.nothing(r, "NoFreeRelayer", &before, "held").await;
+    let r = s.next_own(&op, Some(0)).await;
+    s.nothing(r, "Argument", &before, "a fee of 0 leaves 9")
+        .await;
+    let revise = |link: u32| {
+        let (own, link) = (s.d.own(0).1, s.d.own(link).1);
+        let link = ConfirmPayerLink { payer: link };
+        let (op, all) = (op.clone(), s.sdk().op());
+        async move {
+            all.revise(op, Some("9".into()), None, Some(own), Some(link))
+                .await
+        }
+    };
+    s.nothing(revise(1).await, "ConfirmationMissing", &before, "another")
+        .await;
+    let two = revise(0).await.unwrap();
+    assert_eq!(line(&two, "change").as_deref(), Some("9"));
+}
+
+/// (6): the same bytes again, from the account that sent them or from a second one, each on the confirmation that names it; no gateway is
+/// ever given them.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_resend() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    s.d.forget_gateways();
+    let p = s.own(ask(false, 30), 0, Some(0), |_| ()).await.unwrap();
+    let id = s.d.own_send(&p, 0, None).await.unwrap();
+    s.d.unasked();
+    // quotes of one shape with its own, of an operation both paths take
+    let other = s.prepare(ask(false, 31)).await.unwrap();
+    let op = s.sdk().op();
+    let gateway = op.quote(other.clone(), SubmitPath::Gateway).await.unwrap();
+    let (first, link0, _) = by_own(&s, &other, 0).await;
+    let (q, link1, from) = by_own(&s, &other, 1).await;
+    let before = s.now().await;
+    let r = op.resend(id.clone(), gateway).await;
+    s.nothing(r, "Argument", &before, "to a gateway").await;
+    for q in [&first, &q] {
+        let r = op.resend(id.clone(), q.clone()).await;
+        s.nothing(r, "ConfirmationMissing", &before, "no link")
+            .await;
+    }
+    let r = op
+        .resend_linked(id.clone(), q.clone(), link0.clone(), None)
+        .await;
+    s.nothing(r, "ConfirmationMissing", &before, "the first account's")
+        .await;
+    let raw = |n: usize| s.d.r.c.lock().unwrap().sent.get(n).cloned();
+    op.resend_linked(id.clone(), first, link0, None)
+        .await
+        .unwrap();
+    assert_eq!(raw(before.3), raw(before.3 - 1), "its own transaction");
+    op.resend_linked(id.clone(), q, link1, None).await.unwrap();
+    let to = |r: &state::Row| r.payer.as_ref() == Some(&from) && r.state == "sent";
+    state::when(s.sdk(), &id, to).await;
+    let proof = p.t.extra["proof"].as_str().unwrap()[2..].to_owned();
+    assert!(raw(before.3 + 1).unwrap().contains(&proof), "the same call");
+    let now = s.now().await;
+    assert_eq!((now.0, &now.1, now.2), (before.0, &before.1, before.2));
+}
+
+/// (8): with no gas row the proof is made and the own account's quote refuses, zero sends; a row above a cap refuses before the scan.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_gas() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let s = Pass::alone("lineage_bundle", |p| p.gas_opt_in.clear()).await;
+    let p = s.own(ask(false, 30), 0, Some(0), |_| ()).await.unwrap();
+    assert_eq!(code(s.d.own_send(&p, 0, None).await), "GasUnquoted");
+    assert_eq!(s.now().await.3, 0, "zero sends");
+    let s = Pass::alone("lineage_bundle", |_| ()).await;
+    let was = s.d.r.c.lock().unwrap().block_gas_limit;
+    for (limit, want) in [(1, "GasAboveTxCap"), (was, "Ok")] {
+        s.d.r.c.lock().unwrap().block_gas_limit = limit;
+        let seen = || (s.proofs(), s.sdk().trials.load(SeqCst));
+        let before = seen();
+        let r = s.own(ask(false, 30), 0, Some(0), |_| ()).await;
+        assert_eq!(code(r), want);
+        assert_eq!(seen() == before, want != "Ok", "tried or proved");
+    }
 }

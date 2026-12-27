@@ -15,6 +15,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'third_party/scaas_sdk/account.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/confidential.dart';
+import 'third_party/scaas_sdk/confidential/pool_dedications.dart';
+import 'third_party/scaas_sdk/confidential/pool_view.dart';
+import 'third_party/scaas_sdk/confidential/receive.dart';
 import 'third_party/scaas_sdk/config.dart';
 import 'third_party/scaas_sdk/dex.dart';
 import 'third_party/scaas_sdk/error.dart';
@@ -169,6 +172,13 @@ UnsignedRegistrationView unsignedRegistrationView({
   required ArcUnsignedRegistration r,
 }) => ScaasSdk.instance.api.crateApiUnsignedRegistrationView(r: r);
 
+AnonReceiveView anonReceiveView({required ArcAnonReceive p}) =>
+    ScaasSdk.instance.api.crateApiAnonReceiveView(p: p);
+
+ZetherAnonViewKeyView zetherAnonViewKeyView({
+  required ArcZetherAnonViewKey v,
+}) => ScaasSdk.instance.api.crateApiZetherAnonViewKeyView(v: v);
+
 /// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
@@ -183,11 +193,17 @@ bool backupVerify({
   required ArcSecretBytes answers,
 }) => ScaasSdk.instance.api.crateApiBackupVerify(b: b, answers: answers);
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < AnonReceive >>>
+abstract class ArcAnonReceive implements RustOpaqueInterface {}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Subscription >>>
 abstract class ArcSubscription implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < UnsignedRegistration >>>
 abstract class ArcUnsignedRegistration implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ZetherAnonViewKey >>>
+abstract class ArcZetherAnonViewKey implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SdkHandle>>
 abstract class SdkHandle implements RustOpaqueInterface {
@@ -223,6 +239,47 @@ abstract class SdkHandle implements RustOpaqueInterface {
 
   /// Watches `account` on `chains` (spec §14).
   Future<void> watch({required String account, required List<String> chains});
+}
+
+/// A pool receive call as the user reviews it before anything is signed (ZAP-0075).
+class AnonReceiveView {
+  /// the id its steps' owed record is kept under
+  final String group;
+  final AnonReceiveCall call;
+
+  /// the steps left, the first the one a submit signs
+  final List<AnonReceiveStep> steps;
+  final List<AnonReceiveTerm> terms;
+
+  /// the rows of the registry write the first step sends
+  final List<ReviewField> review;
+
+  const AnonReceiveView({
+    required this.group,
+    required this.call,
+    required this.steps,
+    required this.terms,
+    required this.review,
+  });
+
+  @override
+  int get hashCode =>
+      group.hashCode ^
+      call.hashCode ^
+      steps.hashCode ^
+      terms.hashCode ^
+      review.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AnonReceiveView &&
+          runtimeType == other.runtimeType &&
+          group == other.group &&
+          call == other.call &&
+          steps == other.steps &&
+          terms == other.terms &&
+          review == other.review;
 }
 
 /// An authenticator's answer to `get_assertion`: `error`, else the assertion (its `prf`: the output was written).
@@ -535,4 +592,25 @@ class UnsignedRegistrationView {
           ua == other.ua &&
           writes == other.writes &&
           familiesLeftOut == other.familiesLeftOut;
+}
+
+/// An imported view key: the pool and the key it was imported as, and what the import shows (ZAP-0087).
+class ZetherAnonViewKeyView {
+  final ZetherAnonViewScope scope;
+
+  /// the `check` to compare with the exporting device's among it
+  final ZetherAnonViewImport shown;
+
+  const ZetherAnonViewKeyView({required this.scope, required this.shown});
+
+  @override
+  int get hashCode => scope.hashCode ^ shown.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAnonViewKeyView &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          shown == other.shown;
 }

@@ -189,6 +189,8 @@ crate::text::name_only!(Paid);
 /// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
 /// payment's total, [`ZetherAnonTaxDetail`]).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonAmount {
     Value { amount: String },
     Unknown,
@@ -198,6 +200,7 @@ pub enum ZetherAnonAmount {
 
 /// A note's state (ZAP-0078 "Note states", the scanning row of ZAP-0077), each shown under its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteState {
     /// live, its label's exit open
     Spendable,
@@ -235,6 +238,7 @@ pub enum ZetherAnonNoteState {
 
 /// The exit a note's state names (ZAP-0078).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonExit {
     Ragequit,
     Cooperative,
@@ -242,6 +246,7 @@ pub enum ZetherAnonExit {
 
 /// One line of the pool: its root, its live note (if any) and its state.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNote {
     /// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
@@ -279,6 +284,7 @@ impl core::fmt::Debug for ZetherAnonNote {
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNotes {
     /// the final block of the last scan (none before the first)
@@ -300,6 +306,7 @@ pub struct ZetherAnonNotes {
 
 /// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAspLists {
     /// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
@@ -311,6 +318,7 @@ pub struct ZetherAnonAspLists {
 /// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
 /// `poolCredits[nf]` with the Zether account's key.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
@@ -327,6 +335,7 @@ crate::text::name_only!(
 
 /// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxCredit {
     /// the payment's nullifier, `0x` + 64 hex
@@ -345,6 +354,7 @@ pub struct ZetherAnonTaxCredit {
 
 /// A taxed payment made from a note of these lines.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPayment {
     /// the line it was paid from
@@ -360,6 +370,7 @@ pub struct ZetherAnonTaxPayment {
 
 /// What its payer recovers of a taxed payment from the pool's pages and its seed.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxDetail {
     pub nf: String,
@@ -379,6 +390,8 @@ pub struct ZetherAnonTaxDetail {
 
 /// A sent envelope, opened again by its payer.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonTaxReference {
     /// the payment has none
     NoEnvelope,
@@ -391,6 +404,7 @@ pub enum ZetherAnonTaxReference {
 
 /// A scan or a notes read of one pool on a spend handle.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonScanRequest {
     /// the open set (a seed's main set or a hidden set of this session)
@@ -1483,9 +1497,11 @@ pub(crate) async fn resend_opening(
     // a change paid in the pool is kept under its leaf: its position is the chain's to say
     let leaf = {
         let items = stored(&on.at).await?;
-        let c = checkpoint(&on, &items)?.ok_or(SdkError::VaultFormat)?;
-        let names = items.names()?;
-        let pages = kept_pages(&items, &names, [c.next, c.spend, c.deposit]).await?;
+        // none before the first scan: a payment kept by its position is found without it
+        let pages = match checkpoint(&on, &items)? {
+            Some(c) => kept_pages(&items, &items.names()?, [c.next, c.spend, c.deposit]).await?,
+            None => None,
+        };
         let i = usize::try_from(at).map_err(|_| SdkError::Argument)?;
         pages.and_then(|p| p.leaves.get(i).map(|w| crate::text::hex(w)))
     };
@@ -1511,6 +1527,8 @@ pub(crate) async fn resend_opening(
 
 /// Which live note a call means.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteRef {
     /// [`ZetherAnonNote::root`]
     Root { root: u64 },
@@ -2123,6 +2141,18 @@ async fn attempt<H: Door>(
                 boxed.push((n.clone(), t));
             }
         }
+        // a group's deposit names no builder: the records of those this seed built, by their leaf (ZAP-0053)
+        let mut outgoing = vec![];
+        for d in p.deposits.iter().filter(|d| group && d.depositor == *ua) {
+            let at = d.leaf_index.checked_sub(first).map(|i| i as usize);
+            let Some(leaf) = at.and_then(|i| p.leaves.get(i)) else {
+                continue;
+            };
+            let n = Name::Outgoing(crate::text::hex(leaf).trim_start_matches("0x").to_owned());
+            if stored.contains(&n) {
+                outgoing.extend(of.get(&n).await?.map(|t| (d.leaf_index, t)));
+            }
+        }
         // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
         let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
         let bits = (r.table_bits, r.bound_bits);
@@ -2140,6 +2170,7 @@ async fn attempt<H: Door>(
             public: &public,
             transfers: &transfers,
             y: y.as_deref(),
+            outgoing: &outgoing,
         };
         let old = p.deliveries.partition_point(|(at, _)| *at < first);
         let got = roots_on(

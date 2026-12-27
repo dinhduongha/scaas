@@ -14,7 +14,7 @@ use crate::SdkError;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_pool::cmd::{PoolHandles, POOL_RUN_RECORDS, POOL_RUN_WORDS};
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
-use scaas_ua::wallet::{PaymentKemKey, POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
+use scaas_ua::wallet::{PaymentKemKey, POOL_KEPT_MAX, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -158,6 +158,9 @@ pub(crate) struct Ctx<'a> {
     /// the UA's public Zether key, which parses those words where no Zether key is handed (a full view handle: the
     /// amounts stay `unknown`)
     pub y: Option<&'a [u8]>,
+    /// on a group's UA, the sealed records of this seed's own outgoing deposits, each with its deposit's leaf index: such
+    /// a deposit is `Outgoing`, another holder's `Unattributed` (ZAP-0053)
+    pub outgoing: &'a [(u64, String)],
 }
 
 impl Ctx<'_> {
@@ -363,9 +366,12 @@ pub(crate) fn roots<H: Door>(
             .filter(|(at, _)| within(*at))
             .map(|(_, t)| t)
             .collect();
-        let handed: Vec<&(Name, String)> = entries
+        let own = ctx.outgoing.iter().filter(|(at, _)| within(*at));
+        let handed: Vec<(Option<&Name>, &String)> = entries
             .iter()
             .filter(|(n, _)| position(n).is_some_and(within))
+            .map(|(n, t)| (Some(n), t))
+            .chain(own.map(|(_, t)| (None, t)))
             .collect();
         let runs = transfers
             .len()
@@ -405,9 +411,18 @@ pub(crate) fn roots<H: Door>(
             let r = on_handle_with(h, zether, "poolRecover", &body)?;
             for l in list(&r, "lines")? {
                 let root = fld(&l, "root").as_u64().ok_or(SdkError::Internal)?;
-                out.lines.entry(root).or_insert(l);
+                // the run handed a deposit's outgoing record is the one that attributes it
+                let of = |l: &Value| fld(l, "outcome").as_str().map(str::to_owned);
+                let known = out.lines.entry(root).or_insert_with(|| l.clone());
+                if of(known).as_deref() == Some("unattributed") && of(&l) != of(known) {
+                    *known = l;
+                }
             }
             for (at, mark, text) in kept_of(&r)? {
+                // an outgoing record names no position and stays where it is stored
+                if mark == POOL_MARK_OUTGOING {
+                    continue;
+                }
                 // no spend was handed: every entry is at its line's root
                 let n = Name::Entry {
                     root: at,
@@ -420,9 +435,10 @@ pub(crate) fn roots<H: Door>(
                 serde_json::from_value(fld(&r, "stale").clone()).map_err(|_| SdkError::Internal)?;
             out.stale.extend(
                 es.iter()
-                    .filter(|(n, _)| position(n).is_some_and(|p| stale.contains(&p)))
-                    .filter(|(n, _)| !out.kept.contains_key(n))
-                    .map(|(n, _)| n.clone()),
+                    .filter_map(|(n, _)| *n)
+                    .filter(|n| position(n).is_some_and(|p| stale.contains(&p)))
+                    .filter(|n| !out.kept.contains_key(n))
+                    .cloned(),
             );
         }
     }

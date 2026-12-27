@@ -533,6 +533,7 @@ pub(crate) async fn sign(
 }
 
 /// `admin::pqz_anon_post_asp_root` (PQP-0038, PQP-0114): the token named is the one shown, signed and posted to.
+#[cfg_attr(not(feature = "admin"), allow(dead_code))]
 pub(crate) async fn post_asp_root(
     sdk: &Arc<Sdk>,
     r: PqzAnonPostAspRoot,

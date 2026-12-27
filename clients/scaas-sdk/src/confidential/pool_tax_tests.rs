@@ -832,6 +832,8 @@ async fn zpool_tax_landed_predicate() {
         from: (0, 0),
         until: 1 << 40,
         attempt: None,
+        signer: None,
+        variants: vec![],
     };
     let (_, _, pool) = crate::op::evm(&t.d.r.s, "local").unwrap();
     let look = |p: PoolRow| {

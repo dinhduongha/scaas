@@ -34,6 +34,9 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 const SPEND: &str = "spend";
 
 async fn bip39_set(s: &Arc<Sdk>) -> String {
+    // a `vectors` build makes no key handle before the test marker is taken
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
     let m = keys["mnemonics"]
         .as_array()
@@ -204,6 +207,9 @@ impl W1 {
         at: &str,
         account: Option<u32>,
     ) -> W1 {
+        // a `vectors` build makes no key handle before the test marker is taken
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let h = history(name);
         let (c, token) = pool_fake(h, at, None).await;
         let url = crate::confidential::pool_read::tests::fake_chain::serve(c.clone()).await;
@@ -1951,12 +1957,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
     forget(&a.c);
     let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();
     assert_eq!(sends(&a), sent, "a read beside the scan's");
-    let payee = W1::over("import_lines", "unspent").await;
-    lost(&payee, ordinal_of(&payee, n.root));
-    payee.scan().await;
-    advance(&payee.c, 2);
-    let got = import_opening(&payee.s, &payee.r, &text).await.unwrap();
-    assert_eq!(&got, n, "the note as b's own scan shows it");
+    // the same from a store no scan wrote yet: the payment is kept by its position
+    let mut early = W1::pq_kat("import_lines", "unspent", None).await;
+    native(&mut early);
+    kept_at(&early, n.root, &good).await.unwrap();
+    let first = resend_opening(&early.s, &early.r, n.root).await.unwrap();
+    for (what, text) in [("after a scan", &text), ("before one", &first)] {
+        let payee = W1::over("import_lines", "unspent").await;
+        lost(&payee, ordinal_of(&payee, n.root));
+        payee.scan().await;
+        advance(&payee.c, 2);
+        let got = import_opening(&payee.s, &payee.r, text).await.unwrap();
+        assert_eq!(&got, n, "{what}: the note as b's own scan shows it");
+    }
     // refused
     let e = resend_opening(&a.s, &a.r, n.root + 1).await;
     assert!(matches!(e, Err(SdkError::Argument)), "no payment: {e:?}");
@@ -1973,6 +1986,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
         let e = resend_opening(&a.s, &a.r, n.root).await;
         assert!(e.is_err(), "{what}: {e:?}");
     }
+}
+
+/// A resend before the wallet's first scan of the pool: no checkpoint is no damage. With no payment kept it is `Argument`, nothing
+/// read of the chain and nothing written.
+#[tokio::test(flavor = "multi_thread")]
+async fn resend_before_any_scan_is_refused_by_name() {
+    let a = W1::over("import_lines", "unspent").await;
+    let was = a.items();
+    forget(&a.c);
+    let e = resend_opening(&a.s, &a.r, 0).await;
+    assert!(matches!(e, Err(SdkError::Argument)), "{e:?}");
+    assert_eq!(sends(&a), Vec::<Value>::new(), "a read");
+    assert!(a.items() == was, "a write");
 }
 
 /// ZAP-0077 (Codex A-1, B-25): under `CREATOR` the change of an in-pool transfer is resent at the landed spend record's
@@ -2399,11 +2425,11 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 
 /// A kept record's plaintext (amounts, a request, a reference) and a command that carries one are bytes in buffers cleared on drop
 /// (`json_bytes`): the door's JSON commands for a record make copies that nothing clears, and so does each plain `to_vec` or
-/// `to_string` of a file here, but the public ones named.
+/// `to_string` of a file here, but the ones named: what is public, and what a call returns as text.
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 15] = [
+    const PUBLIC: [(&str, &str); 16] = [
         // storage words as the chain holds them
         ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
@@ -2426,6 +2452,8 @@ fn a_kept_plaintext_is_in_no_command() {
         ("tax_read.rs", "serde_json::to_vec(k)"),
         ("tax_read.rs", "serde_json::to_string(v)"),
         ("zether_tax_read.rs", "serde_json::to_string(v)"),
+        // not public: the terms a member reads before it attests, which are what the call returns
+        ("pool_custody.rs", "serde_json::to_string(&shown)"),
     ];
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
     let mut met = std::collections::BTreeSet::new();

@@ -17,6 +17,7 @@ crate-type = ["cdylib", "staticlib"]
 scaas-sdk = { path = "..", features = [
   "frb",
   "zether",
+  "zether-anon",
   "pqz",
   "pqz-set-n2304-kmax4096",
   "dex",

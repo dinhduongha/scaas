@@ -151,6 +151,8 @@ impl D {
             confirmed: None,
             valid_until_block: FAR,
             dummy: false,
+            group: None,
+            attestation: None,
         }
     }
 
@@ -174,6 +176,89 @@ impl D {
         let id = op.submit(p.clone(), q).await.unwrap();
         crate::op::state::when(&self.r.s, &id, |r| r.state == "sent").await;
         id
+    }
+
+    /// The same wallet in another process whose chain profile, edited by `edit`, lists no gateway.
+    pub async fn alone(mut self, edit: impl FnOnce(&mut crate::ChainProfile)) -> D {
+        let none = |p: &mut crate::ChainProfile| {
+            p.gateways.clear();
+            edit(p);
+        };
+        let (s, seed) = self.r.peer(none).await;
+        (self.r.s, self.r.seed) = (s, seed);
+        self.forget_gateways();
+        self
+    }
+
+    pub fn forget_gateways(&self) {
+        (0..=self.more.len()).for_each(|i| forget(self.at(i)));
+    }
+
+    /// Whether no gateway was asked anything or given a job since.
+    pub fn unasked(&self) {
+        for i in 0..=self.more.len() {
+            assert_eq!(gateway_asked(self.at(i)), 0, "gateway {i} asked");
+        }
+    }
+
+    /// The wallet's own native account `index`: its key and its address.
+    pub fn own(&self, index: u32) -> (KeyRef, String) {
+        let key = KeyRef::Native {
+            seed: self.r.seed.clone(),
+            network: "evm".into(),
+            index,
+        };
+        let a = crate::op::quote::payer_address(&self.r.s, &key).unwrap();
+        (key, a.to_string())
+    }
+
+    /// `p` sent by the own account `index`, on the confirmation of the account `link` where one is given.
+    pub async fn own_send(
+        &self,
+        p: &Arc<Prepared>,
+        index: u32,
+        link: Option<u32>,
+    ) -> Result<String, SdkError> {
+        let op = self.r.s.op();
+        let payer = self.own(index).0;
+        let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await?;
+        let id = match link {
+            None => op.submit(p.clone(), q).await?,
+            Some(i) => {
+                let payer = self.own(i).1;
+                let link = crate::op::ConfirmPayerLink { payer };
+                op.submit_linked(p.clone(), q, link).await?
+            }
+        };
+        crate::op::state::when(&self.r.s, &id, |r| r.state == "sent").await;
+        Ok(id)
+    }
+
+    /// `p`, whose own account is `index`, has no other path: every other one is refused by the quote and by the submit alike.
+    pub async fn one_path(&self, p: &Arc<Prepared>, index: u32) {
+        let op = self.r.s.op();
+        let sent = || self.r.c.lock().unwrap().sent.len();
+        let of = |i| SubmitPath::SelfRelay {
+            payer: self.own(i).0,
+        };
+        let good = op.quote(p.clone(), of(index)).await.unwrap();
+        assert_eq!(good.fee_to_relayer, "0");
+        let before = (sent(), self.posts());
+        for path in [SubmitPath::Gateway, of(index + 1)] {
+            let q = crate::op::SubmitQuote {
+                path: path.clone(),
+                ..good.clone()
+            };
+            let quoted = op.quote(p.clone(), path.clone()).await;
+            assert_eq!(code(quoted), "Argument", "{path:?}");
+            let r = op.submit(p.clone(), q).await;
+            assert_eq!(code(r), "Argument", "{path:?}");
+        }
+        for payer in [None, Some(self.own(index).0)] {
+            let r = op.quote(p.clone(), SubmitPath::Auto { payer }).await;
+            assert_eq!(code(r), "Argument", "never a default");
+        }
+        assert_eq!((sent(), self.posts()), before);
     }
 
     pub fn scan_of(&self, ua: &W) -> ZetherAnonScanRequest {
@@ -642,6 +727,8 @@ pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
     let c = d.r.api();
     let all = c.zether_anon_relayers("local".into(), d.r.token.clone());
     ZetherAnonDepositHidden {
+        own_account: None,
+        own_link: None,
         seed: d.r.seed.clone(),
         account: 0,
         chain: "local".into(),
@@ -651,7 +738,7 @@ pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
         confirmed: None,
         valid_until_block: FAR,
         dummy: false,
-        relayer: all.await.unwrap().remove(0),
+        relayer: Some(all.await.unwrap().remove(0)),
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
@@ -686,7 +773,8 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     zether_account(&d, 1000, 1);
     let api = d.r.api();
     let good = hidden(&d, 100).await;
-    assert_eq!(good.relayer.fee, "5");
+    let door = good.relayer.clone().unwrap();
+    assert_eq!(door.fee, "5");
     for (what, fee, relayer) in [
         ("entry_fee_is_the_confirmed_doors: above", "6", None),
         ("entry_fee_is_the_confirmed_doors: below", "4", None),
@@ -697,8 +785,11 @@ async fn hidden_deposit_pays_the_confirmed_door() {
         ),
     ] {
         let mut q = good.clone();
-        q.relayer.fee = fee.into();
-        q.relayer.relayer = relayer.unwrap_or(q.relayer.relayer);
+        q.relayer = Some(ZetherAnonRelayer {
+            fee: fee.into(),
+            relayer: relayer.unwrap_or(door.relayer.clone()),
+            ..door.clone()
+        });
         let e = api.zether_anon_deposit_hidden(q).await;
         assert_eq!(code(e), "Argument", "{what}");
     }
@@ -708,7 +799,7 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     state::fill(&d.r.s, &d.r.store, None).await;
     let p = api.zether_anon_deposit_hidden(good.clone()).await.unwrap();
     let t = &p.t.message["statement"]["transfer"];
-    assert_eq!(t["beneficiaryUA"], json!(good.relayer.relayer));
+    assert_eq!(t["beneficiaryUA"], json!(door.relayer));
     assert_eq!(line(&p, "fee").as_deref(), Some("5"));
     assert_eq!(line(&p, "auditor").as_deref(), Some("include"));
     assert_eq!(line(&p, "request.amount").as_deref(), Some("100"));
@@ -722,6 +813,115 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     assert_eq!(d.posts(), 1);
     d.land(&p, None);
     assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
+}
+
+/// ZAP-0059 "The own account" (1) to (3): with no gateway a public deposit goes from the account its path names, on the confirmation that
+/// names it, or on the review's alone where that account is the depositor; `Auto` takes no payer's.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_sends_a_public_deposit() {
+    let d = D::new("lineage_bundle", "final").await.alone(|_| ()).await;
+    let sent = || d.r.c.lock().unwrap().sent.len();
+    let api = d.r.api();
+    let p = api.zether_anon_deposit_public(d.public(7)).await.unwrap();
+    let op = d.r.s.op();
+    let payer = Some(d.own(0).0);
+    for path in [
+        SubmitPath::Gateway,
+        SubmitPath::Auto { payer: None },
+        SubmitPath::Auto { payer },
+    ] {
+        let r = op.quote(p.clone(), path.clone()).await;
+        assert_eq!(code(r), "SubmitPathNone", "{path:?}");
+    }
+    for link in [None, Some(1)] {
+        let r = d.own_send(&p, 0, link).await;
+        assert_eq!(code(r), "ConfirmationMissing", "{link:?}");
+    }
+    assert_eq!(sent(), 0);
+    let id = d.own_send(&p, 0, Some(0)).await.unwrap();
+    assert_eq!(sent(), 1);
+    d.land(&p, None);
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    // the depositor's own account: the entry names it already
+    let key = d.own(0).0;
+    let native = || ZetherAnonDepositPublic {
+        key: key.clone(),
+        ..d.public(8)
+    };
+    let p = api.zether_anon_deposit_public(native()).await.unwrap();
+    assert_eq!(code(d.own_send(&p, 1, None).await), "ConfirmationMissing");
+    let r = d.own_send(&p, 0, Some(1)).await;
+    assert_eq!(code(r), "ConfirmationMissing", "a wrong one is no none");
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    // the same call again from another account, on its own confirmation
+    let other = ZetherAnonDepositPublic {
+        denomination: "9".into(),
+        ..native()
+    };
+    let other = api.zether_anon_deposit_public(other).await.unwrap();
+    let payer = d.own(1).0;
+    let q = op.quote(other, SubmitPath::SelfRelay { payer }).await;
+    let (q, before) = (q.unwrap(), sent());
+    let r = op.resend(id.clone(), q.clone()).await;
+    assert_eq!(code(r), "ConfirmationMissing");
+    assert_eq!(sent(), before);
+    let link = crate::op::ConfirmPayerLink { payer: d.own(1).1 };
+    op.resend_linked(id.clone(), q, link, None).await.unwrap();
+    let to = d.own(1).1.to_ascii_lowercase();
+    crate::op::state::when(&d.r.s, &id, |r| {
+        r.payer.as_ref() == Some(&to) && r.state == "sent"
+    })
+    .await;
+    assert_eq!(sent(), before + 1);
+    d.unasked();
+}
+
+/// ZAP-0059 "The own account" (1) to (3): a hidden deposit built for the account the person confirmed pays nobody, asks no gateway and
+/// goes from there alone; unconfirmed nothing is read or proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_sends_a_hidden_deposit() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let named = hidden(&d, 100).await;
+    let d = d.alone(|_| ()).await;
+    let api = d.r.api();
+    let ask = |own: Option<u32>, link: Option<u32>| ZetherAnonDepositHidden {
+        seed: d.r.seed.clone(),
+        relayer: None,
+        own_account: own.map(|i| d.own(i).1),
+        own_link: link.map(|i| crate::op::ConfirmPayerLink { payer: d.own(i).1 }),
+        ..named.clone()
+    };
+    let both = ZetherAnonDepositHidden {
+        relayer: named.relayer.clone(),
+        ..ask(Some(0), Some(0))
+    };
+    for (what, q, want) in [
+        ("both named", both, "Argument"),
+        ("unconfirmed", ask(Some(0), None), "ConfirmationMissing"),
+        ("another", ask(Some(0), Some(1)), "ConfirmationMissing"),
+        ("no account", ask(None, Some(0)), "Argument"),
+    ] {
+        forget(&d.r.c);
+        let r = api.zether_anon_deposit_hidden(q).await;
+        assert_eq!(code(r), want, "{what}");
+        assert!(log(&d.r.c).is_empty(), "{what}: nothing read");
+    }
+    let r = api.zether_anon_deposit_hidden(ask(None, None)).await;
+    assert_eq!(code(r), "SubmitPathNone", "no choice");
+    let p = api.zether_anon_deposit_hidden(ask(Some(0), Some(0))).await;
+    let p = p.unwrap();
+    let t = &p.t.message["statement"]["transfer"];
+    assert_eq!(t["beneficiaryUA"], json!(hex(&[0; 32])));
+    assert_eq!(line(&p, "fee").as_deref(), Some("0"));
+    assert_eq!(line(&p, "own-account"), Some(d.own(0).1));
+    d.one_path(&p, 0).await;
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    d.land(&p, None);
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    assert_eq!(d.r.c.lock().unwrap().sent.len(), 1);
+    d.unasked();
 }
 
 /// CLI-SDK-0010, BCF-0003: a covered and an uncovered hidden deposit ask the node the same requests, and the facade's answer
@@ -857,4 +1057,435 @@ async fn a_hidden_pool_deposit_holds_and_is_held() {
     assert_eq!(code(deposit().await), "LaneCommitted");
     d.r.c.lock().unwrap().nonces.insert(t, 1);
     assert_eq!(code(deposit().await), "Ok", "its nonce passed");
+}
+
+// --- L6 Task 24: a group's deposit ---
+
+/// The four kinds of a single group key, and a deposit of one: the SDK has no signer for any, said by a name of its own by
+/// both calls, before any read.
+#[tokio::test(flavor = "multi_thread")]
+async fn group_key_kinds_are_refused_by_name() {
+    let d = D::new("lineage_bundle", "final").await;
+    let api = d.r.api();
+    for kind in [0x0110u16, 0x0111, 0x0112, 0x0113] {
+        let q = ZetherAnonDepositPublic {
+            key: KeyRef::Ua {
+                seed: d.r.seed.clone(),
+                kind,
+                account: 0,
+                index: 0,
+            },
+            ..d.public(7)
+        };
+        forget(&d.r.c);
+        let e = api.zether_anon_deposit_public(q.clone()).await;
+        assert_eq!(code(e), "KindUnavailable", "{kind:#06x}");
+        let e = api.zether_anon_deposit_propose(q, None, true, None).await;
+        assert_eq!(code(e), "KindUnavailable", "{kind:#06x} proposed");
+        assert!(log(&d.r.c).is_empty(), "{kind:#06x}: a read");
+    }
+}
+
+#[cfg(feature = "account")]
+pub(crate) mod group {
+    use super::*;
+    use crate::confidential::pool_custody::tests::public::{proposed, record, M};
+    use crate::confidential::pool_custody::ZetherAnonCustodyAttestation;
+    use crate::confidential::pool_store::ckpt_tests::{Fault, Faulty};
+    use crate::op::MsigSlot;
+
+    fn signs(s: &Sdk) -> u32 {
+        s.signs.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// `q` with what its builder made and attested.
+    pub(crate) fn over(
+        q: &ZetherAnonDepositPublic,
+        built: &ZetherAnonGroupDeposit,
+        a: &ZetherAnonCustodyAttestation,
+    ) -> ZetherAnonDepositPublic {
+        ZetherAnonDepositPublic {
+            group: Some(built.clone()),
+            attestation: Some(a.clone()),
+            ..q.clone()
+        }
+    }
+
+    pub(crate) async fn sent(s: &Arc<Sdk>, p: &Arc<Prepared>) -> Result<String, SdkError> {
+        let op = s.op();
+        // the reference table has no row of an `msig` signer: the app's own figure
+        let q = op.quote_with_gas(p.clone(), SubmitPath::Gateway, 3_000_000);
+        let id = op.submit(p.clone(), q.await?).await?;
+        crate::op::state::when(s, &id, |r| r.state == "sent").await;
+        Ok(id)
+    }
+
+    /// ZAP-0053, ZAP-0077 "a group's deposit, proposed": two builds of one request differ, so the fields are handed over; two
+    /// members on two devices prepare the same deposit from them and are shown who attested what; it is posted once, lands,
+    /// the payee finds its note, and the builder, who never submitted it, resends the opening it had sealed.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn msig_deposit_through_a_proposal() {
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let api = d.r.api();
+        let (payee, h) = d.payee();
+        let q = ZetherAnonDepositPublic {
+            key: m.signer(vec![]),
+            ..d.paying(42, d.request(&h, 3)).await
+        };
+        let other = proposed(&api, &q, None).await;
+        let built = proposed(&api, &q, None).await;
+        assert_ne!(built.salt, other.salt);
+        assert_ne!(built.delivery, other.delivery);
+        let a = m.attested(&d, Some(1), &record(&q, &built)).await;
+
+        // the builder's device signs its slot, another's the second one and submits
+        let (away, away_seed) = d.r.peer(|_| {}).await;
+        let mine = ZetherAnonDepositPublic {
+            key: m.signer(vec![m.slot(&d.r.seed, Some(1))]),
+            ..over(&q, &built, &a)
+        };
+        let p = api.zether_anon_deposit_public(mine).await.unwrap();
+        let member = d.r.s.op().member_sign(p.clone()).await.unwrap();
+        let slots = vec![
+            MsigSlot::Signed {
+                index: m.at(Some(1)),
+                member,
+            },
+            m.slot(&away_seed, None),
+        ];
+        let theirs = ZetherAnonDepositPublic {
+            seed: away_seed.clone(),
+            key: m.signer(slots),
+            ..over(&q, &built, &a)
+        };
+        let second = away.confidential().zether_anon_deposit_public(theirs).await;
+        let second = second.unwrap();
+        assert_eq!(second.id(), p.id(), "one record for every signer");
+        assert_eq!(second.t.message, p.t.message);
+        assert_eq!(second.t.extra["delivery"], p.t.extra["delivery"]);
+        for (n, v) in [
+            ("custody.member", a.member.clone()),
+            ("payee.recipient", hx(&payee)),
+            ("custody.spends", "the payee".into()),
+            ("denomination", "42".into()),
+            ("label", built.label.clone()),
+        ] {
+            assert_eq!(line(&second, n), Some(v), "{n}");
+        }
+        assert!(line(&second, "custody.payee").is_some());
+        let op = sent(&away, &second).await.expect("signed and posted");
+        assert_eq!(d.posts(), 1);
+        let body = d.g.lock().unwrap().bodies[0].clone();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        let mut found = vec![];
+        members(&v, &mut found);
+        assert_eq!(found, [2], "two members sign: {body}");
+        let at = d.land(&second, None);
+        let state = away.op().state(op).await.unwrap();
+        assert!(matches!(state, OpState::Landed { .. }), "{state:?}");
+        let got = scan(&d.r.s, &d.scan_of(&payee)).await.unwrap().notes;
+        assert!(got.iter().any(|n| n.root == at), "the payee's note");
+        let own = d.scan_of(&m.ua);
+        let n = scan(&d.r.s, &own).await.unwrap().notes;
+        let n = n.iter().find(|n| n.root == at).expect("the outgoing one");
+        assert_eq!(n.state, ZetherAnonNoteState::Outgoing);
+        api.zether_anon_resend_opening(own, at).await.unwrap();
+    }
+
+    /// The length of every non-empty `members` list of a job.
+    fn members(v: &Value, out: &mut Vec<usize>) {
+        match v {
+            Value::Object(o) => {
+                if let Some(Value::Array(m)) = o.get("members") {
+                    if !m.is_empty() {
+                        out.push(m.len());
+                    }
+                }
+                o.values().for_each(|x| members(x, out));
+            }
+            Value::Array(a) => a.iter().for_each(|x| members(x, out)),
+            _ => {}
+        }
+    }
+
+    /// The fields come back only once the outgoing record is sealed: a store that fails returns nothing, and the next build is
+    /// another one.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn proposal_returns_nothing_before_its_record_is_sealed() {
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let (_, h) = d.payee();
+        let q = ZetherAnonDepositPublic {
+            key: m.signer(vec![]),
+            ..d.paying(42, d.request(&h, 3)).await
+        };
+        let f = Faulty::over(d.r.s.store.clone());
+        let s = d.r.reopened_on(f.clone()).await;
+        let api = s.confidential();
+        f.arm(Fault::Entry(1));
+        let e = api.zether_anon_deposit_propose(q.clone(), None, true, None);
+        assert_eq!(code(e.await), "VaultIo");
+        proposed(&api, &q, None).await;
+    }
+
+    /// Each word a proposal states is rebuilt by every signer: a changed leaf and a changed label are refused by name, another
+    /// field under the attestation, all with nothing signed; so is a deposit the member set or the counter has left behind.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn msig_deposit_refusals_sign_nothing() {
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let api = d.r.api();
+        let slots = vec![m.slot(&d.r.seed, None), m.slot(&d.r.seed, Some(2))];
+        let q = ZetherAnonDepositPublic {
+            key: m.signer(slots),
+            ..m.deposit(&d, 42)
+        };
+        let built = proposed(&api, &q, None).await;
+        let a = m.attested(&d, Some(1), &record(&q, &built)).await;
+        let good = over(&q, &built, &a);
+        let before = signs(&d.r.s);
+        let refused = async |what: &str, q: ZetherAnonDepositPublic, name: &str| {
+            let e = api.zether_anon_deposit_public(q).await;
+            assert_eq!(code(e), name, "{what}");
+            assert_eq!((signs(&d.r.s), d.posts()), (before, 0), "{what}");
+        };
+        let with = |f: &dyn Fn(&mut ZetherAnonGroupDeposit)| {
+            let mut b = built.clone();
+            f(&mut b);
+            over(&q, &b, &a)
+        };
+        let word = hx(&be(7));
+        let leaf = with(&|b| b.leaf = word.clone());
+        refused("another leaf", leaf, "LeafMismatch").await;
+        let label = with(&|b| b.label = word.clone());
+        refused("another label", label, "LeafMismatch").await;
+        let salt = with(&|b| b.salt = format!("0x{}", "07".repeat(16)));
+        refused("another salt", salt, "CustodyAttestationRefused").await;
+        let until = ZetherAnonDepositPublic {
+            valid_until_block: FAR + 1,
+            ..good.clone()
+        };
+        refused("another last block", until, "CustodyAttestationRefused").await;
+        let named = with(&|b| b.builder = Some("A".into()));
+        refused("a builder named beside its attestation", named, "Argument").await;
+        for (what, group, attestation) in [
+            ("nothing built", None, Some(a.clone())),
+            ("not attested", Some(built.clone()), None),
+            ("neither", None, None),
+        ] {
+            let q = ZetherAnonDepositPublic {
+                group,
+                attestation,
+                ..q.clone()
+            };
+            refused(what, q, "Argument").await;
+        }
+        let dummy = ZetherAnonDepositPublic {
+            dummy: true,
+            ..good.clone()
+        };
+        refused("a dummy record that is not there", dummy, "Argument").await;
+        let single = ZetherAnonDepositPublic {
+            key: d.public(1).key,
+            ..good.clone()
+        };
+        refused("one key's deposit from a proposal", single, "Argument").await;
+
+        // prepared, and the attesting member disabled before a slot signs
+        let p = api.zether_anon_deposit_public(good.clone()).await.unwrap();
+        m.now(&d, &m.first, 1, 0b111 & !(1 << m.at(Some(1))));
+        assert_eq!(code(sent(&d.r.s, &p).await), "CustodyAttestationRefused");
+        let one = ZetherAnonDepositPublic {
+            key: m.signer(vec![m.slot(&d.r.seed, None)]),
+            ..good.clone()
+        };
+        m.now(&d, &m.first, 0, 0b111);
+        let single = api.zether_anon_deposit_public(one).await.unwrap();
+        m.now(&d, &m.first, 1, 0b111 & !(1 << m.at(Some(1))));
+        let e = d.r.s.op().member_sign(single).await;
+        assert_eq!(code(e), "CustodyAttestationRefused");
+        assert_eq!((signs(&d.r.s), d.posts()), (before, 0));
+        m.now(&d, &m.first, 0, 0b111);
+        let p = api.zether_anon_deposit_public(good.clone()).await.unwrap();
+        sent(&d.r.s, &p).await.expect("the control");
+        assert_eq!(d.posts(), 1);
+        // the counter it was built at is used
+        d.land(&p, None);
+        let e = api.zether_anon_deposit_public(good).await;
+        assert_eq!(code(e), "PreparedStale");
+    }
+
+    /// The member is told first that its seed alone holds the note: refused by name before any read until it was. A single key
+    /// proposes nothing. The deposit for the `msig` itself is then its attesting member's to find and spend.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn proposal_tells_its_builder_first() {
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let api = d.r.api();
+        let q = m.deposit(&d, 42);
+        forget(&d.r.c);
+        let e = api.zether_anon_deposit_propose(q.clone(), None, false, None);
+        assert_eq!(code(e.await), "ConfirmationMissing");
+        assert!(log(&d.r.c).is_empty());
+        let e = api.zether_anon_deposit_propose(d.public(42), None, true, None);
+        assert_eq!(code(e.await), "Argument", "a single key");
+        let b = Some("A".to_owned());
+        let e = api.zether_anon_deposit_propose(q.clone(), b, true, None);
+        assert_eq!(code(e.await), "Argument", "a builder on an msig");
+        let built = proposed(&api, &q, None).await;
+        let e = ZetherAnonDepositPublic {
+            group: Some(built.clone()),
+            ..q.clone()
+        };
+        let e = api.zether_anon_deposit_propose(e, None, true, None).await;
+        assert_eq!(code(e), "Argument", "a proposal of a proposal");
+        let a = m.attested(&d, None, &record(&q, &built)).await;
+        let slots = vec![m.slot(&d.r.seed, None), m.slot(&d.r.seed, Some(1))];
+        let q = ZetherAnonDepositPublic {
+            key: m.signer(slots),
+            ..over(&q, &built, &a)
+        };
+        let p = api.zether_anon_deposit_public(q).await.unwrap();
+        assert_eq!(line(&p, "payee").as_deref(), Some("self"));
+        assert!(line(&p, "custody.spends").unwrap().contains("attesting"));
+        sent(&d.r.s, &p).await.unwrap();
+        let at = d.land(&p, None);
+        let n = scan(&d.r.s, &d.scan_of(&m.ua)).await.unwrap().notes;
+        let n = n.iter().find(|n| n.root == at).expect("the own note");
+        assert_eq!(n.state, ZetherAnonNoteState::Spendable);
+    }
+
+    /// The registered `bls12381-multi` group, 2 of the accounts 0 to 2 of the words: its UA, and an account's key in it.
+    pub(crate) fn bls_group(d: &D) -> (W, impl Fn(&str, u32) -> KeyRef) {
+        let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
+        let keys: Vec<[u8; 256]> = (0..3)
+            .map(|a| set.wallet.ua_key(0x0121, a, 0).unwrap().key_data())
+            .map(|k| k.try_into().unwrap())
+            .collect();
+        let (kd, _) = scaas_ua::bls_multi::build_key_data_unweighted(&keys, 2).unwrap();
+        let ua = scaas_ua::derive_ua(0x0121, &kd, false).unwrap();
+        register(&d.r.c, &ua, 0x0121);
+        let member = move |seed: &str, account| KeyRef::BlsMulti {
+            seed: seed.into(),
+            account,
+            index: 0,
+            key_data: hx(&kd),
+        };
+        (ua, member)
+    }
+
+    /// ZAP-0053 on a `bls12381-multi` group: every participant is shown the custody terms and that the builder is only what the
+    /// proposal says; the partials of two devices land it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bls_multi_deposit_shows_its_terms() {
+        let d = D::new("lineage_bundle", "final").await;
+        let api = d.r.api();
+        let (_, member) = bls_group(&d);
+        let (_, h) = d.payee();
+        let q = ZetherAnonDepositPublic {
+            key: member(&d.r.seed, 0),
+            ..d.paying(42, d.request(&h, 3)).await
+        };
+        let long = "x".repeat(65);
+        for b in [
+            None,
+            Some(""),
+            Some("a\nb"),
+            Some("a\u{202e}b"),
+            Some(&*long),
+        ] {
+            let e = api.zether_anon_deposit_propose(q.clone(), b.map(str::to_owned), true, None);
+            assert_eq!(code(e.await), "Argument", "{b:?}");
+        }
+        let stranger = ZetherAnonDepositPublic {
+            key: member(&d.r.seed, 5),
+            ..q.clone()
+        };
+        let e = api.zether_anon_deposit_propose(stranger, Some("A".into()), true, None);
+        assert_eq!(code(e.await), "Argument", "no participant");
+        let built = proposed(&api, &q, Some("Alice")).await;
+        let good = ZetherAnonDepositPublic {
+            group: Some(built.clone()),
+            ..q
+        };
+        let mut bad = good.clone();
+        bad.group.as_mut().unwrap().leaf = hx(&be(7));
+        assert_eq!(
+            code(api.zether_anon_deposit_public(bad).await),
+            "LeafMismatch"
+        );
+        let p = api.zether_anon_deposit_public(good.clone()).await.unwrap();
+        assert!(line(&p, "group.terms").is_some() && line(&p, "group.payee").is_some());
+        let shown = p.review().into_iter().find(|f| f.name == "group.builder");
+        let shown = shown.unwrap().display;
+        assert_eq!(shown, "Alice (named by the proposal, not verified)");
+        assert_eq!(line(&p, "custody.member"), None, "no one is attested");
+        let (away, away_seed) = d.r.peer(|_| {}).await;
+        let theirs = ZetherAnonDepositPublic {
+            seed: away_seed.clone(),
+            key: member(&away_seed, 1),
+            ..good
+        };
+        let second = away.confidential().zether_anon_deposit_public(theirs).await;
+        let second = second.unwrap();
+        assert_eq!(second.id(), p.id());
+        let op = d.r.s.op();
+        let mine = op.bls_multi_part(p.clone(), member(&d.r.seed, 0)).await;
+        let theirs = away
+            .op()
+            .bls_multi_part(second, member(&away_seed, 1))
+            .await;
+        let signed = vec![mine.unwrap(), theirs.unwrap()];
+        assert!(signed.iter().all(|x| op.bls_multi_part_ok(&p, x)));
+        let quote = op.quote_with_gas(p.clone(), SubmitPath::Gateway, 3_000_000);
+        let quote = quote.await.unwrap();
+        let id = op.submit_bls_multi(p.clone(), quote, signed, false).await;
+        let id = id.unwrap();
+        crate::op::state::when(&d.r.s, &id, |r| r.state == "sent").await;
+        assert_eq!(d.posts(), 1);
+        d.land(&p, None);
+        assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    }
+
+    /// ZAP-0059 "The own account" (3): a `bls12381-multi` group's deposit from a member's own account asks the confirmation that names it,
+    /// a call of its own; no other operation takes one.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn own_account_sends_a_groups_deposit() {
+        let d = D::new("lineage_bundle", "final").await.alone(|_| ()).await;
+        let api = d.r.api();
+        let (_, member) = bls_group(&d);
+        let q = ZetherAnonDepositPublic {
+            key: member(&d.r.seed, 0),
+            ..d.public(42)
+        };
+        let built = proposed(&api, &q, Some("Alice")).await;
+        let q = ZetherAnonDepositPublic {
+            group: Some(built),
+            ..q
+        };
+        let p = api.zether_anon_deposit_public(q).await.unwrap();
+        let op = d.r.s.op();
+        let mut parts = vec![];
+        for i in [0, 1] {
+            let part = op.bls_multi_part(p.clone(), member(&d.r.seed, i)).await;
+            parts.push(part.unwrap());
+        }
+        let payer = d.own(0).0;
+        let path = SubmitPath::SelfRelay { payer };
+        let q = op.quote_with_gas(p.clone(), path, 3_000_000).await.unwrap();
+        let r = op.submit_bls_multi(p.clone(), q.clone(), parts.clone(), false);
+        assert_eq!(code(r.await), "ConfirmationMissing");
+        let linked = |i| {
+            let link = crate::op::ConfirmPayerLink { payer: d.own(i).1 };
+            op.submit_bls_multi_linked(p.clone(), q.clone(), parts.clone(), false, link)
+        };
+        assert_eq!(code(linked(1).await), "ConfirmationMissing");
+        assert!(d.r.c.lock().unwrap().sent.is_empty());
+        let id = linked(0).await.unwrap();
+        crate::op::state::when(&d.r.s, &id, |r| r.state == "sent").await;
+        d.land(&p, None);
+        assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+        d.unasked();
+    }
 }

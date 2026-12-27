@@ -4282,6 +4282,7 @@ dependencies = [
  "sha2 0.11.1",
  "tokio",
  "zeroize",
+ "zether-prover",
 ]
 
 [[package]]

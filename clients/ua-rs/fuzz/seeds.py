@@ -172,6 +172,7 @@ def zether_seeds():
             **{k: x[k] for k in ("blob", "memoWords") if k in x},
         }
         out += [zc("openDisclosure", {**ent, "ua": x["to"][0], "kind": "receiver", "index": 0})]
+    out += [zc("auditorRead", r["request"]) for k in ("auditorRead", "auditorReadRefused") for r in st[k]]
     out += [bytes([BOX]) + js(r["box"]) for k in ("cacheBox", "cacheRefusals") for r in load("zether.json")[k]]
     return out
 

@@ -3,7 +3,14 @@ pragma solidity ^0.8.24;
 
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 
-import {ZetherFixture} from "./helpers/ZetherFixture.sol";
+import {ZetherTaxFixture} from "./helpers/ZetherTaxFixture.sol";
+import {ZetherTaxProver} from "./helpers/ZetherTaxProver.sol";
+import {ZetherVerifierBase} from "../../src/zether/ZetherVerifier.sol";
+import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
+import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {NormalZetherRegulatedToken} from "../../src/regulated/NormalZetherRegulatedToken.sol";
+import {Holder} from "../as/helpers/RegFixture.sol";
+import {Catalogue, regArgs} from "../helpers/Catalogue.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
@@ -27,8 +34,10 @@ import {nid} from "../helpers/Ids.sol";
 ///         `auditorKey`), the factory's index record `_rec[token]` (two words from slot 8's mapping since round 3r R1, no owner; factory
 ///         index spec §2.1, plan T67: it replaced the one-word `_info[token]`) and T19c's `scaas.zether` pin. `STATE_VECTORS=1` writes
 ///         `smartcontracts/vectors/zether/state.json` (the commit in `CONTRACT_COMMIT`); ua-rs reproduces every ciphertext from
-///         the words (`tests/facade_zether_state.rs`). UNAUDITED.
-contract ZetherStateVectorsTest is ZetherFixture {
+///         the words (`tests/facade_zether_state.rs`). `auditorRead` / `auditorReadRefused` (ABS-0016, ZTX-0032): full requests of
+///         that command over the entries above and over a taxed token's (kind 10), each with its answer, or with the code its
+///         refusal has and the accepted row it differs from (`twin`). UNAUDITED.
+contract ZetherStateVectorsTest is ZetherTaxFixture {
     // zether-prover vectors/r33_keys.json, bls12381
     uint256 internal constant XA = 0x67c93b3838eb86a76ead85bd6be7ca97ad82758b4ccd30ec58bff013a3392074; // m/12381/60/0/7
     uint256 internal constant XAUD = 0x25f771eaad146dd5c0a479073adf0bdcef837123e5e61770d13bd5f8a9e3e1d9; // m/12381/60/0/8
@@ -38,7 +47,6 @@ contract ZetherStateVectorsTest is ZetherFixture {
     /// `OpenFactory._rec` (no namespace: slot 8, where `_info` was)
     uint256 internal constant REC = 8;
 
-    User internal dave;
     string internal path;
 
     struct Ent {
@@ -58,8 +66,20 @@ contract ZetherStateVectorsTest is ZetherFixture {
     uint32[] internal eepochs;
     /// @dev ABS-0008: `tok2`'s entries of a listed auditor.
     Ent[] internal lents;
+    /// @dev ABS-0016, ZTX-0032: the taxed token and its payments: to the shared auditor without and with a hidden fee, to a
+    ///      listed one.
+    NormalZetherToken internal tok3;
+    Ent[] internal tents;
 
-    function setUp() public {
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+
+    function setUp() public override {
+        // the inherited probe took this contract's first CREATE: given back, so every address the rows name stays
+        vm.etch(address(gasProbe), "");
+        vm.resetNonce(address(gasProbe));
+        vm.setNonceUnsafe(address(this), 1);
         _stack();
         alice = _user(XA, address(0xA1));
         bob = _user(XB, address(0xB2));
@@ -230,6 +250,62 @@ contract ZetherStateVectorsTest is ZetherFixture {
         );
         tok.disableAuditor(_uaOfKey(XAUD), uid);
         (audKey, audCheck) = ("", 0);
+    }
+
+    /// ABS-0016, ZTX-0032: a token of kind 10 (`_taxCfg`) whose shared auditor is `m/12381/60/0/8`; alice pays bob under class 1
+    /// without and with a hidden fee, the second with a reference and the payee's envelope; then, with dave's key
+    /// (`m/12381/60/1/8`) on the list and alice's own auditor, both once more.
+    function _buildTaxed() internal {
+        (NormalZetherToken t0, bytes32 aud0) = (tok, audUA);
+        Catalogue.release(
+            factory,
+            IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED,
+            1,
+            _zenv(),
+            type(NormalZetherRegulatedToken).creationCode,
+            regArgs()
+        );
+        bytes32 fuid = EnvKit.uidOf(address(factory));
+        vm.prank(registrar);
+        factory.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED, true, fuid);
+        (issuer, compliance, mapHolder) = (address(new Holder()), address(new Holder()), address(new Holder()));
+        _ids();
+        taxU = _user(0x7A8, address(0xE5));
+        tId = ZetherTypes.UA.unwrap(taxU.ua);
+        tprover = new ZetherTaxProver();
+        taxVer = IZetherTaxVerifier(Catalogue.taxVerifier(address(ZetherVerifierBase(address(ver)).innerProduct())));
+        IFactoryToken.TokenConfig memory c = _taxCfg();
+        c.conf.auditorKey = ZetherKeys.pub(XAUD, bls);
+        _use(c, "zether-state-taxed");
+        (tok3, audUA) = (tok, _uaOfKey(XAUD));
+        _pushT("taxed: alice->bob 1000, tax 100 (key m/12381/60/0/8)", _pay(1000, 100), BAL);
+        Pay memory p = _payFee(300, 30, 5);
+        _kemRecords();
+        (p.payId, p.env[0], p.version[0]) = (keccak256("invoice"), _env1680(1), 3);
+        _pushT("taxed: alice->bob 300, tax 30, hidden fee 5, payId and envelope (key m/12381/60/0/8)", p, BAL - 1100);
+        bytes32 w = _word();
+        (bytes memory key, bytes memory pop) = (ZetherKeys.pub(XD, bls), _listPop(tok, XD));
+        vm.startPrank(audHolder);
+        tok.enrolAuditorKey(key, pop, w);
+        tok.setUaAuditor(aId, _uaOfKey(XD), w);
+        vm.stopPrank();
+        _nameAuditor(XD, 1);
+        _pushT("taxed, listed: alice->bob 40, tax 4 (key m/12381/60/1/8)", _pay(40, 4), BAL - 1435);
+        p = _payFee(50, 5, 1);
+        p.to[2] = carol; // dave is the auditor, who is no party
+        _pushT("taxed, listed: alice->bob 50, tax 5, hidden fee 1 (key m/12381/60/1/8)", p, BAL - 1479);
+        (tok, audUA) = (t0, aud0);
+        (audKey, audCheck) = ("", 0);
+    }
+
+    function _pushT(string memory name, Pay memory p, uint256 bal) internal {
+        uint64 c = uint64(tok.sendCounter(alice.ua));
+        (bytes32 ref,,) = _land(p, bal);
+        User[] memory to = new User[](_legs(p));
+        for (uint256 j; j < to.length; ++j) {
+            to[j] = p.to[j];
+        }
+        _pushTo(tents.push(), name, ref, c, to, _vals(p));
     }
 
     function _pushE(string memory name, bytes32 ref, uint64 c, User[] memory to, uint256[] memory vs, uint32 epoch)
@@ -504,10 +580,182 @@ contract ZetherStateVectorsTest is ZetherFixture {
         tok = t0;
     }
 
+    // ------------------------------------------------------------------ the auditor's read
+
+    /// A request of `auditorRead`: the reader (`x`, its name in the rows `key`), the entry, the words a row may change.
+    struct Read {
+        uint256 x;
+        string key;
+        bytes32 ref;
+        bytes32 from;
+        uint64 counter;
+        uint256 keySlot;
+        bytes32 meta;
+        uint256 taxSlot;
+        bytes32[3] tax;
+    }
+
+    function _map(bytes32 key, uint256 slot) internal pure returns (uint256) {
+        return uint256(keccak256(abi.encode(key, ROOT + slot)));
+    }
+
+    /// The honest request of the entry `e` of `tok` for the key `x`, the auditor's key words at `keySlot`.
+    function _read(Ent storage e, uint256 x, uint256 keySlot) internal view returns (Read memory r) {
+        (r.x, r.key, r.keySlot) = (x, x == XAUD ? "auditor" : "dave", keySlot);
+        (r.ref, r.from, r.counter) = (e.ref, ZetherTypes.UA.unwrap(e.from.ua), e.counter);
+        (r.meta, r.taxSlot) = (_load(_map(e.ref, 17)), _map(e.ref, 18));
+        for (uint256 i; i < 3; ++i) {
+            r.tax[i] = _load(r.taxSlot + i);
+        }
+    }
+
+    function _k(string memory k, string memory v) internal pure returns (string memory) {
+        return string.concat(_q(k), ": ", v);
+    }
+
+    function _request(Read memory r) internal view returns (string memory s) {
+        address ptr = address(uint160(uint256(_load(_map(r.ref, 10)))));
+        s = string.concat(
+            string.concat(
+                "{", _k("family", _q("evm")), ", ", _k("chainId", vm.toString(block.chainid)), ", ", _k("chainUid", "")
+            ),
+            string.concat(_hx32(tok.chainUid()), ", ", _k("token", _q(vm.toString(abi.encodePacked(address(tok)))))),
+            string.concat(", ", _k("block", vm.toString(block.number)), ", ", _k("psid", _hx32(_load(ROOT + 6)))),
+            string.concat(", ", _k("ua", _hx32(_uaOfKey(r.x))), ", ", _k("fromUA", _hx32(r.from))),
+            string.concat(", ", _k("sendCounter", vm.toString(uint256(r.counter))))
+        );
+        s = string.concat(
+            s,
+            string.concat(", ", _k("entryWords", string.concat("[", _bytesWords(_map(r.ref, 9), true), "]"))),
+            string.concat(", ", _k("entryPtr", _hx32(_load(_map(r.ref, 10)))))
+        );
+        if (ptr != address(0)) {
+            s = string.concat(
+                s,
+                string.concat(", \"blob\": {", _k("address", _q(vm.toString(abi.encodePacked(ptr)))), ", "),
+                string.concat(
+                    _k("code", _hx(ptr.code)), "}, ", _k("memoWords", "["), _bytesWords(_map(r.ref, 11), true)
+                ),
+                "]"
+            );
+        }
+        s = string.concat(
+            s,
+            string.concat(", ", _k("modes", _hx32(_load(ROOT))), ", ", _k("entryAuditorMeta", _hx32(r.meta))),
+            string.concat(", ", _k("entryAuditorUA", _hx32(_load(_map(r.ref, 24))))),
+            string.concat(", ", _k("auditorKeyWords", "["), _bytesWords(r.keySlot, true), "], ", _k("taxWords", "["))
+        );
+        for (uint256 i; i < 3; ++i) {
+            s = string.concat(
+                s,
+                string.concat(i == 0 ? "" : ", ", "{", _k("slot", _hx32(bytes32(r.taxSlot + i)))),
+                string.concat(", ", _k("word", _hx32(r.tax[i])), "}")
+            );
+        }
+        s = string.concat(s, "], ", _k("tableBits", "18"), ", ", _k("boundBits", "20"), "}");
+    }
+
+    /// What the command answers of `e`, from the amounts paid and the contract's own views.
+    function _answer(Ent storage e, Read memory r) internal view returns (string memory s) {
+        assertEq(tok.auditorKeyOf(e.ref), ZetherKeys.pub(r.x, bls), "the recorded auditor");
+        (bool shared,, uint32 epoch) = tok.entryAuditorMeta(e.ref);
+        bool listed = tok.entryAuditorUA(e.ref) != 0;
+        assertTrue(!(shared && listed), "one auditor");
+        bool single = uint256(_load(_map(e.ref, 9))) == 2 * 528 + 1; // the single format: the salt and four points, inline
+        s = string.concat(
+            string.concat("{", _k("entryRef", _hx32(e.ref)), ", ", _k("fromUA", _hx32(r.from)), ", "),
+            string.concat(
+                _k("sendCounter", vm.toString(uint256(e.counter))), ", ", _k("single", single ? "true" : "false")
+            ),
+            string.concat(", ", _k("auditor", "{"), _k("ua", "")),
+            string.concat(_hx32(_uaOfKey(r.x)), ", ", _k("epoch", listed ? "null" : vm.toString(uint256(epoch)))),
+            string.concat("}, ", _k("legs", "["))
+        );
+        for (uint256 j; j < e.to.length; ++j) {
+            s = string.concat(
+                s,
+                string.concat(j == 0 ? "{" : ", {", _k("toUA", _hx32(e.to[j])), ", "),
+                string.concat(_k("amount", _q(vm.toString(e.amounts[j]))), "}")
+            );
+        }
+        s = string.concat(s, "], ", _k("tax", _tax(e)), "}");
+    }
+
+    function _tax(Ent storage e) internal view returns (string memory) {
+        if (address(tok) != address(tok3)) return "null";
+        IZetherTaxToken.TaxedEntry memory t = IZetherTaxToken(address(tok)).taxedEntry(e.ref);
+        return string.concat(
+            string.concat("{", _k("taxClass", vm.toString(uint256(t.taxClass))), ", ", _k("payer", _hx32(t.fromUA))),
+            string.concat(", ", _k("payee", _hx32(e.to[0])), ", ", _k("taxAccount", _hx32(e.to[1])), ", "),
+            string.concat(_k("feePayee", t.feeLeg ? _hx32(e.to[2]) : "null"), ", ", _k("payId", _hx32(t.payId)), "}")
+        );
+    }
+
+    function _accepted(Ent storage e, uint256 x, uint256 keySlot, bool last) internal {
+        Read memory r = _read(e, x, keySlot);
+        _w(string.concat("{", _k("name", _q(e.name)), ", ", _k("key", _q(r.key)), ","));
+        _w(string.concat(_k("request", _request(r)), ","));
+        _w(string.concat(_k("answer", _answer(e, r)), last ? "}" : "},"));
+    }
+
+    /// A refused request `r`, by name, beside the accepted row of `twin`.
+    function _refusedRow(string memory name, Ent storage twin, Read memory r, bool last) internal {
+        _w(string.concat("{", _k("name", _q(name)), ", ", _k("key", _q(r.key)), ", ", _k("twin", _q(twin.name)), ","));
+        _w(string.concat(_k("request", _request(r)), ","));
+        _w(string.concat(_k("error", _q("UAArgument")), last ? "}" : "},"));
+    }
+
+    /// The `auditorRead` and `auditorReadRefused` sections: every audited form, then one change each of a row accepted above.
+    function _readRows() internal {
+        NormalZetherToken t0 = tok;
+        uint256 cur = ROOT + 5;
+        uint256 atAud = _map(_uaOfKey(XAUD), 20) + 1;
+        uint256 atDave = _map(_uaOfKey(XD), 20) + 1;
+        _w("\"auditorRead\": [");
+        _accepted(ents[0], XAUD, cur, false);
+        _accepted(ents[1], XAUD, cur, false);
+        tok = tok2;
+        _accepted(eents[0], XAUD, _map(bytes32(0), 16), false);
+        _accepted(eents[1], XD, cur, false);
+        _accepted(eents[2], XD, cur, false);
+        _accepted(lents[0], XAUD, atAud, false);
+        _accepted(lents[1], XAUD, atAud, false);
+        tok = tok3;
+        _accepted(tents[0], XAUD, cur, false);
+        _accepted(tents[1], XAUD, cur, false);
+        _accepted(tents[2], XD, atDave, false);
+        _accepted(tents[3], XD, atDave, true);
+        _w("], \"auditorReadRefused\": [");
+        tok = t0;
+        _refusedRow("the auditor left out", ents[1], _read(ents[2], XAUD, cur), false);
+        tok = tok2;
+        _refusedRow("recorded to another epoch than the reader's key", eents[1], _read(eents[1], XAUD, cur), false);
+        _refusedRow("recorded to a listed auditor, read by the shared one", lents[0], _read(lents[0], XD, atAud), false);
+        Read memory r = _read(eents[1], XD, cur);
+        r.meta = 0;
+        _refusedRow("a zero answer for the entry's auditor word on a token with a list", eents[1], r, false);
+        tok = tok3;
+        r = _read(tents[0], XAUD, cur);
+        Read memory o = _read(tents[1], XAUD, cur);
+        (r.tax, r.taxSlot) = (o.tax, o.taxSlot);
+        _refusedRow("the tax record at another entry's slots", tents[0], r, false);
+        r.taxSlot = _map(r.ref, 18);
+        _refusedRow("another payment's tax record at this entry's slots", tents[0], r, false);
+        r = _read(tents[0], XAUD, cur);
+        r.tax[1] = bId;
+        _refusedRow("a tax record of another fromUA", tents[0], r, false);
+        r = _read(tents[0], XAUD, cur);
+        r.tax[0] = bytes32(uint256(r.tax[0]) + (1 << 176)); // sendCounter, bytes 22 to 29
+        _refusedRow("a tax record of another sendCounter", tents[0], r, true);
+        _w("]");
+        tok = t0;
+    }
+
     /// Builds the state; with `STATE_VECTORS=1` writes the rows (two runs give the same file).
     function test_stateVectors() public {
         _build();
         _buildEpochs();
+        _buildTaxed();
         assertEq(
             uint256(vm.load(address(tok2), bytes32(uint256(keccak256(abi.encode(eents[1].ref, ROOT + 17)))))),
             (1 << 40) | 1,
@@ -607,6 +855,8 @@ contract ZetherStateVectorsTest is ZetherFixture {
         }
         _w("],");
         _epochRows();
+        _w(",");
+        _readRows();
         _w("}");
     }
 }

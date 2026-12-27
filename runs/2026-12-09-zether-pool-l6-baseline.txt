@@ -1,0 +1,125 @@
+# Zether pool L6 Task 1: the baseline (plan docs/superpowers/plans/2026-12-09-zether-anonymity-l6.md, Task 1). UNAUDITED.
+# The pool's public calls without a command and without a binding row when L6 begins: the round ends with both lists empty.
+#
+# Sizes: the release binary scaas of clients/scaas-cli (cargo build --release --locked), native x86_64. The reference
+# library's pair is Task 13's, with the feature on its manifest line: the release cdylib of clients/scaas-sdk/ffi, symbols
+# included, each with the Dart surface generated for its own features.
+step | commit | rc | counts
+size scaas, before the feature | 2f363b0fb | 0 | 60,401,256 B
+size scaas, scaas-sdk/zether-anon on | 52c816345 + T1 | 0 | 65,007,632 B (+4,606,376 B)
+size libscaas_sdk_ffi.so, before the feature | 62a8c6978 + T13 | 0 | 72,998,024 B
+size libscaas_sdk_ffi.so, zether-anon on | 62a8c6978 + T13 | 0 | 88,415,976 B (+15,417,952 B)
+cargo test --locked --features dev-chain-profiles | 52c816345 + T1 | 0 | unit 10 passed; cli 41 passed; e2e 1 ignored
+cargo test --locked | 52c816345 + T1 | 0 | unit 10 passed; cli 38 passed
+cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings | 52c816345 + T1 | 0 |
+pool_commands_follow_the_feature_bit without the feature (red) | 52c816345 + the test | 101 | "the CLI's build has no pool"
+scripts/check_test_features.py; scripts/format.sh --check | 52c816345 + T1 | 0 |
+#
+# ZETHER_POOL_UNTIL_L6 of clients/scaas-cli/tests/cli.rs: 56 calls without a command
+Admin::sign_zether_auditor_list_consent
+Confidential::zether_payment_auditors
+Admin::zether_anon_exclude
+Admin::zether_anon_set_asp_root
+Confidential::zether_anon_audit_scan
+Confidential::zether_anon_dedications_confirm
+Confidential::zether_anon_deposit_hidden
+Confidential::zether_anon_deposit_public
+Confidential::zether_anon_import_opening
+Confidential::zether_anon_load_reference
+Confidential::zether_anon_notes
+Confidential::zether_anon_payee_terms
+Confidential::zether_anon_publish_kem
+Confidential::zether_anon_publish_request
+Confidential::zether_anon_published_request
+Confidential::zether_anon_ragequit
+Confidential::zether_anon_ragequit_prove
+Confidential::zether_anon_ragequit_sign
+Confidential::zether_anon_ready
+Confidential::zether_anon_receive_next
+Confidential::zether_anon_receive_owed
+Confidential::zether_anon_receive_quote
+Confidential::zether_anon_receive_resume
+Confidential::zether_anon_receive_submit
+Confidential::zether_anon_relayers
+Confidential::zether_anon_replay
+Confidential::zether_anon_request
+Confidential::zether_anon_resend_opening
+Confidential::zether_anon_scan
+Confidential::zether_anon_tax_pay
+Confidential::zether_anon_tax_review
+Confidential::zether_anon_versions
+Confidential::zether_anon_view_dedications_confirm
+Confidential::zether_anon_view_import_opening
+Confidential::zether_anon_view_key_check_confirm
+Confidential::zether_anon_view_key_export
+Confidential::zether_anon_view_key_import
+Confidential::zether_anon_view_key_terms
+Confidential::zether_anon_view_notes
+Confidential::zether_anon_view_request
+Confidential::zether_anon_view_scan
+Confidential::zether_anon_withdraw
+Confidential::zether_anon_withdraw_hidden
+Confidential::zether_anon_withdraw_next
+Confidential::zether_anon_withdraw_relayers
+Confidential::zether_anon_withdraw_state
+Op::resend_linked
+Op::revise
+Op::submit_linked
+ZetherAnonReceive::call
+ZetherAnonReceive::group
+ZetherAnonReceive::review
+ZetherAnonReceive::steps
+ZetherAnonReceive::terms
+ZetherAnonViewKey::scope
+ZetherAnonViewKey::shown
+#
+# ZETHER_POOL_UNTIL_L6 of clients/scaas-sdk/tests/binding.rs: 49 calls without a binding row
+Admin::sign_zether_auditor_list_consent
+Confidential::zether_payment_auditors
+Admin::zether_anon_exclude
+Admin::zether_anon_set_asp_root
+Confidential::zether_anon_audit_scan
+Confidential::zether_anon_dedications_confirm
+Confidential::zether_anon_deposit_hidden
+Confidential::zether_anon_deposit_public
+Confidential::zether_anon_import_opening
+Confidential::zether_anon_load_reference
+Confidential::zether_anon_notes
+Confidential::zether_anon_payee_terms
+Confidential::zether_anon_publish_kem
+Confidential::zether_anon_publish_request
+Confidential::zether_anon_published_request
+Confidential::zether_anon_ragequit
+Confidential::zether_anon_ragequit_prove
+Confidential::zether_anon_ragequit_sign
+Confidential::zether_anon_ready
+Confidential::zether_anon_receive_next
+Confidential::zether_anon_receive_owed
+Confidential::zether_anon_receive_quote
+Confidential::zether_anon_receive_resume
+Confidential::zether_anon_receive_submit
+Confidential::zether_anon_relayers
+Confidential::zether_anon_replay
+Confidential::zether_anon_request
+Confidential::zether_anon_resend_opening
+Confidential::zether_anon_scan
+Confidential::zether_anon_tax_pay
+Confidential::zether_anon_tax_review
+Confidential::zether_anon_versions
+Confidential::zether_anon_view_dedications_confirm
+Confidential::zether_anon_view_import_opening
+Confidential::zether_anon_view_key_check_confirm
+Confidential::zether_anon_view_key_export
+Confidential::zether_anon_view_key_import
+Confidential::zether_anon_view_key_terms
+Confidential::zether_anon_view_notes
+Confidential::zether_anon_view_request
+Confidential::zether_anon_view_scan
+Confidential::zether_anon_withdraw
+Confidential::zether_anon_withdraw_hidden
+Confidential::zether_anon_withdraw_next
+Confidential::zether_anon_withdraw_relayers
+Confidential::zether_anon_withdraw_state
+Op::resend_linked
+Op::revise
+Op::submit_linked

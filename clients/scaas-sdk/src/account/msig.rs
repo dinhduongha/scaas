@@ -367,6 +367,57 @@ async fn views(
     Ok((v.ok_or(SdkError::Argument)?, line))
 }
 
+/// The `msig` `ua` for a pool's custody check (ZAP-0053, ZAP-0077): its first and current structures, every current member's
+/// registered key data and, with `version`, the registry's `kemPkHash` of it, all at one final block of one node, chosen by
+/// public words alone. `Argument`: no `msig` of that id there.
+#[cfg(feature = "zether-anon")]
+pub(crate) async fn custody_read(
+    sdk: &Sdk,
+    chain: &str,
+    ua: [u8; 32],
+    version: Option<u64>,
+) -> Result<crate::confidential::pool_custody::Read, SdkError> {
+    use crate::confidential::{pool_custody::Read, pool_view::kem_slot, words};
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    let last = crate::op::final_block(&chain_profile);
+    let read = |pool: Arc<EvmPool>, at: At, line: Line| async move {
+        let Some(v) = view_at(&pool, &at, &line, &ua).await? else {
+            return Ok(None);
+        };
+        let bad = |what| crate::line::malformed(&at, what);
+        let s = MsigStructure::from_key_data(&v.current)
+            .map_err(|_| bad("an msig structure that does not parse"))?;
+        let mut members = vec![];
+        for m in s.members {
+            // a native id has no record: its address is its key
+            let key = match line.holder(&pool, &at, m.id).await? {
+                Some(h) => {
+                    let out = call_at(&pool, &at, h, "registrationOf(bytes32)", &[m.id]).await?;
+                    decode_key_data(&out)
+                        .ok_or_else(|| bad("a registration that does not decode"))?
+                }
+                None => vec![],
+            };
+            members.push((m.kind, m.id, key));
+        }
+        let kem = match version {
+            Some(n) => words::word(&pool, &at, v.holder, &kem_slot(&ua, n)).await?,
+            None => [0; 32],
+        };
+        Ok(Some((v, members, kem)))
+    };
+    let (out, _) = read_line(sdk, chain, last, words::PURPOSE, read).await?;
+    let (v, members, kem) = out.ok_or(SdkError::Argument)?;
+    Ok(Read {
+        first: v.first,
+        current: v.current,
+        version: v.version,
+        enabled: v.enabled,
+        members,
+        kem,
+    })
+}
+
 /// The keys of `slots` in their order (a slot's key, then an `msig` slot's leaves); a key that is an `msig` itself `Argument`.
 /// A slot signed elsewhere (`Signed`) has none.
 async fn open(sdk: &Sdk, slots: &[MsigSlot]) -> Result<Vec<Key>, SdkError> {
@@ -689,11 +740,33 @@ pub(crate) enum Check<'a> {
     /// an exclusion from a pool, whose checks its family's `check_exclude` has already made
     #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
     Exclusion(Box<scaas_ua::wallet::CheckedExclusion>),
+    /// a public deposit of the `msig` into a Zether pool, over its building member's attestation, checked at a final block
+    #[cfg(feature = "zether-anon")]
+    PoolDeposit(
+        &'a TypedData,
+        Box<crate::confidential::pool_deposit::Cosign>,
+    ),
+    /// a ragequit of the `msig`'s deposit, its proof checked when it was prepared
+    #[cfg(feature = "zether-anon")]
+    PoolRagequit(
+        &'a TypedData,
+        Box<crate::confidential::pool_ragequit::Cosign>,
+    ),
 }
 
 impl<'a> Check<'a> {
     /// Of the prepared operation `p`.
-    pub(crate) fn of(sdk: &Sdk, p: &'a crate::op::Prepared) -> Result<Self, SdkError> {
+    pub(crate) async fn of(sdk: &Sdk, p: &'a crate::op::Prepared) -> Result<Self, SdkError> {
+        #[cfg(feature = "zether-anon")]
+        if p.t.name == crate::confidential::pool_deposit::PUBLIC {
+            let c = crate::confidential::pool_deposit::Cosign::of(sdk, p).await?;
+            return Ok(Check::PoolDeposit(&p.t.td, Box::new(c)));
+        }
+        #[cfg(feature = "zether-anon")]
+        if p.t.name == crate::confidential::pool_ragequit::STRUCT {
+            let c = crate::confidential::pool_ragequit::Cosign::of(sdk, p)?;
+            return Ok(Check::PoolRagequit(&p.t.td, Box::new(c)));
+        }
         #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
         if let Some(x) = crate::admin::exclusion::checked(sdk, p)? {
             return Ok(Check::Exclusion(Box::new(x)));
@@ -707,6 +780,8 @@ impl<'a> Check<'a> {
             Check::Entry(td, _) => td,
             #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
             Check::Exclusion(x) => x.typed_data(),
+            #[cfg(feature = "zether-anon")]
+            Check::PoolDeposit(td, _) | Check::PoolRagequit(td, _) => td,
         }
     }
 }
@@ -782,12 +857,18 @@ async fn slot_sig(
     }; // CTR-UA-0074: the current version's tag
     let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
     let own = asked.own_shield.as_ref();
-    let sign = |slot: &Slot| match asked.check {
-        Check::Entry(td, expect) => {
-            sign_scaas_member(first, &current, &inner, d, slot, td, expect, own)
-        }
-        #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
-        Check::Exclusion(x) => x.sign_slot(first, &current, &inner, d, slot),
+    let sign = |slot: &Slot| -> Result<MemberSig, SdkError> {
+        Ok(match asked.check {
+            Check::Entry(td, expect) => {
+                sign_scaas_member(first, &current, &inner, d, slot, td, expect, own)?
+            }
+            #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+            Check::Exclusion(x) => x.sign_slot(first, &current, &inner, d, slot)?,
+            #[cfg(feature = "zether-anon")]
+            Check::PoolDeposit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
+            #[cfg(feature = "zether-anon")]
+            Check::PoolRagequit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
+        })
     };
     if let (MsigSlot::Member { index, .. }, Some(Key::External(row, _))) = (s, keys.first()) {
         let reached = AtomicBool::new(false);
@@ -800,7 +881,7 @@ async fn slot_sig(
             key: &refuse,
         });
         if !reached.load(Ordering::SeqCst) {
-            return Err(dry.err().map_or(SdkError::Internal, SdkError::from));
+            return Err(dry.err().unwrap_or(SdkError::Internal));
         }
         let td = asked.check.td();
         let message = scaas_ua::ua_message(MSIG, &scaas_purpose(td)?, &td.digest()?);
@@ -808,13 +889,13 @@ async fn slot_sig(
         let tag = scaas_ua::purpose_tag("member").map_err(ua_err)?;
         let answer = crate::op::external::answer(sdk, row, &tag, &md).await?;
         let device = ExternalKey::new(row.key_ref(), move |_| Ok(answer.clone()));
-        return Ok(sign(&Slot::Member {
+        return sign(&Slot::Member {
             index: *index,
             key: &device,
-        })?);
+        });
     }
     let slots = ua_slots(std::slice::from_ref(s), &keys)?;
-    Ok(sign(slots.first().ok_or(SdkError::Internal)?)?)
+    sign(slots.first().ok_or(SdkError::Internal)?)
 }
 
 /// The `UASig` of the `msig` `ua` for the operation of `check`, by `slots` (module doc): each one signed elsewhere checked to
@@ -940,13 +1021,15 @@ pub(crate) async fn sign_typed(
 }
 
 /// The entry's check through the first local slot's key, a key that only refuses: `PolicyRefused` (or the typed data's own
-/// error) before any member key signs; `Argument` when no slot is local. An exclusion's checks take no key and are done
-/// ([`Check::of`]).
+/// error) before any member key signs; `Argument` when no slot is local. An exclusion's and a pool entry's checks take
+/// no key and are done ([`Check::of`]).
 async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result<(), SdkError> {
     let (td, expect) = match check {
         Check::Entry(td, expect) => (*td, *expect),
         #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
         Check::Exclusion(_) => return Ok(()),
+        #[cfg(feature = "zether-anon")]
+        Check::PoolDeposit(..) | Check::PoolRagequit(..) => return Ok(()),
     };
     let probe = slots
         .iter()
@@ -1030,7 +1113,7 @@ impl crate::op::Op {
                     return Err(SdkError::Argument);
                 };
                 own_slot(&slots)?;
-                let check = Check::of(&sdk, &prepared)?;
+                let check = Check::of(&sdk, &prepared).await?;
                 // a path gone stale since the prepare: a signature of it could only be thrown away
                 #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
                 crate::admin::exclusion::fresh(&sdk, &prepared).await?;

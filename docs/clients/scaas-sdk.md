@@ -55,7 +55,7 @@ drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
 rule). Outside the view-key exception below, the only sealed exits are the backup and the device link
 ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
-a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
+a raw key, with one exception (the Zether pool's BUILT, UNAUDITED; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
 [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
@@ -65,7 +65,8 @@ No error, event, log line or `Debug` output carries a secret, an input, a URL, a
 `ua-rs` vault, or an address of a hidden set; a request record prints only what its caller put in it that is public (ids, UAs,
 chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
-<a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
+<a id="pool-web-custody"></a>**Pool secrets in the browser** (the Zether pool BUILT, UNAUDITED: `src/wasm/custody.rs` and the
+package entry `bindings/js/web/index.js`; the PQZ pool SPECIFIED; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
 through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
 its issuing wasm instance, pool family and use. A table index alone cannot identify it.
@@ -75,7 +76,8 @@ import, and both `secret_read` and `secret_write` on pool handles, fail with `Ar
 expose the same secret. The production binding must pass an automated check for memory aliases, including
 through initialization results, and a transfer test between two fresh instances before enablement.
 
-**Transfer to a watching device** (SPECIFIED, 2026-12-15). The SDK uses the following procedure inside wasm.
+**Transfer to a watching device** (2026-12-15; the Zether pool BUILT: `pool_receive_start`, `pool_export_approve`,
+`pool_seal`, `pool_receive_open`, `pool_receive_end`; the PQZ pool SPECIFIED). The SDK uses the following procedure inside wasm.
 
 1. The watching device starts a single-use receive session for the chosen pool family. `ua-rs` generates a
    fresh ephemeral KEM pair and keeps the secret behind the session handle. The exporter obtains the public
@@ -525,7 +527,7 @@ A token without a list resolves to its shared auditor.
   Another count of decoys is another payment: `LaneCommitted` while the earlier one holds the nonce.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
-  `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
+  `sign_zether_auditor_list_consent`. Each, and `zether_payment_auditors`, has its binding row and its command.
 
 **The Zether payment with a hidden tax** (BUILT, UNAUDITED; [CTR-ZTH-0054](../decisions/CTR-ZTH-0054.md), rules ZTX-0003 to
 ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md); plan Tasks Z20 to Z22;
@@ -543,8 +545,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
   seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
   relayer), where the record is lost, and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers'
-  accounts in the first read, and `read_with` other sellers, each asked the same in one order. What changed is in `changes` until it
-  is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
+  accounts in the first read, and `read_with` other sellers, each asked the same in one order. A payee, or its tax account, that an
+  envelope is for and that has published no payment key is `PAY_ENVELOPE_NO_KEY`, which carries that UA (`PayEnvelopeNoKey { ua }`).
+  While the payment has no operation, each later review makes the first read's requests again and takes from the answer the missing
+  key versions alone; beside an operation of it none is made, and a build, which asks nothing, is `TaxReadUnconfirmed` until then.
+  What changed is in `changes` until it is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
 - **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)): its operations' rows say
   what became of it, for both routes and every account of the seed, and the record never does. One landed is `PaymentLanded`. While
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
@@ -597,6 +602,14 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
   together is in `refused`; a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
   name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
+- **An auditor's read** ([ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016),
+  [ZTX-0032](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); L6 Task 25). `zether_audit_read` opens one balance entry
+  with the auditor's own Zether key, for that auditor alone: the caller names the entry by its `fromUA` and `sendCounter`, and the
+  call finds what it is (`ZetherAuditEntry`), who each leg pays, each leg's amount and a taxed payment's class, parties and
+  `payId`, with the final block it was read at. The entry's own record decides whose it is (`ZetherAuditLine`: the shared auditor
+  of an epoch, or a listed one); another auditor's, or one without a copy, is `Argument` before the key is used. A leg above the
+  caller's bound has no `amount`. A hidden deposit's leg pays `ZetherAuditPaid::Pool`. The public fee is in the entry's event
+  alone, which the call does not read. It makes no opening for a third party and writes nothing.
 - **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
   a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
   `tax_setters_are_shown_and_quoted`).
@@ -783,7 +796,7 @@ send of the node's plain job (not specified: the direct row is a namespace's job
 open point 3 for the owner).
 
 <a id="CLI-SDK-0039"></a>**CLI-SDK-0039** — **The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet,
-a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT on branch `zether-pool-l4-build` as this
+a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT as this
 paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's own:
 [ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077) (calls and refusals),
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
@@ -798,6 +811,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   before it, fails the read for every reader alike). `zether_anon_replay` is the user's own
   call: an app offers it from no line's state, and it is no remedy for a line that waits, which the majority option
   is.
+  On a group's UA a deposit for another owner is `Outgoing` where this seed sealed its record and `Unattributed` otherwise
+  ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)); a line an earlier build kept as `Unattributed` stays so until the pool is read again from
+  position 0 (`zether_anon_replay`).
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
   each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
@@ -808,7 +824,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
   `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
   the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
-  a gateway by default, one group of attempts, an own account only on the confirmation that names the link.
+  a gateway by default, one group of attempts, an own account only on the confirmation that names the link. Reviewed with
+  `own_account`, it is built for that account: no relayer, no fee, no hidden fee leg, no gateway asked.
   - A gateway takes it by its announce's `fee_min.pay_with_tax` (token base units), over the public fee and what the token's
     floor makes certain of a hidden fee paid to its `hidden_fee_ua`. One that announces no minimum of this entry is passed over.
   - The review adds the relayer and the public fee, the change and whom it pays, what the chain will show, and `deposits`: at most
@@ -820,7 +837,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   - The reference gas table has 78 of its forms: on two routes, the cheapest circuit (`all.lineage.no-link.no-delivery.bundle`) and
     the dearest (`derived.creator.link.delivery-memo.bundle`), each pair of legs and bounds (13) with 0, 1 and 2 envelopes, the
     auditor's copies on; a form without a row (another route, no copies) has no figure, and nothing of it is refused for a limit.
-  - Not built: its command and binding rows (PLANNED with the pool's others).
+  - Its commands and binding rows are BUILT with the pool's others
+    ([ZAP-0082, ZAP-0086](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md)).
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
   `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no
@@ -828,13 +846,34 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **View keys:** export and import by tier and version, `zether_anon_view_*`; a view key issues and exports only once its
   check is confirmed.
 - **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
-  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post, or
+  is built for the user's own account.
+- **The user's own account** (BUILT; [ZAP-0059 "The own account"](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#own-account))
+  sends any pool entry on the user's choice, never by default and never after a refusal: `own_account` in the request of an entry
+  that is built for its path or reads the gateways in its prepare, `SubmitPath::SelfRelay` alone for the public deposit. The
+  confirmation that names it (`own_link` before the build, else `Op::submit_linked`, `Op::submit_bls_multi_linked`,
+  `Op::resend_linked`) is `ConfirmationMissing` where it is absent or names another account, and is not asked where the entry's signer
+  is that account. The quote and the submit refuse a path the entry was not prepared for alike (`Argument`); with neither a gateway
+  nor a choice, `SubmitPathNone`.
+- **A group's public deposit** ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053);
+  `KeyRef::Msig`, `KeyRef::BlsMulti`): one member's wallet builds it with `zether_anon_deposit_propose`, once told that its
+  seed alone will hold the note, and seals what a payment needs later before the fields leave it. Its draws are random, so
+  every signer, the builder too, prepares with `zether_anon_deposit_public` from those fields; each derives the label and
+  the leaf again and refuses another stated one (`LeafMismatch`). An `msig`'s carries the builder's attestation, checked
+  against the registry at a final block when it is prepared and again before a slot signs; a `bls12381-multi` group's
+  review says that nothing verifies who built it or whom it pays. A MuSig2 or FROST group UA is refused by name
+  (`KindUnavailable`): the SDK has no signer for those kinds in any operation.
+- **Group custody:** `zether_anon_custody_attest` (a member shows and then attests the deposit, payment KEM version or
+  request its own seed built) and `zether_anon_custody_check` (a cosigner's check, the `msig`'s structures and its members'
+  keys read by the call itself at one final block; `approve` keeps a KEM version's attestation, sealed). The check runs on a
+  view key, everything that signs, builds or keeps is `AnonTierRefused` there.
 - **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
   `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. The request names the note's position
   as the note list showed it (`position`), compared at the first call too, before any proof: another one is refused as a spent
-  note is, so the same request sent twice is never a second payment. A self-relay goes by
-  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
+  note is, so the same request sent twice is never a second payment. One built for a gateway and sent by an own account goes by
+  `Op::submit_linked` or `Op::resend_linked`, on the confirmation that names the paying account, its fee still that gateway's; the
+  account that already sent it may resend it by the plain `Op::resend` too, asked nothing a second time.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
   confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
   past at a final block, or the attempt's last block is; one refused before it was sent holds nothing; a further attempt through a gateway, after one that was sent, carries the same nullifier,
@@ -842,15 +881,19 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
   operation, never an attempt.
-- **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
-  handoff held to the chain and to a local verification before the depositor signs.
+- **Exits:** `zether_anon_ragequit`, at the value the person confirmed (another than the note's is `Argument`, nothing proved); the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
+  handoff held to the chain and to a local verification before the depositor signs. An `msig`'s or a `bls12381-multi`
+  group's deposit leaves by the same two: the builder's wallet proves (the payee's for a deposit that pays another), each
+  signer runs `zether_anon_ragequit_sign` on the one handoff on its own device and signs the operation as any other of the
+  group's (`Op::member_sign`, `Op::bls_multi_part`), shown the whole value, the label, where it goes and the blocks left
+  until `validUntilBlock`. A MuSig2 or FROST group is `KindUnavailable` there.
 - **Issuer and auditor:** `zether_anon_exclude`, `zether_anon_set_asp_root`, `zether_anon_audit_scan` (one auditor key's epochs:
   the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0; a table
   size there is none of refuses the scan before anything is read).
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
-A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
-ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
+A Zether UA's own published request, a group kind's one-wallet `zether_anon_ragequit`, exclusion and ASP root, and an `msig`'s one-wallet
+`zether_anon_ragequit` and ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
 [CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): its members sign the exclusion `ua-rs` has checked against the review, on one device or by `Op::member_sign` on several. A deposit that lands between the devices' preparations changes the path and so the digest: the set is `PreparedStale` until every member prepares and signs again (ZAP-0025; an issuer that needs the time excludes under `PAUSE`). A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
 signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new
 `zether_anon_deposit_hidden` call, an operation of its own at the same `sendCounter`, so at most one of the two lands and the other reads `consumed`. The recipient warning compares the depositor's UA alone. A hidden set's
@@ -887,7 +930,7 @@ known then, so it is refused only where both of its rows are above a cap. The ow
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
   profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
-  `GasAboveTxCap`; an operation that a rule holds to the block share is held to it here too, `GasAboveBlockShare`.
+  `GasAboveTxCap`, the one name this check gives: the block share is held at the quote of the operation whose rule names it.
   Nothing is decrypted, proved, kept or sent.
 - **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
   the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
@@ -1275,7 +1318,8 @@ whose API version or feature bits differ from what it was generated against, or 
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
 
-The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (SPECIFIED).
+The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (the Zether pool BUILT, the PQZ pool
+SPECIFIED): the browser package's one public entry is `bindings/js/web/index.js`, over wasm-bindgen's glue, which it does not expose.
 
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the

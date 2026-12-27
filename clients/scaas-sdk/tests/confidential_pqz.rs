@@ -4644,3 +4644,53 @@ async fn a_full_store_refuses_a_debit_before_its_proof() {
         assert_eq!(code(debit(&s, &seed, &a, 1, "258").await), "Argument");
     }
 }
+
+/// OPL-0005 with CLI-SDK-0042: the rebuild of a refused payment that no block takes any more is refused before the decryption and the
+/// proof. A balance that fell below the amount since gets the same answer, where the facade says `Argument`.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, store) = capped_setup(|_| {}).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let q = resend_quote(&s, &seed, &a, GATEWAY).await;
+    refuse(&c, "AuditorNotListed(bytes32)");
+    s.op().resend(first.clone(), q).await.unwrap();
+    refused(&s, &first, "AuditorNotListed").await;
+    let again = async |block: u64| {
+        c.lock().unwrap().block_gas_limit = block;
+        let leg = PqzLeg {
+            to_ua: hx(&a),
+            amount: "100".into(),
+        };
+        let m = PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![leg],
+            decoys: 0,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: Some(first.clone()),
+        };
+        code(s.confidential().prepare_pqz_transfer_multi(m).await)
+    };
+    assert_eq!(again(GAS).await, "Ok", "control: the nonce is open to it");
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap");
+    // the credit of 250 is one of 7 now, beside the other of 7
+    let r = row("B:");
+    let (q, b) = (&r["request"], ua_of(&s, &seed, 1).await);
+    let v = q["keyVersion"].as_u64().unwrap();
+    let pending = add(&map(&be(v), &map(&b, &add(&root(), 8))), 4);
+    put(
+        &c,
+        TOKEN,
+        &map(&be(0), &pending),
+        &w(&q["pending"][1]["word"]),
+    );
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap", "nothing decrypted");
+    assert_eq!(again(GAS).await, "Argument", "control: the facade is asked");
+}

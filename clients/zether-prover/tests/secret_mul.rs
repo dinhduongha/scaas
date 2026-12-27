@@ -213,4 +213,16 @@ fn every_x_multiplication_on_a_supplied_point_is_secret_mul() {
         (2, 3),
         "auditor opening"
     );
+    // the read alone: one decrypt per leg, no nonce on a leg's base
+    for r in rows["auditorRead"].as_array().unwrap() {
+        if r["key"] == "auditor" {
+            let n = r["answer"]["legs"].as_array().unwrap().len();
+            assert_eq!(
+                run("auditorRead", r["request"].clone(), &aud),
+                (n, n),
+                "{}",
+                r["name"]
+            );
+        }
+    }
 }

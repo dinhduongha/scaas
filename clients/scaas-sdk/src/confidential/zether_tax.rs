@@ -597,7 +597,8 @@ impl Paying<'_> {
             fields.push(own("auditor.check", self.auditor_check.to_string()));
         }
         for (who, ua) in &envelopes {
-            let v = r.kem_version(ua).ok_or(TaxRefusal::PayEnvelopeNoKey)?;
+            let v = r.kem_version(ua);
+            let v = v.ok_or_else(|| SdkError::PayEnvelopeNoKey { ua: hex(ua) })?;
             fields.push(own(&format!("envelope.{who}"), hex(ua)));
             fields.push(own(&format!("envelope.{who}.kemVersion"), v.to_string()));
         }

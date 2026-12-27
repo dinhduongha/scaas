@@ -24,6 +24,8 @@ macro_rules! own_codes {
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
             Rpc(scaas_rpc::RpcError),
+            /// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+            PayEnvelopeNoKey { ua: String },
         }
 
         /// The SDK's own codes, in declaration order.
@@ -40,6 +42,9 @@ macro_rules! own_codes {
                     SdkError::PayIdPaid(_) => "PayIdPaid",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
+                    SdkError::PayEnvelopeNoKey { .. } => {
+                        scaas_ua::tax::TaxRefusal::PayEnvelopeNoKey.name()
+                    }
                 }
             }
             /// Every own variant, for the tests of the names.
@@ -79,6 +84,8 @@ own_codes! {
     FeeAboveCap,
     GasAboveTxCap,
     PayerDelegated,
+    /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+    /// account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
     SubmitPathNone,
     VerdictRefused,
     TxTypeRefused,

@@ -5598,15 +5598,16 @@ async fn refused_cells_write_and_request_nothing() {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
         state::force(&t.sdk, &r).await.unwrap();
-        // as it is kept: a decided one without its bytes
-        let r = state::row(&t.sdk, "row").await.unwrap();
+        // a decided one is stored without its proof and calldata
+        let stored = state::row(&t.sdk, "row").await.unwrap();
+        assert_eq!((&stored.state, &stored.detail), (&r.state, &r.detail));
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {
             let again = t.sdk.op().resend("row".into(), q.clone()).await;
             assert_eq!(code(again), "Argument", "resend {state}");
         }
-        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
+        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), stored, "{state}");
     }
     assert_eq!(reads(&t), before, "no request");
     let p = pending(&base, "waits");
