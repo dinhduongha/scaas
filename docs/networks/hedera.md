@@ -259,31 +259,71 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 `adapter.rs:293-299` — with no attempt cap: the client only counts `attempt_count`, the store only counts,
 `store/sqlite.rs:162`):
 
-| Code | Reached consensus / billed | Class |
-|---|---|---|
-| `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-0009](../node/submit-lanes.md#NODE-LANE-0009)) |
-| `INSUFFICIENT_GAS`, `MAX_CHILD_RECORDS_EXCEEDED`, `INVALID_ACCOUNT_ID`, `INVALID_SIGNATURE`, `CONSENSUS_GAS_EXHAUSTED` | yes | `Reverted` (final) — no parameter change makes the next attempt different |
-| `WRONG_NONCE` | yes (node fee) | requeue with the committed nonce re-read, one build a pause; never `Reverted` (the paragraph below; was: once, the second time ⇒ `Reverted`) |
-| `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every other relay precheck error (`submit_outcome`) | no | requeue (free), still bounded by `chain.max_attempts` |
-| the relay's three names for an outcome it does not know: code `-32010` (its request timed out), code `-32603` (its internal error), a message with `Consensus node error` (BUILT on branch `node-sui-epoch`, UNAUDITED) | unknown: the bytes may have gone out | no requeue: the same bytes are sent again, as after a transport error, and the job is not put back as refused ([the gate](../node/submit-lanes.md#settle-sent)); test `hedera::tests::a_hedera_fill_is_sent_once` |
-| `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
+| Code | Reached consensus / billed | The lane's nonce (read at v0.79.4, not run) | Class |
+|---|---|---|---|
+| `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | used | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-0009](../node/submit-lanes.md#NODE-LANE-0009)) |
+| `INSUFFICIENT_GAS` in a receipt, `MAX_CHILD_RECORDS_EXCEEDED` | yes | used | `Reverted` (final) — no parameter change makes the next attempt different |
+| `INVALID_ACCOUNT_ID`, `CONSENSUS_GAS_EXHAUSTED` | yes | unused as the consensus node's own code; used where a callee's bytes spell it (the paragraph below) | never `Reverted` (was `Reverted` with the row above, which was wrong: the transaction never ran); built again one a pause as `WRONG_NONCE` is, to the job's deadline: the chain's throttle, and an account of the lane or of the relay that is missing |
+| `INVALID_SIGNATURE` | yes | either | the nonce's read decides (the paragraph below); never `Reverted` on the code alone |
+| `WRONG_NONCE` | yes (node fee) | unused as the consensus node's own code; used where a callee's bytes spell it (the paragraph below) | requeue with the committed nonce re-read, one build a pause; never `Reverted` (the paragraph below; was: once, the second time ⇒ `Reverted`) |
+| `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every other relay precheck error (`submit_outcome`) | no | not established as a result at consensus; `INSUFFICIENT_GAS` as a precheck refusal: unused | requeue (free), still bounded by `chain.max_attempts` |
+| the relay's three names for an outcome it does not know: code `-32010` (its request timed out), code `-32603` (its internal error), a message with `Consensus node error` (BUILT on branch `node-sui-epoch`, UNAUDITED) | unknown: the bytes may have gone out | unknown | no requeue: the same bytes are sent again, as after a transport error, and the job is not put back as refused ([the gate](../node/submit-lanes.md#settle-sent)); test `hedera::tests::a_hedera_fill_is_sent_once` |
+| `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_TX_FEE`: either (given before the nonce is raised, and by the execution itself after it); `MAX_GAS_LIMIT_EXCEEDED` as a precheck refusal: unused; `INVALID_ETHEREUM_TRANSACTION`: either; `INSUFFICIENT_ACCOUNT_BALANCE`, `PAYER_ACCOUNT_NOT_FOUND`: not established | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
 
+**Not implemented** (owner 2026-12-27): Hedera is not supported yet, and the paragraphs below stay SPECIFIED text with
+no code and no `solo` run; they are taken up only if Hedera becomes eligible ([NET-EVM-0020](evm.md#NET-EVM-0020)).
 **A `Reverted` row is final only under [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026)** (controller calls
-2026-12-26; SPECIFIED, and it holds before this table is built). A failure at consensus can leave the lane's Ethereum
-nonce unused, and the same Ethereum bytes can then be wrapped again by whoever holds them. Each code of the table is
-therefore forced on the local network and the lane's nonce read after it, before the table is built, and the table
-then says of each code which it is. *A code shown to use the nonce:* its row stands, and `Reverted` ends the job once
-the subject's mark was read at or after the failure. *A code shown to leave the nonce unused,* which `WRONG_NONCE` is:
-that transaction never ran, and it never ends a job `reverted`. The job is `broadcast` and is built again with the
-committed nonce re-read, one build a pause (the lane's setting, default 60 s) and none after the job is settled or
-past the read at its deadline: that is the bound of the rebuilds, and it takes the place of "the second time ⇒
-`Reverted`", which goes. Once the nonce is past that transaction's, the mark decides: spent `consumed`, unspent built
-again. Each rebuild's node fee is the lane's, metered by the breaker; none counts as the job's attempt. *A code not
-shown either way* is not built as `Reverted` (a controller call of the same day). Of the codes that leave the nonce
-unused, only one shown to be beyond a job's fields, as `WRONG_NONCE` is (the nonce is the node's field), is rebuilt
-every pause. One that a job's fields may force past the simulation counts as the job's until the forcing run shows
+2026-12-26 and 2026-12-27; SPECIFIED, and it holds before this table is built). A failure at consensus can leave the
+lane's Ethereum nonce unused, and the same Ethereum bytes can then be wrapped again by whoever holds them. **The
+nonce column** is read from the consensus node's source at v0.79.4 and the assertions of its `NonceSuite`, not run:
+the nonce is raised in one place, after the check of the accounts, of the callee and of the nonce and after the gas
+is charged, so a failure before that place leaves it unused and one after it has used it. The run on the local
+network (`solo`), each code forced and the nonce read after it, is the open check; it takes the place of "each code
+forced before the table is built". *A code read as using the nonce:* its row stands, and `Reverted` ends the job
+once the nonce reads past the transaction's and the subject's mark was read, both at or above the failure's block.
+*A code read as leaving the nonce unused,* which `WRONG_NONCE` is: that transaction never ran, and it never ends a
+job `reverted`. The job is `broadcast` and is built again with the committed nonce re-read, one build a pause (the
+lane's setting, default 60 s) and none after the job is settled or past the read at its deadline: that is the bound
+of the rebuilds, and it takes the place of "the second time ⇒ `Reverted`", which goes. Once the nonce is past that
+transaction's, the mark decides: spent `consumed`, unspent built again. Each rebuild's node fee is the lane's, metered
+by the breaker; none counts as the job's attempt. *For every other code* (either, not established, one the list does
+not know) the code does not decide and the lane's nonce does, read at a block at or above the failure's (controller
+call 2026-12-27). Not past the transaction's nonce: unused, whatever the code, since a nonce only grows. Past it:
+used, but the read does not tell this transaction from another of the lane that signed the same nonce (a fill, a
+rebuild, the same bytes wrapped again), and no read of the nonce at a past time exists to tell them apart, so the
+job is not `Reverted`: the mark decides, spent `consumed`, unspent built again once (the end of this paragraph), the
+fee the lane's (NODE-LANE-0026, point 2). A nonce not read, or read below the failure's block, ends nothing; so does a
+code read as using the nonce
+whose nonce reads not past. **The nonce is the mirror's own, at a named block:** the relay's answer at `latest` may
+be its own count, raised at every receipt whatever the result, so the node asks at the head's number and takes the
+answer only where the head read before and after are within the relay's range of each other; else unread (read at
+relay v0.83.2 and mirror v0.169.1, not run). A code that leaves no receipt (the relay's `-32003`) is no receipt yet
+and ends by the slot's own path ([NET-HED-0008](#NET-HED-0008)), not by this table. Of the codes that leave the
+nonce unused, three are beyond a job's fields and are rebuilt every pause, to the job's deadline, with no second
+failure refused by the node (controller call 2026-12-27): `WRONG_NONCE` (the nonce is the node's field),
+`CONSENSUS_GAS_EXHAUSTED` (the chain's throttle) and `INVALID_ACCOUNT_ID` (the lane's account, or the relay's own, is
+missing; the node warns the operator of it once, naming the lane). Any other that a job's fields may force past the
+simulation counts as the job's until the `solo` run shows
 otherwise: one rebuild, and its second such failure is the node's own refusal, ended after the mark's read
 (NODE-LANE-0026, point 2; review row ALL-11). A relay's refusal of the send keeps the hash the same way.
+**The three are never counted only while the lane's nonce reads not past the transaction's** (controller call
+2026-12-27): there the code can only be the consensus node's own, and the attempt cost the lane a node fee and no gas.
+The reason in a receipt is not the consensus node's alone. A contract that reverts with the bytes of a code's name,
+and an execution that halts under a name this table does not know, give the relay the same reason with the nonce used
+and the gas paid (read at v0.79.4, not run), and a callee chooses those bytes: counted never, it would make the lane
+pay the gas every pause until the job's deadline. So a failure that is not `Reverted`, whatever its code, whose nonce
+reads past the transaction's is built again once, and the job's second such failure is the node's own refusal: the job
+ends as a refused job that was sent, mark spent `consumed`, unspent by
+[the rules of a sent job](../node/submit-lanes.md#settle-sent) and never sooner. That is the rule of the sentence
+before for a code that counts as the job's (NODE-LANE-0026, point 2), not a second one; "at most two unsettled jobs a
+lane" bounds slots, not this fee. A true `WRONG_NONCE` below the standing nonce reads past too and counts the same:
+the reads do not tell it from a callee's bytes. The count is kept by job in memory. A restart starts it again, so a
+restart can cost the lane one more such attempt, bounded as before by the pause and the job's deadline. Tests
+(SPECIFIED): a receipt of reason `WRONG_NONCE` with the nonce read not past is built again a second and a third time,
+nothing counted; the same receipt with the nonce read past is built again once, and the job's second ends it,
+`consumed` with the mark spent and else no sooner than a sent job ends; a halt's name the table does not know, the
+same; the count is by job and gone after a restart. Mutants: the count taken with the nonce not past; no count with it
+past; the second failure ends the job `reverted`, or `dead` while a kept hash may land.
 
 Every "yes" row feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). A "yes" row whose
 consumption read shows the subject nonce not moved
