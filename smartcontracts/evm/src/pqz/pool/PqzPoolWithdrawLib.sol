@@ -127,7 +127,7 @@ library PqzPoolWithdrawLib {
         if (l.config.ragequitMode == 1) s.vMemo = [uint64(w.vMemo.w0 >> 192), uint64(w.vMemo.w0 >> 128)];
         PqzCore.PqzStorage storage c = PqzCore.$();
         bytes32 ref = _creditPayout(w.recipient, w.recipientKeyVersion, w.salt, out, w.nullifier, c.auditorEpoch);
-        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
+        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);
         l.spendKey.push(k);
         l.spendEvent.push(1);
         c.totalShielded -= w.fee;
@@ -245,7 +245,7 @@ library PqzPoolWithdrawLib {
         PqzPoolStore.Spend storage s = l.spends[k];
         bytes32 ref = _creditPayout(r.recipient, b.recipientKeyVersion, s.salt, out, b.nullifier, r.auditorEpoch);
         PqzCore.PqzStorage storage c = PqzCore.$();
-        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
+        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);
         r.consumed = true;
         l.spendKey.push(k);
         l.spendEvent.push(5);
@@ -362,7 +362,7 @@ library PqzPoolWithdrawLib {
         ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), nf));
         PqzCore._credit(to, kv, ptr, 16, 16 + PqzCt.PKP, ref);
         PqzCore.PqzStorage storage s = PqzCore.$();
-        s.entryPtr[ref] = ptr;
+        s.entryPtr[ref].blob = ptr;
         if (s.auditorMode != ZetherTypes.AuditorMode.NONE) PqzCore._recordShared(ref, epoch, 0);
     }
 

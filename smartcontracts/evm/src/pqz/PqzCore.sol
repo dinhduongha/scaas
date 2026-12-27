@@ -91,7 +91,7 @@ library PqzCore {
         uint256 totalShielded;
         bytes32 auditorUA;
         mapping(bytes32 => mapping(uint64 => Account)) acct; // group 3g (KV-6): per `(ua, key version)`
-        mapping(bytes32 => address) entryPtr; // the op blob `R ‖ v_f` of a transfer, both storage modes (D11)
+        mapping(bytes32 => EntryPtr) entryPtr; // the op blob `R ‖ v_f` of a transfer, both storage modes (D11)
         mapping(bytes32 => bytes) memos; // commit-reveal: the sender memo
         uint256 minDecoyFee; // op 7: the least per-leg `decoyFee` (owner 2026-10-20), immutable
         mapping(bytes32 => uint64) sendCounter; // group 3g (KV-6): one per UA, advanced by a debit of any version
@@ -147,6 +147,15 @@ library PqzCore {
         ///      is a derived one (`payer` is `UA_POOL` then). A record another followed is never written again.
         mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => ShieldRecord)))) shieldPayers;
         mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => bytes32)))) shieldPayerUAs;
+    }
+
+    /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
+    ///         against (PFS-0011).
+    struct EntryPtr {
+        address blob;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
     }
 
     /// @notice PFS-0009, one word: a payer and what it shielded, in shielded units (at most its slot's sum, below 2^64).
@@ -759,7 +768,7 @@ library PqzCore {
     ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14).
     function _entry(Op memory o, bytes32 ref, address ptr, bytes calldata sealedMemo) internal {
         PqzStorage storage s = $();
-        s.entryPtr[ref] = ptr;
+        s.entryPtr[ref] = EntryPtr(ptr, 0, 0, 0);
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
         if (o.auditorOn == 1) _recordAuditor(ref, o.auditorUA, uint8(uint256(o.named[2])));
     }
@@ -1112,7 +1121,7 @@ library PqzCore {
         view
         returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
     {
-        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]].w;
+        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref].blob].w;
         if (t.part & PART == 1) {
             if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(kind);
             return _taxedLeg(t, ref, j, kind);
@@ -1136,14 +1145,14 @@ library PqzCore {
         bool apart = j == 2 && t.part & PART_FEE_SHARED == 0;
         (w, uOff) = apart ? (0, 0) : (j, 16);
         vOff = uOff + PqzCt.PKP + ls * w;
-        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref], 0, vOff + ls);
+        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref].blob, 0, vOff + ls);
         assembly ("memory-safe") { owner := mload(add(bundle, add(vOff, ls))) }
         if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorUAOf(ref));
     }
 
     /// @dev `R` of the entry's op blob (`UnknownEntry` without one).
     function _bundleOf(bytes32 ref) internal view returns (bytes memory) {
-        address ptr = $().entryPtr[ref];
+        address ptr = $().entryPtr[ref].blob;
         if (ptr == address(0)) revert IPqzToken.UnknownEntry(ref);
         return rOf(ptr);
     }
@@ -1214,7 +1223,7 @@ library PqzCore {
 
     /// @notice `keccak256(R)` of the entry, `R` the packed bytes of its op blob (P46), 0 if none.
     function ciphertextHash(bytes32 ref) internal view returns (bytes32 h) {
-        address p = $().entryPtr[ref];
+        address p = $().entryPtr[ref].blob;
         if (p != address(0)) h = keccak256(rOf(p));
     }
 

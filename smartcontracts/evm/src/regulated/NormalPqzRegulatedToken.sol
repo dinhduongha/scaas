@@ -1895,7 +1895,15 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function taxedEntry(bytes32) external view returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record) {
+    function taxedEntry(bytes32)
+        external
+        view
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }

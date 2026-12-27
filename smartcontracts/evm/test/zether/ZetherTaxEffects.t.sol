@@ -5,6 +5,8 @@ import {ZetherTaxFixture} from "./helpers/ZetherTaxFixture.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
+import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {TaxLanding} from "../as/helpers/TaxLanding.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
@@ -30,7 +32,7 @@ contract RollThenPay {
 
 /// What a landed taxed payment leaves in state, its readers and its events (ZTX-0023, ZTX-0024). The readers through the
 /// production prover are in `ZetherProverCross.t.sol`.
-abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
+abstract contract ZetherTaxEffectsBase is ZetherTaxFixture, TaxLanding {
     /// The stored record is the one the multi-recipient entry stores for the same legs, `s` and salt; each leg is addressed
     /// and disclosed as a leg of it.
     function test_record_isMultiRecord() public {
@@ -154,6 +156,50 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         _envelopeIs(ref[2], 0, _env1680(1), 3);
         _envelopeIs(ref[2], 1, _env1680(2), 4);
         _envelopeIs(ref[2], 2, "", 0); // no such role
+    }
+
+    function _landingToken() internal view override returns (address, address) {
+        return (address(tok), address(factory));
+    }
+
+    function _landingWords(Words w, bool retire) internal override {
+        uint32 d = uint32(w);
+        if (retire) return _retire(1);
+        _class(1, 1, [uint32(100_000), 90_000, 110_000][d], 0, false, 0);
+        _minAmt([uint64(3), 2, 4][d]);
+        _floors(0, [uint64(5), 4, 6][d]);
+    }
+
+    function _landTaxed(uint256 i, bool feeLeg) internal override returns (bytes32 ref, bytes memory words) {
+        IZetherTaxToken.ZetherTaxPay memory t;
+        (ref, t,) = _land(feeLeg ? _payFee(100, 10, 5) : _pay(100, 10), BAL - 115 * i);
+        words = abi.encode(t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap, t.minAmt, t.feeRateLo, t.feeFloor);
+    }
+
+    function _landingOf(bytes32 ref) internal view override returns (uint16[3] memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        return [e.termsVersion, e.minAmtVersion, e.feeFloorsVersion];
+    }
+
+    /// PFS-0017: the fee word of the statement, direct and relayed, with a beneficiary and without one.
+    function test_taxedEntry_publicFee() public {
+        for (uint256 i; i < 4; ++i) {
+            uint256 snap = vm.snapshotState();
+            Pay memory p = _pay(100, 10);
+            if (i & 1 != 0) p.ben = cId;
+            bytes32 ref = _ref(tok, alice, 0);
+            if (i < 2) {
+                _land(p, BAL);
+            } else {
+                MetaTxLib.UAEnvelope memory e = _envOf(MetaTxLib.pad(payer), false);
+                IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+                (bool ok,) = address(tok).call(_named(e, t, _proof(t, p, BAL, _uaBindingOf(tok, e))));
+                assertTrue(ok, "relayed");
+            }
+            assertEq(_x().taxedEntry(ref).fee, i & 1 != 0 ? FEE : 0, "the statement's fee word");
+            assertEq(tok.balanceOfUA(cId), i & 1 != 0 ? FEE * SCALE : 0, "control: what was paid");
+            vm.revertToState(snap);
+        }
     }
 
     function test_creditIndex_eachLeg() public {

@@ -85,7 +85,7 @@ library ZetherLib {
         /// @dev The record `R = salt ‖ B_1 ‖ … ‖ B_M` (BUNDLE, the single format), inline in state.
         mapping(bytes32 => bytes) entries;
         /// @dev Commit-reveal (HASH): the SSTORE2 pointer of `R` (CTR-ZTH-0038, review C0-3: the ciphertext stays in state).
-        mapping(bytes32 => address) entryPtrs;
+        mapping(bytes32 => EntryPtr) entryPtrs;
         /// @dev Next to every commitment: the sender memo (CTR-ZTH-0050), as given.
         mapping(bytes32 => bytes) memos;
         /// @dev The least per-leg `decoyFee` of a multi-recipient transfer (owner 2026-10-20), immutable.
@@ -115,6 +115,14 @@ library ZetherLib {
         mapping(bytes32 => bytes32) entryAuditorUA;
         /// @dev `(ua, pendingSeq)` → the shield or wrap-shield that was that credit (PFS-0008); all 0 for any other credit.
         mapping(ZetherTypes.UA => mapping(uint64 => ShieldRecord)) shieldRecords;
+    }
+
+    /// @notice One word: where `R` is, and for a taxed payment the versions of the words it was proven against (PFS-0011).
+    struct EntryPtr {
+        address ptr;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
     }
 
     /// @notice Who paid a shield (PFS-0008): `payer` an address, or `UA_POOL` for a derived UA, which is then `payerUA` (unwritten
@@ -1340,7 +1348,7 @@ library ZetherLib {
         if (mode == ZetherTypes.TransferMode.BUNDLE) {
             s.entries[entryRef] = r;
         } else {
-            s.entryPtrs[entryRef] = SSTORE2.write(r);
+            s.entryPtrs[entryRef] = EntryPtr(SSTORE2.write(r), 0, 0, 0);
             s.memos[entryRef] = bytes.concat(t.salt, t.sealedMemo);
             emit IZetherToken.TransferBundles(entryRef, r);
         }

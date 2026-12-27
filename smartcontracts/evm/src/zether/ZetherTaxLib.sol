@@ -41,6 +41,8 @@ library ZetherTaxLib {
     uint8 internal constant FLAG_AUDITOR = 2;
     uint8 internal constant FLAG_ENVELOPE_PAYEE = 4;
     uint8 internal constant FLAG_ENVELOPE_TAX = 8;
+    /// @dev PFS-0017: a beneficiary was named, so the statement's fee word is `confidentialFee`; never in the pool's record.
+    uint8 internal constant FLAG_PUBLIC_FEE = 16;
 
     bytes32 internal constant TH_TAX_PAY = keccak256(
         "ZetherTaxPay(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)"
@@ -178,7 +180,7 @@ library ZetherTaxLib {
             t.salt, _creditLeg(s, pp.to[0], t.net, dOut, entryRef), _creditLeg(s, pp.to[1], t.tax, dOut, entryRef)
         );
         if (pp.to.length == 3) r = bytes.concat(r, _creditLeg(s, pp.to[2], t.relayFee, dOut, entryRef));
-        s.entryPtrs[entryRef] = SSTORE2.write(r);
+        s.entryPtrs[entryRef] = _pointer(r, t.taxClass, pp.to.length == 3);
         s.memos[entryRef] = bytes.concat(t.salt, t.sealedMemo);
         ZetherLib._auditorEntry(s, entryRef, abi.encode(t.net.cAud), auditorUA, auditorCheck);
         _record(s.entryRecords[entryRef], pp, t);
@@ -198,6 +200,12 @@ library ZetherTaxLib {
         return bytes.concat(abi.encode(l.yTo, l.cOut), dOut, abi.encode(l.cAud, l.dAud));
     }
 
+    /// @dev PFS-0011: the entry's one word, `r`'s contract and the versions of the words `_config` compared.
+    function _pointer(bytes memory r, uint8 taxClass, bool feeLeg) private returns (ZetherLib.EntryPtr memory o) {
+        o.ptr = SSTORE2.write(r);
+        (o.termsVersion, o.minAmtVersion, o.feeFloorsVersion) = ConfTaxLib.versionsNow(taxClass, feeLeg);
+    }
+
     /// @dev The tax record; the present envelopes in one SSTORE2 contract, each with its version, told by the two flags.
     function _record(
         ZetherLib.EntryRecord storage o,
@@ -206,6 +214,7 @@ library ZetherTaxLib {
     ) private {
         uint8 f = pp.to.length == 3 ? FLAG_FEE_LEG : 0;
         if (!ZetherLib._isO(abi.encode(t.net.cAud))) f |= FLAG_AUDITOR;
+        if (t.beneficiaryUA != 0) f |= FLAG_PUBLIC_FEE;
         bytes memory d;
         if (t.envelopePayee.length != 0) {
             f |= FLAG_ENVELOPE_PAYEE;
@@ -245,6 +254,9 @@ library ZetherTaxLib {
         (e.feeLeg, e.auditorOn) = (f & FLAG_FEE_LEG != 0, f & FLAG_AUDITOR != 0);
         (e.envelopePayee, e.envelopeTax) = (f & FLAG_ENVELOPE_PAYEE != 0, f & FLAG_ENVELOPE_TAX != 0);
         (e.payId, e.envelopeData) = (o.payId, o.envelopes);
+        ZetherLib.EntryPtr storage v = ZetherLib.$().entryPtrs[entryRef];
+        (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion) = (v.termsVersion, v.minAmtVersion, v.feeFloorsVersion);
+        if (f & FLAG_PUBLIC_FEE != 0) e.fee = ZetherLib.$().confidentialFee;
     }
 
     function payEnvelope(bytes32 entryRef, uint8 role) public view returns (bytes memory envelope, uint64 kemVersion) {

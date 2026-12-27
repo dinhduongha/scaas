@@ -78,7 +78,7 @@ abstract contract PqzTaxAuditorBase is PqzTaxFixture {
 
     /// Both blobs' records of `ref`: the view, and the second word written for a list auditor alone.
     function _record(bytes32 ref, bytes32 auditor, bool shared, uint8 check, uint32 epoch) internal view {
-        (address main, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(
             abi.encode(v.auditorUA, v.shared, v.auditorCheck, v.auditorEpoch), abi.encode(auditor, shared, check, epoch)
         );
@@ -174,7 +174,7 @@ abstract contract PqzTaxAuditorBase is PqzTaxFixture {
         _no(t, a1, 0, 0, off);
         _no(t, 0, 1, 0, off);
         _no(t, 0, 0, 1, off);
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(_named(t, 0, 0, 0));
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(_named(t, 0, 0, 0));
         assertEq(abi.encode(v.auditorOn, v.auditorUA, v.shared, v.auditorCheck), abi.encode(false, 0, false, 0));
     }
 }

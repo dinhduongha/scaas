@@ -177,7 +177,7 @@ library PqzPoolExitLib {
         if (r.payout == 2) {
             bytes32 ref =
                 PqzPoolWithdrawLib._creditPayout(r.depositor, r.keyVersion, r.salt, out, r.nullifier, c.auditorEpoch);
-            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
+            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);
         } else {
             c.totalShielded -= r.amount;
         }

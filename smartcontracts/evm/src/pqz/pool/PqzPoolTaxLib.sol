@@ -292,7 +292,7 @@ library PqzPoolTaxLib {
             keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), b.nullifier));
         _credits(b, f, r.recipient, main, feeBlob, ref);
         PqzCore.PqzStorage storage c = PqzCore.$();
-        c.entryPtr[ref] = main;
+        c.entryPtr[ref].blob = main;
         if (f.aud) PqzCore._recordShared(ref, r.auditorEpoch, 0); // ABS-0009: the shared auditor of step A's epoch
         _records(b, out, f, r.auditorEpoch, main, feeBlob);
         (l.spends[k].outBlob, l.spends[k].auditorEpoch) = (main, c.entryAuditorMeta[ref].epoch);
@@ -400,7 +400,7 @@ library PqzPoolTaxLib {
     /// @notice `R` of `ref`'s main blob, its length from the record's flags, never from the blob's; empty for an entry whose
     ///         blob is no taxed pool payout's.
     function entryR(bytes32 ref) public view returns (bytes memory) {
-        address p = PqzCore.$().entryPtr[ref];
+        address p = PqzCore.$().entryPtr[ref].blob;
         PqzCore.TaxedBlob memory t = PqzCore.$().taxedBlobs[p].w;
         if (t.part & PqzCore.PART_POOL == 0) return "";
         uint256 leg = 32 + PqzCt.VP * (t.auditorOn ? 2 : 1);

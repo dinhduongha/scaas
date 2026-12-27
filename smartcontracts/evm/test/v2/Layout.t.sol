@@ -172,7 +172,8 @@ contract NamespaceProbe is UAMetaTxBase {
         (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
         (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
         q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
-        q.entryPtr[V] = A;
+        q.entryPtr[V] =
+            PqzCore.EntryPtr({blob: A, termsVersion: 0xa1b3, minAmtVersion: 0xa1b4, feeFloorsVersion: 0xa1b5});
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         (z.verifier, z.disclosureMode, z.auditorMode) =
@@ -185,7 +186,8 @@ contract NamespaceProbe is UAMetaTxBase {
         (za.accSeq, za.pendingSeq, za.lastRolledPendingSeq, za.sendCounter) = (0xf8, 0xf9, 0xfa, 0xfb);
         (za.modeNonce, za.mode) = (0xfc, ZetherTypes.RollOverMode.OWNER_ONLY);
         z.entries[V] = NamespaceProbeIds.blob(200);
-        z.entryPtrs[V] = B;
+        z.entryPtrs[V] =
+            ZetherLib.EntryPtr({ptr: B, termsVersion: 0xf9ae, minAmtVersion: 0xf9af, feeFloorsVersion: 0xf9b0});
         (z.memos[V], z.memos[U]) = (NamespaceProbeIds.blob(33), NamespaceProbeIds.blob(20));
         // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
@@ -230,7 +232,17 @@ contract NamespaceProbe is UAMetaTxBase {
         // ZPX-0012: the two appended maps
         z.poolTaxCredits[V] = ZetherPoolStore.TaxCredit(B, 0x33);
         z.poolTaxRecords[V] = ZetherPoolStore.TaxRecord(
-            0x34, 0x35, A, U, V, bytes32(uint256(0x36)), bytes32(uint256(0x37)), bytes24(uint192(0x38))
+            0x34,
+            0x35,
+            A,
+            0x39,
+            0x3a,
+            0x3b,
+            U,
+            V,
+            bytes32(uint256(0x36)),
+            bytes32(uint256(0x37)),
+            bytes24(uint192(0x38))
         );
     }
 

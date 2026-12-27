@@ -222,7 +222,7 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @notice The op blob of a transfer as stored, `R ‖ v_f` packed at `PACK_BITS` (P46; `v_f` the trailing
     ///         `PqzCt.VP` bytes; D1, D13; both storage modes), empty if unknown.
     function _pqzEntryBlobBody(bytes32 entryRef) internal view returns (bytes memory) {
-        address p = PqzCore.$().entryPtr[entryRef];
+        address p = PqzCore.$().entryPtr[entryRef].blob;
         return p == address(0) ? bytes("") : SSTORE2.read(p);
     }
 
@@ -234,7 +234,7 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @notice The raw entry: `R` (BUNDLE), `keccak256(R) ‖ memo` (commit-reveal), empty (unknown).
     function _transferEntryBody(bytes32 entryRef) internal view virtual returns (bytes memory) {
         PqzCore.PqzStorage storage s = PqzCore.$();
-        address p = s.entryPtr[entryRef];
+        address p = s.entryPtr[entryRef].blob;
         if (p == address(0)) return "";
         bytes memory r = PqzCore.rOf(p);
         bytes memory m = s.memos[entryRef];

@@ -49,6 +49,9 @@ library ZetherPoolStore {
         uint8 taxClass;
         uint8 flags;
         address envelopes;
+        uint16 termsVersion; // PFS-0011, with the two below
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
         bytes32 payee;
         bytes32 taxAccount;
         bytes32 feePayee;

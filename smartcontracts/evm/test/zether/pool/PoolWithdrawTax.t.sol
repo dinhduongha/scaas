@@ -23,6 +23,7 @@ import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTaxLib} from "../../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
+import {TaxLanding} from "../../as/helpers/TaxLanding.sol";
 import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
 
 /// The library's own digest, over given words.
@@ -39,7 +40,7 @@ contract TaxDigestHarness {
 /// @notice `mtxPoolPayWithTax` (spec 2026-12-22-zether-pool-taxed-payment.md ZPX-0002, 0003, 0006 to 0013; plan Tasks P6 to P8) on
 ///         tokens of kinds 10 and 11 with the rows of `tax-entries.json`: real proofs of the pool crate, each bound to its call.
 ///         UNAUDITED.
-abstract contract PoolTaxTestBase is PoolTaxEntryBase {
+abstract contract PoolTaxTestBase is PoolTaxEntryBase, TaxLanding {
     uint256 internal constant R = ZetherPoolTypes.R;
     TaxDigestHarness internal dh;
 
@@ -47,6 +48,33 @@ abstract contract PoolTaxTestBase is PoolTaxEntryBase {
         _taxScenario();
         dh = new TaxDigestHarness();
         _kemRecords();
+    }
+
+    // ------------------------------------------------------------------ the words of the landing (PFS-0011)
+
+    function _landingToken() internal view override returns (address, address) {
+        return (t10, address(factory));
+    }
+
+    function _landingWords(Words w, bool retire) internal override {
+        uint32 d = uint32(w);
+        if (retire) return _retire(t10, 1);
+        _class(t10, 1, 1, [uint32(100_000), 90_000, 110_000][d], 0, false, 0);
+        _minAmt(t10, [uint64(0), 0, 7][d]); // the rows' proofs are over 0
+        _floors(t10, 0, [uint64(5), 4, 6][d]);
+    }
+
+    function _landTaxed(uint256 i, bool feeLeg) internal override returns (bytes32, bytes memory) {
+        TCall memory c = this.load(_indexOf(!feeLeg ? "t1" : i == 0 ? "t1_c_both" : "as_plain"));
+        _pay(c);
+        ZetherPoolTypes.ZetherPoolPayWithTax memory p = c.p;
+        return
+            (p.nullifier, abi.encode(p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap, p.minAmt, p.feeRateLo, p.feeFloor));
+    }
+
+    function _landingOf(bytes32 nf) internal view override returns (uint16[3] memory) {
+        ZetherPoolTypes.ZetherPoolTaxRecord memory r = _tx(t10).poolTaxed(nf).tax;
+        return [r.termsVersion, r.minAmtVersion, r.feeFloorsVersion];
     }
 
     function _sel(bytes4 s) internal pure returns (bytes memory) {

@@ -276,6 +276,9 @@ library ZetherPoolTypes {
         bytes32 payId;
         bytes24 splitMemo;
         address envelopeData;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
     }
 
     /// ZPX-0012: one position of `poolTaxedSpends`, and `poolTaxed`'s answer; empty for a spend of another kind.

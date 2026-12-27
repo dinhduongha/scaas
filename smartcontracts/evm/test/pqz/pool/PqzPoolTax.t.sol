@@ -71,10 +71,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         vm.prank(address(0xD00D)); // anyone, no relayer bound
         _ptax().mtxPoolPayWithTax(p.b, p.o, PROOF, v);
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        (, IPqzTaxedPayment.TaxedBlobView memory r) = _checkLandedP(p);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory r) = _checkLandedP(p);
         assertEq(tok.totalShielded(), total - feeB, "feeB alone leaves");
         assertEq(tok.balanceOf(feeToA()), paid + feeB * SCALE);
-        (address main,) = _tax().taxedEntry(_entry(p.b.nullifier));
+        _noNumbers(_entry(p.b.nullifier));
         _creditLogs(p, logs);
         uint256 seen;
         for (uint256 i; i < logs.length; ++i) {
@@ -89,6 +89,12 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             );
         }
         assertEq(seen, 1);
+    }
+
+    /// PFS-0011 on op 17.
+    function _noNumbers(bytes32 ref) private view {
+        (,, IPqzTaxedPayment.TaxedLanding memory l) = _tax().taxedEntry(ref);
+        assertEq(abi.encode(l), new bytes(96), "op 17: the words are in the blob, no number");
     }
 
     /// One `Credited` per leg in leg order: the leg's owner, its key version and the entry a disclosure names.
@@ -111,7 +117,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         bool a_ = p.o.vNetAuditor.length != 0;
         bool f = p.b.feePayee != 0;
         bool own = p.o.uFee.length != 0;
-        (main, v) = _tax().taxedEntry(ref);
+        (main, v,) = _tax().taxedEntry(ref);
         assertEq(_read(main), _mainRefP(p, bob), "the main blob");
         bytes memory r = _rRefP(p);
         _putPayee(r, p, bob);
@@ -468,7 +474,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     }
 
     function _mainOf(bytes32 ref) internal view returns (address main) {
-        (main,) = _tax().taxedEntry(ref);
+        (main,,) = _tax().taxedEntry(ref);
     }
 
     /// The untaxed step B of `seed` lands on a `PRECOMPILE` token.
@@ -961,7 +967,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertEq(_ptax().poolPayWithTaxStatement(p.b, p.o), _stRef(p, next));
         ref = _landP(p);
         assertEq(tok.auditorUAOf(ref), next);
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(abi.encode(v.auditorUA, v.auditorEpoch), abi.encode(next, 1));
         aud = next; // the expected bytes' auditor
         _checkLandedP(p);

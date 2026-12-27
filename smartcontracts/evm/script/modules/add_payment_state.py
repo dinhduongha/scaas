@@ -2,7 +2,8 @@
 """The views that find a payment from state (spec 2026-12-27-payment-from-state.md), in `entries.json`:
 - PFS-0001, PFS-0002, PFS-0008: `creditAt` in place of the tax interface's `taxedCreditAt`, `shieldAt` and `entryOrigin` of
   `IZetherToken`, in module Z on kinds 2, 3, 10 and 11 (bodies in `ZetherLayer`);
-- PFS-0009: `pqzShieldPayers` of `IPqzToken`, in module Q on kinds 4, 5, 12 and 13 (body in `PqzLayer`).
+- PFS-0009: `pqzShieldPayers` of `IPqzToken`, in module Q on kinds 4, 5, 12 and 13 (body in `PqzLayer`);
+- PFS-0011: `taxedEntry` of `IPqzTaxedPayment` returns the landing's versions beside the blob's record, on kinds 12 and 13.
 Idempotent; no other row moves. Selectors by `cast sig`.
 usage (from smartcontracts/evm): python3 script/modules/add_payment_state.py; then gen_faces.py. UNAUDITED tooling."""
 
@@ -77,6 +78,9 @@ for scheme, where, before, replaced, views in TABLE:
         at = next(i for i, e in enumerate(E["kinds"][k]) if e["name"] in gone or e["name"] == before)
         kept = [e for e in E["kinds"][k] if e["name"] not in gone]
         E["kinds"][k] = kept[:at] + new + kept[at:]
+VIEW = "IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing"
+for k in ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"):
+    next(e for e in E["kinds"][k] if e["name"] == "taxedEntry")["returns"] = f"address blob, {VIEW}"
 with open(PATH, "w") as f:
     f.write(json.dumps(E, indent=1) + "\n")
 print("entries.json written")

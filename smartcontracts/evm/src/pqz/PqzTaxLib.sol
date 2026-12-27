@@ -5,6 +5,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
+import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
@@ -428,7 +429,8 @@ library PqzTaxLib {
         _emit(t, o, ref, main, feeBlob);
     }
 
-    /// @dev Both blobs' records, each naming the other, and the fee of the landing under `NONE_FEE`.
+    /// @dev Both blobs' records, each naming the other; the versions of the landing's words beside the entry's blob (PFS-0011); the fee
+    ///      of the landing under `NONE_FEE`.
     function _record(
         PqzCore.Op memory o,
         Form memory f,
@@ -461,6 +463,8 @@ library PqzTaxLib {
             s.taxedBlobs[feeBlob].w = r;
             if (listed != 0) s.taxedBlobs[feeBlob].auditorUA = listed;
         }
+        PqzCore.EntryPtr storage e = s.entryPtr[ref];
+        (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion) = ConfTaxLib.versionsNow(t.taxClass, f.feeLeg);
         if (s.proofStore == PqzCore.NONE_FEE) {
             s.taxedFees[ref] = PqzCore.TaxedFee(uint64(o.fee), uint64(o.verifierFee), true);
         }
@@ -584,10 +588,16 @@ library PqzTaxLib {
     }
 
     /// @notice The main blob of `ref` and its record; 0 and `part` 0 for an entry that is unknown or not taxed.
-    function entryRecord(bytes32 ref) public view returns (address blob, IPqzTaxedPayment.TaxedBlobView memory v) {
-        blob = PqzCore.$().entryPtr[ref];
+    function entryRecord(bytes32 ref)
+        public
+        view
+        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory v, IPqzTaxedPayment.TaxedLanding memory l)
+    {
+        PqzCore.EntryPtr storage e = PqzCore.$().entryPtr[ref];
+        blob = e.blob;
         v = blobRecord(blob);
         if (v.part == 0) blob = address(0);
+        (l.termsVersion, l.minAmtVersion, l.feeFloorsVersion) = (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion);
     }
 
     // ------------------------------------------------------------------ the outer struct (PTX-0030)

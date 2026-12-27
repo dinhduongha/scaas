@@ -192,7 +192,11 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         return PqzTaxLib.blobRecord(blob);
     }
 
-    function _taxedEntryBody(bytes32 entryRef) internal view returns (address, IPqzTaxedPayment.TaxedBlobView memory) {
+    function _taxedEntryBody(bytes32 entryRef)
+        internal
+        view
+        returns (address, IPqzTaxedPayment.TaxedBlobView memory, IPqzTaxedPayment.TaxedLanding memory)
+    {
         return PqzTaxLib.entryRecord(entryRef);
     }
 

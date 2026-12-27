@@ -1679,7 +1679,11 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record)
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
     {
         return _taxedEntryBody(entryRef);
     }

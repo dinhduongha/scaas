@@ -432,6 +432,7 @@ library ZetherPoolTaxLib {
         (o.taxClass, o.flags, o.envelopes) = (p.taxClass, f, d.length == 0 ? address(0) : SSTORE2.write(d));
         (o.payee, o.taxAccount, o.feePayee) = (p.payee, p.taxAccount, p.feePayee);
         (o.payId, o.splitMemo) = (p.payId, bytes24(splitMemo));
+        (o.termsVersion, o.minAmtVersion, o.feeFloorsVersion) = ConfTaxLib.versionsNow(p.taxClass, p.feePayee != 0);
     }
 
     // ------------------------------------------------------------------ the views (ZPX-0012)
@@ -466,6 +467,7 @@ library ZetherPoolTaxLib {
         t.envelopeTax = f & ZetherTaxLib.FLAG_ENVELOPE_TAX != 0;
         (t.payee, t.taxAccount, t.feePayee) = (o.payee, o.taxAccount, o.feePayee);
         (t.payId, t.splitMemo, t.envelopeData) = (o.payId, o.splitMemo, o.envelopes);
+        (t.termsVersion, t.minAmtVersion, t.feeFloorsVersion) = (o.termsVersion, o.minAmtVersion, o.feeFloorsVersion);
         if (t.envelopeData != address(0)) r.envelopes = SSTORE2.read(t.envelopeData);
     }
 }

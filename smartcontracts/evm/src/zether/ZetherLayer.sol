@@ -531,7 +531,7 @@ abstract contract ZetherLayer is MetaTokenBase {
     /// @notice The record `R` for `disclosure()`, always from state: inline (BUNDLE, single) or read from its SSTORE2
     ///         pointer (commit-reveal); empty for an unknown ref.
     function _transferEntryBody(bytes32 entryRef) internal view returns (bytes memory) {
-        address ptr = ZetherLib.$().entryPtrs[entryRef];
+        address ptr = ZetherLib.$().entryPtrs[entryRef].ptr;
         return ptr != address(0) ? SSTORE2.read(ptr) : ZetherLib.$().entries[entryRef];
     }
 

@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Vm.sol";
 import {PqzTaxFixture} from "./PqzTaxFixture.sol";
+import {TaxLanding} from "../helpers/TaxLanding.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {PqzOrigin} from "../../pqz/helpers/PqzOrigin.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
@@ -162,13 +163,42 @@ function payJson(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) pure returns (stri
 }
 
 /// The taxed confidential payment (PTX-0009, PTX-0011, PTX-0016, PTX-0030 to PTX-0035) on kinds 12 and 13. UNAUDITED.
-abstract contract PqzTaxBase is PqzTaxFixture {
+abstract contract PqzTaxBase is PqzTaxFixture, TaxLanding {
+    // ------------------------------------------------------------------ the words of the landing (PFS-0011)
+
+    function _landingToken() internal view override returns (address, address) {
+        return (address(tok), address(factory));
+    }
+
+    function _landingWords(Words w_, bool retire) internal override {
+        uint32 d = uint32(w_);
+        if (retire) return _retire(1);
+        bytes32 c = _uid();
+        vm.startPrank(issuer);
+        _t().setConfTaxClass(1, 1, [uint32(80_000), 70_000, 90_000][d], 0, false, 0, c);
+        _t().setConfMinAmt([uint64(10), 9, 11][d], c);
+        vm.stopPrank();
+        vm.prank(minter34);
+        _t().setConfFeeFloors([uint32(10_000), 9_000, 11_000][d], 0, c);
+    }
+
+    function _landTaxed(uint256 i, bool feeLeg) internal override returns (bytes32 ref, bytes memory words) {
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, feeLeg, true, i + 1);
+        ref = _land(t);
+        words = abi.encode(t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap, t.minAmt, t.feeRateLo, t.feeFloor);
+    }
+
+    function _landingOf(bytes32 ref) internal view override returns (uint16[3] memory) {
+        (,, IPqzTaxedPayment.TaxedLanding memory l) = _tax().taxedEntry(ref);
+        return [l.termsVersion, l.minAmtVersion, l.feeFloorsVersion];
+    }
+
     // ------------------------------------------------------------------ landing, on every form
 
     /// Every object of `t` read back from state after it landed as `ref`: the blobs byte for byte (`_mainRef`, `_feeRef`), the
     /// record on both, one pending slot per leg, the built readers, the sender's debit.
     function _checkLanded(IPqzTaxedPayment.PqzPayWithTaxArgs memory t, bytes32 ref) internal view {
-        (address main, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         bool a_ = t.vNetAuditor.length != 0;
         bool f = t.feePayee != 0;
         assertEq(_read(main), _mainRef(t), "the main blob");
@@ -716,7 +746,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         t = _pay(false, false, true, 2);
         (t.taxClass, t.validUntilBlock) = (9, 0);
         _refused(t, abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, GovernanceBits.TAX));
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(v.part, 1);
     }
 
@@ -835,7 +865,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         p.taxStatement(x, 0); // the view compares the terms too
         _class2(x);
         bytes32 ref = _land(x);
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(v.taxClass, 2, "the class its buyer named");
     }
 
@@ -921,7 +951,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         tok.setAuditorUA(carol, 1, _pqAuth(), uid);
         _refused(_pay(false, true, true, 1), _err(IPqzToken.AuditorAsParty.selector, carol));
         bytes32 ref = _land(_pay(false, true, false, 1));
-        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(ref);
         assertEq(abi.encode(v.auditorOn, v.auditorEpoch, v.auditorUA), abi.encode(false, 0, bytes32(0)));
     }
 
@@ -1182,7 +1212,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         assertEq(tok.balanceOf(MetaTxLib.SHIELD_POOL), tok.totalShielded() * SCALE);
         assertEq(tok.balanceOfUA(more[6]), 3 * SCALE, "txFee");
         assertEq(tok.balanceOf(vm.addr(VKEY)), 2 * SCALE, "the verifier fee");
-        (address main, IPqzTaxedPayment.TaxedBlobView memory b) = _tax().taxedEntry(ref);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory b,) = _tax().taxedEntry(ref);
         uint256 k;
         uint256 credits;
         for (uint256 i; i < l.length; ++i) {
@@ -1238,7 +1268,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         vm.recordLogs();
         bytes32 r1 = tok.mtxConfidentialTransferSingle(o, PROOF, _pqAuth(), "", vo);
         assertEq(_header(), _slice(so, 0, 640), "control: op 1");
-        (address blob, IPqzTaxedPayment.TaxedBlobView memory none) = _tax().taxedEntry(r1);
+        (address blob, IPqzTaxedPayment.TaxedBlobView memory none, IPqzTaxedPayment.TaxedLanding memory l) =
+            _tax().taxedEntry(r1);
+        assertEq(abi.encode(l), new bytes(96), "no number");
         assertEq(blob, address(0), "an op 1 entry is not taxed");
         assertEq(none.part, 0);
     }
@@ -1297,7 +1329,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             refs[i] = _land(_pay(false, true, true, i + 1));
         }
         for (uint32 i; i < 3; ++i) {
-            (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(refs[i]);
+            (, IPqzTaxedPayment.TaxedBlobView memory v,) = _tax().taxedEntry(refs[i]);
             assertEq(v.auditorUA, who[i]);
             assertEq(v.auditorEpoch, i);
             assertEq(tok.auditorUAOf(refs[i]), who[i]);

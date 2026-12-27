@@ -42,7 +42,8 @@ interface IZetherTaxToken {
     /// @notice ZTX-0023: what state keeps of a landed taxed payment beside its record `R` (`transferEntry`) and the sender's
     ///         memo. `taxClass` 0: no taxed payment. `fromUA` and `sendCounter` (before the increment) hash to the
     ///         `entryRef`; `envelopePayee`, `envelopeTax`: whether that envelope is present; `envelopeData`: the contract
-    ///         that holds them. Never the words the class had.
+    ///         that holds them. The words of the landing by their versions (PFS-0011: `confTaxClassAt`, `confMinAmtAt`,
+    ///         `confFeeFloorsAt`, 0 without a fee leg); `fee`: the public fee of its statement, 0 without a beneficiary (PFS-0017).
     struct TaxedEntry {
         bytes32 fromUA;
         uint64 sendCounter;
@@ -53,6 +54,10 @@ interface IZetherTaxToken {
         bool envelopeTax;
         bytes32 payId;
         address envelopeData;
+        uint16 termsVersion;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
+        uint256 fee;
     }
 
     /// @notice A taxed payment landed (ZTX-0024): the public fee is its one amount. `feePayee` 0: no hidden fee leg.

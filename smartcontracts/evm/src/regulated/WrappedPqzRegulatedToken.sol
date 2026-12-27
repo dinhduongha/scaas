@@ -2122,7 +2122,15 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MR);
     }
 
-    function taxedEntry(bytes32) external view returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record) {
+    function taxedEntry(bytes32)
+        external
+        view
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
         _forwardView(_MR);
     }
 

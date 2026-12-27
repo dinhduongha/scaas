@@ -234,6 +234,20 @@ library ConfTaxLib {
         if (p.feeRateLo != rate || p.feeFloor != floor) revert IConfidentialTax.FeeFloorMismatch();
     }
 
+    /// @notice PFS-0011: the versions of the words `requireTerms` compares, those in force now: class `id`'s terms, `minAmt` and, with a
+    ///         fee leg, the fee floors (0 without one).
+    function versionsNow(uint8 id, bool feeLeg)
+        public
+        view
+        returns (uint16 termsVersion, uint16 minAmtVersion, uint16 feeFloorsVersion)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        RegulatedLib.TaxClassState storage c = r.taxClasses[id];
+        termsVersion = Versions.inForce(c.version, c.eta);
+        minAmtVersion = Versions.inForce(r.minAmtVersion, r.minAmtEta);
+        if (feeLeg) feeFloorsVersion = Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta);
+    }
+
     /// @notice PTX-0009: every rule word of the call against the value in force.
     function requirePqzTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) public view {
         PaymentTerms memory p;
