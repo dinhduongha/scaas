@@ -3292,6 +3292,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     pool_self_relay(&sdk, &seed, roll.await.unwrap(), 3_000_000).await;
     let doors = conf.zether_anon_relayers("anvil".into(), token.clone());
     let p = conf.zether_anon_deposit_hidden(ZetherAnonDepositHidden {
+        own_account: None,
+        own_link: None,
         seed: seed.clone(),
         account: 0,
         chain: "anvil".into(),
@@ -3301,7 +3303,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
-        relayer: doors.await.unwrap().remove(0),
+        relayer: Some(doors.await.unwrap().remove(0)),
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
@@ -3345,6 +3347,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     let doors = doors.await.unwrap();
     assert_eq!(doors[0].fee, PoolGate::FEE);
     let spend = |ua: &str, root, leg, to: &str, v: &str| ZetherAnonWithdraw {
+        own_account: None,
+        own_link: None,
         scan: scan_of(ua, None),
         note: ZetherAnonNoteRef::Root { root },
         position: root,
@@ -3386,6 +3390,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     // a hidden amount of the hidden deposit, read by its recipient alone
     let doors = conf.zether_anon_withdraw_relayers("anvil".into(), token.clone(), true);
     let p = conf.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
+        own_account: None,
+        own_link: None,
         scan: scan_of(&ua0, Some(0)),
         note: ZetherAnonNoteRef::Root {
             root: hidden[0].root,
@@ -3410,6 +3416,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     // the other own note taken back whole
     let before = units(&holder);
     let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        own_account: None,
         scan: scan_of(&me, None),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: mine[1].root },
@@ -3601,6 +3608,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         (note.label, ZetherAnonNoteState::Excluded)
     );
     let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        own_account: None,
         scan: scan(),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: note.root },

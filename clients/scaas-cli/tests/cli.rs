@@ -3107,7 +3107,7 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
 /// ZAP-0082; the L6 plan's controller call 2): a call that can prove, sign, seal or send on any path, a first receive's
 /// included, and one that shows a row and acts on the answer. `op`: the CLI's confirm of what the call returns, before it is
 /// submitted; `sign`: asked before the SDK call. An `EXCLUDED` call is here too, with the class its command would have.
-const POOL_CONFIRMS: [(&str, &str); 31] = [
+const POOL_CONFIRMS: [(&str, &str); 32] = [
     ("Admin::sign_zether_auditor_list_consent", "sign"),
     ("Admin::zether_anon_exclude", "op"),
     ("Admin::zether_anon_set_asp_root", "op"),
@@ -3139,6 +3139,7 @@ const POOL_CONFIRMS: [(&str, &str); 31] = [
     ("Confidential::zether_anon_withdraw_next", "op"),
     ("Op::resend_linked", "sign"),
     ("Op::revise", "op"),
+    ("Op::submit_bls_multi_linked", "sign"),
     ("Op::submit_linked", "sign"),
 ];
 
@@ -3713,6 +3714,7 @@ fn every_signing_command_asks_first() {
                 "op hand-off" => Run::Session(prepared(), json!(["op", "hand-off", "--prepared", "p"])),
                 "op bls-multi-part" => Run::Session(prepared(), json!(["op", "bls-multi-part", "--prepared", "p", "--member", sg])),
                 "op submit-bls-multi" => Run::Session(prepared(), json!(["op", "submit-bls-multi", "--prepared", "p", "--quote", "q", "--parts", "[]", "--surplus", "false"])),
+                "op submit-bls-multi-linked" => Run::Session(prepared(), json!(["op", "submit-bls-multi-linked", "--prepared", "p", "--quote", "q", "--parts", "[]", "--surplus", "false"])),
                 "op bls-multi-pop-part" => Run::One(s(&["op", "bls-multi-pop-part", "--member", &sg])),
                 "op register-bls-multi" => Run::Session(prepared(), json!(["op", "register-bls-multi", "--chain", "local", "--key-data", "0x00", "--parts", "[]", "--quote", "q"])),
                 "account submit-registry-write" => {

@@ -1828,9 +1828,11 @@ contract; its eight tests and six mutants are this task's, at the SDK.
   attempt and `resend`; the gas rule; the quote and the submit agreeing for every entry and path.
 - **The CLI's option.** One way per command and no new global option: where the SDK's request carries the choice
   (both withdraws, `zether-anon-withdraw-next`, the hidden deposit, the taxed payment's two commands), the flag
-  derived from that field, planned `--own-account <address>`; where the path alone carries it (the public deposit, the
-  ragequit and the depositor's half of the cooperative exit, the ASP root), the built `--path` naming that account. A
-  relayer option beside it is the SDK's `Argument`.
+  derived from that field, planned `--own-account <address>`; for the public deposit, the ragequit and the depositor's
+  half of the cooperative exit, and the ASP root, the built `--path` naming that account and no second flag. The path
+  alone carries the choice of the public deposit; the other three read the gateways' listing in their prepare, before
+  any path is known, so their request carries it too and the command fills it from `--path` (corrected 2026-12-27 to the
+  code). A relayer option beside it is the SDK's `Argument`.
 - **The CLI adds no logic.** It prints the SDK's review line that names the account and the link, asks apart from the
   review's confirm where the SDK asks, and passes the printed address and no other (Task 7's linked calls, for every
   entry now). `--yes` answers that prompt as Task 7 has it, until question 1 is answered. On `SubmitPathNone` it

@@ -105,7 +105,7 @@ fn exported_async() -> BTreeSet<(String, String)> {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [(&str, &str); 53] = [
+const ZETHER_POOL_UNTIL_L6: [(&str, &str); 54] = [
     // an auditor's read of a balance entry (ABS-0016)
     ("Confidential", "zether_audit_read"),
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
@@ -160,6 +160,7 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 53] = [
     ("Confidential", "zether_anon_withdraw_state"),
     ("Op", "resend_linked"),
     ("Op", "revise"),
+    ("Op", "submit_bls_multi_linked"),
     ("Op", "submit_linked"),
 ];
 

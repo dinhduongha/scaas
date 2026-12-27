@@ -31,8 +31,8 @@ use super::{read, ZETHER_KIND};
 use crate::op::pool_door::{relayers, Door, Priced};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
-    addr20, dec, evm, field, final_block, hex, unhex, Draft, Key, KeyRef, Op, Prepared, Reads,
-    ReviewField, Source,
+    addr20, dec, evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, Key, KeyRef, Op,
+    Prepared, Reads, ReviewField, Source,
 };
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
@@ -157,8 +157,16 @@ pub struct ZetherAnonDepositHidden {
     pub valid_until_block: u64,
     #[serde(default)]
     pub dummy: bool,
-    /// the gateway the person confirmed, with its payee and its fee
-    pub relayer: ZetherAnonRelayer,
+    /// the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+    #[serde(default)]
+    pub relayer: Option<ZetherAnonRelayer>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// the nested transfer's auditor copy; absent, the token's mode decides
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
@@ -1136,6 +1144,7 @@ async fn deposit_hidden(
     sdk: &Arc<Sdk>,
     r: ZetherAnonDepositHidden,
 ) -> Result<Arc<Prepared>, SdkError> {
+    crate::op::pool_door::no_own(r.own_account.as_ref(), r.own_link.as_ref())?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let v = units(&r.amount)?;
     super::pool_srs::ready()?;
@@ -1149,7 +1158,8 @@ async fn deposit_hidden(
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
     let t = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     let words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
-    let door = confirmed_door(&at, &r.relayer, t.confidential_fee).await?;
+    let relayer = r.relayer.as_ref().ok_or(SdkError::Argument)?;
+    let door = confirmed_door(&at, relayer, t.confidential_fee).await?;
     let signer = KeyRef::Ua {
         seed: r.seed.clone(),
         kind: ZETHER_KIND,

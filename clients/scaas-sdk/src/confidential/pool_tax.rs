@@ -32,7 +32,9 @@ use super::zether_tax_read::{
 use crate::op::pool_door::{tax_doors, Door, Job, TaxDoor};
 use crate::op::row::{Counted, Ends, PoolAttempt, PoolRow};
 use crate::op::state;
-use crate::op::{evm, final_block, hex, Draft, KeyRef, Op, Prepared, ReviewField, NATIVE_EVM};
+use crate::op::{
+    evm, final_block, hex, ConfirmPayerLink, Draft, KeyRef, Op, Prepared, ReviewField, NATIVE_EVM,
+};
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::tax_read::{HiddenFee, KemCache, TaxPayment};
 use scaas_ua::facade::zether_pool::typed::{pay_with_tax, PoolDomain};
@@ -68,6 +70,13 @@ pub struct ZetherAnonTaxPay {
     /// the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
     #[serde(default)]
     pub gateway: Option<u32>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
@@ -356,6 +365,7 @@ async fn plan(
     fresh: bool,
     reported: Option<&str>,
 ) -> Result<Result<Plan, ZetherTaxReview>, SdkError> {
+    crate::op::pool_door::no_own(r.own_account.as_ref(), r.own_link.as_ref())?;
     super::pool_srs::ready()?;
     let sdk = at.sdk;
     if r.payment.is_empty()

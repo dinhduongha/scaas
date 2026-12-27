@@ -25,11 +25,12 @@ use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::op::follow;
-use crate::op::pool_door::{intent_id, relayers, status, Door, Job, Priced};
+use crate::op::pool_door::{intent_id, no_own, relayers, status, Door, Job, Priced};
 use crate::op::row::{Ends, PoolAttempt, PoolRow};
 use crate::op::state::{self, Row};
 use crate::op::{
-    evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, KeyRef, Op, Prepared,
+    ReviewField, Source,
 };
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
@@ -72,7 +73,15 @@ pub struct ZetherAnonWithdraw {
     pub amount: String,
     /// the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
     /// attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+    #[serde(default)]
     pub relayers: Vec<ZetherAnonRelayer>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// under `CREATOR`: whom the change pays; none: the wallet itself
     #[serde(default)]
     pub payee: Option<AnonPayee>,
@@ -99,7 +108,15 @@ pub struct ZetherAnonWithdrawHidden {
     /// `Y_rcpt`, `0x` + 256 hex
     pub y_rcpt: String,
     pub amount: String,
+    #[serde(default)]
     pub relayers: Vec<ZetherAnonRelayer>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// the auditor's copy; absent, the token's mode decides
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
@@ -1068,6 +1085,8 @@ struct First {
     recipient: String,
     amount: String,
     relayers: Vec<ZetherAnonRelayer>,
+    own_account: Option<String>,
+    own_link: Option<ConfirmPayerLink>,
     payee: Option<AnonPayee>,
     confirmed: Option<AnonPayeeTerms>,
     change: Option<String>,
@@ -1075,6 +1094,7 @@ struct First {
 }
 
 async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
+    no_own(r.own_account.as_ref(), r.own_link.as_ref())?;
     let recipient = hex(&word(&r.recipient)?);
     let change = r.change.as_deref().map(units).transpose()?;
     if change.is_some() && r.payee.is_none() {
@@ -1154,6 +1174,8 @@ impl super::Confidential {
             recipient: req.recipient,
             amount: req.amount,
             relayers: req.relayers,
+            own_account: req.own_account,
+            own_link: req.own_link,
             payee: req.payee,
             confirmed: req.confirmed,
             change: req.change,
@@ -1188,6 +1210,8 @@ impl super::Confidential {
                     recipient: req.recipient,
                     amount: req.amount,
                     relayers: req.relayers,
+                    own_account: req.own_account,
+                    own_link: req.own_link,
                     payee: req.payee,
                     confirmed: req.confirmed,
                     change: req.change,
@@ -1204,7 +1228,13 @@ impl super::Confidential {
     /// `Argument`: a job of it read `dead`, or it ended (a new withdraw is a new call), a chosen change the new fee does not
     /// leave ([`Op::revise`]), a taxed payment, whose next attempt is [`Self::zether_anon_tax_pay`]'s, no witness at the head; `WalletLocked`: the wallet's pool was not opened in this session. In each
     /// of them nothing is proved or posted and the sent attempts are followed on.
-    pub async fn zether_anon_withdraw_next(&self, op: String) -> Result<Arc<Prepared>, SdkError> {
+    pub async fn zether_anon_withdraw_next(
+        &self,
+        op: String,
+        own_account: Option<String>,
+        own_link: Option<ConfirmPayerLink>,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        no_own(own_account.as_ref(), own_link.as_ref())?;
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk

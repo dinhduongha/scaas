@@ -116,6 +116,8 @@ impl Pass {
         };
         let native = |i| format!("0x{}{}", "00".repeat(12), &relayer(i)[2..]);
         let mut r = ZetherAnonWithdraw {
+            own_account: None,
+            own_link: None,
             scan: self.d.scan_of(&self.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: self.at },
             position: self.live_at().await,
@@ -140,6 +142,8 @@ impl Pass {
         }
         let (recipient, y_rcpt) = self.account();
         api.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
+            own_account: r.own_account,
+            own_link: r.own_link,
             scan: r.scan,
             note: r.note,
             position: r.position,
@@ -188,7 +192,8 @@ impl Pass {
     }
 
     async fn next(&self, op: &str) -> Result<Arc<Prepared>, SdkError> {
-        self.d.r.api().zether_anon_withdraw_next(op.into()).await
+        let api = self.d.r.api();
+        api.zether_anon_withdraw_next(op.into(), None, None).await
     }
 
     fn posts(&self) -> Vec<usize> {
@@ -898,7 +903,7 @@ async fn pool_relayer_held_by_first_account() {
     let after = s.d.r.reopened().await;
     s.scan(&after).await;
     let api = after.confidential();
-    let r = api.zether_anon_withdraw_next(id.clone()).await;
+    let r = api.zether_anon_withdraw_next(id.clone(), None, None).await;
     assert_eq!(code(r), "NoFreeRelayer", "after a restart");
     set(&a0, None);
     assert_eq!(next(&id).await, "NoFreeRelayer", "no answer");
@@ -1055,6 +1060,8 @@ async fn hidden_withdraw_credits_its_recipient() {
     let before = s.now().await;
     let (recipient, y_rcpt) = s.account();
     let of = |recipient: String, auditor| ZetherAnonWithdrawHidden {
+        own_account: None,
+        own_link: None,
         scan: s.d.scan_of(&s.d.r.ua),
         note: ZetherAnonNoteRef::Root { root: s.at },
         position: s.at,
@@ -1130,6 +1137,8 @@ async fn hidden_withdraw_shows_the_auditor_copy() {
         put_word(c, &t, &at, &w);
         let before = s.now().await;
         let r = ZetherAnonWithdrawHidden {
+            own_account: None,
+            own_link: None,
             scan: s.d.scan_of(&s.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: s.at },
             position: s.at,
@@ -1446,7 +1455,7 @@ async fn chosen_change_kept_and_revised() {
         let revise = |s: &Arc<Sdk>, q: Option<u64>, w: Option<u64>| {
             let (s, op) = (s.clone(), op.clone());
             let text = |x: Option<u64>| x.map(|x| x.to_string());
-            async move { s.op().revise(op, text(q), text(w)).await }
+            async move { s.op().revise(op, text(q), text(w), None, None).await }
         };
         // its requests are a made one's (BCF-0003)
         let trace = || {
@@ -1477,7 +1486,7 @@ async fn chosen_change_kept_and_revised() {
         let again = s.d.r.reopened().await;
         let next = |s: &Arc<Sdk>| {
             let (api, op) = (s.confidential(), op.clone());
-            async move { api.zether_anon_withdraw_next(op).await }
+            async move { api.zether_anon_withdraw_next(op, None, None).await }
         };
         assert_eq!(code(next(&again).await), "WalletLocked", "not scanned yet");
         s.scan(&again).await;
@@ -1527,7 +1536,9 @@ async fn revise_and_submit_refused_elsewhere() {
     let before = s.now().await;
     for id in [&dep, &op] {
         let o = s.sdk().op();
-        let r = o.revise(id.clone(), Some("68".into()), None).await;
+        let r = o
+            .revise(id.clone(), Some("68".into()), None, None, None)
+            .await;
         s.nothing(r, "Argument", &before, "no chosen change").await;
     }
     let x = s.next(&op).await.unwrap();
@@ -1620,6 +1631,7 @@ async fn entry_above_the_block_refused_before_the_scan() {
     let api = s.d.r.api();
     let deposit = crate::confidential::pool_deposit::tests::hidden(&s.d, 100).await;
     let exit = crate::confidential::pool_ragequit::ZetherAnonRagequit {
+        own_account: None,
         scan: s.d.scan_of(&s.d.r.ua),
         key: s.d.public(100).key,
         note: ZetherAnonNoteRef::Root { root: s.at },
@@ -1665,4 +1677,41 @@ async fn the_same_withdraw_again_is_no_second_payment() {
             .await;
     }
     s.prepare(ask(false, 30)).await.unwrap();
+}
+
+/// ZAP-0059 "The own account": until its send is built (L6 Task 26) a call that names it, or its confirmation, is refused by name with
+/// nothing read, proved or sent; the same calls without it are the control.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_is_refused_until_built() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let own = Some(relayer(4));
+    let link = own.clone().map(|payer| ConfirmPayerLink { payer });
+    let before = s.now().await;
+    for hidden in [false, true] {
+        for (own, link) in [(own.clone(), None), (None, link.clone())] {
+            forget(&s.d.r.c);
+            forget(&s.d.g);
+            let r = s.prepare_of(ask(hidden, 30), |r| {
+                (r.own_account, r.own_link) = (own, link)
+            });
+            s.nothing(r.await, "FeatureMissing", &before, "named").await;
+            assert_eq!(gateway_asked(&s.d.g), 0);
+        }
+    }
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let op = s.send(s.sdk(), &p).await;
+    let before = s.now().await;
+    let r =
+        s.d.r
+            .api()
+            .zether_anon_withdraw_next(op.clone(), own.clone(), link.clone())
+            .await;
+    s.nothing(r, "FeatureMissing", &before, "the next attempt")
+        .await;
+    let r = s
+        .sdk()
+        .op()
+        .revise(op, Some("68".into()), None, own, link)
+        .await;
+    s.nothing(r, "FeatureMissing", &before, "a revision").await;
 }

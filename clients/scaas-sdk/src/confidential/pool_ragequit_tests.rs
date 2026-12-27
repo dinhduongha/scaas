@@ -44,6 +44,7 @@ impl D {
 
     fn exit(&self, scan: ZetherAnonScanRequest, kind: u16, root: u64) -> ZetherAnonRagequit {
         ZetherAnonRagequit {
+            own_account: None,
             key: KeyRef::Ua {
                 seed: scan.seed.clone(),
                 kind,
@@ -225,6 +226,7 @@ async fn cooperative_exit_across_two_wallets() {
     let f = made.remove(0);
 
     let sign = |handoff: ZetherAnonRagequitHandoff, value: &str| ZetherAnonRagequitSign {
+        own_account: None,
         scan: d.scan_of(&d.r.ua),
         key: d.public(1).key,
         handoff,
@@ -617,6 +619,7 @@ mod group {
             value: &str,
         ) -> Result<Arc<Prepared>, SdkError> {
             let q = ZetherAnonRagequitSign {
+                own_account: None,
                 scan: ZetherAnonScanRequest {
                     seed: seed.into(),
                     ..d.scan_of(ua)

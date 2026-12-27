@@ -203,16 +203,28 @@ impl Counted {
     }
 }
 
-/// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
-/// the withdrawal. The account is public, so the chain ties it to the withdrawal.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the entry. The account is public, so the chain ties it to the entry.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+#[serde(deny_unknown_fields)]
 pub struct ConfirmPayerLink {
     /// the payer's address
     pub payer: String,
+}
+
+/// The user's own account in place of a gateway (ZAP-0059 "The own account"). `FeatureMissing`: its send is not built yet (L6 Task
+/// 26), so a call that names it is refused by name before anything is read.
+#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+pub(crate) fn no_own(
+    account: Option<&String>,
+    link: Option<&ConfirmPayerLink>,
+) -> Result<(), SdkError> {
+    match account.is_some() || link.is_some() {
+        true => Err(SdkError::FeatureMissing),
+        false => Ok(()),
+    }
 }
 
 impl ConfirmPayerLink {
@@ -666,7 +678,8 @@ pub(crate) async fn standalone_write(
 impl super::Op {
     /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059, PQP-0093): its next attempt with another
     /// `change`, another `payout` or both, prepared as `zether_anon_withdraw_next` or `pqz_anon_withdraw_next` prepares one. Only its
-    /// `submit` replaces what the operation keeps. That call's refusals; `Argument` also for an operation without a chosen change
+    /// `submit` replaces what the operation keeps. `own_account` and `own_link` as on `zether_anon_withdraw_next`, `Argument` for a PQZ
+    /// operation. That call's refusals; `Argument` also for an operation without a chosen change
     /// and for a revision the note, the fees and the two amounts do not add up for.
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub async fn revise(
@@ -674,6 +687,8 @@ impl super::Op {
         op: String,
         change: Option<String>,
         payout: Option<String>,
+        own_account: Option<String>,
+        own_link: Option<ConfirmPayerLink>,
     ) -> Result<std::sync::Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
@@ -682,9 +697,14 @@ impl super::Op {
                 let revise = Some((change, payout));
                 #[cfg(feature = "pqz")]
                 if super::state::row(&sdk, &op).await?.pqz_pool.is_some() {
+                    // the PQZ pool's own account is its carrier's, named on its own calls
+                    if own_account.is_some() || own_link.is_some() {
+                        return Err(SdkError::Argument);
+                    }
                     return crate::confidential::pqz_pool::spend::again(&sdk, &op, None, revise)
                         .await;
                 }
+                no_own(own_account.as_ref(), own_link.as_ref())?;
                 #[cfg(feature = "zether-anon")]
                 return crate::confidential::pool_withdraw::again(&sdk, &op, revise).await;
                 #[cfg(not(feature = "zether-anon"))]

@@ -62,7 +62,7 @@ TASKS["7"] = [
     ),
     (
         "cli-revise-drops-the-revision",
-        [(_CALLS, "crate::revise(cx, op, change, payout).await?", "crate::revise(cx, op, change.and(None), payout).await?")],
+        [(_CALLS, "crate::revise(cx, op, change, payout, own_account).await?", "crate::revise(cx, op, change.and(None), payout, own_account).await?")],
         _CHANGE,
         "left: \"Argument\"",
     ),
@@ -79,10 +79,10 @@ TASKS["7"] = [
         [
             (
                 _CALLS,
-                "Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await?, of: Some(op) }",
-                "match sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await {\n"
+                "Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, None).await?, of: Some(op) }",
+                "match sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), None, None).await {\n"
                 "            Ok(p) => Withdraw { p, of: Some(op) },\n"
-                "            Err(_) => crate::revise(cx, op, Some(\"4\".into()), None).await?,\n        }",
+                "            Err(_) => crate::revise(cx, op, Some(\"4\".into()), None, own_account).await?,\n        }",
             )
         ],
         _CHANGE,
