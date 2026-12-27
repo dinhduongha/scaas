@@ -241,7 +241,7 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 58] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 45] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
@@ -257,21 +257,13 @@ const ZETHER_POOL_UNTIL_L6: [&str; 58] = [
     "Confidential::zether_anon_load_reference",
     "Confidential::zether_anon_notes",
     "Confidential::zether_anon_payee_terms",
-    "Confidential::zether_anon_publish_kem",
-    "Confidential::zether_anon_publish_request",
     "Confidential::zether_anon_published_request",
     "Confidential::zether_anon_ragequit",
     "Confidential::zether_anon_ragequit_prove",
     "Confidential::zether_anon_ragequit_sign",
     "Confidential::zether_anon_ready",
-    "Confidential::zether_anon_receive_next",
-    "Confidential::zether_anon_receive_owed",
-    "Confidential::zether_anon_receive_quote",
-    "Confidential::zether_anon_receive_resume",
-    "Confidential::zether_anon_receive_submit",
     "Confidential::zether_anon_relayers",
     "Confidential::zether_anon_replay",
-    "Confidential::zether_anon_request",
     "Confidential::zether_anon_resend_opening",
     "Confidential::zether_anon_scan",
     "Confidential::zether_anon_tax_pay",
@@ -294,11 +286,6 @@ const ZETHER_POOL_UNTIL_L6: [&str; 58] = [
     "Op::resend_linked",
     "Op::revise",
     "Op::submit_linked",
-    "ZetherAnonReceive::call",
-    "ZetherAnonReceive::group",
-    "ZetherAnonReceive::review",
-    "ZetherAnonReceive::steps",
-    "ZetherAnonReceive::terms",
     "ZetherAnonViewKey::scope",
     "ZetherAnonViewKey::shown",
 ];
@@ -3672,6 +3659,17 @@ fn every_signing_command_asks_first() {
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
+                "confidential zether-anon-receive-submit" => {
+                    let plan = json!(["--as", "r", "confidential", "zether-anon-publish-kem", "--seed", seed, "--key", ua, "--chain", "local",
+                        "--token", token, "--version", "1", "--payer", nk]);
+                    let quote = json!(["--as", "q", "confidential", "zether-anon-receive-quote", "--plan", "r"]);
+                    Run::Session(vec![plan, quote], json!(["confidential", "zether-anon-receive-submit", "--plan", "r", "--quote", "q"]))
+                }
+                "confidential zether-anon-receive-resume" => {
+                    let req = json!({"seed": seed, "key": ua_key, "chain": "local", "token": token, "version": 1});
+                    Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "confidential", "zether-anon-receive-resume", "--req", &req.to_string(),
+                        "--group", "g"]))
+                }
                 "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
                     json!({"req": zero::<scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest>(), "entries": []})),
                 "confidential zether-tax-invoice" => {
@@ -4363,6 +4361,15 @@ fn amount_flags_name_the_process_list() {
     assert_eq!(noted, 8);
 }
 
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/receive_tests.rs"]
+mod receive_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/registration_tests.rs"]
+mod registration_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/registry_world.rs"]
+mod registry_world;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/zether_world.rs"]
 mod zether_world;

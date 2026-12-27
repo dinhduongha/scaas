@@ -3,7 +3,7 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, H};
+use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::*;
@@ -697,13 +697,11 @@ calls! { cx;
         let acc = sdk(cx)?.account();
         let v = acc.review_register(r).await?;
         cx.confirm(unsigned(&v))?;
-        acc.prepare_register(v).await?
+        let ws = acc.prepare_register(v.clone()).await?;
+        (v, ws)
     };
-    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => match sdk(cx)?.account().quote_registry_write(write.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => Out::Json(json!({"landed": true})) };
-    "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => {
-        cx.confirm(json!({"review": review(&write.0.review()), "quote": quote.0, "write": write.0.id(), "chain": write.0.chain(), "entry": write.0.entry(), "ua": write.0.ua()}))?;
-        { let op = sdk(cx)?.account().submit_registry_write(write.0, quote.0).await?; cx.sent(op).await }
-    };
+    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => match crate::quote_write(cx, write.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => Out::Json(json!({"landed": true})) };
+    "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => crate::submit_write(cx, write.0, quote.0).await?;
     "account registration-of" "Account::registration_of" {chain: String, ua: String} => js(sdk(cx)?.account().registration_of(chain, ua).await?);
     "account prepare-kem-repair" "Account::prepare_kem_repair" {key: KeyRef, chain: String, payer: KeyRef} @op => sdk(cx)?.account().prepare_kem_repair(key, chain, payer).await?.into_iter().collect::<Vec<_>>();
     "account prepare-set-kem-key" "Account::prepare_set_kem_key" {key: KeyRef, chain: String, version: u64, payer: KeyRef} @op => sdk(cx)?.account().prepare_set_kem_key(key, chain, version, payer).await?.into_iter().collect::<Vec<_>>();
@@ -863,6 +861,43 @@ calls! { cx;
     };
     "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
+    "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: ZetherAnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;
+        Receive { plan, req: r, owed: false }
+    };
+    "confidential zether-anon-request" "Confidential::zether_anon_request" (r: ZetherAnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().zether_anon_request(r.clone()).await?;
+        Receive { plan, req: r, owed: false }
+    };
+    "confidential zether-anon-publish-request" "Confidential::zether_anon_publish_request" (r: ZetherAnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().zether_anon_publish_request(r.clone()).await?;
+        Receive { plan, req: r, owed: false }
+    };
+    "confidential zether-anon-receive-quote" "Confidential::zether_anon_receive_quote" {plan: H<Arc<ZetherAnonReceive>>} => match sdk(cx)?.confidential().zether_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
+    // the terms are the plan's own, as this confirm shows them
+    "confidential zether-anon-receive-submit" "Confidential::zether_anon_receive_submit" {plan: H<Arc<ZetherAnonReceive>>, quote: Option<H<SubmitQuote>>} @sign => {
+        let (mut shown, quote) = (crate::plan_shown(&plan.0), quote.map(|q| q.0));
+        crate::set(&mut shown, "quote", json!(quote));
+        cx.confirm(shown)?;
+        let terms = plan.0.terms();
+        js(sdk(cx)?.confidential().zether_anon_receive_submit(plan.0, quote, terms).await?)
+    };
+    "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: ZetherAnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
+    "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: ZetherAnonReceiveRequest, group: String} @op => {
+        let next = sdk(cx)?.confidential().zether_anon_receive_next(req.clone(), group).await?;
+        next.map(|plan| Receive { plan, req, owed: true })
+    };
+    "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: ZetherAnonReceiveRequest, group: String} @sign => {
+        let owed = sdk(cx)?.confidential().zether_anon_receive_owed(req.clone()).await?;
+        cx.ask(json!({"owed": owed.iter().find(|o| o.group == group),
+            "note": "the step is signed and sent on the confirmation this process holds of its call"}), "this step was not signed or sent")?;
+        js(sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?)
+    };
+    "zether-anon-receive group" "ZetherAnonReceive::group" {plan: H<Arc<ZetherAnonReceive>>} => named("group", plan.0.group());
+    "zether-anon-receive call" "ZetherAnonReceive::call" {plan: H<Arc<ZetherAnonReceive>>} => named("call", plan.0.call());
+    "zether-anon-receive steps" "ZetherAnonReceive::steps" {plan: H<Arc<ZetherAnonReceive>>} => named("steps", plan.0.steps());
+    "zether-anon-receive terms" "ZetherAnonReceive::terms" {plan: H<Arc<ZetherAnonReceive>>} => named("terms", plan.0.terms());
+    "zether-anon-receive review" "ZetherAnonReceive::review" {plan: H<Arc<ZetherAnonReceive>>} => named("review", review(&plan.0.review()));
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
