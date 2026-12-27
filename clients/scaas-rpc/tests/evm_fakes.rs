@@ -48,6 +48,7 @@ async fn call(c: &EvmPool) -> Result<Bytes, SimError> {
         alloy::rpc::types::TransactionRequest::default()
             .to(Address::ZERO)
             .input(Bytes::new().into()),
+        alloy::eips::BlockNumberOrTag::Latest,
     )
     .await
 }

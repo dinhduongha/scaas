@@ -16,6 +16,7 @@ pub mod guard;
 pub mod gwauth;
 pub mod indexer;
 pub mod keys;
+pub mod mark;
 pub mod mesh;
 pub mod metatx;
 pub mod nonce;

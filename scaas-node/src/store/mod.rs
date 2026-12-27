@@ -207,8 +207,8 @@ pub fn check_transition(from: State, to: State, f: &Fields) -> Result<()> {
     if !matches!(to, Signed | Broadcast) && f.tx_hash.is_some() {
         return refuse("tx_hash is journaled only on signed or broadcast");
     }
-    if f.uncounted && (from, to) != (Leased, Queued) {
-        return refuse("only a put-back (leased -> queued) counts no attempt");
+    if f.nonce_tx && to != Signed {
+        return refuse("a nonce's first hash is kept only on signed");
     }
     Ok(())
 }
@@ -236,13 +236,15 @@ pub struct NewJob {
     pub origin: Origin,
     pub client_ref: Option<String>,
     pub chain_key: String,
-    /// `metatx` | `call` | `signed_op` (CHECK trong DDL).
+    /// `metatx` | `ua_metatx` | `call` | `pqz_call` | `signed_op` (a CHECK of the table).
     pub kind: String,
     pub digest: Option<[u8; 32]>,
     pub payload: Vec<u8>,
     pub payload_hash: [u8; 32],
     /// unix s.
     pub valid_until: i64,
+    /// A pool job's block bound (NODE-JOB-0030), a `uint256` big-endian; bytewise order is the number's.
+    pub valid_until_block: Option<[u8; 32]>,
     pub lane_hint: Option<String>,
     /// `restricted` | `open` | `public`.
     pub bus_scope: String,
@@ -265,6 +267,8 @@ pub struct JobRow {
     pub payload: Option<Vec<u8>>,
     pub payload_hash: Option<Vec<u8>>,
     pub valid_until: i64,
+    /// 32 bytes big-endian (`NewJob::valid_until_block`).
+    pub valid_until_block: Option<Vec<u8>>,
     pub lane_hint: Option<String>,
     pub bus_scope: String,
     pub private_window_secs: i64,
@@ -316,9 +320,8 @@ pub struct Fields {
     pub outer_nonce: Option<i64>,
     pub tx_hash: Option<String>,
     pub error: Option<String>,
-    /// PWR-0014 step 4 (as NODE-JOB-0022's verdict put-back): a `leased -> queued` put-back that counts no attempt, writing
-    /// `attempt_count - 1` in its own state write (the lease counted one).
-    pub uncounted: bool,
+    /// NODE-STO-0011: `signed` also keeps `tx_hash` as the first hash its nonce can settle by (an EVM door row).
+    pub nonce_tx: bool,
 }
 
 /// Ba trạng thái của `transition` (§9.1, review H3).
@@ -359,6 +362,17 @@ pub struct JobEvent {
     pub signer: Option<String>,
     pub error: Option<String>,
     pub at: i64,
+}
+
+/// A hash the outer nonce of a journaled row can settle by (NODE-STO-0011 `pool_nonce_tx`).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct NonceTx {
+    pub tx_hash: String,
+    /// `operation` | `gap_filler`.
+    pub kind: String,
+    pub job_uid: i64,
+    /// `meta`'s restore epoch when the row was written.
+    pub restore_epoch: i64,
 }
 
 /// Danh tính store trên mỗi trang feed (R93) và ở `/v1/info`.
@@ -494,6 +508,8 @@ pub struct ChainRow {
     pub dex: Option<String>,
     pub gossip: bool,
     pub exclusive_ms: i64,
+    /// How far ahead a pool job's deadline may lie (NODE-JOB-0030).
+    pub pool_max_valid_for_secs: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
@@ -580,6 +596,8 @@ pub struct NamespaceRow {
     pub state: String,
     pub allow_call: bool,
     pub max_live_jobs: i64,
+    /// The namespace's budget of proof work on unsigned pool jobs (NODE-JOB-0030).
+    pub pool_work_per_minute: i64,
     /// Chain được cấp, sắp xếp.
     pub chains: Vec<String>,
 }
@@ -816,12 +834,24 @@ pub trait Backend: Send + Sync {
     /// path's journal (T21 L63b, owner O8 2026-11-16: the node's own jobs, namespace `~node`).
     async fn lane_journal(&self, chain_key: &str, lane: &str) -> Result<Vec<JobRow>>;
 
-    /// Plan T28 (the node's own queue for `/v1/ops`): the `queued` rows of `namespace` on `chain_key` with `hold = 0`, oldest
-    /// first, at most `limit`.
+    /// The lease of NODE-GW-0011: the `queued` rows of `namespace` on `chain_key` that `lane` may send at second `now`, by their
+    /// last entry into `queued` (`updated_at` of such a row), then `uid`, at most `limit`.
     async fn queued_jobs(
         &self,
         namespace: &str,
         chain_key: &str,
+        lane: &str,
+        now: i64,
+        limit: i64,
+    ) -> Result<Vec<JobRow>>;
+    /// Those of them whose `valid_until` passed before `now`, by `uid` after `after`, at most `limit`: the expiry step's.
+    async fn expired_jobs(
+        &self,
+        namespace: &str,
+        chain_key: &str,
+        lane: &str,
+        now: i64,
+        after: i64,
         limit: i64,
     ) -> Result<Vec<JobRow>>;
 
@@ -844,6 +874,25 @@ pub trait Backend: Send + Sync {
         hash: &str,
         now_ms: i64,
     ) -> Result<Option<i64>>;
+    /// NODE-STO-0011: keep `hash` as one the lane's `nonce` can settle by, committed before it is sent, `kind` `operation` or
+    /// `gap_filler`, with the store's restore epoch and fencing; a hash kept already stays as it was. `why`: the reason a
+    /// gap-filler takes the nonce, written to the job row with it.
+    #[allow(clippy::too_many_arguments)]
+    async fn keep_nonce_tx(
+        &self,
+        chain_key: &str,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        kind: &str,
+        job_uid: i64,
+        why: Option<&str>,
+    ) -> Result<()>;
+    /// Drop the hashes of the lane's nonces below `below`, each settled, but for one a job is still in flight at. A row that leaves
+    /// its nonce drops them in its own transition; this is for a job that ended `consumed` before the nonce had a receipt.
+    async fn drop_nonce_txs(&self, chain_key: &str, lane: &str, below: i64) -> Result<()>;
+    /// The hashes kept at the lane's `nonce`, in the order they were written.
+    async fn nonce_txs(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<Vec<NonceTx>>;
     /// PWR-0014 step 4: the send rows (namespace `~node`) of `client_ref` on `chain_key`, oldest first: the send count is their
     /// number, read here and never held in memory.
     async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>>;

@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
+use alloy::eips::BlockNumberOrTag;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::providers::Provider;
 use alloy::rpc::types::{Filter, Log, TransactionRequest};
@@ -764,11 +765,14 @@ impl Venue {
 
     // ------------------------------------------------------------------------------ chain reads
 
+    /// A settlement is simulated at `pending`. What refuses an order, blames one or closes it is read at `latest`: a transaction in the
+    /// pool may be dropped, and the order would be out of the book for nothing.
     async fn call(
         &self,
         from: Address,
         to: Address,
         data: Vec<u8>,
+        at: BlockNumberOrTag,
     ) -> std::result::Result<Bytes, SimError> {
         self.chain
             .call_tx(
@@ -776,6 +780,7 @@ impl Venue {
                     .from(from)
                     .to(to)
                     .input(data.into()),
+                at,
             )
             .await
     }
@@ -907,7 +912,10 @@ impl Venue {
             digest,
             auth: a.clone(),
         };
-        match self.call(sell, registry, call.abi_encode()).await {
+        match self
+            .call(sell, registry, call.abi_encode(), BlockNumberOrTag::Latest)
+            .await
+        {
             Ok(_) => Ok(true),
             Err(SimError::Revert(_)) => Ok(false),
             Err(SimError::Transport(e)) => Err(anyhow!("rpc: {e}")),
@@ -944,6 +952,7 @@ impl Venue {
                 self.relayer(),
                 self.dex,
                 ISCaaSDex::mtxSettleCall { s: s.clone() }.abi_encode(),
+                BlockNumberOrTag::Pending,
             )
             .await
         {
@@ -989,7 +998,7 @@ impl Venue {
             .read_at(|p| {
                 let tx = tx.clone();
                 async move {
-                    match p.call(tx).await {
+                    match p.call(tx).latest().await {
                         Ok(_) => Ok(None),
                         Err(e) => match e.as_error_resp() {
                             Some(r) => Ok(r.as_revert_data()),
@@ -1071,7 +1080,7 @@ impl Venue {
                 .read_at(|p| {
                     let tx = tx.clone();
                     async move {
-                        match p.call(tx).await {
+                        match p.call(tx).latest().await {
                             Ok(_) => Ok(None),
                             Err(e) => match classify(&e) {
                                 SimError::Revert(_) => {
@@ -1164,7 +1173,7 @@ impl Venue {
             .read_at(|p| {
                 let tx = tx.clone();
                 async move {
-                    match p.call(tx).await {
+                    match p.call(tx).latest().await {
                         Ok(out) => Ok(magic_ok(&out)),
                         // the EVM's answer (a revert, out of gas inside the cap) is `false`, as a failed `staticcall` is; Fable recheck 3
                         // R3-6: by the shared classifier (a node's own limit is transport)
@@ -1666,7 +1675,15 @@ impl Venue {
             return Err(bad("bad invalidate signature"));
         }
         // already at or past `min` on chain (MinNonceNotIncreasing): the orders are closed, no job needed
-        let job_needed = match self.call(self.relayer(), target, call.clone()).await {
+        let job_needed = match self
+            .call(
+                self.relayer(),
+                target,
+                call.clone(),
+                BlockNumberOrTag::Latest,
+            )
+            .await
+        {
             Ok(_) => true,
             Err(SimError::Revert(r)) if r.starts_with("MinNonceNotIncreasing(") => false,
             Err(SimError::Revert(r)) => {
@@ -3243,6 +3260,10 @@ mod tests {
                         .as_str()
                         .map_or(Address::ZERO, |f| f.parse().unwrap());
                     let sel: [u8; 4] = input[..4].try_into().unwrap();
+                    // only a settlement's simulation runs behind the pool; what blames, refuses or closes an order is read at the latest block
+                    let settles = sel == ISCaaSDex::mtxSettleCall::SELECTOR;
+                    let at = if settles { "pending" } else { "latest" };
+                    assert!(p[1] == at || p[1].is_object(), "{sel:02x?} at {}", p[1]);
                     let word = |v: U256| hexs(&v.abi_encode());
                     let fails = |w: &World, sell: Address, o: &UATradeOrder| -> Option<Vec<u8>> {
                         let h = if sell == BASE || sell == QUOTE {
