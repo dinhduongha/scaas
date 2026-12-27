@@ -38,8 +38,9 @@ import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
     using PqzPoolPackedCases for PqzPoolPackedCases.Case;
 
-    /// the entry's gas at `test_blob_writeAsReceived_gas`'s withdraw (U0, C0, the design set), measured at this task's commit
-    uint256 internal constant GAS_PIN = 23_492_425;
+    /// the entry's gas at `test_blob_writeAsReceived_gas`'s withdraw (U0, C0, the design set); payment from state A2 (the
+    /// blob's origin): 23,492,425 -> 23,556,420
+    uint256 internal constant GAS_PIN = 23_556_420;
     /// below one pack of `u` (`test_blob_writeAsReceived_gas` checks it against the measured pack)
     uint256 internal constant GAS_MARGIN = 45_000;
 

@@ -113,8 +113,9 @@ abstract contract PqzPoolLinkBase is PqzPoolTwoStepBase {
 ///         `entries.json` rows of the design set's `PRECOMPILE` link tokens replay step A, the link and step B. UNAUDITED.
 contract PqzPoolLinkTest is PqzPoolLinkBase {
     using PqzPoolPackedCases for PqzPoolPackedCases.Case;
-    /// the link's gas at `test_link_writeAsReceived_gas` (the design set), measured at this task's commit
-    uint256 internal constant GAS_PIN = 22_023_323;
+    /// the link's gas at `test_link_writeAsReceived_gas` (the design set); payment from state E1 (the record's `proofHash`,
+    /// one slot): 22,023,323 -> 22,121,243
+    uint256 internal constant GAS_PIN = 22_121_243;
     /// below one pack of `u_l` (`test_link_writeAsReceived_gas` checks it against the measured pack)
     uint256 internal constant GAS_MARGIN = 45_000;
 

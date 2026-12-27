@@ -65,8 +65,8 @@ library PqzWrappedLib {
 
     /// measured: 10,731,523 (6,747,403 regular + 3,984,120 state)
     uint256 internal constant GAS_N2048 = 13_415_000;
-    /// measured: 9,833,246 (5,849,126 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2304 = 12_292_000;
+    /// measured: 9,833,945 (5,849,825 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2304 = 12_293_000;
     /// measured: 10,700,724 (6,716,604 regular + 3,984,120 state)
     uint256 internal constant GAS_N2560 = 13_376_000;
     /// measured: 7,285,567, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
