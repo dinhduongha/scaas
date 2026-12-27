@@ -378,3 +378,6 @@ mod op;
 
 #[path = "pool_preview_tests.rs"]
 mod preview;
+
+#[path = "pool_refusal_tests.rs"]
+mod refusal;
