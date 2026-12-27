@@ -106,6 +106,10 @@ const MOVED: [&str; 3] = [
     "StaleSendCounter(uint256,uint256)",
     "TransferExpired(uint256)",
 ];
+/// A PQZ token's alone, of an auditor key replaced (OPL-0005's Change of 2026-12-25, condition (2); ABS-0007): a Zether auditor's key
+/// is never replaced in place (ABS-0011) and its token raises no such error, so of a Zether payment it opens nothing. The rebuild
+/// encrypts under a fresh salt at the same counter (CTR-PQZ-0019).
+const KEY_MOVED: &str = "AuditorKeyMoved(bytes32,uint64,uint64)";
 /// The token's of a proof: it opens a rebuild where the wallet's own verifier accepts that proof (ZTX-0005).
 pub(crate) const REJECTED: &str = "ProofRejected()";
 /// The node's, of a payment that no longer fits the chain's limits (ZTX-0030): it sends nothing.
@@ -149,12 +153,159 @@ pub(crate) struct Attempt {
     pub tag: String,
 }
 
-/// Whether the last send of `r` was refused by a name of [`CHANGED`], [`MOVED`], [`REJECTED`] or [`LIMIT`].
+/// Whether the last send of `r` was refused by a name that opens its nonce to a rebuild, asked by the prepare and by the submit alike:
+/// one of [`CHANGED`], [`MOVED`] or [`LIMIT`], a PQZ payment's by [`KEY_MOVED`] too; [`REJECTED`] a Zether payment's alone, whose
+/// prepare has checked that proof (OPL-0005: a PQZ proof the token rejected opens nothing).
 pub(crate) fn refused(r: &Row) -> bool {
     r.refusal.as_deref().is_some_and(|why| {
-        let known = CHANGED.iter().chain(&MOVED).chain([&REJECTED, &LIMIT]);
+        let known = CHANGED.iter().chain(&MOVED).chain([&LIMIT]);
         known.into_iter().any(|e| names(why, e))
+            || names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })
     })
+}
+
+/// The PQZ pool's stored types (OPL-0001 with revision 9 of S3); their rules are `confidential::pqz_pool::ops`. PQZ != Zether.
+#[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+pub(crate) mod pqz {
+    use serde::{Deserialize, Serialize};
+
+    type W = [u8; 32];
+
+    /// The first deposit and the first spend record a row can have written: the lists' lengths at the final block of its prepare.
+    pub(crate) type From = (u64, u64);
+
+    /// A pool element (a leaf, a root) as its 64 bytes.
+    pub(crate) type Digest = Vec<u8>;
+
+    /// The transactions of S3 §2's rows. `pqz_anon_ragequit_prove` writes no row and is none of them.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    pub(crate) enum Class {
+        StepOne,
+        StepTwo,
+        /// the public withdraw, the merged hidden withdraw, step A
+        FirstSpend,
+        /// step B, the taxed step B, the link
+        Continuation,
+        /// the cooperative exit's entry too
+        Ragequit,
+        PublicDeposit,
+        AspRoot,
+        ExcludeDirect,
+        ExcludeRelayed,
+        KemVersion,
+        PublishedRequest,
+    }
+
+    /// How a transaction reaches the chain.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    pub(crate) enum Path {
+        Gateway,
+        /// a job-API submitter
+        Submitter,
+        SelfRelay,
+    }
+
+    /// What a class's nonce view is read with (OPL-0005).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) enum Lane {
+        /// the envelope's UA nonce, as a PQZ debit's
+        Envelope,
+        /// `(ua, batch, nonce)` of the signed struct
+        Ua,
+        Router,
+    }
+
+    impl Class {
+        /// `None`: the class holds nothing, removes no row at its submit and has no cancel.
+        pub(crate) fn lane(self) -> Option<Lane> {
+            match self {
+                Class::StepOne => Some(Lane::Envelope),
+                Class::PublicDeposit | Class::AspRoot => Some(Lane::Ua),
+                Class::ExcludeRelayed => Some(Lane::Router),
+                _ => None,
+            }
+        }
+    }
+
+    /// What a row of the pool keeps beside its bytes; public, nothing of a note's opening.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub(crate) struct PoolRow {
+        pub class: Class,
+        /// random, one for the transactions and the attempts of an operation
+        pub group: String,
+        pub path: Path,
+        /// the address the entry's `ctx` names; `None`: zero, or an entry that names none
+        pub relayer: Option<[u8; 20]>,
+        /// the one gateway a relayer-bound entry goes to, by its source id
+        pub door: Option<String>,
+        pub ends: Ends,
+        /// the first deposit and the first spend record it can have written
+        pub from: From,
+        /// its `validUntilBlock`; `None`: a registry write or a native send has no block bound
+        pub until: Option<u64>,
+        /// its number among its operation's attempts of the same transaction, from 0
+        #[serde(default)]
+        pub n: u32,
+        /// what the entry pays the address its `ctx` names
+        #[serde(default)]
+        pub fee: u64,
+        /// a first spend's: whether a step B and a link are owed after it
+        #[serde(default)]
+        pub owes: (bool, bool),
+        /// a job of it read `dead` (PQP-0092): the SDK builds no further first spend of the operation
+        #[serde(default)]
+        pub dead: bool,
+        /// the rows of the gas table its entry is priced by
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub variants: Vec<String>,
+    }
+
+    /// What this build committed to on the chain.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    pub(crate) enum Ends {
+        /// step 1, the exclusions and the registry writes: the facts of a debit, a native send, a router op, a registry record
+        Shared,
+        StepTwo {
+            deposit_no: u64,
+            leaf: Digest,
+        },
+        /// the nullifier record's own values; `w` as the record holds it: 0 for a hidden payout, step A included
+        FirstSpend {
+            key: W,
+            event: u8,
+            salt: [u8; 16],
+            w: u64,
+            fee: u64,
+            recipient: W,
+            change: Digest,
+        },
+        /// the spend log's entry of the parent's nullifier: 4 the link, 5 step B, 6 the taxed step B
+        Continuation {
+            key: W,
+            event: u8,
+        },
+        Ragequit {
+            key: W,
+            salt: [u8; 16],
+        },
+        /// `batch` and `nonce`, here and below: big-endian words
+        PublicDeposit {
+            depositor: W,
+            batch: W,
+            nonce: W,
+            salt: [u8; 16],
+            commitment: Digest,
+        },
+        /// `seq`: `aspSeq` as read when the post was built
+        AspRoot {
+            asp: W,
+            batch: W,
+            nonce: W,
+            root: Digest,
+            seq: u64,
+        },
+    }
 }
 
 #[cfg(test)]

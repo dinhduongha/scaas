@@ -25,7 +25,7 @@ TASKS["22"] = [
         "request-sent-after-its-expiry",
         [(_K, "_ if open => {", "_ if open || head > 0 => {")],
         sdk_test("--lib no_dispatch_after_12_02_replacement_at_12_03"),
-        "nothing leaves at or after its expiry",
+        "no dispatch at or after its expiry",
     ),
     (
         "handed-proof-verified-before-its-bound",

@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+PQZ pool L4 Task 36: what the SDK's pool operations do on a local chain, sent by the wallet's own native key. UNAUDITED.
+Runner: clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.sh run; test: clients/scaas-sdk/tests/pqz_pool_landing.rs.
+Tree: 733db2ab6 with the test and the runner of the commit that adds this file; no product code differs from 733db2ab6.
+
+chain copy
+  image scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096
+    sha256:5b35aac67b941e5fd3b906bf191598e2f10ead20508feaa5a4cea26a53f1b09b
+  built from pqz-core at 83696ebd567705c627bc0cdfdd7317661715dd6e, its ffi library sha256
+    4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343
+  pqz-core differs from that commit to 733db2ab6, its runs/ and nethermind/runs/ apart, in tests (Nethermind.Pqz.Test
+    ScheduleRulesTests.cs, SpecTests.cs), docs (nethermind/README.md, chain/RUNBOOK.md) and chain data and scripts (chain/copy.sh,
+    engine-pqz.json, genesis-hash.py, scaas-testnet/genesis.json) alone: no verifier, no prover, no plugin source
+  configurations of L2 Task 30: soft (ML-DSA through the registry's cache, Falcon in Solidity), precompile
+  each configuration from block 0; set n2304-kmax4096; kind 4 released
+
+step | commit | rc | counts
+soft measure deposit_withdraw_and_ragequit_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft measure a_hidden_deposit_and_its_step_two_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft measure a_linked_withdraw_and_its_link_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft measure unfit_exit_refused_before_any_send_then_public_lands | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft run capped_step_two_has_no_path | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft run deposit_withdraw_and_ragequit_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft run a_hidden_deposit_and_its_step_two_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft run a_linked_withdraw_and_its_link_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+soft run unfit_exit_refused_before_any_send_then_public_lands | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile measure deposit_withdraw_and_ragequit_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile measure a_hidden_deposit_and_its_step_two_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile measure a_linked_withdraw_and_its_link_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile measure unfit_exit_refused_before_any_send_then_public_lands | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile run capped_step_two_has_no_path | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile run deposit_withdraw_and_ragequit_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile run a_hidden_deposit_and_its_step_two_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile run a_linked_withdraw_and_its_link_land | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+precompile run unfit_exit_refused_before_any_send_then_public_lands | 733db2ab6 + this commit | 0 | 1 passed, 0 failed
+18 steps, 18 rc 0: 9 a configuration, in two passes over one deploy, each pass with accounts and two tokens of its own. `measure`
+lands the operations under ceilings where the reference gas table has no row and takes the row from the transaction; `run` holds
+the tests to those rows, and has the capped case besides, which lands nothing.
+
+what the tests assert | the plan (Task 36)
+  every landed transaction's gasUsed <= its quote's gas limit | Step 4
+  capped chain profile, native payer the one path of step 2: refused SubmitPathNone, the payer's nonce unchanged | Step 4, NOTE-IN
+  hidden deposit with its step 2, public withdraw, withdraw with its link, public ragequit: land without the cap | Step 4
+  hidden ragequit prepared for fndsa512 under the cap; for mldsa65 refused AnonExitUnfit in soft, nothing sent, the note live, and
+    prepared in precompile, whose record (smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt) has no unfit kind at
+    this set; the public ragequit of that same note lands in both | Step 4b
+  the wallet of the same words with no state finds the same notes | Step 4
+
+gas of every landed transaction of the pass `run`
+  gasUsed: the receipt. standard: 21,000 + 16 a calldata byte (as the chain counts it) + execution. floor: 21,000 + 64 a byte.
+  "under the floor": the calldata floor binds and hides the state gas. "<=": the two gases are not told apart, the larger is shown.
+  quote's fit: max(floor, standard) from the quote's own parts without its margin. The last two columns are the quote.
+conf | entry | token | payout | signer | calldata B | gasUsed | standard | state | floor | authorization | other execution | quote's fit | quote regular | quote gas limit
+soft | mtxPoolDepositPublic | plain | - | fndsa512 | 1,540 | 4,931,331 | <= 3,387,843 | not told apart | 113,560 | 2,354,225 | 2,569,302 | 3,588,640 | 5,493,840 | 7,256,340
+soft | mtxPoolWithdraw | plain | - | - | 188,324 | 12,067,736 | 10,074,084 | under the floor | 12,067,736 | 0 | 7,074,544 | 12,073,736 | 28,777,320 | 30,686,820
+soft | mtxPoolRagequit | plain | public | fndsa512 | 167,268 | 10,720,152 | 8,164,155 | under the floor | 10,720,152 | 2,359,235 | 3,143,992 | 10,726,152 | 24,613,728 | 25,788,228
+soft | mtxShield | plain | - | - | 644 | 656,585 | <= 489,600 | not told apart | 56,216 | 0 | 637,413 | 189,304 | 330,324 | 771,324
+soft | mtxPrepareAcc | plain | - | fndsa512 | 1,252 | 25,668,142 | 5,007,022 | 20,661,120 | 95,128 | 2,354,974 | 2,623,232 | 5,028,032 | 7,632,192 | 38,623,692
+soft | mtxPrepareAcc | plain | - | fndsa512 | 1,252 | 25,358,962 | 4,991,602 | 20,367,360 | 95,128 | 2,351,630 | 2,611,156 | 5,028,032 | 7,632,192 | 38,476,692
+soft | mtxPoolDepositHidden | plain | - | fndsa512 | 69,124 | 33,022,491 | 10,877,271 | 22,145,220 | 4,438,936 | 2,347,947 | 7,501,940 | 8,820,984 | 18,208,404 | 51,719,904
+soft | mtxPoolDepositComplete | plain | - | - | 204,292 | 13,089,688 | 10,813,810 | under the floor | 13,089,688 | 0 | 7,551,282 | 13,095,688 | 30,958,248 | 31,987,248
+soft | mtxPoolDepositPublic | linked | - | fndsa512 | 1,540 | 4,862,617 | <= 3,319,129 | not told apart | 113,560 | 2,285,535 | 2,569,302 | 3,588,640 | 5,493,840 | 7,256,340
+soft | mtxPoolWithdraw | linked | - | - | 189,700 | 12,155,800 | 9,202,300 | under the floor | 12,155,800 | 0 | 6,179,880 | 12,161,800 | 27,521,916 | 31,934,916
+soft | mtxPoolLink | linked | - | - | 217,092 | 30,514,675 | 9,527,665 | 20,987,010 | 13,908,888 | 0 | 6,063,709 | 13,914,888 | 30,016,548 | 61,497,048
+soft | mtxPoolDepositPublic | plain | - | fndsa512 | 1,540 | 4,768,214 | <= 3,408,950 | not told apart | 113,560 | 2,355,893 | 2,392,865 | 3,588,640 | 5,493,840 | 7,256,340
+soft | mtxPoolDepositPublic | plain | - | mldsa65 | 4,196 | 8,080,702 | <= 6,917,278 | not told apart | 283,544 | 5,824,675 | 2,194,567 | 7,103,136 | 10,956,816 | 12,719,316
+soft | mtxPoolRagequit | plain | hidden | fndsa512 | 220,996 | 34,710,848 | 13,251,068 | 21,459,780 | 14,158,744 | 2,286,618 | 7,448,326 | 14,164,744 | 35,954,616 | 68,144,616
+soft | mtxPoolRagequit | plain | public | mldsa65 | 170,148 | 12,074,892 | 11,683,212 | 391,680 | 10,904,472 | 5,827,495 | 3,149,825 | 11,898,368 | 30,098,208 | 31,272,708
+precompile | mtxPoolDepositPublic | plain | - | fndsa512 | 1,540 | 2,612,929 | <= 1,566,720 | not told apart | 113,560 | 35,775 | 2,569,302 | 3,588,640 | 5,493,840 | 7,256,340
+precompile | mtxPoolWithdraw | plain | - | - | 188,516 | 12,080,024 | 10,078,777 | under the floor | 12,080,024 | 0 | 7,075,085 | 12,086,024 | 28,795,752 | 30,705,252
+precompile | mtxPoolRagequit | plain | public | fndsa512 | 167,812 | 10,754,968 | 5,850,188 | under the floor | 10,754,968 | 35,775 | 3,145,549 | 10,760,968 | 24,665,952 | 25,840,452
+precompile | mtxShield | plain | - | - | 644 | 656,573 | <= 489,600 | not told apart | 56,216 | 0 | 637,413 | 189,304 | 330,324 | 771,324
+precompile | mtxPrepareAcc | plain | - | fndsa512 | 1,252 | 23,348,919 | 2,687,799 | 20,661,120 | 95,128 | 35,775 | 2,623,232 | 5,028,032 | 7,632,192 | 38,623,692
+precompile | mtxPrepareAcc | plain | - | fndsa512 | 1,252 | 23,043,167 | 2,675,807 | 20,367,360 | 95,128 | 35,775 | 2,611,156 | 5,028,032 | 7,632,192 | 38,476,692
+precompile | mtxPoolDepositHidden | plain | - | fndsa512 | 69,092 | 28,387,818 | 6,242,598 | 22,145,220 | 4,436,888 | 35,775 | 5,179,435 | 8,820,472 | 18,205,332 | 51,716,832
+precompile | mtxPoolDepositComplete | plain | - | - | 203,876 | 13,063,064 | 10,805,227 | under the floor | 13,063,064 | 0 | 7,549,859 | 13,069,064 | 30,918,312 | 31,947,312
+precompile | mtxPoolDepositPublic | linked | - | fndsa512 | 1,540 | 2,612,917 | <= 1,566,720 | not told apart | 113,560 | 35,775 | 2,569,302 | 3,588,640 | 5,493,840 | 7,256,340
+precompile | mtxPoolWithdraw | linked | - | - | 190,308 | 12,194,712 | 9,213,742 | under the floor | 12,194,712 | 0 | 6,181,606 | 12,200,712 | 27,580,284 | 31,997,784
+precompile | mtxPoolLink | linked | - | - | 217,636 | 30,525,769 | 9,538,759 | 20,987,010 | 13,943,704 | 0 | 6,065,679 | 13,949,704 | 30,068,772 | 61,549,272
+precompile | mtxPoolDepositPublic | plain | - | fndsa512 | 1,540 | 2,448,108 | <= 1,370,880 | not told apart | 113,560 | 35,775 | 2,392,865 | 3,588,640 | 5,493,840 | 7,256,340
+precompile | mtxPoolDepositPublic | plain | - | mldsa65 | 4,196 | 2,432,165 | <= 1,268,741 | not told apart | 283,544 | 176,102 | 2,194,567 | 1,449,136 | 2,475,816 | 4,238,316
+precompile | mtxPoolRagequit | plain | hidden | fndsa512 | 221,092 | 32,461,519 | 11,001,739 | 21,459,780 | 14,164,888 | 35,775 | 7,448,700 | 14,170,888 | 35,965,332 | 68,155,332
+precompile | mtxPoolRagequit | plain | public | mldsa65 | 168,580 | 10,804,120 | 6,002,208 | under the floor | 10,804,120 | 176,102 | 3,145,326 | 10,810,120 | 21,466,680 | 22,641,180
+
+what the figures say
+  in every landed transaction with a proof the real max(floor, standard) is under 2^24 = 16,777,216 (6.2 to 14.2 M) while the quote's
+    regular figure is over it (18.2 to 36.0 M): the quote is half as much again as the floor AND the execution, where the chain takes
+    the larger of the two. This copy took each of them; on a chain profile that names the cap the SDK refuses their self-relay.
+  soft, mtxPoolDepositHidden: the standard, 10,877,271, is over the quote's fit, 8,820,984. The operation carries a second
+    signature, `pqzAuth`; the reference row counts it at a precompile's price and the quote adds one signature check, not two. In
+    soft the second one is Solidity too: 7,501,940 of other execution against 5,179,435 in precompile. The quote's gas limit
+    covered it here. For the PQZ debits outside the pool, which carry `pqzAuth` too, nothing was measured.
+
+rows that are this copy's and not the reference table's (smartcontracts and gas/reference have none for these forms)
+  regular | regular + state | measured by the pass `measure`, rounded up to 1,000; soft / precompile
+  mtxPoolWithdraw A=0,C=1,L=1,hashMatrix=mds,delivery=empty,path=precompile | 6,180,000 / 6,180,000 | 9,122,000 / 9,125,000
+  mtxPoolRagequit payout=hidden,C=1,U=0,hashMatrix=mds,path=precompile | 7,449,000 / 7,450,000 | 28,909,000 / 28,910,000
+  the signature check of mldsa65 in software | 5,828,000 / the reference's row | -
+controls: rows the reference table has, regular beside this copy's (soft, precompile)
+  mtxPoolWithdraw A=0,C=1,L=0,hashMatrix=mds | 7,105,000 | 7,074,544, 7,075,085
+  mtxPoolRagequit payout=public,C=1,U=0,hashMatrix=mds | 3,327,000 | 3,143,992, 3,145,549 (fndsa512)
+
+reds before this run, every one in the test or the runner
+  GasAboveTxCap, GasUnquoted: the chain profile named the cap; two forms and one signature check have no reference row
+  LANDING_SPLIT_UNKNOWN, GAS_SPLIT_CONTRADICTION: a gas limit under the cap hides the state gas; printed as not told apart
+  GasAboveBlockShare at a registration: a kept copy's block gas limit had fallen; each configuration starts from block 0
+  UANotRegistered: a public withdraw to a UA that was not registered; the test pays a native address
+  UAKeyInUse: fndsa512 and mldsa65 of one seed at one account have one PQZ key; the test takes two accounts
+  AnonExitUnfit expected in precompile, which has no unfit kind; the hidden amount read without the UA's key (Unknown)
+  second pass on the first one's tokens: balance too small (the test shielded 10,000 times its amount) and two spends in the audit,
+    which lists a pool's every spend (from_block is an OFFCHAIN token's); each pass has tokens of its own
+
+not covered, open for Task 36
+  Step 2 and 3 whole: the 16-slot verifier, its worst list, the floor of a flat 16-of-16 verdict, the refused registration
+  Step 4: OFFCHAIN tokens; every run through a gateway; GasAboveTxCap on the payer's quote as an assertion of its own
+  Step 4b: shapes of an unfit kind beside a public deposit's hidden exit; the submitter's transaction count
+  a key rotation between a withdraw and its link

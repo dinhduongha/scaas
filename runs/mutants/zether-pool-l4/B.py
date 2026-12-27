@@ -83,8 +83,8 @@ TASKS["B"] = [
     ("group-without-a-trusted-endpoint", [(_PO, "            trusted(g) && !failed.iter()", "            let _ = &trusted;\n            !failed.iter()")], _rpc("the_groups_of_an_answer_come_in_the_lists_order"), "the_groups_of_an_answer_come_in_the_lists_order"),
     ("failover-from-any-endpoint", [(_PO, "Source::These(g) => g.contains(i),", "Source::These(_) => true,")], _rpc("failover_goes_on_from_one_endpoint_or_without_the_failed_ones"), "failover_goes_on"),
     # the versions the UA's registry lists
-    ("first-version-only", [(_R, "    for i in 0..n {\n        let version", "    for i in 0..n.min(1) {\n        let version")], _EVERY, "every_published_version_is_tried"),
-    ("version-list-length-unchecked", [(_R, "if n > POOL_KNOWN_VERSIONS_MAX as u64 {", "if n > 2 * POOL_KNOWN_VERSIONS_MAX as u64 {")], _MANY, "version_list_above_the_bound_refused_before_any_element"),
+    ("first-version-only", [(_R.replace("pool_read", "receive"), "    for i in 0..n {\n        let version", "    for i in 0..n.min(1) {\n        let version")], _EVERY, "every_published_version_is_tried"),
+    ("version-list-length-unchecked", [(_R.replace("pool_read", "receive"), "    if n > max {\n        return Ok(None);", "    if n > 2 * max {\n        return Ok(None);")], _MANY, "version_list_above_the_bound_refused_before_any_element"),
     ("version-list-read-at-the-bound-registry", [(_R, "let (held, _) = held_at(pool, at, reg, ua).await?;", "let held = reg;")], _LISTED, "  left: 0\n right: 1"),
     ("listed-key-taken-as-own", [(_N, "Ok(own) => Ok(own == *hash),", "Ok(own) => Ok(own == *hash || *hash != [0; 32]),")], _ALIEN, "version_of_another_seed_skipped"),
     ("skipped-version-forgotten", [(_N, "covered.map(|(k, _)| k).chain(&c.skipped).cloned()", "covered.map(|(k, _)| k).cloned()")], _ALIEN, "version_of_another_seed_skipped"),

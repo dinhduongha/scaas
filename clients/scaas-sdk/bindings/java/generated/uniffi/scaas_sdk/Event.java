@@ -103,6 +103,22 @@ public sealed interface Event {
   }
   
     /**
+     * A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
+     * Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
+     */
+  record PqzAnonNoteChanged(
+    java.lang.String account, 
+    java.lang.String chain, 
+    java.lang.String token, 
+    uniffi.scaas_sdk.PqzAnonNoteId note, 
+    uniffi.scaas_sdk.PqzAnonNoteChange change) implements Event {
+    
+    
+    
+
+  }
+  
+    /**
      * Another process changed `sdk.state` (R17): its `rev` now.
      */
   record StateChanged(

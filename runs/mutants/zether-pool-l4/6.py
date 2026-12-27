@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 6 (checkpoints; ZAP-0056 "Checkpoints", ARCH-POS-0031 "Storage failure"): each mutant breaks one property of the
 # checkpoint's read, replay or commit and is killed by the assertion that names it.
+_SHELF = "clients/scaas-sdk/src/confidential/pool_shelf.rs"
 _T6 = "--lib confidential::pool_store::ckpt_tests"
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
@@ -33,19 +34,19 @@ TASKS["6"] = [
     ),
     (
         "publish-despite-failed-entry",
-        [(_S, "            write(at.sdk, item, None, i).await?;", "            let _ = write(at.sdk, item, None, i).await;")],
+        [(_SHELF, "            write(at.sdk, item, None, i).await?;", "            let _ = write(at.sdk, item, None, i).await;")],
         sdk_test(f"{_T6}::checkpoint_survives_store_failure", POOL),
         "Result::unwrap_err()",
     ),
     (
         "ckpt-base-unchecked",
-        [(_S, "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
+        [(_SHELF, "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
         sdk_test(f"{_T6}::reorganised_checkpoint_discarded", POOL),
         "a commit on a replaced revision",
     ),
     (
         "retry-skips-anchor-reconcile",
-        [(_S, "    at.sdk.store.settle().await.map_err(io)?;\n", "")],
+        [(_SHELF, "    at.sdk.store.settle().await.map_err(io)?;\n", "")],
         sdk_test(f"{_T6}::checkpoint_survives_profile_failure", _PROFILE),
         "the anchor followed the surviving manifest",
     ),

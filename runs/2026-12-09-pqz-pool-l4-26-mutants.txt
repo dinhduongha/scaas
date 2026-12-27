@@ -1,0 +1,8 @@
+# 26 mutants at commit 3366b64e2 (name | outcome | test)
+restored-wallet-issues-before-the-confirm | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::request::tests::the_issue_gate_of_each_tier
+view-handle-issues-past-an-unknown-version | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::request::tests::the_issue_gate_of_each_tier
+full-handle-exports-full | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::viewkey::tests::an_export_is_always_strictly_below_its_handle
+kept-attestation-not-asked | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::custody::tests::a_request_is_held_to_the_kept_attestation_of_its_version
+landed-on-nullifier-alone | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::ops::tests::landed_only_with_the_records_own_values
+same-bytes-to-the-next-gateway | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::ops::tests::a_relayer_bound_row_goes_to_its_relayer_alone
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

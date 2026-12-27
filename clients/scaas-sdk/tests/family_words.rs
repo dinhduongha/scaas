@@ -86,6 +86,8 @@ fn chain_profile(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],

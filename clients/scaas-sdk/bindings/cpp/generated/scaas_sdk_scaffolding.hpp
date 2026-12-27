@@ -344,6 +344,8 @@ uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua_blocking(uint64_t 
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_public_wraps_blocking(uint64_t ptr, RustBuffer chain, RustBuffer underlying, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_submit_native_send_blocking(uint64_t ptr, RustBuffer q, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_wallet_tokens_blocking(uint64_t ptr, RustBuffer chain, int8_t with_index, RustBuffer cancel, RustCallStatus *out_status);
+uint64_t uniffi_scaas_sdk_fn_clone_pqzanonviewkey(uint64_t handle, RustCallStatus *out_status);
+void uniffi_scaas_sdk_fn_free_pqzanonviewkey(uint64_t handle, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_clone_preparedorder(uint64_t handle, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_free_preparedorder(uint64_t handle, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_preparedorder_chain(uint64_t ptr, RustCallStatus *out_status);

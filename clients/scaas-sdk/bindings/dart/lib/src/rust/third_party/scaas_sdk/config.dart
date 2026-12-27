@@ -13,7 +13,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'config.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RuntimeChoice`, `SdkConfig`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// A chain as the app's release pins it (spec §4).
 class ChainProfile {
@@ -95,6 +95,11 @@ class ChainProfile {
   /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
   final bool pinnedReads;
 
+  /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+  /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+  /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+  final List<PqzSignerConfig> pqzSigners;
+
   const ChainProfile({
     required this.key,
     required this.family,
@@ -120,6 +125,7 @@ class ChainProfile {
     this.l1Fee,
     required this.disabledKinds,
     required this.pinnedReads,
+    required this.pqzSigners,
   });
 
   @override
@@ -147,7 +153,8 @@ class ChainProfile {
       familyParams.hashCode ^
       l1Fee.hashCode ^
       disabledKinds.hashCode ^
-      pinnedReads.hashCode;
+      pinnedReads.hashCode ^
+      pqzSigners.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,7 +184,8 @@ class ChainProfile {
           familyParams == other.familyParams &&
           l1Fee == other.l1Fee &&
           disabledKinds == other.disabledKinds &&
-          pinnedReads == other.pinnedReads;
+          pinnedReads == other.pinnedReads &&
+          pqzSigners == other.pqzSigners;
 }
 
 /// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
@@ -825,4 +833,49 @@ class PositionReader {
           runtimeType == other.runtimeType &&
           manager == other.manager &&
           reader == other.reader;
+}
+
+/// One signer of a PQZ verifier, the verifier itself or a member of its `msig`, and the caps its operator tells (VS-0004, VS-0005).
+class PqzSignerConfig {
+  /// `0x` + 64 hex
+  final String ua;
+
+  /// asked in order with failover; none: the signer has no path
+  final List<EndpointConfig> endpoints;
+
+  /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
+  final int? sigMax;
+
+  /// the longest a request of it lives, in seconds; `None`: 600
+  final BigInt? requestMaxSecs;
+
+  /// the longest a verdict of it is valid, in seconds; `None`: 300
+  final BigInt? validMaxSecs;
+
+  const PqzSignerConfig({
+    required this.ua,
+    required this.endpoints,
+    this.sigMax,
+    this.requestMaxSecs,
+    this.validMaxSecs,
+  });
+
+  @override
+  int get hashCode =>
+      ua.hashCode ^
+      endpoints.hashCode ^
+      sigMax.hashCode ^
+      requestMaxSecs.hashCode ^
+      validMaxSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSignerConfig &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          endpoints == other.endpoints &&
+          sigMax == other.sigMax &&
+          requestMaxSecs == other.requestMaxSecs &&
+          validMaxSecs == other.validMaxSecs;
 }
