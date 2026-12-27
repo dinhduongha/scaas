@@ -1329,6 +1329,19 @@ contract WrappedPqzRegulatedTokenS is WrappedPqzRegulatedTokenCore {
         return _pqzShieldPayersBody(ua, keyVersion, index, from, max);
     }
 
+    function verifierFeeVersion() external view onlyDelegated returns (uint16 _p0) {
+        return _verifierFeeVersionBody();
+    }
+
+    function verifierFeeAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom)
+    {
+        return _verifierFeeAtBody(version);
+    }
+
     function pqzPendingCt(bytes32 ua, uint64 keyVersion, uint64 i)
         external
         view
@@ -1686,15 +1699,6 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
         )
     {
         return _taxedEntryBody(entryRef);
-    }
-
-    function taxedFeeOf(bytes32 entryRef)
-        external
-        view
-        onlyDelegated
-        returns (bool stored, uint64 fee, uint64 verifierFee)
-    {
-        return _taxedFeeOfBody(entryRef);
     }
 }
 

@@ -749,7 +749,8 @@ contract PqzPairsTest is PqzNamedBase {
         // set-auditor A4 (CTR-PQZ-0043): 0x7c82cf40 -> 0xf6a75cfc (+ `setAuditorUA`, `auditorUAOf`, `auditorState`)
         // CTR-GOV-0037: 0xf6a75cfc -> 0x4b3cfc02 (the three auditor fields on the payments and their statement views, the auditor list)
         // PFS-0009: 0x4b3cfc02 -> 0x03ad673f (+ `pqzShieldPayers`)
-        assertEq(type(IPqzToken).interfaceId, bytes4(0x03ad673f), "IPqzToken");
+        // PFS-0015: 0x03ad673f -> 0x2ccb0187 (+ `verifierFeeVersion`, `verifierFeeAt`)
+        assertEq(type(IPqzToken).interfaceId, bytes4(0x2ccb0187), "IPqzToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(type(IPqzWrappedToken).interfaceId, IPqzWrappedToken.mtxUnshieldUnwrap.selector, "IPqzWrappedToken");
     }

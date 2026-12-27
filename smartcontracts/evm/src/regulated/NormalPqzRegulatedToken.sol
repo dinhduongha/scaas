@@ -1240,6 +1240,16 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function pqzPendingCt(bytes32, uint64, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MS);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1904,11 +1914,6 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
             IPqzTaxedPayment.TaxedLanding memory landing
         )
     {
-        _forwardView(_MR);
-        assembly ("memory-safe") { revert(0, 0) }
-    }
-
-    function taxedFeeOf(bytes32) external view returns (bool stored, uint64 fee, uint64 verifierFee) {
         _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }

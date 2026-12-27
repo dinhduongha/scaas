@@ -15,6 +15,7 @@ import {PqzCt} from "./PqzCt.sol";
 import {PqzSafety} from "./PqzSafety.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
 import {PqzCore} from "./PqzCore.sol";
+import {Versions} from "../common/Versions.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzVerifierRevoked} from "./IPqzToken.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
@@ -153,8 +154,8 @@ library PqzStateLib {
         if (!off && verifier == address(0)) revert PqzSafety.SelfTestFailed(address(0));
         PqzCore.PqzStorage storage s = PqzCore.$();
         s.pqzVerifyMode = m;
-        // group 3h (PP-4): `NONE`, `LOG` or `NONE_FEE` (PTX-0034), any other value refused
-        if (c.proofStore > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(c.proofStore);
+        // group 3h (PP-4): `NONE` or `LOG`, any other value refused
+        if (c.proofStore > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(c.proofStore);
         s.proofStore = c.proofStore;
         (s.pqzOwnKey, s.pqzOpening) = (c.pqzOwnKey, c.pqzOpening);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
@@ -168,7 +169,8 @@ library PqzStateLib {
             s.pqzVerifierShape = PqzCore.verifierStrict(registry, c.pqzVerifierUA);
             s.pqzVerifierFixed = c.pqzVerifierFixed;
             s.noticePeriod = IOpenFactory(factory).noticePeriod();
-            (s.verifierFee, s.verifierFeeMax) = (c.verifierFee, c.verifierFeeMax);
+            s.verifierFeeMax = c.verifierFeeMax;
+            _feeVersion(s, c.verifierFee);
         } else {
             PqzKeyVerifier v = PqzKeyVerifier(verifier);
             s.pqz = v.PRECOMPILE();
@@ -326,20 +328,28 @@ library PqzStateLib {
             && block.timestamp <= uint256(s.verifierFeeEta) + s.noticePeriod;
     }
 
-    /// @dev Writes the fee, drops any pending increase, `VerifierFeeSet(previous, next)`.
+    /// @dev Writes the fee and its version, drops any pending increase, `VerifierFeeSet(previous, next)`.
     function _setFee(PqzCore.PqzStorage storage s, uint64 previous, uint64 next) private {
-        s.verifierFee = next;
+        _feeVersion(s, next);
         (s.verifierFeePending, s.verifierFeeEta, s.verifierFeeProposer, s.verifierFeeProposerGeneration) = (0, 0, 0, 0);
         emit IPqzToken.VerifierFeeSet(previous, next);
     }
 
+    /// @dev PFS-0015: `fee` is the verifier fee from now on, a version of its own unless it is the one in force already.
+    function _feeVersion(PqzCore.PqzStorage storage s, uint64 fee) private {
+        uint16 row;
+        (s.verifierFeeVersion, row,) = Versions.next(s.verifierFeeVersion, 0, 0, fee == s.verifierFee);
+        if (row == 0) return;
+        s.verifierFee = fee;
+        s.verifierFeeRows[row] = PqzCore.VerifierFeeRow(fee, uint64(block.number), uint64(block.timestamp));
+    }
+
     /// @notice Group 3h (PQZ proof path spec §5, O10): the body of bit 24's power, after the token's `use(24)` (in
-    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE`, 1 `LOG` or
-    ///         2 `NONE_FEE`
+    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE` or 1 `LOG`
     ///         (`ProofStoreInvalid` otherwise), slot 0 byte 23, read by the next debit in either direction; the current value
     ///         is a no-op without an event.
     function setProofStore(uint8 next) public {
-        if (next > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(next);
+        if (next > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(next);
         PqzCore.PqzStorage storage s = PqzCore.$();
         uint8 previous = s.proofStore;
         if (previous == next) return;

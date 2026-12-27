@@ -165,15 +165,22 @@ contract NamespaceProbe is UAMetaTxBase {
         q.taxedBlobs[A] = PqzCore.TaxedRecord(
             PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true), bytes32(uint256(0xa1ab))
         );
-        q.taxedFees[V] = PqzCore.TaxedFee(0xa1a9, 0xa1aa, true);
+        q.verifierFeeVersion = 0xa1a9;
+        q.verifierFeeRows[7] = PqzCore.VerifierFeeRow(0xa1aa, 0xa1b6, 0xa1b7);
         // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
         q.auditorList = true;
         q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
         (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
         (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
         q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
-        q.entryPtr[V] =
-            PqzCore.EntryPtr({blob: A, termsVersion: 0xa1b3, minAmtVersion: 0xa1b4, feeFloorsVersion: 0xa1b5});
+        q.entryPtr[V] = PqzCore.EntryPtr({
+            blob: A,
+            verifierFeeVersion: 0xa1b8,
+            publicFee: true,
+            termsVersion: 0xa1b3,
+            minAmtVersion: 0xa1b4,
+            feeFloorsVersion: 0xa1b5
+        });
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         (z.verifier, z.disclosureMode, z.auditorMode) =
@@ -658,9 +665,9 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxedBlobs[A].envelope0", a, 0, 1, 1));
         f = _more(f, F("taxedBlobs[A].envelope1", a, 0, 1, 1));
         f = _more(f, F("taxedBlobs[A].sealedRef", a, 0, 1, 1));
-        f = _more(f, F("taxedFees[V].fee", v, 0, 0xa1a9, 8));
-        f = _more(f, F("taxedFees[V].verifierFee", v, 0, 0xa1aa, 8));
-        f = _more(f, F("taxedFees[V].stored", v, 0, 1, 1));
+        f = _more(f, F("verifierFeeRows[E].fee", 7, 0, 0xa1aa, 8));
+        f = _more(f, F("verifierFeeRows[E].fromBlock", 7, 0, 0xa1b6, 8));
+        f = _more(f, F("verifierFeeRows[E].inForceFrom", 7, 0, 0xa1b7, 8));
         f = _more(f, F("auditorList", 0, 0, 1, 1));
         f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
         f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));

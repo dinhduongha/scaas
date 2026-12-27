@@ -410,6 +410,17 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzStateLib.verifyConfig();
     }
 
+    /// @notice PFS-0015: the version of the verifier fee in force, 0 before the first one.
+    function _verifierFeeVersionBody() internal view returns (uint16) {
+        return PqzCore.$().verifierFeeVersion;
+    }
+
+    /// @notice PFS-0015: the verifier fee of `version`, the block and the time from which it is in force; all 0 for no such version.
+    function _verifierFeeAtBody(uint16 version) internal view returns (uint64, uint64, uint64) {
+        PqzCore.VerifierFeeRow storage r = PqzCore.$().verifierFeeRows[version];
+        return (r.fee, r.fromBlock, r.inForceFrom);
+    }
+
     /// @notice CTR-PQZ-0021, R36: the binding of every relayed proof on the merged entries and `mtxExecute`, tag
     ///         `SCAAS-PQZ-UA-ENVELOPE-V1`, `from` as `bytes32` (native ids zero-padded); every envelope field except `data`,
     ///         plus `chainUid`. `executeMetaTransaction` keeps the address binding (`SCAAS-PQZ-ENVELOPE-V1` over its

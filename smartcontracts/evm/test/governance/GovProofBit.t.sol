@@ -368,8 +368,8 @@ contract GovProofBitTest is PqzOffchainBase {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, BIT));
         off.setProofStore(PqzCore.LOG, EnvKit.codeUidOf(address(off)));
         vm.prank(vm.addr(NKEY));
-        vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(3)));
-        t.setProofStore(3, EnvKit.codeUidOf(address(t)));
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(2)));
+        t.setProofStore(2, EnvKit.codeUidOf(address(t)));
         assertEq(t.proofStore(), PqzCore.NONE);
     }
 
@@ -408,7 +408,7 @@ contract GovProofBitTest is PqzOffchainBase {
         assertEq(t.pqzDebitRecord(alice, k).proofStore, mode, "its record");
     }
 
-    /// `NONE` -> `LOG` -> `NONE` -> `NONE_FEE`, each effective from the next debit.
+    /// `NONE` -> `LOG` -> `NONE`, each effective from the next debit.
     function test_proofStore_change_appliesNextDebit() public {
         NormalPqzToken t = _tok24(4, nId, true, 0);
         _shieldOn(t, alice, 10);
@@ -418,8 +418,6 @@ contract GovProofBitTest is PqzOffchainBase {
         _debit(t, 2, PqzCore.LOG);
         _routerSet(nId, address(t), PqzCore.NONE);
         _debit(t, 3, PqzCore.NONE);
-        _routerSet(nId, address(t), PqzCore.NONE_FEE); // PTX-0034: as `NONE` on a built debit, its own value in the record
-        _debit(t, 4, PqzCore.NONE_FEE);
     }
 
     /// Disabling the bit freezes the current value: no holder can change it, debits go on in it.

@@ -16566,6 +16566,46 @@
     "group": "Q"
    },
    {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -21833,6 +21873,46 @@
      "max"
     ],
     "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
     "ifaces": [
      "IPqzToken"
     ],
@@ -45170,6 +45250,46 @@
     "group": "Q"
    },
    {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -47862,28 +47982,6 @@
      "entryRef"
     ],
     "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
-    "ifaces": [
-     "IPqzTaxedPayment"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "R"
-   },
-   {
-    "sel": "5fef4da6",
-    "sig": "taxedFeeOf(bytes32)",
-    "name": "taxedFeeOf",
-    "decl": "PqzTaxLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bool stored, uint64 fee, uint64 verifierFee",
     "ifaces": [
      "IPqzTaxedPayment"
     ],
@@ -51678,6 +51776,46 @@
     "group": "Q"
    },
    {
+    "sel": "76abecd1",
+    "sig": "verifierFeeVersion()",
+    "name": "verifierFeeVersion",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint16 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "59cd8a69",
+    "sig": "verifierFeeAt(uint16)",
+    "name": "verifierFeeAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 fee, uint64 fromBlock, uint64 inForceFrom",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -54930,28 +55068,6 @@
      "entryRef"
     ],
     "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
-    "ifaces": [
-     "IPqzTaxedPayment"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "R"
-   },
-   {
-    "sel": "5fef4da6",
-    "sig": "taxedFeeOf(bytes32)",
-    "name": "taxedFeeOf",
-    "decl": "PqzTaxLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bool stored, uint64 fee, uint64 verifierFee",
     "ifaces": [
      "IPqzTaxedPayment"
     ],

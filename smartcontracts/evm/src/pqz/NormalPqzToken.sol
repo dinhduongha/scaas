@@ -362,6 +362,7 @@ interface INormalPqzTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error VersionsExhausted();
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1046,6 +1047,16 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         view
         returns (IPqzToken.ShieldPayer[] memory _p0)
     {
+        _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
     }

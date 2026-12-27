@@ -1430,6 +1430,14 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MS);
     }
 
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MS);
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
+        _forwardView(_MS);
+    }
+
     function pqzPendingCt(bytes32, uint64, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MS);
     }
@@ -2131,10 +2139,6 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
             IPqzTaxedPayment.TaxedLanding memory landing
         )
     {
-        _forwardView(_MR);
-    }
-
-    function taxedFeeOf(bytes32) external view returns (bool stored, uint64 fee, uint64 verifierFee) {
         _forwardView(_MR);
     }
 

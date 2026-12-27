@@ -73,7 +73,7 @@ library PqzCore {
         ZetherTypes.DisclosureMode disclosureMode;
         ZetherTypes.AuditorMode auditorMode;
         uint8 pqzVerifyMode; // group 3f (spec §3): byte 22 of slot 0, `PRECOMPILE` 0 / `OFFCHAIN` 1, written by `init` only
-        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 / `NONE_FEE` 2 for the next debit (`init`, bit 24's setter)
+        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 for the next debit (`init`, bit 24's setter)
         // the three-key model (CTR-PQZ-0037), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
         // `pqzOwnKey` false: `offchain-shared`, scope 0; true: `offchain-token`, scope the token) and the sealed opening
         bool pqzOwnKey;
@@ -121,6 +121,7 @@ library PqzCore {
         ///      proposer's role epoch, the proposer, the proposed UA.
         uint64 auditorEta;
         uint32 auditorProposerRoleEpoch;
+        uint16 verifierFeeVersion; // PFS-0015, in slot 22's free bytes: the version of `verifierFee` (0: never one)
         bytes32 auditorProposer;
         bytes32 pendingAuditorUA;
         /// @dev Epoch → the auditor UA of that epoch, for every epoch below `auditorEpoch` (written once, at the epoch's end).
@@ -130,8 +131,8 @@ library PqzCore {
         mapping(bytes32 => AuditorMeta) entryAuditorMeta;
         /// @dev PTX-0034: the record of each blob of a taxed payment (op 16), written once by the payment.
         mapping(address => TaxedRecord) taxedBlobs;
-        /// @dev PTX-0034: the public fee of a taxed payment's landing by `entryRef`, written under `proofStore` `NONE_FEE` only.
-        mapping(bytes32 => TaxedFee) taxedFees;
+        /// @dev PFS-0015: a row per version of `verifierFee`, written by the setter's call (or `init`) that began it, never after.
+        mapping(uint16 => VerifierFeeRow) verifierFeeRows;
         /// @dev The token's auditor list by auditor UA (ABS-0003; `PqzAuditorLib`). An entry is never removed.
         mapping(bytes32 => ListedAuditor) listedAuditors;
         /// @dev `keccak256(key bytes)` → the auditor that brought the key first (ABS-0003): written by an enrolment and by the
@@ -150,12 +151,14 @@ library PqzCore {
     }
 
     /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
-    ///         against (PFS-0011).
+    ///         against (PFS-0011), the verifier fee's version and whether a beneficiary was paid (PFS-0015).
     struct EntryPtr {
         address blob;
         uint16 termsVersion;
         uint16 minAmtVersion;
         uint16 feeFloorsVersion;
+        uint16 verifierFeeVersion;
+        bool publicFee;
     }
 
     /// @notice PFS-0009, one word: a payer and what it shielded, in shielded units (at most its slot's sum, below 2^64).
@@ -211,11 +214,11 @@ library PqzCore {
     uint8 internal constant PART_SHARED = 16;
     uint8 internal constant PART_CHECK = 5; // a shift
 
-    /// @dev PTX-0034, one word: the statement's fee word and the verifier fee in it.
-    struct TaxedFee {
+    /// @dev PFS-0015, one word: a verifier fee, and the block and the time from which it is in force.
+    struct VerifierFeeRow {
         uint64 fee;
-        uint64 verifierFee;
-        bool stored;
+        uint64 fromBlock;
+        uint64 inForceFrom;
     }
 
     /// @dev Group 3h (pqz-proof-path spec §2.2, PP-2): `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)`
@@ -371,11 +374,9 @@ library PqzCore {
     ///      D3, final review I1).
     uint256 internal constant ACC_MARK = 1 << 255;
     uint8 internal constant RECORD = 1; // a debit record's `flags`: written
-    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit. `NONE_FEE`
-    ///         (PTX-0034): as `NONE` on every built debit; a taxed payment also keeps the fee of its landing in state.
+    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit.
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
-    uint8 internal constant NONE_FEE = 2;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;
@@ -768,7 +769,7 @@ library PqzCore {
     ///      trailing `v_f`); commit-reveal (HASH) also keeps the memo, `salt ‖ sealedMemo` (P6g D14).
     function _entry(Op memory o, bytes32 ref, address ptr, bytes calldata sealedMemo) internal {
         PqzStorage storage s = $();
-        s.entryPtr[ref] = EntryPtr(ptr, 0, 0, 0);
+        s.entryPtr[ref] = EntryPtr(ptr, 0, 0, 0, 0, false);
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
         if (o.auditorOn == 1) _recordAuditor(ref, o.auditorUA, uint8(uint256(o.named[2])));
     }

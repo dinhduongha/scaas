@@ -211,7 +211,7 @@ W3L_ERRORS = [
 ]
 # Round 3r (spec 2026-11-10-admin-not-owner.md §5.3, Fable P1-1): what `RegulatedLib.init` raises since, on 8-13
 REG3R_ERRORS = ["    error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);"]
-# PFS-0010, PFS-0014 (`Versions`): a tax setter whose change would need version 65,536, on 8-13
+# PFS-0010, PFS-0014, PFS-0015 (`Versions`): a setter whose change would need version 65,536: a tax one on 8-13, the verifier fee's on 4, 5, 12, 13
 VERSION_ERRORS = ["    error VersionsExhausted();"]
 # Round 3s (spec 2026-11-10-token-lists.md §7, CTR-GOV-0024): the lists' events and errors on 8-13 (`RegulatedLib`, `RegulatedBase`)
 REG3S_EVENTS = [
@@ -416,7 +416,7 @@ def abi_iface(k):
     else:
         er += GOV_LIB_PUBLIC_ERRORS
     if "Pqz" in k:
-        er += PQZ_LIB_ERRORS
+        er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
     if "Zether" in k:
         er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
     if k in CONF_TAX:

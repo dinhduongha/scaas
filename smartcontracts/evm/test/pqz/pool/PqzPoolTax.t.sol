@@ -94,7 +94,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     /// PFS-0011 on op 17.
     function _noNumbers(bytes32 ref) private view {
         (,, IPqzTaxedPayment.TaxedLanding memory l) = _tax().taxedEntry(ref);
-        assertEq(abi.encode(l), new bytes(96), "op 17: the words are in the blob, no number");
+        assertEq(abi.encode(l), new bytes(160), "op 17: the words are in the blob, no number");
     }
 
     /// One `Credited` per leg in leg order: the leg's owner, its key version and the entry a disclosure names.

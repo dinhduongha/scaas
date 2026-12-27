@@ -3,7 +3,8 @@
 - PFS-0001, PFS-0002, PFS-0008: `creditAt` in place of the tax interface's `taxedCreditAt`, `shieldAt` and `entryOrigin` of
   `IZetherToken`, in module Z on kinds 2, 3, 10 and 11 (bodies in `ZetherLayer`);
 - PFS-0009: `pqzShieldPayers` of `IPqzToken`, in module Q on kinds 4, 5, 12 and 13 (body in `PqzLayer`);
-- PFS-0011: `taxedEntry` of `IPqzTaxedPayment` returns the landing's versions beside the blob's record, on kinds 12 and 13.
+- PFS-0011: `taxedEntry` of `IPqzTaxedPayment` returns the landing beside the blob's record, on kinds 12 and 13;
+- PFS-0015: `verifierFeeVersion` and `verifierFeeAt` of `IPqzToken`, in module Q; `taxedFeeOf` goes.
 Idempotent; no other row moves. Selectors by `cast sig`.
 usage (from smartcontracts/evm): python3 script/modules/add_payment_state.py; then gen_faces.py. UNAUDITED tooling."""
 
@@ -35,14 +36,16 @@ TABLE = [
         "Pqz",
         ("PqzLayer", "IPqzToken", "pqz", "Q"),
         "pqzPendingCt",
-        set(),
+        {"taxedFeeOf"},
         [
             (
                 "pqzShieldPayers",
                 "bytes32,uint64,uint64,uint256,uint256",
                 [*SLOT, "uint256 from", "uint256 max"],
                 "IPqzToken.ShieldPayer[] memory _p0",
-            )
+            ),
+            ("verifierFeeVersion", "", [], "uint16 _p0"),
+            ("verifierFeeAt", "uint16", ["uint16 version"], "uint64 fee, uint64 fromBlock, uint64 inForceFrom"),
         ],
     ),
 ]

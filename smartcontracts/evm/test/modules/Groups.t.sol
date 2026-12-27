@@ -71,14 +71,13 @@ contract GroupsTest is Test {
         "taxAccountOf"
     ];
     /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and the views: R too, on kinds 12 and 13 only.
-    string[7] internal pqzTaxNames = [
+    string[6] internal pqzTaxNames = [
         "mtxConfidentialPayWithTax",
         "mtxConfidentialPayWithTax",
         "taxStatement",
         "proofSystemIdTax",
         "taxedBlob",
-        "taxedEntry",
-        "taxedFeeOf"
+        "taxedEntry"
     ];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
@@ -86,7 +85,7 @@ contract GroupsTest is Test {
     // round 3t: + setVerifierFee (gen_faces.py S_SETTERS)
     // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
     // CTR-GOV-0037: `setAuditorUA`, `auditorUAOf`, `auditorState` (set-auditor A4) left S for the face's forward to `PqzAuditorLib`
-    string[36] internal sNames = [
+    string[38] internal sNames = [
         "auditorMode",
         "auditorUA",
         "burnStatement",
@@ -120,6 +119,8 @@ contract GroupsTest is Test {
         "transferSingleStatement",
         "transferStatement",
         "verifier",
+        "verifierFeeAt",
+        "verifierFeeVersion",
         "unshieldUnwrapStatement",
         "unwrapBinding",
         "underlyings"

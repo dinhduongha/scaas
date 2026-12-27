@@ -410,7 +410,7 @@ library PqzTaxLib {
     // ------------------------------------------------------------------ the effects (PTX-0034)
 
     /// @dev The debit against the main blob, one pending slot per leg in leg order (the fee payee's into the fee blob), the
-    ///      entry, the blob records, the fee of the landing under `NONE_FEE`, the event.
+    ///      entry, the blob records, the event.
     function _settle(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
         private
         returns (bytes32 ref)
@@ -429,8 +429,8 @@ library PqzTaxLib {
         _emit(t, o, ref, main, feeBlob);
     }
 
-    /// @dev Both blobs' records, each naming the other; the versions of the landing's words beside the entry's blob (PFS-0011); the fee
-    ///      of the landing under `NONE_FEE`.
+    /// @dev Both blobs' records, each naming the other; the versions of the landing's words and of its fee beside the entry's
+    ///      blob (PFS-0011, PFS-0015).
     function _record(
         PqzCore.Op memory o,
         Form memory f,
@@ -465,9 +465,8 @@ library PqzTaxLib {
         }
         PqzCore.EntryPtr storage e = s.entryPtr[ref];
         (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion) = ConfTaxLib.versionsNow(t.taxClass, f.feeLeg);
-        if (s.proofStore == PqzCore.NONE_FEE) {
-            s.taxedFees[ref] = PqzCore.TaxedFee(uint64(o.fee), uint64(o.verifierFee), true);
-        }
+        if (s.pqzVerifyMode == PqzCore.OFFCHAIN) e.verifierFeeVersion = s.verifierFeeVersion;
+        e.publicFee = t.beneficiaryUA != 0;
     }
 
     function _emit(
@@ -598,6 +597,8 @@ library PqzTaxLib {
         v = blobRecord(blob);
         if (v.part == 0) blob = address(0);
         (l.termsVersion, l.minAmtVersion, l.feeFloorsVersion) = (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion);
+        l.verifierFee = PqzCore.$().verifierFeeRows[e.verifierFeeVersion].fee;
+        l.fee = l.verifierFee + (e.publicFee ? uint64(PqzCore.$().confidentialFee) : 0);
     }
 
     // ------------------------------------------------------------------ the outer struct (PTX-0030)
