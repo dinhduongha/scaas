@@ -4015,6 +4015,15 @@ impl World {
         let c = self.chain.lock().unwrap();
         c.requests.len() + c.gw_paths.len()
     }
+
+    /// A file of `mode` with `text`: its path.
+    fn file(&self, name: &str, text: &str, mode: u32) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let f = self.dir.join(name);
+        std::fs::write(&f, text).unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode)).unwrap();
+        f.to_str().unwrap().into()
+    }
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4136,4 +4145,216 @@ fn dedications_confirmed_by_repeated_flags() {
     assert_eq!(code(&o), "Argument", "{}", err(&o));
     let o = confirm(1, "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
+}
+
+/// The salt of every taxed record here: in no output, and in no flag.
+#[cfg(feature = "dev-chain-profiles")]
+const SALT: &str = "0x5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17e5a17";
+
+/// The taxed commands' records that hold a [`SALT`]: `(the command, the record's flag, the record, the command's other flags)`.
+#[cfg(feature = "dev-chain-profiles")]
+fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec<String>)> {
+    use serde_json::json;
+    let word = |b: &str| format!("0x{}", b.repeat(32));
+    let reference = json!({"salt": SALT, "pay_no": word("07")});
+    let issued = json!({"signed": null, "invoice": {"chain_uid": fake_chain::uid(), "token": format!("0x{}", "c1".repeat(20)),
+        "to": word("ab"), "payer": null, "amount": "100", "tax_rate_ppm": 100_000, "tax_amount": null, "reference": reference,
+        "valid_until": null}});
+    let payment = json!({"seed": w.seed, "account": 0, "chain": "local", "token": format!("0x{}", "c1".repeat(20)), "batch": "1",
+        "payment": "p-1", "pay": {"Invoice": {"invoice": issued, "choice": {"price": null, "pay": {"Class": {"id": 1}},
+        "unsigned_confirmed": true}}}, "hidden_fee": null, "relayers": [], "auditor": null, "auditor_of": null,
+        "auditor_check": 0, "reference": {"pay_no": null, "seal": "Payee", "without": false}, "valid_until_block": 1000,
+        "envelope": {"valid_until": 4_000_000_000u64, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null},
+        "read_with": [], "table_bits": null, "bound_bits": null});
+    let credit = json!({"pending_seq": 1, "receiver": "Payee", "amount": "100", "from_ua": word("cd"), "entry_ref": word("01"),
+        "tax_class": 1, "pay_id": word("02"), "payee": word("ab"), "tax_account": word("03"), "reference": reference});
+    let meant = json!({"net": "100", "class": 1, "reference": reference});
+    let other = |n: &str, v: &Value| vec![format!("--{n}-file"), w.file(n, &v.to_string(), 0o600)];
+    let c = "confidential";
+    vec![
+        (
+            vec![c, "zether-tax-review"],
+            "payment",
+            payment.clone(),
+            vec![],
+        ),
+        (
+            vec![c, "prepare-zether-tax-payment"],
+            "payment",
+            payment,
+            ["--confirm", "a word"].map(String::from).to_vec(),
+        ),
+        (
+            vec![c, "zether-tax-match"],
+            "credit",
+            credit.clone(),
+            other("meant", &meant),
+        ),
+        (
+            vec![c, "zether-tax-match"],
+            "meant",
+            meant,
+            other("credit", &credit),
+        ),
+        (
+            vec![c, "zether-tax-invoice-check"],
+            "invoice",
+            issued,
+            ["--chain", "local"].map(String::from).to_vec(),
+        ),
+    ]
+}
+
+/// The L6 plan's Part E, "A `salt` is never a flag's value": a taxed record that holds one comes from a file its owner alone
+/// can open or from stdin; inline it is refused before anything is read, and no refusal quotes it.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn salt_never_in_a_flag() {
+    let w = World::new("salt");
+    let digits = &SALT[2..];
+    let quiet = |o: &Output, what: &str| {
+        let said = out(o) + &err(o);
+        assert!(!said.contains(digits), "{what}: the salt is shown: {said}");
+    };
+    for (cmd, name, record, other) in salted_records(&w) {
+        let what = format!("{} --{name}", cmd.join(" "));
+        let (flag, file) = (format!("--{name}"), format!("--{name}-file"));
+        let text = record.to_string();
+        let run = |pre: &[&str], extra: &[&str], stdin: &str| {
+            let mut a: Vec<&str> = cmd.clone();
+            a.extend(other.iter().map(String::as_str));
+            a.extend(extra);
+            let mut o = vec!["--unlock", &w.seed, "--passphrase-fd", "4"];
+            o.extend(pre);
+            w.by(&o, &a, stdin)
+        };
+        // the record reached the SDK's call: its answer, or for a payment what the call read of the chain
+        let ran = |o: &Output, before: usize| {
+            // an invoice's check answers with the invoice: where that goes is Task 20's
+            if name != "invoice" {
+                quiet(o, &what);
+            }
+            match name {
+                // never shown: its prepare is refused over the SDK's kept record alone
+                "payment" if cmd[1].starts_with("prepare") => {
+                    assert_eq!(code(o), "TaxReadUnconfirmed", "{what}: {}", err(o))
+                }
+                "payment" => {
+                    assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
+                    assert!(w.asked() > before, "{what}: nothing read");
+                }
+                _ => assert_eq!(code(o), "Ok", "{what}: {}", err(o)),
+            }
+        };
+        let refused = |o: Output, want: &str, before: usize, how: &str| {
+            quiet(&o, &what);
+            assert_eq!(code(&o), want, "{what}, {how}: {}", err(&o));
+            assert_eq!(w.asked(), before, "{what}, {how}: something was read");
+        };
+        let before = w.asked();
+        refused(run(&[], &[&flag, &text], ""), "Argument", before, "inline");
+        refused(
+            run(&[], &[&flag, &format!(" {text}")], ""),
+            "Argument",
+            before,
+            "inline as text",
+        );
+        refused(
+            run(&[], &[&format!("{flag}.a.b.salt"), SALT], ""),
+            "Argument",
+            before,
+            "a nested flag",
+        );
+        for mode in [0o640, 0o604] {
+            let f = w.file("open", &text, mode);
+            refused(
+                run(&[], &[&file, &f], ""),
+                "FileUnreadable",
+                before,
+                "a file others can read",
+            );
+        }
+        let f = w.file("big", &format!("{text}{}", " ".repeat(64 * 1024)), 0o600);
+        refused(
+            run(&[], &[&file, &f], ""),
+            "FileTooLarge",
+            before,
+            "too large",
+        );
+        let f = w.file("own", &text, 0o600);
+        ran(&run(&[], &[&file, &f], ""), before);
+        let before = w.asked();
+        ran(&run(&["--yes"], &[&file, "-"], &text), before);
+        // a value of another type is not quoted
+        let mut bad = record.clone();
+        bad[match name {
+            "payment" => "account",
+            "credit" => "tax_class",
+            "meant" => "class",
+            _ => "signed",
+        }] = SALT.into();
+        let f = w.file("bad", &bad.to_string(), 0o600);
+        let o = run(&[], &[&file, &f], "");
+        quiet(&o, &what);
+        assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
+        // stdin that gave the record answers no confirm, and in a session it carries the commands
+        let before = w.asked();
+        if cmd[1].starts_with("prepare") {
+            let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));
+            refused(o, "NoTerminal", before, "stdin, no terminal");
+        }
+        let mut line = cmd.clone();
+        line.extend(other.iter().map(String::as_str));
+        line.extend([&file[..], "-"]);
+        let line = serde_json::json!(line).to_string() + "\n";
+        let o = w.by(&[], &["session"], &(line + &text));
+        refused(o, "Argument", before, "stdin in a session");
+        let o = w.by(
+            &["--unlock", &w.seed, "--passphrase-fd", "0"],
+            &{
+                let mut a = cmd.clone();
+                a.extend(other.iter().map(String::as_str));
+                a.extend([&file[..], "-"]);
+                a
+            },
+            &text,
+        );
+        refused(o, "Argument", before, "stdin gives a passphrase");
+    }
+}
+
+/// The L6 plan's Part E: `scaas commands` says of every flag of the taxed Zether commands whose value names a payment that the
+/// process list shows it, and of no other; a record's file form is listed beside its flag.
+#[test]
+fn amount_flags_name_the_process_list() {
+    let want = |sdk: &str| -> Vec<&str> {
+        match sdk.strip_prefix("Confidential::").unwrap_or_default() {
+            "zether_tax_review" | "prepare_zether_tax_payment" => vec!["payment"],
+            "zether_tax_match" => vec!["credit", "meant"],
+            "zether_tax_invoice_check" => vec!["invoice"],
+            "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
+            _ => vec![],
+        }
+    };
+    let c = commands();
+    let mut noted = 0;
+    for x in c["commands"].as_array().unwrap() {
+        let sdk = x["sdk"].as_str().unwrap();
+        let notes = x["notes"].as_object().unwrap();
+        let mut got: Vec<&str> = notes.keys().map(String::as_str).collect();
+        got.sort_unstable();
+        assert_eq!(got, want(sdk), "{sdk}");
+        let flags: Vec<&str> = (x["flags"].as_array().unwrap().iter())
+            .map(|f| f.as_str().unwrap())
+            .collect();
+        for (f, note) in notes {
+            assert!(flags.contains(&f.as_str()), "{sdk}: no flag {f}");
+            assert!(note.as_str().unwrap().contains("process list"), "{sdk}");
+            let file = format!("{f}_file");
+            let record = sdk != "Confidential::zether_tax_invoice";
+            assert_eq!(flags.contains(&file.as_str()), record, "{sdk}: {file}");
+            noted += 1;
+        }
+    }
+    assert_eq!(noted, 8);
 }

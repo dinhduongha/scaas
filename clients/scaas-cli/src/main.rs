@@ -40,6 +40,9 @@ use zeroize::Zeroizing;
 pub const OUTPUT_MAX: usize = 1 << 20;
 /// How long a command waits for its operation's send to be reported (as CLI-TUI-0009's bounded wait at quit).
 const SEND_WAIT_MS: u64 = 30_000;
+/// What `scaas commands` says of a flag whose value names a payment.
+const PROCESS_LIST: &str =
+    "the machine's process list shows this flag's value while the command runs";
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
 /// The longest secret line read from a descriptor or the terminal.
@@ -185,6 +188,8 @@ pub struct Cx {
     pub g: Globals,
     app: Option<Arc<scaas_sdk::app_core::AppCore>>,
     session: bool,
+    /// stdin gave a record (`--<name>-file -`), so a confirm is answered on the terminal
+    stdin_record: bool,
     stdin: std::io::StdinLock<'static>,
     fds: Vec<(String, String)>,
     /// the descriptors read in this process, by number (review E-16: `3` and `03` are one): one descriptor per secret
@@ -311,13 +316,11 @@ impl Cx {
         ))
     }
 
-    /// One line from the user: stdin for one command, the terminal in a session.
+    /// One line from the user: stdin for one command, the terminal in a session or where stdin gave a record.
     fn answer(&mut self) -> Result<String, Fail> {
         let mut s = String::new();
-        if self.session {
-            let tty = std::fs::File::open("/dev/tty")
-                .map_err(|_| Fail::cli("NoTerminal", "no terminal to confirm on; give --yes"))?;
-            std::io::BufReader::new(tty)
+        if self.session || self.stdin_record {
+            std::io::BufReader::new(terminal()?)
                 .read_line(&mut s)
                 .map_err(|_| Fail::cli("NoTerminal", "the terminal"))?;
         } else {
@@ -408,6 +411,61 @@ impl Cx {
             }
         }
     }
+}
+
+fn terminal() -> Result<std::fs::File, Fail> {
+    std::fs::File::open("/dev/tty")
+        .map_err(|_| Fail::cli("NoTerminal", "no terminal to confirm on; give --yes"))
+}
+
+/// Whether `v` holds a field `salt` at any depth.
+fn salted(v: &Value) -> bool {
+    match v {
+        Value::Object(m) => m.contains_key("salt") || m.values().any(salted),
+        Value::Array(a) => a.iter().any(salted),
+        _ => false,
+    }
+}
+
+/// The records of `line` ([`calls::RECORDS`]) from their file form, before anything is opened or read: an inline value that
+/// holds a `salt` is `Argument`, the value not echoed; stdin gives one input of one command, whose confirm the terminal or
+/// `--yes` answers (`NoTerminal`, before the record is read).
+fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
+    let no = |n: &str, why: &str| Fail::cli("Argument", format!("--{n}: {why}"));
+    let names = calls::records(&line.cmd);
+    for n in names {
+        match line.map.get(*n) {
+            Some(v) if salted(v) => return Err(no(n, "holds a salt; give it by its -file form")),
+            Some(v) if !v.is_object() => return Err(no(n, "one JSON object of named fields")),
+            _ => {}
+        }
+    }
+    for n in names {
+        let file = format!("{n}_file");
+        let Some(f) = line.map.remove(&file) else {
+            continue;
+        };
+        let (Value::String(f), false) = (f, line.map.contains_key(*n)) else {
+            return Err(no(n, "given once, inline or by its -file form"));
+        };
+        let text = if f == "-" {
+            let mut fds = line.fds.iter().chain(&cx.g.fds);
+            if cx.session || cx.stdin_record || fds.any(|(_, d)| d.parse() == Ok(0)) {
+                return Err(no(n, "stdin gives one input of one command"));
+            }
+            cx.stdin_record = true;
+            if calls::confirms(&line.cmd) && !cx.g.yes {
+                terminal()?;
+            }
+            config::bounded(&mut cx.stdin, "stdin")?
+        } else {
+            config::read_private(&f)?
+        };
+        let v = serde_json::from_str(&text).map_err(|_| no(n, "the file is not JSON"))?;
+        line.map.insert(n.to_string(), v);
+        line.from_file = true;
+    }
+    Ok(())
 }
 
 /// Descriptor 0 as a file of its own (a `dup`: the same offset, no buffer in front of it).
@@ -672,6 +730,8 @@ struct Line {
     call: String,
     map: serde_json::Map<String, Value>,
     fds: Vec<(String, String)>,
+    /// a record came from a file or stdin: no value of it in a refusal
+    from_file: bool,
 }
 
 /// The user profile's own descriptors: they name and open it, so they go before the command.
@@ -717,6 +777,7 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         call: call.clone(),
         map,
         fds,
+        from_file: false,
     })
 }
 
@@ -727,7 +788,15 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
         open_sdk(cx).await?;
     }
     cx.fds = line.fds;
-    let out = calls::dispatch(cx, &line.cmd, line.map).await?;
+    let out = calls::dispatch(cx, &line.cmd, line.map)
+        .await
+        .map_err(|f| match f {
+            // a type's refusal quotes the value; a field's name may be said
+            Fail::Cli("Argument", d) if line.from_file && !d.contains(" field `") => {
+                Fail::cli("Argument", "a value of the file is not of its field's type")
+            }
+            f => f,
+        })?;
     let v = finish(cx, &line.call, out).await?;
     cx.fds.clear();
     Ok(v)
@@ -782,7 +851,12 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
 fn commands() -> Value {
     let list: Vec<Value> = calls::CALLS
         .iter()
-        .map(|(cli, sdk, confirm)| json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": calls::describe(cli).unwrap_or_default(), "secret_fds": calls::secrets(cli)}))
+        .map(|(cli, sdk, confirm)| {
+            let mut flags: Vec<String> = calls::describe(cli).unwrap_or_default().into_iter().map(String::from).collect();
+            flags.extend(calls::records(cli).iter().map(|n| format!("{n}_file")));
+            let notes: serde_json::Map<String, Value> = calls::payment_flags(cli).map(|f| (f.into(), PROCESS_LIST.into())).collect();
+            json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": flags, "notes": notes, "secret_fds": calls::secrets(cli)})
+        })
         .collect();
     json!({"commands": list, "excluded": calls::EXCLUDED.iter().map(|(s, why)| json!({"sdk": s, "why": why})).collect::<Vec<_>>()})
 }
@@ -959,6 +1033,7 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
         g,
         app: None,
         session,
+        stdin_record: false,
         stdin: std::io::stdin().lock(),
         fds: vec![],
         read_fds: HashSet::new(),
@@ -980,7 +1055,8 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
 /// E-2: a session of `profile import-preview` and `import` opens none).
 async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
     if !cx.session {
-        let line = parse_line(rest)?;
+        let mut line = parse_line(rest)?;
+        records(cx, &mut line)?;
         if opens_profile(&line.cmd) {
             open_profile(cx).await?;
         } else if !cx.g.unlock.is_empty() {
@@ -1015,7 +1091,8 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
             _ => (None, words),
         };
         cx.g.name = name;
-        let line = parse_line(&words)?;
+        let mut line = parse_line(&words)?;
+        records(cx, &mut line)?;
         if opens_profile(&line.cmd) && cx.profile.is_none() {
             open_profile(cx).await?;
         }

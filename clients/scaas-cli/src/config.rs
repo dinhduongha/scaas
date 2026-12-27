@@ -20,16 +20,41 @@ const FILE_MAX: u64 = 64 * 1024;
 
 /// A file of at most [`FILE_MAX`] bytes, as text.
 pub fn read_bounded(path: &str) -> Result<String, Fail> {
-    use std::io::Read;
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    bounded(f, path)
+}
+
+/// What `r` still holds, at most [`FILE_MAX`] bytes, as text; `name` for its refusals.
+pub fn bounded(r: impl std::io::Read, name: &str) -> Result<String, Fail> {
+    use std::io::Read;
     let mut s = String::new();
-    f.take(FILE_MAX + 1)
+    r.take(FILE_MAX + 1)
         .read_to_string(&mut s)
-        .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        .map_err(|_| Fail::cli("FileUnreadable", name))?;
     if s.len() as u64 > FILE_MAX {
-        return Err(Fail::cli("FileTooLarge", path));
+        return Err(Fail::cli("FileTooLarge", name));
     }
     Ok(s)
+}
+
+/// [`read_bounded`] of a file that holds a `salt`: one that group or others can open is refused before a byte is read, on the
+/// opened file.
+pub fn read_private(path: &str) -> Result<String, Fail> {
+    let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let m = f
+            .metadata()
+            .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        if m.permissions().mode() & 0o077 != 0 {
+            return Err(Fail::cli(
+                "FileUnreadable",
+                format!("open to group or others (chmod 600): {path}"),
+            ));
+        }
+    }
+    bounded(f, path)
 }
 
 #[derive(Deserialize)]

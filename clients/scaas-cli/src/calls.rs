@@ -340,6 +340,40 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
 ];
 
+/// The taxed Zether commands' record inputs: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
+/// that holds a `salt` is refused (the L6 plan's Part E: another user reads the process list).
+pub const RECORDS: &[(&str, &[&str])] = &[
+    ("confidential zether-tax-review", &["payment"]),
+    ("confidential prepare-zether-tax-payment", &["payment"]),
+    ("confidential zether-tax-match", &["credit", "meant"]),
+    ("confidential zether-tax-invoice-check", &["invoice"]),
+];
+
+/// The other flags of those commands whose value names a payment.
+const PAYMENT_FLAGS: &[(&str, &[&str])] = &[(
+    "confidential zether-tax-invoice",
+    &["amount", "tax_amount", "pay_no"],
+)];
+
+fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
+    t.iter().find(|(c, _)| *c == cmd).map_or(&[], |(_, n)| n)
+}
+
+/// The record inputs of command `cmd`.
+pub fn records(cmd: &str) -> &'static [&'static str] {
+    of(RECORDS, cmd)
+}
+
+/// Whether command `cmd` asks before it signs or sends.
+pub fn confirms(cmd: &str) -> bool {
+    CALLS.iter().any(|(c, _, k)| *c == cmd && k.is_some())
+}
+
+/// The flags of command `cmd` whose value names a payment, which `scaas commands` notes.
+pub fn payment_flags(cmd: &str) -> impl Iterator<Item = &'static str> {
+    records(cmd).iter().chain(of(PAYMENT_FLAGS, cmd)).copied()
+}
+
 fn take<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T, Fail> {
     Ok(T::deserialize(Flex(Value::Object(m)))?)
 }

@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 3 there are 419
+`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 19 Step 0 there are 419
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -51,6 +51,9 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **Flags.** A request struct's fields, flattened, or one flag per parameter; `--a.b x` sets a nested field; a repeated flag is
   a list; a value in `{…}` or `[…]` is JSON; other values are read as the SDK field's type asks (number, bool, text, `0x` hex
   bytes). `-` and `_` are the same in a flag's name. An unknown flag is refused.
+- **A record that holds a salt** (a taxed payment's reference, an invoice, a credit) is given as `--<name>-file <path>`, a file
+  its owner alone can open (`FileUnreadable` else), or `--<name>-file -` for stdin, whose confirm is then answered on the
+  terminal or by `--yes`; an inline value that holds a `salt` is `Argument`, the value not echoed.
 - **Options** before the group: `--data-dir <dir>` (the profile root, §5), `--profile <name>`, `--profile-hidden`,
   `--profile-hidden-match <match>`, a secret's descriptor `--<name>-fd <n>` (`--profile-passphrase-fd`, `--profile-name-fd`,
   `--passphrase-fd`, …; §4), `--chain-profiles <file>` (a `dev-chain-profiles` build only),
@@ -126,7 +129,7 @@ A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error":
 goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
 `UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `SecretFdReused`, `OutputTooLarge`, `ChainProfilesPinned`,
 `ChainProfilesRefused`, `DataDirMissing`, `AppMissing`, `FileUnreadable` and `FileTooLarge` (a file named by
-`set-settings --file`, `--app` or `--chain-profiles`), `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
+`set-settings --file`, `--app`, `--chain-profiles` or a record's `--<name>-file`), `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
 `ProfileInUse`, `ProfileOpen`, `ProfileRootUnsafe`, …; plan W6). The detail of a CLI code names a flag, a file or a count, at
 most 64 characters, escaped as table output; an SDK refusal prints no detail, so no secret or remote text reaches the
 terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime cannot start.
