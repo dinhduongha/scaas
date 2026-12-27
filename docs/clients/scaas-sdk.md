@@ -550,6 +550,14 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
   together is in `refused`; a fault ends the call. The call after `next` starts on the app's own clock, not when the last one
   returns. It writes nothing.
+- **An auditor's read** ([ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016),
+  [ZTX-0032](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); L6 Task 25). `zether_audit_read` opens one balance entry
+  with the auditor's own Zether key, for that auditor alone: the caller names the entry by its `fromUA` and `sendCounter`, and the
+  call finds what it is (`ZetherAuditEntry`), who each leg pays, each leg's amount and a taxed payment's class, parties and
+  `payId`, with the final block it was read at. The entry's own record decides whose it is (`ZetherAuditLine`: the shared auditor
+  of an epoch, or a listed one); another auditor's, or one without a copy, is `Argument` before the key is used. A leg above the
+  caller's bound has no `amount`. A hidden deposit's leg pays `ZetherAuditPaid::Pool`. The public fee is in the entry's event
+  alone, which the call does not read. It makes no opening for a third party and writes nothing.
 - **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
   chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
 

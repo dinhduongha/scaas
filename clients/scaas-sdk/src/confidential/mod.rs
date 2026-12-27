@@ -88,6 +88,8 @@ pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;
 #[cfg(feature = "zether")]
+mod zether_audit;
+#[cfg(feature = "zether")]
 mod zether_tax;
 #[cfg(feature = "zether")]
 mod zether_tax_fit;
@@ -122,6 +124,8 @@ pub(crate) use verdict::request as verdict_of;
 pub use verdict::PqzVerdictRequest;
 #[cfg(feature = "zether")]
 pub use zether::*;
+#[cfg(feature = "zether")]
+pub use zether_audit::*;
 #[cfg(feature = "zether")]
 pub use zether_tax::*;
 #[cfg(feature = "zether")]
