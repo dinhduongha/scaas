@@ -594,7 +594,8 @@ promises nothing, and nothing in a client or a contract relies on it.
   no proof and signs nothing.
 - **Bounds, as settings:** an item is at most what step 3 admitted for the request; `link_keep_bytes` bounds all items
   together (no default: the option does not start without it) and `link_keep_secs` an item's age (0: no end). An item
-  that does not fit is not kept and the verdict is answered as always.
+  that does not fit is not kept and the verdict is answered as always. A full store keeps no new item until an old one
+  ends: with `link_keep_secs` 0 whoever fills it first holds it, which "no promise" covers.
 - **Stated** where the operator publishes its endpoints (VS-0065): on or off, nothing more. No backup, no warning, no
   guarantee.
 - **No key, no decryption** (VS-0060, VS-0062): the reader verifies an item against words of current state before it

@@ -15,4 +15,6 @@ value 2 `NONE_FEE` is removed, with the mapping of fees behind it and the view `
 a version per change and the payment records its version in the word it already writes
 ([PFS-0015](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0015)). One source for one fact. Every built
 reader that admits 2 refuses it again with the contract (the list is PFS-0015's); no typehash and no vector row moves.
-The rebuild's fee of a debit that is no taxed payment is not changed here (the spec's §7, row 7).
+The rebuild of a debit that is no taxed payment (ops 1, 2 and 7) takes the verifier-fee word from the fee's rows, and
+the proof decides which ([PFS-0016](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0016), a controller call
+the owner may override): no word a debit.

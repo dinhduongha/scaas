@@ -1054,7 +1054,8 @@ from state it already has.**
   [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). (2) The credit index and the tax record become the index and
   the record of every transfer entry, under general names ([PFS-0001](2026-12-27-payment-from-state.md#PFS-0001),
   [PFS-0002](2026-12-27-payment-from-state.md#PFS-0002)). (3) A payment from the pool writes the index too, its word
-  the spend's nullifier, so a receiver has one walk ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007)). Until
+  the spend's nullifier, so a receiver has one walk ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007)). (4) The
+  record's flags say whether the public fee was charged ([PFS-0017](2026-12-27-payment-from-state.md#PFS-0017)). Until
   that is built this rule describes the contract.
 - **Rebuilding a past statement: every word a setter can change has a source of the landing** (PTX-0034's rule
   for Zether), never the value in force now. The terms (block words 3 to 9: the class's words, `minAmt`, the

@@ -31,4 +31,6 @@ from the balance and from the pool; the readers, the seller's match and the rebu
 from state (PFS-0010 to PFS-0013). (2) The credit index and the tax record serve every Zether transfer entry on every
 Zether kind, under general names, so a payee of an ordinary transfer reaches its reference, sender and counter from
 its credit (PFS-0001, PFS-0002); a pool payout that credits a Zether account writes the same index, its word the
-spend's nullifier, so a receiver has one walk (PFS-0007). No ciphertext, statement, proof or typehash changes.
+spend's nullifier, so a receiver has one walk (PFS-0007). (3) The tax record's flags say whether the public fee was
+charged, so the fee word of a landing follows from state (PFS-0017; a controller call the owner may override). No
+ciphertext, statement, proof or typehash changes.

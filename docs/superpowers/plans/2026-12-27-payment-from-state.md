@@ -33,10 +33,11 @@ facts below were read at `086167e43`.
 - **Task M** runs after the contract tasks of the three parts (A1, A1p, A2, B1, B2, B4, C1) and before the branch's
   review.
 - **Parts D and E** wait for the second part of the PQZ pool's L4 round (the auditor's reader, `pqz_pool/audit.rs`,
-  and the link as it then stands) in `dev`. Task E1 touches the pool's contract, E2 its readers, D1 the auditor's
-  reader; D1 follows E2. The link proof store of the [verifier service's plan](2026-12-09-pqz-verifier-service.md) is
-  an option of that service: nothing here waits for it, and D1 is tested against a local stand-in of its route until
-  it is built.
+  and the link as it then stands) in `dev`. Task E1 touches the pool's contract, E2 the record's decoders and the kept
+  evidence, E3 the auditor's reader, D1 its one more source; D1 follows E3. The link proof store is Task 21 (optional)
+  of the [verifier service's plan](2026-12-09-pqz-verifier-service.md), written on branch `verifier-service-plan`,
+  which merges before or with this text: nothing here waits for it, and D1 is tested against a local stand-in of its
+  route until it is built.
 - **The second auditor** (role 4) is not built by this plan. Its spec takes PFS-0001 and PFS-0003 at its next
   change; if its code is built before this plan's, Tasks A1 and A2 replace its own index and its `ref(32)`.
 - **The round's end** is the full CI run dispatched on the branch (`ci-full`), the local chain runs CI does not
@@ -53,10 +54,12 @@ The Global Constraints and the gate recipes (**R-forge**, **R-size**, **R-node**
   so no full gate; a regenerated vector file that a gate step reads runs that step's check.
 - **Interfaces are properties and their tests** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)). The names of
   views, fields and client calls are the spec's; the layouts are the builder's, within the spec's bytes.
-- **Pins:** a contract task runs its own tests and the size gate (a crossed line: finish the code, then move
-  functions to a linked library, never a `fallback()` route). The gas rows, the layout pin and the size baseline
-  move once, in Task M, old → new. Until then the pin tests a task turns red are listed in that task's record and
-  touched by no one.
+- **Pins:** a contract task runs its own tests and the size gate, read against that task's own figure: only a crossed
+  line stops a task (finish the code, then move functions to a linked library, never a `fallback()` route); a baseline
+  row that grew is the ratchet's error, recorded in the task's record and moved at Task M. The gas rows, the layout
+  pin and the size baseline move once, in Task M, old → new. Until then the pin tests a task turns red are listed in
+  that task's record and touched by no one. Where a task asserts "no new slot", it compares the set of slots written
+  (recorded writes) with the parent commit's, never a gas figure: part A's origin moves the gas on the same branch.
 - **Mutants:** one runner per part on `runs/mutants_lib.py` (`scripts/mutant_guard.py`,
   [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), one list per task; each mutant names the test that kills it
   and its failure text. The code commit first, the mutants against that SHA, the record in a commit of its own.
@@ -79,9 +82,13 @@ The Global Constraints and the gate recipes (**R-forge**, **R-size**, **R-node**
 5. A zero `documentHash` shown as a hash, or its word written (PFS-0021).
 6. A key used before the last node read, or a failed opening reported as an amount (PFS-0005, PFS-0030).
 7. A fee word of a landing taken from the fee in force now, or a reader that still admits `proofStore` 2 (PFS-0015).
-8. An asked item with another hash verified; an imported replacement refused, or taken without verification, or
-   written over landed evidence; the hash taken for the verification; a hash written on a `PRECOMPILE` token or by
-   another operation; a verifier's row missing for an epoch (PFS-0031).
+8. An equal proof hash that fails its verification reported as misconduct, or a report made without the landing call's
+   own arguments and the landed verdict's statement hash; an asked item with another hash verified; an imported
+   replacement refused, or taken without verification, or written over landed evidence; the hash taken for the
+   verification; a hash written on a `PRECOMPILE` token or by another operation; a verifier's row missing for an epoch
+   (PFS-0031).
+9. A full verification run for each try of a fee row, a try made on a `PRECOMPILE` token, or the fee in force now
+   taken for a past debit's (PFS-0016); `pqzVerifyConfig()` grown by a word (PFS-0015).
 
 ## File Structure
 
@@ -100,11 +107,16 @@ Names this plan gives; none is an interface.
 
 ## Task 0: The entry record
 
-- [ ] Record, on the branch's base: the figures today of every pin Task M will move (PFS-0006, PFS-0013,
-  PFS-0022); the size rows of every contract this plan edits; by search, every reader of `taxedCredits`,
-  `taxedEntries`, the two pointer words, a PQZ blob's tail and `order(recordId)`, in contracts and clients, against
-  the spec's lists (PFS-0001, PFS-0004). A reader the spec does not name is added to its task and told to the
-  controller.
+- [ ] Record, on the branch's base: the figures today of every pin Task M will move (PFS-0006, PFS-0013, PFS-0022);
+  the size rows of every contract this plan edits; by search, every reader of `taxedCredits`, `taxedEntries`, the two
+  pointer words, a PQZ blob's tail and `order(recordId)`, in contracts and clients, against the spec's lists
+  (PFS-0001, PFS-0004). The search covers the scripts (`script/pqz/`, `script/onchain/`, `script/modules/`) and the
+  app cores above the SDK, which the spec says hold no reader. A reader the spec does not name is added to its task
+  and told to the controller. Also recorded: the regular and state totals of op 16 and op 17 with a fee blob at the
+  two largest sets, against the 60 M and 64 M limits of the table `pqz-unsupported` (PFS-0006).
+- [ ] - [ ] **The whole search is repeated on the merged tree** once the PQZ pool's L4 round is in `dev` (it changes
+  the same pool libraries, `ua-rs` facade and SDK): the tail readers, the pointer-word readers and the `proofStore`
+  checks that round adds, not only `poolLink`'s decoders. Its additions go to the tasks' records the same way.
 - [ ] **Commit** `payment-from-state 0: the entry record`.
 
 ## Part A — credit references
@@ -114,33 +126,36 @@ Names this plan gives; none is an interface.
 **Closes** PFS-0001 and PFS-0002 in the contract.
 
 **Required properties.** Every leg a transfer entry credits writes the index word at the `pendingSeq` its credit
-produced; every transfer entry writes its sender and its counter before the increment under its `entryRef`; a
-credit of another origin writes neither. `creditAt` and `entryOrigin` are declared on kinds 2, 3, 10 and 11;
-`taxedEntry` keeps its fields on kinds 10 and 11. The two storage fields are renamed in place: no slot or offset
-moves. The reference of a transfer is known before its credits are made.
+produced; every transfer entry writes its sender and its counter before the increment under its `entryRef`; a credit
+of another origin writes neither, and a hidden pool deposit, which credits no account, writes no origin (`entryOrigin`
+reads 0 for it). `creditAt` and `entryOrigin` are declared on kinds 2, 3, 10 and 11 (`IZetherToken`'s interface id
+moves: a pin of Task M); `taxedEntry` keeps its fields on kinds 10 and 11. The two storage fields are renamed in
+place: no slot or offset moves. The reference of a transfer is known before its credits are made.
 
 **Tests:** the spec's for PFS-0001 and PFS-0002: every transfer entry (single; multi-recipient in both storage modes;
 taxed; direct and signed) and each leg; shield and wrap-shield answer 0; a rollover keeps every word; `entryOrigin`
 hashes to its key; `test_reads_recoverWithoutEvents` with the ordinary transfers. The tests that change with the rule,
 named: `test_creditIndex_eachLeg` (its plain transfer now answers the reference; its shield stays 0),
-`test_taxedEntry_record` (a plain transfer: `taxClass = 0` and its `fromUA`).
+`test_taxedEntry_record` (a plain transfer: `taxClass = 0` and its `fromUA`). A hidden pool deposit writes no slot it
+did not write before.
 
 - [ ] **Red / Green:** R-forge on the files above and `test/zether/`; R-size.
-- [ ] **Mutants:** the spec's four of PFS-0001 and three of PFS-0002.
+- [ ] **Mutants:** the spec's four of PFS-0001 and four of PFS-0002.
 - [ ] **Commit** `payment-from-state A1: the Zether credit index and origin for every transfer`.
 
 ### Task A1p: Zether: a pool payout's credit writes its nullifier (L2, the pool)
 
 **Closes** PFS-0007 in the contract. **Depends on** A1 (the index's name and view).
 
-**Required properties.** The four payouts that credit a Zether account write the index word at the `pendingSeq`
-the credit produced, each leg of a taxed pool payment its own; a payout in public units writes none; a ragequit's
-spend record names its deposit's index and its view returns it; a spend with nullifier 0 is refused by name before
-the proof on every entry that spends a note. No statement, proof or public input changes; the pool's pages and
-views answer as before for every other field.
+**Required properties.** The four payouts that credit a Zether account write the index word at the `pendingSeq` the
+credit produced, each leg of a taxed pool payment its own; a payout in public units writes none; a ragequit's spend
+record names its deposit's index in free bits of its word, the view returns it as a field of its own, and
+`changeIndex` reads 0 for a ragequit as today (no built reader of the record changes); a spend with nullifier 0 is
+refused by name before the proof on every entry that spends a note. No statement, proof or public input changes; the
+pool's pages and views answer as before for every other field.
 
-**Tests:** the spec's for PFS-0007. Named, changing with the rule: `test_creditIndex_poolPaymentHasNone` now reads
-the nullifier.
+**Tests:** the spec's for PFS-0007, the ragequit's in a fixture where the deposit's leaf index and its deposit index
+differ. Named, changing with the rule: `test_creditIndex_poolPaymentHasNone` now reads the nullifier.
 
 - [ ] **Red / Green:** R-forge on the file above and `test/zether/pool/`; R-size (the pool's libraries first).
 - [ ] **Mutants:** the spec's for PFS-0007, one per payout for the missing word.
@@ -165,7 +180,8 @@ lands over the new blobs; both `test_blobSize_underCeiling` with the origin in t
 
 ### Task A3: The readers and the vectors (L0, L3)
 
-**Closes** PFS-0004 outside the contracts, and PFS-0001's and PFS-0007's readers. **Depends on** A1, A1p, A2.
+**Closes** PFS-0004 outside the contracts, and the readers of PFS-0001, PFS-0002 and PFS-0007, the SDK's among them.
+**Depends on** A1, A1p, A2.
 
 **Required properties.** `zether-prover` (its layout rows, the record and credit readers and their commands) and
 `ua-rs` read the index and the record under their new labels, return the sender and the counter for every transfer,
@@ -173,12 +189,17 @@ tell a nullifier from a reference by PFS-0007's rule, and read a ragequit's depo
 PFS-0004's list (`ua-rs`, `clientkeys`, the verifier service's leg reader) parses the origin from the end, returns it,
 checks the invariant's hash where it holds the entry, and refuses a blob of the built layout or an unknown kind by
 name before any secret is used. The opening credit's reference in `ua-rs` comes from the origin, not from `Credited`.
-The stored-blob vectors are regenerated by their generators and read by every language.
+**The SDK's built readers move here too:** those of the index and the record (`zether_tax_seller.rs`,
+`zether_tax_sent.rs`, `pool_read.rs`) and of a tail (`confidential/pqz.rs`, `tax_seller.rs`, `pqz_tax_sent.rs`,
+`pqz_pool/tax.rs`, the pool's pages). They find slots by the prover's labels, so the label rows of the prover and of
+the SDK are renamed together in this task; a test that compares labels with `namespaces.json` stays red until Task M
+and is listed. The stored-blob vectors are regenerated by their generators and read by every language.
 
 **Tests:** each reader over the regenerated rows; one refusal row of the old layout per reader; `clientkeys` and
 `ua-rs` agree on the origin of every row; the cross tests (R-cross, the PQZ state tests of `ua-rs`).
 
-- [ ] **Red / Green:** R-zp, R-ua, R-ck, the verifier service's tests, the vectors' `--check`.
+- [ ] **Red / Green:** R-zp, R-ua, R-ck, R-sdk, the verifier service's tests, the vectors' `--check`; the scripts of
+  PFS-0004's list parse the new tail (their own checks, no chain run here).
 - [ ] **Mutants:** a reader taking the origin after the count byte; the old layout accepted; the kind ignored.
 - [ ] **Commit** `payment-from-state A3: the readers of the credit index and the blob origin`.
 
@@ -207,33 +228,41 @@ each origin of the spec's §2; the lying-node and discovered-node rows; the coun
 **Required properties.** PFS-0010's version number, row and views for a class's terms, `minAmt`, the fee floors and
 the public rate; a row written by its setter only and never rewritten once in force; a waiting change's row rewritten
 when the change is replaced or cancelled; the version in force computed with no write; the 65,536th change refused by
-name. A built view of the words in force also returns the version in force; a waiting change's is that plus 1.
-`taxRateAt` stands in `IRegulatedToken`: its interface id moves and the node's pin of it follows. The setters' events,
-rules and notice periods do not change.
+name. A built view of the words in force also returns the version in force; a waiting change's is that plus 1. A
+setter called with the words in force takes no version and writes no row; the view of a waiting or a cancelled version
+answers zero. `taxRateAt` stands in `IRegulatedToken`, so its interface id moves. **The node moves in this task:**
+`taxRateAt` in the node's own copy of the interface (`abi.rs`), its pin of the id old → new against the forge
+artifact, and `TaxConfig`'s shape; a node left on the old id no longer takes a new token for a regulated leg. The
+setters' events, rules and notice periods do not change.
 
 **Tests:** the spec's for PFS-0010, on each of the four subjects, on every regulated kind that has the subject.
 
-- [ ] **Red / Green:** R-forge on `ConfTaxVersions.t.sol` and the configuration's existing tests; R-size.
-- [ ] **Mutants:** a row rewritten after it was in force; the number not advanced by a matured change; a waiting
-  row kept after its change was cancelled; the time of a waiting row taken at the call.
+- [ ] **Red / Green:** R-forge on `ConfTaxVersions.t.sol` and the configuration's existing tests; R-size; R-node with
+  the filter `abi::tests`.
+- [ ] **Mutants:** a row rewritten after it was in force; the number not advanced by a matured change; a waiting row
+  kept after its change was cancelled; the time of a waiting row taken at the call; a version taken by a call with the
+  words in force; the waiting row returned by its view; the node's pin left on the old id.
 - [ ] **Commit** `payment-from-state B1: versions of the tax words and the public rate`.
 
 ### Task B2: A taxed payment records its versions (L2, the four taxed entries)
 
-**Closes** PFS-0011. **Depends on** B1. **Merged with B3 only:** `ua-rs`'s `entry_at` and `zether-prover`'s `state.rs`
-refuse a pointer word with anything above its low 20 bytes, so the contract's change and those two readers reach the
-branch's merge together (B2's commit may leave their tests red, as the prerequisites say).
+**Closes** PFS-0011, and PFS-0017 in the contract. **Depends on** B1. **Merged with B3 only:** `ua-rs`'s `entry_at`
+and `zether-prover`'s `state.rs` refuse a pointer word with anything above its low 20 bytes, so the contract's change
+and those two readers reach the branch's merge together (B2's commit may leave their tests red, as the prerequisites
+say).
 
-**Required properties.** PFS-0011's table: the three numbers in the pointer word (Zether from a balance, PQZ op
-16), in the pool's tax record (Zether pool), nothing added on PQZ op 17; the fee floors' number 0 without a fee
-leg; the record views return them by name; every contract reader of a pointer word reads its address part; no
-taxed payment writes a slot it does not write today.
+**Required properties.** PFS-0011's table: the three numbers in the pointer word (Zether from a balance, PQZ op 16),
+in the pool's tax record (Zether pool), nothing added on PQZ op 17; the fee floors' number 0 without a fee leg; the
+record views return them by name; every contract reader of a pointer word reads its address part; the Zether tax
+record's flag "the public fee was charged" and the fee word in `taxedEntry` (PFS-0017); no taxed payment writes a slot
+it does not write today.
 
-**Tests:** the spec's for PFS-0011 on each form; the state gas of each form's landing equal to today's.
+**Tests:** the spec's for PFS-0011 on each form and for PFS-0017; the set of slots each form's landing writes equal to
+the parent commit's.
 
 - [ ] **Red / Green:** R-forge on `ConfTaxVersions.t.sol`, `test/zether/`, `test/as/confidential/`,
   `test/pqz/pool/`; R-size.
-- [ ] **Mutants:** the spec's four of PFS-0011; a pointer word read whole as an address.
+- [ ] **Mutants:** the spec's four of PFS-0011 and two of PFS-0017; a pointer word read whole as an address.
 - [ ] **Commit** `payment-from-state B2: the taxed entries record the versions of their terms`.
 
 ### Task B3: The readers take the terms from state (L3, L4)
@@ -243,9 +272,10 @@ taxed payment writes a slot it does not write today.
 **Required properties.** `ua-rs`, `zether-prover` and `clientkeys` read the numbers and the versions' rows; every
 reader of a pointer word of PFS-0011's list takes its low 160 bits as the address; the SDK's seller readers and
 matches, both schemes, from a balance and from the pool, take the landing's words from state; the readers of the
-terms' views of PFS-0012's list (the SDK's `tax/terms.rs`, the node's `TaxConfig`, the two scripts) move with the
-views; no call's data and no proof log is a source of terms; "terms not read" is no outcome of missing history; the
-Zether match checks the invoice's rate.
+terms' views of PFS-0012's list (the SDK's `tax/terms.rs`, the three scripts, the module generators' rows; the node's
+`TaxConfig` moved in B1) move with the views; the Zether readers take the fee word of a landing from `taxedEntry`
+(PFS-0017); no call's data and no proof log is a source of terms; "terms not read" is no outcome of missing history;
+the Zether match checks the invoice's rate.
 
 **Tests:** the spec's for PFS-0012; `test_reads_recoverWithoutEvents` with the words of the landing.
 
@@ -257,20 +287,24 @@ Zether match checks the invoice's rate.
 
 **Closes** PFS-0015 and PFS-0016. **Depends on** B1 (the rows' form) and B2 (the pointer word).
 
-**Required properties.** `setVerifierFee` and a creation with a fee write the fee's version and row; op 16's pointer
-word holds the fee's version and the flag beside B2's three numbers; `taxedEntry` returns the two fee words of the
-landing; `proofStore` 2 is refused at creation and in the setter; `taxedFees`, `taxedFeeOf` and the constant leave the
-contract, and their code and tests move to `legacy/`, not deleted. Every reader of PFS-0015's list refuses 2 again in
-this task, and the rebuild's fee comes from state under every mode. The fee's row holds the block of its setter's
-call, and the rebuild of a transfer or a bundle places its fee by the credit's block, a row of the same block decided
-by the proof (PFS-0016). **Checked first:** no typehash and no vector row of any op moves (`UASetProofStore`, the
-creation config, `state.json`, `create_config.json`); if one does, the task stops and the controller is told.
+**Required properties.** `setVerifierFee` and a creation with a fee write the fee's version and row; the version in
+force is returned by a view of its own and `pqzVerifyConfig()` keeps its 13 words (a test pins the two word indexes
+the UA registry reads); op 16's pointer word holds the fee's version and the flag beside B2's three numbers;
+`taxedEntry` returns the two fee words of the landing; `proofStore` 2 is refused at creation and in the setter;
+`taxedFees`, `taxedFeeOf` and the constant leave the contract, and their code and tests move to `legacy/`, not
+deleted. Every reader of PFS-0015's list refuses 2 again in this task, and the rebuild's fee comes from state under
+every mode. The fee's row holds the block of its setter's call. On an `OFFCHAIN` token the rebuild of a transfer, a
+bundle or an op 2 tries the fee's rows as PFS-0016 has it: from the row in force at the call's block where the source
+gives one, 0 included where no row precedes; the statement hash of the call's verdict decides a try; one full
+verification at the end; no try on a `PRECOMPILE` token or for a `LOG` debit. **Checked first:** no typehash and no
+vector row of any op moves (`UASetProofStore`, the creation config, `state.json`, `create_config.json`); if one does,
+the task stops and the controller is told.
 
 **Tests:** the spec's for PFS-0015 and PFS-0016.
 
 - [ ] **Red / Green:** R-forge on `ConfTaxVersions.t.sol`, `PqzProofStore.t.sol`, `GovProofBit.t.sol`, `PqzTax.t.sol`,
   `test/modules/`, the layout test; R-size; R-ua, R-sdk; R-node-eq.
-- [ ] **Mutants:** the spec's four of PFS-0015 and three of PFS-0016.
+- [ ] **Mutants:** the spec's four of PFS-0015 and four of PFS-0016; `pqzVerifyConfig()` returning a fourteenth word.
 - [ ] **Commit** `payment-from-state B4: the verifier fee by version, NONE_FEE removed`.
 
 ## Part C — the order record
@@ -318,9 +352,14 @@ through the SDK against a local chain, then force-transferred and revoked, each 
   prover and the SDK); the gas rows of `test/vectors/sdk_gas/` and the SDK's reference tables; `ZetherGasLimit`'s
   edges and the prover's `gas_limits` table; `PqzStateGas`, `PqzTaxGas`, `PqzPoolTaxGas`,
   `test/vectors/pqz-pool-gas/`; the Zether pool's gas rows; the router's rows of the order's two calls; the pins of
-  `ProofStoreInvalid`; the interface ids of `IRegulatedToken` and `IPqzTaxedPayment` where a test or the node pins
-  one; the size baseline. Task E1's layout row (key `pqzPool`), size row and the link's gas rows are measured here
-  when E1 is in the tree by then; else E1 moves them itself, old → new, by the same recipes.
+  `ProofStoreInvalid`; the interface ids of `IZetherToken` (`ZetherPairs.t.sol`), `IRegulatedToken` (the forge side;
+  the node's pin moved in B1) and `IPqzTaxedPayment` where a test pins one; the module entry lists and `Groups.t.sol`
+  for every new view; the per-set gas files `test/vectors/pqz-gas/<set>.json` and `pqz-pool-gas/<set>.json`, at each
+  set by CI's per-set run; the size baseline. Every reader that finds a slot by a label (the prover's rows, the SDK's)
+  is checked against the moved `namespaces.json`. The figures of the table `pqz-unsupported` (limits 60 M and 64 M)
+  are read again from the new totals and a row that no longer fits is told to the controller before the doc moves.
+  Task E1's layout row (key `pqzPool`), size row and the link's gas rows are measured here when E1 is in the tree by
+  then; else E1 moves them itself, old → new, by the same recipes.
 
 ## Part D — a verifier service's store as one more source
 
@@ -328,12 +367,12 @@ No contract task. The sealed opening in the link is not built (PFS-0030).
 
 ### Task D1: The auditor's reader may ask a verifier service's store (L4)
 
-**Closes** PFS-0030's source. **Depends on** E2. Nothing waits for it.
+**Closes** PFS-0030's source. **Depends on** E3. Nothing waits for it.
 
 **Required properties.** A list of verifier services in the caller's settings, empty by default; one unsigned request
 a link by VS-0027's key (token, the link's state key, the record's proof hash), for every landed link the reader holds
 no evidence of, in state order, never for a chosen one; none, an error of the service and an unreachable service are
-the same normal "none"; an answer bounded in length and depth; the item compared with the record's hash (E2), then
+the same normal "none"; an answer bounded in length and depth; the item compared with the record's hash (E3), then
 verified by the built reader before any key use, then kept as the reader keeps evidence; a link still without evidence
 reported unread, as built.
 
@@ -352,7 +391,9 @@ reported unread, as built.
 **Required properties.** On an `OFFCHAIN` token `mtxPoolLink` writes into its record the proof hash its verdict was
 required for, and the verifier's epoch in the word the link writes already; one new word a link and no other new slot;
 on a `PRECOMPILE` token nothing is written and both read 0; no other operation writes either; `poolLink` returns both;
-the record's built fields do not move (the new ones are appended). The token writes the verifier's row at the creation
+the record's built fields do not move (the new ones are appended). `poolLink` lives in module O of the two PQZ
+regulated kinds, 51 B and 65 B under their line: if its two new fields cross it, the view's body moves to a linked
+library first ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)). The token writes the verifier's row at the creation
 of an `OFFCHAIN` token and at each change of verifier, never elsewhere, and `verifierAt` returns it; a revocation
 writes none.
 
@@ -365,32 +406,59 @@ writes none.
   row of the epoch in force returned for an earlier one.
 - [ ] **Commit** `payment-from-state E1: a pool link's record keeps the hash of its proof`.
 
-### Task E2: The readers of the link's record (L3, L4)
+### Task E2: The record's decoders and the kept evidence's form (L3, L4)
 
-**Closes** PFS-0031 in the clients. **Depends on** E1.
+**Closes** PFS-0031's record in the clients and PFS-0030's form of the kept evidence. **Depends on** E1.
 
 **Required properties.** Every decoder of `poolLink`'s record takes the two new fields (`ua-rs`, `clientkeys`, the
-SDK's pool pages, the node and the verifier service where one reads the record: found by search on the merged tree and
-recorded, as Task 0 does). On an `OFFCHAIN` token the auditor's reader tells PFS-0031's three cases: the hash equal,
-the landed proof, verified, then the key; the hash different in an item asked for by the hash or offered as the
-landing transaction's, discarded with no verification run; the hash different in an item the caller imports on
-purpose, a replacement, fully verified before the key, kept marked as not the landed one, never reported as misconduct
-and never written over kept landed evidence. A landed link whose hash reads 0 is refused; on a `PRECOMPILE` token
-nothing is compared. The verification before the key is used does not change; a misconduct report takes its proof hash
-from state; a report names the verifier of the link's epoch by `verifierAt`.
+SDK's pool pages, the node and the verifier service where one reads the record: found by Task 0's repeated search on
+the merged tree and recorded). The auditor's kept evidence takes PFS-0030's form: an item names its link in a field of
+its own; the landing place (transaction, block, block hash, call) is optional; no stored mark says "landed", it is
+`keccak256(proof)` equal to the record's hash, compared at each read; the export's version goes up, an export holds
+landed items and replacements alike and is imported again item for item, and an export of the older form is refused by
+name. Nothing is live: no reader of the old form is kept.
 
-**Tests:** the spec's reader tests of PFS-0031, and its prover test: the shipped link prover called twice on one
-statement and witness gives two proof hashes (a `ua-rs` test; nothing of `pqz-core` is edited).
+**Tests:** each decoder over a record with and without the two fields set; an export of kept evidence (a landed item
+with its landing place, an item from a store without one, a replacement) imported into an empty store gives the same
+reads; an export of the older form is refused; an item whose link field names another link is discarded.
 
-- [ ] **Red / Green:** R-ua, R-ck, R-sdk with the pool's feature.
-- [ ] **Mutants:** an asked item with another hash verified; an imported replacement refused by its hash; one taken
-  without verification; one reported as misconduct; one written over landed evidence; the comparison skipped when the
-  hash reads 0.
-- [ ] **Commit** `payment-from-state E2: the landed proof of a link is recognised by the record's hash`.
+- [ ] **Red / Green:** R-ua, R-ck, R-sdk with the pool's feature; R-node and the verifier service's tests where the
+  search found a decoder.
+- [ ] **Mutants:** "landed" read from a stored mark; the landing place still required; an older export imported; the
+  link's field ignored.
+- [ ] **Commit** `payment-from-state E2: the link record's decoders and the kept evidence's form`.
+
+### Task E3: The auditor's reader tells the landed proof by the record's hash (L4)
+
+**Closes** PFS-0031 in the auditor's reader. **Depends on** E2.
+
+**Required properties.** On an `OFFCHAIN` token the auditor's reader tells PFS-0031's four cases. The hash equal and
+the item verified: the landed proof, then the key. The hash equal and the verification failed: mismatched evidence,
+discarded, the next source tried, no report. The hash different in an item asked for by the hash or offered as the
+landing transaction's: discarded with no verification run. The hash different in an item the caller imports on
+purpose: a replacement, fully verified before the key, shown as not the landed one, never reported as misconduct and
+never written over kept landed evidence. **A misconduct report is made only from** the landing call's own arguments,
+read from its transaction in the canonical block, with the statement rebuilt from them hashing to the statement hash
+of the landed verdict in that receipt; with the transaction or the receipt not served the link stays unread and
+nothing is reported. A landed link whose hash reads 0 is refused; on a `PRECOMPILE` token nothing is compared. The
+verification before the key is used does not change; a report takes its proof hash from state and names the verifier
+of the link's epoch by `verifierAt`.
+
+**Tests:** the spec's reader tests of PFS-0031, the landed proof with one altered word of its call's arguments among
+them (unread, no report), and its prover test: the shipped link prover called twice on one statement and witness gives
+two proof hashes (a `ua-rs` test; nothing of `pqz-core` is edited).
+
+- [ ] **Red / Green:** R-ua, R-sdk with the pool's feature.
+- [ ] **Mutants:** an equal hash with a failed verification reported as misconduct; a report made without the landed
+  verdict's statement hash, or from arguments that are not the landing call's; an asked item with another hash
+  verified; an imported replacement refused by its hash; one taken without verification; one reported as misconduct;
+  one written over landed evidence; the comparison skipped when the hash reads 0.
+- [ ] **Commit** `payment-from-state E3: the landed proof of a link is recognised by the record's hash`.
 
 ## After the code
 
-- [ ] The component docs (`docs/contracts/`, `docs/clients/`, `docs/node/`) move with each task's built code, by
-  its writer. ZTX-0023, PTX-0034, ZPX-0012, PQP-0036 and CTR-AS-0004 are rewritten as built by the spec's writer, with
-  their status; the second auditor's spec takes PFS-0001 and PFS-0003 at its next change.
+- [ ] The component docs (`docs/contracts/`, `docs/clients/`, `docs/node/`) move with each task's built code, by its
+  writer. ZTX-0023, PTX-0034, ZPX-0012, PQP-0036 and CTR-AS-0004 are rewritten as built by the spec's writer, with
+  their status; the second auditor's spec takes PFS-0001 and PFS-0003 at its next change. The figures of the table
+  `pqz-unsupported` move with Task M's totals, by the code's writer.
 - [ ] The rows of the spec's §7 are the owner's: none is built by this plan.

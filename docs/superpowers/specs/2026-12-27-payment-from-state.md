@@ -5,18 +5,19 @@
 [2026-12-27-payment-from-state.md](../plans/2026-12-27-payment-from-state.md). What the owner ruled and what is a
 controller call the owner may override is listed in §1; what is left as built, with its cost, in §7.
 
-**Goal.** A node may truncate logs and history. So a party to a payment finds it from contract state alone: the
-payee of a transfer reaches the payment's reference, its sender and its counter from its own credit; a reader of a
-taxed payment reaches the exact tax terms it was proven against, at any later time; an order record names its
-order. An event stays an index aid: every value in one is also in state.
+**Goal.** A node may truncate logs and history. So a party to a payment finds it from contract state alone: the payee
+of a transfer reaches the payment's reference, its sender and its counter from its own credit; a reader of a taxed
+payment reaches the exact tax terms it was proven against, at any later time; an order record names its order. An
+event stays an index aid; the few values still found only through one are listed in §7, each with its cost.
 
 **What does not change.** No ciphertext, statement, relation, proof, transcript, typehash or `proofSystemId`. The
 bytes of a stored record that a hash or a commitment covers (`R`) do not change. Nothing is live, so stored layouts
 change in place and every reader moves with them in one round; no reader keeps an old layout.
 
-**Four parts.** A: credit references (§3). B: tax terms (§4). C: the order record (§5). Each of these is built, tested
-and committed alone; gas, size and layout are measured once, at the end. D: where the proof of a pool link is, for the
-auditor of an `OFFCHAIN` token (§6): its hash in the link's record, and one more source a reader may ask.
+**Five parts.** A: credit references (§3). B: tax terms and fees (§4). C: the order record (§5). Each of these is
+built, tested and committed alone; gas, size and layout are measured once, at the end. D and E (§6): where the proof
+of a pool link is, for the auditor of an `OFFCHAIN` token: one more source a reader may ask (D), and the proof's hash
+in the link's record (E).
 
 ## 1. Rulings
 
@@ -41,6 +42,10 @@ Controller calls (2026-12-27; owner: no, the owner may override), each a choice 
 3. One version number per setter's subject, of 16 bits each (PFS-0010); where a taxed payment writes them
    (PFS-0011).
 4. The names of the views, storage fields and client calls in this spec.
+5. On an `OFFCHAIN` token the fee word of a PQZ debit that is no taxed payment (ops 1, 2 and 7) takes no word in
+   state: whoever rebuilds one holds its proof, and the reader tries the fee's rows (PFS-0016).
+6. A Zether taxed payment records whether its public fee was charged, in a free flag bit of the record it writes
+   (PFS-0017).
 
 ## 2. What state gives today
 
@@ -83,6 +88,8 @@ A forced transfer moves the public balance only. An unshield, a refresh and an u
 | An earlier public tax rate | **no**: the rate in force and one pending | yes (PFS-0014) |
 | An order record's `orderId`, `documentHash`; a revocation's `reasonRef` | **no**: `OrderRecorded`, `OrderRevoked` only | yes (PFS-0020, PFS-0021) |
 | The fee word of a PQZ taxed payment's landing (its `verifierFee` part has a setter) | only on a token created with the option `NONE_FEE`; else the event | yes, every token (PFS-0015) |
+| The fee word of a PQZ debit that is no taxed payment (ops 1, 2, 7) on an `OFFCHAIN` token | **no**: the fee in force now, which a `setVerifierFee` since replaced | the fee's rows are in state and the proof decides which (PFS-0016); no word a debit |
+| The fee word of a Zether taxed payment's landing (`confidentialFee` with a beneficiary, else 0) | **no**: the call or the event | yes (PFS-0017) |
 | The proof of a pool link on an `OFFCHAIN` token | **no**: the link's calldata only; its hash in the event `PqzVerified` and the call | the hash yes (PFS-0031); the proof itself stays outside state (PFS-0030) |
 
 ## 3. Part A: credit references
@@ -101,11 +108,12 @@ Decoy legs are legs: they are credited and indexed.
 - **Storage:** the field `taxedCredits` is renamed `creditRefs` in place (the same slot, 19); `taxedCreditAt` is
   replaced by `creditAt`, moved from the tax interface to the token's. No second mapping: SAU-0034's index of its
   own (`secondAuditorCreditAt`) is not built, its entries write this one.
-- **Its readers today.** No client calls the view: each reads the mapping by its slot. They move with the label
-  and lose nothing: the SDK's seller reader (the slot's name), `zether-prover` (its layout row, its `taxedCredit`
-  command and `readTaxedCredit`), `ua-rs` (`read_taxed_credits`); the bindings and the CLI keep their rows. What
-  changes for them is the meaning of a word for a transfer that is no taxed payment: it was 0, it is the
-  reference, and the record says `taxClass = 0` (PFS-0002).
+- **Its readers today.** No client calls the view: each reads the mapping by its slot. They move with the label and
+  lose nothing: the SDK's seller reader (the slot's name), `zether-prover` (its layout row, its `taxedCredit` command
+  and `readTaxedCredit`), `ua-rs` (`read_taxed_credits`); the bindings and the CLI keep their rows. What changes for
+  them is the meaning of a word for a transfer that is no taxed payment: it was 0, it is the reference, and the record
+  says `taxClass = 0` (PFS-0002). Two scripts call the view and move with its name: `script/onchain/ZetherTax.s.sol`
+  and the module generator's row (`script/modules/add_zether_tax.py`, with the entry list).
 - **Written once:** `pendingSeq` only grows, so a word is written at its credit and never again.
 
 *Tests:* over every transfer entry (single; multi `BUNDLE`; multi `HASH`; taxed; direct and signed) and each of its
@@ -115,11 +123,11 @@ rollover every earlier word still answers. `test_creditIndex_eachLeg` changes wi
 gives the reference (it pinned 0). Mutants: the write left out of the single transfer; out of `_creditLegs`; the index
 written with the `pendingSeq` before the credit; a shield writing a word.
 
-<a id="PFS-0002"></a>**PFS-0002 — Zether: the sender and the counter of every transfer.** `entryRef` is a hash of
-the sender and its `sendCounter`, and the stored record `R` holds the receivers' keys and no sender. So the taxed
-payment's record (ZTX-0023's three words) becomes the record of every transfer entry: each writes `fromUA` and
-`sendCounter` (the counter before its increment) under its `entryRef`; a transfer that is no taxed payment leaves
-the class, the flags, the envelope address and `payId` zero.
+<a id="PFS-0002"></a>**PFS-0002 — Zether: the sender and the counter of every transfer.** `entryRef` is a hash of the
+sender and its `sendCounter`, and the stored record `R` holds the receivers' keys and no sender. So the taxed
+payment's record (ZTX-0023's three words) becomes the record of every transfer entry that credits an account: each
+writes `fromUA` and `sendCounter` (the counter before its increment) under its `entryRef`; a transfer that is no taxed
+payment leaves the class, the flags, the envelope address and `payId` zero.
 
 - **View:** `entryOrigin(entryRef)` returns `fromUA` and `sendCounter`, on every Zether kind; both 0 for an unknown
   reference. `taxedEntry(entryRef)` keeps its named fields on kinds 10 and 11; for a transfer that is no taxed
@@ -130,12 +138,16 @@ the class, the flags, the envelope address and `payId` zero.
 - **A reader's path, all in state:** its `pendingSeq` → `creditAt` → `entryRef` → `entryOrigin` (the sender, the
   counter; the reader may recompute `entryRef` from them) → `transferEntry` → its leg. For a taxed payment the rest
   of ZTX-0023's table is unchanged.
+- **A hidden pool deposit writes none.** It is a transfer entry whose one leg goes to the pool's sink and credits no
+  account, so no credit leads to it; its deposit record names the depositor and the counter (`deposits[label]`, as
+  built). It writes no origin and pays no word for this spec; `entryOrigin` reads 0 for its reference, by rule.
 
-*Tests:* for every transfer entry `entryOrigin` returns the sender and the counter before the increment, and they
-hash to the `entryRef` they are stored under; `test_reads_recoverWithoutEvents` gains a single and a
-multi-recipient transfer in each storage mode: with no log read, each receiver starts from its own key and the
-token's address, and names the sender, the reference and its leg. Mutants: `fromUA` unwritten on the single
-transfer; the counter after the increment; the record written under another entry's reference.
+*Tests:* for every transfer entry that credits an account `entryOrigin` returns the sender and the counter before the
+increment, and they hash to the `entryRef` they are stored under; `test_reads_recoverWithoutEvents` gains a single and
+a multi-recipient transfer in each storage mode: with no log read, each receiver starts from its own key and the
+token's address, and names the sender, the reference and its leg. A hidden pool deposit's `entryOrigin` is 0 and it
+writes no slot it did not write before. Mutants: `fromUA` unwritten on the single transfer; the counter after the
+increment; the record written under another entry's reference; an origin written by a hidden pool deposit.
 
 <a id="PFS-0007"></a>**PFS-0007 — Zether: a pool payout's credit writes its nullifier in the index.** Every pool
 payout that credits a Zether account writes PFS-0001's index word at the `pendingSeq` its credit produced, and the
@@ -154,8 +166,11 @@ and writes none.
 - **From the nullifier to the payment, all in state.** The spend's record gives its kind. Kind 1: the public amount.
   Kind 3: the credit record (`poolCredit`). Kind 4: the tax record, the credit record and the envelopes (`poolTaxed`).
   Kinds 3 and 4 name each receiver's key, so a receiver finds its leg by its key. Kind 2: the public amount and **the
-  deposit**: a ragequit's spend record names the index of its deposit, in the 32 bits a withdraw uses for its change
-  index (no new slot), and `poolDeposits` at that index gives the label and the deposit's record.
+  deposit**: a ragequit's spend record names the index of its deposit (`depositIndex`, the label's place in the list
+  of deposits, not its leaf index) in 32 of the word's free bits (the word uses 168 of 256: no new slot and no second
+  write), and `poolDeposits` at that index gives the label and the deposit's record. The record's view returns it as a
+  field of its own, `depositIndex`; `changeIndex` keeps its one meaning and reads 0 for a ragequit, so no built reader
+  of the record changes.
 - **What the word shows: nothing the call and state do not.** The pair (receiver, nullifier) is public for each payout
   already: the taxed payment's record and the hidden withdraw's credit record hold the receiver's key in state under
   the nullifier, and both calls name the recipient; the public-amount withdraw's and the ragequit's call and event
@@ -170,14 +185,16 @@ and writes none.
   over the pool's pages (ZTX-0023, ZPX-0012) is no longer a receiver's. The pool's pages, records and views stay. "No
   index keyed by a receiver's UA" (ZPX-0012) no longer holds.
 
-*Tests:* for each of the four payouts, `creditAt` at the credit's `pendingSeq` is the spend's nullifier, for each
-leg of a taxed pool payment; the record under it leads the receiver to its leg and amount with no log read (the
-pool's `test_reads_recoverWithoutEvents` gains the receiver's walk from its own key); a ragequit's record names its
-deposit's index and `poolDeposits` at that index returns its label; a ragequit of a public deposit and a withdraw
-in public units write no word; a spend with nullifier 0 is refused on each entry, the state hash unchanged.
-`test_creditIndex_poolPaymentHasNone` changes with the rule: it now reads the nullifier. Mutants: the word left out
-of a payout (one mutant per payout); the tax leg indexed at the payee's `pendingSeq`; a ragequit's record without
-its deposit's index; the zero nullifier admitted.
+*Tests:* for each of the four payouts, `creditAt` at the credit's `pendingSeq` is the spend's nullifier, for each leg
+of a taxed pool payment; the record under it leads the receiver to its leg and amount with no log read (the pool's
+`test_reads_recoverWithoutEvents` gains the receiver's walk from its own key); a ragequit's record names its deposit's
+index and `poolDeposits` at that index returns its label, in a fixture where the deposit's leaf index and its deposit
+index differ (a change leaf stands before it), and its `changeIndex` reads 0; a ragequit of a public deposit and a
+withdraw in public units write no word; a spend with nullifier 0 is refused on each entry, the state hash unchanged.
+`test_creditIndex_poolPaymentHasNone` changes with the rule: it now reads the nullifier. Mutants: the word left out of
+a payout (one mutant per payout); the tax leg indexed at the payee's `pendingSeq`; a ragequit's record without its
+deposit's index; the leaf index stored for the deposit's; the index written into `changeIndex`'s bits; the zero
+nullifier admitted.
 
 <a id="PFS-0003"></a>**PFS-0003 — PQZ: every blob a pending slot can name carries its origin.** A PQZ payee has a
 slot per credit and the slot names a blob, but no state path leads from a blob to the payment
@@ -222,11 +239,14 @@ by name, so that none is left on it:
 - **Contracts:** `rOf`, `_vfOf`, `_tailLen` (the tail's length), `_legOf`, `_taxedLeg`, `_window`, `_bundleShape` (it
   takes op 7's shape from the length of `R`, which does not change), `PqzPoolTaxLib.entryR`, the pool's payout blob
   builders, the signed rollover's `entryHash` (it covers the blob's code hash: the values change, the rule not); the
-  forge tests that parse a tail, `PqzOwnTag`, `PqzStateVectors` and `PqzState` among them.
+  forge tests that parse a tail, `PqzOwnTag`, `PqzStateVectors` and `PqzState` among them; the scripts that parse a
+  tail or an account's slots: `script/pqz/e2e.py` (`tail_of`, `acc_of`), `pool_e2e.py` and the on-chain runners
+  (`gas_rows.py`, `mldsa_on.py`, `pqztax.py`, `ragequitfit_chain.py`).
 - **`ua-rs`:** `opening_blob`, `sink_blob`, `check`, `check_entry`, `check_with`, `read_sink_credit`, `check_tax`,
   `audit_tax`, `read_sent_tax` and the rest of `handle/tax.rs`, `tail`, `bundle_shape`, the facade's `entry_at`,
   `entry_of` and its own-part reader, `MainBlob::parse`, `FeeBlob::parse`, `facade/pqz/tax_rebuild.rs`, the pool's
-  `sink` and `tax_read`, `bin/pqz-read`; its `fuzz/seeds.py` and `tests/pqz_chain`.
+  `sink` and `tax_read`, `bin/pqz-read`; the two places that build a tail by hand (`facade/pqz/proven.rs`,
+  `facade/pqz/tax_blob.rs`); its `fuzz/seeds.py` and `tests/pqz_chain`.
 - **`clientkeys`:** `pqzBlobTailOf`, `pqzOpeningBlobOf`, `poolTaxBlob`. The other `ua-*` libraries read through
   `ua-rs`'s facade.
 - **SDK and verifier service:** the slot and blob readers of `confidential/pqz.rs`, `tax_seller.rs`,
@@ -255,12 +275,18 @@ returns where it stopped and whether it reached the end.
 - **Reads** ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): storage and code only, at one final block, from
   the caller's list of nodes, never mixing nodes in one answer; marked as feeding a decryption, so a discovered
   node serves only under the majority option with at least three nodes. The answer says which nodes served it.
-- **No oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): every node read is done before any key is
-  used; a leg is opened only by the opener the scheme's balance reader uses today, on a credit the token
-  credited to this UA; a credit that does not open is reported with its place and never guessed, and the walk goes
-  on; nothing returned to the caller depends on a key use except the amounts themselves.
+- **No oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): every node read is done before any key is used; a
+  leg is opened only by the opener the scheme's balance reader uses today, on a credit the token credited to this UA;
+  a credit that does not open is reported with its place and never guessed, and the walk goes on; what a key use
+  decides (an amount, or the mark that a credit did not open) goes to the caller alone, the key's holder: never into a
+  request, a log, or an error that a node or a service sees.
 - **Surface:** the two calls with their blocking forms in the bindings, and one CLI row each beside
   `zether-tax-credits` and `pqz-tax-received`; no secret on a command line.
+- **The auditor** has no credit of its own. It starts from the account it audits: that account's credits by these
+  walks, and its debits by its counter (a debit's reference is the hash of the UA and a counter, as built); in the
+  pools, from the pool's pages, as built. No list keyed by an auditor is added.
+- **The app cores** above the SDK hold no reader of a token's layout: a payment reaches them through these calls. Task
+  0's search confirms it.
 
 *Tests, by property:* against a local chain that serves no logs and no old transactions, each call returns every
 received transfer of a UA with its sender, reference, counter and amount, equal to what was sent, for each origin
@@ -282,21 +308,27 @@ stored code byte 1,530 (EIP-8037); neither counts against the regular cap of 2^2
 
 - **The regular part** is a cold write a word and the hashing of 41 bytes [estimate: about 5,000 regular gas a
   word, so about 10,000 a Zether transfer and 5,000 a leg, under 1 % of a leg's 734,987 to 876,186; to measure].
-- **The largest number of payees under 2^24.** What the tree pins is the prover's table (`zether-prover`
-  `gas_limits`, BLS12-381, measured 2026-10-27; the edge tests settle each cell): 8 payees, or 7 for a `BUNDLE`
-  with the auditor. At those cells the room under the cap less the prover's margin is 353,665 gas at the least
-  (`BUNDLE`, no auditor, relayed, `M = 8`) [computed from the table]; eight legs add about 50,000 [estimate]. So no
-  cell is expected to lose a payee; the table and the edge tests are measured again and decide.
+- **The largest number of payees under 2^24.** What the tree pins is the prover's table (`zether-prover` `gas_limits`,
+  BLS12-381, measured 2026-10-27; the edge tests settle each cell): 8 payees, or 7 for a `BUNDLE` with the auditor. At
+  those cells the room under the cap less the prover's margin is 353,665 gas at the least (`BUNDLE`, no auditor,
+  relayed, `M = 8`) [computed from the table]; a transfer of eight legs adds about 50,000 (its two words and eight)
+  [estimate]. So no cell is expected to lose a payee; the table and the edge tests are measured again and decide.
 - **Blob size:** the largest blob (about 35 KB at `n2816-kmax65536` [computed from the test's sum]) stays under
   the stored blob's 64 KiB line and the slot's 16-bit offsets; both `test_blobSize_underCeiling` sums gain the
   origin.
-- **Pins to move, each old → new in its commit:** the layout pin `test/v2/layout/namespaces.json` (key `zether`:
-  two labels, no offset; its readers `Layout.t.sol`, `ZetherStateVectors.t.sol`, `zether-prover`'s layout rows and
-  the SDK's slot name); the gas rows `test/vectors/sdk_gas/ZetherToken.json` and `PqzToken.json` with the SDK's
-  reference tables, `ZetherGasLimit`'s edges and the prover's `gas_limits`, `PqzStateGas`, `PqzTaxGas`,
-  `PqzPoolTaxGas` and `test/vectors/pqz-pool-gas/`; the size baseline (the tightest rows today:
-  `WrappedPqzRegulatedTokenO` 51 B and `NormalPqzRegulatedTokenO` 65 B under their line, `ZetherLib` 32,258 B of
-  35,694); the stored-blob vectors.
+- **Pins to move, each old → new in its commit:** the layout pin `test/v2/layout/namespaces.json` (key `zether`: two
+  labels, no offset; its readers `Layout.t.sol`, `ZetherStateVectors.t.sol`, `zether-prover`'s layout rows and the
+  SDK's slot name); the gas rows `test/vectors/sdk_gas/ZetherToken.json` and `PqzToken.json` with the SDK's reference
+  tables, `ZetherGasLimit`'s edges and the prover's `gas_limits`, `PqzStateGas`, `PqzTaxGas`, `PqzPoolTaxGas` and
+  `test/vectors/pqz-pool-gas/`; the size baseline (the tightest rows today: `WrappedPqzRegulatedTokenO` 51 B and
+  `NormalPqzRegulatedTokenO` 65 B under their line, `ZetherLib` 32,258 B of 35,694); the stored-blob vectors;
+  `IZetherToken`'s interface id (`test/merge/ZetherPairs.t.sol`: it gains `creditAt` and `entryOrigin`); the module
+  entry lists and `Groups.t.sol`, for every new view; the per-set gas files `test/vectors/pqz-gas/<set>.json` and
+  `pqz-pool-gas/<set>.json`, which move at each set; and the figures of the table `pqz-unsupported` of
+  `docs/contracts/pq-zero-knowledge.md`, whose limits are 60 M and 64 M a transaction and not only 2^24. The nearest
+  row of that table stays a fit: `n2560-kmax16384`, op 7 with `M = 8`, direct, `NONE`, 63,577,647 + 62,730 =
+  63,640,377 under 64 M [computed]. Op 16 and op 17 with a fee blob at the two largest sets are not computed: Task 0
+  records their totals.
 
 ## 4. Part B: tax terms
 
@@ -308,24 +340,31 @@ each with its setter: a class's terms (`setConfTaxClass`, per class id: `mode`, 
 - **A version number,** 16 bits: 0 before the first words, 1 for the first, one more with each change that comes
   into force.
 - **A row per version,** written by the setter and never by a payment: the words of that version and the time from
-  which they are in force. A row whose version has been in force is never written again. The row of a change that
-  is still waiting its notice period is the next version's; a setter that replaces or cancels a waiting change
-  (a change that applies at once cancels it, as built) rewrites that one row.
+  which they are in force. A row whose version has been in force is never written again. The row of a change that is
+  still waiting its notice period is the next version's; a setter that replaces or cancels a waiting change (a change
+  that applies at once cancels it, as built) rewrites that one row. A setter called with the words in force takes no
+  version and writes no row; where it cancels a waiting change, that row reads zero again.
 - **The version in force at a time** is the stored one, or the next when a waiting change's time has passed: the
   comparison the built code makes for the words themselves. A payment computes it from the words it already reads
   and writes nothing for it.
 - **Views:** `confTaxClassAt(taxClass, version)`, `confMinAmtAt(version)`, `confFeeFloorsAt(version)`: the words and
-  the time; all zero for a version that never was in force. A built view of the words in force also returns the
-  version in force; a waiting change's is that plus 1.
+  the time; all zero for a version that never was in force, a waiting change's and a cancelled one's among them: a
+  view never returns words that were not in force. A built view of the words in force also returns the version in
+  force; a waiting change's is that plus 1.
 - **The end of the numbers.** A setter whose change would need version 65,536 of its subject is refused by name; no
-  payment is ever refused for it.
+  payment is ever refused for it. Spending a subject's 65,535 versions costs about 6.4 G state gas (65,535 × 97,920 =
+  6,417,187,200) and closes that setter for good, since nothing deployed is upgraded; payments go on under the last
+  words. Whoever holds the setter's governance bit can do it: an accepted limit, since that holder sets the terms
+  anyway. One change a day takes 179 years.
 - A class's retirement is not a word of a statement and keeps no version: a payment after it is refused.
 
-*Tests:* after any sequence of setter calls (immediate changes, waiting changes, a waiting change replaced before
-its time, a waiting change that matured with no call in between), for every version that was in force its row
-gives the words and the time, and equals what the built view of the words in force returned during that time; a row
-is never changed once in force (a mutant that rewrites one turns the test red); the setter's 65,536th change is
-refused and the earlier rows stand.
+*Tests:* after any sequence of setter calls (immediate changes, waiting changes, a waiting change replaced before its
+time, a waiting change that matured with no call in between), for every version that was in force its row gives the
+words and the time, and equals what the built view of the words in force returned during that time; a row is never
+changed once in force (a mutant that rewrites one turns the test red); the setter's 65,536th change is refused and the
+earlier rows stand; a setter called with the words in force leaves the version and every row as they were; the view of
+a waiting version and of a cancelled one answers zero until it is in force. Mutants: a version taken by a call with
+the words in force; the waiting row returned by its view.
 
 <a id="PFS-0011"></a>**PFS-0011 — A taxed payment records the versions it was proven against.** At its landing the
 entry compares the call's words with the words in force (as built) and records the version of each subject whose
@@ -348,17 +387,17 @@ new slot:
 - **The tax account** needs none: every form keeps the account of its landing (§2).
 - **A reader of a pointer word** takes its low 160 bits as the address. Its readers today: the contracts' own; `ua-rs`
   `entry_at` and `zether-prover`'s `state.rs`, which both refuse a word with anything above its low 20 bytes, so the
-  contract's change and these two land together; `bin/pqz-read`, the SDK's `pool_read.rs`, `zether_tax_seller.rs` and
-  `zether_tax_sent.rs`. A PQZ pool payout's pointer word holds an address and no number, and the pool's spend record
-  copies the address alone (`outBlob`).
+  contract's change and these two land together; `bin/pqz-read`, the SDK's `pool_read.rs`, `pqz_tax_sent.rs`,
+  `zether_tax_seller.rs` and `zether_tax_sent.rs`. A PQZ pool payout's pointer word holds an address and no number,
+  and the pool's spend record copies the address alone (`outBlob`).
 
 *Tests:* a payment in a class before a change, one after a change that applied at once, one before and one after a
-waiting change's time with no call in between, and two in one block around a setter's call: each record's numbers
-lead through PFS-0010's views to exactly the seven words its call carried, on each form of the table, read after
-two more changes and the class's retirement; no new slot is written by a taxed payment beyond today's (the state
-gas of each form equals today's). Mutants: the stored version where the next was in force;
-the class's number in `minAmt`'s place; the floors' number written without a fee leg; a number taken after the
-credit of a later call.
+waiting change's time with no call in between, and two in one block around a setter's call: each record's numbers lead
+through PFS-0010's views to exactly the seven words its call carried, on each form of the table, read after two more
+changes and the class's retirement; no new slot is written by a taxed payment: the set of slots each form writes
+equals the parent commit's, asserted on recorded writes and not on a gas figure (part A's origin moves the gas on the
+same branch). Mutants: the stored version where the next was in force; the class's number in `minAmt`'s place; the
+floors' number written without a fee leg; a number taken after the credit of a later call.
 
 <a id="PFS-0012"></a>**PFS-0012 — The readers take the terms from state.** The seller's reader and the match
 (`pqz_tax_received`, `pqz_tax_seller_match`, `zether_tax_credits`, `zether_tax_match`, their pool forms) read the
@@ -368,12 +407,13 @@ outcome of a node that serves no history. The Zether match checks the invoice's 
 words, as the PQZ match does; before, it had no words to check.
 
 - **Rebuilding a past statement** ([PTX-0034](2026-12-22-pqz-taxed-payment.md#PTX-0034),
-  [ZTX-0023](2026-12-22-zether-taxed-payment.md#ZTX-0023)): the source of the terms' words is state, by the
-  record's numbers. The other inputs of a rebuild are as those rules have them: the proof is still the call's
-  calldata or the proof log; on PQZ the fee of the landing is PFS-0015's.
+  [ZTX-0023](2026-12-22-zether-taxed-payment.md#ZTX-0023)): the source of the terms' words is state, by the record's
+  numbers. The other inputs of a rebuild are as those rules have them: the proof is still the call's calldata or the
+  proof log; the fee of the landing is PFS-0015's on PQZ and PFS-0017's on Zether.
 
 Readers of the terms' views that move with them: the SDK's `src/tax/terms.rs`, the node's `TaxConfig`,
-`script/onchain/pqztax.py` and `ZetherTax.s.sol`.
+`script/onchain/pqztax.py`, `ZetherTax.s.sol` and `Tokens.s.sol` (`taxConfig`), and the module generators' rows
+(`add_conf_tax.py`, `add_zether_tax.py`, the entry list).
 
 *Tests:* the two matches against a chain that serves no logs and no old transactions, after the class was changed
 twice and retired: a rate invoice and an amount invoice match the payment they describe and differ by name on another
@@ -382,12 +422,18 @@ views alone. Mutants: the words in force now taken for the landing's; calldata r
 
 <a id="PFS-0013"></a>**PFS-0013 — Cost and pins (part B).** A setter's change writes one more word (97,920 state gas;
 the widest row, a class's five words and a time, fits one word with a 48-bit time [computed]); a taxed payment writes
-no new slot and reads at most one more word it did not read before [estimate: 2,100 regular gas; to measure]. Pins:
-the layout pin (key `regulated`: the version numbers in the free bytes of the class's third word, of the fee floors'
-word and of the public rate's word, and four appended mappings; keys `zether` and `pqz`: the pointer word's new
-fields; key `zetherPool`: the tax record's); the taxed gas rows; the size baseline of the regulated modules; the
-interface id of `IRegulatedToken` (it gains `taxRateAt`) and the node's pin of it. A view that does not fit a module
-goes to a linked library ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)).
+no new slot. **Where the five numbers in force stand,** each in free bits of a word its setter writes already: a
+class's in the class's third word (128 bits free beside its two times); `minAmt`'s and the fee floors' together in the
+fee floors' word (its 32 free bits, which the two fill: `minAmt`'s own word is full); the public rate's in the rate's
+word (128 free); the verifier fee's (PFS-0015) in the word that holds the fee proposer's generation (128 free: the
+fee's own word is four full 64-bit fields). A taxed payment therefore reads at most one word it did not read before,
+and op 16 on an `OFFCHAIN` token a second, the fee's number [estimate: 2,100 regular gas a word; to measure]. Pins:
+the layout pin (key `regulated`: the version numbers in those free bytes and four appended mappings; keys `zether` and
+`pqz`: the pointer word's new fields and the fee's number; key `zetherPool`: the tax record's); the taxed gas rows;
+the size baseline of the regulated modules; the interface id of `IRegulatedToken` (it gains `taxRateAt`) with the
+node's own copy of that interface and its pin of the id (`scaas-node` `abi.rs`). The node's copy moves in the task
+that adds the view: a node left on the old id no longer takes a new token for a regulated leg. A view that does not
+fit a module goes to a linked library ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)).
 
 <a id="PFS-0014"></a>**PFS-0014 — The public tax rate keeps its versions.** `setTaxRate` follows PFS-0010: a
 version number, a row per version with the rate and the time from which it is in force, `taxRateAt(version)`. A
@@ -398,7 +444,10 @@ payment by its time against the rows' times. *Test:* PFS-0010's, on the rate.
 changes R28 of 2026-12-22). `setVerifierFee` follows PFS-0010: a 16-bit version, a row per version with the fee and
 the block and time from which it is in force, written by the setter, and `verifierFeeAt(version)`. The fee changes
 only inside a setter's call (a higher one is confirmed by a call after its notice), so the version in force is the
-stored one and a landing computes nothing; a creation with a fee writes version 1.
+stored one and a landing computes nothing; a creation with a fee writes version 1. The version in force is returned by
+a view of its own, `verifierFeeVersion()`: `pqzVerifyConfig()` does not change (13 words: the UA registry reads two of
+them by position, and `clientkeys` and the verifier service decode the tuple). The rows end at the first version whose
+row has block 0, so a reader of the rows needs no count.
 
 - **A taxed payment records it** in the word it already writes: op 16's pointer word holds, beside PFS-0011's three
   numbers, the fee's version and one flag, whether the public fee was charged (a beneficiary was named). So the two
@@ -428,26 +477,47 @@ stored one and a landing computes nothing; a creation with a fee writes version 
 
 *Tests:* a taxed payment before and after a fee change, direct and relayed, with and without a beneficiary:
 `taxedEntry` returns the two fee words the landed statement held, read after two more changes, on a token of either
-`proofStore`; a proposal that is not confirmed moves no version; `proofStore = 2` is refused at creation and in the
-setter; no taxed payment writes a slot it did not write before the option existed. Mutants: the version not
-advanced by a confirming call; the flag set without a beneficiary; the row rewritten by a
-later change; value 2 admitted.
+`proofStore`; a proposal that is not confirmed moves no version; `verifierFeeVersion()` is the version of the fee
+`pqzVerifyConfig()` returns, and that tuple is 13 words as before (the registry's two word indexes pinned by a test);
+`proofStore = 2` is refused at creation and in the setter; no taxed payment writes a slot it did not write before the
+option existed. Mutants: the version not advanced by a confirming call; the flag set without a beneficiary; the row
+rewritten by a later change; value 2 admitted.
 
-<a id="PFS-0016"></a>**PFS-0016 — PQZ: the fee of a transfer that is no taxed payment is placed by its block.** Its
-rebuild under `NONE` takes "the token's fee" (CTR-PQZ-0035), which on an `OFFCHAIN` token a `setVerifierFee` since
-replaced. No word is added to a debit. A transfer (ops 1 and 7) credits a pending slot of each payee, and the slot's
-word holds the block of the credit; the blob names each payee's UA and key version. The reader takes the block from
-the slot of the blob's first payee that points at the blob, and the fee's version in force at that block from
-PFS-0015's rows: the last row whose block is lower. A row of the same block leaves two candidates, the fee before and
-after that change; the reader rebuilds the statement with each, and the proof verifies against one.
+<a id="PFS-0016"></a>**PFS-0016 — PQZ: the fee word of a debit that is no taxed payment comes from the fee's rows, and
+the proof decides** (controller call 2026-12-27). The rebuild under `NONE` of a transfer, a bundle, an unshield, a
+burn or a refresh (ops 1, 2 and 7) takes "the token's fee" (CTR-PQZ-0035), which on an `OFFCHAIN` token a
+`setVerifierFee` since replaced. No word is added to a debit, and no slot is walked.
 
-- **Not covered:** an unshield, a burn or a refresh (op 2) credits no slot, and its debit record holds no block or
-  time (§7, row 7).
+- **Whoever rebuilds holds the proof.** Nobody needs the past fee word of such a debit without its proof: the own tag,
+  the memo key and the migration's read take no fee, and under `NONE` the proof comes from outside state (the call, or
+  what the caller kept). So the rebuild has the proof and the call's fields as CTR-PQZ-0035 has them, and only the
+  verifier-fee word is in question.
+- **The reader tries the fee's rows** (PFS-0015): the fee of each version, and 0 where no row precedes (a debit made
+  before the token's first fee). Where the source of the call gives its block it starts at the row in force at that
+  block. Rows are few: one a setter's change.
+- **What decides a try** is the statement hash of the call's verdict (`pqzVerdict.statementHash`, which the token
+  required equal at the landing): a try costs one statement and one hash. The one that matches is then fully verified,
+  once. If none matches, or the match does not verify, the reader says so by name and guesses nothing.
+- **No try** on a `PRECOMPILE` token, where no verifier fee is charged, nor for a debit made under `LOG`, whose
+  rebuild is unchanged.
 
-*Tests:* on an `OFFCHAIN` token a transfer and a bundle before and after a fee change rebuild from state alone, read
-after two more changes; a change in the debit's block, before it and after it: the reader returns the statement the
-proof verifies against, both ways. Mutants: the fee in force now taken; with a row of the debit's block, that row
-always taken, or never.
+*Tests:* on an `OFFCHAIN` token a transfer, a bundle and a burn, each before and after a fee change, and one made
+before the token's first fee: the rebuild takes the fee word from state (the proof and the call's fields as
+CTR-PQZ-0035 has them), read after two more changes; with the call's block given, the first try is the row in force at
+it; exactly one full verification runs, whatever the number of tries (counted); a proof that matches no row is
+reported by name. On a `PRECOMPILE` token and for a `LOG` debit no row is read. Mutants: the fee in force now taken;
+the fee 0 never tried; a full verification run for each try; a try on a `PRECOMPILE` token.
+
+<a id="PFS-0017"></a>**PFS-0017 — Zether: a taxed payment records whether its public fee was charged** (controller
+call 2026-12-27). The fee word of a Zether taxed payment's statement is `confidentialFee` when a beneficiary was named
+and 0 without one. `confidentialFee` is a creation word without a setter; the beneficiary is in the call only. The tax
+record's flags byte has four free bits: the payment sets one, "the public fee was charged", in the word it writes
+already, and `taxedEntry` returns the fee word of the landing. No slot. The Zether pool's taxed payment has no fee
+word of this kind.
+
+*Tests:* a taxed payment with and without a beneficiary, direct and relayed: `taxedEntry`'s fee is the word the landed
+statement held, and the set of slots written equals the parent commit's. Mutants: the flag set without a beneficiary;
+the token's fee returned without the flag.
 
 ## 5. Part C: the order record
 
@@ -485,7 +555,7 @@ record; "none given" rendered as 66 hex zeros.
 `orders[A].executed`), the gas rows of `mtxRecordOrder` and of the revocation in the router's table and the SDK's
 reference, and the size baseline of module R of the two PQZ regulated kinds (32,652 B and 33,484 B of 35,570).
 
-## 6. Part D: the proof of a pool link, for the auditor of an `OFFCHAIN` token
+## 6. Parts D and E: the proof of a pool link, for the auditor of an `OFFCHAIN` token
 
 <a id="PFS-0030"></a>**PFS-0030 — The proof is in the link's transaction; who audits keeps what it needs.** A pool
 link (`mtxPoolLink`, op 14) stores, for the auditor, a ciphertext of the deposit number behind a withdraw; its proof
@@ -512,8 +582,13 @@ verifier's verdict, so the auditor's reader verifies the proof itself before its
   with nothing kept, for the key version the record names, also after that auditor's rotation (`ua-rs`'s link prover
   takes the record's words and the auditor's key at a version the caller names, and does not read whether the link
   landed; read at `086167e43`). The auditor imports it (PFS-0031).
-- **As built in the PQZ pool's L4 round (PQP-0036), unchanged:** the reader keeps what it verified, sealed; its export
-  and import (`pqz_anon_audit_export`, `_import`), the report of an unread link.
+- **As built in the PQZ pool's L4 round (PQP-0036):** the reader keeps what it verified, sealed, with its export and
+  import (`pqz_anon_audit_export`, `_import`) and the report of an unread link. **The kept evidence changes form**
+  (PFS-0031): an item names its link in a field of its own (today the landing place holds it); the landing place (the
+  transaction, its block and block hash, the call) becomes optional, since an item from a store and a replacement have
+  none; whether an item is the landed proof is not stored, it is told each time by comparing the item's proof hash
+  with the record's; the export's version goes up and an export of the older form is refused by name (nothing is live:
+  no reader of the old form is kept).
 - **Why no sealed opening for the auditor in the link** (it would need no proof): nobody but the auditor can check a
   link's opening, so a withdrawer could seal a wrong one and the auditor would need the proof after all; an `OFFCHAIN`
   token with its own key and the opening off has no opening key for its auditor; it costs 1,648 B a link in state
@@ -541,11 +616,12 @@ the event and the call only.
   ([PQP-0052](2026-11-30-pqz-anonymity-core.md#PQP-0052); native from the OS, on wasm32 `prove_with_host_randomness`),
   so two proofs of one statement and witness differ and a hash cannot be made again from them. **That is a condition
   of this rule:** no shipped path proves a link from a fixed or repeated seed. Read at `086167e43`: every product path
-  of `ua-rs` draws fresh bytes for each proof; a fixed seed exists only behind `test-hooks` and in the vector
-  generator, which no default release build enables. Two things the code does not enforce and the condition covers: a
-  wasm32 host whose source returns a constant other than zero is not caught (PQP-0052: the host's source must be a
-  CSPRNG; no wasm32 caller of the link's prover is shipped), and the Ligero crate's own pool prover takes its caller's
-  bytes.
+  of `ua-rs` draws fresh bytes for each proof; a fixed source exists only in a build with feature `vectors` (the pool
+  facade's switch), behind `test-hooks` in the core and in the vector generator, none of which a release build
+  enables. Three things the code does not enforce and the condition covers: natively the facade's own draw is dropped
+  and the core draws again from the OS, refusing a failure but not an all-zero buffer; a wasm32 host whose source
+  returns a constant other than zero is not caught (PQP-0052: the host's source must be a CSPRNG; no wasm32 caller of
+  the link's prover is shipped), and the Ligero crate's own pool prover takes its caller's bytes.
 - **After nodes drop history** state holds the hash for good. Someone with an archive of proofs learns from it which
   archived proof landed for which link, which the archived call says already (it names the nullifier); for a bare
   proof without its call the hash saves the verification that would match it to its link. It learns nothing of the
@@ -563,14 +639,23 @@ the event and the call only.
 - **Use.** The hash recognises the landed proof and is the key a proof is looked up by, with the link's state key
   (VS-0027). It replaces nothing and refuses no valid proof: PQP-0036 stands, any proof that verifies against the
   state inputs shows the stored ciphertext well formed, and the full verification before the key is used stays as it
-  is (PFS-0030). On an `OFFCHAIN` token the auditor's reader tells three cases:
-  - *the hash is equal:* the landed proof. It is verified, then the key is used; if it does not verify it is
-    PQP-0036's verified invalid landed proof, its proof hash now from state;
+  is (PFS-0030). **The hash alone never proves misconduct:** op 14's statement takes a context word from the call's
+  own fields (`relayer`, `feeRecipient`, `validUntilBlock`), which no record keeps, so the landed proof handed over
+  with other arguments has the right hash and does not verify. On an `OFFCHAIN` token the auditor's reader tells four
+  cases:
+  - *the hash is equal and the item verifies:* the landed proof; the key is used and the link is read;
+  - *the hash is equal and the item does not verify:* mismatched evidence. It is discarded and another source is
+    tried; it is not misconduct. **A misconduct report (PQP-0036's verified invalid landed proof) needs both** the
+    landing call's own arguments, read from its transaction in the canonical block, **and** the statement rebuilt from
+    them hashing to the statement hash of the landed verdict (the event `PqzVerified` of that receipt: one transaction
+    can hold several link calls, one of them failed). With the transaction or its receipt gone the link stays unread
+    and nothing is reported. No further word goes into state for this;
   - *the hash differs, in an item a source was asked for by the hash (a verifier's store) or that is offered as the
     landing transaction's:* discarded before the costly verification; not misconduct; another source is tried;
   - *the hash differs, in an item the caller imports on purpose:* a replacement proof. It is fully verified against
-    current state before the key is used, then the link is read; the evidence is marked as not the landed one, is
-    never evidence of misconduct, and never replaces kept landed evidence.
+    current state before the key is used, then the link is read; it is shown as not the landed one (its hash differs
+    from the record's: told by comparing, not by a stored mark), is never evidence of misconduct, and never replaces
+    kept landed evidence.
   A landed link of an `OFFCHAIN` token whose hash reads 0 is refused by the reader, unread: no such record can exist.
 - **Cost and pins:** one word a link (97,920 state gas) and one word a change of verifier, on an `OFFCHAIN` token
   only; the layout pins (key `pqzPool`: the two fields of `links`; key `pqz`: the verifier's rows), the link's gas
@@ -582,16 +667,21 @@ and to the event's, and the token's verifier epoch; a refused link leaves none; 
 and the link's state gas equals today's; no other pool operation writes either; `verifierAt` of a link's epoch is the
 verifier that signed its verdict, after two transfers and a revocation, and the creation's verifier is the row of
 epoch 0. Reader: the landed proof is taken and then verified; a verifier's store or a transaction that offers another
-proof of the same link is refused by its hash, with no verification run (counted) and no key use; a proof with the
-right hash that does not verify leaves the link unread, the key unused, and is reported as the landed proof; a
-replacement proof made again by the withdrawer's wallet, after the auditor's rotation, is imported, verified and read,
-is marked as not the landed one, and does not replace landed evidence kept before; an imported replacement that does
-not verify is discarded with no key use and no misconduct report; a landed link with hash 0 on an `OFFCHAIN` token is
-refused. Prover: two link proofs of one statement and one witness, made by the shipped path, have different hashes.
-Mutants: the hash written on `PRECOMPILE`; the statement's hash stored for the proof's; a row written for an epoch
-that did not change the verifier, or not written at a transfer; an asked item with another hash verified; an imported
-replacement refused by its hash, taken without verification, reported as misconduct, or written over landed evidence;
-the comparison skipped when the hash reads 0.
+proof of the same link is refused by its hash, with no verification run (counted) and no key use; the landed proof
+with one word of its call's arguments altered (the right hash, a failing verification) is discarded as mismatched, the
+link unread, the key unused, no report, the next source tried; a misconduct report is made only from the landing
+transaction's own arguments with the rebuilt statement's hash equal to the landed verdict's, and with that receipt not
+served nothing is reported; a replacement proof made again by the withdrawer's wallet, after the auditor's rotation,
+is imported, verified and read, is shown as not the landed one, and does not replace landed evidence kept before; an
+export of the kept evidence is imported again with every item, landed and replacement, and an export of the older form
+is refused by name; an imported replacement that does not verify is discarded with no key use and no misconduct
+report; a landed link with hash 0 on an `OFFCHAIN` token is refused. Prover: two link proofs of one statement and one
+witness, made by the shipped path, have different hashes. Mutants: the hash written on `PRECOMPILE`; the statement's
+hash stored for the proof's; a row written for an epoch that did not change the verifier, or not written at a
+transfer; an asked item with another hash verified; an equal hash with a failed verification reported as misconduct; a
+report made without the landed verdict's statement hash; an imported replacement refused by its hash, taken without
+verification, reported as misconduct, or written over landed evidence; "landed" read from a stored mark; the
+comparison skipped when the hash reads 0.
 
 *Tests of PFS-0030 (the SDK, against a chain that serves no old transaction and a service with the option on):* a link
 whose item the store returns is read, and the scan equals the scan against full history; the key is not used before
@@ -613,8 +703,12 @@ None of these is added by this spec. Each is a credit or a reference still found
 | 4 | The references of a freeze, an unfreeze, a pause, an unpause, an operator transfer, a pool exclusion (both pools) and `disableWrap`'s reason | each in its event only | one word each time it is kept as the latest (a freeze's beside its record, an exclusion's beside the deposit); a history of pauses or operator transfers is one word an event |
 | 5 | PQZ op 17 keeps the seven words in its blob | 44 B a payment, 67,320 state gas | 6 B by PFS-0011's numbers: 58,140 less a payment; one more blob layout and reader change |
 | 6 | Zether: the counter's word of a transfer that is no taxed payment | written by PFS-0002 | 97,920 less a transfer if only the sender were stored; the reader could then not recompute the reference |
-| 7 | PQZ: the fee word of an unshield, a burn or a refresh (op 2) on an `OFFCHAIN` token | its rebuild under `NONE` takes the token's fee in force (CTR-PQZ-0035), which a `setVerifierFee` since replaced; it credits no slot and its record holds no block or time, so PFS-0016 cannot place it (O13 of the PQZ taxed spec names the gap) | the block in the debit record's second word (64 bits free), which is written only for a wide record: one word (97,920 state gas) such a debit that is not wide |
-| 8 | PQZ pool: an SDK call that proves a landed link again | `ua-rs`'s link prover does it (its `poolLink` command); the SDK makes a link's proof only inside the send of a link that has not landed, and reads the auditor's current key | no state; one SDK call with its CLI and binding rows: the record and the auditor's key at the record's version read from state, the item written for the auditor's import, nothing sent |
+
+
+
+Two rows are closed (2026-12-27). Former row 7, the fee word of a PQZ op 2 on an `OFFCHAIN` token, needs no state
+(PFS-0016). Former row 8, an SDK call that proves a landed link again for the auditor's import, is on the PQZ pool's
+L6 list: it needs no state, and `ua-rs`'s link prover does it today.
 
 ## 8. Other chain families
 
@@ -627,13 +721,13 @@ chain, no text here.
 
 | Text | Change |
 |---|---|
-| [ZTX-0023](2026-12-22-zether-taxed-payment.md#ZTX-0023), Z-R13 | the terms of an earlier payment are kept (PFS-0010, PFS-0011); the credit index and the record are the general ones (PFS-0001, PFS-0002) |
+| [ZTX-0023](2026-12-22-zether-taxed-payment.md#ZTX-0023), Z-R13 | the terms of an earlier payment are kept (PFS-0010, PFS-0011); the credit index and the record are the general ones (PFS-0001, PFS-0002); the record's flags say whether the public fee was charged (PFS-0017) |
 | [PTX-0034](2026-12-22-pqz-taxed-payment.md#PTX-0034), R28 | the blobs' tails carry an origin (PFS-0003); the entry's pointer word holds the numbers (PFS-0011, PFS-0015); the terms and the fee of a rebuild and of the seller's match come from state (PFS-0012); `NONE_FEE` and `taxedFeeOf` are removed (PFS-0015). `R` does not change |
-| [CTR-PQZ-0035](../../decisions/CTR-PQZ-0035.md), the rebuild of a transfer | the fee word of ops 1 and 7 is placed by the credit's block against the fee's rows (PFS-0016) |
+| [CTR-PQZ-0035](../../decisions/CTR-PQZ-0035.md), the rebuild of a debit | on an `OFFCHAIN` token the fee word of ops 1, 2 and 7 comes from the fee's rows, and the proof decides which (PFS-0016) |
 | The verifier service's spec | the link proof store, an option, keyed by the link's state key and proof hash: [VS-0027](2026-11-30-pqz-verifier-service.md#VS-0027); VS-0023 unchanged |
-| [PQP-0036](2026-11-30-pqz-anonymity-contract.md#PQP-0036), PQP-0009's link record | the record gains `proofHash` and the verifier's epoch on an `OFFCHAIN` token; the reader recognises the landed proof by the hash, still reads by any proof that verifies (an imported replacement), and may ask a verifier service's store (PFS-0030, PFS-0031) |
+| [PQP-0036](2026-11-30-pqz-anonymity-contract.md#PQP-0036), PQP-0009's link record | the record gains `proofHash` and the verifier's epoch on an `OFFCHAIN` token; the reader recognises the landed proof by the hash, still reads by any proof that verifies (an imported replacement), and may ask a verifier service's store; an equal hash that does not verify is mismatched evidence, and a misconduct report still needs the landing call's arguments and the landed verdict's statement hash; the kept evidence changes form (PFS-0030, PFS-0031) |
 | ZPX-0012 (the Zether pool's taxed payment) | its record holds the three numbers (PFS-0011); each credited leg writes the credit index, so "no index keyed by a receiver" no longer holds and a receiver has one walk (PFS-0007) |
-| ZAP-0021, ZAP-0023, ZAP-0063 (the Zether pool's payouts) | a credit to a Zether account writes the credit index; a ragequit's record names its deposit's index; a zero nullifier is refused (PFS-0007) |
+| ZAP-0008, ZAP-0021, ZAP-0023, ZAP-0063 (the Zether pool's nullifier record and payouts) | a credit to a Zether account writes the credit index; a ragequit's record names its deposit's index in a field of its own, in the word's free bits; a zero nullifier is refused (PFS-0007) |
 | [CTR-AS-0004](../../contracts/asset-suite.md#CTR-AS-0004) | the record stores `orderId`, an optional `documentHash` and `reasonRef` (PFS-0020, PFS-0021) |
 | The second auditor's spec (SAU-0034, SAU-0035, SAU-0038) | **at its next change, not here:** no credit index of its own (PFS-0001); the blob's `ref(32)` becomes the origin (PFS-0003); its Zether credit index is the owner's rule (F1), no longer a controller call |
 

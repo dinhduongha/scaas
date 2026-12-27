@@ -2866,5 +2866,5 @@ O1 to O13 are ruled. R29 and R30 came as rulings, not as answers to a question h
   token, `proofStore` value 2 under bit 24, off by default; otherwise it comes from the payment's event (PTX-0034).
   The built debits' rebuild under `NONE` (CTR-PQZ-0035: "the token's … fee") has the same gap after a `setVerifierFee`
   and is not touched here. **Changed (owner 2026-12-27):** the option is removed and the fee of a taxed payment's
-  landing comes from state on every token ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)); the built debits'
-  gap is row 7 of that spec's §7.
+  landing comes from state on every token ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)); the built debits
+  take their fee word from the fee's rows, the proof deciding ([PFS-0016](2026-12-27-payment-from-state.md#PFS-0016)).
