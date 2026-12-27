@@ -1,8 +1,12 @@
 # Zether taxed confidential payment, part 2: `Z_POOL_OUT_TAX`, from the anonymity pool
 
-**Status:** SPECIFIED; nothing is built and nothing is measured. Every relation, derivation and format here is
-**UNAUDITED** design. Date 2026-12-22. Zether only (Zether ≠ PQZ): the PQZ pool route `R_NOTE_OUT_TAX` is a
-follow-up of the PQZ spec and shares nothing with this one but the rule set.
+**Status:** SPECIFIED as a text: each section keeps its tag until the code's writers bring it to the code. Code for it
+is in the tree, with tests: `clients/zether-prover/pool` (the taxed link and range proofs),
+`smartcontracts/evm/src/zether/pool` (`ZetherPoolTaxLib`, `ZetherPoolTaxVerifier`; `PoolWithdrawTax.t.sol` and
+`PoolWithdrawTaxGas.t.sol`), `clients/ua-rs` (the builder and the reader) and `clients/scaas-sdk` (`pool_tax.rs`). The
+figures of §7 are estimates, not that code's measured rows. Every relation, derivation and format here, and that code,
+is **UNAUDITED**. Date 2026-12-22. Zether only (Zether ≠ PQZ): the PQZ pool route `R_NOTE_OUT_TAX` is a follow-up of
+the PQZ spec and shares nothing with this one but the rule set.
 
 **Goal.** A buyer who holds a note of a token's `zetherPool` pays a seller and the tax in one transaction, hidden
 among the pool's admitted deposits: the note's value leaves as confidential credits to the seller, to the tax
