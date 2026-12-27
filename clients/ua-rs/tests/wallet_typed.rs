@@ -1819,7 +1819,7 @@ fn liquidity_expect(v: &Value, r: &Value, f: impl FnOnce(&mut Value)) -> Result<
 /// `checkLiquidityOrder`): every row accepted but the structural `eight_inputs`, and each refusal of clientkeys' test.
 #[test]
 fn liquidity_kat_and_check() {
-    use scaas_ua::wallet::liquidity_order_typed_data;
+    use scaas_ua::wallet::{liquidity_order_typed_data, scaas_purpose};
     let v = load("ua/liquidity_kat.json");
     let (dex, cid, cu) = (
         b20(&v["dex"]),
@@ -1828,7 +1828,7 @@ fn liquidity_kat_and_check() {
     );
     let w = wallet();
     let key = w.native_key(Network::Evm, 0, None).unwrap();
-    let mut accepted = 0;
+    let (mut accepted, mut derived) = (0, 0);
     for r in arr(&v, "rows") {
         let name = r["name"].as_str().unwrap();
         assert_eq!(digest(&r["typedData"]).unwrap(), b32(&r["h"]), "{name}");
@@ -1844,6 +1844,17 @@ fn liquidity_kat_and_check() {
                 ),
                 "{name}"
             );
+        } else {
+            // a derived signer's, as each SCaaS input verifies it (`mtxLiquidityPull`): under `trade`
+            let purpose = scaas_purpose(&td(&r["typedData"]).unwrap()).unwrap();
+            assert_eq!(purpose, purpose_tag("trade").unwrap(), "{name}");
+            let m = scaas_ua::ua_message(0x0101, &purpose, &b32(&r["h"])).unwrap();
+            let (kd, sig) = (bytes(&r["auth"]["keyData"]), bytes(&r["auth"]["signature"]));
+            assert!(
+                scaas_ua::verify::verify(0x0101, &kd, &m, &sig, false, false),
+                "{name}"
+            );
+            derived += 1;
         }
         if name == "eight_inputs" {
             continue; // its tokens are not on the profile: a structural row only
@@ -1856,7 +1867,7 @@ fn liquidity_kat_and_check() {
         );
         accepted += 1;
     }
-    assert_eq!(accepted, 6);
+    assert_eq!((accepted, derived), (6, 1));
     // an int24 tick out of range: refused, never zero-extended
     let neg = arr(&v, "rows")
         .iter()

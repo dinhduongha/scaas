@@ -1005,8 +1005,8 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         }
         "PqzTaxAuth" => return Ok(crate::pqz_tax_auth_purpose_tag()),
         "UAPayeeFee" => "payee-fee",
-        "UAWrapOrder" | "UATradeOrder" | "CancelUAOrder" | "CancelUAWrapOrder"
-        | "UAInvalidateNonces" => "trade",
+        "UAWrapOrder" | "UATradeOrder" | "LiquidityOrder" | "CancelUAOrder"
+        | "CancelUAWrapOrder" | "UAInvalidateNonces" => "trade",
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
         "AuditorConsent" | "AuditorListConsent" => "auditor-consent",
