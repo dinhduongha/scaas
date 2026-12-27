@@ -591,6 +591,41 @@ impl Chain {
         m.used(&out).map_err(|e| anyhow!("{}: {e}", m.view))
     }
 
+    /// NODE-LANE-0026, the EVM: `m`, read unused on the first endpoint, asked of every other one by itself. `Some(true)`: one says that it
+    /// is used, which stands (a mark is never taken back); `Some(false)`: at least one reads it unused; `None`: none gives a reading.
+    // ponytail: one after the other, each within the time limit of an RPC request; only a job about to end asks
+    pub async fn mark_used_elsewhere(&self, m: &Mark) -> Option<bool> {
+        let data = self.mark_call(m).await.ok()?;
+        let tx = TransactionRequest::default()
+            .with_to(m.at)
+            .with_input(data)
+            .with_gas_limit(NONCE_GAS);
+        let mut said = None;
+        for i in 1..self.pool.list().len() {
+            if self.pool.pool().admit(&self.pool, i, None).await.is_err() {
+                continue;
+            }
+            let out = self.pool.endpoint(i, None).call(tx.clone()).latest().await;
+            match out.ok().and_then(|out| m.used(&out).ok()) {
+                Some(true) => return Some(true),
+                Some(false) => said = Some(false),
+                None => {}
+            }
+        }
+        said
+    }
+
+    /// Whether block `n` is at or below the lane's final block (`finality.mode`).
+    pub async fn is_final(&self, n: u64) -> Result<bool> {
+        let last = self.pool.read_at_block(
+            self.final_choice,
+            scaas_rpc::Purpose::Plain,
+            |at| async move { Ok(at.number) },
+        );
+        let last = last.await.map_err(|e| anyhow!("{e}"))?;
+        Ok(last.value >= n)
+    }
+
     /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
     /// mark used, and the block past `until`, the deadline the bytes sign (inclusive: a block at `until` still takes them).
     /// One logical read on one endpoint: its latest block named by hash, that block's own timestamp and number and the nonce in its

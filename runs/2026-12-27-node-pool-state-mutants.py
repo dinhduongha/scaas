@@ -31,7 +31,7 @@ MUTANTS = [
         "pool-state-unread-as-unused",
         "chain.rs",
         "            .bounded(m.at, data, NONCE_GAS, BlockNumberOrTag::Pending)\n            .await\n",
-        "            .bounded(m.at, data, NONCE_GAS, BlockNumberOrTag::Pending)\n            .await\n            .or(Ok(Bytes::from(vec![0; 32])))\n",
+        "            .bounded(m.at, data, NONCE_GAS, BlockNumberOrTag::Pending)\n            .await\n            .or(Ok::<_, SimError>(Bytes::from(vec![0; 32])))\n",
         STATE,
     ),
     m(
@@ -66,15 +66,15 @@ MUTANTS = [
     m(
         "pool-use-not-asked",
         "guard.rs",
-        "            Ok(false) => continue,\n            Ok(true)",
-        "            Ok(_) => continue,\n            Ok(true)",
+        "            Ok(false) => {}\n            Ok(true)",
+        "            Ok(_) => {}\n            Ok(true)",
         HELD,
     ),
     m(
         "pool-hold-past-the-deadline",
         "guard.rs",
-        "        if w.envelope_until < crate::submit::now() {\n            return Some(Box::pin",
-        "        if false {\n            return Some(Box::pin",
+        "    if w.envelope_until < crate::submit::now() {\n        return Some(Box::pin",
+        "    if false {\n        return Some(Box::pin",
         HELD,
     ),
     m(

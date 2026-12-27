@@ -386,8 +386,8 @@ pub struct ChainCfg {
     /// slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued. At least 1.
     #[serde(default = "default_max_inflight")]
     pub max_inflight: usize,
-    /// NODE-LANE-0026: the seconds between two builds of a job whose transaction failed with its slot unused (default 60). The
-    /// families' lanes; at least 1.
+    /// NODE-LANE-0026: the seconds between two builds of a job whose transaction failed with its slot unused (default 60), on
+    /// the families' lanes; on an EVM lane between a refused simulation and the look that ends its job. At least 1.
     #[serde(default = "default_rebuild_pause")]
     pub rebuild_pause_secs: u64,
     #[serde(default = "default_max_gas")]

@@ -25,6 +25,11 @@ MANY = "many_jobs_too_dear_cost_a_round_one_balance_read"
 PAST = "an_unsettled_job_is_not_built_past_its_deadline"
 MARKLESS = "an_unsettled_job_without_a_mark_is_built_at_its_slot_only"
 RESTART = "a_restart_keeps_an_unsettled_job"
+OTHER = "a_mark_used_on_another_endpoint_ends_a_job_consumed"
+HELD = "a_reverted_job_whose_mark_is_used_in_the_pool_is_held"
+PAUSE = "a_job_is_looked_at_again_after_a_pause_before_it_ends"
+FINAL = "a_job_of_many_orders_goes_back_once_the_gap_filler_is_final"
+E = "scaas-node/src/submit.rs"
 AT_SLOT = "an_unsettled_job_without_a_mark_lands_at_its_slot"
 OWN_LANE = "a_hash_is_judged_by_its_own_lanes_slot"
 REST = "a_restart_waits_for_no_unseen_transaction_at_a_standing_slot"
@@ -163,6 +168,22 @@ MUTANTS = [
     m("slot-not-read-ends-it", "matches!(at_its_slot(adapter, lane, known).await, Ok(false)),", "!matches!(at_its_slot(adapter, lane, known).await, Ok(true)),", "a_restart_builds_no_job_without_a_mark_whose_sends_are_not_said"),
     m("markless-built-at-any-slot", "Sent::Yes(known) => !matches!(at_its_slot(adapter, lane, &known).await, Ok(true)),", "Sent::Yes(_) => false,", MARKLESS),
     m("markless-gate-ends-it", "            Some(last) if !external_pull.forgot(job.id) => {", "            Some(last) if false && !external_pull.forgot(job.id) => {", AT_SLOT),
+    family("submit", "evm-refused-job-asks-no-other-endpoint", E, "        if let Ok(used) = self.elsewhere(w).await {", "        if let Ok(used) = Err::<String, bool>(true) {", OTHER),
+    family("submit", "evm-reverted-job-asks-no-other-endpoint", E, "            Some(w) => match self.elsewhere(w).await {", "            Some(_) => match Err::<String, bool>(true) {", OTHER),
+    family("submit", "evm-expired-row-asks-no-other-endpoint", E, "Dead(why) => match self.elsewhere(&w).await {", "Dead(why) => match Err::<String, bool>(true) {", OTHER),
+    family("submit", "evm-one-unused-ends-the-question", "scaas-node/src/chain.rs", "                Some(false) => said = Some(false),", "                Some(false) => return Some(false),", OTHER),
+    family("submit", "evm-other-endpoint-asked-of-its-pool", "scaas-node/src/chain.rs", ".call(tx.clone()).latest()", ".call(tx.clone()).pending()", OTHER),
+    family("submit", "evm-refused-simulation-ends-at-once", E, "state_decides(&r) && !self.looked_again(w.job_id)", "false", PAUSE),
+    family("submit", "evm-past-its-deadline-waits-a-pause", E, "    !past_its_end(reason) && ", "    ", PAUSE),
+    family("submit", "evm-own-limit-waits-a-pause", E, " && !guard::over_cap(reason)", "", PAUSE),
+    family("submit", "evm-own-refusal-waits-a-pause", E, "                .unwrap_or(guard::Verdict::Dead(reason)),", "                .unwrap_or(if self.looked_again(w.job_id) { guard::Verdict::Dead(reason) } else { guard::Verdict::Hold(reason, now() + self.cfg.rebuild_pause_secs) }),", PAUSE),
+    family("submit", "evm-look-before-a-send-counts-after-it", E, "                m.remove(&id);\n", "", PAUSE),
+    family("submit", "evm-reverted-job-not-held-for-the-pool", E, "                        if let Some(why) = guard::in_pool(&self.chain, w).await {", "                        if let Some(why) = None {", HELD),
+    family("submit", "evm-held-receipt-takes-a-place", E, "filter(|s| s.held.is_none())", "filter(|_| true)", HELD),
+    family("submit", "evm-lone-endpoint-ends-a-revert-at-once", E, "                    if !heard && !self.looked_again(id) {", "                    if false {", PAUSE),
+    family("submit", "evm-other-endpoints-word-waits-a-pause", E, "                    if !heard && !self.looked_again(id) {", "                    if !self.looked_again(id) {", PAUSE),
+    family("submit", "evm-many-orders-back-before-final", E, "        if back && job.is_some_and(|w| crate::mark::of_many(&w.data)) {", "        if false && back {", FINAL),
+    family("submit", "evm-every-job-waits-for-final", E, "        if back && job.is_some_and(|w| crate::mark::of_many(&w.data)) {", "        if back && job.is_some() {", FINAL),
     m("no-reading-ends-it", "    let v = match no_reading(read) {", "    let v = match read {", AT_SLOT),
     m("unfailed-job-built-again", "s.failed.iter().rfind(|f| f.0 == *tx).cloned()", "Some(s.failed.last().cloned().unwrap_or((tx.clone(), (0, 3), Unused { height: 0, reason: String::new(), cause: Cause::Slot })))", AT_SLOT, P),
     m("signed-at-the-next-slot", "        if slot.is_some_and(|s| s != (lane, seq)) {", "        if false && slot.is_some_and(|s| s != (lane, seq)) {", NO_OTHER),

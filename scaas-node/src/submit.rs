@@ -298,6 +298,9 @@ struct Sent {
     /// T21 L81: a `call`-share send's fee exposure (the largest gas limit x max fee any of its versions was signed at, a restart's
     /// read of the tracked transaction), counted by [`Submitter::calls_stopped`] until the nonce settles; 0 for every other send.
     reserve: u128,
+    /// The receipt at this nonce would end the job, but a transaction in the pool uses its mark: when that was last read
+    /// ([`Submitter::hold_receipt`]).
+    held: Option<Instant>,
 }
 
 impl Sent {
@@ -315,6 +318,7 @@ impl Sent {
             ceiling: None,
             own: None,
             reserve: 0,
+            held: None,
         }
     }
 }
@@ -856,7 +860,30 @@ pub struct Submitter {
     orphan_works: HashMap<i64, Work>,
     /// Every nonce below has a receipt, and no hash is kept for it any more (NODE-STO-0011).
     settled: u64,
+    /// NODE-LANE-0026, the EVM: when a job that is to end was first looked at.
+    looked: Mutex<HashMap<i64, u64>>,
 }
+
+/// Whether `reason` is the chain's own refusal, which a later state may answer otherwise: no deadline that is past, and no limit that this
+/// node sets on what a simulation passed.
+fn state_decides(reason: &str) -> bool {
+    let own = [guard::TX_EXCEEDS_CHAIN_LIMIT, guard::UA_REGISTER_SPLIT];
+    !past_its_end(reason) && !guard::over_cap(reason) && !own.iter().any(|r| reason.starts_with(r))
+}
+
+/// Whether `reason` says that the deadline the job's bytes sign, or its own, is past: no later look changes that.
+fn past_its_end(reason: &str) -> bool {
+    let over = [
+        guard::EXPIRED,
+        crate::adapter::EXPIRED,
+        guard::SEND_WINDOW_CLOSED,
+        "MetaTxExpired",
+    ];
+    over.iter().any(|r| reason.starts_with(r))
+}
+
+/// Seconds that [`Submitter::looked`] keeps a job that did not end.
+const LOOKED_FOR: u64 = 86_400;
 
 impl Submitter {
     /// `digests`: tập in-flight CHUNG của chain (G2) — mọi lane của chain nhận cùng một bản.
@@ -942,6 +969,7 @@ impl Submitter {
             requeued_orphans: HashMap::new(),
             orphan_works: HashMap::new(),
             settled: 0,
+            looked: Default::default(),
         };
         for n in &p.gap_fill {
             // an EVM door row's nonce: the gap-filler's hash is kept before it is sent, and only gap-fillers follow
@@ -1116,6 +1144,7 @@ impl Submitter {
                     ceiling,
                     own: None,
                     reserve,
+                    held: None,
                 },
             );
         }
@@ -2332,6 +2361,10 @@ impl Submitter {
                 return false;
             }
             self.claimed = None;
+            // a refusal before this send is no first look at what becomes of it
+            if let Ok(mut m) = self.looked.lock() {
+                m.remove(&id);
+            }
         }
         // T21 L63b: the lane's own job journals its row first; no row, no send (its register sends it again)
         let own = match own {
@@ -2376,6 +2409,7 @@ impl Submitter {
                 ceiling,
                 own,
                 reserve,
+                held: None,
             },
         );
         true
@@ -2617,6 +2651,7 @@ impl Submitter {
                 ceiling: None,
                 own: Some(r.uid),
                 reserve,
+                held: None,
             },
         );
         Ok(())
@@ -2626,8 +2661,32 @@ impl Submitter {
     /// done on chain (`consumed`), back in the queue by name, or `dead`.
     async fn refused(&self, w: &Work, reason: String) {
         let sent = self.sent_before(w);
-        let v = guard::revert_verdict(&self.chain, w, reason, Some(&sent)).await;
+        let v = match guard::revert_verdict(&self.chain, w, reason, Some(&sent)).await {
+            // NODE-LANE-0026, the EVM: the state that refused it may be a block another relayer's landing is not in yet
+            guard::Verdict::Dead(r) if state_decides(&r) && !self.looked_again(w.job_id) => {
+                guard::Verdict::Hold(r, now() + self.cfg.rebuild_pause_secs)
+            }
+            v => v,
+        };
         self.end(w, v).await
+    }
+
+    /// Whether the pause (`rebuild_pause_secs`) is over since `job` was first looked at; the first look starts it.
+    fn looked_again(&self, job: Option<i64>) -> bool {
+        let (Some(id), Ok(mut m)) = (job, self.looked.lock()) else {
+            return true;
+        };
+        m.retain(|_, t| *t + LOOKED_FOR > now());
+        let first = *m.entry(id).or_insert_with(now);
+        now() >= first + self.cfg.rebuild_pause_secs
+    }
+
+    /// [`guard::consumed_elsewhere`]. A tree commit's mark does not say that its set is complete ([`Submitter::consumed`]).
+    async fn elsewhere(&self, w: &Work) -> Result<String, bool> {
+        if tree_entry(&w.data) == Some("commit") {
+            return Err(true);
+        }
+        guard::consumed_elsewhere(&self.chain, w).await
     }
 
     /// What the claim of `w` said of an earlier send.
@@ -2765,19 +2824,16 @@ impl Submitter {
                 .requeue(w, crate::adapters::evm::failover_answer(&reason))
                 .await;
         }
+        if let Ok(used) = self.elsewhere(w).await {
+            return self.report_consumed(w, used).await;
+        }
         warn!(job = ?w.job_id, "simulation refused: {reason}");
         // a job that was sent, or may have been by an earlier build: its transaction may still land on a mark read unused, but not past
         // the deadline of the latest block, nor where its registry can never hold the key's cache. `SEND_WINDOW_CLOSED`
         // stays: it tells the payer how long the bytes stay valid and to sign again on the same nonce, so at most one of them lands
-        let over = [
-            guard::EXPIRED,
-            crate::adapter::EXPIRED,
-            guard::SEND_WINDOW_CLOSED,
-            "MetaTxExpired",
-            guard::UA_KEY_NOT_CACHEABLE,
-        ];
+        let over = past_its_end(&reason) || reason.starts_with(guard::UA_KEY_NOT_CACHEABLE);
         let sent = self.sent_before(w);
-        let open = sent != SentBefore::No && !over.iter().any(|r| reason.starts_with(r));
+        let open = sent != SentBefore::No && !over;
         let (state, reason) = match (crate::mark::of_many(&w.data), open) {
             // each order keeps its own record, and nobody read them
             (true, _) => {
@@ -2859,9 +2915,10 @@ impl Submitter {
             .fold(0, u128::saturating_add)
     }
 
-    /// NODE-LANE-0024: a slot below `max_inflight` is free.
+    /// NODE-LANE-0024: a slot below `max_inflight` is free. A nonce that has its receipt takes none while the job is held.
     fn room(&self) -> bool {
-        self.inflight.len() < self.cfg.max_inflight
+        let open = self.inflight.values().filter(|s| s.held.is_none());
+        open.count() < self.cfg.max_inflight
     }
 
     /// Việc đang chờ ghi journal được thử lại trước việc mới.
@@ -2881,6 +2938,10 @@ impl Submitter {
             let Some(s) = self.inflight.get(&n) else {
                 continue;
             };
+            let wait = Duration::from_secs(guard::NOT_PAST_WAIT);
+            if s.held.is_some_and(|t| t.elapsed() < wait) {
+                continue;
+            }
             match self.receipt_of(s.hashes.clone()).await {
                 Ok(Some((h, rc))) => {
                     self.settle(n, h, rc).await;
@@ -3136,6 +3197,25 @@ impl Submitter {
         Ok(None)
     }
 
+    /// NODE-LANE-0009: the receipt at `n` would end the job `reverted` or `dead`, but a transaction in the pool uses its mark (`why`).
+    /// The job stays `broadcast` under `SEND_PENDING`, said once with its own receipt's hash, and is looked at again after
+    /// [`guard::NOT_PAST_WAIT`] seconds: that transaction lands (`consumed`), leaves the pool, or the job's deadline passes.
+    async fn hold_receipt(&mut self, n: u64, id: Option<i64>, own: Option<B256>, why: String) {
+        let Some(s) = self.inflight.get_mut(&n) else {
+            return;
+        };
+        let first = s.held.replace(Instant::now()).is_none();
+        if let (true, Some(id)) = (first, id) {
+            let ours = match own {
+                Some(h) => format!("ours reverted: {h:#x}"),
+                None => "nonce gap-filled".into(),
+            };
+            let why = format!("{}: {why}; {ours}", guard::SEND_PENDING);
+            warn!(job = id, nonce = n, "{why}");
+            self.report(id, "broadcast", own, None, Some(why)).await;
+        }
+    }
+
     /// Hash `h` ở nonce `n` đã vào khối. Meta-tx revert ⇒ kiểm nonce chủ thể TRƯỚC (review H3): đã tiêu thụ ⇒
     /// `consumed`, không `reverted` (ExternalPull đặt `failed` và chạy `_fail_dependents`); không đọc được ⇒ giữ, vòng sau.
     async fn settle(&mut self, n: u64, h: B256, rc: TransactionReceipt) {
@@ -3178,6 +3258,49 @@ impl Submitter {
             },
             _ => None,
         };
+        let job = work.as_ref().or(seen.as_ref());
+        // the gap-filler landed and the job goes back in the queue
+        let back = match &work {
+            Some(_) => filler.is_some(),
+            None => orphan.is_some_and(|(id, own)| !own && self.requeued_orphans.contains_key(&id)),
+        };
+        // the job's own transaction, not a gap-filler
+        let own_hash = (filler.is_none() && orphan.is_none_or(|o| o.1)).then_some(h);
+        // NODE-LANE-0026, the EVM: `reverted` and `dead` say that the mark is unused, so no other endpoint may say that it is used
+        let ends = unlanded && !back && consumed.is_none() && unread.is_none();
+        let asked = job.filter(|w| ends && !w.marks().is_empty() && tree_entry(&w.data).is_none());
+        let consumed = match asked {
+            Some(w) => match self.elsewhere(w).await {
+                Ok(used) => Some(used),
+                Err(heard) => {
+                    let id = w.job_id.or(orphan.map(|o| o.0));
+                    // NODE-LANE-0009: what waits in the pool may still land; past the job's deadline the receipt alone decides
+                    if w.envelope_until >= now() {
+                        if let Some(why) = guard::in_pool(&self.chain, w).await {
+                            return self.hold_receipt(n, id, own_hash, why).await;
+                        }
+                    }
+                    // nobody else to ask: once more after a pause, the row tracked meanwhile
+                    if !heard && !self.looked_again(id) {
+                        return;
+                    }
+                    None
+                }
+            },
+            None => consumed,
+        };
+        // no mark would tell that a job of many orders ran, so it is built again only once the gap-filler's block is final
+        if back && job.is_some_and(|w| crate::mark::of_many(&w.data)) {
+            match self
+                .chain
+                .is_final(rc.block_number.unwrap_or_default())
+                .await
+            {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(e) => return warn!(nonce = n, "the final block unread; retry: {e:#}"),
+            }
+        }
         // beside a gap-filler `gas` is the gap-filler's; a reverted job's own limit is read for the replay below
         if work.is_some() && !rc.status() && self.inflight[&n].refused.is_some() {
             sent_gas = match self.chain.tx_fees(h).await {
@@ -3187,7 +3310,12 @@ impl Submitter {
                 }
             };
         }
-        self.inflight.remove(&n);
+        let held = self.inflight.remove(&n).is_some_and(|s| s.held.is_some());
+        // after a hold the event names the receipt, no longer the pool
+        let (seen_hash, reverted) = match held {
+            true => (Some(h), Some(format!("ours reverted: {h:#x}"))),
+            false => (None, None),
+        };
         let paid = u128::from(rc.gas_used).saturating_mul(rc.effective_gas_price);
         if let Ok(mut k) = self.breaker.lock() {
             k.spend(now(), paid);
@@ -3238,7 +3366,7 @@ impl Submitter {
                     _ = self.report(id, "mined", Some(h), None, None).await
                 }
                 Some((id, true)) if read.is_some() => {
-                    _ = self.report(id, "reverted", None, None, None).await
+                    _ = self.report(id, "reverted", seen_hash, None, reverted).await
                 }
                 // no payload, no consumption read: another relayer may have landed the same call, so neither `dead` nor sent again
                 Some((id, its_own)) if read.is_none() => {
@@ -3324,7 +3452,7 @@ impl Submitter {
                             .await;
                     }
                 }
-                _ = self.report(id, "reverted", None, None, None).await
+                _ = self.report(id, "reverted", seen_hash, None, reverted).await
             }
             _ => {}
         }
@@ -3385,9 +3513,12 @@ impl Submitter {
                     let why = sent.unknown(&format!("{why}; {}", crate::adapter::NO_NONCE));
                     self.report(id, "consumed", None, None, Some(why)).await;
                 }
-                guard::Verdict::Dead(why) => {
-                    self.report(id, "dead", None, None, Some(why)).await;
-                }
+                guard::Verdict::Dead(why) => match self.elsewhere(&w).await {
+                    Ok(used) => self.report_consumed(&w, used).await,
+                    Err(_) => {
+                        self.report(id, "dead", None, None, Some(why)).await;
+                    }
+                },
             }
         }
     }
@@ -3573,6 +3704,8 @@ pub(crate) mod tests {
         /// Số tx của lane đã vào khối (`latest` = `pending`).
         count: u64,
         receipts: HashMap<B256, bool>,
+        /// The block of every receipt (default 1; the head is 0x10).
+        receipt_at: Option<u64>,
         /// This receipt appears only when the lane's nonce is read (mined between the two reads, RC-3).
         mined_at_nonce: Option<(B256, bool)>,
         /// (hash, to, input) mỗi lần `eth_sendRawTransaction`.
@@ -4464,7 +4597,7 @@ pub(crate) mod tests {
                         Some(ok) => json!({"type": "0x2", "status": if *ok { "0x1" } else { "0x0" },
                             "cumulativeGasUsed": "0x5208", "logs": [], "logsBloom": format!("0x{}", "00".repeat(256)),
                             "transactionHash": format!("{h:#x}"), "transactionIndex": "0x0",
-                            "blockHash": format!("0x{}", "11".repeat(32)), "blockNumber": "0x1", "gasUsed": "0x5208",
+                            "blockHash": format!("0x{}", "11".repeat(32)), "blockNumber": format!("{:#x}", e.receipt_at.unwrap_or(1)), "gasUsed": "0x5208",
                             "effectiveGasPrice": "0x1", "from": format!("{:#x}", Address::ZERO),
                             "to": format!("{to:#x}"), "contractAddress": null}),
                     })
@@ -4562,6 +4695,8 @@ pub(crate) mod tests {
             evm_chain_number: 31337,
             rpc_urls: vec![rpc.into()],
             stuck_after_secs: 0,
+            // one look ends a job
+            rebuild_pause_secs: 0,
             max_gas_per_tx: 3_000_000,
             max_fee_cap_gwei: 500,
             chain_uid: Some(B256::from(U256::from(UID))),
@@ -5171,6 +5306,321 @@ pub(crate) mod tests {
             ["signed", "broadcast", "reverted"],
             "not consumed ⇒ still reverted"
         );
+    }
+
+    /// NODE-LANE-0026, the EVM: before a job ends `dead` or `reverted` on a mark read unused, every other endpoint is asked by itself. One that
+    /// says used makes it `consumed`; one that says unused, gives no reading or does not answer decides nothing, nor does its pool.
+    #[tokio::test]
+    async fn a_mark_used_on_another_endpoint_ends_a_job_consumed() {
+        let down = "http://127.0.0.1:9".to_string();
+        for (others, used) in [
+            (&[Some(1)][..], true),
+            (&[None, Some(0), Some(1)], true),
+            (&[Some(0)], false),
+            (&[None, Some(0)], false),
+        ] {
+            let mut urls = vec![down.clone()];
+            for nonce in others {
+                let other = Evm {
+                    mtx_nonce: *nonce,
+                    pool_used: true,
+                    failover: true,
+                    ..Default::default()
+                };
+                urls.push(fake_evm(other).await.0);
+            }
+            let list = |c: &mut ChainCfg| c.rpc_urls.extend(urls.clone());
+            // a refused simulation
+            let refuses = Evm {
+                sim: Some("revert"),
+                ..unspent()
+            };
+            let (url, _) = fake_evm(refuses).await;
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane_cfg(&url, pull, 1, Default::default(), list)
+                .await
+                .unwrap();
+            s.poll_outbox().await;
+            let end = |no: &'static str| if used { "consumed" } else { no };
+            assert_eq!(states(&o), [end("dead")], "{others:?}");
+            // a reverted receipt
+            let (url, rpc) = fake_evm(unspent()).await;
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane_cfg(&url, pull, 1, Default::default(), list)
+                .await
+                .unwrap();
+            s.poll_outbox().await;
+            let h = rpc.lock().unwrap().sent[0].0;
+            rpc.lock().unwrap().receipts.insert(h, false);
+            s.track().await;
+            assert_eq!(states(&o)[2..], [end("reverted")], "{others:?}");
+            // a row of the own queue past its deadline
+            let t = now() - 60;
+            let d = Door::new(Evm {
+                head_time: Some(t + 1),
+                ..unspent()
+            })
+            .await;
+            let uid = d.put(&transfer(1, t), t).await;
+            let (mut s, _) = d.lane_of(vec![], Default::default(), list).await;
+            s.round().await;
+            assert_eq!(d.state(uid).await, end("dead"), "{others:?}");
+        }
+    }
+
+    /// NODE-LANE-0026, the EVM: a job that a simulation refused waits one pause and is looked at again; a reverted one, with no other endpoint
+    /// that reads its mark, stays tracked for one. A deadline that is past and an endpoint that says unused need no pause.
+    #[tokio::test]
+    async fn a_job_is_looked_at_again_after_a_pause_before_it_ends() {
+        let paused = |c: &mut ChainCfg| c.rebuild_pause_secs = 60;
+        let later = |s: &Submitter| {
+            let mut m = s.looked.lock().unwrap();
+            m.values_mut().for_each(|t| *t -= 60);
+            assert_eq!(m.len(), 1);
+        };
+        for (nonce, sim, end) in [
+            (0, Some("revert"), "dead"),
+            (1, Some("revert"), "consumed"),
+            (0, None, "broadcast"),
+        ] {
+            let refuses = Evm {
+                sim: Some("revert"),
+                ..unspent()
+            };
+            let (url, rpc) = fake_evm(refuses).await;
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane_cfg(&url, pull, 1, Default::default(), paused)
+                .await
+                .unwrap();
+            let signed = serde_json::from_value(resign(job(7))).unwrap();
+            let w = work_from_job(&signed, None).unwrap();
+            for _ in 0..2 {
+                s.claimed = Some((7, SentBefore::No));
+                s.submit(w.clone()).await;
+            }
+            let r = o.lock().unwrap().reports.clone();
+            assert_eq!(states(&o), ["queued", "queued"], "{r:?}");
+            assert!(s.external_pull.held_until(7).unwrap() > now() + 50);
+            later(&s);
+            {
+                let mut e = rpc.lock().unwrap();
+                (e.mtx_nonce, e.sim) = (Some(nonce), sim);
+            }
+            s.claimed = Some((7, SentBefore::No));
+            s.submit(w).await;
+            assert_eq!(states(&o).last().unwrap(), end);
+            if sim.is_none() {
+                // sent: its failed receipt has a pause of its own
+                let h = rpc.lock().unwrap().sent[0].0;
+                rpc.lock().unwrap().receipts.insert(h, false);
+                s.track().await;
+                assert_eq!(s.inflight_count(), 1);
+            }
+        }
+        let (unused, _) = fake_evm(Evm {
+            failover: true,
+            ..unspent()
+        })
+        .await;
+        let down = "http://127.0.0.1:9".to_string();
+        for (other, pauses) in [(None, true), (Some(down), true), (Some(unused), false)] {
+            let (url, rpc) = fake_evm(unspent()).await;
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let two = |c: &mut ChainCfg| {
+                paused(c);
+                c.rpc_urls.extend(other.clone());
+            };
+            let mut s = lane_cfg(&url, pull, 1, Default::default(), two)
+                .await
+                .unwrap();
+            s.poll_outbox().await;
+            let h = rpc.lock().unwrap().sent[0].0;
+            rpc.lock().unwrap().receipts.insert(h, false);
+            s.track().await;
+            if pauses {
+                assert_eq!((s.inflight_count(), states(&o).len()), (1, 2), "kept");
+                later(&s);
+                s.track().await;
+            }
+            assert_eq!(states(&o)[2..], ["reverted"], "{other:?}");
+        }
+        // past the deadline its bytes sign, in a block past it
+        let late = transfer(1, now() - 60);
+        let (r, _) = outcomes(unspent(), vec![late], paused).await;
+        assert_eq!(states_of(&r), ["dead"], "{r:?}");
+        // refused by this node itself: its rule, its limit
+        let mut ruled = job(7);
+        ruled["payee_fee"] = json!("0x01");
+        for (j, max, why) in [
+            (ruled, 3_000_000, "PAYEE_FEE_REFUSED"),
+            (job(7), 1, "above max_gas_per_tx 1"),
+        ] {
+            let own = |c: &mut ChainCfg| {
+                paused(c);
+                c.max_gas_per_tx = max;
+            };
+            let (r, _) = outcomes(unspent(), vec![j], own).await;
+            assert_eq!(states_of(&r), ["dead"], "{r:?}");
+            assert!(r[0].1.contains(why), "{r:?}");
+        }
+    }
+
+    /// NODE-LANE-0009: a failed receipt whose mark a transaction in the pool uses ends nothing until that one lands or leaves the pool, or
+    /// the job's deadline passes. The event names the receipt all along. Control: no such transaction.
+    #[tokio::test]
+    async fn a_reverted_job_whose_mark_is_used_in_the_pool_is_held() {
+        for (pooled, end) in [
+            (true, "consumed"),
+            (true, "reverted"),
+            (true, "past"),
+            (false, "reverted"),
+        ] {
+            let (url, rpc) = fake_evm(unspent()).await;
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let one = |c: &mut ChainCfg| c.max_inflight = 1;
+            let mut s = lane_cfg(&url, pull, 1, Default::default(), one)
+                .await
+                .unwrap();
+            s.poll_outbox().await;
+            let h = rpc.lock().unwrap().sent[0].0;
+            {
+                let mut e = rpc.lock().unwrap();
+                e.receipts.insert(h, false);
+                e.pool_used = pooled;
+            }
+            assert!(!s.room());
+            s.track().await;
+            if pooled {
+                for looked_ago in [0, 10] {
+                    let sent = s.inflight.get_mut(&0).unwrap();
+                    let t = Instant::now() - Duration::from_secs(looked_ago);
+                    sent.held = sent.held.map(|_| t);
+                    s.track().await;
+                    assert_eq!(states(&o)[2..], ["broadcast"], "said once");
+                    assert!(s.room(), "it takes no place");
+                }
+                let r = o.lock().unwrap().reports[2].clone();
+                let why = r["error"].as_str().unwrap();
+                assert!(why.starts_with(guard::SEND_PENDING), "{r}");
+                assert!(why.contains(&format!("{h:#x}")), "{r}");
+                assert_eq!(r["tx_hash"], format!("{h:#x}"));
+                {
+                    let mut e = rpc.lock().unwrap();
+                    match end {
+                        "consumed" => e.mtx_nonce = Some(1),
+                        "reverted" => e.pool_used = false,
+                        _ => {}
+                    }
+                }
+                let sent = s.inflight.get_mut(&0).unwrap();
+                if end == "past" {
+                    sent.work.as_mut().unwrap().envelope_until = now() - 1;
+                }
+                sent.held = Some(Instant::now() - Duration::from_secs(10));
+                s.track().await;
+            }
+            let last = o.lock().unwrap().reports.last().unwrap().clone();
+            let want = if end == "consumed" { end } else { "reverted" };
+            assert_eq!(last["chain_state"], want, "{last}");
+            assert_eq!(s.inflight_count(), 0);
+            if pooled && want == "reverted" {
+                assert_eq!(last["tx_hash"], format!("{h:#x}"));
+                assert!(!last["error"].as_str().unwrap().contains("pool"), "{last}");
+            }
+        }
+        // a job tracked after a restart, refused by the guard, its nonce gap-filled: `dead` only once the pool holds nothing
+        let tracked = json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+            "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": job(7)}]);
+        for end in ["consumed", "dead"] {
+            let restarted = Evm {
+                count: 1,
+                ..unspent()
+            };
+            let (url, rpc) = fake_evm(restarted).await;
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: json!([]),
+                inflight: tracked.clone(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, pull, 1, InflightSet::default()).await;
+            rpc.lock().unwrap().count = 0;
+            s.track().await;
+            {
+                let mut e = rpc.lock().unwrap();
+                let fill = e.sent.last().unwrap().0;
+                e.receipts.insert(fill, true);
+                e.pool_used = true;
+            }
+            s.track().await;
+            let r = o.lock().unwrap().reports.last().unwrap().clone();
+            assert_eq!(r["chain_state"], "broadcast", "{r}");
+            let why = r["error"].as_str().unwrap();
+            assert!(why.starts_with(guard::SEND_PENDING), "{r}");
+            assert!(r["tx_hash"].is_null(), "not the gap-filler's: {r}");
+            match end {
+                "dead" => rpc.lock().unwrap().pool_used = false,
+                _ => rpc.lock().unwrap().mtx_nonce = Some(1),
+            }
+            let ago = Instant::now() - Duration::from_secs(10);
+            s.inflight.get_mut(&0).unwrap().held = Some(ago);
+            s.track().await;
+            assert_eq!(states(&o).last().unwrap(), end);
+            assert_eq!(s.inflight_count(), 0);
+        }
+    }
+
+    /// NODE-LANE-0026, the EVM: a job of many orders has no mark, so the gap-filler's receipt puts it back in the queue only once its block
+    /// is final. Control: a job with a mark goes back at once.
+    #[tokio::test]
+    async fn a_job_of_many_orders_goes_back_once_the_gap_filler_is_final() {
+        for many in [true, false] {
+            let (mut s, rpc, o, _) = sent_one(unspent()).await;
+            let w = s.inflight.get_mut(&0).unwrap().work.as_mut().unwrap();
+            (w.valid_until, w.envelope_until) = (now() - 60, now() - 60);
+            if many {
+                (w.data, w.meta, w.marks) = (settle_calldata().into(), None, vec![]);
+            }
+            s.track().await;
+            let filler = rpc.lock().unwrap().sent.last().cloned().unwrap();
+            assert!(filler.1 == s.address() && filler.2.is_empty());
+            {
+                let mut e = rpc.lock().unwrap();
+                e.receipts.insert(filler.0, true);
+                e.receipt_at = Some(0x11); // the final block is the head, 0x10
+            }
+            s.track().await;
+            let left = usize::from(many);
+            assert_eq!(s.inflight_count(), left, "{many}");
+            assert_eq!(states(&o).len(), 3 - left, "{many}");
+            rpc.lock().unwrap().receipt_at = Some(0x10);
+            s.track().await;
+            assert_eq!(states(&o)[2..], ["queued"], "{many}");
+        }
     }
 
     /// R80: mô phỏng revert ⇒ `consumed` nếu nonce chủ thể đã qua, `dead` nếu không, `queued` nếu không đọc được.

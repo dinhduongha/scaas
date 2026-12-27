@@ -413,6 +413,8 @@ fn chain_cfg(chain_id: u64, rpc: &str, dex: Option<Address>) -> ChainCfg {
         dex,
         poll_ms: 200,
         stuck_after_secs: 60,
+        // one look ends a job
+        rebuild_pause_secs: 0,
         max_gas_per_tx: 3_000_000,
         max_fee_cap_gwei: 500,
         ..Default::default()

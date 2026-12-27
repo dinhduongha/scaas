@@ -426,13 +426,30 @@ async fn inner_used(chain: &Chain, marks: &[Mark]) -> anyhow::Result<Option<Stri
         return Ok(None);
     };
     let used = chain.mark_used(m).await.context("the inner call")?;
-    Ok(used.then(|| {
-        format!(
-            "unknown: the inner call is used ({}), the relay fee's nonce is not: the call may have landed without this fee, and \
-                this relay cannot land",
-            m.view
-        )
-    }))
+    Ok(used.then(|| inner_said(m)))
+}
+
+fn inner_said(m: &Mark) -> String {
+    format!(
+        "unknown: the inner call is used ({}), the relay fee's nonce is not: the call may have landed without this fee, and \
+            this relay cannot land",
+        m.view
+    )
+}
+
+/// NODE-LANE-0026, the EVM: [`consumed`] asked of every other endpoint by itself, of a job whose marks the first reads unused.
+/// `Ok(used)`: one says so; `Err(heard)`: none does, and whether one gave a reading at all.
+pub(crate) async fn consumed_elsewhere(chain: &Chain, w: &Work) -> Result<String, bool> {
+    let marks = w.marks();
+    let mut heard = false;
+    for (i, m) in marks.iter().enumerate() {
+        match chain.mark_used_elsewhere(m).await {
+            Some(true) if i == 0 => return Ok(own_used(&marks)),
+            Some(true) => return Ok(inner_said(m)),
+            said => heard |= said.is_some(),
+        }
+    }
+    Err(heard)
 }
 
 /// A refused job whose marks are unused at the latest block: held while one is used in the pending state, which a simulation reads
@@ -444,19 +461,29 @@ pub(crate) async fn waits(
     reason: &str,
     sent: Option<&Sent>,
 ) -> Option<Verdict> {
+    let why = in_pool(chain, w).await?;
+    if w.envelope_until < crate::submit::now() {
+        return Some(Box::pin(revert_verdict(chain, w, EXPIRED.into(), sent)).await);
+    }
+    Some(Verdict::Hold(
+        format!("{SEND_PENDING}: {why}; {reason}"),
+        crate::submit::now() + NOT_PAST_WAIT,
+    ))
+}
+
+/// What says that a transaction in the pool may use a mark of `w`: the pending state, or that it is not read.
+pub(crate) async fn in_pool(chain: &Chain, w: &Work) -> Option<String> {
     for m in w.marks() {
-        let why = match chain.mark_pending(&m).await {
-            Ok(false) => continue,
-            Ok(true) => format!("{} says that a transaction in the pool uses it", m.view),
-            Err(e) => format!("the pending state is unread: {e:#}"),
-        };
-        if w.envelope_until < crate::submit::now() {
-            return Some(Box::pin(revert_verdict(chain, w, EXPIRED.into(), sent)).await);
+        match chain.mark_pending(&m).await {
+            Ok(false) => {}
+            Ok(true) => {
+                return Some(format!(
+                    "{} says that a transaction in the pool uses it",
+                    m.view
+                ))
+            }
+            Err(e) => return Some(format!("the pending state is unread: {e:#}")),
         }
-        return Some(Verdict::Hold(
-            format!("{SEND_PENDING}: {why}; {reason}"),
-            crate::submit::now() + NOT_PAST_WAIT,
-        ));
     }
     None
 }

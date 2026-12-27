@@ -450,7 +450,7 @@ MUTANTS = [
     m(
         "undeclared-job-past-its-deadline-unknown",
         "submit.rs",
-        "            guard::EXPIRED,\n            crate::adapter::EXPIRED,\n",
+        "        guard::EXPIRED,\n        crate::adapter::EXPIRED,\n",
         "",
         LN + "a_refused_job_that_may_have_been_sent_is_never_dead",
     ),
