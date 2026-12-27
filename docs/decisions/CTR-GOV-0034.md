@@ -56,8 +56,10 @@ for both designs: [PQP-0124](../superpowers/specs/2026-11-30-pqz-anonymity-contr
 pool's L2 plan (its Task 2, [ARCH-POS-0031](ARCH-POS-0031.md)'s Change of 2026-12-05); the node's round keeps the job kinds
 and the relayer's checks.
 
-Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): an exclusion's reference is kept in the
-excluded deposit's record, one word, written once, in each pool; the deposit views return it
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): an exclusion's reference is kept in state
+beside the excluded deposit's record, one word, in each pool
 ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023), [ARCH-POS-0049](ARCH-POS-0049.md)). The
-entry, its signed struct and its event do not change. `disableWrap`'s reason is kept beside its leg by the same rule,
-optional as today.
+entry, its signed struct and its event do not change. `disableWrap`'s reason is kept beside its leg by the same
+ruling, optional as today. Its layout is a controller call (2026-12-27; owner: no, the owner may override): each word
+is appended to its record and written once; the deposit views and `legOf` return it as their last field; a zero reason
+writes no word.

@@ -181,12 +181,15 @@ the `pendingSeq` its credit produced: the payer, the amount in shielded units an
 is an address; a second word with the UA when the payer is a derived UA, the first then holding `UA_POOL`. The payer
 is the id debited: the caller, also a contract, or the signer, never the relayer. `shieldAt` is declared on kinds 2,
 3, 10 and 11 and answers all zero for every other credit; `creditAt` stays 0 for a shield. No pool payout writes a
-record and a shield writes no pool storage. A block number above the field is refused by name.
+record and a shield writes no pool storage. A block number that does not fit its field is written as 0 and the shield
+lands. `IZetherToken`'s interface id moves here, old → new.
 
 **Tests:** the spec's for PFS-0008.
 
-- [ ] **Red / Green:** R-forge on `ZetherShieldRecord.t.sol`, `test/zether/` and `test/zether/pool/`; R-size.
-- [ ] **Mutants:** the spec's five of PFS-0008.
+- [ ] **Red / Green:** R-forge on `ZetherShieldRecord.t.sol`, `test/zether/`, `test/zether/pool/`, and where the
+  regulated and wrapped kinds test the same entries: `test/as/confidential/`, `test/wrap/`, `test/merge/`,
+  `test/modules/`; R-size.
+- [ ] **Mutants:** the spec's seven of PFS-0008.
 - [ ] **Commit** `payment-from-state A1s: a Zether shield records its payer, amount and block`.
 
 ### Task A2: PQZ: the origin in every blob a slot can name (L2)
@@ -214,14 +217,16 @@ lands over the new blobs; both `test_blobSize_underCeiling` with the origin in t
 the slot's 16 `uOff` bits, which hold the number of records less one. Each shield writes one record under its slot
 (two words for a derived UA), or adds to the slot's last record when that record's payer is the same; nothing searches
 the list and no record that another followed is written again. At 65,536 records the next shield by another payer
-opens a slot; no shield is refused. `pqzShieldPayers` returns records by place and bound. `shieldIn` writes none.
-**Not touched:** `pqzl`, `pqzh`, `stmt`, `ffi`, the precompile's input, any statement, the entry hash's rule; if one
-of them must move, the task stops and the controller is told.
+opens a slot; no shield is refused. `pqzShieldPayers` returns records by place and bound; a place is one record, a
+derived UA's second word standing in a mapping of its own. `shieldIn` writes none. `IPqzToken`'s interface id moves
+here, old → new (`test/merge/PqzPairs.t.sol`). **Not touched:** `pqzl`, `pqzh`, `stmt`, `ffi`, the precompile's input,
+any statement, the entry hash's rule; if one of them must move, the task stops and the controller is told.
 
 **Tests:** the spec's contract tests of PFS-0009, with the statement and the window's total over a merged slot
 compared byte for byte with the parent commit's for the same amounts, and the signed rollover over a merged slot.
 
-- [ ] **Red / Green:** R-forge on `PqzShieldPayers.t.sol` and `test/pqz/`; R-size.
+- [ ] **Red / Green:** R-forge on `PqzShieldPayers.t.sol`, `test/pqz/`, `test/as/confidential/`, `test/wrap/`,
+  `test/merge/`, `test/modules/`; R-size.
 - [ ] **Mutants:** the spec's five of PFS-0009.
 - [ ] **Commit** `payment-from-state A2s: a PQZ shield records its payer under its slot`.
 
@@ -304,7 +309,8 @@ setters' events, rules and notice periods do not change.
 **Closes** PFS-0011, and PFS-0017 in the contract. **Depends on** B1. **Merged with B3 only:** `ua-rs`'s `entry_at`
 and `zether-prover`'s `state.rs` refuse a pointer word with anything above its low 20 bytes, so the contract's change
 and those two readers reach the branch's merge together (B2's commit may leave their tests red, as the prerequisites
-say).
+say). The same holds for PFS-0017's flag: `zether-prover`'s parser of the tax record refuses a flags byte above 15, so
+every taxed payment with a beneficiary is unreadable between B2 and B3.
 
 **Required properties.** PFS-0011's table: the three numbers in the pointer word (Zether from a balance, PQZ op 16),
 in the pool's tax record (Zether pool), nothing added on PQZ op 17; the fee floors' number 0 without a fee leg; the
@@ -328,14 +334,18 @@ the parent commit's.
 reader of a pointer word of PFS-0011's list takes its low 160 bits as the address; the SDK's seller readers and
 matches, both schemes, from a balance and from the pool, take the landing's words from state; the readers of the
 terms' views of PFS-0012's list (the SDK's `tax/terms.rs`, the three scripts, the module generators' rows; the node's
-`TaxConfig` moved in B1) move with the views; the Zether readers take the fee word of a landing from `taxedEntry`
-(PFS-0017); no call's data and no proof log is a source of terms; "terms not read" is no outcome of missing history;
-the Zether match checks the invoice's rate.
+`TaxConfig` moved in B1) move with the views; the Zether readers take the fee word of a landing from `taxedEntry`, and
+the prover's parser of the tax record takes PFS-0017's bit and refuses every bit above it, the pool's record parser
+keeping its limit (PFS-0017); no call's data and no proof log is a source of terms; "terms not read" is no outcome of
+missing history; the Zether match checks the invoice's rate.
 
-**Tests:** the spec's for PFS-0012; `test_reads_recoverWithoutEvents` with the words of the landing.
+**Tests:** the spec's for PFS-0012 and the readers' of PFS-0017 (a landed payment with a beneficiary read by the
+prover and the SDK; the known-answer row with the bit); `test_reads_recoverWithoutEvents` with the words of the
+landing.
 
 - [ ] **Red / Green:** R-zp, R-ua, R-ck, R-sdk.
-- [ ] **Mutants:** the spec's two of PFS-0012; the fee floors' row read for a payment without a fee leg.
+- [ ] **Mutants:** the spec's two of PFS-0012; the fee floors' row read for a payment without a fee leg; the parser
+  left at the old limit; every flag bit accepted.
 - [ ] **Commit** `payment-from-state B3: the terms of a landing read from state`.
 
 ### Task B4: The verifier fee's versions; `NONE_FEE` removed (L2, then L3 and L4)
@@ -412,8 +422,10 @@ field goes to a linked library first.
 
 **Tests:** the spec's for PFS-0023, in `AdminRefs.t.sol` and the two pools' exclusion tests.
 
-- [ ] **Red / Green:** R-forge on `test/as/`, `test/zether/pool/`, `test/pqz/pool/`, `test/v2/`, `test/governance/`;
-  R-size (module O first, then `ZetherPoolLib`).
+- [ ] **Red / Green:** R-forge on `test/as/`, `test/zether/`, `test/zether/pool/`, `test/pqz/pool/`, `test/v2/`,
+  `test/governance/`, `test/wrap/`, `test/merge/`, `test/ua/` (`disableWrap` and `legOf` are tested there too); R-size
+  (module O first, then `ZetherPoolLib`; module R of the wrapped PQZ regulated kind is shared with B1 and C1).
+  `IRegulatedToken`'s interface id moves here a second time, old → new.
 - [ ] **Mutants:** the spec's six of PFS-0023.
 - [ ] **Commit** `payment-from-state C3: the latest reference of each administrative act`.
 
@@ -423,16 +435,19 @@ field goes to a linked library first.
 
 **Required properties.** Every decoder of PFS-0024's list reads the changed records: the node's copies and its venue's
 reads, the prover's layout rows with the SDK's raw reads of the pause word and of the Zether pool's deposit record,
-the SDK's leg reader. The SDK returns the reference and the act with each record, with a CLI row and a binding row
-where none exists (Task 0's record says which exist); the node's decoded record of each carries them; a zero
-`disableReason` is "none given". Because `IRegulatedToken` gains `operatorRefOf`, the node's copy and pin of its id
-move here if B1 has not run, else in B1's way (old → new against the forge artifact).
+the SDK's leg reader and its ABI copy of the PQZ pool's deposit record (`pages.rs`), `ua-rs`'s two readers of a PQZ
+pool deposit, `clientkeys`' freeze model with its known answers, the two scripts that take `legOf`'s values. The new
+fields are the last of each returned struct. The SDK returns the reference and the act with each record, with a CLI
+row and a binding row where none exists (Task 0's record says which exist); the node's decoded record of each carries
+them; a zero `disableReason` is "none given". Because `IRegulatedToken` gains `operatorRefOf`, the node's copy and pin
+of its id move here if B1 has not run, else in B1's way (old → new against the forge artifact).
 
 **Tests:** the spec's for PFS-0024.
 
 - [ ] **Red / Green:** R-zp, R-sdk, R-node (with the filter `abi::tests` and the venue's tests), the CLI's and the
   bindings' list tests.
-- [ ] **Mutants:** the spec's three of PFS-0024.
+- [ ] **Mutants:** the spec's three of PFS-0024; the node's pin left on the old id of `IRegulatedToken`; the SDK's
+  copy of the PQZ pool's deposit record left at the old size.
 - [ ] **Commit** `payment-from-state C4: the references of administrative acts read from state`.
 
 ## Task M: One measurement of gas, size and layout
@@ -447,14 +462,16 @@ PFS-0015's pins.
   `test/vectors/pqz-pool-gas/`; the Zether pool's gas rows; the shields' rows (`zether_mtxShield_*`,
   `zether_mtxWrapShield_*`, `pqz_mtxShield_*`, `pqz_mtxWrapShield_*`, `PqzStateGas`'s first, append and merge); the
   router's rows of the order's two calls and of the eight administrative acts, with the direct exclusion rows and
-  `GAS_EXCLUDE`; the pins of `ProofStoreInvalid`; the interface ids of `IZetherToken` (`ZetherPairs.t.sol`),
-  `IRegulatedToken` (the forge side; the node's pin moved in B1) and `IPqzTaxedPayment` where a test pins one; the
-  module entry lists and `Groups.t.sol` for every new view; the per-set gas files `test/vectors/pqz-gas/<set>.json`
-  and `pqz-pool-gas/<set>.json`, at each set by CI's per-set run; the size baseline. Every reader that finds a slot by
-  a label (the prover's rows, the SDK's) is checked against the moved `namespaces.json`. The figures of the table
-  `pqz-unsupported` (limits 60 M and 64 M) are read again from the new totals and a row that no longer fits is told to
-  the controller before the doc moves. Task E1's layout row (key `pqzPool`), size row and the link's gas rows are
-  measured here when E1 is in the tree by then; else E1 moves them itself, old → new, by the same recipes.
+  `GAS_EXCLUDE`; the pins of `ProofStoreInvalid`; the interface ids, each pinned old → new by every task that moves it
+  and checked here against the forge artifact: `IZetherToken` (`ZetherPairs.t.sol`; A1, A1s), `IPqzToken`
+  (`PqzPairs.t.sol`; A2s, B4, E1), `IRegulatedToken` (the forge side and the node's pin; B1, then C3 with C4) and
+  `IPqzTaxedPayment` where a test pins one; the module entry lists and `Groups.t.sol` for every new view; the per-set
+  gas files `test/vectors/pqz-gas/<set>.json` and `pqz-pool-gas/<set>.json`, at each set by CI's per-set run; the size
+  baseline. Every reader that finds a slot by a label (the prover's rows, the SDK's) is checked against the moved
+  `namespaces.json`. The figures of the table `pqz-unsupported` (limits 60 M and 64 M) are read again from the new
+  totals and a row that no longer fits is told to the controller before the doc moves. Task E1's layout row (key
+  `pqzPool`), size row and the link's gas rows are measured here when E1 is in the tree by then; else E1 moves them
+  itself, old → new, by the same recipes.
 
 ## Part D — a verifier service's store as one more source
 
