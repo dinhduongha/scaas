@@ -460,6 +460,7 @@ pub async fn logged<F: std::future::Future>(f: F) -> (F::Output, String) {
     let s = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::TRACE)
         .with_ansi(false)
+        .without_time()
         .with_writer(move || to.clone())
         .finish();
     let on = tracing::subscriber::set_default(s);

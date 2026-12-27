@@ -215,6 +215,8 @@ pub struct World {
     pub down: HashMap<usize, usize>,
     /// every read as `(node, block)`, in order
     pub seen: Vec<(usize, u64)>,
+    /// each read's target and selector, in order; the selector zero for a code
+    pub calls: Vec<(Address, [u8; 4])>,
     /// how many times a node was asked for its head
     pub heads: usize,
     /// plan T9: a read by number alone refused (the strict-majority path reads by hash only)
@@ -396,7 +398,8 @@ impl Chain for Fake {
 
     async fn code(&self, node: usize, block: Block, at: Address) -> Result<Bytes, ChainError> {
         self.reach(node, block)?;
-        let w = self.0.lock().unwrap();
+        let mut w = self.0.lock().unwrap();
+        w.calls.push((at, [0; 4]));
         if at == TOKEN {
             // ChainEnvCode: proxy(release) ‖ chainUid ‖ registry ‖ govRouter ‖ ska ‖ hedera ‖ counts
             let mut c = hex!("363d3d373d3d3d363d73").to_vec();
@@ -423,8 +426,9 @@ impl Chain for Fake {
         data: Bytes,
     ) -> Result<Bytes, ChainError> {
         self.reach(node, block)?;
-        let w = self.0.lock().unwrap();
+        let mut w = self.0.lock().unwrap();
         let sel: [u8; 4] = data[..4].try_into().unwrap();
+        w.calls.push((to, sel));
         let on = |m: &HashMap<[u8; 4], Vec<usize>>| m.get(&sel).is_some_and(|n| n.contains(&node));
         if on(&w.reverts) {
             return Err(ChainError::Revert(w.revert_data.clone().into()));
