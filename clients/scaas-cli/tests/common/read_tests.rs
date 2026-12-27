@@ -12,21 +12,21 @@ use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::wallet::{Network, Signer};
 use serde_json::json;
 
-const V: u64 = 1000;
+pub const V: u64 = 1000;
 
 /// What a wallet would have to be told to read again.
 const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
 
-fn scan_req(w: &World, token: &str) -> String {
+pub fn scan_req(w: &World, token: &str) -> String {
     json!({"seed": w.seed, "ua": hex(&ua(P256)), "chain": "local", "token": token}).to_string()
 }
 
-fn pool_cmd(w: &World, call: &str, args: &[&str]) -> Output {
+pub fn pool_cmd(w: &World, call: &str, args: &[&str]) -> Output {
     let call = format!("zether-anon-{call}");
     w.run(&[&["confidential", &call], args].concat(), "")
 }
 
-fn only(o: &Output) -> Value {
+pub fn only(o: &Output) -> Value {
     assert_eq!(code(o), "Ok", "{}", err(o));
     lines(o)[0].clone()
 }
@@ -370,7 +370,7 @@ fn the_other_reads_answer_by_name() {
 }
 
 /// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its payment KEM version 1 published: its UA.
-fn msig(w: &World) -> [u8; 32] {
+pub fn msig(w: &World) -> [u8; 32] {
     let mut members: Vec<MsigMember> = [0, 1]
         .map(|i| MsigMember {
             kind: 1,
@@ -436,7 +436,7 @@ fn msig(w: &World) -> [u8; 32] {
 }
 
 /// The member id of the seed's native EVM key `i`.
-fn native(i: u32) -> [u8; 32] {
+pub fn native(i: u32) -> [u8; 32] {
     let a = wallet()
         .native_key(Network::Evm, i, None)
         .unwrap()

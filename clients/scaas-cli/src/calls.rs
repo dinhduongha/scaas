@@ -13,6 +13,7 @@ use scaas_sdk::confidential::pool_audit::*;
 use scaas_sdk::confidential::pool_custody::*;
 use scaas_sdk::confidential::pool_dedications::*;
 use scaas_sdk::confidential::pool_notes::*;
+use scaas_sdk::confidential::pool_ragequit::*;
 use scaas_sdk::confidential::pool_receive::*;
 use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::*;
@@ -568,6 +569,16 @@ fn ok() -> Out {
 /// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
 const ASP_LIST_MAX: u64 = 360_000;
 
+/// The reference string for a command that proves or checks a proof: the app's one call before its first (ZAP-0078's Change of
+/// 2026-12-22), made here because a command is a process of its own. A session makes it once.
+async fn proves(cx: &Cx, chain: &str) -> Result<(), Fail> {
+    let c = cx.sdk()?.confidential();
+    if !c.zether_anon_ready() {
+        c.zether_anon_load_reference(chain.into()).await?;
+    }
+    Ok(())
+}
+
 /// The ASP leaf lists a scan was given by file (ZAP-0026): the files handed to the SDK, in its order, and those refused here.
 #[derive(Default)]
 struct AspFiles {
@@ -1046,6 +1057,27 @@ calls! { cx;
                 "approve": "kept if the check holds: a later published request of this payment KEM version is held to it"}), "nothing was approved")?;
         }
         js(sdk(cx)?.confidential().zether_anon_custody_check(req, from.map(|f| f.0)).await?)
+    };
+    "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
+    "confidential zether-anon-ragequit-prove" "Confidential::zether_anon_ragequit_prove" (r: ZetherAnonRagequitProve) @sign => {
+        cx.ask(json!({"ragequit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor,
+            "value": r.confirmed.value, "valid_until_block": r.valid_until_block}), "nothing was proved")?;
+        proves(cx, &r.scan.chain).await?;
+        js(sdk(cx)?.confidential().zether_anon_ragequit_prove(r).await?)
+    };
+    "confidential zether-anon-ragequit-sign" "Confidential::zether_anon_ragequit_sign" (r: ZetherAnonRagequitSign) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit_sign(r).await? };
+    "confidential zether-anon-resend-opening" "Confidential::zether_anon_resend_opening" {req: ZetherAnonScanRequest, position: u64} @sign => {
+        cx.ask(json!({"resend_opening": position, "chain": req.chain, "token": req.token}), "no opening was made")?;
+        named("opening", sdk(cx)?.confidential().zether_anon_resend_opening(req, position).await?)
+    };
+    // the record as this seed rebuilt it, then the member's answer; the SDK holds the answer to the text shown
+    "confidential zether-anon-custody-attest" "Confidential::zether_anon_custody_attest" {req: ZetherAnonCustodyAttest, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        let (mut req, from) = (req, from.map(|f| f.0));
+        let given = req.confirmed.take();
+        let shown = sdk(cx)?.confidential().zether_anon_custody_attest(req.clone(), from.clone()).await?.shown;
+        cx.ask(json!({"attest": serde_json::from_str::<Value>(&shown).unwrap_or_default()}), "nothing was signed")?;
+        req.confirmed = given.or(Some(shown));
+        js(sdk(cx)?.confidential().zether_anon_custody_attest(req, from).await?.attestation)
     };
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),

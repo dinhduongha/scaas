@@ -241,20 +241,15 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 22] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 17] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    "Confidential::zether_anon_custody_attest",
     "Confidential::zether_anon_deposit_hidden",
     "Confidential::zether_anon_deposit_propose",
     "Confidential::zether_anon_deposit_public",
     "Confidential::zether_anon_payee_terms",
-    "Confidential::zether_anon_ragequit",
-    "Confidential::zether_anon_ragequit_prove",
-    "Confidential::zether_anon_ragequit_sign",
     "Confidential::zether_anon_relayers",
-    "Confidential::zether_anon_resend_opening",
     "Confidential::zether_anon_tax_pay",
     "Confidential::zether_anon_tax_review",
     "Confidential::zether_anon_withdraw",
@@ -3453,9 +3448,13 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 5] = [
+    const ELSEWHERE: [&str; 8] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
+        // a pool, a note or an `msig` first (`exit_tests`)
+        "confidential zether-anon-custody-attest",
+        "confidential zether-anon-ragequit-prove",
+        "confidential zether-anon-resend-opening",
         "confidential zether-anon-view-key-export",
         "confidential zether-anon-view-key-check-confirm",
         "confidential zether-anon-view-request",
@@ -4405,6 +4404,9 @@ fn amount_flags_name_the_process_list() {
     assert_eq!(noted, 8);
 }
 
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/exit_tests.rs"]
+mod exit_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/issuer_tests.rs"]
 mod issuer_tests;

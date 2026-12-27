@@ -280,9 +280,21 @@ pub fn deposited(
         "poolDepositPublic",
         &json!({"args": args, "shown": shown}),
     );
+    let mut d = b["fields"]["delivery"].clone();
+    if lost {
+        let n = d["sealedNote"].as_str().unwrap().len();
+        d["sealedNote"] = json!(format!("0x{}", "01".repeat(n / 2 - 1)));
+    }
+    let built = json!({"label": b["label"], "leaf": b["leaf"], "salt": b["fields"]["salt"], "nonce": nonce, "delivery": d});
+    landed(w, token, ua, v, &built)
+}
+
+/// The public deposit `b` of `ua`, by its named fields, written as the contract writes it.
+pub fn landed(w: &World, token: &str, ua: &W, v: u64, b: &Value) -> Deposit {
     let text = |k: &str| b[k].as_str().unwrap().to_owned();
-    let (label, leaf) = (word(&text("label")), word(&text("leaf")));
-    let salt = b["fields"]["salt"].as_str().unwrap().to_owned();
+    let (label, leaf, salt) = (word(&text("label")), word(&text("leaf")), text("salt"));
+    let nonce = b["nonce"].as_u64().unwrap();
+    let nonces = entry("poolNonce[U]", ua);
     let mut all = leaves(w, token);
     let at = all.len() as u64;
     all.push(leaf);
@@ -310,7 +322,7 @@ pub fn deposited(
     let counters = row("nextIndex").0;
     let mut c = with(get(w, token, &counters), "nextIndex", at + 1);
     c = with(c, "rootCount", 1);
-    let d = &b["fields"]["delivery"];
+    let d = &b["delivery"];
     let of = |k: &str| unhex(d[k].as_str().unwrap());
     if !of("kemCt").is_empty() {
         let i = held(&c, "deliveryCount");
@@ -319,11 +331,13 @@ pub fn deposited(
             .as_u64()
             .or_else(|| d["kemScheme"].as_str()?.parse().ok())
             .unwrap() as u8;
-        let mut note = of("sealedNote");
-        if lost {
-            note.fill(1);
-        }
-        let data = [vec![0, scheme], of("kemCt"), note, of("creatorMemo")].concat();
+        let data = [
+            vec![0, scheme],
+            of("kemCt"),
+            of("sealedNote"),
+            of("creatorMemo"),
+        ]
+        .concat();
         w.chain.lock().unwrap().code.insert(hex(&ptr), hex(&data));
         let mut r = with([0; 32], "deliveries[U].leafIndex", at);
         r[8..28].copy_from_slice(&ptr);
