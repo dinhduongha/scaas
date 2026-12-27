@@ -73,11 +73,11 @@ impl World {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("pass"), "river-otter-7\n").unwrap();
-        let profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
+        let chains = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
             "chain_uid": fake_chain::uid(), "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized",
             "tx_gas_cap": 16777216, "registry": World::REGISTRY, "factory": World::FACTORY, "router": null,
             "max_valid_secs": null, "gas": gas}]});
-        std::fs::write(dir.join("chains"), profile.to_string()).unwrap();
+        std::fs::write(dir.join("chains"), chains.to_string()).unwrap();
         let mut w = World {
             _rt: rt,
             chain,
@@ -1329,8 +1329,8 @@ fn invoice_made_then_checked() {
     assert_eq!(w.sends(), 0);
 }
 
-/// Task 23: a payment after a restart. Every run of `scaas` is a process of its own that knows of an earlier one what the user
-/// profile and the chain tell it, so each run below is the restart of the one before.
+/// Task 23: a payment after a restart. Every run of `scaas` is a process of its own that knows of an earlier one what the
+/// user profile and the chain tell it, so each run below is the restart of the one before.
 impl World {
     /// The operation of the digest `d` landed, final.
     fn executed(&self, d: &str) {

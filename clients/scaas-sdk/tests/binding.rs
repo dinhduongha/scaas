@@ -570,7 +570,7 @@ fn every_language_names_the_lists_calls() {
     assert!(js.contains("pub fn end_preview(&self)"), "wasm");
 }
 
-/// Whether `f` (its `_` removed) is a call of the profile objects alone.
+/// Whether `f` (its `_` removed) is a call of the user profile objects alone.
 fn profile_call(f: &str) -> bool {
     let list = scaas_sdk::binding::surface();
     let mut of = list.iter().filter(|r| r.1.replace('_', "") == f).peekable();

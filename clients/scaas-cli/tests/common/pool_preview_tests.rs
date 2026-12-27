@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Before the confirmation (BCF-0001, BCF-0003, BCF-0005; the Zether L6 plan's Task 12): of every pool class whose `prepare` decrypts,
-//! a preview the SDK refuses and one the holder refuses ask the nodes and the gateways the same, and leave nothing in the profile nor
+//! a preview the SDK refuses and one the holder refuses ask the nodes and the gateways the same, and leave nothing in the user profile nor
 //! in its export. An outcome more is a line of [`classes`], over the one recorder. UNAUDITED.
 use super::super::super::exit_tests::FAR;
 use super::super::super::zether_world::be;
@@ -124,7 +124,7 @@ fn asks(c: &Class) -> bool {
     !["ragequit-prove", "tax-review"].contains(&c.call)
 }
 
-/// BCF-0003 at the CLI: each class asks the same whether the SDK refuses its preview or the holder does, on the profile as it stood
+/// BCF-0003 at the CLI: each class asks the same whether the SDK refuses its preview or the holder does, on the user profile as it stood
 /// before either; a confirmed one asks more (the control). A refused one is told by its code on this device alone.
 #[test]
 fn every_outcome_of_a_preview_asks_the_same() {
@@ -198,7 +198,7 @@ fn stored(d: &std::path::Path) -> Vec<(String, u64)> {
     all
 }
 
-/// The length of the profile's export, and what its preview lists.
+/// The length of the user profile's export, and what its preview lists.
 fn export(p: &Pool, name: &str) -> (u64, String) {
     let file = p.w.dir.join(format!("{name}.scaasx"));
     let (x, dd) = (file.to_str().unwrap(), p.w.base[2].as_str());
@@ -234,7 +234,7 @@ fn export(p: &Pool, name: &str) -> (u64, String) {
     (std::fs::metadata(&file).unwrap().len(), out(&o))
 }
 
-/// BCF-0005 at the CLI: after a preview answered `n` the profile holds what it held after one the SDK refused, and so does its export; a
+/// BCF-0005 at the CLI: after a preview answered `n` the user profile holds what it held after one the SDK refused, and so does its export; a
 /// submitted one is in both (the control).
 #[test]
 fn cancelled_pool_preview_leaves_nothing_cli() {

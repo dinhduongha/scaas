@@ -4087,11 +4087,11 @@ impl World {
         let dir = data_dir(tag);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("chain_profiles.json");
-        let mut profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
+        let mut chains = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
             "chain_uid": fake_chain::uid(), "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized",
             "tx_gas_cap": 16777216, "registry": World::REGISTRY, "factory": World::FACTORY, "router": null, "max_valid_secs": null}]});
-        f(&mut profile["chain_profiles"][0]);
-        std::fs::write(&file, profile.to_string()).unwrap();
+        f(&mut chains["chain_profiles"][0]);
+        std::fs::write(&file, chains.to_string()).unwrap();
         let root = dir.join("root").to_str().unwrap().to_string();
         protect(&root);
         let base = [

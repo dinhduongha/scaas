@@ -400,7 +400,7 @@ fn cmd(call: &[&str], r: &Value) -> Vec<String> {
     a
 }
 
-/// A wallet of its own: its data directory and profile, one seed; every call of it is one process.
+/// A wallet of its own: its data directory and user profile, one seed; every call of it is one process.
 struct Wallet {
     dir: std::path::PathBuf,
     base: Vec<String>,
@@ -409,14 +409,14 @@ struct Wallet {
 }
 
 impl Wallet {
-    fn new(dir: &std::path::Path, name: &str, words: &str, profile: &Value) -> Wallet {
+    fn new(dir: &std::path::Path, name: &str, words: &str, chains: &Value) -> Wallet {
         let dir = dir.join(name);
         std::fs::create_dir_all(&dir).unwrap();
         for (f, text) in [("ppass", PPASS), ("pass", PASS)] {
             std::fs::write(dir.join(f), format!("{text}\n")).unwrap();
         }
         let (pf, root) = (dir.join("chain_profiles.json"), dir.join("root"));
-        std::fs::write(&pf, profile.to_string()).unwrap();
+        std::fs::write(&pf, chains.to_string()).unwrap();
         let root = root.to_str().unwrap();
         let first = ["--data-dir", root, "profile", "set-passphrase"];
         let o = run_in(
@@ -536,7 +536,7 @@ fn until<T>(what: &str, mut f: impl FnMut() -> Result<T, Value>) -> T {
 
 /// Zether pool L6 Task 17: the pool through `scaas` alone, on anvil and the pool token of the SDK's e2e. A public deposit to a payee's
 /// published request stopped on `n`, then sent; the payee's scan, a withdraw of that received note followed to its landing, and its
-/// incoming view key read by the depositor's wallet; then a group's deposit to itself, which leaves by the cooperative exit, each member signing from a profile of its
+/// incoming view key read by the depositor's wallet; then a group's deposit to itself, which leaves by the cooperative exit, each member signing from a user profile of its
 /// own. The chain profile lists no gateway: every entry goes from the user's own account, chosen and confirmed (ZAP-0059 "The own
 /// account").
 /// The taxed payments and the auditor's scan do not run: this token has no tax class. UNAUDITED.
@@ -591,15 +591,15 @@ async fn cli_zether_pool_on_anvil() {
     }));
     let verify =
         |signer: u16, gas: u64| json!({"signer": signer, "gas": gas, "sig_bytes": 0, "margin": 0});
-    let profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
+    let chains = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216,
         "registry": at("zether_registry"), "factory": at("token_factory"), "router": null, "max_valid_secs": null,
         "gas": {"base": rows, "verify": [verify(0, 0)]}, "gas_opt_in": ["reference"],
         "zether_pool": {"transcript": [{"url": format!("{source}/transcript")}], "transcript_sha256": sha, "valid_blocks": null}}]});
     let dir = std::env::temp_dir().join(format!("scaas-cli-e2e-pool-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let a = Wallet::new(&dir, "a", REPO, &profile);
-    let b = Wallet::new(&dir, "b", OTHER, &profile);
+    let a = Wallet::new(&dir, "a", REPO, &chains);
+    let b = Wallet::new(&dir, "b", OTHER, &chains);
     let t = token.as_str();
     let block = || -> u64 { cast(&["block-number", "--rpc-url", rpc]).parse().unwrap() };
     let yes = "y\n".repeat(12);

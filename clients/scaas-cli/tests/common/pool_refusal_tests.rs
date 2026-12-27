@@ -12,7 +12,7 @@ use super::*;
 use std::sync::Arc;
 
 /// `w`'s chain profile changed by `f`, for the runs after it.
-fn profile(w: &World, f: impl FnOnce(&mut Value)) {
+fn chain_profile(w: &World, f: impl FnOnce(&mut Value)) {
     let mut v: Value = serde_json::from_slice(&std::fs::read(&w.base[4]).unwrap()).unwrap();
     f(&mut v["chain_profiles"][0]);
     std::fs::write(&w.base[4], v.to_string()).unwrap();
@@ -51,11 +51,11 @@ fn a_withdraws_refusals_keep_their_names() {
     t["reference"]["seal"] = json!("HandedOver");
     let t = json!({"req": t});
     let whole = std::fs::read(&p.w.base[4]).unwrap();
-    profile(&p.w, |v| v["tx_gas_cap"] = json!(100_000));
+    chain_profile(&p.w, |v| v["tx_gas_cap"] = json!(100_000));
     refused("GasAboveTxCap", &[of("withdraw", &r)]);
     refused("TX_EXCEEDS_CHAIN_LIMIT", &[of("tax-review", &t)]);
     std::fs::write(&p.w.base[4], &whole).unwrap();
-    profile(&p.w, |v| v["gas_opt_in"] = json!([]));
+    chain_profile(&p.w, |v| v["gas_opt_in"] = json!([]));
     // a gateway's post has no gas of the user's to quote
     let own = json!({"SelfRelay": {"payer": {"Native": {"seed": p.w.seed, "network": "evm", "index": 0}}}}).to_string();
     let by = |r: &Value| {
