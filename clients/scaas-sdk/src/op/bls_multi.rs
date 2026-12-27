@@ -85,6 +85,12 @@ fn member(
     Ok((k, i as u8))
 }
 
+/// The member key `r` is open and its group lists it (`Argument`).
+#[cfg(feature = "zether-anon")]
+pub(crate) fn listed(sdk: &crate::Sdk, r: &KeyRef) -> Result<(), SdkError> {
+    member(sdk, r, &key_data(r)?).map(drop)
+}
+
 fn part_bytes(p: &BlsMultiPart) -> Result<(u8, [u8; 128]), SdkError> {
     Ok((
         p.index,
@@ -225,6 +231,15 @@ impl Op {
                 super::submit::fresh(&sdk, &prepared).await?;
                 let d = key_data(&prepared.signer())?;
                 let (k, index) = self::member(&sdk, &member, &d)?;
+                // a pool's structs are signed by `ua-rs`'s checked calls alone
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_deposit::PUBLIC {
+                    let s = crate::confidential::pool_deposit::partial(&sdk, &prepared, &k, &d)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&s),
+                    });
+                }
                 let s = scaas_ua::wallet::sign_scaas_bls_multi(
                     &k,
                     &d,

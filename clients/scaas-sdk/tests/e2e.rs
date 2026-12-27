@@ -3220,6 +3220,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
+        group: None,
+        attestation: None,
     };
     let value = |v: &str| ZetherAnonAmount::Value { amount: v.into() };
 
@@ -3527,6 +3529,8 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
+        group: None,
+        attestation: None,
     });
     gate.lands(&sdk, "mtxPoolDepositPublic", p.await.unwrap())
         .await;

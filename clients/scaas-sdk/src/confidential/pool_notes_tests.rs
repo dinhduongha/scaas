@@ -2215,11 +2215,11 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 
 /// A kept record's plaintext (amounts, a request, a reference) and a command that carries one are bytes in buffers cleared on drop
 /// (`json_bytes`): the door's JSON commands for a record make copies that nothing clears, and so does each plain `to_vec` or
-/// `to_string` of a file here, but the public ones named.
+/// `to_string` of a file here, but the ones named: what is public, and what a call returns as text.
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 12] = [
+    const PUBLIC: [(&str, &str); 13] = [
         // storage words as the chain holds them
         ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
@@ -2236,6 +2236,8 @@ fn a_kept_plaintext_is_in_no_command() {
         ("tax_read.rs", "serde_json::to_vec(k)"),
         ("tax_read.rs", "serde_json::to_string(v)"),
         ("zether_tax_read.rs", "serde_json::to_string(v)"),
+        // not public: the terms a member reads before it attests, which are what the call returns
+        ("pool_custody.rs", "serde_json::to_string(&shown)"),
     ];
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
     let mut met = std::collections::BTreeSet::new();

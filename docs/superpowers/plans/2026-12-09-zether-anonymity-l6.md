@@ -22,7 +22,8 @@ having no signer for it in any operation;
 the two dedication calls are commands of class `sign`, not `EXCLUDED` rows (Tasks 3, 5, 9; §23.12's question 4 is
 answered); `Op::revise` is under the feature (Task 2); `cli-pool-command-without-bit` is killed at the SDK's feature
 cell (Task 1); Task 1's half for the reference library moves to Task 13; the taxed review and the build's confirm
-print every field but the `salt` (Part E's frame, Task 19).
+print every field but the `salt` (Part E's frame, Task 19); a group's ragequit is a task of this round (Task 24b, its
+command's line Task 8), through the two calls of the cooperative exit.
 [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
 balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
@@ -112,7 +113,7 @@ column says what a task needs **technically**; whether it may start before the m
 | the reference string, fetched and checked by the SDK: `zether_anon_load_reference`, `zether_anon_ready` | 19 | 4 (each a command and a list row; §23.10: "L6 adds no second source or pin"; question 6) |
 | `zether_anon_deposit_public`, `zether_anon_deposit_hidden` | 20, 21 | 6 |
 | `zether_anon_withdraw`, `zether_anon_withdraw_hidden`; the self-relay's confirmation that names the link: `Op::submit_linked`, `Op::resend_linked` | 22, 23 | 7, 11 |
-| `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`; the handoff | 24 | 8 |
+| `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`; the handoff | 24 | 8; a group's: 24b |
 | the terminal facts (landed, consumed, expired), read by `Op`'s state calls | 25 | 11 |
 | `Admin::zether_anon_exclude`, `Admin::zether_anon_set_asp_root` (`src/admin/zether_anon.rs`) | 26 | 10 |
 | `zether_anon_audit_scan` | 27 | 4 |
@@ -173,7 +174,7 @@ task needs and the tree lacks is a row for the controller, never a call the task
   `confidential/pool_custody.rs`, called by its own tests alone); an auditor's read of a balance entry, an ordinary
   transfer's or a taxed payment's (no call at all). Both are this round's by the controller's rulings of 2026-12-26
   (open points 7 and 10):
-  Part F's Tasks 24 and 25, in lane S, with Task 25a below the SDK before 25 (the reader Task 25 needs; review
+  Part F's Tasks 24, 24b and 25, in lane S, with Task 25a below the SDK before 25 (the reader Task 25 needs; review
   row ZL-2). Their commands are in Tasks 4, 8 and 22, their list rows in Task 13.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
@@ -736,6 +737,13 @@ among its inputs; its output the handoff's named fields and the proof), `zether_
 ordinary value; `HandoffMismatch` by name before anything is signed), `zether_anon_resend_opening` and
 `zether_anon_custody_attest`; each on the confirm side; a handoff that passes one argument's limit is not excluded
 (Task 3's test covers it).
+
+**A group's exit** (changed 2026-12-27; waits for Task 24b joined, the rest of this task does not).
+`zether_anon_ragequit_sign`'s command takes a group's key as the deposit's command does (Task 6) and prints the
+review's lines as the SDK returns them, the bound and the blocks left among them, before the confirm. One test through
+the binary, one process a step: the exit of an `msig`'s deposit to itself, proved by the builder's command, prepared
+by two members from the same handoff, each signing with the `msig`'s built member-signature command, landing once; the
+same with one byte of the handoff's proof changed, `HandoffMismatch` by name with nothing signed.
 
 **As built (2026-12-26).** The attestation's command follows Task 24's call: on the confirm side (it signs as the
 member), it prints the record's decoded fields as the SDK returns them, then asks; `n` signs nothing; `Argument` for
@@ -1530,8 +1538,8 @@ kind out: the `Argument` the built deposit answers for it ends here for the two 
 `msig` and a `bls12381-multi` group. **Changed 2026-12-27** (controller calls, the owner may override): a MuSig2 or
 FROST group (kinds `0x0110` to `0x0113`) has no signer in the SDK in any operation, so its deposit is not built here.
 It is refused by name (`KindUnavailable`) in place of `Argument`, and the missing signer is an item of the SDK as a
-whole, a row for the controller and no task of this plan. **Missing too, with no task:** a ragequit of a group's
-deposit answers `Argument` today.
+whole, a row for the controller and no task of this plan. A ragequit of a group's deposit answers `Argument` at this
+task's end: Task 24b builds it.
 
 **Required properties:**
 
@@ -1606,9 +1614,69 @@ deposit answers `Argument` today.
 - [ ] **Step 6: Commit** `zether-pool L6 T24: group custody public, a group's deposit`.
 
 **Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. **Does not close:** a signer for
-the MuSig2 and FROST kinds, in any operation, and a ragequit of a group's deposit, `Argument` today (each a row for
-the controller). Its commands: Tasks 4 and 8; a
+the MuSig2 and FROST kinds, in any operation (a row for the controller); a group's ragequit (Task 24b). Its
+commands: Tasks 4 and 8; a
 group's deposit through the binary: Task 6; its list rows: Task 13.
+
+### Task 24b: A group's ragequit (ZAP-0022; ZAP-0053; ZAP-0077; ARCH-POS-0013; ARCH-POS-0018)
+
+**Files:** Modify `clients/scaas-sdk/src/confidential/pool_ragequit.rs` and its tests; where the group's key is
+resolved, Task 24's code, reused.
+
+**Waits for:** Task 24 (one lane; a group's deposit, which its tests exit). Task 8's group line waits for it.
+
+**Ruling** (controller call 2026-12-27, the owner may override). A group that can deposit can leave. The contract
+takes it already: `mtxPoolRagequit` asks the registry for the recorded depositor's signature over
+`ZetherPoolRagequit`, whatever the depositor's kind, and the proof may be another party's. At this task's base the SDK
+refuses it: the one-wallet call and the depositor's half both answer `Argument` for a key that is not a single one. No
+call is added. The cooperative exit has the shape: whoever holds the opening proves, the depositor signs; here the
+depositor is a group, and each of its signers runs the depositor's half on its own device. ZAP-0077's row "a group's
+ragequit" is this task's contract.
+
+**Required properties:**
+
+- **Who proves.** The wallet that holds the note's opening, with `zether_anon_ragequit_prove` as built: the builder's
+  for a deposit to the group itself, the payee's for one that pays another. The task changes nothing in that call; its
+  test shows that the builder's wallet, scanning at the group's UA, proves a note it built.
+- **Who signs.** `zether_anon_ragequit_sign` takes an `msig`'s and a `bls12381-multi` group's key. Every signer
+  prepares on its own device from the same handoff and the value it confirmed; the prepared operation is the same on
+  each (one id), unsigned, and is signed through the SDK's built calls for that group's signature, with no new signing
+  path and no attestation.
+- **Every signer checks first.** `HandoffMismatch` before anything is signed, as for a single depositor: a label the
+  group did not deposit, a leaf the tree does not have, a spent nullifier, another amount than the confirmed one, a
+  passed `validUntilBlock`, a proof that does not verify on this device. No signer signs on another's word.
+- **What a signer is shown.** The whole note, its value, goes back as public units to the account the deposit came
+  from, the group's own; the label; what the exit reveals; that the proof is another wallet's, checked here;
+  `validUntilBlock` and the blocks left at the head read.
+- **The block bound** is the prover's, under the proof and under what is signed, so one for all signers. Once it has
+  passed, a signer that has not prepared is `HandoffMismatch` and a late submit is the contract's `Expired`; nothing
+  is spent, the note stays live, and a new proof is a new handoff: no signature over the old one counts for it.
+- **Nothing is opened on a signer's device** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). Its checks read the
+  chain's pages and the proof. A signer whose seed holds no note of the pool gets the same answers, and what its
+  device asks of a node is the same for a handoff that holds and for one it refuses.
+- **A MuSig2 or FROST group is `KindUnavailable`** in the depositor's half too. `zether_anon_ragequit` keeps
+  `Argument` for a group's key, and a single depositor's exits are unchanged (L4 Task 24's tests stay green).
+
+- [ ] **Step 1: tests,** each over Task 24's deposits, the wallets sharing nothing: an `msig`'s deposit to itself,
+  proved by the builder, prepared by each member from the handoff, signed and landing once, the value back in the
+  group's public balance and the note no longer live; the same for a `bls12381-multi` group through its parts; an
+  `msig`'s deposit that pays another, proved by the payee; each field of the handoff changed in turn (label, amount,
+  nullifier, bound, one byte of the proof), `HandoffMismatch` on a member's device with nothing signed; two proofs of
+  one note give two operation ids, and a member's signature over one is not taken for the other; the bound passing
+  between the first signature and the last: the last member `HandoffMismatch`, a submit after it `Expired`, the note
+  live, and a new proof lands; the holder withdrawing the note between the handoff and the last signature:
+  `HandoffMismatch`; a member whose seed holds no note: the same answers, and its requests equal for a handoff that
+  holds and one refused; the four MuSig2 and FROST kinds, `KindUnavailable`; `zether_anon_ragequit` with a group's
+  key, `Argument`. Red: the depositor's half is `Argument` for a group.
+- [ ] **Steps 2–4:** the code; green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=24b`): `group-ragequit-still-argument`, `group-ragequit-proof-not-checked` (a
+  member's device prepares without verifying the proof), `group-ragequit-bound-not-shown`,
+  `group-ragequit-musig-as-argument` (the refusal's own name lost), `group-ragequit-record-not-the-groups` (the
+  label's recorded depositor not compared with the group), each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L6 T24b: a group's ragequit`.
+
+**Closes:** a group's exit at the SDK's surface, for the two group kinds the SDK signs for. Its command's line: Task
+8. No list row moves: no call is added.
 
 ### Task 25a: The read-only reader of an entry's auditor copies, below the SDK (ABS-0016; ZTX-0032; ARCH-POS-0013)
 
@@ -1624,7 +1692,7 @@ for an auditor, and a read through the built command would use the key for a sec
 rows in the same commit; `scripts/vector_refusals.py` and its self-test, for the file's line. Nothing under
 `clients/scaas-sdk`.
 
-**Waits for:** Task 24 (one lane). Task 25 waits for it.
+**Waits for:** Task 24b (one lane). Task 25 waits for it.
 
 **Required properties:**
 
@@ -1824,7 +1892,7 @@ No two tasks of one lane run at once.
 | **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 8, 6, 7, 9, 10, 21, 22; 11, 12, 15; 17 |
 | **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13, once lane S has ended; 16 Step 2 |
 | **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20 (each from its Step 1); 14 once L3's wrappers are merged; 23 |
-| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 25a, 25 |
+| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 24b, 25a, 25 |
 
 Every task owns its own `runs/mutants/zether-pool-l6/<n>.py` and its record. Task 1 runs before lane B starts: it
 is the one task that writes in two lanes (the library's manifest and `tests/feature_tree.rs` with the CLI's). Task
@@ -1845,7 +1913,7 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 3 | C | 2 | 19, 20; 24, 25 |
 | 19 Step 0, 20 Step 0 | C | 3; 20's after 19's | 19, 20; 24, 25 |
 | 5, 9, 10 | C | 3; one at a time, in the lane's order | 19, 20, 14; 24, 25 or 13 |
-| 4, 8 | C | 3; 24 joined into lane C | 19, 20, 14; 25a, 25 or 13 |
+| 4, 8 | C | 3; 24 joined into lane C; 8's group line: 24b joined | 19, 20, 14; 25a, 25 or 13 |
 | 6 | C | 4 and 8 (its `msig` test uses their commands); 24 joined into lane C | 19, 20, 14; 25a, 25 or 13 |
 | 7 | C | 6 | 19, 20, 14; 25a, 25 or 13 |
 | 21 | C | 7; 19 Step 0 | 19, 20, 14; 25 or 13 |
@@ -1862,7 +1930,8 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 20 | T | 19 (one file); green on the invoice's confirm, its file and the file forms after its Step 0 is joined; its Step 5 after Task 1 is joined | the two other running lanes |
 | 23 | T | 19, 20; 21 joined; its Step 5 after Task 1 is joined | the two other running lanes |
 | 24 | S | nothing of this plan; its Step 5 after Task 1 is joined (the runner) | lanes C and T |
-| 25a | S | 24 (one lane) | lanes C and T |
+| 24b | S | 24 (one lane) | lanes C and T |
+| 25a | S | 24b (one lane) | lanes C and T |
 | 25 | S | 25a | lanes C and T |
 
 Every task waits for L4 in `dev` (ZAP-0071), which it is since PR #182 (`67e74fe59`): a task's base is `dev`, no
