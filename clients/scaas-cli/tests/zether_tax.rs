@@ -1540,17 +1540,24 @@ fn a_lost_record_is_said_and_waited_for() {
 }
 
 /// Another call changed the payment between its build and its send: `PreparedStale`, review it again. A user profile is one process's
-/// at a time, so both builds are of one session.
+/// at a time, so both builds are of one session; they are of two accounts, of which neither keeps the other back (OPL-0005): what
+/// was sent of the payment itself refuses the second.
 #[test]
 fn a_payment_changed_meanwhile_is_reviewed_again() {
     let w = World::new("stale");
-    let p = w.payment("a", "0");
-    let word = w.word(&p);
+    zether_world::fund(&w.chain, TOKEN, RELAYER, 2_000);
+    // the invoice's reference: one drawn here is drawn anew with each record, and is in the word
+    let x = w.paying("a", "0", &w.invoice(&["--sign", "true"]));
+    let mut y = x.clone();
+    y["account"] = RELAYER.into();
+    let words = [("x", &x), ("y", &y)].map(|(n, p)| (n, w.given(p), w.word(p)));
     let mut text = String::new();
     let mut add = |l: Value| text += &format!("{l}\n");
-    for n in ["x", "y"] {
+    for (n, [flag, v], word) in &words {
+        // each account's review replaces the record that the other's build was made from
+        add(json!(["confidential", "zether-tax-review", flag, v]));
         let build = ["confidential", "prepare-zether-tax-payment"];
-        let given = ["--payment", &p.to_string(), "--confirm", &word];
+        let given = [flag, v, "--confirm", word];
         add(json!([&["--as", n], &build[..], &given].concat()));
         let quote = ["op", "quote", "--prepared", n, "--path", "Gateway"];
         add(json!([&["--as", &format!("q{n}")], &quote[..]].concat()));
@@ -1562,7 +1569,7 @@ fn a_payment_changed_meanwhile_is_reviewed_again() {
     let o = w.by(&["--yes"], &["session"], &text);
     assert_eq!(code(&o), "PreparedStale", "{}", err(&o));
     assert_eq!(w.sends(), 1, "the first alone");
-    w.reviewed(&p, &[]);
+    w.reviewed(&x, &[]);
 }
 
 /// The seller's credits and, on a user profile restored from its seed, the payer's payments: each process goes on from the count the

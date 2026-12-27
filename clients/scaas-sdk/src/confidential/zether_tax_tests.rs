@@ -2606,7 +2606,8 @@ async fn ztax_fit_missing_part_named() {
 }
 
 /// OPL-0010, 3: of two builds of one id, prepared before either was sent, one is sent: from this process or another on the same
-/// store, on the same lane or another. The other writes nothing and sends nothing; so does a review that another call overtook.
+/// store, on the same lane or another. The other writes nothing and sends nothing; so does a review that another call overtook. The
+/// one sent is then another account's, so that the payment refuses the other and not what the account has in flight (OPL-0005).
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_two_prepares_one_payment() {
     for (other_process, batch) in [(false, "0"), (false, "1"), (true, "0"), (true, "1")] {
@@ -2621,7 +2622,8 @@ async fn taxpay_two_prepares_one_payment() {
         assert!(state::rows(&t.s).await.unwrap().is_empty(), "no row");
         let two = second.prepare(&again, &v.confirm).await.unwrap();
         let q = second.s.op().quote(two.clone(), SubmitPath::Gateway).await;
-        t.submit(one).await;
+        let op = t.submit(one).await;
+        t.by_another_account(&op).await;
         let late = code(second.s.op().submit(two, q.unwrap()).await);
         let what = format!("another process {other_process}, lane {batch}");
         assert_eq!(late, "PreparedStale", "{what}");
