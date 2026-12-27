@@ -43,6 +43,11 @@ const SEND_WAIT_MS: u64 = 30_000;
 /// What `scaas commands` says of a flag whose value names a payment.
 const PROCESS_LIST: &str =
     "the machine's process list shows this flag's value while the command runs";
+/// What stands where a review's salt would.
+const SALT_HELD: &str =
+    "the reference has a salt, not shown: `confidential zether-tax-review --out-file <new file>`";
+/// The Zether key's UA kind (CTR-UA-0001).
+const ZETHER_KIND: u16 = 0x0141;
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
 /// The longest secret line read from a descriptor or the terminal.
@@ -394,7 +399,7 @@ impl Cx {
 
     /// The review of `p` and `quote`, confirmed.
     pub fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
-        self.confirm(json!({"review": review(&p.review()), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()}))
+        self.confirm(json!({"review": review_op(p), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()}))
     }
 
     /// `--path` (a `SubmitPath`; default `Auto` without a payer).
@@ -516,6 +521,38 @@ fn read_line(r: &mut impl Read) -> Result<Zeroizing<String>, Fail> {
 /// The review as named rows.
 pub fn review(r: &[ReviewField]) -> Value {
     serde_json::to_value(r).unwrap_or(Value::Null)
+}
+
+/// The review of `p`; a Zether payment's without its salt, which its own review command writes where the user names.
+pub fn review_op(p: &Prepared) -> Value {
+    let r = review(&p.review());
+    match p.signer() {
+        scaas_sdk::op::KeyRef::Ua { kind, .. } if kind == ZETHER_KIND => without_salt(r),
+        _ => r,
+    }
+}
+
+/// `v` with every record's `salt` and the value of every reviewed field `reference.salt` left out, each saying so.
+fn without_salt(mut v: Value) -> Value {
+    fn walk(v: &mut Value) {
+        match v {
+            Value::Object(m) if m.get("name").is_some_and(|n| n == "reference.salt") => {
+                for k in ["value", "display"] {
+                    m.insert(k.into(), SALT_HELD.into());
+                }
+            }
+            Value::Object(m) => {
+                if let Some(s) = m.get_mut("salt") {
+                    *s = SALT_HELD.into();
+                }
+                m.values_mut().for_each(walk)
+            }
+            Value::Array(a) => a.iter_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    walk(&mut v);
+    v
 }
 
 /// Into the output's JSON (`Argument` if the value cannot be written, which no SDK type does).
@@ -732,6 +769,38 @@ struct Line {
     fds: Vec<(String, String)>,
     /// a record came from a file or stdin: no value of it in a refusal
     from_file: bool,
+    sink: Sink,
+}
+
+/// Where a command's answer goes ([`calls::SINKS`]).
+enum Sink {
+    /// printed, as every other answer
+    Print,
+    /// printed without the salt
+    Bare,
+    /// to a new file of the user's, and nowhere else
+    File(String),
+}
+
+/// The sink the flags of `line` name; an existing path is `Argument` here, before anything is asked, read or signed.
+fn sink(line: &mut Line) -> Result<(), Fail> {
+    let Some((_, needed)) = calls::SINKS.iter().find(|(c, _)| *c == line.cmd) else {
+        return Ok(());
+    };
+    let no = |why: &str| Err(Fail::cli("Argument", why));
+    let stdout = match line.map.remove("stdout") {
+        None => false,
+        Some(v) if v == "true" => true,
+        Some(_) => return no("--stdout takes no value"),
+    };
+    line.sink = match (line.map.remove("out_file"), stdout, *needed) {
+        (None, true, _) => Sink::Print,
+        (None, false, false) => Sink::Bare,
+        (Some(Value::String(f)), false, _) if !config::taken(&f) => Sink::File(f),
+        (Some(Value::String(_)), false, _) => return no("--out-file: a new file is asked for"),
+        _ => return no("the answer holds a salt: --out-file <new file> or --stdout"),
+    };
+    Ok(())
 }
 
 /// The user profile's own descriptors: they name and open it, so they go before the command.
@@ -778,6 +847,7 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         map,
         fds,
         from_file: false,
+        sink: Sink::Print,
     })
 }
 
@@ -799,7 +869,15 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
         })?;
     let v = finish(cx, &line.call, out).await?;
     cx.fds.clear();
-    Ok(v)
+    match line.sink {
+        Sink::Print => Ok(v),
+        Sink::Bare => Ok(without_salt(v)),
+        Sink::File(f) => {
+            let text = serde_json::to_vec(&v).map_err(|_| Fail::cli("Internal", "output"))?;
+            config::write_new(&f, &text)?;
+            Ok(json!({ "file": f }))
+        }
+    }
 }
 
 /// The options before the command, and the rest.
@@ -854,6 +932,9 @@ fn commands() -> Value {
         .map(|(cli, sdk, confirm)| {
             let mut flags: Vec<String> = calls::describe(cli).unwrap_or_default().into_iter().map(String::from).collect();
             flags.extend(calls::records(cli).iter().map(|n| format!("{n}_file")));
+            if calls::SINKS.iter().any(|(c, _)| c == cli) {
+                flags.extend(["out_file", "stdout"].map(String::from));
+            }
             let notes: serde_json::Map<String, Value> = calls::payment_flags(cli).map(|f| (f.into(), PROCESS_LIST.into())).collect();
             json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": flags, "notes": notes, "secret_fds": calls::secrets(cli)})
         })
@@ -1056,6 +1137,7 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
 async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
     if !cx.session {
         let mut line = parse_line(rest)?;
+        sink(&mut line)?;
         records(cx, &mut line)?;
         if opens_profile(&line.cmd) {
             open_profile(cx).await?;
@@ -1092,6 +1174,7 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
         };
         cx.g.name = name;
         let mut line = parse_line(&words)?;
+        sink(&mut line)?;
         records(cx, &mut line)?;
         if opens_profile(&line.cmd) && cx.profile.is_none() {
             open_profile(cx).await?;

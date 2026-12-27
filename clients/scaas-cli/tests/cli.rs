@@ -3045,6 +3045,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "soroban_submit_native_send",
             // public wraps plan A8 (PWR-0015): the payer's own transactions, signed and sent in the call
             "create_public_wraps",
+            // Zether pool L6 T20-0: signed with the account's Zether key, which also spends
+            "zether_tax_invoice",
         ]
         .contains(&f)
         || sdk == "Vault::remove"
@@ -3672,6 +3674,11 @@ fn every_signing_command_asks_first() {
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
                     json!({"req": zero::<scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest>(), "entries": []})),
+                "confidential zether-tax-invoice" => {
+                    let mut a = s(&["confidential", "zether-tax-invoice", "--stdout"]);
+                    a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
+                    Run::One(a)
+                }
                 "app-core prepare-app-record" => {
                     // T26 A-5: the SDK prepares (its review) before the confirm, so the request is a record of the scope
                     let rec = json!({"types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
@@ -4230,10 +4237,7 @@ fn salt_never_in_a_flag() {
         };
         // the record reached the SDK's call: its answer, or for a payment what the call read of the chain
         let ran = |o: &Output, before: usize| {
-            // an invoice's check answers with the invoice: where that goes is Task 20's
-            if name != "invoice" {
-                quiet(o, &what);
-            }
+            quiet(o, &what);
             match name {
                 // never shown: its prepare is refused over the SDK's kept record alone
                 "payment" if cmd[1].starts_with("prepare") => {
@@ -4357,4 +4361,219 @@ fn amount_flags_name_the_process_list() {
         }
     }
     assert_eq!(noted, 8);
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/zether_world.rs"]
+mod zether_world;
+
+/// `cmd` with `flags`, each `--name value`.
+#[cfg(feature = "dev-chain-profiles")]
+fn taxed<'a>(cmd: &'a str, flags: &[&'a str]) -> Vec<&'a str> {
+    [&["confidential", cmd], flags].concat()
+}
+
+/// The L6 plan's controller call of 2026-12-26: `zether-tax-invoice` signs with the key that also spends, so it asks at every call;
+/// answered `n` there is no invoice anywhere.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn signed_invoice_asks_first() {
+    let w = World::new("invoice-asks");
+    let no = format!("0x{}", "07".repeat(32));
+    for sign in ["true", "false"] {
+        let run = |options: &[&str], name: &str, answer: &str| {
+            let f = w.dir.join(format!("{sign}-{name}"));
+            let path = f.to_str().unwrap().to_string();
+            let a = taxed(
+                "zether-tax-invoice",
+                &[
+                    "--seed",
+                    &w.seed,
+                    "--account",
+                    "1",
+                    "--chain",
+                    "local",
+                    "--token",
+                    TOKEN,
+                    "--amount",
+                    "100",
+                    "--pay-no",
+                    &no,
+                    "--sign",
+                    sign,
+                    "--out-file",
+                    &path,
+                ],
+            );
+            let open = ["--unlock", &w.seed, "--passphrase-fd", "4"];
+            (w.by(&[&open, options].concat(), &a, answer), f)
+        };
+        let (o, f) = run(&[], "n", "n\n");
+        assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+        assert!(!f.exists(), "a file without the answer");
+        assert!(
+            !(out(&o) + &err(&o)).contains("salt"),
+            "an invoice before the answer"
+        );
+        let shown = lines(&o);
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0]["invoice"]["amount"], "100");
+        assert!(shown[0]["key"].as_str().unwrap().contains("also spends"));
+        for (options, name, answer) in [(&[][..], "y", "y\n"), (&["--yes"][..], "yes", "")] {
+            let (o, f) = run(options, name, answer);
+            assert_eq!(code(&o), "Ok", "{}", err(&o));
+            let v: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+            assert_eq!(v["invoice"]["reference"]["pay_no"], no);
+            assert_eq!(v["signed"].is_object(), sign == "true", "{v}");
+        }
+    }
+}
+
+/// The L6 plan's Part E, "An answer that holds a `salt` is written as the invoice is": the invoice, the seller's credits and the
+/// payer's list go to a new file of the owner's alone or, asked for by name, to standard output; without either nothing is asked,
+/// read or signed. A review, and the confirm of the payment it is of, say that the reference has a salt and show it only there.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn invoice_goes_to_an_owner_only_file() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let w = World::with("sinks", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    // the salt of the payment's reference, as the review wrote it where it was told to
+    let mut n = 0;
+    let mut path = |w: &World| {
+        n += 1;
+        w.dir.join(format!("new-{n}")).to_str().unwrap().to_string()
+    };
+    let salt_of = |f: &str| {
+        let v: Value = serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap();
+        let fields = v["fields"].as_array().unwrap().clone();
+        let field = fields.iter().find(|f| f["name"] == "reference.salt");
+        let salt = field.unwrap()["value"].as_str().unwrap().to_string();
+        assert_eq!(salt.len(), 66);
+        (v["confirm"].as_str().unwrap().to_string(), salt)
+    };
+    let review = taxed("zether-tax-review", &["--payment", &pay]);
+    let whole = path(&w);
+    let o = w.run(&[&review[..], &["--out-file", &whole]].concat(), "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let (word, salt) = salt_of(&whole);
+    let said = |o: &Output| (out(o) + &err(o)).contains(&salt[2..]);
+    assert!(!said(&o), "the review's file is named, not its salt");
+    let o = w.run(&review, "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert!(!said(&o), "a review shows the salt unasked");
+    assert!(out(&o).contains("the reference has a salt"));
+    let o = w.run(&[&review[..], &["--stdout"]].concat(), "");
+    assert!(said(&o), "control: asked for by name");
+    let build = taxed(
+        "prepare-zether-tax-payment",
+        &["--payment", &pay, "--confirm", &word],
+    );
+    let open = [
+        "--unlock",
+        &w.seed,
+        "--passphrase-fd",
+        "4",
+        "--path",
+        "Gateway",
+    ];
+    let o = w.by(&open, &build, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert!(!said(&o), "the confirm shows the salt");
+    assert!(out(&o).contains("the reference has a salt") && out(&o).contains("reference.payNo"));
+    assert!(w.chain.lock().unwrap().bodies.is_empty(), "sent on n");
+    let o = w.by(&open, &build, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let body = w.chain.lock().unwrap().bodies.pop().unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let args = &body["op"]["args"]["args"];
+    zether_world::land(&w.chain, args, &[zether_world::SELLER, zether_world::TAX]);
+
+    let no = format!("0x{}", "07".repeat(32));
+    let own = |account: &'static str| {
+        vec![
+            "--seed",
+            w.seed.as_str(),
+            "--account",
+            account,
+            "--chain",
+            "local",
+            "--token",
+            TOKEN,
+        ]
+    };
+    let small = ["--table-bits", "18", "--bound-bits", "18"];
+    let cases = [
+        taxed(
+            "zether-tax-invoice",
+            &[
+                &own("1")[..],
+                &["--amount", "100", "--pay-no", &no, "--sign", "true"],
+            ]
+            .concat(),
+        ),
+        taxed(
+            "zether-tax-credits",
+            &[&own("1")[..], &["--handled", "0"], &small].concat(),
+        ),
+        taxed(
+            "zether-tax-sent",
+            &[&own("0")[..], &["--from", "0"], &small].concat(),
+        ),
+    ];
+    for cmd in &cases {
+        let what = cmd[1];
+        let with = |sink: &[&str]| w.run(&[&cmd[..], sink].concat(), "y\n");
+        let before = w.asked();
+        let refused = |o: &Output, how: &str| {
+            assert_eq!(code(o), "Argument", "{what}, {how}: {}", err(o));
+            assert_eq!(out(o), "", "{what}, {how}: something was asked");
+            assert_eq!(w.asked(), before, "{what}, {how}: something was read");
+        };
+        refused(&with(&[]), "no sink");
+        refused(&with(&["--stdout", "--out-file", &path(&w)]), "both sinks");
+        let there = w.file("there", "as it was", 0o644);
+        let (link, nowhere) = (path(&w), path(&w));
+        symlink(&there, &link).unwrap();
+        symlink(w.dir.join("nothing"), &nowhere).unwrap();
+        for f in [&there, &link, &nowhere] {
+            refused(&with(&["--out-file", f]), "an existing path");
+        }
+        assert_eq!(std::fs::read_to_string(&there).unwrap(), "as it was");
+        let mode = |f: &str| std::fs::metadata(f).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&there), 0o644);
+        assert!(!w.dir.join("nothing").exists());
+        // to a file: there alone, and the answer names it
+        let f = path(&w);
+        let o = with(&["--out-file", &f]);
+        assert_eq!(code(&o), "Ok", "{what}: {}", err(&o));
+        assert_eq!(mode(&f), 0o600, "{what}");
+        let text = std::fs::read_to_string(&f).unwrap();
+        let key = "\"salt\":\"0x";
+        let at = text.find(key).unwrap_or_else(|| panic!("{what}: {text}")) + key.len();
+        let its = &text[at..at + 64];
+        assert!(!(out(&o) + &err(&o)).contains(its), "{what}: the salt");
+        let answer = lines(&o).pop().unwrap();
+        assert_eq!(answer, serde_json::json!({ "file": f }), "{what}");
+        if what != "zether-tax-invoice" {
+            assert_eq!(its, &salt[2..], "{what}: the payment's own reference");
+        }
+        // asked for by name: there
+        let o = with(&["--stdout"]);
+        assert_eq!(code(&o), "Ok", "{what}: {}", err(&o));
+        assert!(out(&o).contains(key), "{what}: {}", out(&o));
+    }
+    // the match's answer holds no salt: printed as every other
+    let (_, _, credit, other) = salted_records(&w).swap_remove(2);
+    let f = w.file("credit", &credit.to_string(), 0o600);
+    let mut a = taxed("zether-tax-match", &["--credit-file", &f]);
+    a.extend(other.iter().map(String::as_str));
+    let o = w.run(&a, "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let answer = lines(&o).pop().unwrap();
+    for k in ["net", "class", "reference", "paid"] {
+        assert!(answer[k].is_boolean(), "{answer}");
+    }
 }

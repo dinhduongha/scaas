@@ -57,6 +57,33 @@ pub fn read_private(path: &str) -> Result<String, Fail> {
     bounded(f, path)
 }
 
+/// Whether something is at `path`, a symlink to nothing included: [`write_new`] would refuse it.
+pub fn taken(path: &str) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// `bytes` to a new file `path`, created in one step (`O_CREAT | O_EXCL`, mode `0600`): an existing file or a symlink there is
+/// `Argument`, left as it is; the file removed on a failure.
+pub fn write_new(path: &str, bytes: &[u8]) -> Result<(), Fail> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            Fail::cli("Argument", format!("a new file is asked for: {path}"))
+        }
+        _ => Fail::cli("FileUnwritable", path),
+    })?;
+    if f.write_all(bytes).and_then(|()| f.sync_all()).is_err() {
+        drop(f);
+        let _ = std::fs::remove_file(path);
+        return Err(Fail::cli("FileUnwritable", path));
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChainProfilesFile {

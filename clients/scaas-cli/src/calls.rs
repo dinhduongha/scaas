@@ -355,6 +355,16 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[(
     &["amount", "tax_amount", "pay_no"],
 )];
 
+/// The taxed Zether commands whose answer's type holds a `salt`: written to a new file (`--out-file <file>`) or, asked for by
+/// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt.
+pub const SINKS: &[(&str, bool)] = &[
+    ("confidential zether-tax-invoice", true),
+    ("confidential zether-tax-credits", true),
+    ("confidential zether-tax-sent", true),
+    ("confidential zether-tax-review", false),
+    ("confidential zether-tax-invoice-check", false),
+];
+
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
     t.iter().find(|(c, _)| *c == cmd).map_or(&[], |(_, n)| n)
 }
@@ -792,7 +802,7 @@ calls! { cx;
     "prepared id" "Prepared::id" {prepared: H<Arc<Prepared>>} => named("id", prepared.0.id());
     "prepared chain" "Prepared::chain" {prepared: H<Arc<Prepared>>} => named("chain", prepared.0.chain());
     "prepared entry" "Prepared::entry" {prepared: H<Arc<Prepared>>} => named("entry", prepared.0.entry());
-    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", review(&prepared.0.review()));
+    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", crate::review_op(&prepared.0));
     "prepared opaque" "Prepared::opaque" {prepared: H<Arc<Prepared>>} => named("opaque", prepared.0.opaque());
     "prepared signer" "Prepared::signer" {prepared: H<Arc<Prepared>>} => named("signer", prepared.0.signer());
     "prepared expires-at" "Prepared::expires_at" {prepared: H<Arc<Prepared>>} => named("expires_at", prepared.0.expires_at());
@@ -847,7 +857,10 @@ calls! { cx;
     "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
     "confidential zether-tax-sent" "Confidential::zether_tax_sent" (r: ZetherTaxSentRequest) => js(sdk(cx)?.confidential().zether_tax_sent(r).await?);
     "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
-    "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) => js(sdk(cx)?.confidential().zether_tax_invoice(r).await?);
+    "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) @sign => {
+        cx.confirm(json!({"invoice": r, "key": "`sign` true: signed with the account's Zether key, the key that also spends"}))?;
+        js(sdk(cx)?.confidential().zether_tax_invoice(r).await?)
+    };
     "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
