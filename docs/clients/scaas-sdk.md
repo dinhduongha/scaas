@@ -270,7 +270,7 @@ compared with them as text then only lowers). A quote handed back to `submit_nat
 both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to 66 % of the block too
 (re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
 simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
-(l) of the wave-2 round; a `sent` row whose transaction an endpoint knows, in the pool or mined, is followed at its `resend`, neither simulated nor broadcast again, `a_known_transaction_is_not_simulated_again`; one refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
+(l) of the wave-2 round; a `sent` row whose transaction an endpoint knows, in the pool or mined, skips the simulation alone at its `resend`, `a_known_transaction_is_not_simulated_again`: the same signed bytes still go to every endpoint of the list, and the row stays `sent` whatever they answer (review row A-2 of 2026-12-27; a transaction that one endpoint's node alone holds would never reach the others, while OPL-0005's hold keeps the account until the deadline; the broadcast SPECIFIED: as built at `7c8529182` a known hash returns before it); one refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
 nonce again, and a refused row whose nonce was given back in this session and a later write took is not sent again, `PreparedStale`, re-review B-1; a refused row whose nonce was never given back, a later write signed before its refusal came, is sent again: its transaction is the only one that fills the gap, third re-review B-1), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
 node decodes it, e.g. `MissingRole(1, …)`, else its data) or the gas it needed above the signed limit, at most 512
 characters, shown, never parsed, cut and stripped of control and format characters on read too (scaas-rpc's `shown_char`, third re-review E-1), and dropped from an import's
@@ -849,9 +849,23 @@ known then, so it is refused only where both of its rows are above a cap. The ow
   built bytes tell (the length of the proof and of the signature, an L1 part) is not estimated here. So the figure is
   never above the quote's: on a self-relay every operation refused here is one that the quote refuses by the same
   name, and the quote stays the authority for the rest.
-- **Every path**, a gateway's too: a relayer's transaction is under the same limits of the chain. The gateway quote
-  reports the gas and refuses nothing for it ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only
-  one, and the node holds the job to the limits by its own read.
+- **The figure is the quote's: the row with its margin** (controller call 2026-12-27 on review row A-3; owner: no,
+  the owner may override). `prepare` and the quote hold one figure, so nothing passes here to be refused by its own
+  quote. **What follows:** the SDK builds fewer legs than a chain takes. Computed from the rows, with the reference
+  rows and a regular cap of 2^24 a Zether multi transfer is built to 10 legs as a bundle and to 12 in the compact
+  form. The rows' regular gas is 1,714,000 + 876,186 a leg (bundle) and 1,737,000 + 734,987 a leg (compact), the
+  signer's part on top, and half of the sum is added: the eleventh leg of a bundle (17,028,069 before the signer's
+  part) and the thirteenth of the compact form (16,937,746) are above 16,777,216. The total, regular + state, is held
+  to the block gas limit by the same figure: at a limit of 60,000,000, 12 legs in either form. The prover's own table,
+  measured without that margin, goes to 14 to 16 legs within the cap less 1 %
+  ([zether.md](../contracts/zether.md#CTR-ZTH-0034)), and a chain takes those. Between the two counts the refusal
+  means that the quote's figure is above a cap, not that no block takes the operation. The holder splits the list into
+  transfers within the count.
+- **Every path**, a gateway's too, so that one operation is built or refused whichever path it takes. A relayer's
+  transaction is under the same limits of the chain but not under the quote's margin: a node sets its limit from its
+  own estimate, so in the range above a gateway could carry what is refused here. The gateway quote reports the gas
+  and refuses nothing for it ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only one, and the node
+  holds the job to the limits by its own read.
 - **A kind with a rule of its own keeps it** and is not refused a second time here: a taxed payment
   (PTX-0041, ZTX-0030: `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits), a registration step (the block share,
   [CLI-SDK-0009](#CLI-SDK-0009)'s two caps), the hidden deposit's step 2 (PQP-0091: priced at the verifier's maximum
