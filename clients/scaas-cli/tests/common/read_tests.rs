@@ -40,7 +40,7 @@ fn line(v: &Value, root: u64) -> Value {
 }
 
 /// What the chain was asked since the last call, each request without its id, in one order.
-fn requests(w: &World) -> Vec<String> {
+pub fn requests(w: &World) -> Vec<String> {
     let sent = std::mem::take(&mut w.chain.lock().unwrap().requests);
     let mut all = vec![];
     for r in sent {
@@ -56,7 +56,7 @@ fn requests(w: &World) -> Vec<String> {
 }
 
 /// `w`'s user profile as it is now, kept under `name`.
-fn keep(w: &World, name: &str) {
+pub fn keep(w: &World, name: &str) {
     let to = w.dir.join(name);
     let o = Command::new("cp")
         .args(["-a", &w.base[2]])
@@ -66,7 +66,7 @@ fn keep(w: &World, name: &str) {
 }
 
 /// `w` on the user profile kept under `name`.
-fn back(w: &mut World, name: &str) {
+pub fn back(w: &mut World, name: &str) {
     w.base[2] = w.dir.join(name).to_str().unwrap().into();
 }
 

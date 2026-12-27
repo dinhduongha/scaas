@@ -375,3 +375,6 @@ fn a_payment_landed_is_replayed_after_a_restore() {
 
 #[path = "pool_op_tests.rs"]
 mod op;
+
+#[path = "pool_preview_tests.rs"]
+mod preview;
