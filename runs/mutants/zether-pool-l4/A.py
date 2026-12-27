@@ -26,7 +26,24 @@ TASKS["A"] = [
     ("shelf-of-another-session", [(_SHELF, "                _ => return Err(locked()),\n", "                _ => None,\n"), (_SHELF, "None if same(&sdk.open_seed(id)?) => None,", "None if sdk.open_seed(id).is_ok_and(|s| same(&s)) => None,")], _LOCKED, "called `Result::unwrap_err()`"),
     # the commit: a held name written in place; the base checked after the writes; the staged items of a failed one left
     ("item-replaced-in-place", [(_SHELF, "        let item = random::<F>()?;\n        old.extend(o.insert(t, item.clone()));\n", "        let item = o.among(&t).get(&t).cloned().map_or_else(random::<F>, Ok)?;\n        o.insert(t, item.clone());\n"), (_SHELF, "            write(at.sdk, item, None, i).await?;", "            let was = read::<Item>(at.sdk, item).await.ok().flatten().map(|(_, r)| r);\n            let i = Item { rev: was.map_or(1, |r| r + 1), v: i.v.clone() };\n            write(at.sdk, item, was, &i).await?;")], _STANDS, "the earlier bytes"),
-    ("base-checked-after-the-writes", [(_SHELF, "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    let (mut fresh")], _STANDS, "a loser wrote"),
+    (
+        "base-checked-after-the-writes",
+        [
+            (
+                _SHELF,
+                "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh",
+                "    let late = o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none());\n    let (mut fresh",
+            ),
+            (
+                _SHELF,
+                "    n.fresh.extend(fresh);\n",
+                "    n.fresh.extend(fresh);\n    if late {\n        for (item, i) in &n.fresh {\n            write(at.sdk, item, None, i).await.map_err(io)?;\n        }\n"
+                "        return Err(SdkError::StoreConflict);\n    }\n",
+            ),
+        ],
+        _STANDS,
+        "a loser wrote",
+    ),
     ("replaced-item-left-in-the-store", [(_SHELF, "    discard(at.sdk, &old).await;\n    Ok(())", "    drop(old);\n    Ok(())")], _STANDS, "the old item"),
     # the checkpoint: kept in clear; taken in clear; the names it was kept with not compared
     ("checkpoint-in-clear", [(_N, "            next: &seal(*h, CKPT_RECORD, &next)?,", "            next: &serde_json::to_string(&next).map_err(|_| SdkError::Internal)?,"), (_N, "    let c: Checkpoint = match open(on.h, CKPT_RECORD, sealed) {", "    let c: Checkpoint = match serde_json::from_str(sealed).map_err(|_| SdkError::VaultFormat) {")], _EDIT, "edited_checkpoint_is_discarded"),

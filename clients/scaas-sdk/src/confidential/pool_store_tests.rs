@@ -323,16 +323,22 @@ async fn pools_kept_apart() {
         kind: 1,
         key: "same".into(),
     };
-    for (i, s) in scopes.iter().enumerate() {
-        put(&sdk, &seed, s, &name, &format!("v{i}")).await.unwrap();
-    }
-    for (i, s) in scopes.iter().enumerate() {
-        assert_eq!(
-            get(&sdk, &seed, s, &name).await.unwrap(),
-            Some(format!("v{i}")),
-            "scope {i} holds its own"
-        );
-        assert_eq!(names(&sdk, &seed, s).await.unwrap().len(), 1, "scope {i}");
+    // a hidden set's session finds its items by the scope's bytes alone, the store by a name the key makes too
+    let pass = Unlock::Passphrase(sec(PASS));
+    let words = sec("a hidden one");
+    let hidden = sdk.vault().open_hidden(seed.clone(), pass, words).await;
+    for set in [&seed, &hidden.unwrap().id] {
+        for (i, s) in scopes.iter().enumerate() {
+            put(&sdk, set, s, &name, &format!("v{i}")).await.unwrap();
+        }
+        for (i, s) in scopes.iter().enumerate() {
+            assert_eq!(
+                get(&sdk, set, s, &name).await.unwrap(),
+                Some(format!("v{i}")),
+                "scope {i} holds its own"
+            );
+            assert_eq!(names(&sdk, set, s).await.unwrap().len(), 1, "scope {i}");
+        }
     }
 }
 
