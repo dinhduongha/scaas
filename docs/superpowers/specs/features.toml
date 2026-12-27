@@ -489,7 +489,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"
@@ -615,7 +622,14 @@ b = "–"
 a = "–"
 
 [[feature.part]]
-name = "L5 to L7 app, CLI and bindings, clients"
+name = "L5 app cores (dependency tests)"
+s = "F◐C◐"
+p = "F–C◐"
+b = "branch pools-l5"
+a = "–"
+
+[[feature.part]]
+name = "L6 and L7 CLI and bindings, clients"
 s = "F◐C◐"
 p = "F–C◐"
 b = "–"

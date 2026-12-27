@@ -3,10 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09); checked on 2026-12-26 against the SDK as drafted, read and not run at
-`6b287242d` on branch `pqz-pool-l4-draft` (L4's second pull request, not in `dev`): its names hold but for the lines
-marked "as drafted", and a task reads the merged L4 again before it writes. The spec is SPECIFIED; nothing here is
-built.
+**Status:** Tasks 1 to 5 done on branch `pools-l5` (2026-12-27), one branch, one mutant runner and one review record for both
+pools' plans (`runs/2026-12-27-pools-l5-*`); the mutants killed on CI and the build read by the controller; the matrix is CI's on the pull request (Task 6).
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L5 is [its own plan](2026-12-09-zether-anonymity-l5.md).
