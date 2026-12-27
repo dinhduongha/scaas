@@ -320,7 +320,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
     ("mtxZetherPoolExclude", &["gov_router"]),
-    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12, no SDK entry point yet (`surface::PLANNED`)
+    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12
     ("mtxRetireConfTaxClass", &["gov_router"]),
     ("mtxSetConfFeeFloors", &["gov_router"]),
     ("mtxSetConfMinAmt", &["gov_router"]),

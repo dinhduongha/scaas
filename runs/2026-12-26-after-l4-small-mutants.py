@@ -209,10 +209,10 @@ DEX = "clients/scaas-sdk/src/dex.rs"
 
 TASKS["DEX"] = [
     (
-        "an-msig-is-shown-an-order",
-        [(DEX, "KeyRef::BlsMulti { .. } | KeyRef::Msig { .. })", "KeyRef::BlsMulti { .. })")],
+        "a-group-is-shown-an-order",
+        [(DEX, "    if matches!(signer, KeyRef::BlsMulti { .. }) {", "    if false {")],
         sdk("--test dex", "a_group_is_no_order_signer"),
-        "msig: liquidity",
+        "Argument",
     ),
 ]
 
@@ -634,8 +634,7 @@ def psent(name):
 
 _REFUSED = "(1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),"
 PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
-_NONE = "        if record.iter().all(|(_, w)| *w == [0; 32]) {\n            continue;"
-_OTHER = "        let Some(record) = t.record(ptr).await? else {\n            continue;"
+_TAXED = "read.await?.into_iter().flatten().collect();"
 _HEAVY = "    sdk.heavy(move || {"
 _END = "    .await\n}\n\nimpl super::Confidential {"
 _AGAIN = """    .await;
@@ -694,7 +693,7 @@ TASKS["SENT"] = [
     ),
     (
         "zether-the-walk-stops-at-another-payment",
-        [(ZSENT, _NONE, _NONE.replace("continue", "break"))],
+        [(ZSENT, _TAXED, _TAXED.replace("flatten()", "map_while(|s| s)"))],
         zsent("walks_the_counter"),
         "the first call",
     ),
@@ -724,7 +723,7 @@ TASKS["SENT"] = [
     ("zether-the-words-are-the-heads", [(ZSENT, _FINAL, _HEAD)], zsent("final_block_only"), "the final block"),
     (
         "pqz-the-walk-stops-at-another-debit",
-        [(PSENT, _OTHER, _OTHER.replace("continue", "break"))],
+        [(PSENT, _TAXED, _TAXED.replace("flatten()", "map_while(|s| s)"))],
         psent("walks_the_counter"),
         "Registry",
     ),

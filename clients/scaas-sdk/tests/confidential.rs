@@ -3637,3 +3637,59 @@ async fn a_direct_roll_over_holds_until_its_own_end() {
         assert_eq!(code(next().await), "Ok", "{own} {end}");
     }
 }
+
+/// CLI-SDK-0030, the twin of `a_full_store_refuses_a_debit_before_its_proof`: a Zether debit whose row has no room is `StateFull`
+/// before its proof, for an amount the holder has not (6 of 5) too, and nothing kept gives way to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_full_store_refuses_a_debit_before_its_proof() {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let store = MemoryStore::new();
+    let (s, seed, _, _, k2, _) = pairs_on(&[0x0141], store.clone()).await;
+    let debit = async |amount: &str| {
+        let mut t = single(&seed, &k2);
+        t.amount = amount.into();
+        s.confidential().prepare_zether_transfer(t).await
+    };
+    send(&s, debit("3").await.unwrap()).await;
+    let item = async || {
+        let i = store.get("sdk.state".into(), "test".into()).await.unwrap();
+        let i = i.unwrap();
+        let v: Value = serde_json::from_slice(&i.bytes).unwrap();
+        (i.rev, v)
+    };
+    // a cursor of the length that leaves `left` bytes; the row is another operation's on another token, so it holds
+    // nothing of this one's back and no watch writes it over
+    let leave = async |left: usize| {
+        // no write of the SDK's own between the read and this one
+        let _held = store.lock("sdk.state".into()).await.unwrap();
+        let (rev, mut v) = item().await;
+        v["cursors"] = serde_json::json!({});
+        // landed: the watch of it writes nothing back over it
+        let row = &mut v["ops"][0];
+        (row["state"], row["ended_at"]) = ("landed".into(), now().into());
+        row["contract"] = format!("0x{}", "0b".repeat(20)).into();
+        row["calldata"] = "".into();
+        for k in ["raw", "op_json", "message", "extra"] {
+            row[k] = Value::Null;
+        }
+        let long = "x".repeat((16 << 20) - v.to_string().len() - left);
+        v["cursors"] = serde_json::json!({long: 1});
+        v["rev"] = (rev + 1).into();
+        let b = serde_json::to_vec(&v).unwrap();
+        let put = store.put_if("sdk.state".into(), Some(rev), b, StorePolicy::default());
+        put.await.unwrap();
+        v["ops"].clone()
+    };
+    let (_, v) = item().await;
+    let (row, calldata) = (&v["ops"][0], v["ops"][0]["calldata"].as_str().unwrap());
+    assert!(row.to_string().len() <= 12 * (calldata.len() / 2) + 65_536);
+    assert!(calldata.len() / 2 < 40 * 1024, "one leg's");
+    let before = leave(100_000).await;
+    for amount in ["3", "6"] {
+        assert_eq!(code(debit(amount).await), "StateFull", "{amount}");
+    }
+    assert_eq!(item().await.1["ops"], before, "every byte");
+    leave(1 << 20).await;
+    assert_eq!(code(debit("6").await), "Argument", "the facade is asked");
+    assert_eq!(code(debit("3").await), "Ok");
+}

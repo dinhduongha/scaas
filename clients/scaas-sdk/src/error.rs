@@ -333,6 +333,10 @@ own_codes! {
     /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
     /// verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
     SignerPathUnconfigured,
+    /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+    /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+    /// input position), and an `msig` has no address. Refused before a slot is asked.
+    MsigDexFormRefused,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

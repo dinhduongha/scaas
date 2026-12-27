@@ -32,7 +32,7 @@ use super::pqz_pool::ask;
 use super::verdict::PqzVerdictRequest;
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
 use crate::op::{
-    addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    addr20, dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
@@ -45,6 +45,10 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
 type W = [u8; 32];
+/// The longest proof a token takes by its proof system (CTR-PQZ-0009), and more than a debit's calldata holds beside it.
+const PROOF_PQZL: usize = 98_304;
+const PROOF_PQZH: usize = 327_680;
+const BESIDE: usize = 64 * 1024;
 const HEADER: usize = 640;
 /// the salt in the header
 const SALT: usize = 18 * 32 + 16;
@@ -537,6 +541,10 @@ impl super::Confidential {
                     _ => {}
                 }
                 reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;
+                // nor is one whose row could not be written
+                let pqzh = pqz_set().pqzh_id.map(|i| json!(hex(&i)));
+                let proof = if r.words.get("psid") == pqzh.as_ref() { PROOF_PQZH } else { PROOF_PQZL };
+                state::room(&sdk, state::row_room(proof + BESIDE)).await?;
                 let binding = binding_of((chain_id, &uid, &t), ua, (batch, nonce), e)?;
                 let verification = if offchain {
                     Verification::Offchain {

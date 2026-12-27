@@ -301,7 +301,7 @@ same lane too, a named input the coordinator gives every member, [CTR-MTX-0010](
 checks each partial on receipt and names a bad one (`bls_multi_part_ok`), then `submit_bls_multi(prepared, quote, parts,
 surplus)` aggregates (invalid partials dropped, a minimal set unless `surplus`; below the threshold `BlsMultiBelowThreshold`,
 nothing written) and submits as `submit` does, the job's `UASig` by name `{signature, signers}` ([job-api](../node/job-api.md#bls-multi-sig-shape)).
-Plain `submit` refuses a group signer, and so do the calls that sign with one key: a DEX order, `cancel_all`, an auditor's consent and an `msig` slot refuse a group at prepare (`Argument`; merged-tree review M16, 2026-11-20), and an order, a liquidity order and `cancel_all` refuse an `msig` the same way, before anything is read or shown; an aggregate never carries an owner statement (`ownerSig`, `pqzAuth`: `Argument`, M15). PLANNED: a group as an order's signer, as an auditor and as an `msig` slot. The quote reads the group's n as the `members` count of signer 289's verify row (`gas +
+Plain `submit` refuses a group signer, and so do the calls that sign with one key: a DEX order, `cancel_all`, an auditor's consent and an `msig` slot refuse a group at prepare (`Argument`; merged-tree review M16, 2026-11-20); an `msig` signs an order, a liquidity order and their cancels in the forms a token itself verifies ([CLI-SDK-0041](../decisions/CLI-SDK-0041.md); BUILT, UNAUDITED: `sign_order` / `place` / `cancel_all`, a member on another device `member_sign_order` / `member_sign_cancel_all`, nothing sent), and the forms the DEX checks (an outside sell token, an outside input, an input position, a cancel in the DEX's domain) are `MsigDexFormRefused` before a member is asked; an aggregate never carries an owner statement (`ownerSig`, `pqzAuth`: `Argument`, M15). PLANNED: a group as an order's signer, as an auditor and as an `msig` slot. The quote reads the group's n as the `members` count of signer 289's verify row (`gas +
 per_item × n`). Registration: every member's PoP part (`bls_multi_pop_part`, checked by `bls_multi_pop_part_ok`); the cost by n
 before the parts exist (`quote_register_bls_multi`: the reference table's `registerBlsMulti` row, `gas + per_item × n`,
 regular and state gas, no verify part); `register_bls_multi` aggregates the PoP (`RegistrationPopInvalid` for a bad or missing
@@ -573,8 +573,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   landed and to be past its deadline.
 - **Its limits.** With the whole of `sdk.state` lost, a payment from the balance has nothing left and its id is a new payment (one from
   the pool still has its record in the pool's store). The same id under another seed is another payment. A hidden set writes nothing
-  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, and
-  nothing is dropped to make room.
+  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, as
+  any debit of a balance is, and nothing is dropped to make room.
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
@@ -593,10 +593,13 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
   its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
-  together is in `refused`; a fault ends the call. The call after `next` starts on the app's own clock, not when the last one
-  returns. It writes nothing.
-- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
-  chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
+  together is in `refused`; a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
+  name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
+- **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
+  a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
+  `tax_setters_are_shown_and_quoted`).
+- **On a chain:** `e2e_zether_tax_payment_on_anvil`, run locally (the gate `sdk-e2e`), not by CI. The same payment made from the pool
+  is in [CLI-SDK-0039](#CLI-SDK-0039).
 
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's

@@ -4,6 +4,9 @@
 //! `msigUpdates` / `msigUpdated`, and the three registry writes landed by the record. Each signature is checked by `scaas-ua`'s
 //! own verifiers (`check_authorization_current`, `check_membership_current`, `check_registration`).
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::expect_used)]
+#[cfg(feature = "dex")]
+#[path = "msig_dex_tests.rs"]
+mod dex;
 #[allow(clippy::duplicate_mod)]
 #[path = "../../tests/common/fake_chain.rs"]
 mod fake_chain;
@@ -162,7 +165,11 @@ async fn setup_nodes(
         #[cfg(feature = "pqz")]
         pqz_signers: vec![],
         gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
-        dexes: vec![],
+        dexes: vec![crate::ListedDex {
+            address: "0x5ca00000000000000000000000000000000000b4".into(),
+            liquidity: true,
+            position_readers: vec![],
+        }],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads,
