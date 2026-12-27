@@ -9,10 +9,11 @@
 
 Change (owner 2026-11-17, on the `scaas-tui` spec review's ask D9 (a); owner: yes; status: SPECIFIED): old, `submit` ran to `sent`; new, `submit` returns the `OpId` once the row is written, and every send result after that arrives as `OpState`, never as an `Err` of `submit` (an `Err` means nothing was signed or written), so no caller takes a send error for "not paid" and pays again.
 
-Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED, the built quote holds the
-old figure): **the figure held to the regular cap is the chain's own count.** Old: the quote's regular figure was the
-rows' regular execution plus the intrinsic cost and every calldata byte at the floor's price, with the half margin on
-the sum, and that was held to the regular cap. New, the two figures a quote holds to the two caps, and its limit:
+Change (controller call 2026-12-27; owner: no, the owner may override; status: BUILT on EVM, `e2ba6578c`, UNAUDITED;
+the landing of test (2) in this form and the mutant rows are not run yet): **the figure held to the regular cap is the
+chain's own count.** Old: the quote's regular figure was the rows' regular execution plus the intrinsic cost and every
+calldata byte at the floor's price, with the half margin on the sum, and that was held to the regular cap. New, the
+two figures a quote holds to the two caps, and its limit:
 - **The regular figure**, held to the regular cap (`GasAboveTxCap`): what the chain counts as the transaction's regular
   gas, `max(floor, standard)`. `floor` is the intrinsic cost plus the calldata bytes at the floor's byte price (the
   `transaction` row); `standard` is the intrinsic cost plus the same bytes at the standard side's byte price (the
@@ -42,8 +43,21 @@ the sum, and that was held to the regular cap. New, the two figures a quote hold
   and never by a margin. The whole figure is no such bound in its state part, which forge under-measures: a
   transaction that draws more than the total cap leaves it is refused by the simulation of the signed calldata
   (`SimRefused`, never broadcast), the one case the cut gives up the margin for, and only at the cap. A figure with no
-  split (a native send's estimate, an app's figure, a write without its row) is its own whole figure and is held to
-  the regular cap whole, as before. A passing simulation is never the reason a figure passes.
+  split (a native send's estimate, an app's total, a write without its row) is held whole to both caps, an app's total
+  with the intrinsic cost and its calldata at the floor's price added; a figure from an estimate, or of no source, has
+  no half to take off. A passing simulation is never the reason a figure passes.
+- **As built, by the rulings of 2026-12-27.** One function makes the figure for every reader: the quote, the signed
+  re-quote, a `resend`, a taxed payment's fit and a pool's continuation. A quote's `gas` keeps the whole figure with
+  its half; `gas_limit` is what is cut, and the whole figure is read back from `gas`, never from a cut limit.
+  `mtxExecute`: the app's inner figure stands whole in the execution's regular gas, the larger side is taken on the
+  sum, with no half, and the simulation stays its guard. A fit before a proof prices the form's calldata at the
+  longest proof the verifier takes: the quote's figure at equal length, at or above it otherwise; its figures are
+  derived (pinned rows plus counted bytes), not a landing. A registry write moves only its regular figure and keeps
+  its gas limit; `registerBlsMulti` keeps its sum as the regular bound. `submit` starts from the confirmed quote and
+  adds the signature's extra bytes; `resend` takes the larger of its own figure and the quote's, within the caps. An
+  estimate above the rows is counted over the whole figure; `SignedGasAboveCap` is the whole figure over
+  `Limits::max_gas` after signing; a decrypting operation's quote takes the block limit its prepare read; a hidden
+  deposit's payer is judged by the function that quotes it, a chain's L1 gas included.
 - **Why.** The local landing (`clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.txt`): every landed transaction
   with a proof counted 6.2 to 14.2 M regular at the chain and was quoted 18.2 to 36.0 M, so a chain profile that names
   the cap 2^24 refused the self-relay of each.
@@ -69,22 +83,39 @@ the sum, and that was held to the regular cap. New, the two figures a quote hold
   standard side; the signed re-quote keeping the quote's figure; the floor and the execution added in the limit; a
   limit cut below the whole figure; the refusal decided on the limit; the maximum cost of the limit before its cut.
 
-Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED): **every signature a
-transaction has checked is priced at this chain's own check for its key kind.** Old: the envelope's signature and an
-attached one (`payerSig`, `consent`) were verify parts by kind on the chain's verify path; a holder's statement beside
-the envelope's signature (`pqzAuth`) was inside the entry's base row, measured with a stand-in at a precompile's price
-on every chain. New: a base row is measured with the native reference signer for every signature the entry has
-checked, the statement's too (the stand-in goes; a verify row stays the kind's excess over that reference). Each
-signature the entry has checked (the envelope's `auth`, `payerSig`, `consent`, `pqzAuth`, `ownerSig`, `poolAuth`) is a
-verify part of its own, by the kind of the key that signs it, on this chain's verify path for that kind (a
-precompile, the registry's cached path, Solidity), in both figures of the Change above; its bytes at the kind's
-`sig_bytes` where the quote's calldata does not hold them yet.
-A kind that cannot be read takes the dearest accepted kind; a check with no row on this chain's path is no figure
-(`GasUnquoted` on a self-relay), never another path's row. The entries with two checks, read from the contracts: in the
-pool `mtxPoolDepositHidden`; outside it `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`,
+Change (controller call 2026-12-27; owner: no, the owner may override; status: BUILT on EVM for the entries that have
+a row, `7b1ccc1f4`, UNAUDITED; its landing is not run yet): **every signature a transaction has checked is priced at
+this chain's own check for its key kind.** Old: the envelope's signature and an attached one (`payerSig`, `consent`)
+were verify parts by kind on the chain's verify path; a holder's statement beside the envelope's signature (`pqzAuth`)
+was inside the entry's base row, measured with a stand-in at a precompile's price on every chain. New: a base row
+holds every check the entry makes at the native reference signer's cost, the statement's too, and a verify row stays
+the kind's excess over that reference. A PQZ holder is always a derived UA, so its statement cannot be measured with
+that signer: the row is the pinned measurement less the pinned verify delta of the kind it was measured with
+(`verify_0x0131_delta`), both named in the row's source and rounded up apart, so the row with a kind's verify row
+added back is never under the measured figure. Each signature the entry has checked (the envelope's `auth`,
+`payerSig`, `consent`, `pqzAuth`, `poolAuth`) is a verify part of its own, by the kind of the key that signs it, on
+this chain's verify path for that kind (a precompile, the registry's cached path, Solidity), in both figures of the
+Change above; its bytes at the kind's `sig_bytes` where the quote's calldata does not hold them yet. A kind that
+cannot be read takes the dearest accepted kind; a check with no row on this chain's path is no figure (`GasUnquoted`
+on a self-relay), never another path's row. The entries with two checks, read from the contracts: in the pool
+`mtxPoolDepositHidden`; outside it `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`,
 `mtxConfidentialTransferSingle`, `mtxConfidentialTransferSingleCompact`, `mtxUnshield`, `mtxUnshieldUnwrap` and
-`mtxConfidentialPayWithTax`, each of the envelope's `auth` and the holder's `pqzAuth`. No Zether entry has a
-holder's statement beside its envelope's signature.
+`mtxConfidentialPayWithTax`, each of the envelope's `auth` and the holder's `pqzAuth`. A Zether entry's second
+signature is `ownerSig`, on `mtxRollOverSigned` and `mtxSetRollOverMode`: it is of the holder's Zether key, a kind the
+entry fixes, and is measured inside those rows, so the quote adds no part for it.
+- **Rows.** Five of the eight entries have a row: `mtxPoolDepositHidden`, the two single transfers and the two
+  unshields. `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact` and `mtxConfidentialPayWithTax` have none and
+  stay `GasUnquoted` on a self-relay until their forge fixtures exist; they are measured after the payment-from-state
+  round is in `dev`, which moves the PQZ op blob and with it these figures: a gap to close, not a limit. The pool's
+  entries with one signature (`mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolPostAspRoot`) held the same check
+  inside their base row, with the signer's row on top: taken off there too.
+- **A base row whose measured check has no pinned delta keeps its figure** (controller's default, 2026-12-28; owner:
+  no; SPECIFIED: no row's source says it yet). The quote then counts that check once too often and never too little,
+  and the row's source says so.
+- **A hidden deposit, before its proof:** both checks are held to the caps (`GasAboveTxCap`), and a holder kind with
+  no verify row on the chain's path is `GasUnquoted` there, on a gateway path too. The landing checks an `fndsa512`
+  and an `mldsa65` holder; a transaction that counts above its quote's regular figure puts its row back to the
+  measured one.
 - **Why.** The same landing, software configuration, `mtxPoolDepositHidden` by an `fndsa512` holder: the chain counted
   10,877,271 regular where the rows gave 8,820,984, the second check being Solidity there (7,501,940 of other
   execution against 5,179,435 with the precompile). For an `mldsa65` holder the same transaction is about 18 M

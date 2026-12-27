@@ -463,9 +463,9 @@ its own, with zero sends, only what no contract can see, and the one pre-check b
 Every row is held to CLI-SDK-0009's two gas caps as every
 operation is (review Z-9): regular gas over the per-transaction cap (a depositor kind whose verify the gas table puts
 over 2^24, ZAP-0017) or regular + state over the block (ZAP-0048) is `GasAboveTxCap`, no name of the pool's own. The
-regular gas held to the cap is the chain's own `max(floor, standard)` with no margin (SPECIFIED;
-[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Change of 2026-12-27; as built it is the floor plus the execution,
-with the half margin on top).
+regular gas held to the cap is the chain's own `max(floor, standard)` with no margin (BUILT, UNAUDITED;
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Change of 2026-12-27; before it, the floor plus the execution with
+the half margin on top).
 
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
@@ -490,18 +490,18 @@ with the half margin on top).
 | view keys (ruling 14, ZAP-0087) | `zether_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71, and for a shared or a full key the versions that store knows, `knownVersions`, controller call 297), `zether_anon_view_key_import` (the watching device), `zether_anon_view_key_check_confirm` (the imported handle, once, after the user compared; verdict Z-1) | own UA, token, tier and, for an incoming key, the shared scope or one version (the token's dedicated version); the export's bytes, as `SecretBytes` (the import names the same UA, token, tier and scope, reads that UA's registered family-1 versions and hashes at one final block and passes them to `ua-rs`, ZAP-0087; Codex L3L4 A-8); for the confirm call the handle and the `check` its display showed | the bytes as `SecretBytes` (the pool view-key exception [CLI-SDK-0002](../../clients/scaas-sdk.md#CLI-SDK-0002) states, ruling 14's export; ZAP-0086; Codex L3L4 B-4, round-2 review Z-10), after ZAP-0075's row, which shows their `check`, is confirmed; a reference to a view handle of that tier, its import display showing the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits, to compare with the exporting device's) and, for a shared or a full key, listing every registered version with its status (dedicated by a carried entry, shared when `knownVersions` alone names it, unconfirmed when neither does, with the notice that the handle issues nothing until a new export; ZAP-0087, controller calls 81, 297), for a per-version key saying that it issues for its token (a carried entry dedicates it) or that it watches only, with no version shown as unconfirmed and no such notice (ZAP-0087's first Change of 2026-12-14; fix re-read 4, Z-9); for the confirm call the confirmation kept with the handle (ZAP-0078) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); for the export `KemDedicationsUnconfirmed` (the exporting handle's dedications are not confirmed: its list would be read as complete, each version its `knownVersions` alone names taken as shared; a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions` at one final block, so a version another device of the same seed published since this handle's last scan is seen and refuses the export until confirmed (on a view handle, a full handle's export of the shared incoming key, until a new import: `zether_anon_dedications_confirm` keeps nothing there; ZAP-0087's second Change of 2026-12-14; fix re-read 4, Z-10), and a failed read exports nothing; a per-version export makes no such read; Codex L3L4 D-3, E-4; the class of the PQZ fix re-read's P-1) and `KemKeyNotOwn` (the registry lists no version of this UA that the exporting seed made, so no import could check the bytes; D-6) and `ViewKeyCheckUnconfirmed` (an export from an imported handle whose `check` is not confirmed; a request the same, above); for the confirm call `Argument` (a value other than the handle's `check`); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed, controller calls 81, 82; a `knownVersions` list of more than 2,048 versions, out of ascending order or with a duplicate, at export and at import; at import a failed `check`, bytes that are not the named UA, token, tier or scope, or no registered version the key rebuilds; D-1, E-1) |
 | on a view handle (either tier; review X-3): `zether_anon_deposit_hidden`, `zether_anon_deposit_public`, `zether_anon_withdraw`, `zether_anon_withdraw_hidden`, `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`, `zether_anon_resend_opening`, `zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `zether_anon_request`, the scans, `zether_anon_import_opening`, `zether_anon_custody_check`, `zether_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
-**A public destination is checked before the proof** (SPECIFIED; controller call 2026-12-27; owner: no, the owner may
-override). For `zether_anon_withdraw`, whose recipient is public in the entry, the SDK checks the recipient before any
-proof: on leg `PUBLIC` a derived id by the receiver check every payment prepare makes
-([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19, R3); on leg `ZETHER` the registry record of the token's
-Zether kind for that UA. One that the registry line does not hold, or any derived id on a chain profile naming no
-registry, is `ReceiverUnregistered`, and a record of a kind the leg does not accept (one that does not sign on leg
-`PUBLIC`, any but the token's Zether kind on leg `ZETHER`) `ReceiverKindNotAccepted` (§7.1 of that spec), with no
-proof made and nothing sent. The token reverts for it, `UANotRegistered` or `UAKindNotAccepted` on leg `PUBLIC` and
-`AccountNotRegistered` on leg `ZETHER` (ZAP-0020 (2)), today after the proof. It is the one
-condition of the contract the SDK checks first, because the proof is the cost. The read is of a registry record,
-public data keyed by the payee, which ZAP-0056 allows ("Nothing secret of the destination"); it is never made for
-`zether_anon_withdraw_hidden`, whose recipient is not looked up (ZAP-0056). The token's revert stays the guard.
+**A public destination is checked before the proof** (BUILT, `20eef92a5`, UNAUDITED; controller call 2026-12-27;
+owner: no, the owner may override). For `zether_anon_withdraw`, whose recipient is public in the entry, the SDK checks
+the recipient before any proof: on leg `PUBLIC` a derived id by the receiver check every payment prepare makes ([SDK
+spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19, R3); on leg `ZETHER` the registry record of the token's Zether
+kind for that UA. One that the registry line does not hold, or any derived id on a chain profile naming no registry,
+is `ReceiverUnregistered`, and a record of a kind the leg does not accept (one that does not sign on leg `PUBLIC`, any
+but the token's Zether kind on leg `ZETHER`) `ReceiverKindNotAccepted` (§7.1 of that spec), with no proof made and
+nothing sent. The token reverts for it, `UANotRegistered` or `UAKindNotAccepted` on leg `PUBLIC` and
+`AccountNotRegistered` on leg `ZETHER` (ZAP-0020 (2)), today after the proof. It is the one condition of the contract
+the SDK checks first, because the proof is the cost. The read is of a registry record, public data keyed by the payee,
+which ZAP-0056 allows ("Nothing secret of the destination"); it is never made for `zether_anon_withdraw_hidden`, whose
+recipient is not looked up (ZAP-0056). The token's revert stays the guard.
 *Test, by property:* on each leg a withdraw to a recipient with no such record is refused by that name with the prover
 never called (a call counter), nothing sent and the note live; once the record exists the same withdraw lands; a
 native id on leg `PUBLIC` passes with no registry read; the trace of a hidden-amount withdraw holds no read keyed by

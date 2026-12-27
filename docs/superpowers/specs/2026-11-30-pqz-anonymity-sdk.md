@@ -297,13 +297,15 @@ with the statement (PQP-0094's handoff check) and sends it on a path NODE-JOB-00
 [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65; a job-API submitter; or self-relay from a native
 payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
 that it takes step 2 for this token, review R2-X-2); a self-relay counts only when the budgeted step-2 transaction
-passes both caps as CLI-SDK-0009 holds them (SPECIFIED, [its Change of 2026-12-27](../../decisions/CLI-SDK-0009.md)):
+passes both caps as CLI-SDK-0009 holds them (BUILT, [its Change of 2026-12-27](../../decisions/CLI-SDK-0009.md)):
 its regular figure, the chain's own `max(floor, standard)` with no margin, against the regular cap, and its whole
 figure, that plus the state gas, against the total cap. At `n2304-kmax4096` the generated maximum proof, 206,248 B, is
 13,199,872 gas at 64 gas a byte, and the step 2 landed on the local copy, 204,292 B of calldata, counted 13,089,688:
-under 2^24, so there a native payer is a path. As built the figure carries the half margin (19,799,808 for that proof
-alone, over 2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]: `GasAboveTxCap`), so that
-payer is no path until the Change is built. With no path it refuses the whole
+under 2^24, so there a native payer is a path. Before that Change the figure carried the half margin (19,799,808 for
+that proof alone, over 2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]:
+`GasAboveTxCap`) and that payer was no path. Step 1's own two checks are held to the caps before its proof too, and a
+holder kind with no verify row on the chain's path is `GasUnquoted` there, on a gateway path as well (that entry's
+second Change). With no path it refuses the whole
 operation `SubmitPathNone` ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) with zero sends (review X-2: a funded
 step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-0094; an expired verdict is renewed over the same proof,
@@ -1240,7 +1242,8 @@ does not match), and the one pre-check below the table (a public destination):
 | view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71, and for a shared or a full key the versions that store knows, `knownVersions`, controller call 297), `pqz_anon_view_key_import` (the watching device), `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; verdict P-1) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126), and for the import the watched UA, named by the caller: every read of the import is keyed by that UA, so a client shows PQP-0126's notice with it before the call (round-3 reread P3-2); for the confirm call the handle and the `check` its display showed | the bytes, after PQP-0114's row, which shows their `check`, is confirmed; a view handle of that tier for that chain's pools, its import display showing the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits, to compare with the exporting device's) and, for a shared or a full key, listing every registered version with its status (dedicated by a carried entry, shared when `knownVersions` alone names it, unconfirmed when neither does, with the notice that the handle issues nothing on this chain until a new export; PQP-0126, controller calls 81, 297), for a per-version key naming the pools it issues for (its carried entries) or saying that it watches only, with no version shown as unconfirmed and no such notice (PQP-0126's first Change of 2026-12-14, C-1 (b); fix re-read 4, P-11); for the confirm call the confirmation kept with the handle (PQP-0117) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); for the export `KemDedicationsUnconfirmed` (the exporting handle's dedications are not confirmed, PQP-0126: a wallet restored from the seed before the confirm call, or a version of the export's scope first seen and not yet confirmed there; its list would be read as complete, each version its `knownVersions` alone names taken as shared; the gate is the request's, read included: a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions` at one final block, so a version another device of the same seed published since this handle's last scan is seen and refuses the export until confirmed (on a view handle, a full handle's export of the shared incoming key, until a new import: `pqz_anon_dedications_confirm` keeps nothing there; PQP-0126's second Change of 2026-12-14; fix re-read 4, P-10), and a failed read exports nothing; a per-version export makes no such read; Codex re-read of 2026-12-14, B-1, C-2, and its fix re-read, P-1; as ZAP-0077's row); `ViewKeyCheckUnconfirmed` (an export from an imported handle whose `check` is not confirmed; a request the same, above); for the confirm call `Argument` (a value other than the handle's `check`); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82; a `knownVersions` list of more than 2,048 versions, out of ascending order or with a duplicate, at export and at import; at import, bytes whose `ua` is not the named one, nothing kept; test: an import naming another UA than the bytes' refused, every recorded read keyed by the named UA, the bytes' own UA named as the control; P3-2) |
 | on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
-**A public destination is checked before the proof** (SPECIFIED; controller call 2026-12-27; owner: no, the owner may
+**A public destination is checked before the proof** (BUILT, `5f400f90d`, UNAUDITED, but for a fee recipient that a
+relayer supplies on a first spend, which is not checked; controller call 2026-12-27; owner: no, the owner may
 override). The receiver check every payment prepare makes ([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19,
 R3) is made for each derived id a pool spend pays in public units, the recipient of a public payout and a fee
 recipient: one that no generation of the registry line holds, or any on a chain profile naming no registry, is
@@ -1332,10 +1335,12 @@ a rule it is a controller call: owner: no, the owner may override; all of it UNA
   `mldsa65` check has no reference row by the owner's ruling of 2026-12-01
   ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) and stays a chain's own row. **Not measured on any chain:** a
   populated delivery on any entry; an opening token's value proof and payout parts (`op1=pqzl-split`, `opening=1`);
-  outside the pool, a PQZ debit's `pqzAuth` checked in software (CLI-SDK-0009's second Change of 2026-12-27). Each is
-  `GasUnquoted`, so a deposit for another owner is not available until a row is measured (PQP-0120). A forge gas pin is
-  a computed figure, not a timing: AGENTS.md's "no calibration without asking" speaks of measurements that other work
-  can skew, so the run waits for no word of the owner (controller call 2026-12-26).
+  outside the pool, a PQZ debit with its `pqzAuth` checked in software (CLI-SDK-0009's second Change of 2026-12-27:
+  its quote is the row and the kind's verify row twice, a sum and not a landing). The first two are `GasUnquoted`, so
+  a deposit for another owner is not available until a row is measured (PQP-0120); so are the three PQZ entries
+  without a row, the multi transfers and the taxed payment. A forge gas pin is a computed figure, not a timing:
+  AGENTS.md's "no calibration without asking" speaks of measurements that other work can skew, so the run waits for
+  no word of the owner (controller call 2026-12-26).
 - **Where a withdraw's link is confirmed (BUILT with the L4 round's PR 2, UNAUDITED).** A self-relay binds its account as the relayer in
   the proof, so the confirmation that names the link (PQP-0093) is an input of the prepare: the person was shown
   what that account's transaction links and chose it, before anything is proven. A continuation with
@@ -1723,7 +1728,7 @@ operation's own fields give them, so the SDK reads both and never quotes a pass 
 pool's gas rows. The fit checks before the first irreversible step (§10's pricing) compute the actual or budgeted
 calldata floor and the standard side from the same rows, the proof budget and the authorization shape. An operation's
 quote holds that same figure to the regular cap, and a hidden deposit's `pqzAuth` is priced as the second signature
-its entry has checked, by the holder's kind on this chain (SPECIFIED;
+its entry has checked, by the holder's kind on this chain (BUILT, UNAUDITED;
 [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s Changes of 2026-12-27).
 
 **Tests** (review P-9; as L3's PQP-0115 for its layer): each refusal of PQP-0116's last column has a negative that can
