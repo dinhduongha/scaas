@@ -346,7 +346,8 @@ fn answers() -> Vec<(String, &'static str, Signed)> {
     vec![row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)]
 }
 
-/// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it.
+/// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it. A
+/// code of the lean routes alone stands in the `lean` part.
 fn codes() -> Vec<&'static str> {
     let mut v = vec![];
     for s in [include_str!("lib.rs"), include_str!("http.rs")] {
@@ -358,7 +359,9 @@ fn codes() -> Vec<&'static str> {
     }
     v.sort();
     v.dedup();
-    v.retain(|c| *c != "VERIFIER_NOT_USABLE");
+    let lean = crate::lean::CODES.iter();
+    let lean: Vec<_> = lean.filter(|l| l.2 == [VERIFY]).map(|l| l.0).collect();
+    v.retain(|c| *c != "VERIFIER_NOT_USABLE" && !lean.contains(c));
     v
 }
 

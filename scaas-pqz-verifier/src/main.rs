@@ -39,6 +39,17 @@ async fn main() -> anyhow::Result<()> {
         signer,
         &cfg,
     )?);
+    // the records' own work (VS-0023), first before it serves: a record store that cannot be opened is no start
+    svc.upkeep().await.context("record_store")?;
+    let records = svc.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            if let Err(e) = records.upkeep().await {
+                tracing::error!("record_store: {e:#}");
+            }
+        }
+    });
     tracing::info!(verifier = %svc.ua(), key = %cfg.start_note(), set = pqz_ffi::stmt::SET, chain_id, registry = %cfg.registry,
         bind = %cfg.bind, "scaas-pqz-verifier");
     let listener = tokio::net::TcpListener::bind(cfg.bind).await?;

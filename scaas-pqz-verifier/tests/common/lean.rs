@@ -11,6 +11,7 @@ use scaas_pqz_verifier::lean::{read, Encoding, Request, SIG_MAX_LEAST};
 use scaas_pqz_verifier::records::{Record, Sqlite};
 use scaas_pqz_verifier::{Config, Pqz, Service, WireSig};
 use serde_json::{json, Value};
+use tokio::sync::Semaphore;
 
 use crate::common;
 use crate::world::*;
@@ -401,4 +402,69 @@ pub fn blank(n: usize, id: [u8; 32]) -> Vec<u8> {
 /// A transfer's statement of the shortest form, blank.
 pub fn transfer() -> Vec<u8> {
     blank(stmt::Form::Transfer0.stmt_len(), stmt::PQZL_ID)
+}
+
+/// A proof check that waits: each one says that it began and goes on when the test lets it.
+pub struct Gate {
+    began: Arc<Semaphore>,
+    pub go: std::sync::mpsc::Sender<()>,
+}
+
+impl Gate {
+    /// The first `held` checks of an operation wait; every answer is `VALID`.
+    pub fn new(held: usize) -> (Self, Pqz) {
+        let began = Arc::new(Semaphore::new(0));
+        let (go, wait) = std::sync::mpsc::channel();
+        let (at, wait, left) = (began.clone(), Mutex::new(wait), AtomicUsize::new(held));
+        let pqz: Pqz = Arc::new(move |i: &[u8]| {
+            let mine = i[0] != stmt::OP_REGISTER
+                && left
+                    .try_update(SeqCst, SeqCst, |n| n.checked_sub(1))
+                    .is_ok();
+            if mine {
+                at.add_permits(1);
+                wait.lock().unwrap().recv().unwrap();
+            }
+            Ok(VALID)
+        });
+        (Self { began, go }, pqz)
+    }
+    /// A check began.
+    pub async fn arrived(&self) {
+        self.began.acquire().await.unwrap().forget();
+    }
+    /// `work` is at its proof check; not where it ended before one.
+    pub async fn began(&self, work: &mut tokio::task::JoinHandle<Record>) {
+        tokio::select! {
+            _ = self.arrived() => {}
+            r = work => panic!("no proof check: {r:?}"),
+        }
+    }
+}
+
+/// What a service writes to its log while `f` runs.
+pub async fn logged<F: std::future::Future>(f: F) -> (F::Output, String) {
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Log {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let log = Log::default();
+    let to = log.clone();
+    let s = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || to.clone())
+        .finish();
+    let on = tracing::subscriber::set_default(s);
+    let out = f.await;
+    drop(on);
+    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    (out, text)
 }

@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The HTTP door (spec §11.2): `POST /v1/pqz-verdict`, `POST /v1/pqz-verdict/probe`. Per client address a rate limit;
-//! the body read within `BODY_TIMEOUT`, bounded by length and depth before it is decoded; only then a place in a bounded
-//! queue (Fable C-4: a slow body never holds one); named fields only. A refusal is a named JSON error, never a signature.
+//! The HTTP door (spec §11.2): `POST /v1/pqz-verdict`, `POST /v1/pqz-verdict/probe`; `POST /v1/pqz-verify` and
+//! `GET /v1/pqz-verify/{requestId}` (VS-0020). Per client address a rate limit; the body read within `BODY_TIMEOUT`,
+//! bounded by length and depth before it is decoded; only then a place in a bounded queue (Fable C-4: a slow body never
+//! holds one); named fields only. A refusal is a named JSON error, never a signature.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::body::Body;
-use axum::extract::{ConnectInfo, State};
-use axum::http::StatusCode;
+use alloy::primitives::B256;
+use axum::body::{Body, Bytes};
+use axum::extract::{ConnectInfo, Path, State};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
 
+use crate::lean::{self, Encoding};
+use crate::records::Record;
 use crate::{body_limit, refuse, Config, Refusal, Service, Signed, MAX_DEPTH};
 
 /// The time a client has to send its whole body, before it may take a queue place (Fable C-4).
@@ -27,6 +32,8 @@ struct App {
     queue: Arc<Semaphore>,
     per_minute: u32,
     rate: Mutex<(Instant, HashMap<IpAddr, u32>)>,
+    sig_max: usize,
+    sync_wait: Duration,
 }
 
 pub fn router(svc: Arc<Service>, cfg: &Config) -> Router {
@@ -35,25 +42,52 @@ pub fn router(svc: Arc<Service>, cfg: &Config) -> Router {
         queue: Arc::new(Semaphore::new(cfg.queue)),
         per_minute: cfg.rate_per_minute,
         rate: Mutex::new((Instant::now(), HashMap::new())),
+        sig_max: cfg.sig_max as usize,
+        sync_wait: Duration::from_millis(cfg.sync_wait_ms),
     };
     Router::new()
         .route("/v1/pqz-verdict", post(verdict))
         .route("/v1/pqz-verdict/probe", post(probe))
+        .route("/v1/pqz-verify", post(verify))
+        .route("/v1/pqz-verify/{id}", get(fetch))
         .with_state(Arc::new(app))
 }
 
-impl IntoResponse for Refusal {
-    fn into_response(self) -> Response {
-        let status = match self.error {
+impl Refusal {
+    fn status(&self) -> StatusCode {
+        match self.error {
             "BODY_TOO_LARGE" => StatusCode::PAYLOAD_TOO_LARGE,
             "BODY_TIMEOUT" => StatusCode::REQUEST_TIMEOUT,
             "RATE_LIMITED" => StatusCode::TOO_MANY_REQUESTS,
             "BUSY" | "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" | "VERIFIER_FAULT"
             | "KEY_RECORD_FULL" => StatusCode::SERVICE_UNAVAILABLE,
             "JSON_TOO_DEEP" | "BAD_REQUEST" | "UNKNOWN_ENTRY" => StatusCode::BAD_REQUEST,
+            "UNKNOWN_REQUEST" => StatusCode::NOT_FOUND,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
-        };
-        (status, Json(self)).into_response()
+        }
+    }
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        (self.status(), Json(self)).into_response()
+    }
+}
+
+/// A refusal on the lean routes: VS-0007's `Refusal`, which names its code twice; the old route keeps its body.
+struct Refused(Refusal);
+
+impl From<Refusal> for Refused {
+    fn from(r: Refusal) -> Self {
+        Refused(r)
+    }
+}
+
+impl IntoResponse for Refused {
+    fn into_response(self) -> Response {
+        let json = [(CONTENT_TYPE, Encoding::Json.content_type())];
+        let body = lean::error_body(self.0.error, &self.0.detail);
+        (self.0.status(), json, body).into_response()
     }
 }
 
@@ -128,10 +162,9 @@ pub(crate) fn named(v: &Value) -> bool {
     }
 }
 
-/// The body within `BODY_TIMEOUT`, `body_limit()` and `MAX_DEPTH`, all checked before any decoding; then the named fields.
-async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
-    let limit = body_limit();
-    let bytes = tokio::time::timeout(BODY_TIMEOUT, axum::body::to_bytes(b, limit))
+/// The body within `BODY_TIMEOUT` and `limit` bytes.
+async fn whole(b: Body, limit: usize) -> Result<Bytes, Refusal> {
+    tokio::time::timeout(BODY_TIMEOUT, axum::body::to_bytes(b, limit))
         .await
         .map_err(|_| {
             refuse(
@@ -139,8 +172,12 @@ async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
                 format!("the body took over {} s", BODY_TIMEOUT.as_secs()),
             )
         })?
-        .map_err(|_| refuse("BODY_TOO_LARGE", format!("over {limit} B")))?;
-    decode_bytes(&bytes)
+        .map_err(|_| refuse("BODY_TOO_LARGE", format!("over {limit} B")))
+}
+
+/// The body within its bounds and `MAX_DEPTH`, all checked before any decoding; then the named fields.
+async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
+    decode_bytes(&whole(b, body_limit()).await?)
 }
 
 /// [`decode`]'s steps on a body already read: the depth, the named fields, the request.
@@ -182,4 +219,70 @@ async fn probe(
     let req = decode(b).await?;
     let _slot = app.slot()?;
     Ok(Json(app.svc.probe(req).await?))
+}
+
+/// The request's encoding by its content type (VS-0007), parameters aside.
+fn encoding_of(h: &HeaderMap) -> Result<Encoding, Refusal> {
+    let named = h.get(CONTENT_TYPE).and_then(|v| v.to_str().ok());
+    let named = named.and_then(|v| v.split(';').next()).unwrap_or("").trim();
+    let mut both = [Encoding::Json, Encoding::Abi].into_iter();
+    both.find(|e| named.eq_ignore_ascii_case(e.content_type()))
+        .ok_or_else(|| {
+            refuse(
+                "BAD_REQUEST",
+                "the content type is neither JSON nor the ABI form",
+            )
+        })
+}
+
+/// A record's answer: final, its result as it is kept, whatever its outcome; pending, the same JSON for every encoding.
+fn answer(r: Record) -> Response {
+    match r.result {
+        Some(result) => ([(CONTENT_TYPE, r.encoding.content_type())], result).into_response(),
+        None => (StatusCode::ACCEPTED, Json(lean::pending())).into_response(),
+    }
+}
+
+async fn verify(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    b: Body,
+) -> Result<Response, Refused> {
+    app.rate(peer.ip())?;
+    let encoding = encoding_of(&h)?;
+    let body = whole(b, lean::body_limit(encoding, app.sig_max)).await?;
+    let request = lean::read(&body, encoding, app.sig_max)?;
+    let slot = app.slot()?;
+    let (created, mut admitted) = watch::channel(false);
+    let svc = app.svc.clone();
+    // a task of its own: admitted work ends in its record and holds its place till then, whether the client waits or not
+    let mut work = tokio::spawn(async move {
+        let _slot = slot;
+        svc.run_telling(&request, encoding, &created).await
+    });
+    // nothing is pending before its record is there; from then on the answer waits `sync_wait_ms`
+    let ended = tokio::select! {
+        biased;
+        r = &mut work => r,
+        _ = async { drop(admitted.wait_for(|c| *c).await) } => match tokio::time::timeout(app.sync_wait, work).await {
+            Ok(r) => r,
+            Err(_) => return Ok((StatusCode::ACCEPTED, Json(lean::pending())).into_response()),
+        },
+    };
+    let record = ended.map_err(|_| refuse("VERIFIER_FAULT", "the work stopped"))?;
+    Ok(answer(record?))
+}
+
+/// The record by its id: no authentication, no chain, no proof, no signature (VS-0021).
+async fn fetch(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(id): Path<String>,
+) -> Result<Response, Refused> {
+    app.rate(peer.ip())?;
+    let bad = |_| refuse("BAD_REQUEST", "requestId: 32 bytes in hex");
+    let kept = app.svc.record(&id.parse::<B256>().map_err(bad)?).await?;
+    let unknown = || refuse("UNKNOWN_REQUEST", "no record of this id");
+    Ok(answer(kept.ok_or_else(unknown)?))
 }

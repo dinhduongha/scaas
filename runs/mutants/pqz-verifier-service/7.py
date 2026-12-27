@@ -22,7 +22,7 @@ TASKS["7"] = [
     _m(
         "record-created-before-authentication",
         "        s.authorized(at, r).await?;\n",
-        "        if !at.reads_only && self.created.get().is_none() {\n"
+        "        if !at.reads_only && !self.is_created() {\n"
         "            let _ = self.create().await?;\n"
         "        }\n"
         "        s.authorized(at, r).await?;\n",
@@ -80,7 +80,7 @@ TASKS["7"] = [
     ),
     _m(
         "failover-reenters-step-5",
-        "if !at.reads_only && self.created.get().is_none() {",
+        "if !at.reads_only && !self.is_created() {",
         "if !at.reads_only {",
         "transport_failure_after_admission_finished_on_the_second_node",
         target="lean_failover",

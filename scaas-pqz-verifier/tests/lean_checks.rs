@@ -15,7 +15,6 @@ use scaas_pqz_verifier::lean::Encoding;
 use scaas_pqz_verifier::records::{Record, RecordStore, Sqlite};
 use scaas_pqz_verifier::Quota;
 use serde_json::{json, Value};
-use tokio::sync::Semaphore;
 use world::*;
 
 type Count = Arc<AtomicUsize>;
@@ -120,40 +119,6 @@ fn later(q: &Value) -> Value {
 
 fn err<T>(code: &str) -> Result<T, String> {
     Err(code.into())
-}
-
-/// A proof check that waits: each one says that it began and goes on when the test lets it.
-struct Gate {
-    began: Arc<Semaphore>,
-    go: std::sync::mpsc::Sender<()>,
-}
-
-impl Gate {
-    /// The first `held` checks of an operation wait; every answer is `VALID`.
-    fn new(held: usize) -> (Self, Pqz) {
-        let began = Arc::new(Semaphore::new(0));
-        let (go, wait) = std::sync::mpsc::channel();
-        let (at, wait, left) = (began.clone(), Mutex::new(wait), AtomicUsize::new(held));
-        let pqz: Pqz = Arc::new(move |i: &[u8]| {
-            let mine = i[0] != stmt::OP_REGISTER
-                && left
-                    .try_update(SeqCst, SeqCst, |n| n.checked_sub(1))
-                    .is_ok();
-            if mine {
-                at.add_permits(1);
-                wait.lock().unwrap().recv().unwrap();
-            }
-            Ok(VALID)
-        });
-        (Self { began, go }, pqz)
-    }
-    /// `work` is at its proof check; not where it ended before one.
-    async fn began(&self, work: &mut tokio::task::JoinHandle<Record>) {
-        tokio::select! {
-            at = self.began.acquire() => at.unwrap().forget(),
-            r = work => panic!("no proof check: {r:?}"),
-        }
-    }
 }
 
 fn started(l: &Lean, q: &Value) -> tokio::task::JoinHandle<Record> {
@@ -950,33 +915,6 @@ async fn two_proof_systems_never_share_a_proof_answer() {
 }
 
 // ------------------------------------------------------------------ the result
-
-/// What a service writes to its log while `f` runs.
-async fn logged<F: std::future::Future>(f: F) -> (F::Output, String) {
-    #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl std::io::Write for Log {
-        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend(b);
-            Ok(b.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let log = Log::default();
-    let to = log.clone();
-    let s = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_ansi(false)
-        .with_writer(move || to.clone())
-        .finish();
-    let on = tracing::subscriber::set_default(s);
-    let out = f.await;
-    drop(on);
-    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    (out, text)
-}
 
 /// VS-0011, step 9: a signature of 40,000 B is measured in the encoding its record has.
 #[tokio::test]

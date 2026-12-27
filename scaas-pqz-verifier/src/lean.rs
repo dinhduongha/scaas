@@ -872,12 +872,27 @@ pub enum Outcome {
 impl Outcome {
     /// A refusal as a result states it: `detail` at most 300 characters, and none that holds a URL.
     pub fn refusal(code: &str, detail: &str) -> Self {
-        let detail = if detail.contains("://") { "" } else { detail };
         Outcome::Refusal {
             code: code.into(),
-            detail: detail.chars().take(300).collect(),
+            detail: stated(detail),
         }
     }
+}
+
+fn stated(detail: &str) -> String {
+    let detail = if detail.contains("://") { "" } else { detail };
+    detail.chars().take(300).collect()
+}
+
+/// A refusal's JSON, in a result and as the error body of a request refused before its record (VS-0020).
+fn refusal_json(code: &str, detail: &str) -> String {
+    let detail = Value::from(detail);
+    format!(r#"{{"error": "{code}", "code": "{code}", "detail": {detail}}}"#)
+}
+
+/// The error body of `code`, its detail bounded as a result's.
+pub fn error_body(code: &str, detail: &str) -> String {
+    refusal_json(code, &stated(detail))
 }
 
 fn verdict_json(v: &PqzVerdict) -> String {
@@ -922,8 +937,7 @@ pub fn result_json(id: B256, writer: B256, o: &Outcome) -> String {
             )
         }
         Outcome::Refusal { code, detail } => {
-            let detail = Value::from(&**detail);
-            let r = format!(r#"{{"error": "{code}", "code": "{code}", "detail": {detail}}}"#);
+            let r = refusal_json(code, detail);
             ("refusal", format!(r#""refusal": {r}"#))
         }
     };

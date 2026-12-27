@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::OnceLock;
 
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::{SolCall, SolError, SolValue};
 use pqz_ffi::stmt::{self, Form};
+use tokio::sync::watch;
 
 use crate::abi::{known_revert, IPqzToken, IUARegistry, PqzVerdict, PqzVerifyConfig};
 use crate::chain::ChainError;
@@ -102,12 +102,23 @@ impl Service {
     /// The nine checks of VS-0018 after the decode, and the record they end in. `Err`: refused at steps 2 to 4, or unable to reach
     /// step 5, and kept nowhere. `Ok`: the request's record, final; still pending only when another run of the signer works on it.
     pub async fn run(&self, r: &Request, encoding: Encoding) -> Result<Record, Refusal> {
+        self.run_telling(r, encoding, &watch::Sender::new(false))
+            .await
+    }
+
+    /// [`Service::run`]; `created` turns true when this run has created the request's record, which it then always finishes.
+    pub async fn run_telling(
+        &self,
+        r: &Request,
+        encoding: Encoding,
+        created: &watch::Sender<bool>,
+    ) -> Result<Record, Refusal> {
         self.admit(r)?;
         let run = Run {
             service: self,
             request: r,
             encoding,
-            created: OnceLock::new(),
+            created,
         };
         let end = match &self.strict {
             None => on_nodes(&*self.chain, true, |at| run.pass(at)).await,
@@ -116,7 +127,7 @@ impl Service {
         let outcome = match end {
             Ok(End::Known(record)) => return Ok(record),
             Ok(End::Final(outcome)) => outcome,
-            Err(e) if run.created.get().is_none() => return Err(e),
+            Err(e) if !run.is_created() => return Err(e),
             Err(e) => Outcome::refusal(e.error, &e.detail),
         };
         self.finalise(r.id, encoding, &outcome).await?;
@@ -147,9 +158,11 @@ impl Service {
         self.records.expire(now, self.result_keep_secs).await
     }
 
-    /// The record of `id`, whoever asks (VS-0021).
+    /// The record of `id`, whoever asks (VS-0021), to the end of its retention.
     pub async fn record(&self, id: &B256) -> Result<Option<Record>, Refusal> {
-        self.records.get(id).await.map_err(store_fault)
+        let kept = self.records.get(id).await.map_err(store_fault)?;
+        let (now, keep) = ((self.clock)(), self.result_keep_secs);
+        Ok(kept.filter(|r| r.result.is_none() || r.until.saturating_add(keep) > now))
     }
 
     /// Step 3: the token, a proxy of a configured release over the pinned registry; its class; the entry's proof system.
@@ -466,7 +479,7 @@ struct Run<'r> {
     service: &'r Service,
     request: &'r Request,
     encoding: Encoding,
-    created: OnceLock<()>,
+    created: &'r watch::Sender<bool>,
 }
 
 impl Pass for Run<'_> {
@@ -480,6 +493,10 @@ impl Pass for Run<'_> {
 }
 
 impl Run<'_> {
+    fn is_created(&self) -> bool {
+        *self.created.borrow()
+    }
+
     async fn pass(&self, at: At<'_>) -> Result<End, Refusal> {
         self.steps(at).await.map_err(node_fault)
     }
@@ -490,7 +507,7 @@ impl Run<'_> {
         s.party(at, r, &t).await?;
         s.authorized(at, r).await?;
         // a pass that only reads goes on to the reads of the steps after; a pass on the next node is still its creator's
-        if !at.reads_only && self.created.get().is_none() {
+        if !at.reads_only && !self.is_created() {
             if let Some(end) = self.create().await? {
                 return Ok(end);
             }
@@ -508,7 +525,7 @@ impl Run<'_> {
         if let Some(record) = there.map_err(store_fault)? {
             return Ok(Some(End::Known(record)));
         }
-        let _ = self.created.set(());
+        self.created.send_replace(true);
         let Some(q) = &s.quota else { return Ok(None) };
         let Err(code) = q.quota(&r.subject, r, &r.id).await else {
             return Ok(None);
