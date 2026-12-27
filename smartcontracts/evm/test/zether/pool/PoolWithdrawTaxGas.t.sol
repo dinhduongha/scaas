@@ -70,7 +70,7 @@ contract PoolWithdrawTaxGasTest is PoolTaxEntryBase {
     }
 
     /// P18: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the
-    /// dearest circuit and tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN`.
+    /// dearest circuit and tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN` (CI: contract-evm-pins).
     function test_localChain_publicFee() public {
         _localChain("pool_public_fee", "c15_t2_bounds");
     }

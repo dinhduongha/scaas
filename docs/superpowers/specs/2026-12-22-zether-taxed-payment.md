@@ -1279,7 +1279,8 @@ taxed `prepare` and its review quote make the same requests whether or not the b
 ([OPL-0007](2026-12-08-confidential-op-lifecycle.md#OPL-0007)).
 
 <a id="ZTX-0030"></a>**ZTX-0030 — Whether a payment fits is decided at send time from the connected chain's own
-limits; nothing in the token or the prover refuses a form for a gas or block reason** (PTX-0041 for Zether; Z-R5).
+limits; nothing in the token or the prover refuses a form for a gas or block reason** (PTX-0041 for Zether; Z-R5;
+every other proving `prepare`: [CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042)).
 
 - The token and the verifier have no gas, block or width condition on any form.
 - The limits are read, never literals: the chain's block gas limit and its per-transaction cap on regular gas,

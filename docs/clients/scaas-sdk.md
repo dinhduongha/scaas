@@ -248,7 +248,10 @@ and the SDK never converts a token fee to or from gas. `submit` signs once, writ
 (owner 2026-11-19, ruling A). A send nothing accepted leaves the row `signed` for the next `resume` (review T26 B-6: an error
 before any post, a simulation that failed in transport, every gateway unreachable; only a revert or more gas than the quote is
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
-sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
+sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Once the chain decided it at a final block (landed,
+its nonce spent, or expired) a row is kept its 90 days without its proof, ciphertexts, calldata and verdict: texts of a word or less
+stay, and no relay fee is prepared for it any more (`Argument`); one that may land, or that reverted, keeps every byte
+([CLI-SDK-0030](../decisions/CLI-SDK-0030.md), Change of 2026-12-27). Before
 `submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
 caps it is `FeeAboveCap` (the maximum cost is the whole gas limit, regular + EIP-8037 state gas, times the maximum fee per gas), and
 the caps come from the SDK's configuration, never from the answering endpoint. **Two gas caps** (owner 2026-11-30, the EIP-8037 gas ruling, its decisions entry on branch `gas-8037`;
@@ -256,7 +259,8 @@ BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_
 `src/account/register_tests.rs` `pq_registration_held_to_the_app_limits`): a transaction's regular gas above the regular cap
 (`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
 gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
-`GasAboveTxCap`; nothing else is held to the per-transaction cap. By default the total cap is the block gas limit as the
+`GasAboveTxCap`; nothing else is held to the per-transaction cap (a `prepare` that proves holds its gas row to both
+before the proof: [CLI-SDK-0042](#CLI-SDK-0042)). By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -356,7 +360,8 @@ inside the `ua-rs` facades, whose requests carry no key. Every read that feeds a
 the chain profile's sources; the pinned chain pair; one block final by the chain profile's finality rule, by number and hash; storage words and code
 hashes, never views; the token catalogued by the factory, read as storage with `ua-rs`'s layout constants; the leg's registered key
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
-secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
+secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another
+source, in this run or a later one ([CLI-UAL-0037](ua-libraries.md#CLI-UAL-0037)'s Change of 2026-12-27), and the
 result goes to the holder only. A watched confidential token is read on a fixed schedule. A proof is built against the same final
 block's words; a state change after it makes the contract refuse the proof and the operation stays in flight.
 **Order of a decrypting operation (owner 2026-12-03 for the order and the verdict at submit; the review field
@@ -566,7 +571,8 @@ debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run o
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under
 `strict_majority` verifiers agree on the verdict apart from `validUntil` (each sets it from its own clock), and of the agreeing answers
 the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An opening token
-is `PqzOpeningUnsupported`. A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
+is `PqzOpeningUnsupported`; so is an `msig`'s shield to its own UA there, before a slot signs it
+([MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)). A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
 versions (P-T16-5, `pqz_balance_all_versions`). PLANNED (P-T16-7): an `OFFCHAIN` holder's
 debits and `PqzRollOver` through the SDK. `ua-rs` proves and signs both ([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits), BUILT);
 the SDK's reads of an opening token, its `prepare` / `submit` and its choice of `n` are not built, and until then such a holder is
@@ -714,7 +720,14 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
   Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet. A scan that has a hidden
   amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
-  scan too: give the notes request a smaller `table_bits`.
+  scan too: give the notes request a smaller `table_bits`. A record or a blob of the wallet's that does not read leaves
+  its line `waiting` with no amount, the scan commits, and nothing kept makes the next scan ask for more
+  ([ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27; BUILT:
+  the spend record of a wallet's note that the recovery refuses, a taxed payment's records with it, and a kept head the
+  read's leaf is not; what public words alone contradict, a kind the contract has none of or a change not above the one
+  before it, fails the read for every reader alike). `zether_anon_replay` is the user's own
+  call: an app offers it from no line's state, and it is no remedy for a line that waits, which the majority option
+  is.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
   each taxed payment made from the wallet's notes (the split as the payer's own memo states it, so `Unverified`: the chain
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
@@ -797,6 +810,43 @@ exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
   watch issues no read from the start of such a `prepare` until `submit` or `Op::end_preview`, whatever `prepare`
   answered. An application calls `end_preview` after each such `prepare` that it does not submit, an error included;
   neither the return of `prepare`, nor the expiry, nor a timer ends the pause (`src/watch_tests.rs`).
+
+<a id="CLI-SDK-0042"></a>**CLI-SDK-0042** — **A `prepare` that proves refuses an operation above a gas cap before the
+decryption and the proof, from the gas row of its shape** (controller call 2026-12-27; owner: no, the owner may
+override; **BUILT**, UNAUDITED: `src/op/prepared.rs` `Reads::fits`, `tests/confidential_pqz.rs`
+`pqz_multi_above_a_cap_refused_before_the_proof` and `pqz_multi_without_a_row_goes_on_to_its_quote`,
+`tests/confidential.rs` `zether_multi_above_a_cap_refused_before_the_proof`, `src/confidential/pool_withdraw_tests.rs`
+`entry_above_the_block_refused_before_the_scan`; [its entry](../decisions/CLI-SDK-0042.md) says what each holds).
+Built for the PQZ debits, the Zether debits, the Zether pool's hidden deposit, its two withdraws and its ragequit. A pool
+entry that scans is held to the caps before the scan opens anything; whether a ragequit's deposit was public or hidden is not
+known then, so it is refused only where both of its rows are above a cap. The owner's proof handed to another depositor
+(`zether_anon_ragequit_prove`) prepares no operation and is not held.
+- **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
+  the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
+  opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
+  ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
+  profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
+  `GasAboveTxCap`; an operation that a rule holds to the block share is held to it here too, `GasAboveBlockShare`.
+  Nothing is decrypted, proved, kept or sent.
+- **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
+  the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
+  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature. Nothing
+  of it comes from a decryption, so the refusal tells nothing of a balance
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+- **The limits** are read with `prepare`'s other reads, before anything is decrypted (the read of
+  [CLI-SDK-0010](#CLI-SDK-0010)'s Change of 2026-12-05, which the quote uses). The check makes no request of its own.
+- **Only from a row the table has.** Without a row of the shape nothing is refused here and the operation goes on to its
+  quote ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md): a chain without measured rows loses no kind). What only the
+  built bytes tell (the length of the proof and of the signature, an L1 part) is not estimated here. So the figure is
+  never above the quote's: on a self-relay every operation refused here is one that the quote refuses by the same
+  name, and the quote stays the authority for the rest.
+- **Every path**, a gateway's too: a relayer's transaction is under the same limits of the chain. The gateway quote
+  reports the gas and refuses nothing for it ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only
+  one, and the node holds the job to the limits by its own read.
+- **A kind with a rule of its own keeps it** and is not refused a second time here: a taxed payment
+  (PTX-0041, ZTX-0030: `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits), a registration step (the block share,
+  [CLI-SDK-0009](#CLI-SDK-0009)'s two caps), the hidden deposit's step 2 (PQP-0091: priced at the verifier's maximum
+  proof length before step 1).
 
 ## 7. App cores above the SDK
 

@@ -412,7 +412,7 @@ mod order {
     const POOL_FACADE: [&str; 9] = [
         "= on_handle(",
         "= roots_on(",
-        "match advance(",
+        " advance(",
         "in credits_of(",
         ".door(\"",
         "by.sign(",

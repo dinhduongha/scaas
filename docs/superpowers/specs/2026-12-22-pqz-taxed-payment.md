@@ -2247,7 +2247,7 @@ a bound as the exact tax).
 
 <a id="PTX-0041"></a>**PTX-0041 — Whether a payment fits is decided at send time, from the connected chain's own
 limits; the token never refuses a form for a gas or block reason.** One rule for every form `(S, F, A)`, every
-set, and the envelopes (R14).
+set, and the envelopes (R14). Every other proving `prepare`: [CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042).
 
 - **The token** has no gas, block or set condition on any form: fee modes (c) and (d) are offered on opening tokens
   as on registry-key tokens, and a form that fits no block of one chain today fits a chain or a limit of tomorrow.

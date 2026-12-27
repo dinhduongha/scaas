@@ -220,9 +220,9 @@ TASKS["7"] = [
     (
         # a head past the checkpoint not compared with its leaf
         "scan-head-not-rechecked",
-        [(_N, 'if let Some(n) = l.entry_name(*root).filter(is_head) {', 'if let Some(n) = l.entry_name(*root).filter(|_| false) {')],
-        sdk_test(f"{_NT}::head_contradicted_by_the_read_rereads_from_zero", POOL),
-        'replaced: reread',
+        [(_N, 'l.entry_name(root).filter(is_head)?;', 'l.entry_name(root).filter(|_| false)?;')],
+        sdk_test(f"{_NT}::head_contradicted_by_the_read_waits", POOL),
+        'assertion `left == right` failed: 1',
     ),
     (
         # the last delivery below the checkpoint not remembered

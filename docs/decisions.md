@@ -1606,6 +1606,8 @@ The rules are in [clients/scaas-sdk.md](clients/scaas-sdk.md); the design is the
 | [CLI-SDK-0038](decisions/CLI-SDK-0038.md) | Proposal, not ruled: before the holder confirms a confidential operation, no request in any layer depends on the preview | open | no |
 | [CLI-SDK-0039](decisions/CLI-SDK-0039.md) | The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet, a prepare that binds what was confirmed | current | no |
 | [CLI-SDK-0040](decisions/CLI-SDK-0040.md) | A preview of a decrypting operation shows in no request and leaves nothing behind | current | no |
+| [CLI-SDK-0041](decisions/CLI-SDK-0041.md) | An `msig` signs a DEX order in the forms a token's registry verifies today: a `UATradeOrder` and a `LiquidityOrder` of SCaaS inputs | current | no |
+| [CLI-SDK-0042](decisions/CLI-SDK-0042.md) | A `prepare` that proves refuses an operation above a gas cap before the decryption and the proof, from the gas row of its shape | current | no |
 
 ## 42. Clients — terminal UI (`scaas-tui`)
 
