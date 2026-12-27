@@ -148,6 +148,9 @@ library PqzCore {
         ///      is a derived one (`payer` is `UA_POOL` then). A record another followed is never written again.
         mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => ShieldRecord)))) shieldPayers;
         mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => bytes32)))) shieldPayerUAs;
+        /// @dev PFS-0031: verifier epoch → the verifier UA of that epoch, written by the creation of an `OFFCHAIN` token and by each
+        ///      transfer; 0 for a revoked epoch.
+        mapping(uint32 => bytes32) verifierUAs;
     }
 
     /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven

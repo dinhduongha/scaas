@@ -521,6 +521,8 @@ interface IPqzToken is IConfidentialToken {
     ///         and the time from which it is in force. The versions count from 1; the first whose block is 0 is past the last one.
     function verifierFeeVersion() external view returns (uint16);
     function verifierFeeAt(uint16 version) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom);
+    /// @notice PFS-0031: the verifier of a `pqzVerifierEpoch`; 0 for a revoked epoch, one not reached, and on a `PRECOMPILE` token.
+    function verifierAt(uint32 epoch) external view returns (bytes32);
     /// @notice Round 3t (CTR-PQZ-0036): the admin sets an `OFFCHAIN` token's verifier fee within `[0, verifierFeeMax]`: a
     ///         decrease (to 0 included) at once, an increase proposed by the first call and confirmed by the same call of the
     ///         same proposer in the same admin generation within `[eta, eta + noticePeriod]`; the current value cancels a live

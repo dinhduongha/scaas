@@ -421,6 +421,11 @@ abstract contract PqzLayer is MetaTokenBase {
         return (r.fee, r.fromBlock, r.inForceFrom);
     }
 
+    /// @notice PFS-0031: the verifier of `epoch`; 0 for a revoked epoch, one not reached, and every epoch of a `PRECOMPILE` token.
+    function _verifierAtBody(uint32 epoch) internal view returns (bytes32) {
+        return PqzCore.$().verifierUAs[epoch];
+    }
+
     /// @notice CTR-PQZ-0021, R36: the binding of every relayed proof on the merged entries and `mtxExecute`, tag
     ///         `SCAAS-PQZ-UA-ENVELOPE-V1`, `from` as `bytes32` (native ids zero-padded); every envelope field except `data`,
     ///         plus `chainUid`. `executeMetaTransaction` keeps the address binding (`SCAAS-PQZ-ENVELOPE-V1` over its

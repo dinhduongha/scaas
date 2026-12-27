@@ -5,6 +5,7 @@
 - PFS-0009: `pqzShieldPayers` of `IPqzToken`, in module Q on kinds 4, 5, 12 and 13 (body in `PqzLayer`);
 - PFS-0011: `taxedEntry` of `IPqzTaxedPayment` returns the landing beside the blob's record, on kinds 12 and 13;
 - PFS-0015: `verifierFeeVersion` and `verifierFeeAt` of `IPqzToken`, in module Q; `taxedFeeOf` goes;
+- PFS-0031: `verifierAt` of `IPqzToken`, in module Q;
 - PFS-0023: `operatorRefOf` of `IRegulatedToken` on the six regulated kinds, in module W beside `operatorTransfer`; `legOf` of
   the wrapped kinds returns the reason of `disableWrap` too.
 Idempotent; no other row moves. Selectors by `cast sig`.
@@ -46,6 +47,7 @@ TABLE = [
                 [*SLOT, "uint256 from", "uint256 max"],
                 "IPqzToken.ShieldPayer[] memory _p0",
             ),
+            ("verifierAt", "uint32", ["uint32 epoch"], "bytes32 _p0"),
             ("verifierFeeVersion", "", [], "uint16 _p0"),
             ("verifierFeeAt", "uint16", ["uint16 version"], "uint64 fee, uint64 fromBlock, uint64 inForceFrom"),
         ],

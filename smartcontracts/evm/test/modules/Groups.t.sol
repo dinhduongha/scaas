@@ -86,7 +86,7 @@ contract GroupsTest is Test {
     // round 3t: + setVerifierFee (gen_faces.py S_SETTERS)
     // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
     // CTR-GOV-0037: `setAuditorUA`, `auditorUAOf`, `auditorState` (set-auditor A4) left S for the face's forward to `PqzAuditorLib`
-    string[38] internal sNames = [
+    string[39] internal sNames = [
         "auditorMode",
         "auditorUA",
         "burnStatement",
@@ -120,6 +120,7 @@ contract GroupsTest is Test {
         "transferSingleStatement",
         "transferStatement",
         "verifier",
+        "verifierAt",
         "verifierFeeAt",
         "verifierFeeVersion",
         "unshieldUnwrapStatement",

@@ -1243,6 +1243,10 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         _forwardView(_MS);
     }
 
+    function verifierAt(uint32) external view returns (bytes32 _p0) {
+        _forwardView(_MS);
+    }
+
     function verifierFeeVersion() external view returns (uint16 _p0) {
         _forwardView(_MS);
     }

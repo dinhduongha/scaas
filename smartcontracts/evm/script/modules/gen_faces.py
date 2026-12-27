@@ -642,6 +642,17 @@ contract {k} is {k}Core, I{k}Abi {{
     )
 
 
+# Size lever of PFS-0031's task: the pool views whose body ends in `_view`, which returns `PqzPoolViewLib`'s answer as the
+# call's own, byte for byte. Their module entries declare no return value, so the module carries no coder of those records;
+# the face, which is the token's ABI, declares them (ARCH-POS-0029).
+LIB_VIEWS = set(
+    re.findall(
+        r"function _(\w+)Body\([^)]*\) internal view returns [^{]*\{\s*_view\(",
+        open("src/pqz/pool/PqzPoolLayer.sol").read(),
+    )
+)
+
+
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
     out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k))]
@@ -652,9 +663,10 @@ def modules(k):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"
+            answers = e["returns"] and not (PQZ(k) and e["name"] in LIB_VIEWS)
             ents.append(
-                f"    function {e['name']}({', '.join(e['params'])}) external{mut(e)}{od}{ret(e)} {{\n"
-                f"        {'return ' if e['returns'] else ''}{body};\n    }}"
+                f"    function {e['name']}({', '.join(e['params'])}) external{mut(e)}{od}{ret(e) if answers else ''} {{\n"
+                f"        {'return ' if answers else ''}{body};\n    }}"
             )
         pipe = "\n".join(hook(n, True, False) for n in PIPE.get(g, ()))
         if pipe:

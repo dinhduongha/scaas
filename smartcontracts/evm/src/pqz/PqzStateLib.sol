@@ -165,7 +165,7 @@ library PqzStateLib {
         if (aud.length == 32 && (!c.pqzOwnKey || a == 0)) PqzCore._keyPtr(registry, a);
         if (off) {
             s.psid = c.pqzOpening ? PqzSet.PQZL_SPLIT_ID : PqzSet.PQZL_ID; // CTR-PQZ-0038
-            s.pqzVerifierUA = c.pqzVerifierUA;
+            s.pqzVerifierUA = s.verifierUAs[0] = c.pqzVerifierUA;
             s.pqzVerifierShape = PqzCore.verifierStrict(registry, c.pqzVerifierUA);
             s.pqzVerifierFixed = c.pqzVerifierFixed;
             s.noticePeriod = IOpenFactory(factory).noticePeriod();
@@ -398,6 +398,7 @@ library PqzStateLib {
         s.pqzVerifierShape = PqzCore.verifierStrict(registry, next);
         uint32 e = s.pqzVerifierEpoch + 1;
         s.pqzVerifierEpoch = e;
+        s.verifierUAs[e] = next;
         _dropPending(s);
         emit IPqzToken.PqzVerifierSet(previous, next, e);
     }

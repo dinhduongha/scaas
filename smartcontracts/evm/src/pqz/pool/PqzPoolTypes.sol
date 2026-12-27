@@ -326,6 +326,8 @@ struct PqzPoolLinkRecord {
     uint32 auditorEpoch;
     bool linked;
     uint64 keyVersion;
+    bytes32 proofHash; // PFS-0031: of the link's verdict on an `OFFCHAIN` token, with its verifier epoch; else 0
+    uint32 pqzVerifierEpoch;
 }
 
 /// a delivery record and its bytes as stored (PQP-0081, read back from its SSTORE2 pointer)

@@ -218,5 +218,6 @@ library PqzPoolViewLib {
         PqzPoolStore.Link storage s = PqzPoolStore.layout().links[k];
         (r.linkCommit, r.blob, r.feeL, r.auditorEpoch, r.linked, r.keyVersion) =
         (s.linkCommit, s.blob, s.feeL, s.auditorEpoch, s.linked, s.keyVersion);
+        (r.proofHash, r.pqzVerifierEpoch) = (s.proofHash, s.pqzVerifierEpoch);
     }
 }

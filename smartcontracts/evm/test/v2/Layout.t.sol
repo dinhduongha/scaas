@@ -362,6 +362,7 @@ contract PqzPoolProbe {
         k.auditorEpoch = 0xa4;
         k.linked = true;
         k.keyVersion = 0xa5;
+        (k.pqzVerifierEpoch, k.proofHash) = (0xa6, bytes32(uint256(0xa7)));
         l.assoc.nextIndex = 0xb1;
         l.assoc.frontier[0].w0 = 0xb2;
         l.assoc.roots[0].w0 = 0xb3;

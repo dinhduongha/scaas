@@ -16566,6 +16566,28 @@
     "group": "Q"
    },
    {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "76abecd1",
     "sig": "verifierFeeVersion()",
     "name": "verifierFeeVersion",
@@ -21873,6 +21895,28 @@
      "max"
     ],
     "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
     "ifaces": [
      "IPqzToken"
     ],
@@ -45360,6 +45404,28 @@
     "group": "Q"
    },
    {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "76abecd1",
     "sig": "verifierFeeVersion()",
     "name": "verifierFeeVersion",
@@ -51900,6 +51966,28 @@
      "max"
     ],
     "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "78607627",
+    "sig": "verifierAt(uint32)",
+    "name": "verifierAt",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 epoch"
+    ],
+    "names": [
+     "epoch"
+    ],
+    "returns": "bytes32 _p0",
     "ifaces": [
      "IPqzToken"
     ],

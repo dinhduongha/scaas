@@ -1425,8 +1425,9 @@ reference's `u_0 ‖ v_f`); `pqzPending(ua, i)` → the raw slot word `blob ‖ 
 (a TRIVIAL entry: `Trivial(digits(amount))`); `pqzShieldPayers(ua, keyVersion, index, from, max)` → who paid a TRIVIAL entry's
 slot and what each paid ([PFS-0009](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0009)); `pqzEntryBlob(entryRef)` → `R ‖ v_f` (empty if unknown); `transferEntry`,
 `transferCiphertextHash` (the blob bytes and the hash are of the [stored form](#stored-form); `pqzAcc`, `pqzPendingCt` and
-the statements return 64-bit lanes), `minDecoyFee()`, `confidentialFee()`; `verifierFeeVersion()` and `verifierFeeAt(version)`, the
-verifier fee by version ([PFS-0015](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0015)). **Restore from state alone** (all `eth_call`, no logs): seed →
+the statements return 64-bit lanes), `minDecoyFee()`, `confidentialFee()`; `verifierAt(epoch)`, the verifier of each
+`pqzVerifierEpoch` ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)); `verifierFeeVersion()` and
+`verifierFeeAt(version)`, the verifier fee by version ([PFS-0015](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0015)). **Restore from state alone** (all `eth_call`, no logs): seed →
 UA → `pqzAccount` → `pqzAcc` and `pqzPendingCt` for `[rolled, pendingCount)` → decrypt → balance = Dec(acc) + Σ Dec(pending)
 (TRIVIAL entries: their public amount); fee income sits in the public balance (`balanceOf` / the UA ledger); sender
 disclosure: `sendCounter` → `entryRef` → `pqzEntryBlob` (+ memo) → the leg. Indexers follow events for "what changed" and read

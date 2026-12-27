@@ -1051,6 +1051,11 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function verifierAt(uint32) external view returns (bytes32 _p0) {
+        _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function verifierFeeVersion() external view returns (uint16 _p0) {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
