@@ -75,6 +75,19 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
     error ZeroOwner();
     error BadMandate();
     error PayFailed();
+    // raised by `MtxPipelineLib` for this wallet, declared so that a client decodes them from the wallet's ABI
+    // (`script/modules/face_errors.py` holds this list against the linked libraries): a derived id's op off `_uaAllowed`, a
+    // gas-starved ERC-1271 check, a derived id where no registry is set, the id 0 and the two pools as the signer
+    error MetaTxUnknownOp(bytes4 selector);
+    error ShieldPoolNotPayable();
+    error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
+    error UALedgerOff();
+    error UANotRegistered(bytes32 ua);
+    error UAPoolNotPayable();
+    // passed on from the registry's `requireAuthorized`
+    error UAKeyNotCached(bytes32 ua);
+    error UAUnauthorized(bytes32 ua);
+    error UAVerifyGas();
 
     modifier onlyOwner() {
         if (_subject() != owner) revert NotOwner();

@@ -8,7 +8,8 @@
 # COPY). Docker's own limits are the compose file's (1700m per node).
 # usage: scripts/e2e-public-wraps-pqz.sh      (under scripts/capped; forge on PATH)
 # Env: COPY (default scratchpad/pwb7-copy), COPY_PROJECT (pwb7), COPY_PORT (18548), COPY_SUBNET (10.76.25; never the live
-# testnet's 10.76.24), COPY_IMAGE (scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096), EVM_OUT (out/pwb7: the release build,
+# testnet's 10.76.24), COPY_IMAGE (scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096; refused when its PQZ library
+# is not this tree's, copy.sh image), EVM_OUT (out/pwb7: the release build,
 # FOUNDRY_OUT=out/pwb7 FOUNDRY_CACHE_PATH=cache/pwb7 script/release.sh forge build src test/helpers/Mocks.sol), POOL_VECTORS and
 # PQZ_PROVE (as script/onchain/pqzpool.py), PW_LOG (the driver's log, default scratchpad/pwb7/e2e.log).
 set -euo pipefail
@@ -17,7 +18,8 @@ CS="$ROOT/pqz-core/nethermind/chain"
 export COPY="${COPY:-$ROOT/scratchpad/pwb7-copy}" COPY_PROJECT="${COPY_PROJECT:-pwb7}" COPY_PORT="${COPY_PORT:-18548}"
 export COPY_SUBNET="${COPY_SUBNET:-10.76.25}"
 [ "$COPY_SUBNET" != 10.76.24 ] || { echo "COPY_SUBNET 10.76.24 is the live testnet's network: refused" >&2 && exit 2; }
-IMAGE="${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096}"
+IMAGE="${COPY_IMAGE:-scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096}"
+sh "$CS/copy.sh" image "$IMAGE" n2304-kmax4096
 DELAY="${PW_POOL_DELAY:-900}"
 LOG="${PW_LOG:-$ROOT/scratchpad/pwb7/e2e.log}"
 T="$(mktemp -d)"

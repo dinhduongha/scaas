@@ -4,6 +4,9 @@
 # replica — the live chainspec's parameters (Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json, the live params,
 # engine and genesis header) with a throwaway signer key, whose history the stock image produces first.
 #   copy.sh init                       fresh key, password, genesis.stock.json, configs; empty data dirs
+#   copy.sh image <image> <set>        refuse an image that is missing or whose PQZ library (its label) is not this tree's
+#                                      reviewed one of the set (SelfTest.cs): its proofSystemIds may differ, and the node then
+#                                      refuses the genesis. Read only, no container: what a script runs before it builds a copy
 #   copy.sh up <image> <genesis file>  start signer + follower + rpc (detached)
 #   copy.sh down                       stop and remove the containers (data kept)
 #   copy.sh patch <engine.json> <ts>   genesis.pqz.json = genesis.stock.json + engine.Pqz (first timestamp ts)
@@ -58,6 +61,15 @@ PY
         sed "s/@SIGNER@/$ADDR/g" "$HERE/config.signer.json" >"$COPY/config.signer.json"
         sed "s/@ENODE@/$PUB/g; s/10\.76\.22\./$COPY_SUBNET./g" "$HERE/config.follower.json" >"$COPY/config.follower.json"
         echo "copy at $COPY: signer $ADDR (throwaway key, $COPY/signer.json), enode $PUB"
+        ;;
+    image)
+        WANT=$(sed -n 's/.*Set = "'"$2"'",.*ExpectedLibrarySha256 = "\([0-9a-f]\{64\}\)";.*/\1/p' "$HERE/../Nethermind.Pqz/SelfTest.cs")
+        [ ${#WANT} = 64 ] || { echo "COPY_SET_UNKNOWN $2: no ExpectedLibrarySha256 in SelfTest.cs" >&2 && exit 1; }
+        HINT="build one: PQZ_SET=$2 scripts/capped pqz-core/nethermind/build-image.sh <label>"
+        GOT=$(docker image inspect "$1" --format '{{index .Config.Labels "scaas.pqz.ffi.sha256"}}' 2>/dev/null) ||
+            { echo "COPY_IMAGE_MISSING $1; $HINT" >&2 && exit 1; }
+        [ "$GOT" = "$WANT" ] ||
+            { echo "COPY_IMAGE_STALE $1: PQZ library ${GOT:-none}, this tree's of $2 is $WANT; $HINT" >&2 && exit 1; }
         ;;
     up)
         sed "s/10\.76\.22\./$COPY_SUBNET./g" "$HERE/nginx-rpc.conf" >"$COPY/nginx-rpc.conf"

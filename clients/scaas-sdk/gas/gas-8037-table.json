@@ -14019,6 +14019,168 @@
    "misfit": []
   },
   {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env0_listed",
+   "regular": 4922615,
+   "state": 8043210,
+   "total": 12965825,
+   "old": 12965825,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env0_nocopy",
+   "regular": 4865778,
+   "state": 7847370,
+   "total": 12713148,
+   "old": 12713148,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env1_listed",
+   "regular": 4946550,
+   "state": 10810980,
+   "total": 15757530,
+   "old": 15757530,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env1_nocopy",
+   "regular": 4889590,
+   "state": 10615140,
+   "total": 15504730,
+   "old": 15504730,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env2_listed",
+   "regular": 4958957,
+   "state": 13393620,
+   "total": 18352577,
+   "old": 18352577,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_c_env2_nocopy",
+   "regular": 4901969,
+   "state": 13197780,
+   "total": 18099749,
+   "old": 18099749,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env0_listed",
+   "regular": 6668979,
+   "state": 8043210,
+   "total": 14712189,
+   "old": 14712189,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env0_nocopy",
+   "regular": 6612132,
+   "state": 7847370,
+   "total": 14459502,
+   "old": 14459502,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env1_listed",
+   "regular": 6692850,
+   "state": 10810980,
+   "total": 17503830,
+   "old": 17503830,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env1_nocopy",
+   "regular": 6635998,
+   "state": 10615140,
+   "total": 17251138,
+   "old": 17251138,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env2_listed",
+   "regular": 6705130,
+   "state": 13393620,
+   "total": 20098750,
+   "old": 20098750,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_d_env2_nocopy",
+   "regular": 6648136,
+   "state": 13197780,
+   "total": 19845916,
+   "old": 19845916,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env0_listed",
+   "regular": 4307853,
+   "state": 6084810,
+   "total": 10392663,
+   "old": 10392663,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env0_nocopy",
+   "regular": 4259841,
+   "state": 5888970,
+   "total": 10148811,
+   "old": 10148811,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env1_listed",
+   "regular": 4331188,
+   "state": 8852580,
+   "total": 13183768,
+   "old": 13183768,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env1_nocopy",
+   "regular": 4283171,
+   "state": 8656740,
+   "total": 12939911,
+   "old": 12939911,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env2_listed",
+   "regular": 4343091,
+   "state": 11435220,
+   "total": 15778311,
+   "old": 15778311,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_env2_nocopy",
+   "regular": 4294939,
+   "state": 11239380,
+   "total": 15534319,
+   "old": 15534319,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_listed",
    "regular": 4295733,
    "state": 5986890,
@@ -14028,11 +14190,551 @@
    "misfit": []
   },
   {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env0_listed",
+   "regular": 4502953,
+   "state": 8043210,
+   "total": 12546163,
+   "old": 12546163,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env0_nocopy",
+   "regular": 4446122,
+   "state": 7847370,
+   "total": 12293492,
+   "old": 12293492,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env1_listed",
+   "regular": 4527226,
+   "state": 10810980,
+   "total": 15338206,
+   "old": 15338206,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env1_nocopy",
+   "regular": 4470269,
+   "state": 10615140,
+   "total": 15085409,
+   "old": 15085409,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env2_listed",
+   "regular": 4539449,
+   "state": 13393620,
+   "total": 17933069,
+   "old": 17933069,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_c_env2_nocopy",
+   "regular": 4482464,
+   "state": 13197780,
+   "total": 17680244,
+   "old": 17680244,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env0_listed",
+   "regular": 6237053,
+   "state": 8043210,
+   "total": 14280263,
+   "old": 14280263,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env0_nocopy",
+   "regular": 6180212,
+   "state": 7847370,
+   "total": 14027582,
+   "old": 14027582,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env1_listed",
+   "regular": 6260948,
+   "state": 10810980,
+   "total": 17071928,
+   "old": 17071928,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env1_nocopy",
+   "regular": 6203985,
+   "state": 10615140,
+   "total": 16819125,
+   "old": 16819125,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env2_listed",
+   "regular": 6273378,
+   "state": 13393620,
+   "total": 19666998,
+   "old": 19666998,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_d_env2_nocopy",
+   "regular": 6216387,
+   "state": 13197780,
+   "total": 19414167,
+   "old": 19414167,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env0_listed",
+   "regular": 3891662,
+   "state": 6084810,
+   "total": 9976472,
+   "old": 9976472,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env0_nocopy",
+   "regular": 3843656,
+   "state": 5888970,
+   "total": 9732626,
+   "old": 9732626,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env1_listed",
+   "regular": 3915215,
+   "state": 8852580,
+   "total": 12767795,
+   "old": 12767795,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env1_nocopy",
+   "regular": 3867093,
+   "state": 8656740,
+   "total": 12523833,
+   "old": 12523833,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env2_listed",
+   "regular": 3927026,
+   "state": 11435220,
+   "total": 15362246,
+   "old": 15362246,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t1_zero_env2_nocopy",
+   "regular": 3878876,
+   "state": 11239380,
+   "total": 15118256,
+   "old": 15118256,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env0_listed",
+   "regular": 7129990,
+   "state": 8043210,
+   "total": 15173200,
+   "old": 15173200,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env0_nocopy",
+   "regular": 7073142,
+   "state": 7847370,
+   "total": 14920512,
+   "old": 14920512,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env1_listed",
+   "regular": 7153915,
+   "state": 10810980,
+   "total": 17964895,
+   "old": 17964895,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env1_nocopy",
+   "regular": 7097061,
+   "state": 10615140,
+   "total": 17712201,
+   "old": 17712201,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env2",
    "regular": 7137654,
    "state": 13295700,
    "total": 20433354,
    "old": 20433354,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env2_listed",
+   "regular": 7166100,
+   "state": 13393620,
+   "total": 20559720,
+   "old": 20559720,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env2_nocopy",
+   "regular": 7109105,
+   "state": 13197780,
+   "total": 20306885,
+   "old": 20306885,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env0_listed",
+   "regular": 5839657,
+   "state": 6084810,
+   "total": 11924467,
+   "old": 11924467,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env0_nocopy",
+   "regular": 5791643,
+   "state": 5888970,
+   "total": 11680613,
+   "old": 11680613,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env1_listed",
+   "regular": 5863043,
+   "state": 8852580,
+   "total": 14715623,
+   "old": 14715623,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env1_nocopy",
+   "regular": 5815024,
+   "state": 8656740,
+   "total": 14471764,
+   "old": 14471764,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env2_listed",
+   "regular": 5874864,
+   "state": 11435220,
+   "total": 17310084,
+   "old": 17310084,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_bounds_env2_nocopy",
+   "regular": 5826710,
+   "state": 11239380,
+   "total": 17066090,
+   "old": 17066090,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env0_listed",
+   "regular": 6467313,
+   "state": 8043210,
+   "total": 14510523,
+   "old": 14510523,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env0_nocopy",
+   "regular": 6410472,
+   "state": 7847370,
+   "total": 14257842,
+   "old": 14257842,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env1_listed",
+   "regular": 6491168,
+   "state": 10810980,
+   "total": 17302148,
+   "old": 17302148,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env1_nocopy",
+   "regular": 6434205,
+   "state": 10615140,
+   "total": 17049345,
+   "old": 17049345,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env2_listed",
+   "regular": 6503618,
+   "state": 13393620,
+   "total": 19897238,
+   "old": 19897238,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_d_env2_nocopy",
+   "regular": 6446627,
+   "state": 13197780,
+   "total": 19644407,
+   "old": 19644407,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env0_listed",
+   "regular": 5184699,
+   "state": 6084810,
+   "total": 11269509,
+   "old": 11269509,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env0_nocopy",
+   "regular": 5136691,
+   "state": 5888970,
+   "total": 11025661,
+   "old": 11025661,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env1_listed",
+   "regular": 5208218,
+   "state": 8852580,
+   "total": 14060798,
+   "old": 14060798,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env1_nocopy",
+   "regular": 5160094,
+   "state": 8656740,
+   "total": 13816834,
+   "old": 13816834,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env2_listed",
+   "regular": 5220048,
+   "state": 11435220,
+   "total": 16655268,
+   "old": 16655268,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t2_env2_nocopy",
+   "regular": 5171896,
+   "state": 11239380,
+   "total": 16411276,
+   "old": 16411276,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env0_listed",
+   "regular": 4086879,
+   "state": 8043210,
+   "total": 12130089,
+   "old": 12130089,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env0_nocopy",
+   "regular": 4029948,
+   "state": 7847370,
+   "total": 11877318,
+   "old": 11877318,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env1_listed",
+   "regular": 4110989,
+   "state": 10810980,
+   "total": 14921969,
+   "old": 14921969,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env1_nocopy",
+   "regular": 4054035,
+   "state": 10615140,
+   "total": 14669175,
+   "old": 14669175,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env2_listed",
+   "regular": 4123024,
+   "state": 13393620,
+   "total": 17516644,
+   "old": 17516644,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_c_env2_nocopy",
+   "regular": 4066042,
+   "state": 13197780,
+   "total": 17263822,
+   "old": 17263822,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env0_listed",
+   "regular": 5808229,
+   "state": 8043210,
+   "total": 13851439,
+   "old": 13851439,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env0_nocopy",
+   "regular": 5751394,
+   "state": 7847370,
+   "total": 13598764,
+   "old": 13598764,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env1_listed",
+   "regular": 5832463,
+   "state": 10810980,
+   "total": 16643443,
+   "old": 16643443,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env1_nocopy",
+   "regular": 5775503,
+   "state": 10615140,
+   "total": 16390643,
+   "old": 16390643,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env2_listed",
+   "regular": 5844707,
+   "state": 13393620,
+   "total": 19238327,
+   "old": 19238327,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_d_env2_nocopy",
+   "regular": 5787719,
+   "state": 13197780,
+   "total": 18985499,
+   "old": 18985499,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env0_listed",
+   "regular": 3478693,
+   "state": 6084810,
+   "total": 9563503,
+   "old": 9563503,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env0_nocopy",
+   "regular": 3430596,
+   "state": 5888970,
+   "total": 9319566,
+   "old": 9319566,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env1_listed",
+   "regular": 3502422,
+   "state": 8852580,
+   "total": 12355002,
+   "old": 12355002,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env1_nocopy",
+   "regular": 3454301,
+   "state": 8656740,
+   "total": 12111041,
+   "old": 12111041,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env2_listed",
+   "regular": 3514047,
+   "state": 11435220,
+   "total": 14949267,
+   "old": 14949267,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxConfidentialPayWithTax_fresh_t3_env2_nocopy",
+   "regular": 3465898,
+   "state": 11239380,
+   "total": 14705278,
+   "old": 14705278,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -17201,11 +17903,362 @@
    "misfit": []
   },
   {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_c_ref0",
+   "regular": 7941085,
+   "state": 11447460,
+   "total": 19388545,
+   "old": 19388545,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_c_ref1",
+   "regular": 7961966,
+   "state": 14215230,
+   "total": 22177196,
+   "old": 22177196,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_c_ref2",
+   "regular": 7970754,
+   "state": 16797870,
+   "total": 24768624,
+   "old": 24768624,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_d_ref0",
+   "regular": 9669454,
+   "state": 11447460,
+   "total": 21116914,
+   "old": 21116914,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_d_ref1",
+   "regular": 9690415,
+   "state": 14215230,
+   "total": 23905645,
+   "old": 23905645,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_d_ref2",
+   "regular": 9699281,
+   "state": 16797870,
+   "total": 26497151,
+   "old": 26497151,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_ref0",
+   "regular": 7233025,
+   "state": 9293220,
+   "total": 16526245,
+   "old": 16526245,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_ref1",
+   "regular": 7253793,
+   "state": 12060990,
+   "total": 19314783,
+   "old": 19314783,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_ref2",
+   "regular": 7262430,
+   "state": 14643630,
+   "total": 21906060,
+   "old": 21906060,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_c_ref0",
+   "regular": 7528499,
+   "state": 11447460,
+   "total": 18975959,
+   "old": 18975959,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_c_ref1",
+   "regular": 7549309,
+   "state": 14215230,
+   "total": 21764539,
+   "old": 21764539,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_c_ref2",
+   "regular": 7558024,
+   "state": 16797870,
+   "total": 24355894,
+   "old": 24355894,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_d_ref0",
+   "regular": 9244829,
+   "state": 11447460,
+   "total": 20692289,
+   "old": 20692289,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_d_ref1",
+   "regular": 9265720,
+   "state": 14215230,
+   "total": 23480950,
+   "old": 23480950,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_d_ref2",
+   "regular": 9274514,
+   "state": 16797870,
+   "total": 26072384,
+   "old": 26072384,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_ref0",
+   "regular": 6823674,
+   "state": 9293220,
+   "total": 16116894,
+   "old": 16116894,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_ref1",
+   "regular": 6844370,
+   "state": 12060990,
+   "total": 18905360,
+   "old": 18905360,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t1_zero_ref2",
+   "regular": 6852935,
+   "state": 14643630,
+   "total": 21496565,
+   "old": 21496565,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_env2",
    "regular": 10158139,
    "state": 16797870,
    "total": 26956009,
    "old": 26956009,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_ref0",
+   "regular": 10128280,
+   "state": 11447460,
+   "total": 21575740,
+   "old": 21575740,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_ref1",
+   "regular": 10149257,
+   "state": 14215230,
+   "total": 24364487,
+   "old": 24364487,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_ref2",
+   "regular": 10158139,
+   "state": 16797870,
+   "total": 26956009,
+   "old": 26956009,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_ref0",
+   "regular": 8753043,
+   "state": 9293220,
+   "total": 18046263,
+   "old": 18046263,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_ref1",
+   "regular": 8773828,
+   "state": 12060990,
+   "total": 20834818,
+   "old": 20834818,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_ref2",
+   "regular": 8782481,
+   "state": 14643630,
+   "total": 23426111,
+   "old": 23426111,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_d_ref0",
+   "regular": 9474047,
+   "state": 11447460,
+   "total": 20921507,
+   "old": 20921507,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_d_ref1",
+   "regular": 9494944,
+   "state": 14215230,
+   "total": 23710174,
+   "old": 23710174,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_d_ref2",
+   "regular": 9503747,
+   "state": 16797870,
+   "total": 26301617,
+   "old": 26301617,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_ref0",
+   "regular": 8106003,
+   "state": 9293220,
+   "total": 17399223,
+   "old": 17399223,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_ref1",
+   "regular": 8126708,
+   "state": 12060990,
+   "total": 20187698,
+   "old": 20187698,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t2_ref2",
+   "regular": 8135282,
+   "state": 14643630,
+   "total": 22778912,
+   "old": 22778912,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_c_ref0",
+   "regular": 7118813,
+   "state": 11447460,
+   "total": 18566273,
+   "old": 18566273,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_c_ref1",
+   "regular": 7139551,
+   "state": 14215230,
+   "total": 21354781,
+   "old": 21354781,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_c_ref2",
+   "regular": 7148194,
+   "state": 16797870,
+   "total": 23946064,
+   "old": 23946064,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_d_ref0",
+   "regular": 8823104,
+   "state": 11447460,
+   "total": 20270564,
+   "old": 20270564,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_d_ref1",
+   "regular": 8843921,
+   "state": 14215230,
+   "total": 23059151,
+   "old": 23059151,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_d_ref2",
+   "regular": 8852644,
+   "state": 16797870,
+   "total": 25650514,
+   "old": 25650514,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_ref0",
+   "regular": 6417219,
+   "state": 9293220,
+   "total": 15710439,
+   "old": 15710439,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_ref1",
+   "regular": 6437845,
+   "state": 12060990,
+   "total": 18498835,
+   "old": 18498835,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c15_t3_ref2",
+   "regular": 6446338,
+   "state": 14643630,
+   "total": 21089968,
+   "old": 21089968,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -17224,6 +18277,357 @@
    "state": 7529130,
    "total": 15108643,
    "old": 15108643,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_c_ref0",
+   "regular": 7589513,
+   "state": 7627050,
+   "total": 15216563,
+   "old": 15216563,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_c_ref1",
+   "regular": 7610240,
+   "state": 10394820,
+   "total": 18005060,
+   "old": 18005060,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_c_ref2",
+   "regular": 7618844,
+   "state": 12977460,
+   "total": 20596304,
+   "old": 20596304,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_d_ref0",
+   "regular": 9318360,
+   "state": 7627050,
+   "total": 16945410,
+   "old": 16945410,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_d_ref1",
+   "regular": 9339167,
+   "state": 10394820,
+   "total": 19733987,
+   "old": 19733987,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_d_ref2",
+   "regular": 9347851,
+   "state": 12977460,
+   "total": 22325311,
+   "old": 22325311,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_ref0",
+   "regular": 6881209,
+   "state": 5472810,
+   "total": 12354019,
+   "old": 12354019,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_ref1",
+   "regular": 6901824,
+   "state": 8240580,
+   "total": 15142404,
+   "old": 15142404,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_ref2",
+   "regular": 6910279,
+   "state": 10823220,
+   "total": 17733499,
+   "old": 17733499,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_c_ref0",
+   "regular": 7176518,
+   "state": 7627050,
+   "total": 14803568,
+   "old": 14803568,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_c_ref1",
+   "regular": 7197174,
+   "state": 10394820,
+   "total": 17591994,
+   "old": 17591994,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_c_ref2",
+   "regular": 7205707,
+   "state": 12977460,
+   "total": 20183167,
+   "old": 20183167,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_d_ref0",
+   "regular": 8893306,
+   "state": 7627050,
+   "total": 16520356,
+   "old": 16520356,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_d_ref1",
+   "regular": 8914042,
+   "state": 10394820,
+   "total": 19308862,
+   "old": 19308862,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_d_ref2",
+   "regular": 8922654,
+   "state": 12977460,
+   "total": 21900114,
+   "old": 21900114,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_ref0",
+   "regular": 6471474,
+   "state": 5472810,
+   "total": 11944284,
+   "old": 11944284,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_ref1",
+   "regular": 6492016,
+   "state": 8240580,
+   "total": 14732596,
+   "old": 14732596,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t1_zero_ref2",
+   "regular": 6500400,
+   "state": 10823220,
+   "total": 17323620,
+   "old": 17323620,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_d_ref0",
+   "regular": 9777286,
+   "state": 7627050,
+   "total": 17404336,
+   "old": 17404336,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_d_ref1",
+   "regular": 9798111,
+   "state": 10394820,
+   "total": 20192931,
+   "old": 20192931,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_d_ref2",
+   "regular": 9806810,
+   "state": 12977460,
+   "total": 22784270,
+   "old": 22784270,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_ref0",
+   "regular": 8401319,
+   "state": 5472810,
+   "total": 13874129,
+   "old": 13874129,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_ref1",
+   "regular": 8421950,
+   "state": 8240580,
+   "total": 16662530,
+   "old": 16662530,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_bounds_ref2",
+   "regular": 8430421,
+   "state": 10823220,
+   "total": 19253641,
+   "old": 19253641,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_d_ref0",
+   "regular": 9122572,
+   "state": 7627050,
+   "total": 16749622,
+   "old": 16749622,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_d_ref1",
+   "regular": 9143316,
+   "state": 10394820,
+   "total": 19538136,
+   "old": 19538136,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_d_ref2",
+   "regular": 9151936,
+   "state": 12977460,
+   "total": 22129396,
+   "old": 22129396,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_ref0",
+   "regular": 7753848,
+   "state": 5472810,
+   "total": 13226658,
+   "old": 13226658,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_ref1",
+   "regular": 7774399,
+   "state": 8240580,
+   "total": 16014979,
+   "old": 16014979,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t2_ref2",
+   "regular": 7782791,
+   "state": 10823220,
+   "total": 18606011,
+   "old": 18606011,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_c_ref0",
+   "regular": 6766442,
+   "state": 7627050,
+   "total": 14393492,
+   "old": 14393492,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_c_ref1",
+   "regular": 6787025,
+   "state": 10394820,
+   "total": 17181845,
+   "old": 17181845,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_c_ref2",
+   "regular": 6795487,
+   "state": 12977460,
+   "total": 19772947,
+   "old": 19772947,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_d_ref0",
+   "regular": 8471169,
+   "state": 7627050,
+   "total": 16098219,
+   "old": 16098219,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_d_ref1",
+   "regular": 8491833,
+   "state": 10394820,
+   "total": 18886653,
+   "old": 18886653,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_d_ref2",
+   "regular": 8500374,
+   "state": 12977460,
+   "total": 21477834,
+   "old": 21477834,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_ref0",
+   "regular": 6064654,
+   "state": 5472810,
+   "total": 11537464,
+   "old": 11537464,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_ref1",
+   "regular": 6085127,
+   "state": 8240580,
+   "total": 14325707,
+   "old": 14325707,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolPayWithTax_fresh_c8_t3_ref2",
+   "regular": 6093439,
+   "state": 10823220,
+   "total": 16916659,
+   "old": 16916659,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -23812,28 +25216,703 @@
   },
   {
    "row": "reference zether mtxConfidentialPayWithTax fresh",
-   "regular": 4295733,
-   "state": 5986890,
-   "total": 10282623,
-   "old": 10283000,
+   "regular": 3478693,
+   "state": 6084810,
+   "total": 9563503,
+   "old": 9564000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference zether mtxConfidentialPayWithTax fresh",
-   "regular": 4882057,
+   "regular": 3430596,
+   "state": 5888970,
+   "total": 9319566,
+   "old": 9320000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4086879,
+   "state": 8043210,
+   "total": 12130089,
+   "old": 12131000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4029948,
    "state": 7847370,
-   "total": 12729427,
-   "old": 12730000,
+   "total": 11877318,
+   "old": 11878000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference zether mtxConfidentialPayWithTax fresh",
-   "regular": 7137654,
-   "state": 13295700,
-   "total": 20433354,
-   "old": 20434000,
+   "regular": 5808229,
+   "state": 8043210,
+   "total": 13851439,
+   "old": 13852000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5751394,
+   "state": 7847370,
+   "total": 13598764,
+   "old": 13599000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5184699,
+   "state": 6084810,
+   "total": 11269509,
+   "old": 11270000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5136691,
+   "state": 5888970,
+   "total": 11025661,
+   "old": 11026000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6467313,
+   "state": 8043210,
+   "total": 14510523,
+   "old": 14511000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6410472,
+   "state": 7847370,
+   "total": 14257842,
+   "old": 14258000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4307853,
+   "state": 6084810,
+   "total": 10392663,
+   "old": 10393000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4259841,
+   "state": 5888970,
+   "total": 10148811,
+   "old": 10149000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4922615,
+   "state": 8043210,
+   "total": 12965825,
+   "old": 12966000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4865778,
+   "state": 7847370,
+   "total": 12713148,
+   "old": 12714000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6668979,
+   "state": 8043210,
+   "total": 14712189,
+   "old": 14713000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6612132,
+   "state": 7847370,
+   "total": 14459502,
+   "old": 14460000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5839657,
+   "state": 6084810,
+   "total": 11924467,
+   "old": 11925000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5791643,
+   "state": 5888970,
+   "total": 11680613,
+   "old": 11681000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7129990,
+   "state": 8043210,
+   "total": 15173200,
+   "old": 15174000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7073142,
+   "state": 7847370,
+   "total": 14920512,
+   "old": 14921000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3891662,
+   "state": 6084810,
+   "total": 9976472,
+   "old": 9977000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3843656,
+   "state": 5888970,
+   "total": 9732626,
+   "old": 9733000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4502953,
+   "state": 8043210,
+   "total": 12546163,
+   "old": 12547000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4446122,
+   "state": 7847370,
+   "total": 12293492,
+   "old": 12294000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6237053,
+   "state": 8043210,
+   "total": 14280263,
+   "old": 14281000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6180212,
+   "state": 7847370,
+   "total": 14027582,
+   "old": 14028000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3502422,
+   "state": 8852580,
+   "total": 12355002,
+   "old": 12356000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3454301,
+   "state": 8656740,
+   "total": 12111041,
+   "old": 12112000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4110989,
+   "state": 10810980,
+   "total": 14921969,
+   "old": 14922000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4054035,
+   "state": 10615140,
+   "total": 14669175,
+   "old": 14670000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5832463,
+   "state": 10810980,
+   "total": 16643443,
+   "old": 16644000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5775503,
+   "state": 10615140,
+   "total": 16390643,
+   "old": 16391000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5208218,
+   "state": 8852580,
+   "total": 14060798,
+   "old": 14061000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5160094,
+   "state": 8656740,
+   "total": 13816834,
+   "old": 13817000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6491168,
+   "state": 10810980,
+   "total": 17302148,
+   "old": 17303000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6434205,
+   "state": 10615140,
+   "total": 17049345,
+   "old": 17050000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4331188,
+   "state": 8852580,
+   "total": 13183768,
+   "old": 13184000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4283171,
+   "state": 8656740,
+   "total": 12939911,
+   "old": 12940000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4946550,
+   "state": 10810980,
+   "total": 15757530,
+   "old": 15758000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4889590,
+   "state": 10615140,
+   "total": 15504730,
+   "old": 15505000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6692850,
+   "state": 10810980,
+   "total": 17503830,
+   "old": 17504000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6635998,
+   "state": 10615140,
+   "total": 17251138,
+   "old": 17252000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5863043,
+   "state": 8852580,
+   "total": 14715623,
+   "old": 14716000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5815024,
+   "state": 8656740,
+   "total": 14471764,
+   "old": 14472000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7153915,
+   "state": 10810980,
+   "total": 17964895,
+   "old": 17965000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7097061,
+   "state": 10615140,
+   "total": 17712201,
+   "old": 17713000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3915215,
+   "state": 8852580,
+   "total": 12767795,
+   "old": 12768000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3867093,
+   "state": 8656740,
+   "total": 12523833,
+   "old": 12524000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4527226,
+   "state": 10810980,
+   "total": 15338206,
+   "old": 15339000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4470269,
+   "state": 10615140,
+   "total": 15085409,
+   "old": 15086000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6260948,
+   "state": 10810980,
+   "total": 17071928,
+   "old": 17072000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6203985,
+   "state": 10615140,
+   "total": 16819125,
+   "old": 16820000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3514047,
+   "state": 11435220,
+   "total": 14949267,
+   "old": 14950000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3465898,
+   "state": 11239380,
+   "total": 14705278,
+   "old": 14706000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4123024,
+   "state": 13393620,
+   "total": 17516644,
+   "old": 17517000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4066042,
+   "state": 13197780,
+   "total": 17263822,
+   "old": 17264000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5844707,
+   "state": 13393620,
+   "total": 19238327,
+   "old": 19239000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5787719,
+   "state": 13197780,
+   "total": 18985499,
+   "old": 18986000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5220048,
+   "state": 11435220,
+   "total": 16655268,
+   "old": 16656000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5171896,
+   "state": 11239380,
+   "total": 16411276,
+   "old": 16412000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6503618,
+   "state": 13393620,
+   "total": 19897238,
+   "old": 19898000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6446627,
+   "state": 13197780,
+   "total": 19644407,
+   "old": 19645000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4343091,
+   "state": 11435220,
+   "total": 15778311,
+   "old": 15779000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4294939,
+   "state": 11239380,
+   "total": 15534319,
+   "old": 15535000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4958957,
+   "state": 13393620,
+   "total": 18352577,
+   "old": 18353000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4901969,
+   "state": 13197780,
+   "total": 18099749,
+   "old": 18100000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6705130,
+   "state": 13393620,
+   "total": 20098750,
+   "old": 20099000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6648136,
+   "state": 13197780,
+   "total": 19845916,
+   "old": 19846000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5874864,
+   "state": 11435220,
+   "total": 17310084,
+   "old": 17311000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 5826710,
+   "state": 11239380,
+   "total": 17066090,
+   "old": 17067000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7166100,
+   "state": 13393620,
+   "total": 20559720,
+   "old": 20560000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7109105,
+   "state": 13197780,
+   "total": 20306885,
+   "old": 20307000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3927026,
+   "state": 11435220,
+   "total": 15362246,
+   "old": 15363000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 3878876,
+   "state": 11239380,
+   "total": 15118256,
+   "old": 15119000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4539449,
+   "state": 13393620,
+   "total": 17933069,
+   "old": 17934000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4482464,
+   "state": 13197780,
+   "total": 17680244,
+   "old": 17681000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6273378,
+   "state": 13393620,
+   "total": 19666998,
+   "old": 19667000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 6216387,
+   "state": 13197780,
+   "total": 19414167,
+   "old": 19415000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
@@ -23911,37 +25990,667 @@
   },
   {
    "row": "reference zether mtxPoolPayWithTax fresh",
-   "regular": 6871209,
-   "state": 5374890,
-   "total": 12246099,
-   "old": 12247000,
+   "regular": 6064654,
+   "state": 5472810,
+   "total": 11537464,
+   "old": 11538000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference zether mtxPoolPayWithTax fresh",
-   "regular": 7579513,
-   "state": 7529130,
-   "total": 15108643,
-   "old": 15109000,
+   "regular": 6766442,
+   "state": 7627050,
+   "total": 14393492,
+   "old": 14394000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference zether mtxPoolPayWithTax fresh",
-   "regular": 7223025,
-   "state": 9195300,
-   "total": 16418325,
-   "old": 16419000,
+   "regular": 8471169,
+   "state": 7627050,
+   "total": 16098219,
+   "old": 16099000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference zether mtxPoolPayWithTax fresh",
-   "regular": 7931085,
-   "state": 11349540,
-   "total": 19280625,
-   "old": 19281000,
+   "regular": 7753848,
+   "state": 5472810,
+   "total": 13226658,
+   "old": 13227000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9122572,
+   "state": 7627050,
+   "total": 16749622,
+   "old": 16750000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6881209,
+   "state": 5472810,
+   "total": 12354019,
+   "old": 12355000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7589513,
+   "state": 7627050,
+   "total": 15216563,
+   "old": 15217000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9318360,
+   "state": 7627050,
+   "total": 16945410,
+   "old": 16946000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8401319,
+   "state": 5472810,
+   "total": 13874129,
+   "old": 13875000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9777286,
+   "state": 7627050,
+   "total": 17404336,
+   "old": 17405000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6471474,
+   "state": 5472810,
+   "total": 11944284,
+   "old": 11945000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7176518,
+   "state": 7627050,
+   "total": 14803568,
+   "old": 14804000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8893306,
+   "state": 7627050,
+   "total": 16520356,
+   "old": 16521000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6085127,
+   "state": 8240580,
+   "total": 14325707,
+   "old": 14326000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6787025,
+   "state": 10394820,
+   "total": 17181845,
+   "old": 17182000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8491833,
+   "state": 10394820,
+   "total": 18886653,
+   "old": 18887000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7774399,
+   "state": 8240580,
+   "total": 16014979,
+   "old": 16015000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9143316,
+   "state": 10394820,
+   "total": 19538136,
+   "old": 19539000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6901824,
+   "state": 8240580,
+   "total": 15142404,
+   "old": 15143000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7610240,
+   "state": 10394820,
+   "total": 18005060,
+   "old": 18006000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9339167,
+   "state": 10394820,
+   "total": 19733987,
+   "old": 19734000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8421950,
+   "state": 8240580,
+   "total": 16662530,
+   "old": 16663000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9798111,
+   "state": 10394820,
+   "total": 20192931,
+   "old": 20193000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6492016,
+   "state": 8240580,
+   "total": 14732596,
+   "old": 14733000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7197174,
+   "state": 10394820,
+   "total": 17591994,
+   "old": 17592000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8914042,
+   "state": 10394820,
+   "total": 19308862,
+   "old": 19309000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6093439,
+   "state": 10823220,
+   "total": 16916659,
+   "old": 16917000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6795487,
+   "state": 12977460,
+   "total": 19772947,
+   "old": 19773000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8500374,
+   "state": 12977460,
+   "total": 21477834,
+   "old": 21478000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7782791,
+   "state": 10823220,
+   "total": 18606011,
+   "old": 18607000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9151936,
+   "state": 12977460,
+   "total": 22129396,
+   "old": 22130000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6910279,
+   "state": 10823220,
+   "total": 17733499,
+   "old": 17734000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7618844,
+   "state": 12977460,
+   "total": 20596304,
+   "old": 20597000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9347851,
+   "state": 12977460,
+   "total": 22325311,
+   "old": 22326000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8430421,
+   "state": 10823220,
+   "total": 19253641,
+   "old": 19254000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9806810,
+   "state": 12977460,
+   "total": 22784270,
+   "old": 22785000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6500400,
+   "state": 10823220,
+   "total": 17323620,
+   "old": 17324000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7205707,
+   "state": 12977460,
+   "total": 20183167,
+   "old": 20184000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8922654,
+   "state": 12977460,
+   "total": 21900114,
+   "old": 21901000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6417219,
+   "state": 9293220,
+   "total": 15710439,
+   "old": 15711000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7118813,
+   "state": 11447460,
+   "total": 18566273,
+   "old": 18567000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8823104,
+   "state": 11447460,
+   "total": 20270564,
+   "old": 20271000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8106003,
+   "state": 9293220,
+   "total": 17399223,
+   "old": 17400000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9474047,
+   "state": 11447460,
+   "total": 20921507,
+   "old": 20922000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7233025,
+   "state": 9293220,
+   "total": 16526245,
+   "old": 16527000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7941085,
+   "state": 11447460,
+   "total": 19388545,
+   "old": 19389000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9669454,
+   "state": 11447460,
+   "total": 21116914,
+   "old": 21117000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8753043,
+   "state": 9293220,
+   "total": 18046263,
+   "old": 18047000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 10128280,
+   "state": 11447460,
+   "total": 21575740,
+   "old": 21576000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6823674,
+   "state": 9293220,
+   "total": 16116894,
+   "old": 16117000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7528499,
+   "state": 11447460,
+   "total": 18975959,
+   "old": 18976000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9244829,
+   "state": 11447460,
+   "total": 20692289,
+   "old": 20693000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6437845,
+   "state": 12060990,
+   "total": 18498835,
+   "old": 18499000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7139551,
+   "state": 14215230,
+   "total": 21354781,
+   "old": 21355000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8843921,
+   "state": 14215230,
+   "total": 23059151,
+   "old": 23060000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8126708,
+   "state": 12060990,
+   "total": 20187698,
+   "old": 20188000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9494944,
+   "state": 14215230,
+   "total": 23710174,
+   "old": 23711000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7253793,
+   "state": 12060990,
+   "total": 19314783,
+   "old": 19315000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7961966,
+   "state": 14215230,
+   "total": 22177196,
+   "old": 22178000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9690415,
+   "state": 14215230,
+   "total": 23905645,
+   "old": 23906000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8773828,
+   "state": 12060990,
+   "total": 20834818,
+   "old": 20835000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 10149257,
+   "state": 14215230,
+   "total": 24364487,
+   "old": 24365000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6844370,
+   "state": 12060990,
+   "total": 18905360,
+   "old": 18906000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7549309,
+   "state": 14215230,
+   "total": 21764539,
+   "old": 21765000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9265720,
+   "state": 14215230,
+   "total": 23480950,
+   "old": 23481000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6446338,
+   "state": 14643630,
+   "total": 21089968,
+   "old": 21090000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7148194,
+   "state": 16797870,
+   "total": 23946064,
+   "old": 23947000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8852644,
+   "state": 16797870,
+   "total": 25650514,
+   "old": 25651000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8135282,
+   "state": 14643630,
+   "total": 22778912,
+   "old": 22779000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9503747,
+   "state": 16797870,
+   "total": 26301617,
+   "old": 26302000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7262430,
+   "state": 14643630,
+   "total": 21906060,
+   "old": 21907000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7970754,
+   "state": 16797870,
+   "total": 24768624,
+   "old": 24769000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9699281,
+   "state": 16797870,
+   "total": 26497151,
+   "old": 26498000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 8782481,
+   "state": 14643630,
+   "total": 23426111,
+   "old": 23427000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
@@ -23951,6 +26660,33 @@
    "state": 16797870,
    "total": 26956009,
    "old": 26957000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6852935,
+   "state": 14643630,
+   "total": 21496565,
+   "old": 21497000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7558024,
+   "state": 16797870,
+   "total": 24355894,
+   "old": 24356000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 9274514,
+   "state": 16797870,
+   "total": 26072384,
+   "old": 26073000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },

@@ -1425,7 +1425,7 @@ fn zpool_tax_fit_reference_rows() {
     for form in [PLAIN, HIDDEN_FEE, &delivered] {
         assert!(rows.iter().any(|r| r == form), "{form}");
     }
-    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.len(), 2 * 39);
 }
 
 fn rows() -> Vec<GasBase> {

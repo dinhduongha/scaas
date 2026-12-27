@@ -555,7 +555,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
   written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
   the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
-  counts as a first one.
+  counts as a first one. The reference gas table has every form of a payment from the balance (78).
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
@@ -784,8 +784,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
     the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read. While an attempt may
     land no other note pays the same id, whether the record is lost or not.
-  - The reference gas table has five of its forms (the cheapest circuit and the dearest, two and three legs, the dearest form with
-    both envelopes); a form without a row has no figure, and nothing of it is refused for a limit.
+  - The reference gas table has 78 of its forms: on two routes, the cheapest circuit (`all.lineage.no-link.no-delivery.bundle`) and
+    the dearest (`derived.creator.link.delivery-memo.bundle`), each pair of legs and bounds (13) with 0, 1 and 2 envelopes, the
+    auditor's copies on; a form without a row (another route, no copies) has no figure, and nothing of it is refused for a limit.
   - Not built: its command and binding rows (PLANNED with the pool's others).
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,

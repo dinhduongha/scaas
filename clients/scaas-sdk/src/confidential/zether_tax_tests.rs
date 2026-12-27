@@ -14,7 +14,7 @@
 mod fake_chain;
 
 use super::super::words::{add, be, map_slot, pad};
-use super::super::zether_tax_fit::TaxForm;
+use super::super::zether_tax_fit::{bounds, TaxForm};
 use super::super::{
     ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant, ZetherTaxReceiver,
 };
@@ -33,6 +33,7 @@ use fake_chain::{fake, serve, twin, uid, Fake, CHAIN_ID};
 use scaas_rpc::{Class, Policy};
 use scaas_ua::facade::zether::USE_CONF;
 use scaas_ua::factory::{clone_runtime, ChainEnv};
+use scaas_ua::tax::TaxWords;
 use scaas_ua::wallet::{KemVersionShown, SecretBytes, Wallet};
 use zeroize::Zeroizing;
 use zether_prover::state::ROOT;
@@ -2272,6 +2273,68 @@ async fn ztax_receivers_credits() {
     let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
     assert_eq!((got.refused, got.credits.len()), (vec![2], 0));
     assert_eq!(sent(c), good);
+}
+
+/// Every form a payment can take has its row in the reference table, and the table no row of another: each tax mode by each fee
+/// mode, 0 to 2 envelopes, from the balance with and without the auditor's copies, and on the two measured pool routes.
+#[test]
+fn ztax_fit_reference_rows() {
+    let words = |(rate_lo, floor, rate_hi, cap)| TaxClass {
+        id: 1,
+        retired: false,
+        words: TaxWords {
+            rate_lo,
+            floor,
+            rate_hi,
+            cap,
+        },
+    };
+    // T1 of a rate and of 0 %, T2 without a maximum, within bounds and of one rate (each from 0 % too), T3
+    let classes = [
+        (100_000, 0, 100_000, 0),
+        (0, 0, 0, 0),
+        (80_000, 0, 1_000_000, u64::MAX),
+        (0, 0, 1_000_000, u64::MAX),
+        (80_000, 0, 120_000, 0),
+        (0, 0, 120_000, 0),
+        (0, 5, 1_000_000, u64::MAX),
+    ]
+    .map(words);
+    let routes = [
+        "",
+        "all.lineage.no-link.no-delivery.bundle",
+        "derived.creator.link.delivery-memo.bundle",
+    ];
+    let mut forms = std::collections::BTreeSet::new();
+    for class in &classes {
+        for (fee_leg, fee_rate) in [(false, false), (true, false), (true, true)] {
+            for (route, audited) in routes.map(|r| (r, true)).into_iter().chain([("", false)]) {
+                for envelopes in 0..3 {
+                    let form = TaxForm {
+                        bounds: bounds(class, 1).unwrap(),
+                        fee_leg,
+                        fee_rate,
+                        audited,
+                        envelopes,
+                        route: route.to_owned(),
+                        ..form()
+                    };
+                    forms.insert(form.variant());
+                }
+            }
+        }
+    }
+    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let rows = |e| t.rows.base.iter().filter(move |r| r.entry == e);
+    let rows: Vec<_> = rows(ENTRY)
+        .chain(rows("mtxPoolPayWithTax"))
+        .filter_map(|r| r.variant.clone())
+        .collect();
+    assert_eq!(rows.len(), 13 * 3 * 4);
+    assert_eq!(
+        rows.into_iter().collect::<std::collections::BTreeSet<_>>(),
+        forms
+    );
 }
 
 fn fit_form(legs: u8, wide: u8, env: u8) -> Option<String> {
