@@ -323,6 +323,10 @@ own_codes! {
     /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
     /// `limits.state_retention_secs`.
     StateFull,
+    /// An order form an `msig` cannot sign on this DEX (CLI-SDK-0041 (2)): one the DEX itself checks, by an address's signature or
+    /// ERC-1271 (an outside sell token's order, a cancel in the DEX's domain, a liquidity order with an outside input or an
+    /// input position), and an `msig` has no address. Refused before a slot is asked.
+    MsigDexFormRefused,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
