@@ -95,7 +95,7 @@ pub fn vectors_pool_word_reads() -> usize {
 /// `R` and the memo are rebuilt from the slots of the named entry, never taken as bytes (ARCH-POS-0013). Only a
 /// transfer whose one receiver key is the token's `H_pool` is a pool deposit. `zether_y`: the UA's public Zether key
 /// `Y`, which parses those words when no Zether key is given (a full handle, or a spend handle without the key).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct RecoverInput<'a> {
     pub creator: bool,
     pub group: bool,
@@ -125,6 +125,8 @@ pub struct RecoverInput<'a> {
     pub versions: &'a [u64],
     pub entries: &'a [String],
 }
+
+name_alone!(RecoverInput<'a>);
 
 impl<'a> RecoverInput<'a> {
     /// The leaf word at `index`: the pages', else the one named by it.
@@ -199,7 +201,7 @@ pub enum LineRoot {
 }
 
 /// Where a line stops in the pages given.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LineEnd {
     /// The live note at this position (unspent in the pages).
     Live(u64),
@@ -213,6 +215,8 @@ pub enum LineEnd {
     /// returned as it was. Neither `NotFollowed` nor a fault.
     Waiting(u64),
 }
+
+name_alone!(LineEnd);
 
 /// A change position as the delivery input settles it (R6-1, R7-1).
 enum Settled<'a> {

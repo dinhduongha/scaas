@@ -261,21 +261,6 @@ pub struct ZetherAnonNote {
     pub kem_version: Option<u64>,
 }
 
-/// Without what names the line's deposit (`root`, `label`, `depositor`): beside the live note's position a log line would link
-/// the two (CLI-SDK-0002).
-impl core::fmt::Debug for ZetherAnonNote {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("ZetherAnonNote")
-            .field("position", &self.position)
-            .field("value", &self.value)
-            .field("live_value", &self.live_value)
-            .field("state", &self.state)
-            .field("exit", &self.exit)
-            .field("kem_version", &self.kem_version)
-            .finish_non_exhaustive()
-    }
-}
-
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -309,7 +294,7 @@ pub struct ZetherAnonAspLists {
 
 /// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
 /// `poolCredits[nf]` with the Zether account's key.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
@@ -317,8 +302,10 @@ pub struct ZetherAnonCredit {
     pub amount: ZetherAnonAmount,
 }
 
-// CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference
+// CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference, nor what tells which records are the wallet's
 crate::text::name_only!(
+    ZetherAnonNote,
+    ZetherAnonCredit,
     ZetherAnonTaxCredit,
     ZetherAnonTaxPayment,
     ZetherAnonTaxDetail
@@ -432,25 +419,7 @@ struct Line {
     depositor: Option<String>,
 }
 
-/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier.
-impl std::fmt::Debug for Line {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let line: Vec<&String> = self
-            .line
-            .as_object()
-            .into_iter()
-            .flat_map(|l| l.keys())
-            .collect();
-        f.debug_struct("Line")
-            .field("line", &line)
-            .field("entry", &self.entry)
-            .field("at", &self.at)
-            .field("label", &self.label)
-            .field("creator", &self.creator)
-            .field("depositor", &self.depositor)
-            .finish()
-    }
-}
+crate::text::name_only!(Line);
 
 impl Line {
     fn nullifier(&self) -> Option<W> {
@@ -1496,13 +1465,15 @@ pub(crate) async fn resend_opening(
 }
 
 /// Which live note a call means.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonNoteRef {
     /// [`ZetherAnonNote::root`]
     Root { root: u64 },
     /// the only live note of a label, `0x` + 64 hex
     Label { label: String },
 }
+
+crate::text::name_only!(ZetherAnonNoteRef);
 
 /// The pool as a scan just left it in the store: what a call that proves or signs over it takes, with nothing asked of a
 /// node from here on (ZAP-0056 "Building an entry reads nothing keyed").

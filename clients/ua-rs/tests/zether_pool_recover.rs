@@ -534,6 +534,7 @@ fn try_run_over(
             versions: o.versions.as_deref().unwrap_or(&[1]),
             entries,
         };
+        assert_eq!(format!("{input:?}"), "RecoverInput { .. }");
         match o.full {
             Some(f) => f.pool_recover(&input),
             None => sp.pool_recover(&input, zether.then_some(&key)),

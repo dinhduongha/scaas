@@ -68,7 +68,7 @@ pub struct PqzPoolTaxPay<'a> {
 
 /// The candidates of one step A, kept with its attempt (PPX-0050): from the pages the wallet already holds, never a read made for
 /// it, and never the present tree's for an earlier step A.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolTaxDeposits {
     /// `fee + feeL` of that step A.
     pub step_a_fees: u64,
@@ -80,6 +80,8 @@ pub struct PqzPoolTaxDeposits {
     /// The other ragequit entries of the spend log before step A.
     pub foreign_ragequits: u64,
 }
+
+name_alone!(PqzPoolTaxDeposits);
 
 /// How many deposits could have funded the payment, as a warning count: a bound in neither direction (PPX-0050).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -176,7 +178,7 @@ pub struct PqzPoolTaxConfirmed {
 }
 
 /// A landed step A as the wallet's pages give it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolTaxLanded {
     pub record: PqzPoolStepARecord,
     pub fee_b: u64,
@@ -184,13 +186,17 @@ pub struct PqzPoolTaxLanded {
     pub auditor_epoch: u64,
 }
 
+name_alone!(PqzPoolTaxLanded);
+
 /// A link still to build for a landed step A.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolTaxLink {
     pub sender: PqzPoolSender,
     pub link_commit: Elem,
     pub deposit_no: u32,
 }
+
+name_alone!(PqzPoolTaxLink);
 
 /// A taxed pool payment prepared and not yet proved, made by the two `prepare` calls alone.
 pub struct PqzPoolTaxPrepared {
@@ -213,7 +219,7 @@ impl core::fmt::Debug for PqzPoolTaxPrepared {
 }
 
 /// A taxed step B, proved. Public outputs only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolTaxBuilt {
     /// The entry's `PqzPoolPayWithTax`.
     pub op: Value,
@@ -223,6 +229,8 @@ pub struct PqzPoolTaxBuilt {
     pub stmt: Vec<u8>,
     pub proof: Vec<u8>,
 }
+
+name_alone!(PqzPoolTaxBuilt);
 
 /// A fee leg on a step A that pays, or paid, a public `feeB`.
 fn fee_mode(p: &TaxPayment, fee_b: u64) -> core::result::Result<(), TaxRefusal> {

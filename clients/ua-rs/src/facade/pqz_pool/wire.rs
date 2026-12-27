@@ -233,7 +233,7 @@ fn bundle(o: &Map<String, Value>) -> Result<PqzPoolBundle> {
 }
 
 /// A resend whose form passed (PQP-0039): its position, the request's KEM version and the delivery's two sealed fields.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolResend {
     pub(crate) chain_uid: [u8; 32],
     pub(crate) token: [u8; 20],
@@ -243,6 +243,8 @@ pub struct PqzPoolResend {
     pub(crate) kem_ct: Vec<u8>,
     pub(crate) sealed_note: Vec<u8>,
 }
+
+name_alone!(PqzPoolResend);
 
 impl PqzPoolResend {
     /// A resend's named fields, by length, then its integers (`depositNo = 2^64 − 1` and `leafIndex = 2^32 − 1` are the

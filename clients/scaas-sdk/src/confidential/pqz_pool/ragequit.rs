@@ -111,13 +111,15 @@ crate::text::name_only!(
 );
 
 /// The handoff: the complete `PqzPoolRagequit` the owner proved over, and the proof.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Handoff {
     pub op: Value,
     /// `0x` hex
     pub proof: String,
 }
+
+crate::text::name_only!(Handoff);
 
 /// What the depositor's wallet knows and reads itself, at one final block.
 #[derive(Clone, PartialEq, Eq)]

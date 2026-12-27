@@ -110,16 +110,18 @@ pub struct PublicDepositArgs<'a> {
 }
 
 /// Under `LINEAGE`, the opening of a deposit for another owner, sealed on its own, named by its label and built leaf.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OutgoingEntry {
     pub label: Word,
     pub leaf: Word,
     pub entry: String,
 }
 
+name_alone!(OutgoingEntry);
+
 /// What [`ZetherPoolSpend::deposit_public`] gives: the signed struct, the entry's named fields, the public outputs, the
 /// signature (none when built for an `msig`'s attestation first) and the outgoing entry.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PublicDeposit {
     /// The `ZetherPoolDepositPublic` signed; its message holds the signed fields (`chainUid`, `deliveryHash`).
     pub typed: TypedData,
@@ -130,6 +132,8 @@ pub struct PublicDeposit {
     pub signature: Option<DepositSignature>,
     pub outgoing: Option<OutgoingEntry>,
 }
+
+name_alone!(PublicDeposit);
 
 /// The build's draws: `ρ`'s salt, the encapsulation's `m` and `e`, the outgoing entry's IV.
 pub(super) struct Draws {

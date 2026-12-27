@@ -90,12 +90,14 @@ pub struct PqzPoolRagequitArgs<'a> {
 }
 
 /// A link record as read: the withdraw's nullifier, its nullifier record's salt, `linkCommit`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolLinkRecord {
     pub nullifier: Elem,
     pub salt: [u8; 16],
     pub link_commit: Elem,
 }
+
+name_alone!(PqzPoolLinkRecord);
 
 /// A link to build.
 pub struct PqzPoolLinkArgs<'a> {
@@ -111,7 +113,7 @@ pub struct PqzPoolLinkArgs<'a> {
 }
 
 /// A link, proved: `op` the entry's `PqzPoolLinkOpen`, `u` and `v` the `PqzPoolLink` in the stored form. Public outputs only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolLinkBuilt {
     pub op: Value,
     pub stmt: Vec<u8>,
@@ -119,6 +121,8 @@ pub struct PqzPoolLinkBuilt {
     pub u: Vec<u8>,
     pub v: Vec<u8>,
 }
+
+name_alone!(PqzPoolLinkBuilt);
 
 /// `linkHash = keccak256(abi.encode(PqzPoolLink(u, v)))` of the stored forms (PQP-0029): the struct's offset, then its
 /// fields.

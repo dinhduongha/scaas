@@ -300,8 +300,175 @@ mod debug_holds_no_amount {
             }],
         };
         assert_eq!(format!("{out:?}"), "PqzPoolRecovered { .. }");
+        own_records();
         #[cfg(feature = "zether")]
         zether_answers();
+    }
+
+    /// `Debug` of each value is its type's name alone.
+    macro_rules! alone {
+        ($($t:ident $({ $($f:tt)* })?),+ $(,)?) => {
+            $(assert_eq!(format!("{:?}", $t $({ $($f)* })?), concat!(stringify!($t), " { .. }"));)+
+        };
+    }
+
+    /// The PQZ pool's other values that hold a deposit number, a leaf index, a nullifier or a salt of the wallet's own.
+    fn own_records() {
+        use crate::facade::pqz_pool::tree::{TreeFollow, TreePath, TREE_DEPTH};
+        use crate::facade::pqz_pool::{
+            Line, MemoId, PqzPoolDeliveryAt, PqzPoolDepositComplete, PqzPoolDepositWords,
+            PqzPoolHiddenDeposit, PqzPoolIdentity, PqzPoolLineEnd, PqzPoolLineWords,
+            PqzPoolLinkBuilt, PqzPoolLinkRecord, PqzPoolPublicDepositBuilt, PqzPoolResend,
+            PqzPoolSender, PqzPoolStepARecord, PqzPoolTaxBuilt, PqzPoolTaxDeposits,
+            PqzPoolTaxLanded, PqzPoolTaxLink, PqzPoolWaits, PqzPoolWithdrawBuilt, Spent,
+        };
+        let none = Vec::new;
+        let sender = PqzPoolSender {
+            relayer: [0; 20],
+            fee_recipient: [0; 32],
+            valid_until_block: 1,
+        };
+        let record = PqzPoolStepARecord {
+            nullifier: [7; 8],
+            salt: [8; 16],
+            cw: [0; 8],
+            w_memo: [0; 8],
+            recipient: [0; 32],
+        };
+        assert_eq!(format!("{record:?}"), "PqzPoolStepARecord { .. }");
+        let spent = Spent {
+            chain_uid: [0; 32],
+            token: [0; 20],
+            nf: [7; 8],
+            salt: [8; 16],
+        };
+        assert_eq!(format!("{spent:?}"), "Spent { .. }");
+        alone!(
+            PqzPoolTaxLink {
+                sender,
+                link_commit: [5; 8],
+                deposit_no: 6
+            },
+            PqzPoolTaxLanded {
+                record,
+                fee_b: 0,
+                auditor_epoch: 1
+            },
+            PqzPoolTaxDeposits {
+                step_a_fees: 0,
+                admitted: vec![(6, None)],
+                own_ended: vec![6],
+                foreign_ragequits: 0
+            },
+            PqzPoolLinkRecord {
+                nullifier: [7; 8],
+                salt: [8; 16],
+                link_commit: [5; 8]
+            },
+            PqzPoolDeliveryAt {
+                chain_uid: [0; 32],
+                token: [0; 20],
+                deposit_no: 6,
+                kem_version: 1,
+                kem_ct: none(),
+                sealed_note: none(),
+                commitment: None,
+                leaf: Some([4; 8])
+            },
+            PqzPoolResend {
+                chain_uid: [0; 32],
+                token: [0; 20],
+                deposit_no: 6,
+                leaf_index: 4,
+                kem_version: 1,
+                kem_ct: none(),
+                sealed_note: none()
+            },
+            PqzPoolLineWords {
+                deposit_count: 9,
+                deposit: (
+                    6,
+                    PqzPoolDepositWords {
+                        commitment: [0; 8],
+                        leaf_index: 4,
+                        source: 1,
+                        status: 2
+                    }
+                ),
+                credit: None
+            },
+            TreeFollow {
+                index: 4,
+                leaf: None,
+                siblings: [None; TREE_DEPTH]
+            },
+            TreePath {
+                index: 4,
+                leaf: [4; 8],
+                siblings: [[0; 8]; TREE_DEPTH]
+            },
+        );
+        // what a proving call answers: the entry's struct names the deposit or the nullifier
+        let op = serde_json::json!({"depositNo": "6", "nullifier": "7", "salt": "8"});
+        let (stmt, proof) = (none(), none());
+        alone!(
+            PqzPoolHiddenDeposit {
+                stmt: none(),
+                proof: none(),
+                p: 1,
+                own_tag: [0; 32],
+                memo: none(),
+                salt: [8; 16],
+                commitment: [0; 8],
+                delivery: op.clone(),
+                op_memo_hash: [0; 32],
+                auth: op.clone(),
+                digest: [0; 32],
+                key_version: 1,
+                pqz_key_hash: [0; 32],
+                signature: None
+            },
+            PqzPoolDepositComplete {
+                stmt: none(),
+                proof: none(),
+                note_in: op.clone(),
+                leaf: [4; 8]
+            },
+            PqzPoolPublicDepositBuilt {
+                deposit: op.clone(),
+                digest: [0; 32],
+                signature: None
+            },
+            PqzPoolWithdrawBuilt {
+                op: op.clone(),
+                stmt: none(),
+                proof: none(),
+                out: None
+            },
+            PqzPoolLinkBuilt {
+                op: op.clone(),
+                stmt: none(),
+                proof: none(),
+                u: none(),
+                v: none()
+            },
+            PqzPoolTaxBuilt {
+                op: op.clone(),
+                out: op,
+                stmt,
+                proof
+            },
+        );
+        for id in [PqzPoolIdentity::Deposit(6), PqzPoolIdentity::Leaf(4)] {
+            assert_eq!(format!("{id:?}"), "PqzPoolIdentity { .. }");
+        }
+        let end = PqzPoolLineEnd::Waiting {
+            position: 4,
+            on: PqzPoolWaits::Leaf,
+        };
+        assert_eq!(format!("{end:?}"), "PqzPoolLineEnd { .. }");
+        assert_eq!(format!("{:?}", MemoId::Deposit([8; 16])), "MemoId { .. }");
+        assert_eq!(format!("{:?}", Line::RhoChange(spent)), "Line { .. }");
     }
 
     /// The Zether pool's, beside.
@@ -380,6 +547,51 @@ mod debug_holds_no_amount {
             stale: vec![13],
         };
         assert_eq!(format!("{import:?}"), "ImportOut { .. }");
+        use crate::facade::zether_pool::tree::{AspPath, PathFollow, DEPTH};
+        use crate::facade::zether_pool::typed::PoolTyped;
+        use crate::facade::zether_pool::wire::Resend;
+        use crate::wallet::{LabelRecord, OutgoingEntry, Ragequit};
+        alone!(
+            PathFollow {
+                index: 4,
+                leaf: None,
+                siblings: [None; DEPTH]
+            },
+            AspPath {
+                position: 4,
+                siblings: [[0; 32]; DEPTH]
+            },
+            Resend {
+                chain_uid: [0; 32],
+                token: [0; 20],
+                leaf_index: 4,
+                kem_version: 1,
+                kem_ct: vec![],
+                sealed_note: vec![]
+            },
+            LabelRecord {
+                depositor: [1; 32],
+                source: 2,
+                nonce: 4
+            },
+            OutgoingEntry {
+                label: [5; 32],
+                leaf: [4; 32],
+                entry: "entry".into()
+            },
+            Ragequit {
+                circuit_id: 1,
+                fields: serde_json::json!({"label": "5", "nullifier": "7"}),
+                public: vec![]
+            },
+            PoolTyped {
+                statement: None,
+                ctx: Some([7; 32]),
+                signed: None,
+                purpose: None
+            },
+        );
+        assert_eq!(format!("{:?}", LineEnd::Live(6)), "LineEnd { .. }");
     }
 
     /// The Zether pool's types, beside: one rule for both pools' logs (Zether ≠ PQZ: nothing here calls Zether code).

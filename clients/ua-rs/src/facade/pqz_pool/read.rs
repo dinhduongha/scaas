@@ -135,11 +135,13 @@ pub struct PqzPoolPages<'a> {
 }
 
 /// A kept entry's key (P-4): a deposit's delivery by its deposit number, a withdraw's change by its leaf index.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PqzPoolIdentity {
     Deposit(u64),
     Leaf(u32),
 }
+
+name_alone!(PqzPoolIdentity);
 
 /// An accepted note's public outputs (never `ρ`, never `seedLeg`).
 #[derive(Clone, Copy, PartialEq, Eq)]

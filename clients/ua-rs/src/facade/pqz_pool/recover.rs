@@ -112,7 +112,7 @@ pub struct PqzPoolSpendWords<'a> {
 }
 
 /// How far a delivery log was read for a change's position, all below it closed (public, of one length).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolCarry {
     pub position: u32,
     /// `poolDeliveryCount()` of the read it belongs to.
@@ -120,6 +120,8 @@ pub struct PqzPoolCarry {
     /// The ordinal the next fragment starts at.
     pub next: u64,
 }
+
+name_alone!(PqzPoolCarry);
 
 /// What a recovery reads, all of one read (module doc).
 #[derive(Clone, Copy)]
@@ -193,7 +195,7 @@ pub enum PqzPoolWaits {
 }
 
 /// Where a line stops in this read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PqzPoolLineEnd {
     /// Its last note is not spent in the records given.
     Live,
@@ -210,6 +212,8 @@ pub enum PqzPoolLineEnd {
     /// The records are not this line's: its commitment, leaf, amount or change does not rebuild.
     Dropped,
 }
+
+name_alone!(PqzPoolLineEnd);
 
 /// A line over this read.
 #[derive(Clone, PartialEq, Eq)]

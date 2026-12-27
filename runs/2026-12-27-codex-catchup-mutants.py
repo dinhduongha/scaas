@@ -155,6 +155,19 @@ TASKS = {
             SHOWN,
             "debug_of_a_wallets_answer_links_no_records",
         ),
+        (
+            "a-link-prints-its-deposit",
+            [
+                (UA + "facade/pqz_pool/tax.rs", "name_alone!(PqzPoolTaxLink);\n", ""),
+                (
+                    UA + "facade/pqz_pool/tax.rs",
+                    "pub struct PqzPoolTaxLink {",
+                    "#[derive(Debug)]\npub struct PqzPoolTaxLink {",
+                ),
+            ],
+            SHOWN,
+            "PqzPoolTaxLink { sender",
+        ),
         # S2-04
         (
             "credit-value-from-the-note",
