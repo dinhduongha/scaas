@@ -1,33 +1,42 @@
 # The wrappers' readers of the Zether pool's rows (zether-pool L6 Task 14: ZAP-0076, ZAP-0079, ZAP-0086, RFP-0004).
-# Read from the tree at dc2c97f71; UNAUDITED. One line: wrapper | entry point | reader test | list. An entry point is a command of
+# Read from the tree at 4a39633d6 and the commit that last changed this file; UNAUDITED.
+# One line: wrapper | entry point | reader test | list. An entry point is a command of
 # `POOL_COMMANDS` (clients/ua-rs/src/facade/zether_pool/cmd.rs, 55), then the rows read through ua-c's test-only library (a
 # secret's value or fixed randomness, never through the command), then what is no command. A test is named by its path under
 # clients/<wrapper>/. [refusals]: a list with refusals, read with its count and each row's exact code. `none`: no test of the
 # wrapper calls it by name; the command is still in the wrapper's list, which its line `the command list` holds to ua-rs's.
 #
-# What was run here: ua-py's tests.test_pool over a debug build of ua-c from another tree of this round (same cmd.rs), 43 tests: 30 passed, 13 errors,
-# each for ua-c's test-only library, which was not built here (a missing one is an error, never a skip); ua-c's command list,
+# What was run here: ua-py's tests.test_pool over a debug build of ua-c from another tree of this round (same cmd.rs),
+# 43 tests: 30 passed, 13 errors, each for ua-c's test-only library, which was not built here (a missing one is an error, never a skip); ua-c's command list,
 # passed. One row's outcome replaced in memory (delivery.json sealing.requests `genuine`, accept -> Argument): ua-py's
-# test_request_rows red, green again with the row restored. Every other wrapper's test: not run here, CI runs it. The same
+# test_request_rows red, green again with the row restored. ua-qt's: finding 2. Every other wrapper's test: not run here, CI runs it. The same
 # replacement for the other wrappers, killed at the commits they name: runs/2026-12-09-zether-pool-l3-25-mutants.txt
 # (`*-outcome-replaced`), and ua-dart's, runs/2026-12-09-zether-pool-l3-25b-mutants.txt (`list-row-replaced`).
 # The refusal lists' readers are also held by scripts/vector_refusals.py --check: 34 lines, 21 files, 0 errors.
 #
-# Findings, for L3 (Task 25), none fixed here but the first:
-# 1. The seven command lists asserted 54 names while ua-rs had 55 (`poolDepositLeaf`, L6 Task 24): fixed in dc2c97f71.
-# 2. ua-qt runs four of ua-cxx's pool readers for the lists QML does not reach, and state_read, but not `derivation_rows`,
-#    `delivery_rows` (its opened control), `entry_rows` or `proving_end_to_end` (the foreach of clients/ua-qt/CMakeLists.txt).
-#    ZAP-0079 asks every wrapper to read the derivation and delivery rows, so these have no reader over ua-qt's build:
-#   poolAddress, poolOpenDelivery, poolDepositPublic, poolRagequit, entry: withdraw, entry: hidden deposit,
-#   entry: ragequit, payment KEM key
-# 3. 23 commands are called by no wrapper's test. ZAP-0079 names no wrapper as reader of the tree, record or recovery rows; for
-#    the seal of a delivery and the key of a sealed record, the rows are read through the test-only library and the command itself is not called:
-#   poolNoteTree, poolAssociationTree, poolAssociationLeaf, poolPathRoot, poolDepositLeaf, poolCosignDepositPublic,
-#   poolSignGroupKemRecord, poolSignGroupRequest, poolCosignPaymentRequest, zetherPoolLinkRead,
-#   zetherPoolDepositRead, poolIssueRequest, poolSealDelivery, poolDummyDelivery, poolKeptRead, poolSealRecord,
-#   poolOpenRecord, poolOutgoingName, poolImport, poolResend, poolRecover, poolDepositHidden, poolWithdraw
-# 4. 5 signing commands are called by ua-dart-frb's `signing_path` alone, by no test of the other six:
+# Findings
+# 1. The command lists of the seven signing wrappers asserted 54 names while ua-rs had 55 (`poolDepositLeaf`, L6 Task 24):
+#    fixed in dc2c97f71.
+# 2. ua-qt's build ran no reader of the pool addresses, the payment KEM keys, the opened delivery and the entry rows, nor the
+#    proving end to end: ua-cxx's `derivation_rows`, `delivery_rows`, `entry_rows` and `proving_end_to_end` are now in the
+#    foreach of clients/ua-qt/CMakeLists.txt, in the commit that adds this sentence.
+#    Run on Qt 6.12.0: the 22 `pool_cxx_*` tests pass, 0 fail; `entry_rows` takes 105 s, `proving_end_to_end` 9 s. `tst_ua` (QML) not run.
+# 3. 23 commands are called by no wrapper's test, and none is needed (controller 2026-12-27): every wrapper sends a command by
+#    its name through one door, whose code does not depend on the name; its list of names and their count are held to ua-rs's;
+#    ua-rs sends every command through that door for its allow-list and its refusals (`zether_pool_cmd.rs`) and tests the call
+#    behind each. A valid body goes through the door by name in ua-rs's tests or in the SDK's code for 14 of them:
+#   poolNoteTree, poolAssociationLeaf, poolPathRoot, poolDepositLeaf, poolSignGroupRequest, poolCosignPaymentRequest,
+#   poolIssueRequest, poolSealRecord, poolOpenRecord, poolImport, poolResend, poolRecover, poolDepositHidden, poolWithdraw
+#    and for nine nowhere: the call behind the command is tested, the command's own decoding of a valid body is not:
+#   poolAssociationTree, poolCosignDepositPublic, poolSignGroupKemRecord, zetherPoolLinkRead, zetherPoolDepositRead,
+#   poolSealDelivery, poolDummyDelivery, poolKeptRead, poolOutgoingName
+# 4. Five signing commands are called by ua-dart-frb's `signing_path` alone; the reason of 3 holds for the other six wrappers:
 #   poolSignRagequit, poolSignAspRoot, poolSignExclude, poolSignPaymentKemRecord, poolSignPaymentRequest
+#
+# A sentence of the L6 plan that is wrong, of Task 19 and no matter of the wrappers: "without the word the review printed it is
+# `TaxReadUnconfirmed`". A build with no `--confirm` is `Argument` (a flag the command needs; nothing read, proven or sent; ruled
+# right by the controller 2026-12-27); another word than the review's is `TaxReadUnconfirmed`. Test:
+# clients/scaas-cli/tests/zether_tax.rs::built_on_the_printed_word_alone.
 ua-c | poolTypeString | tests/test_vectors.py::test_typehashes | zether-pool/typed.json typehashes
 ua-c | poolTypedDepositHidden | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
 ua-c | poolTypedDepositPublic | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
@@ -195,12 +204,12 @@ ua-qt | poolSignPaymentKemRecord | none | -
 ua-qt | zetherPoolLinkRead | none | -
 ua-qt | zetherPoolDepositRead | none | -
 ua-qt | poolViewKeyImport | CMakeLists.txt::view_key_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeyImport [refusals]
-ua-qt | poolAddress | none | -
+ua-qt | poolAddress | CMakeLists.txt::derivation_rows (ua-cxx, over this build) | zether-pool/derivations.json seeds
 ua-qt | poolIssueRequest | none | -
 ua-qt | poolSignPaymentRequest | none | -
 ua-qt | poolSealDelivery | none | -
 ua-qt | poolDummyDelivery | none | -
-ua-qt | poolOpenDelivery | none | -
+ua-qt | poolOpenDelivery | CMakeLists.txt::delivery_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.control
 ua-qt | poolKeptRead | none | -
 ua-qt | poolSealRecord | none | -
 ua-qt | poolOpenRecord | none | -
@@ -210,19 +219,19 @@ ua-qt | poolImport | none | -
 ua-qt | poolResend | none | -
 ua-qt | poolRecover | none | -
 ua-qt | poolViewKeyExport | CMakeLists.txt::view_key_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeys
-ua-qt | poolDepositPublic | none | -
+ua-qt | poolDepositPublic | CMakeLists.txt::proving_end_to_end (ua-cxx, over this build) | no list: built, proved under the release keys
 ua-qt | poolDepositHidden | none | -
 ua-qt | poolWithdraw | none | -
-ua-qt | poolRagequit | none | -
+ua-qt | poolRagequit | CMakeLists.txt::proving_end_to_end (ua-cxx, over this build) | no list: built, proved under the release keys, the proof verified
 ua-qt | poolCustodyAttest | CMakeLists.txt::custody_attest_rows (ua-cxx, over this build) | zether-pool/typed.json custody.attesting [refusals]
 ua-qt | test-only library: sealed delivery | CMakeLists.txt::delivery_secret_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.rows
 ua-qt | test-only library: openings | CMakeLists.txt::delivery_secret_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.openings [refusals]
 ua-qt | test-only library: view key, malformed | CMakeLists.txt::derivation_secret_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeyMalformed [refusals]
 ua-qt | test-only library: derived secrets | CMakeLists.txt::derivation_secret_rows (ua-cxx, over this build) | zether-pool/derivations.json, the secret values
-ua-qt | test-only library: entry: withdraw | none | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
-ua-qt | test-only library: entry: hidden deposit | none | zether-pool/entries.json, one row
-ua-qt | test-only library: entry: ragequit | none | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
-ua-qt | payment KEM key | none | zether-pool/derivations.json paymentKem
+ua-qt | test-only library: entry: withdraw | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-qt | test-only library: entry: hidden deposit | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/entries.json, one row
+ua-qt | test-only library: entry: ragequit | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-qt | payment KEM key | CMakeLists.txt::derivation_rows (ua-cxx, over this build) | zether-pool/derivations.json paymentKem
 ua-qt | registration arguments | tests/tst_pool.qml::test_registration_calldata_rows | ua/portable.json registrationCalldata
 ua-qt | the class (b) digest door | tests/tst_pool.qml::test_class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
 ua-qt | the command list | tests/tst_pool.qml::test_commands_are_the_facade_list | cmd.rs POOL_COMMANDS
