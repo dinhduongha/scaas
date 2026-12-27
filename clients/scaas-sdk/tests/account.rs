@@ -686,6 +686,33 @@ async fn restore_reads_a_whole_bool_word() {
     );
 }
 
+/// An account whose registration only waits in the pool is not restored: it may never be mined. A later restore finds it.
+#[tokio::test(flavor = "multi_thread")]
+async fn restore_reads_no_waiting_registration() {
+    let ua = ua_at(0x0101, 0, 0);
+    let asked = format!(
+        "{}{}",
+        &alloy::hex::encode_prefixed(scaas_ua::keccak256(b"isRegistered(bytes32)"))[..10],
+        &ua[2..]
+    );
+    let yes = format!("0x{:064x}", 1);
+    for (registered, n) in [(vec![], 0), (vec![ua.clone()], 1)] {
+        let mut f = Arc::into_inner(fake(&registered, &[])).unwrap();
+        f.waiting = vec![(REGISTRY.to_ascii_lowercase(), asked.clone(), yes.clone())];
+        let url = serve(Arc::new(f)).await;
+        let (s, _m, seed) = with_seed(&[url]).await;
+        let a = s.account();
+        let found = a.restore(Restore {
+            seed,
+            chain: "local-testnet".into(),
+            kinds: vec![0x0101],
+            account: 0,
+            gap: 3,
+        });
+        assert_eq!(found.await.unwrap().len(), n);
+    }
+}
+
 // --- the registry line (spec 2026-11-19-registry-verify-only-kinds §11, §12; CTR-UA-0065) ---
 
 const GEN1: &str = "0x5ca00000000000000000000000000000000000b1";
