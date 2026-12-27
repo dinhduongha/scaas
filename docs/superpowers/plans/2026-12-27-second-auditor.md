@@ -22,11 +22,12 @@ verifier service, the deploy scripts and gas rows. EVM only; the other families 
 confidential kinds (spec §10). L5 to L7 are frames (task F).
 
 **Rules of the round.** Zether and PQZ are two streams with their own tasks, reviews and reports. The common tasks
-(N1, X1, X2, X3) are each done in two parts, one per scheme, with their own commits and report lines; the Zether
-part of a common task does not wait for the PQZ part or the reverse. Heavy commands through `scripts/capped`, foreground. Each task runs its own suites at the default set,
-its mutants through `scripts/mutant_guard.py` and every pin it moves (old → new in the commit); the full CI run
-(`ci-full`) once at the round's end on the final tree. A negative test stands beside its positive control and
-changes one thing. A finding is verified before it is fixed. Cryptographic code stays `UNAUDITED` in every report.
+(N1, X1, X2, X3) are each done in two parts, one per scheme, with their own commits and report lines; the Zether part
+of a common task does not wait for the PQZ part or the reverse. Heavy commands through `scripts/capped`, foreground.
+Each task runs its own suites at the default set, its mutants through `scripts/mutant_guard.py` and every pin it moves
+(old → new in the commit); the full CI run (`ci-full`) once at the round's end on the final tree. A negative test
+stands beside its positive control and changes one thing. A finding is verified before it is fixed. Cryptographic code
+stays `UNAUDITED` in every report.
 
 ## Order and what waits
 
@@ -50,8 +51,9 @@ flowchart TD
   PK --> V[V1 verifier service]
 ```
 
-- **Parallel:** the Zether core (Z1 to Z3) and task 0 start together; P1 starts after task 0's proof sizes; the two contract streams run side by
-  side after the owner's word on task 0; within PQZ, P2, P3 and P4 are independent after P1.
+- **Parallel:** the Zether core (Z1 to Z3) and task 0 start together; P1 starts after task 0's proof sizes; the two
+  contract streams run side by side after the owner's word on task 0; within PQZ, P2, P3 and P4 are independent after
+  P1.
 - **Before the contract freeze:** tasks 0, Z1 to Z9 (Z6's largest `M` back in Z1's table), ZR, P1 to P12, P7p, PR, PC,
   X1 and the pins of X2 that a deployment fixes (link closure, environment pins) (entries, typehashes, storage, ids,
   vectors). Signers, SDK, node and verifier service may land after it; they change no contract.
@@ -112,7 +114,8 @@ Throw-away probes; nothing of them is merged. Results go to the owner with numbe
   (kind test), the built link (the recipient field), the spend-log view; and the two built clients that refuse an
   unknown kind or event.
 - Gate: the owner rules on size (spec §14, question 3), on the merged payout (question 2) and on the taxed form
-  (question 1) before Z5 or P8 start, and on any form past a proof or input limit before P1. Ask before the gas runs: other heavy work skews them.
+  (question 1) before Z5 or P8 start, and on any form past a proof or input limit before P1. Ask before the gas runs:
+  other heavy work skews them.
 
 ## Every contract task (Z5 to Z9, P8 to P12)
 
@@ -182,6 +185,9 @@ routing; every entry declared in the ABI.
 
 ### Z5 — L2: record, list, stored forms, views (SAU-0034, SAU-0035, SAU-0038)
 
+- [ ] The three Zether records as SAU-0038 gives them, byte for byte, with their lengths: the transfer's `R2`, the
+  taxed `R2` with its memo, tax record and envelope data, the pool credit's `R_w2`; the views per scheme (the
+  record whole in both record modes, the memo by a view of its own, the paged view of the pool's credits with C).
 - [ ] Properties: every stored form of the spec is in a mapping of its own; the two record words and the list entry
   are written exactly once per landing; the meta word holds the landing's block and the payer's counter (0 on a
   pool payout); the reference's word is written for a `payId` that is not 0 and never for 0, and
@@ -226,17 +232,23 @@ routing; every entry declared in the ABI.
   `payId` and `cWa2`, reduced for the circuit, whole in the credit transcript); the state's copy by `auditorMode`,
   read from `cWa` (SAU-0003: `FULL` requires it, `NONE` refuses it, `OPTIONAL` takes both), `dWa` and `cWa2` never
   `O`; the credit record with `cWa2` in its own mapping; the party set of a pool payout (the payee and, with the copy,
-  the shared auditor; no payer to compare); the reference's word under the nullifier; the nullifier word's kind 4;
-  no payer and no auditor link for C. Tests: rows 5 (the pool's cases), 7, 8 (the pool's three modes, with and
-  without the copy), 9, 19 (the Zether line: kind 4, a wallet of before the release refusing the page), 23 (the
-  recipient unchecked, as the twin). Mutants: `ctx` without `secondAuditorUA`; the bare
-  `hashStruct` as the public input; the presence read from `dWa`; `OPTIONAL` held to `FULL`'s rule.
+  the shared auditor; no payer to compare); the reference's word under the nullifier; the nullifier word's kind 5 (4
+  is the taxed withdraw's); no payer and no auditor link for C. Tests: rows 5 (the pool's cases), 7, 8 (the pool's
+  three modes, with and without the copy), 9, 19 (the Zether line: kind 5, under which the built recovery reads no
+  credit and no taxed record), 23 (the recipient unchecked, as the twin). Mutants: kind 4 written for a payout with C;
+  `ctx` without `secondAuditorUA`; the bare `hashStruct` as the public input; the presence read from `dWa`; `OPTIONAL`
+  held to `FULL`'s rule.
 
 ### Z9 — L2: the new `ZetherDisclosure` (SAU-0050)
 
 - [ ] A new stateless deployment named by the release's `disclosure()`. Properties: the four built kinds byte for
-  byte as today on built entries; every kind reads the record words to pick the layout; kind 4 on C's copy; a
-  taxed leg without a copy refused by name; a pool credit has no path. Tests: rows 11, 15, 17 (the opening kind).
+  byte as today on built entries; every kind reads the record words to pick the layout and the record through
+  `secondAuditorEntry`; kind 4 on C's copy, `Y_c` taken from the opening and held to the record word, no key
+  source read; C's kind on a taxed leg without a copy refused by name; a pool credit has no path, and C's
+  off-chain opening of one has the challenge SAU-0050 fixes.
+- Tests: rows 11 (the Zether lines: another key refused; the shared key replaced and the old entry still opened),
+  15, 17 (the opening kind). Mutants: a key source read in place of the opening's `Y_c`; the leg left out of the
+  challenge.
 
 ### Z10 — L3: `ua-rs`, `clientkeys` (spec §9 L3, SAU-0040, SAU-0042)
 
@@ -244,7 +256,10 @@ routing; every entry declared in the ABI.
   `feeRecipient`; every reader of a Zether entry takes the two second-auditor words as a required input; C's reader
   with the conditions of SAU-0040 and the outcomes of SAU-0042 (the landing's block, a named payer held to `ref`
   by the counter, the reference from state); the payee's read from the credit index or the pool's pages; C's
-  disclosure; `clientkeys` equal on every vector.
+  disclosure, whose prover runs the reader's refusals first; the two layers of SAU-0040 (the reading layer gives
+  raw words and a named location, `ua-rs` reads no chain; C's role check in place of the state's auditor's); an
+  `msig` as C: each member checks before it gives its share; the pool recovery takes kind 5 and the paged view of
+  the credits with C; `clientkeys` equal on every vector.
 - Tests: rows 9 (reader side), 10, 12 (signer part), 15 (readers), 20 does not apply (PQZ). Mutants: reader deriving
   the form from a length; reader using its secret before the record check.
 
@@ -260,12 +275,16 @@ routing; every entry declared in the ABI.
 
 ### P1 — `pqz-core`: the set constant, ids, ops, statements (SAU-0021, SAU-0025)
 
-- [ ] `S_AUD2` in each `set.toml` (the owner's parameter: question 5 first), the four ids, ops 18 to 21, the ABDLOP
-      codes and the op tags, all generated; `pqz-stmt` encoders and decoders of every form and of C's disclosure
-      (`kind` 3 under the new id only). Properties: no existing constant, id, digest row or vector moves; `(M, A)`
-      read from the words before the length; none of the four taxed forms with both auditors generated at
-      `n2048-kmax1024` (`S` 0 and 1) and each refused by name; the test that used 18 as the unknown op moves to a free
-      number. **The contracts' `PqzSet.sol` is installed here**, generated with `S_AUD2` (never edited): the gate's
+- [ ] `S_AUD2` in each `set.toml` (the owner's parameter: question 5 first), the ids (the two pool ids only at a set
+      that has a pool: the zero constant, no digest row and no form at `n2816-kmax65536`, as its built pool ids), ops
+      18 to 21, the ABDLOP codes and the op tags, all generated, the pool's tags one per variant (two for op 20, four
+      for op 21) with one layout each in the digest rows; `pqz-stmt` encoders and decoders of every form, `R_TXS2`'s
+      statement as SAU-0023 writes it, and of C's disclosure (`kind` 3 under the new id only), each codec keeping its
+      own refusal names. Properties: no existing constant, id, digest row or vector moves; `(M, A)` read from the
+      words before the length; none of the four taxed forms with both auditors generated at `n2048-kmax1024` (`S` 0
+      and 1) and each refused by name; the two tests that take 18 as the unknown op (`stmt`'s pool test, `ffi`'s
+      common test) move to a number that stays unknown; every pair of the ids a set generates differs (a test over all
+      pairs). **The contracts' `PqzSet.sol` is installed here**, generated with `S_AUD2` (never edited): the gate's
       `gen_set.py --all --check` compares the installed copy, so it is in place before P6 and P7 only checks it; the
       per-set forge run with it (on CI) shows no built pin moved.
 - [ ] **Capacities, generated.** Every capacity the relations size themselves by (groups, `R_q`-linear rows,
@@ -288,21 +307,22 @@ routing; every entry declared in the ABI.
 
 ### P2 — `pqzl`: `R_TXM2`, `R_TXS2` (SAU-0020, SAU-0022, SAU-0023)
 
-- [ ] Rust production prover, generic and specialised verifiers, wasm32, and the C oracle. Properties: C's row is
-  the state's row on `pk_c` at the leg's window; groups of `S_AUD` or `S_AUD2` legs by `A`; hints per group as
-  SAU-0021's table; `e2_c` drawn last in the group; the equal-key guard before any ciphertext leaves; ciphertexts
-  equal to the built form's only under the same group membership and accepted sampling counter (SAU-0022; at
-  `M = 4`, `A = 0` they differ at `n2048-kmax1024` and `n2304-kmax4096`); every form inside P1's capacities in Rust
-  and in the C oracle, its two records present and met.
+- [ ] Rust production prover, generic and specialised verifiers, wasm32, and the C oracle. Properties: C's row is the
+  state's row on `pk_c` at the leg's window; groups of `S_AUD` or `S_AUD2` legs by `A`; hints per group as SAU-0021's
+  table; `e2_c` drawn last in the group and, in `R_TXS2`, last from `seed_leg`; the equal-key guard before any
+  ciphertext leaves; ciphertexts equal to the built form's only under the same group membership and accepted sampling
+  counter (SAU-0022; at `M = 4`, `A = 0` they differ at `n2048-kmax1024` and `n2304-kmax4096`); every form inside P1's
+  capacities in Rust and in the C oracle, its two records present and met.
 - Tests: rows 2, 3, 4 (PQZ). Mutants: C's copy at window 0 for every leg; group size `S_AUD` with `A = 1`; the
   equal-key guard off; digits of C's row untied from the payee's. Reports the measured proof and statement bytes of
-  every form against task 0's figures and the two limits; a form past a limit returns to the owner. Proof vectors and negatives of both relations at
-  the four sets generated here, into the directories the gate's `vectors` and `ffi` steps read. **Same class everywhere:** each mutant in Rust,
-  C, wasm32, generic and specialised verifiers.
+  every form against task 0's figures and the two limits; a form past a limit returns to the owner. Proof vectors and
+  negatives of both relations at the four sets generated here, into the directories the gate's `vectors` and `ffi`
+  steps read. **Same class everywhere:** each mutant in Rust, C, wasm32, generic and specialised verifiers.
 
 ### P3 — `pqzl`: `R_TX_TAX2` (SAU-0024)
 
-- [ ] The eight built forms each with C on the payee's leg; `S = 1` through the payment group's seed; every form
+- [ ] The eight built forms each with C on the payee's leg; `S = 1` through the payment group's seed, `e2_c` drawn
+  last in that group; every form
   inside P1's capacities on both sides, its two records present and met. Tests: rows 2, 3, 4 on the taxed forms;
   the four forms with both refused at `n2048-kmax1024`, `S = 1` included. Mutant: C made a reader of the fee group.
   Its vectors and negatives generated here.
@@ -317,12 +337,15 @@ routing; every entry declared in the ABI.
 
 ### P5 — `pqz-ffi`: encryption, openings, guards, verify (SAU-0023, SAU-0024, SAU-0026, SAU-0050)
 
-- [ ] Properties: every opening of a payment with C under the new labels with the role in the `kek`; C's values as
-  the spec's preimages; the seal guard's fingerprint with C; the taxed sealed reference's `ctx`; the payout's
-  parent seed in full; `SeedReused` on one seed with another C, version or KEM key; no release build takes
+- [ ] Properties: every opening of a payment with C under the new labels with the role in the `kek`; C's values as the
+  spec's preimages; the two seal guards' fingerprints with C under their own labels; the builder's refusal of C's
+  opening KEM key equal to the fee payee's; C's check on an opening token as SAU-0023 states it (its own part, then
+  the payee's whole holder check, one outcome), with its known answers; the taxed sealed reference's `ctx`; the
+  payout's parent seed in full; `SeedReused` on one seed with another C, version or KEM key; no release build takes
   caller-supplied coins; verify paths for ops 18 to 21 and the disclosure kind.
-- Tests: rows 4 (openings), 18; `opening.json`-style known answers for role 2. Mutants: built label kept for role 2;
-  C left out of the fingerprint.
+- Tests: rows 2 (an opening, a guard and a sealed reference of one kind refused as the other), 4 (the draw order), 10
+  (the opening-token cases, one failure at a time), 18; `opening.json`-style known answers for role 2. Mutants: built
+  label kept for role 2; C left out of the fingerprint; the state's copy left out of C's check.
 
 ### PR — Review of the PQZ core (before P6 and the contracts)
 
@@ -340,37 +363,42 @@ routing; every entry declared in the ABI.
 
 ### P7 — L1 support, before the calibration (spec §9 L1)
 
-- [ ] What the calibrator needs complete before it can run: ops 18 to 21 in the Nethermind plugin's decoder and its
-  op classification (ops 20 and 21 pool ops, as `pqz-stmt` has them from P1), the calibration corpus of the new
-  ops (honest and refused inputs, the dearest marked), the ceilings' keys of the new pool rows, and a schedule
-  holding the complete row set with no price pinned. Also here: the software path with the same checks and caps
-  (maximal support); the `OFFCHAIN` verdict carrying the new id; `PqzSet.sol` equal to the generated text (P1
-  installed it).
+- [ ] What the calibrator needs complete before it can run: ops 18 to 21 in the Nethermind plugin's decoder and its op
+  classification (ops 20 and 21 pool ops, as `pqz-stmt` has them from P1), op 5 under `PQZL_AUD2_ID` as a row of its
+  own (a price row is keyed by op, id and length), the calibration corpus of the new ops (honest and refused inputs,
+  the dearest marked), the ceilings' keys of the new pool rows, and a schedule holding the complete row set with no
+  price pinned. Also here: the software path with the same checks and caps (maximal support); the `OFFCHAIN` verdict
+  carrying the entry's id, the disclosure's by its kind; `PqzSet.sol` equal to the generated text (P1 installed it).
 - Properties: the calibrator's own completeness check passes with the new ops in the schedule; nothing under
   `pqzl`, `pqzh`, `stmt`, `ffi` or the set parameters is edited here (such an edit belongs to P1 to P5, before P6).
   Tests: row 2 at the verifier and through the software path.
 
-### PC — Calibration of ops 18 to 21 (CTR-PQZ-0011)
+### PC — Calibration of ops 18 to 21 and of op 5 under the new id (CTR-PQZ-0011)
 
-- [ ] After P7, on the owner's word and with no other load on the machine: the verify cost of each new op at the
-  four sets by the built calibration method, giving the price rows P7p pins. No price is pinned from an estimate.
+- [ ] After P7, on the owner's word and with no other load on the machine: the verify cost of each new row (ops 18 to
+  21, op 5 under `PQZL_AUD2_ID`) at the four sets by the built calibration method, the pool rows only where the set
+  has a pool, giving the price rows P7p pins. No price is pinned from an estimate.
 
 ### P7p — L1: the price pins, after the calibration
 
-- [ ] The measured prices of ops 18 to 21 in the price table and in the plugin's schedule rows, old → none (new
-  rows). Suites: every forge directory at all four sets (`script/pqz/at-set.sh`), on CI where it runs them.
+- [ ] The measured prices of ops 18 to 21 and of op 5 under `PQZL_AUD2_ID` in the price table and in the plugin's
+  schedule rows, old → none (new rows). Suites: every forge directory at all four sets (`script/pqz/at-set.sh`), on CI
+  where it runs them.
 
 ### P8 — L2: record, list, stored forms, views (SAU-0034, SAU-0035, SAU-0038)
 
-- [ ] As Z5 for PQZ (the meta word's block and counter, the reference's word; no credit index: a payee has its
-  pending slot): the blob layouts per form with the count byte's top bit and `ref` before it, in the op blob and
-  in a taxed payment's fee blob; the entry pointer in a mapping of its own; a tail reader of its own; `rOf`
-  untouched and never called on such a blob; the views of SAU-0038, the taxed one naming the fee blob.
-- Tests: rows 1, 9, 15 (PQZ half: one payee with C alone named; from a pending slot alone the payee, the tax
-  account's holder, the fee payee and a pool payout's payee reach `ref` and the words; no built form's blob has
-  the top bit). The landing tests run again in P9 to P11, once each entry exists. Mutants: top bit not set; key
-  version of C not last; built view reaching the new mapping; `ref` left out of the fee blob; the counter of
-  another payment written; the reference's word written for 0.
+- [ ] As Z5 for PQZ (the meta word's block and counter, the reference's word; no credit index: a payee has its pending
+  slot): the blob layouts per form with the count byte's top bit and `ref` before it, in the op blob and in a taxed
+  payment's fee blob; the entry pointer in a mapping of its own; a tail reader of its own; `rOf` untouched and never
+  called on such a blob; the views of SAU-0038, the taxed one naming the fee blob; form 3's two blobs byte for byte
+  with their lengths, the taxed record of one word under `ref` whose flags every reader of a taxed entry takes; the op
+  blob's address and C's key version returned by `secondAuditorOf`.
+- Tests: rows 1, 9, 15 (PQZ half: one payee with C alone named; from a pending slot alone the payee, the tax account's
+  holder, the fee payee and a pool payout's payee reach `ref` and the words, and the state's auditor of a pool payout
+  from the nullifier record's `outBlob`; a stored length one byte short and one long, and a taxed flag flipped,
+  refused; no built form's blob has the top bit). The landing tests run again in P9 to P11, once each entry exists.
+  Mutants: top bit not set; key version of C not last; built view reaching the new mapping; `ref` left out of the fee
+  blob; the counter of another payment written; the reference's word written for 0.
 
 ### P9 — L2: the transfer entry (SAU-0030 to SAU-0032, SAU-0027)
 
@@ -405,37 +433,49 @@ routing; every entry declared in the ABI.
       unchanged, and step B with C waits for the link; the nullifier record's other fields as the built step A's,
       `feeRecipient` included; a declared view of the step-A record with C by nullifier; `outBlob` and its epoch
       written as built; the merged form only if task 0 and the owner allow it.
-- Tests: rows 5 (the pool's cases), 7, 8 (the PQZ pool's modes), 9, 19, 23 (step B open under pause, as the
-  twin). Mutants: the reference dropped between the steps; step B taking C from calldata; `openingsHash` over two
-  openings; step A writing C's list; step A with C writing
-  kind 3; the recipient, and the fee recipient, not written to the nullifier record, one at a time; step B with C not waiting for the link.
+- Tests: rows 5 (the pool's cases), 7, 8 (the PQZ pool's modes), 9, 19, 23 (step B open under pause, as the twin).
+  Mutants: the reference dropped between the steps; step B taking C from calldata; `openingsHash` over two openings;
+  step A writing C's list; step A with C writing kind 3; the recipient, and the fee recipient, not written to the
+  nullifier record, one at a time; step B with C not waiting for the link.
 
-### P12 — L2: the disclosure kind (SAU-0050)
+### P12 — L2: the disclosure of an entry with C (SAU-0050)
 
-- [ ] Kind 3 on `R_DR` with its own op tag and the new id; the window from `stateCopy`; `pk_c` at the recorded
-  version from the registry. Tests: row 11. Mutant: window taken with `S_AUD` when `stateCopy = 1`.
+- [ ] The token's twin disclosure entries, declared in the ABI, the built views answering an entry with C as
+  unknown. Properties: kinds 0 to 2 on an entry with C under the built relations, ids, tags and prices, read by
+  the entry's layout; kind 2 only with `stateCopy = 1`; kind 3 on `R_DR` with its own op tag and the new id; group
+  and window of every kind from the entry's group size (`S_AUD2` when `stateCopy = 1`); `pk_c` at the recorded
+  version from the registry; C's kind on a taxed leg without a copy refused `NoSecondAuditorCopy`; on an opening
+  token `SENDER_S` alone, as built; on an `OFFCHAIN` token the verdict's id by the kind (the token's own for kinds
+  0 to 2, `secondAuditorPsid()` for kind 3); kind 3 priced by its own row.
+- Tests: row 11 (the PQZ lines), 14 (the verdict's id, each refused under the other). Mutants: window taken with
+  `S_AUD` when `stateCopy = 1`; the built leg finder used on an entry with C; the token's own id passed for
+  kind 3.
 
 ### P13 — L3: `ua-rs`, `clientkeys`, the other readers (spec §9 L3, SAU-0040, SAU-0042)
 
-- [ ] As Z10 for PQZ, and: a reader that starts from a pending slot takes `ref` from the blob, then the words and
-  the entry, and refuses a blob its `ref`'s entry does not hold (SAU-0038); on an opening token C's reader uses no
-  PQZ secret and returns one `unreadable`, every role under the labels of an entry with C; on the excepted class it
-  returns `ProofUnavailable` without a proof that verifies against the header that came with the proof and the
-  body and keys from state, taking the proof from the source SAU-0040's table names and waiting for no event where
-  there is none; an unparsable credit stays unrolled and unmarked; every `ua-*` that reads
-  a tail refuses the new count byte until it knows the form; the pool recovery and the SDK's scan take kinds 4 and
-  5 and events 7 to 9 and read the step-A record with C through its view (a wallet restored from its seed between
-  the steps proves step B), and a build that does not know them refuses the page (row 19).
-- Tests: rows 9 (reader side), 10, 15, 20 (every cell of the source table). Mutants: the reader trusting a blob's
-  `ref` without the entry's own blob; the built label used for role 1 on an entry with C; secret used before the
-  record check; the excepted class acting without the
-  proof; skip-marking an unparsable credit.
+- [ ] As Z10 for PQZ, and: a reader that starts from a blob (a pending slot, the nullifier record's `outBlob`) takes
+      `ref` from it, then the words and the entry, and refuses a blob its `ref`'s entry does not name (SAU-0038); on
+      an opening token C's reader uses no PQZ secret, runs its own part and then the payee's whole holder check (the
+      state's copy and opening with `A = 1`; the payment group on a taxed payment) and returns one `unreadable`, every
+      role under the labels of an entry with C; on the excepted class it returns `ProofUnavailable` without a proof
+      that verifies against the statement rebuilt from state, only the validity bound and the binding word coming with
+      the proof, taking the proof from the source SAU-0040's table names and waiting for no event where there is none;
+      an unparsable credit stays unrolled and unmarked; every `ua-*` that reads a tail refuses the new count byte
+      until it knows the form; the pool recovery and the SDK's scan take kinds 4 and 5 and events 7 to 9 and read the
+      step-A record with C through its view (a wallet restored from its seed between the steps proves step B), and a
+      build that does not know them refuses the page (row 19); the state's auditor's reader of a pool payout reaches
+      the words from the nullifier record's `outBlob`; on PQZ an `msig` as C reads through the operator's wallet.
+- Tests: rows 9 (reader side), 10, 15, 20 (every cell of the source table). Mutants: the state's copy left out of C's
+  check; a statement word of the state's taken from the source; the reader trusting a blob's `ref` without the entry's
+  own blob; the built label used for role 1 on an entry with C; secret used before the record check; the excepted
+  class acting without the proof; skip-marking an unparsable credit.
 
 ### P14 — L4: SDK (SAU-0070)
 
 - [ ] As Z11 for PQZ, with the key-registration hint of SAU-0027 and the excepted-class warning. Also row 24's PQZ
   statements: the tax leg on an opening token, the excepted class, the proof needed from the payer or spender
-  wherever nothing is logged. Tests: rows 13, 24, 25, 10.
+  wherever nothing is logged; the payee's read reports on an opening token whether C's copy and opening are the
+  seed's. Tests: rows 13, 24, 25, 10.
 
 ## Common tasks
 
@@ -452,11 +492,13 @@ routing; every entry declared in the ABI.
 
 ### V1 — Verifier service (SAU-0073)
 
-- [ ] One request-map row per entry in the classes SAU-0073 names, step A with C among them (op 9, the built pool
-  id, its own `ctx` struct); the new statement lengths accepted and every other refused; C's key at its version
-  checked; subject role 4 for C's disclosure with its kinds; every read of an entry takes the two second-auditor
-  words first; the contract's refusal names. Tests: rows 14, 15 (the service as a reader); a verdict of a built id
-  refused at the new entry and the reverse. Mutants: role 4 accepted on a built entry; kind 3 accepted for role 3.
+- [ ] One request-map row per entry in the classes SAU-0073 names, step A with C among them (op 9, the built pool id,
+  its own `ctx` struct); the new statement lengths accepted and every other refused; C's key at its version checked;
+  subject role 4 for C's disclosure with its kinds; the disclosure of an entry with C through the twin entries, kinds
+  0 to 2 under the token's id and kind 3 under `secondAuditorPsid()`; every read of an entry takes the two
+  second-auditor words first; the contract's refusal names. Tests: rows 14, 15 (the service as a reader); a verdict of
+  a built id refused at the new entry and the reverse. Mutants: role 4 accepted on a built entry; kind 3 accepted for
+  role 3.
 
 ### X1 — Vectors and reproducers (SAU-0074)
 
@@ -466,15 +508,17 @@ routing; every entry declared in the ABI.
       in a file of their own beside `typed_ops.json` (which stays byte-identical), with the `clientkeys` digest
       builders of these structs the generator imports (built here, not in Z10 or P13), stored layouts with the built
       readers' refusal, disclosure rows as stored, the pool's kinds and events (PQZ 4, 5 and 7 to 9; Zether's
-      nullifier kind 4). Read by every language; editing one reproducer alone is a defect. Test: every generator's
-      `--check` on old and new files (row 1); no file under the gate's vector directories changes.
+      nullifier kind 5), C's Zether opening with its `Y_c`. Read by every language; editing one reproducer alone is a
+      defect. Test: every generator's `--check` on old and new files (row 1); no file under the gate's vector
+      directories changes.
 
 ### X2 — Deploy, catalogue, gas rows, on-chain run (SAU-0074, SAU-0061)
 
-- [ ] The factory's catalogue versions, the new `ZetherDisclosure`, explorer verification of every contract and
-  child, one measured gas row per entry and form, the deploy gas of every new module and library against the block and
-  the 2^24 cap, the fit refusals per chain profile (row 13). Link closure and environment pins before the freeze. A deploy-script
-  change runs the node e2e deploy before the merge. The on-chain run (`matrix.sh`) with entries of every form.
+- [ ] The factory's catalogue versions, the new `ZetherDisclosure`, explorer verification of every contract and child,
+  one measured gas row per entry and form, the deploy gas of every new module and library against the block and the
+  2^24 cap, the fit refusals per chain profile (row 13). Link closure and environment pins before the freeze. A
+  deploy-script change runs the node e2e deploy before the merge. The on-chain run (`matrix.sh`) with entries of every
+  form.
 
 ### X3 — Documents
 
