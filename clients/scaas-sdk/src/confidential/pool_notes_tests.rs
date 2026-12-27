@@ -1939,12 +1939,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
     forget(&a.c);
     let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();
     assert_eq!(sends(&a), sent, "a read beside the scan's");
-    let payee = W1::over("import_lines", "unspent").await;
-    lost(&payee, ordinal_of(&payee, n.root));
-    payee.scan().await;
-    advance(&payee.c, 2);
-    let got = import_opening(&payee.s, &payee.r, &text).await.unwrap();
-    assert_eq!(&got, n, "the note as b's own scan shows it");
+    // the same from a store no scan wrote yet: the payment is kept by its position
+    let mut early = W1::pq_kat("import_lines", "unspent", None).await;
+    native(&mut early);
+    kept_at(&early, n.root, &good).await.unwrap();
+    let first = resend_opening(&early.s, &early.r, n.root).await.unwrap();
+    for (what, text) in [("after a scan", &text), ("before one", &first)] {
+        let payee = W1::over("import_lines", "unspent").await;
+        lost(&payee, ordinal_of(&payee, n.root));
+        payee.scan().await;
+        advance(&payee.c, 2);
+        let got = import_opening(&payee.s, &payee.r, text).await.unwrap();
+        assert_eq!(&got, n, "{what}: the note as b's own scan shows it");
+    }
     // refused
     let e = resend_opening(&a.s, &a.r, n.root + 1).await;
     assert!(matches!(e, Err(SdkError::Argument)), "no payment: {e:?}");
@@ -1961,6 +1968,19 @@ async fn deposit_for_another_owner_resent_and_imported() {
         let e = resend_opening(&a.s, &a.r, n.root).await;
         assert!(e.is_err(), "{what}: {e:?}");
     }
+}
+
+/// A resend before the wallet's first scan of the pool: no checkpoint is no damage. With no payment kept it is `Argument`, nothing
+/// read of the chain and nothing written.
+#[tokio::test(flavor = "multi_thread")]
+async fn resend_before_any_scan_is_refused_by_name() {
+    let a = W1::over("import_lines", "unspent").await;
+    let was = a.items();
+    forget(&a.c);
+    let e = resend_opening(&a.s, &a.r, 0).await;
+    assert!(matches!(e, Err(SdkError::Argument)), "{e:?}");
+    assert_eq!(sends(&a), Vec::<Value>::new(), "a read");
+    assert!(a.items() == was, "a write");
 }
 
 /// ZAP-0077 (Codex A-1, B-25): under `CREATOR` the change of an in-pool transfer is resent at the landed spend record's
