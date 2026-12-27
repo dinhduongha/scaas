@@ -68,7 +68,7 @@ TASKS["5"] = [
     ),
     (
         "republication-n-warning-dropped",
-        [(_MAIN, "            if n.pending {\n", "            if n.pending && n.published.is_some() {\n")],
+        [(_MAIN, "of.is_some_and(|n| n.pending);", "of.is_some_and(|n| n.pending && n.published.is_some());")],
         _rx("a_declined_republication_says_what_was_sent"),
         "called `Option::unwrap()` on a `None` value",
     ),
@@ -129,9 +129,27 @@ TASKS["5"] = [
     ),
     (
         "register-quotes-after-no-record",
-        [(_MAIN, "Some(OpState::Landed { .. }) => true,", "Some(s) if *s != refused => true,")],
+        [(_MAIN, "Some(OpState::Landed { .. }) => true,", "Some(s) if *s != SIM_REFUSED => true,")],
         _reg("the_next_registration_write_waits_for_the_record"),
         "reg-reverted",
+    ),
+    (
+        "receive-ends-ok-on-a-lost-write",
+        [(_MAIN, "if !goes_on(&state, did.owed.is_none()) {", "if false {")],
+        _rx("a_step_that_did_not_land_is_refused"),
+        'right: "WriteNotLanded"',
+    ),
+    (
+        "receive-last-in-flight-refused",
+        [(_MAIN, "goes_on(&state, did.owed.is_none())", "goes_on(&state, false)")],
+        _rx("a_declined_republication_says_what_was_sent"),
+        'left: "WriteNotLanded"',
+    ),
+    (
+        "receive-lost-request-not-warned",
+        [(_MAIN, '"notice": notice(&terms, request)', '"notice": notice(&terms, false)')],
+        _rx("a_step_that_did_not_land_is_refused"),
+        '"notice":null',
     ),
     (
         "receive-submit-other-terms",

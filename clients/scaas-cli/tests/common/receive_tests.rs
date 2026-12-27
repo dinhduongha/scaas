@@ -140,6 +140,73 @@ fn a_declined_republication_says_what_was_sent() {
     );
 }
 
+/// A step whose write is not there refuses the receive, as a registration's does: reverted, refused by its own simulation after its
+/// `y`, or in flight where a later step waits for it. Landed, or the last one and in flight, it ends `Ok`.
+#[test]
+fn a_step_that_did_not_land_is_refused() {
+    let ended = |o: &Output, entry: &str| {
+        assert_eq!(code(o), "WriteNotLanded", "{} {}", out(o), err(o));
+        assert!(err(o).contains(entry), "{}", err(o));
+        lines(o).pop().unwrap()["receive"].clone()
+    };
+    let warned = |v: &Value| {
+        let w = v["notice"]["warning"].as_str().unwrap_or_default();
+        w.contains("a signed request did not land: anyone may land it")
+    };
+    // the KEM record of a first receive, whose request waits for it
+    let (w, r) = world("rx-kem-lost", &[], None);
+    let first = || plan(&w, "request", &paid(&w, 1, false), "y\ny\n");
+    r.lock().unwrap().fate = Fate::Reverts;
+    let v = ended(&first(), "setPaymentKemKey");
+    assert!(v["ended"]["state"]["Reverted"].is_object(), "{v}");
+    assert!(v["sent"][0]["op"].is_string() && v["ended"]["kept"].is_null());
+    assert!(v["notice"].is_null(), "no request was signed: {v}");
+    r.lock().unwrap().fate = Fate::Lands;
+    let o = first();
+    assert_eq!(code(&o), "Ok", "the landed control: {}", err(&o));
+    let (w, r) = world("rx-kem-waits", &[], None);
+    r.lock().unwrap().fate = Fate::Waits;
+    let v = ended(
+        &plan(&w, "request", &paid(&w, 1, false), "y\ny\n"),
+        "setPaymentKemKey",
+    );
+    assert!(v["ended"]["state"]["InFlight"].is_object(), "{v}");
+    assert!(v["owed"].is_string(), "{v}");
+    assert!(v["next"]
+        .as_str()
+        .unwrap()
+        .contains("zether-anon-receive-next"));
+
+    // a request published, the last step
+    let (w, r) = world("rx-request-lost", &[1], None);
+    confirm_dedications(&w);
+    let publish = |answer: &str| plan(&w, "publish-request", &paid(&w, 1, false), answer);
+    r.lock().unwrap().fate = Fate::Reverts;
+    let v = ended(&publish("y\n"), "setPaymentRequest");
+    assert!(v["ended"]["state"]["Reverted"].is_object(), "{v}");
+    assert!(warned(&v), "{v}");
+    let (w, r) = world("rx-request-refused", &[1], None);
+    confirm_dedications(&w);
+    let publish = |answer: &str| plan(&w, "publish-request", &paid(&w, 1, false), answer);
+    let o = publish("n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert!(lines(&o).pop().unwrap()["receive"]["notice"].is_null());
+    // from the call after the quote's on, as many as the declined run made
+    let n = r.lock().unwrap().called["setPaymentRequest"];
+    r.lock().unwrap().refuse = Some(("setPaymentRequest", 2 * n + 1));
+    let v = ended(&publish("y\n"), "setPaymentRequest");
+    let refused = json!({"InFlight": {"detail": "SimRefused"}});
+    assert_eq!(v["ended"]["state"], refused, "{v}");
+    assert!(v["ended"]["refusal"].is_string(), "{v}");
+    assert!(v["ended"]["kept"].as_str().unwrap().contains("op resend"));
+    let saw = "the endpoint has seen the signed write";
+    assert_eq!(v["ended"]["endpoint"], saw, "{v}");
+    assert!(warned(&v), "{v}");
+    assert!(sent(&r).is_empty());
+    r.lock().unwrap().refuse = None;
+    assert_eq!(code(&publish("y\n")), "PreparedStale", "it is kept");
+}
+
 /// The step owed after a stop, in a new process: `receive-resume` has no confirmation there and sends nothing; `receive-next` shows
 /// the step again and asks.
 #[test]

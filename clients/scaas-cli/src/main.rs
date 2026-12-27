@@ -23,7 +23,9 @@ mod config;
 mod flex;
 
 use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
-use scaas_sdk::confidential::receive::{AnonReceive, AnonReceiveRequest, AnonReceiveTerm};
+use scaas_sdk::confidential::receive::{
+    AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm,
+};
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -42,6 +44,10 @@ use zeroize::Zeroizing;
 
 /// The largest output of one command (1 MiB): above it `OutputTooLarge`, nothing printed.
 pub const OUTPUT_MAX: usize = 1 << 20;
+/// The state of a write its simulation refused: signed, kept, not sent.
+const SIM_REFUSED: OpState = OpState::InFlight {
+    detail: InFlight::SimRefused,
+};
 /// How long a command waits for its operation's send to be reported (as CLI-TUI-0009's bounded wait at quit).
 const SEND_WAIT_MS: u64 = 30_000;
 /// What `scaas commands` says of a flag whose value names a payment.
@@ -533,12 +539,9 @@ impl Cx {
         self.sent(op.to_string()).await;
         loop {
             let now = self.sdk().ok()?.op().state(op.to_string()).await.ok();
-            let refused = OpState::InFlight {
-                detail: InFlight::SimRefused,
-            };
             if now
                 .as_ref()
-                .is_some_and(|s| s.is_terminal() || *s == refused)
+                .is_some_and(|s| s.is_terminal() || *s == SIM_REFUSED)
                 || std::time::Instant::now() >= end
             {
                 return now;
@@ -1044,6 +1047,31 @@ async fn send_write(
     Ok((op, state))
 }
 
+/// Whether a call goes on after a write left in `state`: it landed, or it is the `last`, which may land on its own time.
+fn goes_on(state: &Option<OpState>, last: bool) -> bool {
+    match state {
+        Some(OpState::Landed { .. }) => true,
+        Some(s) => last && !s.is_terminal() && *s != SIM_REFUSED,
+        None => last,
+    }
+}
+
+/// How the write `op` ended that is not there: its state and, refused by its simulation, why and what is `kept`.
+async fn not_landed(
+    cx: &Cx,
+    op: String,
+    state: Option<OpState>,
+    kept: &str,
+) -> Result<Value, Fail> {
+    let mut how = json!({"op": op, "state": state});
+    if state == Some(SIM_REFUSED) {
+        let refusal = cx.sdk()?.op().refusal(op).await.unwrap_or_default();
+        set(&mut how, "refusal", json!(refusal));
+        set(&mut how, "kept", kept.into());
+    }
+    Ok(how)
+}
+
 /// A registration's writes in order: each quoted once the one before it landed, shown and asked on its own; a write declined,
 /// refused, reverted or still in flight ends it, no later one quoted (ZAP-0077, CLI-SDK-0030).
 async fn register(
@@ -1066,25 +1094,8 @@ async fn register(
         };
         let shown = write_shown(&w, &quote);
         let (op, state) = send_write(cx, &mut r, w, quote, shown).await?;
-        let refused = OpState::InFlight {
-            detail: InFlight::SimRefused,
-        };
-        let on = match &state {
-            Some(OpState::Landed { .. }) => true,
-            // the last write may land on its own time
-            Some(s) => i == last && !s.is_terminal() && *s != refused,
-            None => i == last,
-        };
-        if !on {
-            let mut how = json!({"op": op, "state": state});
-            if state == Some(refused) {
-                set(
-                    &mut how,
-                    "refusal",
-                    json!(cx.sdk()?.op().refusal(op).await.unwrap_or_default()),
-                );
-                set(&mut how, "kept", "nothing of it was sent from this device: the same command again makes the write anew; the one kept goes by `op resend`, whose quote a session holds (`account prepare-register`, `account quote-registry-write`, `op resend`)".into());
-            }
+        if !goes_on(&state, i == last) {
+            let how = not_landed(cx, op, state, "nothing of it was sent from this device: the same command again makes the write anew; the one kept goes by `op resend`, whose quote a session holds (`account prepare-register`, `account quote-registry-write`, `op resend`)").await?;
             let f = Fail::cli("WriteNotLanded", entry);
             return r.stop(cx, &id, how, f);
         }
@@ -1116,30 +1127,41 @@ pub fn plan_shown(p: &AnonReceive) -> Value {
     json!({"call": p.call(), "group": p.group(), "steps": p.steps(), "terms": p.terms(), "review": review(&p.review())})
 }
 
-/// ZAP-0077's payment notice among `terms`: what payers by UA use, and a signed request that did not land.
-fn notice(terms: &[AnonReceiveTerm]) -> Option<Value> {
-    terms.iter().find_map(|t| match t {
-        AnonReceiveTerm::Notice(n) => {
+/// ZAP-0077's payment notice among `terms`: what payers by UA use, and a signed request that did not land, `signed` one of this
+/// call's.
+fn notice(terms: &[AnonReceiveTerm], signed: bool) -> Option<Value> {
+    let of = terms.iter().find_map(|t| match t {
+        AnonReceiveTerm::Notice(n) => Some(n),
+        _ => None,
+    });
+    let pending = signed || of.is_some_and(|n| n.pending);
+    let mut v = match of {
+        Some(n) => {
             let by_ua = match n.published {
                 Some(v) => format!("payers by UA use the request published under version {v}"),
                 None => "payment by UA is unavailable: no request is published".into(),
             };
-            let mut v = json!({"published": n.published, "pending": n.pending, "by_ua": by_ua});
-            if n.pending {
-                set(
-                    &mut v,
-                    "warning",
-                    "a signed request did not land: anyone may land it".into(),
-                );
-            }
-            Some(v)
+            json!({"published": n.published, "pending": pending, "by_ua": by_ua})
         }
-        _ => None,
-    })
+        None if signed => json!({ "pending": pending }),
+        None => return None,
+    };
+    if pending {
+        set(
+            &mut v,
+            "warning",
+            "a signed request did not land: anyone may land it".into(),
+        );
+    }
+    Some(v)
 }
 
+/// The command that plans a receive's step left owed.
+const OWED_NEXT: &str = "`confidential zether-anon-receive-next` plans the step owed";
+
 /// A receive's steps: the first shown with its terms and its quote, asked, and submitted on the terms shown; the next one
-/// planned, shown and asked again once the write before it landed, else it stays owed.
+/// planned, shown and asked again once the write before it landed, else it stays owed. A write that did not land refuses the call as
+/// a registration's does; the last one may land on its own time.
 async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
     let c = cx.sdk()?.confidential();
     let mut sent: Vec<Value> = vec![];
@@ -1148,7 +1170,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
         let stop = |cx: &Cx, sent: &[Value], how: Value| {
             print_out(
                 &cx.g,
-                &json!({"receive": {"step": step, "ended": how, "sent": sent, "notice": notice(&terms)}}),
+                &json!({"receive": {"step": step, "ended": how, "sent": sent, "notice": notice(&terms, false)}}),
             )
         };
         let quote = match c.zether_anon_receive_quote(r.plan.clone()).await {
@@ -1183,6 +1205,29 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
             let state = cx.settled(&op).await;
             landed = matches!(state, Some(OpState::Landed { .. }));
             sent.push(json!({"step": step, "op": op, "state": state}));
+            if !goes_on(&state, did.owed.is_none()) {
+                let request = matches!(step, Some(AnonReceiveStep::PublishRequest { .. }));
+                let seen = state == Some(SIM_REFUSED);
+                let mut how = not_landed(cx, op, state, "nothing of it was sent from this device, and this command refuses while it is kept: it goes by `op resend`, whose quote a session holds").await?;
+                if seen {
+                    set(
+                        &mut how,
+                        "endpoint",
+                        "the endpoint has seen the signed write".into(),
+                    );
+                }
+                let mut v = json!({"step": step, "ended": how, "sent": sent, "notice": notice(&terms, request)});
+                if did.owed.is_some() {
+                    set(&mut v, "owed", json!(did.owed));
+                    set(&mut v, "next", OWED_NEXT.into());
+                }
+                print_out(&cx.g, &json!({ "receive": v }))?;
+                let entry = match request {
+                    true => "setPaymentRequest",
+                    false => "setPaymentKemKey",
+                };
+                return Err(Fail::cli("WriteNotLanded", entry));
+            }
         }
         if let (true, Some(group)) = (landed, &did.owed) {
             let next = c.zether_anon_receive_next(r.req.clone(), group.clone());
@@ -1200,11 +1245,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
         }
         let mut v = json!({"sent": sent, "request": did.request, "owed": did.owed});
         if did.owed.is_some() {
-            set(
-                &mut v,
-                "next",
-                "`confidential zether-anon-receive-next` plans the step owed".into(),
-            );
+            set(&mut v, "next", OWED_NEXT.into());
         }
         return Ok(v);
     }
