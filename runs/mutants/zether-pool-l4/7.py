@@ -108,7 +108,7 @@ TASKS["7"] = [
     (
         # a waiting line's floor ignored
         "scan-matches-a-gained-nullifier-from-the-checkpoint",
-        [(_N, 'l.at.unwrap_or(c.spend)', 'c.spend')],
+        [(_N, 'l.nullifier()?, l.at.unwrap_or(c.spend)', 'l.nullifier()?, c.spend')],
         sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
         'unspent false',
     ),
