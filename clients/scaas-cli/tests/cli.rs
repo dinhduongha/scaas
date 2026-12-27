@@ -119,14 +119,17 @@ fn sdk_calls() -> BTreeSet<String> {
 }
 
 /// The Zether pool's calls among [`sdk_calls`], by the SDK's source and never by a name: the call, or the module its file is, is
-/// declared under the feature `zether-anon`.
+/// declared under a gate the feature `zether-anon` opens, alone or as one of the two pools'.
 fn pool_calls() -> BTreeSet<String> {
     scan_sdk().1
 }
 
-const POOL_GATE: &str = "#[cfg(feature = \"zether-anon\")]";
+/// Whether the attribute `l` is a gate that `zether-anon` opens: `any(..)` of it and `pqz` holds a call both pools share.
+fn pool_gate(l: &str) -> bool {
+    l.starts_with("#[cfg(") && l.contains("feature = \"zether-anon\"") && !l.contains("not(")
+}
 
-/// Whether the module of `file` is declared under [`POOL_GATE`] in its parent (`mod.rs` of its directory, or `<directory>.rs`).
+/// Whether the module of `file` is declared under a [`pool_gate`] in its parent (`mod.rs` of its directory, or `<directory>.rs`).
 fn pool_module(file: &std::path::Path) -> bool {
     let dir = file.parent().unwrap();
     let parent = [dir.join("mod.rs"), dir.with_extension("rs")]
@@ -138,7 +141,7 @@ fn pool_module(file: &std::path::Path) -> bool {
     let decl = format!("pub mod {};", file.file_stem().unwrap().to_string_lossy());
     text.lines()
         .zip(text.lines().skip(1))
-        .any(|(gate, l)| gate == POOL_GATE && l == decl)
+        .any(|(gate, l)| pool_gate(gate) && l == decl)
 }
 
 /// ([`sdk_calls`], [`pool_calls`]).
@@ -171,7 +174,7 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
         let mut ty: Option<(String, String)> = None;
         let mut above = "";
         for l in std::fs::read_to_string(&p).unwrap().lines() {
-            let gated = pool_file || std::mem::replace(&mut above, l).trim_start() == POOL_GATE;
+            let gated = pool_file || pool_gate(std::mem::replace(&mut above, l).trim_start());
             // the unit tests at the end of a file
             if l.starts_with("mod tests {") {
                 break;
@@ -366,12 +369,24 @@ fn pool_commands_follow_the_feature_bit() {
     for c in [
         "Confidential::zether_anon_scan",
         "Admin::zether_anon_exclude",
+        "Op::resend_linked",
+        // of both pools: a call's own gate, and its module's
         "Op::revise",
+        "Op::submit_linked",
+        "AnonReceive::steps",
     ] {
         assert!(pool.contains(c), "{c}: not a pool call by its source");
     }
-    assert!(!pool.contains("Confidential::zether_balance"), "control");
-    assert!(sdk_calls().contains("Confidential::zether_balance"));
+    let sdk = sdk_calls();
+    for c in [
+        "Confidential::zether_balance",
+        "Confidential::pqz_anon_scan",
+    ] {
+        assert!(sdk.contains(c) && !pool.contains(c), "{c}: control");
+    }
+    // none that has the pool's name leaves the set unseen
+    let left = |c: &&String| c.contains("::zether_anon_") && !pool.contains(*c);
+    assert_eq!(sdk.iter().find(left), None, "not a pool call by its source");
 }
 
 #[test]
