@@ -1,11 +1,11 @@
 #!/bin/bash
 # Run a heavy command (cargo/forge/anvil/npm/odoo gate) in its own systemd
 # scope capped at 3 GB (CAPPED_MEM), so systemd-oomd kills this command, not the terminal.
-# At most CAPPED_SLOTS (default 4, owner 2026-12-06; 3 from 2026-11-10; was 2 from 2026-10-15, 1 after repeated OOM)
+# At most CAPPED_SLOTS (default 3, owner 2026-12-26 after OOM restarts; 4 from 2026-12-06, 3 from 2026-11-10, 2 from 2026-10-15, 1 after repeated OOM)
 # capped commands run machine-wide; the rest wait for a free slot, saying so once on stderr
 # (owner 2026-11-15: a wait is never silent; `fuser ~/.cache/r3-locks/heavy*` names the holders).
 # Slot 1 is the historical lock file `heavy`, so `fuser heavy` still finds a job.
-slots=${CAPPED_SLOTS:-4}
+slots=${CAPPED_SLOTS:-3}
 # Inside the scope: a tool that would wrap its own heavy step (script/pqz/lanes.sh) runs it directly instead.
 export CAPPED_SCOPE=1
 # CAPPED_MEM overrides the per-job cap (default 3G, owner 2026-12-01 after oomd killed the agent terminal; was 4G; owner 2026-10-19: fuzz campaigns may run 3 at once at 3G).
