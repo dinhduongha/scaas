@@ -1071,24 +1071,35 @@ fn pool_commands_at_set_without_pool_answer_pqz_set_mismatch() {
     );
 }
 
-/// `PqzPoolToken::read` is the commands' reader: each field required, an unknown one refused.
+/// `PqzPoolToken::read` is the commands' reader: each field required, an unknown one refused. A set without a pool is no token's:
+/// a whole one of it is `PqzSetMismatch`, and so is one that lacks a field read after `set`.
 #[test]
 fn a_token_is_read_whole_and_with_nothing_beside_it() {
     use scaas_ua::facade::pqz_pool::PqzPoolToken;
     let t = serde_json::json!({"chainUid": format!("0x{}", "11".repeat(32)), "token": format!("0x{}", "22".repeat(20)),
         "set": pqz_ffi::stmt::SET, "hashMatrix": 1, "poolPsid": format!("0x{}", "33".repeat(32))});
-    let read = PqzPoolToken::read(&t).unwrap();
-    assert_eq!((read.token, read.pool_psid), ([0x22; 20], [0x33; 32]));
+    let pool = !cfg!(feature = "pqz-set-n2816-kmax65536");
     let code = |v: &serde_json::Value| PqzPoolToken::read(v).err();
+    match pool {
+        true => {
+            let read = PqzPoolToken::read(&t).unwrap();
+            assert_eq!((read.token, read.pool_psid), ([0x22; 20], [0x33; 32]));
+        }
+        false => assert_eq!(code(&t), Some(Error::PqzSetMismatch)),
+    }
     for k in t.as_object().unwrap().keys() {
         let mut less = t.clone();
         less.as_object_mut().unwrap().remove(k);
-        assert_eq!(code(&less), Some(scaas_ua::wallet::Error::Argument), "{k}");
+        let want = match pool || !["hashMatrix", "poolPsid"].contains(&k.as_str()) {
+            true => Error::Argument,
+            false => Error::PqzSetMismatch,
+        };
+        assert_eq!(code(&less), Some(want), "{k}");
     }
     let mut more = t.clone();
     more["extra"] = 1.into();
-    assert_eq!(code(&more), Some(scaas_ua::wallet::Error::Argument));
+    assert_eq!(code(&more), Some(Error::Argument));
     let mut other = t;
     other["set"] = "n1-kmax1".into();
-    assert_eq!(code(&other), Some(scaas_ua::wallet::Error::PqzSetMismatch));
+    assert_eq!(code(&other), Some(Error::PqzSetMismatch));
 }

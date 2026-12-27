@@ -359,6 +359,7 @@ fn envelope(
     )
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed

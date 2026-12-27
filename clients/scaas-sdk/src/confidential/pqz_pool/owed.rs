@@ -522,6 +522,7 @@ fn exit(e: Exit) -> PqzAnonOwedExit {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares what the own spend under `nullifier` (a scan's, or a sent withdraw's) still owes: its auditor link, then its step B, one a
     /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation

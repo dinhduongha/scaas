@@ -543,6 +543,7 @@ impl Op {
     /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
     /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
     pub async fn submit_linked(
         &self,
         prepared: Arc<Prepared>,

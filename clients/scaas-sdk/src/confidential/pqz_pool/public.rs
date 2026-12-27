@@ -590,6 +590,7 @@ pub(crate) async fn post_asp_root(
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// The terms of `payee` for `token`'s PQZ pool on `chain`, for the person to confirm (PQP-0114). `AnonRequestForeign`,
     /// `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.

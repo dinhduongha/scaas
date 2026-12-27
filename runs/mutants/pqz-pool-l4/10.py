@@ -25,7 +25,11 @@ TASKS["10"] = [
     ),
     (
         'asp-list-bound-one-over',
-        [(_D + 'asp.rs', 'bytes.len() as u64 > limit', 'bytes.len() as u64 > limit.saturating_add(1)')],
+        # the text's length is held to the same bound before it is decoded: one guard alone changes no answer for a `0x` text
+        [
+            (_D + 'asp.rs', 'bytes.len() as u64 > limit', 'bytes.len() as u64 > limit.saturating_add(1)'),
+            (_D + 'asp.rs', '<= handed.limit.saturating_add(1)', '<= handed.limit.saturating_add(2)'),
+        ],
         _t('asp_lists_checked_against_the_window'),
         'assertion `left == right` failed',
     ),

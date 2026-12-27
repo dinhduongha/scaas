@@ -168,6 +168,14 @@ async fn first_receive_steps_and_a_dedicated_version_1() {
     let p = api.pqz_anon_publish_request(t.req(7)).await.unwrap();
     assert_eq!(kem(&p.steps()), ["kem 1", "publish 7/1"]);
     assert_eq!(t.kem_asks(at(OTHER, t.req(1))).await, "Ok", "the control");
+    // nor where both pools' plans have the same steps and terms: none here, version 1 being on the registry under each family
+    t.lists(&t.c, &[1, 7]);
+    assert_eq!(t.confirm(vec![t.entry(7)]).await, "Ok");
+    let p = api.pqz_anon_publish_kem(at(OTHER, t.req(1))).await.unwrap();
+    assert!(p.steps().is_empty() && p.terms().is_empty());
+    t.0.lists(&t.c, &[1]);
+    let r = api.zether_anon_receive_submit(p, None, vec![]).await;
+    assert_eq!(code(r), "PreparedUnknown", "the same steps");
 
     let t = P::new().await;
     t.lists(&t.other, &[1]);
@@ -280,6 +288,10 @@ async fn a_version_is_dedicated_to_one_pool_over_all_chains() {
         let what = format!("{} {}", r.token, r.version);
         assert_eq!(t.kem_asks(r).await, want, "{what}");
     }
+    // a version no pool has, for two pools at once: refused, not dedicated to the first of them
+    let mut two = at(OTHER, t.dedicated(9));
+    two.dedicate = Some(vec![t.entry(9)]);
+    assert_eq!(t.kem_asks(two).await, "KemVersionDedicated", "two pools");
     for (r, want) in [
         (t.req(7), "Ok"),
         (t.req(1), "KemVersionDedicated"),

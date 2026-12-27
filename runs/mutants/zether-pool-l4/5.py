@@ -14,6 +14,7 @@ _STATE = (
     '    let _ = at.sdk.store.put_if("sdk.state".into(), cur, format!("{{\\"rev\\":7,\\"pool\\":\\"{v}\\"}}").into_bytes(), StorePolicy::default()).await;\n'
 )
 TASKS["5"] = [
+    # seen in a hidden set's session: a stored item's name takes the chain UID from the wallet's key too (`store_name`)
     (
         "store-key-without-chain-uid",
         [(_SHELF, _POOL_KEY, '            } => { let _ = chain_uid; b.extend([&[1u8][..], ua, token].concat()) }')],
@@ -28,7 +29,7 @@ TASKS["5"] = [
     ),
     (
         "evict-oldest-entry",
-        [(_SHELF, _INDEX_ADD, _INDEX_ADD + "        if o.ix.names.len() > POOL_KEPT_MAX { if let Some(f) = o.ix.names.keys().next().cloned() { o.ix.names.remove(&f); } }\n")],
+        [(_SHELF, _INDEX_ADD, _INDEX_ADD + "        if o.ix.names.len() > scaas_ua::wallet::POOL_KEPT_MAX { if let Some(f) = o.ix.names.keys().next().cloned() { o.ix.names.remove(&f); } }\n")],
         sdk_test(f"{_T5}::sealed_entries_survive_reopen", POOL),
         "entry 0 found",
     ),

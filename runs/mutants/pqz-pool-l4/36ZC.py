@@ -100,7 +100,7 @@ TASKS["36ZC"] = [
         f"{_P}/kept.rs",
         "        keys.trim();\n",
         "        _ = &mut keys;\n",
-        "the_followed_keys_fit_the_store",
+        "a_replaced_key_leaves_the_store",
     ),
     _lib(
         "S2-02-the-place-in-one-record",

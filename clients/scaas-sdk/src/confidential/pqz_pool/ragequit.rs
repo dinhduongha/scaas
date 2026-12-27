@@ -31,6 +31,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequit {
@@ -56,6 +57,7 @@ pub struct PqzAnonRagequitTerms {
 }
 
 /// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRagequitProve {
@@ -652,6 +654,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     })
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
     /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live

@@ -627,8 +627,12 @@ pub(super) async fn node(s: Served) -> Node {
             }
             let hash = |v: &Value| v["blockHash"].as_str().and_then(fake_chain::number_of_hash);
             match method {
+                // how a read at the head finds it: the node's own answer, one block on
+                "eth_blockNumber" => {
+                    c.head += u64::from(s.moving);
+                    None
+                }
                 "eth_getBlockByNumber" => {
-                    c.head += u64::from(s.moving && p[0] == "latest");
                     let n = p[0].as_str()?.trim_start_matches("0x");
                     let n = u64::from_str_radix(n, 16)
                         .ok()

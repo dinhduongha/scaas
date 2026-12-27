@@ -42,11 +42,13 @@ TASKS["ZE"] = [
         lib("ztax_proof_rejected_reads_once"),
         "FAILED",
     ),
+    # no second payment: the tag is over the nonce, so without the guard the answer is `Argument`. A taxed payment's record looks at
+    # the chain first; the plain one, whose row does not say yet that the nonce is spent, shows the guard
     (
-        "a-second-payment-on-a-fresh-nonce",
+        "spent-nonce-answered-as-another-payment",
         [(f"{SDK}/src/op/rebuild.rs", "        .await?;\n    Ok(\n", "        .await\n        .ok();\n    Ok(\n")],
-        lib("ztax_one_payment_once"),
-        "FAILED",
+        sdk("zether_payment_rebuilt_on_its_nonce_only"),
+        "PaymentLanded",
     ),
     (
         "regular-gas-alone",

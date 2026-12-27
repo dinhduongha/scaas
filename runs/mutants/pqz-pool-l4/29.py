@@ -16,7 +16,7 @@ TASKS["29"] = [
         "outgoing-record-not-kept",
         [(_P + "public.rs", "put(&shelf, &name, &seal(&h, *kind, &scope, of)?).await?;", "let _ = (&name, seal(&h, *kind, &scope, of)?);")],
         _t("public_deposit_for_another_owner"),
-        "assertion failed",
+        "the outgoing record is kept",
     ),
     (
         "asp-of-another-ua-accepted",
@@ -32,7 +32,7 @@ TASKS["29"] = [
     ),
     (
         "asp-signed-at-the-prepare",
-        [(_P + "public.rs", "    let body = super::door::bytes(&post.body(&post.shown())?)?;\n", "    let body = super::door::bytes(&post.body(&post.shown())?)?;\n    sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);\n")],
+        [(_P + "public.rs", "    let body = super::door::bytes(&post.body(&post.shown())?)?;\n", "    let body = super::door::bytes(&post.body(&post.shown())?)?;\n    #[cfg(test)]\n    sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);\n")],
         _t("asp_root_posted"),
         "signed at the submit",
     ),

@@ -65,6 +65,7 @@ pub use pool_notes::{
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) mod pool_shelf;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod receive;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub use receive::{

@@ -56,7 +56,7 @@ TASKS["36Z"] = [
         "if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {",
         "if again && matches!(stop, Stop::Spent(_)) && !st.pos.recorded.is_empty() {",
         _LEFT,
-        "read whole after",
+        "blob true: what the first node left was never read again",
     ),
     _lib(
         "a-credit-that-is-none-ends-the-audit",
@@ -78,7 +78,7 @@ TASKS["36Z"] = [
         "    // --- what is kept ---\n",
         "    let mut st = st;\n    st.pos.unread = out.deposits.iter().any(|d| d.amount == PqzAnonAuditAmount::Refused);\n",
         _READS,
-        "a deposit's credit",
+        "asked for again before the user's reread",
     ),
     _lib(
         "M-1-a-refused-payout-is-asked-for-again",
@@ -86,7 +86,7 @@ TASKS["36Z"] = [
         "    // --- what is kept ---\n",
         "    let mut st = st;\n    st.pos.unread = out.spends.iter().any(|s| s.amount == PqzAnonAuditAmount::Refused);\n",
         _READS,
-        "a payout",
+        "asked for again before the user's reread",
     ),
     _lib(
         "M-1-a-link-that-does-not-read-is-asked-for-again",
@@ -94,7 +94,7 @@ TASKS["36Z"] = [
         "    // --- what is kept ---\n",
         "    let mut st = st;\n    st.pos.unread = out.spends.iter().any(|s| s.link == PqzAnonAuditLink::Refused);\n",
         _READS,
-        "a link",
+        "asked for again before the user's reread",
     ),
     _lib(
         "M-1-an-own-credit-that-is-not-is-asked-for-again",

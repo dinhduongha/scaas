@@ -13,7 +13,6 @@ import 'lib.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'third_party/scaas_sdk/account.dart';
-import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/confidential.dart';
 import 'third_party/scaas_sdk/config.dart';

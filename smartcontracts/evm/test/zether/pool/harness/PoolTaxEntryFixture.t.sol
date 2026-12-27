@@ -30,7 +30,7 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
     uint64 internal constant SANCTIONED = 1 << 16;
 
     /// A row: its token and note, the tax mode `m` and the fee mode `f` (`_form`), the envelopes (bit 0 the payee's, bit 1 the
-    /// tax account's), the auditor's copies, the relayer, the class, the forgery, the row whose change it spends.
+    /// tax account's; bit 2: a reference without an envelope, handed over), the auditor's copies, the relayer, the class, the forgery, the row whose change it spends.
     struct TRow {
         string name;
         address t;
@@ -270,7 +270,8 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
         bytes32 d = _dear(r.t) ? keccak256(abi.encode(_delivery(true))) : bytes32(0);
         s = _j(s, "deliveryHash", _q(vm.toString(d)));
         s = _j(s, "kemVersionPayee", _s(r.env & 1 == 0 ? 0 : 3));
-        return _j(s, "kemVersionTax", _s(r.env & 2 == 0 ? 0 : 4));
+        s = _j(s, "kemVersionTax", _s(r.env & 2 == 0 ? 0 : 4));
+        return r.env & 4 == 0 ? s : _j(s, "handedOver", "true");
     }
 
     function _termsOf(string memory s, TRow memory r) private view returns (string memory) {
@@ -323,8 +324,10 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
 
     // ------------------------------------------------------------------ the proved rows
 
-    /// Row `i` of `tFile`, in a call of its own: every read copies the file into memory.
-    function load(uint256 i) external view returns (TCall memory c) {
+    /// Row `i` of `tFile`, in a call of its own: every read copies the file into memory, unmetered (its cost is quadratic in the
+    /// file's size, and no measured call).
+    function load(uint256 i) external returns (TCall memory c) {
+        vm.pauseGasMetering();
         string memory j = vm.readFile(_path(tFile));
         TRow memory r = trows[i];
         assertEq(vm.parseJsonString(j, _k(i, "name")), r.name, "row order");
@@ -345,6 +348,7 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
         c.splitMemo = vm.parseJsonBytes(j, _k(i, "splitMemo"));
         c.delivery = _delivery(_dear(r.t));
         c.proof = vm.parseJsonBytes(j, _k(i, "proof"));
+        vm.resumeGasMetering();
     }
 
     function _indexOf(string memory name) internal view returns (uint256 i) {
@@ -472,12 +476,14 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
     string internal constant GFIX = "/../vectors/zether-pool/tax-gas-fixture.json";
     string internal constant GASES = "/../vectors/zether-pool/tax-gas-entries.json";
 
-    /// The twelve forms on the cheapest (8) and the dearest (15) of the hidden circuits, then three with envelopes on each.
+    /// The twelve forms on the cheapest (8) and the dearest (15) of the hidden circuits, then three with envelopes on each; then
+    /// the SDK's rows (`_sdkForms`) on the same notes, each row being a state of its own.
     function _gasScenario() internal {
         _taxStack();
         tFile = GASES;
+        address[2] memory ts;
         for (uint256 d; d < 2; ++d) {
-            address t = _ttoken(10, 1, false, d == 1, 0x300 + 0x40 * d, 15);
+            address t = ts[d] = _ttoken(10, 1, false, d == 1, 0x300 + 0x40 * d, 15);
             string memory c = d == 0 ? "c8" : "c15";
             for (uint8 i; i < 12; ++i) {
                 _add(string.concat(c, "_", _formName(i / 3, i % 3)), t, i, i / 3, i % 3, 0);
@@ -486,10 +492,28 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
             _add(string.concat(c, "_t1_c_env1"), t, 13, 2, 1, 1);
             _add(string.concat(c, "_t2_bounds_d_env2"), t, 14, 3, 2, 3);
         }
+        _sdkForms("c8", ts[0]);
+        _sdkForms("c15", ts[1]);
+    }
+
+    /// The 13 pairs of legs and bounds the tax modes and the fee floors make (T1 of 0 % among them; T2 above a fee floor has the
+    /// bounds of T3 or T2 above a fee rate, which cost more), each with 0, 1 and 2 envelopes and a reference
+    /// (`ZetherTaxGas.t.sol`'s rows).
+    function _sdkForms(string memory c, address t) private {
+        for (uint8 n; n < 3; ++n) {
+            uint32 i;
+            for (uint8 m; m < 5; ++m) {
+                for (uint8 f; f < 3; ++f) {
+                    if (f == 1 && (m == 1 || m == 3)) continue;
+                    string memory name = string.concat(c, "_", _formName(m, f), "_ref", vm.toString(n));
+                    _add(name, t, i++, m, f, n == 0 ? 4 : n == 1 ? 1 : 3);
+                }
+            }
+        }
     }
 
     function _formName(uint8 m, uint8 f) internal pure returns (string memory) {
-        string memory a = m == 0 ? "t3" : m == 1 ? "t2" : m == 2 ? "t1" : "t2_bounds";
+        string memory a = m == 0 ? "t3" : m == 1 ? "t2" : m == 2 ? "t1" : m == 3 ? "t2_bounds" : "t1_zero";
         return string.concat(a, f == 0 ? "" : f == 1 ? "_c" : "_d");
     }
 }

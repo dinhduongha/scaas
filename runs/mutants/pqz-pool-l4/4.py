@@ -32,7 +32,7 @@ TASKS["4"] = [
     ),
     (
         "resume-writes-a-removed-row",
-        [(_S, "let kept = state::put_held(sdk, row, read).await;", "let kept = state::put(sdk, row).await.map(|()| state::Held::Written);")],
+        [(_S, "let kept = state::put_held(sdk, row, read).await;", "let kept = state::put(sdk, row).await.map(|_| state::Held::Written);")],
         sdk_test(_PQZ + "resume_holding_a_removed_row_neither_writes_nor_sends"),
         "nothing sent",
     ),

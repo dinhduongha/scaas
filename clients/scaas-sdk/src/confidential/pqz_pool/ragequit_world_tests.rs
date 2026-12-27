@@ -335,7 +335,9 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
             let calls = all.iter().flat_map(|r| r.as_array().unwrap());
             let at = calls.filter(of_key).filter_map(number);
             let at: Vec<_> = at.map(|h| fake_chain::number_of_hash(&h)).collect();
-            assert!(at.contains(&Some(proved)), "{at:?}, {proved}");
+            assert!(!at.is_empty());
+            let same = at.iter().all(|n| *n == Some(proved));
+            assert!(same, "{at:?}, {proved}");
             assert_eq!(
                 (p.entry(), proofs(&sdk)),
                 ("mtxPoolRagequit".into(), 1),
@@ -361,6 +363,8 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
 
 /// OPL-0007, BCF-0001: which gateways list a fee-0 entry is read before anything of the wallet's is opened, none of them too: the quote of
 /// a step 2 or of an exit, own or handed over, asks no gateway, so none learns that the preview opened.
+// the fake gateway is the Zether pool tests'
+#[cfg(feature = "zether-anon")]
 #[tokio::test(flavor = "multi_thread")]
 async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
     use super::super::handoff::tests::{world, UNTIL};
