@@ -1166,9 +1166,10 @@ async fn reads_show_nothing(world: &str) {
     ];
 
     // the public words that name whose keys are read, of every record alike: the payee's version in a blob, the UA a pending step A pays,
-    // the epoch of a landed link. Another word there asks for another key, by every reader: the comparison with another handle holds them
-    const NAMES: [&str; 4] = [
+    // the epoch of a landed link, a hidden deposit's entry, whose auditor is asked for by it. Another word there asks for another key, by every reader: the comparison with another handle holds them
+    const NAMES: [&str; 5] = [
         "blob payee",
+        "deposits entryRef",
         "spends step A recipient",
         "spends step A consumed",
         "spends link linked",

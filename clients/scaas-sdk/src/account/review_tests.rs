@@ -106,6 +106,8 @@ async fn setup_with(
     more: Vec<String>,
     edit: impl FnOnce(&mut SdkConfig),
 ) -> T {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let chain = fake();
     chain.lock().unwrap().block_gas_limit = block;
     let url = serve(chain.clone()).await;

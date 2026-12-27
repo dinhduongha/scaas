@@ -231,6 +231,8 @@ async fn a_registration_makes_version_1_known() {
     ] {
         let t = P::new().await;
         if before {
+            // of both pools' families, each in its own words
+            t.0.lists(&t.other, &[1]);
             t.lists(&t.other, &[1]);
         }
         if silent {

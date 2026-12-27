@@ -605,8 +605,8 @@ impl<'a> Words<'a> {
         if paid.is_some() && matches!(&first, Ok((row, _)) if row.end()? == End::Dropped) {
             first = Err(SdkError::Argument);
         }
-        // a payout that the wallet's own seed does not encrypt again is a node's false word: the line goes on without it, by its
-        // change's own memo or waiting
+        // a payout that the wallet's own seed does not encrypt again is a node's false word, never taken nor a reason to drop the
+        // line: asked again without it, the line waits for the payout's words, whatever it knows of its value
         let (mut row, mut carries) = match first {
             Err(e) if paid.is_some() && does_not_read(&e) => {
                 set(&mut b, "spends", json!([bare]))?;
