@@ -2963,11 +2963,9 @@ account's, the fee payee's with a fee leg, the auditor's when on. **A disclosure
 the token's `kind()` and, on kinds 12 and 13 alone (the two that have the view), `taxedEntry(entryRef)`. A token of
 another kind is not asked and takes the built lookup, as `part` 0 does. A revert of either read is a refusal by name
 (`CHAIN_READ_REVERTED`), never taken for a token without the view
-([CLI-RPC-0050](../decisions/CLI-RPC-0050.md) Q5; this sentence SPECIFIED, the code on branch
-`codex-catchup-fixes`: as built `kind()` is not read and an empty revert of `taxedEntry` selects the built lookup,
-Codex catch-up row S3-1). With `part` 1 leg 0 is the payee and leg 1 the
-tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`; kind 2's key owner is the record's
-`auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. The lookup
+([CLI-RPC-0050](../decisions/CLI-RPC-0050.md) Q5; BUILT `b2da68128`, Codex catch-up row S3-1). With `part` 1
+leg 0 is the payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`;
+kind 2's key owner is the record's `auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. The lookup
 itself returns `UNKNOWN_ENTRY` for a leg or an auditor the record lacks; on this route the token's statement view refuses it first
 (`STATEMENT_VIEW_REVERTED`). The disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
 `pqzAuth`: the token does. **PLANNED**, with the lean service ([its plan](../superpowers/plans/2026-12-09-pqz-verifier-service.md)),

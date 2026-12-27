@@ -238,10 +238,10 @@ appended with ABI 8 kept:
   ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
 - 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
   signed;
-- 59 `UAPaymentKemFamily`, 60 `UAPaymentRequestToken`, 61 `UAPaymentRequestLength` (**SPECIFIED**, appended with ABI 9
-  kept; Codex catch-up row S2-06; the code on branch `codex-catchup-fixes`; as built the three reach both pools' doors
-  and answer `Internal`): 59, a payment family the registry does not list; 60, a payment request for the zero token;
-  61, an `aK` not of its family's length.
+- 59 `UAPaymentKemFamily`, 60 `UAPaymentRequestToken`, 61 `UAPaymentRequestLength` (BUILT `7e67d7683`, appended with ABI
+  9 kept; Codex catch-up row S2-06; before it the three reached both pools' doors and answered `Internal`): 59, a
+  payment family the registry does not list; 60, a payment request for the zero token; 61, an `aK` not of its family's
+  length.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -709,14 +709,13 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
   `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
   hash, the signer's group and, for a request, its `seq` against the token's current `paymentRequestCount` the caller read
-  (`cosign_payment_request` too). As built they take no custody attestation: the cosigner's check is their caller's
-  `custody_check` (the SDK's `zether_anon_custody_check`, L4). **SPECIFIED** (controller call 2026-12-27, the owner
-  may override; [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of that day;
-  the code on branch `codex-catchup-fixes`): for an `msig` each of the three signs only once `custody_check` has
-  verified, in the signer, the building member's attestation for that record, of its role (2 a KEM record, 3 a
-  request, which keeps the role-2 check), its `msig` and its digest, as a deposit's cosign does; without it
-  `Argument`, nothing signed. A group-key UA (MuSig2, FROST, `bls12381-multi`), which has no member key on chain,
-  signs as before. Role 1's
+  (`cosign_payment_request` too). The custody check of an `msig`'s signer is the signer's own (BUILT `ce93dc85a`,
+  UNAUDITED; controller call 2026-12-27, the owner may override;
+  [ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of that day): for an `msig`
+  each of the three signs only once `custody_check` has verified, in the signer, the building member's attestation for
+  that record, of its role (2 a KEM record, 3 a request, which keeps the role-2 check), its `msig` and its digest, as a
+  deposit's cosign does; without it `Argument`, nothing signed. A group-key UA (MuSig2, FROST, `bls12381-multi`), which
+  has no member key on chain, signs as before. Role 1's
   record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
   building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
   handle's token (review cx-F-5). `custody_check` takes the record asked, never its digest (role 1 the deposit's domain
@@ -775,11 +774,11 @@ but the rules both share (the payment KEM record, the published request, a group
   relayed envelope, the router's exclusion and a group's records T20 `62a849a34`. No generic route signs under a pool purpose;
   every signing route is in the table `tests/support/signing_routes.rs`. A group's KEM record and published request
   are signed by the calls of the Zether section (`sign_group_kem_record`, `sign_group_request`,
-  `cosign_payment_request`, either family), which take no custody attestation as built. **SPECIFIED** (controller call
+  `cosign_payment_request`, either family), which hold the custody check (BUILT `ce93dc85a`, UNAUDITED; controller call
   2026-12-27, the owner may override; [PQP-0090](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)'s
-  Change of that day; the code on branch `codex-catchup-fixes`): for an `msig` each signs only once `custody_check`
-  has verified, in the signer, the building member's attestation for that record, role and `msig` (role 3 keeps the
-  role-2 check), else `Argument`, nothing signed; a group-key UA stays as it is.
+  Change of that day): for an `msig` each signs only once `custody_check` has verified, in the signer, the building
+  member's attestation for that record, role and `msig` (role 3 keeps the role-2 check), else `Argument`, nothing
+  signed; a group-key UA stays as it is.
 - **Proving** (PQP-0112, [PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)): the salt and the payout's
   randomness (T12 `dbecdc4b1`, a step B's seed `f7b191869`), the deposits (T13 `6dff6fa2d`), the withdraws, the ragequit and the
   link (T14, T15 `b9c6ff601`), each from the seed and the words read; a value a record fixes is held to its commitment before

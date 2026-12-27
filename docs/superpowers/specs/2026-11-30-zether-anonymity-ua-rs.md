@@ -221,8 +221,8 @@ live note, of value 0, and an unspent zero change shown as the live note (A-2; a
 zero change killed by the first). The test's node
 serves no logs and records every request; ZAP-0056's privacy check runs on that record.
 
-**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-01; SPECIFIED, the code
-on branch `codex-catchup-fixes`): an `msig`'s signer holds the custody check itself.** Above, a cosigner's wallet
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-01; BUILT
+`ce93dc85a`, UNAUDITED): an `msig`'s signer holds the custody check itself.** Above, a cosigner's wallet
 approves an `msig`'s KEM record or published request only with the building member's attestation. The three calls that
 sign them (`sign_group_kem_record`, `sign_group_request`, `cosign_payment_request`) took none: the check was their
 caller's, and a caller that left it out got a signature. New: for an `msig` each of the three signs only once the

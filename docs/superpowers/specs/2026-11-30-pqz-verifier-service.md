@@ -284,11 +284,11 @@ statement's length is one of the served sets' lengths for the op and the proof a
 known, the length is one of that set's for the op (`STATEMENT_LENGTH`) and the proof at most `MAX_PROOF` of the entry's proof
 system (`PROOF_TOO_LARGE`).
 
-**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-2; SPECIFIED, the code
-on branch `codex-catchup-fixes`): the kept route holds the proof's size at admission.** `POST /v1/pqz-verdict` refuses
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-2; BUILT
+`b631e7afe`): the kept route holds the proof's size at admission.** `POST /v1/pqz-verdict` refuses
 a proof above `MAX_PROOF_PQZL` (98,304 B, the same at every set) with `PROOF_TOO_LARGE` before any chain read, for
-every entry it serves: VS-0018 step 2's proof size check, held on the kept route as on the lean ones. As built its
-admission checks the statement's length and id alone, so an oversized proof costs the pinned block's reads and is
+every entry it serves: VS-0018 step 2's proof size check, held on the kept route as on the lean ones. Before it
+admission checked the statement's length and id alone, so an oversized proof cost the pinned block's reads and was
 refused later under another name; `body_limit` bounds its size and no valid verdict follows. One more refusal code on
 the kept route. Test: a proof of exactly the bound is taken; one byte above is `PROOF_TOO_LARGE` with zero chain
 requests, for op 16 and for one other entry; a mutant that checks after the reads is killed by the request count.
