@@ -24,7 +24,7 @@ mod flex;
 
 use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
-    AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm,
+    AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
@@ -530,6 +530,19 @@ impl Cx {
         Out::Json(
             json!({"op": op, "state": "not reported yet: `op state` follows it, `op resume` sends a row not sent"}),
         )
+    }
+
+    /// A receive's step as the SDK answers it, its write's send waited for and told as [`Self::sent`] does.
+    pub async fn received(&self, did: AnonReceived) -> Out {
+        let mut v = json!(did);
+        if let Some(op) = did.op {
+            if let (Some(v), Value::Object(sent)) =
+                (v.as_object_mut(), out_json(self.sent(op).await))
+            {
+                v.extend(sent);
+            }
+        }
+        Out::Json(v)
     }
 
     /// [`Self::sent`], then the state the SDK reports of `op` until it ended, was refused by its simulation, or the same wait

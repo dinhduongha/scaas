@@ -1052,7 +1052,8 @@ calls! { cx;
         crate::set(&mut shown, "quote", json!(quote));
         cx.confirm(shown)?;
         let terms = plan.0.terms();
-        js(sdk(cx)?.confidential().zether_anon_receive_submit(plan.0, quote, terms).await?)
+        let did = sdk(cx)?.confidential().zether_anon_receive_submit(plan.0, quote, terms).await?;
+        cx.received(did).await
     };
     "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
     "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
@@ -1062,8 +1063,9 @@ calls! { cx;
     "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
         let owed = sdk(cx)?.confidential().zether_anon_receive_owed(req.clone()).await?;
         cx.ask(json!({"owed": owed.iter().find(|o| o.group == group),
-            "note": "the step is signed and sent on the confirmation this process holds of its call"}), "this step was not signed or sent")?;
-        js(sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?)
+            "note": "the step is signed and sent on the confirmation this process holds of its call: `confidential zether-anon-receive-next` shows it with its terms and quote first"}), "this step was not signed or sent")?;
+        let did = sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?;
+        match did { Some(did) => cx.received(did).await, None => js(Value::Null) }
     };
     "zether-anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
     "zether-anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());

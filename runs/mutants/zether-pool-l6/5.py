@@ -164,11 +164,17 @@ TASKS["5"] = [
         "ConfirmationMissing",
     ),
     (
+        "receive-submit-exits-before-its-send",
+        [(_CALLS, "receive_submit(plan.0, quote, terms).await?;\n        cx.received(did).await", "receive_submit(plan.0, quote, terms).await?;\n        js(did)")],
+        _rx("a_sessions_receive_goes_on_by_its_own_confirmation"),
+        "how its send went",
+    ),
+    (
         "receive-resume-reconfirms-itself",
         [
             (
                 _CALLS,
-                "js(sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?)",
+                "let did = sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?;\n        match did { Some(did) => cx.received(did).await, None => js(Value::Null) }",
                 "let c = sdk(cx)?.confidential();\n"
                 "        match c.zether_anon_receive_resume(req.clone(), group.clone()).await {\n"
                 "            Err(e) if e.code() == \"ConfirmationMissing\" => match c.zether_anon_receive_next(req, group).await? {\n"

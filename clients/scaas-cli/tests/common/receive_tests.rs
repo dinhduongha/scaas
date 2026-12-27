@@ -390,6 +390,7 @@ fn a_sessions_receive_goes_on_by_its_own_confirmation() {
         got["value"].clone()
     };
     assert_eq!(got["owed"], p["group"], "{got}");
+    assert!(got["state"].is_object(), "how its send went: {got}");
     let op = got["op"].as_str().unwrap().to_string();
     let landed = (0..300).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -411,6 +412,8 @@ fn a_sessions_receive_goes_on_by_its_own_confirmation() {
     );
     assert_eq!(v[0]["owed"]["confirmed"], true, "{}", v[0]);
     assert!(v[1].to_string().contains("\"op\""), "{}", v[1]);
+    assert!(v[1].to_string().contains("\"state\""), "{}", v[1]);
+    assert!(v[0]["note"].as_str().unwrap().contains("receive-next"));
     // its publication is there or on its way
     let again = s.refused(submit);
     assert!(
