@@ -17,7 +17,7 @@ use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
 use super::scan::{live, spend_handle, spent, On, PqzAnonScanRequest};
-use super::spend::{modes_of, pay_to, prove, reader, verdict, PqzAnonPayout};
+use super::spend::{modes_of, pay_to, prove, reader, verdict, word, PqzAnonPayout};
 use super::tries::{kept, Tries};
 use super::withdraw::{field, nullifier_key, units};
 use crate::confidential::pqz_debit::no_verdict;
@@ -27,6 +27,7 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Who sends what a spend owes.
@@ -35,10 +36,21 @@ pub enum PqzAnonOwedBy {
     /// the next relayer of the list that takes it at its fixed fee and holds no job of it
     Relayer,
     /// no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
-    /// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`
-    Anyone { linked: bool },
-    /// an account the person names, bound as its relayer. `linked`: as above
-    Own { account: String, linked: bool },
+    /// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+    /// `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+    /// else `Argument`
+    Anyone {
+        linked: bool,
+        #[serde(default)]
+        fee_recipient: Option<String>,
+    },
+    /// an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+    Own {
+        account: String,
+        linked: bool,
+        #[serde(default)]
+        fee_recipient: Option<String>,
+    },
 }
 
 /// A way out of a fee below every quote (PQP-0093), each only on the person's word.
@@ -75,6 +87,10 @@ struct Parent {
     pays: Option<(Value, Value, W, u64)>,
     /// the link's: its commitment and its fee
     link: Option<(Value, u64)>,
+    /// its own fee, paid with its link
+    fee: u64,
+    /// by the struct of a first spend that is out: no committed scan has its record
+    sent: bool,
     deposit_no: u64,
     /// the auditor of the epoch of what is owed first: the link's, else step A's
     auditor: Option<W>,
@@ -107,6 +123,8 @@ impl Parent {
                 (digest(el(&a.cw)), memo, a.recipient.0, a.feeB)
             }),
             link,
+            fee: s.nullifier.fee,
+            sent: false,
             deposit_no: no,
             auditor: auditors.get(epoch as usize).copied(),
             until: None,
@@ -141,11 +159,36 @@ impl Parent {
             salt: text("salt")?,
             pays,
             link,
+            fee: units(op, "fee")?,
+            sent: true,
             deposit_no: no,
             auditor,
             until,
             request: None,
         })
+    }
+}
+
+impl Parent {
+    /// The slots its `tx` at `fee` may create; `copies`: the payout's auditor copy has a word of its own.
+    fn later(&self, tx: Tx, fee: u64, copies: bool) -> (Entry, Later) {
+        match tx {
+            Tx::Link => (
+                Entry::Link,
+                Later::Link {
+                    after_step_a: self.pays.is_some(),
+                    fee: self.fee > 0,
+                    link_fee: fee > 0,
+                },
+            ),
+            _ => (
+                Entry::StepB,
+                Later::StepB {
+                    fee: fee > 0,
+                    auditor: copies,
+                },
+            ),
+        }
     }
 }
 
@@ -180,7 +223,9 @@ async fn owed(
     let linked = |l: bool| l.then_some(()).ok_or(SdkError::ConfirmationMissing);
     match &by {
         PqzAnonOwedBy::Relayer => {}
-        PqzAnonOwedBy::Anyone { linked: l } | PqzAnonOwedBy::Own { linked: l, .. } => linked(*l)?,
+        PqzAnonOwedBy::Anyone { linked: l, .. } | PqzAnonOwedBy::Own { linked: l, .. } => {
+            linked(*l)?
+        }
     }
     if valid_blocks == 0 {
         return Err(SdkError::Argument);
@@ -203,9 +248,9 @@ async fn owed(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
-    let tip = reader_.tip(st.held.leaves.len()).await?;
+    let tip = reader_.tip(st.held.leaves.len(), false).await?;
     let fit = match t.offchain {
-        true => Some(Fit::read(sdk, &r.chain, at.token).await?),
+        true => Some(Fit::read(sdk, &r.chain, at.token, None).await?),
         false => None,
     };
     let gateways = match by {
@@ -226,12 +271,32 @@ async fn owed(
         _ => false,
     };
     let rows = state::rows(sdk).await?;
-    let own = rows.iter().filter(|x| x.chain == r.chain);
-    let own = own.filter_map(|x| x.pqz_pool.as_ref()).find(|p| of_key(p));
-    let tries = match own.map(|p| p.group.clone()) {
-        Some(g) => Some(Tries::read(sdk, &g).await?),
-        None => None,
-    };
+    let token = hex(&at.token);
+    let own = rows
+        .iter()
+        .filter(|x| x.chain == r.chain && x.contract.eq_ignore_ascii_case(&token));
+    let own = own
+        .filter_map(|x| x.pqz_pool.as_ref())
+        .filter(|p| of_key(p));
+    let groups: BTreeSet<&str> = own.map(|p| p.group.as_str()).collect();
+    let mut tries: Option<(u8, Tries)> = None;
+    for g in groups {
+        let t = Tries::read(sdk, g).await?;
+        let first = |e| (Tx::First, e);
+        let has =
+            |f: &dyn Fn(&(Tx, End)) -> bool| t.all.iter().any(|a| f(&(a.tried.tx, a.tried.end)));
+        // an operation on the same note that ended without a spend owes nothing
+        let rank = match () {
+            () if has(&|a| *a == first(End::Landed)) => 3,
+            () if has(&|a| *a == first(End::Live)) => 2,
+            () if has(&|a| a.0 != Tx::First) => 1,
+            () => continue,
+        };
+        if tries.as_ref().is_none_or(|(r, _)| rank > *r) {
+            tries = Some((rank, t));
+        }
+    }
+    let tries = tries.map(|(_, t)| t);
 
     // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
     let token = token_json(&reader_, &seen.facts);
@@ -263,6 +328,8 @@ async fn owed(
     let (tx, fee) = match (&parent.link, &parent.pays) {
         (Some((_, fee)), _) => (Tx::Link, *fee),
         (None, Some((.., fee))) => (Tx::StepB, *fee),
+        // "landed" is a committed scan's word: a first spend that is out may still expire
+        (None, None) if parent.sent => return Ok(PqzAnonOwed::Waits),
         (None, None) => return Ok(PqzAnonOwed::Landed),
     };
     // it is owed until a verdict can be asked: nothing of it is built before the chain profile names a path
@@ -274,23 +341,7 @@ async fn owed(
             &[super::price::SIG_MAX_FLOOR],
         )?;
         let modes = modes_of(&t, &tip);
-        let (entry, later) = match tx {
-            Tx::Link => (
-                Entry::Link,
-                Later::Link {
-                    after_step_a: parent.pays.is_some(),
-                    fee: true,
-                    link_fee: fee > 0,
-                },
-            ),
-            _ => (
-                Entry::StepB,
-                Later::StepB {
-                    fee: fee > 0,
-                    auditor: modes.audited,
-                },
-            ),
-        };
+        let (entry, later) = parent.later(tx, fee, f.copies(&modes));
         f.takes((sdk, &chain_profile), &modes, entry, fresh_slots(later))?;
     }
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
@@ -298,12 +349,20 @@ async fn owed(
         Tx::Link => Priced::Link,
         _ => Priced::StepB,
     };
-    let own = |a: [u8; 20]| Offer {
-        door: String::new(),
-        relayer: a,
-        fee_recipient: [0; 32],
-        fees: super::relay::Fees::default(),
-        margin: 0,
+    let own = |a: [u8; 20], to: &Option<String>| -> Result<Offer, SdkError> {
+        let to = to.as_ref().map(|t| word(t)).transpose()?;
+        let to = to.unwrap_or_default();
+        // the contract pays the fixed fee to the recipient the proof names, and takes none without one
+        if fee > 0 && to == [0; 32] {
+            return Err(SdkError::Argument);
+        }
+        Ok(Offer {
+            door: String::new(),
+            relayer: a,
+            fee_recipient: to,
+            fees: super::relay::Fees::default(),
+            margin: 0,
+        })
     };
     let (o, door) = match &by {
         PqzAnonOwedBy::Relayer => match continues(&gateways, priced, fee, t.offchain)? {
@@ -317,13 +376,21 @@ async fn owed(
                 Next::Own => return Err(SdkError::Internal),
             },
         },
-        PqzAnonOwedBy::Anyone { linked } => {
+        PqzAnonOwedBy::Anyone {
+            linked,
+            fee_recipient,
+        } => {
             next(tx, &tried, &[], Ask::Own { linked: *linked })?;
-            (own([0; 20]), false)
+            (own([0; 20], fee_recipient)?, false)
         }
-        PqzAnonOwedBy::Own { account, linked } => {
+        PqzAnonOwedBy::Own {
+            account,
+            linked,
+            fee_recipient,
+        } => {
             next(tx, &tried, &[], Ask::Own { linked: *linked })?;
-            (own(addr20(&account.to_ascii_lowercase())?), false)
+            let account = addr20(&account.to_ascii_lowercase())?;
+            (own(account, fee_recipient)?, false)
         }
     };
     let until = tip.head.number.checked_add(valid_blocks);
@@ -413,6 +480,7 @@ async fn owed(
         review: vec![
             line("spend", &nf),
             line("fee", &fee.to_string()),
+            line("feeRecipient", &hex(&o.fee_recipient)),
             line("relayer", &hex(&o.relayer)),
             line(
                 "reveals",

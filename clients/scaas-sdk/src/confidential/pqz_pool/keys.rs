@@ -17,7 +17,7 @@
 //! The pins of one read, the choice of the next source, the opening check of the kept evidence and the commit are the scan's
 //! (Tasks 8 and 10). Two reads of the rule are the pages' ([`super::pages`]): the key-version list of each UA a page names, and
 //! the key at the `(ua, version)` a page's blob records. PQZ ≠ Zether. UNAUDITED.
-use crate::confidential::words::{pad, PURPOSE, W};
+use crate::confidential::words::{code_within, pad, PURPOSE, W};
 use crate::line::{call_at, malformed, At};
 use crate::SdkError;
 use alloy::primitives::{Address, Bytes, B256, U256};
@@ -173,6 +173,8 @@ pub(crate) struct PartOf {
 /// as the registry computes it (`pqzKeyHash`; `openKemHash`, zero without one) and the evidence of that read, never replaced.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Part {
+    /// an item of its own beside the rest ([`super::kept`])
+    #[serde(skip)]
     pub bytes: Bytes,
     pub hash: W,
     pub by: Evidence,
@@ -212,7 +214,7 @@ pub(crate) enum Got<'a> {
 }
 
 /// The keys of one pool's scan on one [`KeySpace`]: its cursors, words and parts, and what this read did.
-// ponytail: a superseded version's part is kept (20 kB a rotation of a followed UA); drop those no word names if it matters
+// ponytail: every part in memory at once (22.5 kB a followed UA); read by the one asked if a pool passes ~10^4 pending payouts
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Kept", into = "Kept")]
 pub(crate) struct Keys {
@@ -230,7 +232,7 @@ pub(crate) struct Keys {
     /// the followed UAs that this pin's tails name or that joined the set at it: asked first
     first: BTreeSet<W>,
     words: BTreeMap<W, Held>,
-    parts: BTreeMap<PartOf, Part>,
+    pub(super) parts: BTreeMap<PartOf, Part>,
     /// the parts this read recorded missing at its source, and the endpoint that did not give the last of them
     missing: BTreeSet<PartOf>,
     pub silent: Option<usize>,
@@ -274,6 +276,16 @@ impl Keys {
     pub(crate) fn begin(&mut self) {
         (self.begun, self.all, self.moved_by) = (false, false, None);
         self.missing.clear();
+    }
+
+    /// Drops the words and the parts of the UAs followed no more and the parts no word names (a superseded version's): what is kept is
+    /// bounded by the followed set.
+    pub(crate) fn trim(&mut self) {
+        let (followed, words) = (&self.followed, &mut self.words);
+        words.retain(|ua, _| followed.contains(ua));
+        let entry = |p: &PartOf| words.get(&p.ua).and_then(|w| w.entry);
+        self.parts
+            .retain(|p, _| entry(p) == Some((p.version, p.ptr)));
     }
 
     /// The read goes on at another source, which is asked every part not held (PKR-0006).
@@ -608,6 +620,9 @@ pub(crate) async fn read_parts(
     Ok(())
 }
 
+/// The code of a key's pointer: a zero byte, then the longest key the registry takes.
+pub(crate) const KEY_CODE: usize = 1 + scaas_ua::PQZ_KEY_LENGTHS[3];
+
 /// A part's bytes and hash. The key: the pointer's code after its zero byte, of a length the registry takes. The opening KEM key:
 /// the record's, as `kemPk` (its scheme byte, ML-KEM key and X25519 key), empty where the record has none.
 async fn part_at(
@@ -617,7 +632,7 @@ async fn part_at(
     p: &PartOf,
 ) -> Result<(Vec<u8>, W), ReadError> {
     if !p.opening {
-        let code = pool.code_at(at, p.ptr).await?;
+        let code = code_within(pool, at, p.ptr, KEY_CODE).await?;
         let key = code.strip_prefix(&[0]).unwrap_or_default();
         let hash =
             pqz_key_hash(key).map_err(|_| malformed(at, "a key pointer without a PQZ key"))?;
@@ -700,4 +715,4 @@ pub(crate) async fn open_kem(
 
 #[cfg(test)]
 #[path = "keys_tests.rs"]
-mod tests;
+pub(crate) mod tests;

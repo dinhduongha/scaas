@@ -257,11 +257,14 @@ impl<'a> Words<'a> {
             "deliveryCount": self.f.deliveries.to_string(), "firstDelivery": "0", "deliveries": []})
     }
 
-    /// The deposit record `no` as of the scan: one completed since is in the sink still.
+    /// The deposit record `no` as of the scan: one completed since is in the sink still, one excluded since is not.
     pub(crate) fn deposit(&self, no: u64) -> Option<Deposit> {
         let mut d = self.h.deposits.get(usize::try_from(no).ok()?)?.clone();
         if no >= self.f.deposits {
             return None;
+        }
+        if self.h.since.contains(&no) {
+            d.excluded = false;
         }
         if d.status == LANDED && u64::from(d.leafIndex) >= self.f.leaves {
             (d.status, d.leafIndex) = (SUNK, 0);

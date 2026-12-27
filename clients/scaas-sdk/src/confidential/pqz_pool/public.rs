@@ -258,6 +258,11 @@ impl Terms {
 
 /// The prepared operation, offline.
 pub(super) fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
+    signed(b, Value::Null)
+}
+
+/// [`finish`] of an entry signed at its prepare: its `signature` stays beside the arguments, which hold it from the submit on alone.
+fn signed(b: Built<'_>, signature: Value) -> Result<Arc<Prepared>, SdkError> {
     let d = Draft {
         chain: b.at.chain.to_owned(),
         name: b.name,
@@ -277,7 +282,7 @@ pub(super) fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         target: None,
     };
     // the call signs or signed this struct, no generic route does
-    let p = Op::build(b.at.sdk, d, Some((Value::Null, b.kind)), b.reads, b.verdict)?;
+    let p = Op::build(b.at.sdk, d, Some((signature, b.kind)), b.reads, b.verdict)?;
     let row = PoolRow {
         class: b.class,
         group: match b.place.group {
@@ -292,6 +297,10 @@ pub(super) fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         until: Some(b.until),
         n: b.place.n,
         fee: b.place.fee,
+        owes: match b.class {
+            Class::FirstSpend => (matches!(b.entry, Entry::StepA { .. }), b.modes.link),
+            _ => (false, false),
+        },
         dead: false,
         variants: vec![b.entry.variant(&b.modes)],
     };
@@ -429,11 +438,12 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositPublic) -> Result<Arc<Prepared
     let entry = Entry::DepositPublic {
         delivery: Some(keep.is_some()),
     };
-    let p = finish(Built {
+    let none = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let built = Built {
         at: &at,
         name: "PqzPoolPublicDeposit",
         class: Class::PublicDeposit,
-        args: json!({"d": message.clone(), "poolAuth": signature}),
+        args: json!({"d": message.clone(), "poolAuth": none}),
         message,
         signer: r.key.clone(),
         kind,
@@ -450,7 +460,8 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositPublic) -> Result<Arc<Prepared
         modes: t.modes(false),
         place: Place::default(),
         verdict: None,
-    })?;
+    };
+    let p = signed(built, signature)?;
     let kept = keep.is_none_or(|k| p.t.pqz_keep.set(k).is_ok());
     kept.then_some(p).ok_or(SdkError::Internal)
 }

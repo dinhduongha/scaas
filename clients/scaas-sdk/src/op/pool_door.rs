@@ -346,6 +346,14 @@ pub(crate) async fn fee0_gateways(
     Ok(out)
 }
 
+/// [`fee0_gateways`] for [`super::prepared::Reads::with_listing`], read before a note or a credit is opened: empty where none lists the
+/// entry or none answers, the holder's own account still being a path.
+#[cfg(feature = "pqz")]
+pub(crate) async fn listing(sdk: &Sdk, chain: &str, token: &[u8; 20], entry: &str) -> Vec<u32> {
+    let all = fee0_gateways(sdk, chain, token, "pqz", entry).await;
+    all.unwrap_or_default()
+}
+
 /// The payee the entry `m` binds, a signed (or proved) message or a posted job, and the fee where the entry names it: a
 /// hidden deposit names none, it pays the token's `confidentialFee` to a payee and nothing to a zero one (CTR-ZTH-0005).
 fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
@@ -473,8 +481,11 @@ pub(super) async fn quoted(sdk: &Sdk, p: &Prepared) -> Result<Option<Vec<u32>>, 
     let at = path_of(e, &p.t.message, p.t.door.as_ref(), &SubmitPath::Gateway)?;
     Ok(Some(match at {
         Some(door) => vec![position(sdk, &chain, &door.source)?],
-        None if p.t.listing.is_some() => p.t.listing.clone().unwrap_or_default(),
-        None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), p.t.kind, &entry).await?,
+        None => match &p.t.listing {
+            Some(l) if l.is_empty() => return Err(SdkError::SubmitPathNone),
+            Some(l) => l.clone(),
+            None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), p.t.kind, &entry).await?,
+        },
     }))
 }
 

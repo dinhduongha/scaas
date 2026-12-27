@@ -87,3 +87,27 @@ fn a_ragequit_ends_by_its_nullifier_and_salt() {
     };
     assert_eq!(ends(&handoff().op).unwrap(), want);
 }
+
+/// PQP-0032: the nullifier is its 64 bytes: a longer or shorter text of the same number is another record's key, never signed.
+#[test]
+fn a_handoff_names_its_nullifier_in_whole() {
+    let h = handoff();
+    let made = PqzAnonRagequitHandoff::of(&h.op, &h.proof.clone().into()).unwrap();
+    assert_eq!(made.parts().unwrap().op, h.op);
+    let digits = made.nullifier[2..].to_owned();
+    for (what, text) in [
+        (
+            "65 bytes",
+            format!("0x{}00{}", &digits[..64], &digits[64..]),
+        ),
+        ("63 bytes", format!("0x{}", &digits[..126])),
+        ("none", "0x".into()),
+    ] {
+        let other = PqzAnonRagequitHandoff {
+            nullifier: text,
+            ..made.clone()
+        };
+        let e = other.parts().err().map(|e| e.code());
+        assert_eq!(e, Some("HandoffMismatch"), "{what}");
+    }
+}

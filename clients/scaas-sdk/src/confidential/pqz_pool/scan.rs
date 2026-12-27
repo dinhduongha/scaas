@@ -1011,41 +1011,27 @@ pub(crate) async fn spent(w: &Words<'_>, nf: &str) -> Result<u64, SdkError> {
 }
 
 /// One scan on `on` ([module doc](self)), with an opening to take: its notes and, of the opening, the identity it was taken at. A kept
-/// item that is lost or altered is public: the scan is made once more, every list from position 0.
+/// item of the pool's that is lost or altered is found before the first request, and every list is then read from position 0
+/// ([`Kept::load`]); nothing found after the last request asks again.
 pub(crate) async fn scan(
     on: &On<'_>,
     r: &PqzAnonScanRequest,
     opening: Option<&Value>,
 ) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
-    match once(on, r, opening, From::Kept).await {
-        Err(SdkError::VaultFormat) => once(on, r, opening, From::Zero).await,
-        a => a,
-    }
+    once(on, r, opening, false).await
 }
 
-/// Where a scan's lists start.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum From {
-    /// at the kept ends
-    Kept,
-    /// at position 0, a kept item lost
-    Zero,
-    /// at position 0, by the user's own call: what an earlier source made up goes
-    User,
-}
-
-/// [`scan`], its lists read on from `from`.
+/// [`scan`]; `reread`: every list from position 0 by the user's own call, and what an earlier source made up goes.
 async fn once(
     on: &On<'_>,
     r: &PqzAnonScanRequest,
     opening: Option<&Value>,
-    from: From,
+    reread: bool,
 ) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
-    let zero = from != From::Kept;
     let sdk = on.who.sdk;
     let (chain_profile, _, pool) = evm(sdk, on.chain)?;
     let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
-    if zero {
+    if reread {
         was = State::default();
     }
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -1061,12 +1047,20 @@ async fn once(
     let f = match end {
         Ok(f) => f,
         Err(e) => {
+            // what it found excluded is no word of the last whole scan's block
+            let shown = |no: u64| {
+                let d = was.held.deposits.get(no as usize);
+                d.is_some_and(|d| d.excluded) && !was.held.since.contains(&no)
+            };
+            let now = (0..).zip(&st.held.deposits).filter(|(_, d)| d.excluded);
+            st.held.since = now.map(|(no, _)| no).filter(|no| !shown(*no)).collect();
             // the read stopped: its place is kept, nothing else of it (PKR-0006); a store fault would hide why it stopped
             kept.commit(&on.at, &st, None, vec![], BTreeSet::new())
                 .await?;
             return Err(e);
         }
     };
+    st.held.since.clear();
     // the window a proof is made against, asked for by every scan of such a pool whatever lists were handed
     let head = match f.association {
         NAMED_ASP => reader.head().await?.asp,
@@ -1077,12 +1071,10 @@ async fn once(
     let block = st.pos.at.ok_or(SdkError::Internal)?;
     let w = Words::new(&on.who, (&kept, &st.held, &f), token.clone());
     let mut o = held(&w).await?;
-    // its record was tried already: only a read from position 0 tries it again
-    if !zero && !o.lost.is_empty() {
-        return Err(SdkError::VaultFormat);
-    }
     let (was_so, now) = (&st.held.evidence, w.evidence());
     let same = was_so.iter().zip(&now).take_while(|(a, b)| a == b).count();
+    // the record of a lost entry was tried already: all are again, over the words held here
+    let same = if o.lost.is_empty() { same } else { 0 };
     let tried: BTreeSet<&(u64, W)> = st.pos.tried.iter().collect();
     w.tries((0, same), |v| !tried.contains(v), &mut o).await?;
     w.tries((same, now.len()), |_| true, &mut o).await?;
@@ -1090,9 +1082,9 @@ async fn once(
         Some(v) => w.import(v, &mut o).await?,
         None => None,
     };
-    let stale: Vec<Key> = match from {
-        From::User => o.unmatched.iter().copied().collect(),
-        _ => vec![],
+    let stale: Vec<Key> = match reread {
+        true => o.unmatched.iter().copied().collect(),
+        false => vec![],
     };
     o.scanned.retain(|k| !stale.contains(k));
     let lines = w.lines(&o).await?;
@@ -1341,7 +1333,7 @@ impl crate::confidential::Confidential {
             .spawn(async move {
                 let h = spend_handle(&sdk, &req)?;
                 let on = On::of(&sdk, &req, &h, Tier::Spend)?;
-                Ok(once(&on, &req, None, From::User).await?.0)
+                Ok(once(&on, &req, None, true).await?.0)
             })
             .await
     }

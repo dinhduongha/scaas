@@ -88,6 +88,10 @@ fn an_export_waits_for_the_list_and_every_listed_version() {
         export(&k, Tier::Full, Some(&[1])).unwrap().lines,
         [PUBLISH_CONDITION]
     );
+    // one version's key issues by its own entries, whenever it was exported
+    let one = export(&k, Tier::Version(1), None).unwrap().lines;
+    assert_eq!(one, [PUBLISH_CONDITION_VERSION]);
+    assert!(!PUBLISH_CONDITION_VERSION.contains("until a new export"));
     let fresh = Kept::spend(Dedications::first());
     let e = export(&fresh, Tier::Full, Some(&[])).unwrap();
     assert_eq!(e.lines, [PUBLISH_CONDITION, NONE_REGISTERED]);
@@ -139,6 +143,11 @@ fn an_import_carries_its_exporters_list_and_shows_each_version() {
         .dedications
         .may_issue(kept.tier, &(CHAIN, TOKEN), 1, &on);
     assert_eq!(code(g), "KemDedicationsUnconfirmed");
+    // another seed of an `msig` published the second: this key opens nothing sent under it, whatever its bytes know of it
+    assert!(shown.outside.is_empty());
+    let two_seeds = [all[0], (all[1].0, [9; 32])];
+    let (_, _, shown) = view("shared/default", &two_seeds);
+    assert_eq!(shown.outside, [all[1].0].into());
     // a per-version key: the pools of its entries, no version list
     let (_, kept, shown) = view("version/258", &all);
     assert_eq!(kept.tier, Tier::Version(258));

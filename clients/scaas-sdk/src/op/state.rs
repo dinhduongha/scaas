@@ -238,10 +238,21 @@ impl Row {
             && self.lane_target() == o.lane_target()
     }
 
-    /// This stored row written over by `copy`, which may have been read before a post or a broadcast: a gateway that got the job has
-    /// it, and an own account a transaction went out from sent it, whatever the copy says.
+    /// The pool operation it is an attempt of and whether a job of it read `dead`, of either pool.
+    fn attempt(&mut self) -> Option<(&str, &mut bool)> {
+        let zether = self.pool.as_mut().and_then(|p| p.attempt.as_mut());
+        let zether = zether.map(|a| (a.group.as_str(), &mut a.dead));
+        let pqz = self.pqz_pool.as_mut();
+        zether.or(pqz.map(|p| (p.group.as_str(), &mut p.dead)))
+    }
+
+    /// This stored row written over by `copy`, which may have been read before a post, a broadcast or a poll: a gateway that got the job
+    /// has it, an own account a transaction went out from sent it, and a job once read `dead` stays so, whatever the copy says.
     fn become_copy(&mut self, copy: &Row) {
-        let old = std::mem::replace(self, copy.clone());
+        let mut old = std::mem::replace(self, copy.clone());
+        if let (Some((_, true)), Some((_, dead))) = (old.attempt(), self.attempt()) {
+            *dead = true;
+        }
         let new = old.posted.into_iter().filter(|s| !copy.posted.contains(s));
         self.posted.extend(new);
         for (who, nonce) in old.tried.into_iter().flatten() {
@@ -377,10 +388,20 @@ impl State {
                 words_only(&mut r.message);
             }
         }
-        let (payments, references) = (&mut self.payments, &mut self.references);
-        self.ops.retain(|r| {
+        let stays = |r: &Row| {
             let old = r.ended_at.is_some_and(|e| e.saturating_add(keep) <= now);
-            if !r.terminal() || !old {
+            !r.terminal() || !old
+        };
+        // the pool operations a row of which stays: one of them whose job read `dead` stays with it, or another attempt would be built
+        let open = self.ops.iter_mut().filter(|r| stays(r));
+        let open = open.filter_map(|r| r.attempt().map(|(g, _)| g.to_owned()));
+        let open: std::collections::BTreeSet<String> = open.collect();
+        let (payments, references) = (&mut self.payments, &mut self.references);
+        self.ops.retain_mut(|r| {
+            let closes = r
+                .attempt()
+                .is_some_and(|(g, dead)| *dead && open.contains(g));
+            if stays(r) || closes {
                 return true;
             }
             let Some(name) = &r.payment else {
@@ -1132,7 +1153,7 @@ mod tests {
     /// A PQZ pool's row as every build writes it: `class` with the ends `ends`.
     fn pqz(class: &str, ends: &str) -> String {
         format!(
-            r#"{{"class":"{class}","group":"g","path":"Gateway","relayer":null,"door":"d","ends":{ends},"from":[4,5],"until":900,"n":1,"fee":1,"dead":false}}"#
+            r#"{{"class":"{class}","group":"g","path":"Gateway","relayer":null,"door":"d","ends":{ends},"from":[4,5],"until":900,"n":1,"fee":1,"owes":[false,false],"dead":false}}"#
         )
     }
     fn spend() -> String {
@@ -1190,6 +1211,38 @@ mod tests {
             }
             r.state = "consumed".into();
             assert_eq!(r.end(), Some(want), "{class}");
+        }
+    }
+
+    /// PQP-0092, ZAP-0060: a job once read `dead` closes its operation to another first spend: no older copy of the row takes that back, and
+    /// the prune leaves it as long as another attempt of the operation stays.
+    #[test]
+    fn a_dead_mark_stays_with_its_operation() {
+        let zether = || {
+            let st: State = serde_json::from_str(STORED).unwrap();
+            st.ops.into_iter().next().unwrap()
+        };
+        for (pool, copy) in [("pqz", row("FirstSpend", &spend())), ("zether", zether())] {
+            let mut held = copy.clone();
+            *held.attempt().unwrap().1 = true;
+            held.become_copy(&copy);
+            assert!(*held.attempt().unwrap().1, "{pool}: an older copy");
+            let mut other = copy.clone();
+            other.become_copy(&copy);
+            assert!(!*other.attempt().unwrap().1, "{pool}: the control");
+
+            (held.state, held.ended_at) = ("expired".into(), Some(1));
+            other.op = "next".into();
+            let mut st: State = serde_json::from_str(STORED).unwrap();
+            let left = |st: &State| st.ops.iter().map(|r| r.op.clone()).collect::<Vec<_>>();
+            st.ops = vec![held.clone(), other.clone()];
+            st.prune(100, 10);
+            assert_eq!(left(&st), [&held.op[..], "next"], "{pool}: a live sibling");
+            // a mark alone keeps nothing, nor does another operation's row
+            (other.state, other.ended_at) = ("expired".into(), Some(1));
+            st.ops = vec![held.clone(), other.clone()];
+            st.prune(100, 10);
+            assert!(st.ops.is_empty(), "{pool}: all over");
         }
     }
 

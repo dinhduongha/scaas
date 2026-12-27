@@ -106,6 +106,8 @@ impl Pub {
             &poolConfigCall::abi_encode_returns(&v.config),
         );
         say(poolAssocStepCall::SELECTOR, &be(1));
+        say(poolNextIndexCall::SELECTOR, &be(0));
+        say(poolReservedLeavesCall::SELECTOR, &be(0));
         let n = v.deposits.len() as u64;
         say(poolDepositCountCall::SELECTOR, &be(n));
         say(
@@ -575,7 +577,14 @@ async fn exclusion_direct_and_through_the_router() {
     assert_eq!(joined(&a.t.message["path"]), first);
     assert_eq!(a.t.message["ref"], json!(hex(&[0xc5; 32])));
     let lines = a.review();
-    assert!(lines.iter().any(|f| f.name == "effect"));
+    let effect = lines.iter().find(|f| f.name == "effect").unwrap();
+    for t in [
+        "permanent",
+        "in flight",
+        "only bars the deposit's later insertion",
+    ] {
+        assert!(effect.value.contains(t), "{}", effect.value);
+    }
     s.op().quote(a.clone(), payer()).await.unwrap();
 
     let second = holds(&[false, false, true, false]).await;
@@ -761,11 +770,7 @@ async fn availability_names_what_does_not_fit() {
     answer(&r.c, &r.token, poolOnCall::SELECTOR, &be(0));
     assert_eq!(code(is(&r.s).await), "Argument");
     let (gone, _) = r.peer(|c| c.rpc[0].url = "http://127.0.0.1:9".into()).await;
-    assert_eq!(
-        code(is(&gone).await),
-        "EndpointAllFailed",
-        "the read's own error"
-    );
+    assert_eq!(code(is(&gone).await), "AnonDepositUnavailable", "unread");
 }
 
 /// CLI-SDK-0009: a row a gateway took, sent again by a payer, takes its own figure, whatever other operation the quote was made for.
@@ -811,4 +816,57 @@ async fn nothing_is_sent_past_its_last_block() {
     assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, signs));
     head(FAR);
     assert_eq!(code(p.submits(&a, SubmitPath::Gateway).await), "Ok");
+}
+
+/// CLI-SDK-0033: the signature over a public deposit is made at its prepare and leaves at the submit alone: no question of the
+/// review's quote about the L1 fee holds it, on any chain that has one.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_deposit_signature_leaves_before_the_submit() {
+    use crate::L1Fee::{InEstimate, Linea, OpStack};
+    let p = Pub::new(&[]).await;
+    let word = |n: u64| format!("{n:064x}");
+    let answer = [
+        (
+            "0x420000000000000000000000000000000000000f",
+            "getL1Fee(bytes)",
+            word(7_000),
+        ),
+        (
+            "0x00000000000000000000000000000000000000c8",
+            "gasEstimateL1Component(address,bool,bytes)",
+            [word(7_000), word(1), word(1)].concat(),
+        ),
+    ];
+    for (to, call, a) in answer {
+        let sel = hex(&scaas_ua::keccak256(call.as_bytes())[..4]);
+        let row = (to.into(), sel, format!("0x{a}"));
+        p.d.r.c.lock().unwrap().answers.push(row);
+    }
+    for model in [OpStack, InEstimate, Linea] {
+        let what = format!("{model:?}");
+        let (s, seed) = p.d.r.peer(|c| c.l1_fee = Some(model)).await;
+        let mut q = p.deposit(1_000);
+        q.seed.clone_from(&seed);
+        q.key = KeyRef::Ua {
+            seed: seed.clone(),
+            kind: KIND,
+            account: 0,
+            index: 0,
+        };
+        let a = s.confidential().pqz_anon_deposit_public(q).await.unwrap();
+        let payer = KeyRef::Native {
+            seed,
+            network: "evm".into(),
+            index: 0,
+        };
+        p.d.r.c.lock().unwrap().requests.clear();
+        let path = SubmitPath::SelfRelay { payer };
+        let quote = s.op().quote(a.clone(), path).await;
+        let asked = p.d.r.c.lock().unwrap().requests.concat();
+        let (_, args) = crate::op::submit::signature(&s, &a).await.unwrap();
+        let sig = args["poolAuth"]["signature"].as_str().unwrap();
+        assert!(sig.len() > 6_000, "the control: ML-DSA-65's");
+        assert!(!asked.contains(&sig[2..200]), "{what}: {:?}", code(quote));
+        assert!(asked.contains(&hex(&a.t.entry_contract())[2..]) || what == "Linea");
+    }
 }

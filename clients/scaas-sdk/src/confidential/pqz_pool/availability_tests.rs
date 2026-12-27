@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PQZ anonymity L4 Task 32: the ragequit's fit per depositor kind, against the rows of L2's run on a real chain. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::panic)]
-use super::super::world::World;
+use super::super::world::{low, World, TOKEN};
 use super::*;
 use crate::op::gas::{reference_file, with_tx};
 use crate::GasTable;
@@ -59,7 +59,10 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
         let fit = Fit {
             side: None,
             modes,
-            rooted: true,
+            known: Known {
+                rooted: true,
+                ..Known::default()
+            },
             limit: 1 << 27,
             precompiled: vec![],
         };
@@ -148,7 +151,10 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
             recs: Recs::of_list(vec![]),
         }),
         modes,
-        rooted: true,
+        known: Known {
+            rooted: true,
+            ..Known::default()
+        },
         limit,
         precompiled: vec![],
     };
@@ -195,4 +201,143 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
             "{e:?}: no row"
         );
     }
+}
+
+/// Contract spec §10, "Admission counts what the known state allows": what a later entry finds written, by the token's own words at one
+/// block; and a read that no node answers leaves no step 2 to count on.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_known_state_is_the_tokens_own() {
+    let mut w = World::payee(false).await;
+    w.node.s.lock().unwrap().step = 2;
+    let token = TOKEN.into_array();
+    let read = async |w: &World| Fit::read(&w.sdk, "local", token, None).await;
+    let of = |rooted, listed, last| Known {
+        rooted,
+        listed,
+        last,
+    };
+    w.sim.sunk(70, false, (1, 1));
+    w.land();
+    let known = read(&w).await.unwrap().known;
+    assert_eq!(known, of(false, false, false), "the creation's root alone");
+    let n = w.sim.sunk(70, false, (1, 2));
+    w.sim.completed(&n);
+    w.land();
+    let known = read(&w).await.unwrap().known;
+    assert_eq!(known, of(true, false, false), "after a completion");
+    w.node.s.lock().unwrap().completions.clear();
+    w.node.s.lock().unwrap().epoch = 1;
+    let known = read(&w).await.unwrap().known;
+    assert_eq!(known, of(true, false, false), "after an exclusion");
+    w.audited([0xa0; 32], None);
+    assert!(!read(&w).await.unwrap().known.listed, "an auditor, no list");
+    let slot = (
+        low(TOKEN),
+        crate::text::hex(&crate::confidential::pqz::ns("disclosureMode")),
+    );
+    {
+        let mut c = w.node.c.lock().unwrap();
+        let mut word = crate::text::unhex(&c.storage[&slot]).unwrap();
+        word[1] = 1;
+        c.storage.insert(slot, crate::text::hex(&word));
+    }
+    assert!(read(&w).await.unwrap().known.listed, "bit 32");
+
+    let c = w.sdk.confidential();
+    w.node.s.lock().unwrap().left = Some(0);
+    let e = c.pqz_anon_availability("local".into(), low(TOKEN)).await;
+    assert_eq!(e.err().map(|e| e.code()), Some("AnonDepositUnavailable"));
+}
+
+/// The least block gas limit a step B and a step 2 are admitted at: a word for the auditor's copy on a token with an auditor list alone,
+/// 64 of the association path where its root is written, no frontier word at the last reservation.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn a_word_that_no_landing_creates_refuses_nothing() {
+    use super::super::ops::Tx as Of;
+    use super::super::relay::Fees;
+    const WORD: u64 = 97_920;
+    let w = World::owner(false).await;
+    let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
+    let mut c = chain_profile.clone();
+    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    // one measured figure of each entry, whatever the token: what differs is the slots alone
+    let shape = |audited, assoc_step| Modes {
+        audited,
+        assoc_step,
+        ..Modes::default()
+    };
+    for (e, of) in [
+        (Entry::StepB, [shape(false, 0), shape(true, 0)].to_vec()),
+        (Entry::DepositComplete, vec![shape(false, 2)]),
+    ] {
+        let row = c.gas.base.iter().find(|b| b.entry == e.name());
+        let row = row.unwrap().clone();
+        c.gas.base.retain(|b| b.entry != e.name());
+        for m in of {
+            let mut b = row.clone();
+            b.variant = Some(e.variant(&m));
+            c.gas.base.push(b);
+        }
+    }
+    c.tx_gas_cap = Some(1 << 40);
+    let fit = |limit, known| Fit {
+        side: None,
+        modes: Modes::default(),
+        known,
+        limit,
+        precompiled: vec![],
+    };
+    let least = |admits: &dyn Fn(u64) -> bool| {
+        let (mut no, mut yes) = (0u64, 1 << 40);
+        assert!(admits(yes));
+        while yes - no > 1 {
+            let mid = no + (yes - no) / 2;
+            match admits(mid) {
+                true => yes = mid,
+                false => no = mid,
+            }
+        }
+        yes
+    };
+    let at = (&*w.sdk, &c);
+    let step_b = |listed, audited| {
+        let known = Known {
+            listed,
+            ..Known::default()
+        };
+        let modes = Modes {
+            audited,
+            ..Modes::default()
+        };
+        let fees = Fees {
+            fee_b: Some(1),
+            ..Fees::default()
+        };
+        least(&|limit| {
+            let a = fit(limit, known).owed(at, None, 0, &modes, (&[Of::StepB], &fees));
+            matches!(a.unwrap(), Availability::Available(_))
+        })
+    };
+    assert_eq!(step_b(true, true) - step_b(false, true), WORD);
+    assert_eq!(step_b(true, false), step_b(false, false), "no auditor");
+    let step_two = |known: Known| {
+        least(&|limit| {
+            let mut f = fit(limit, known);
+            f.modes.assoc_step = 2;
+            let a = f.step_two(at.0, at.1, None, &[], 0).unwrap();
+            matches!(a, Availability::Available(_))
+        })
+    };
+    let first = step_two(Known::default());
+    let rooted = Known {
+        rooted: true,
+        ..Known::default()
+    };
+    let last = Known {
+        last: true,
+        ..Known::default()
+    };
+    assert_eq!(first - step_two(rooted), 2 * WORD);
+    assert_eq!(first - step_two(last), 2 * WORD);
 }

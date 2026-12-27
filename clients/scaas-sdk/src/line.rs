@@ -10,6 +10,7 @@ use crate::{Sdk, SdkError};
 use alloy::network::TransactionBuilder;
 use alloy::primitives::{Address, U256};
 use alloy::rpc::types::TransactionRequest;
+use alloy::sol_types::abi::AbiDecoderConfig;
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
@@ -273,8 +274,25 @@ pub(crate) async fn view_at<C: SolCall>(
     to: Address,
     c: C,
 ) -> Result<C::Return, ReadError> {
+    view_within(pool, at, to, c, usize::MAX).await
+}
+
+/// [`view_at`], an answer above `most` bytes refused before any of it is decoded. The decoder takes no more memory than the answer has
+/// bytes: parts that point to the same place are not multiplied.
+pub(crate) async fn view_within<C: SolCall>(
+    pool: &EvmPool,
+    at: &At,
+    to: Address,
+    c: C,
+    most: usize,
+) -> Result<C::Return, ReadError> {
     let out = pool.call_at(at, to, c.abi_encode().into()).await?;
-    C::abi_decode_returns(&out).map_err(|_| malformed(at, "a registry view that does not decode"))
+    if out.len() > most {
+        return Err(malformed(at, "a view's answer above its bound"));
+    }
+    let config = AbiDecoderConfig::new().memory_limit(out.len());
+    C::abi_decode_returns_with_config(&out, config)
+        .map_err(|_| malformed(at, "a registry view that does not decode"))
 }
 
 /// F2 (owner 2026-11-23; CTR-UA-0070, CTR-UA-0072; folds in review A-7): the bound registry's line as one endpoint answers it at

@@ -51,10 +51,11 @@ async fn quoted(w: &World, p: &Arc<Prepared>, path: SubmitPath) {
     assert!(traced(&w.node).is_empty(), "{:?}", q.map(|_| ()));
 }
 
-fn withdraw(w: &World, note: PqzAnonNoteId, amount: u64) -> PqzAnonWithdraw {
+fn withdraw(w: &World, (note, position): (PqzAnonNoteId, u32), amount: u64) -> PqzAnonWithdraw {
     PqzAnonWithdraw {
         scan: w.r.clone(),
         note,
+        position,
         payout: PqzAnonPayout::Public {
             recipient: hex(&OTHER),
         },
@@ -78,12 +79,12 @@ async fn pool_withdraw_prepare_requests_equal_for_every_outcome() {
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let id = one(&w.scan().await).id;
+    let id = named(one(&w.scan().await));
     let c = w.sdk.confidential();
     let above = || c.pqz_anon_withdraw(withdraw(&w, id, 401));
     let p = alike(&w, above, c.pqz_anon_withdraw(withdraw(&w, id, 300))).await;
     quoted(&w, &p, SubmitPath::Gateway).await;
-    let none = || c.pqz_anon_withdraw(withdraw(&w, NONE, 300));
+    let none = || c.pqz_anon_withdraw(withdraw(&w, (NONE, 0), 300));
     alike(&w, none, c.pqz_anon_withdraw(withdraw(&w, id, 300))).await;
 }
 
@@ -103,6 +104,7 @@ async fn pool_step_b_prepare_requests_equal_for_every_outcome() {
         let by = PqzAnonOwedBy::Own {
             account: hex(&LANE),
             linked: true,
+            fee_recipient: Some(hex(&OTHER)),
         };
         c.pqz_anon_withdraw_owed(w.r.clone(), nf, by, 100)
     };
@@ -149,6 +151,7 @@ async fn pool_link_prepare_requests_equal_for_every_outcome() {
         let by = PqzAnonOwedBy::Own {
             account: hex(&LANE),
             linked: true,
+            fee_recipient: Some(hex(&OTHER)),
         };
         c.pqz_anon_withdraw_owed(w.r.clone(), nf, by, 100)
     };

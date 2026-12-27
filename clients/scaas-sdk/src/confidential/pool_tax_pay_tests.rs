@@ -2002,6 +2002,7 @@ impl S {
         ZetherAnonWithdraw {
             scan: self.t.d.scan_of(&self.t.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: at },
+            position: at,
             leg: ZetherAnonLeg::Public,
             recipient: hex(&[0x77; 32]),
             amount: "500".into(),

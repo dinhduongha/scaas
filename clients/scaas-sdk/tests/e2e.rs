@@ -3345,6 +3345,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     let spend = |ua: &str, root, leg, to: &str, v: &str| ZetherAnonWithdraw {
         scan: scan_of(ua, None),
         note: ZetherAnonNoteRef::Root { root },
+        position: root,
         leg,
         recipient: to.to_owned(),
         amount: v.into(),
@@ -3387,6 +3388,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         note: ZetherAnonNoteRef::Root {
             root: hidden[0].root,
         },
+        position: hidden[0].position.unwrap(),
         recipient: ua1.clone(),
         y_rcpt: conf.zether_key(seed.clone(), 1).await.unwrap().y,
         amount: "250".into(),

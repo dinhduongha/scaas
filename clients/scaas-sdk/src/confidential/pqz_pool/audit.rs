@@ -77,7 +77,7 @@ pub(crate) struct Locator {
     pub block: u64,
     pub block_hash: W,
     pub tx: W,
-    /// the call's position in the transaction
+    /// the call's position among the transaction's link calls for this nullifier
     pub call: u32,
     pub nullifier_key: W,
 }
@@ -767,24 +767,12 @@ async fn history(
     out
 }
 
-/// The audit of `r`. `given`: an import's evidence, taken in the place of the history, which is then not read. Made once more from
-/// position 0 where a kept item is lost or altered, as a scan is.
+/// The audit of `r`. `given`: an import's evidence, taken in the place of the history, which is then not read. Nothing
+/// after its last request asks again, as of a scan.
 async fn audit(
     sdk: &Sdk,
     r: &PqzAnonAuditRequest,
     given: Option<&[Evidence]>,
-) -> Result<PqzAnonAudit, SdkError> {
-    match once(sdk, r, given, false).await {
-        Err(SdkError::VaultFormat) => once(sdk, r, given, true).await,
-        a => a,
-    }
-}
-
-async fn once(
-    sdk: &Sdk,
-    r: &PqzAnonAuditRequest,
-    given: Option<&[Evidence]>,
-    zero: bool,
 ) -> Result<PqzAnonAudit, SdkError> {
     let a = auditor(sdk, r)?;
     let on = On::of(sdk, &a.scan, &a.handle, Tier::Spend)?;
@@ -798,10 +786,7 @@ async fn once(
         token,
         ua: a.ua,
     };
-    let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
-    if zero {
-        was = super::pages::State::default();
-    }
+    let (kept, was) = Kept::load(&on.at, &pool, true).await?;
     let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
     let f = match end {
         Ok(f) => f,

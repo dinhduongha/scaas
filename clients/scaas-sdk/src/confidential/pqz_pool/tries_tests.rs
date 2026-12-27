@@ -2,7 +2,8 @@
 //! PQZ anonymity L4 Task 31 over the scripted pool and fake gateways: an operation over its attempts, each proved for one relayer
 //! and posted to its gateway alone, and told by the pool's records. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
-use super::super::ops::Ends;
+use super::super::ops::{Class, Ends};
+use super::super::owed::{PqzAnonOwed, PqzAnonOwedBy};
 use super::super::scan::PqzAnonNoteId;
 use super::super::spend::{
     PqzAnonAttempt, PqzAnonCarrier, PqzAnonPayout, PqzAnonRelayer, PqzAnonWithdrawState,
@@ -11,6 +12,7 @@ use super::super::world::fake_chain::{fake, serve, Fake, Gw, CHAIN_ID};
 use super::super::world::*;
 use super::*;
 use crate::confidential::receive::AnonPayee;
+use crate::events::InFlight;
 use crate::op::{KeyRef, SubmitPath};
 use scaas_rpc::Policy;
 use scaas_ua::facade::pqz_pool::PqzPoolSpendWords;
@@ -46,7 +48,7 @@ struct Ops {
     w: World,
     at: Vec<Fake>,
     urls: Vec<String>,
-    note: PqzAnonNoteId,
+    note: (PqzAnonNoteId, u32),
 }
 
 /// What an attempt may cost or leave behind: proofs, posts, rows.
@@ -64,7 +66,7 @@ impl Ops {
             at.push(g);
         }
         w.over(&urls).await;
-        let note = one(&w.scan().await).id;
+        let note = named(one(&w.scan().await));
         let o = Ops { w, at, urls, note };
         for (i, f) in fees.iter().enumerate() {
             o.takes(i, *f);
@@ -78,6 +80,31 @@ impl Ops {
         self.at[i].lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
             "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "fee_recipient": hex(&TREASURY),
             "pool_tokens": [pool]}]});
+    }
+    /// The same of a hidden withdraw in two transactions, `fee_b` for its step B.
+    fn takes_two(&self, i: usize, fee: u64, fee_b: u64) {
+        self.takes(i, fee);
+        let mut g = self.at[i].lock().unwrap();
+        g.gw_info["chains"][0]["pool_tokens"][0]["fee_min"] =
+            json!({"feeA": fee.to_string(), "feeB": fee_b.to_string()});
+    }
+    /// `row` as another operation, in `state`, edited.
+    async fn forced(&self, row: &state::Row, edit: impl FnOnce(&mut state::Row)) {
+        let mut r = row.clone();
+        edit(&mut r);
+        state::force(&self.w.sdk, &r).await.unwrap();
+    }
+    async fn owed(&self, p: &Prepared) -> Result<PqzAnonOwed, SdkError> {
+        let nf = &p.t.message["nullifier"];
+        let nf = ["w0", "w1"].map(|k| nf[k].as_str().unwrap()[2..].to_owned());
+        let by = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+            fee_recipient: None,
+        };
+        let c = self.w.sdk.confidential();
+        c.pqz_anon_withdraw_owed(self.w.r.clone(), format!("0x{}", nf.concat()), by, 100)
+            .await
     }
     fn answers(&self, i: usize, g: Gw) {
         self.at[i].lock().unwrap().gw = g;
@@ -106,7 +133,8 @@ impl Ops {
     fn ask(&self, by: PqzAnonCarrier) -> PqzAnonWithdraw {
         PqzAnonWithdraw {
             scan: self.w.r.clone(),
-            note: self.note,
+            note: self.note.0,
+            position: self.note.1,
             payout: PqzAnonPayout::Public {
                 recipient: hex(&OTHER),
             },
@@ -432,6 +460,12 @@ async fn chosen_change_kept_and_revised() {
     let first = o.passing(o.by(0, 2), 98).await;
     let first = o.prepare(first).await.unwrap();
     assert_eq!(shown(&first, "payee.amount").as_deref(), Some("98"));
+    assert!(shown(&first, "payee.delivery").is_some());
+    let learns = shown(&first, "payee.learns");
+    assert_eq!(
+        learns, None,
+        "a public deposit's note tells its payee nothing"
+    );
     let a = o.send(&first).await;
     let before = o.now().await;
     o.nothing(o.next(&a, None).await, "Argument", &before, "fee 5")
@@ -564,4 +598,136 @@ async fn a_withdraw_without_room_for_its_row_is_not_proved() {
     o.nothing(full, "StateFull", &before, "full").await;
     state::fill(&o.w.sdk, &o.w.mem, None).await;
     assert_eq!(code(o.prepare(o.ask(o.by(0, 2))).await), "ok");
+}
+
+/// PQP-0092: the same call again once its payment landed and a scan moved the note on is refused by the leaf it names, not paid a second
+/// time from the change; the note as the list shows it now pays.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_same_withdraw_again_is_no_second_payment() {
+    let mut o = Ops::new(false, &[2]).await;
+    let mut ask = o.ask(o.by(0, 2));
+    ask.amount = "30".into();
+    let p = o.prepare(ask.clone()).await.unwrap();
+    o.send(&p).await;
+    o.land(&p);
+    let now = named(one(&o.w.scan().await));
+    assert_eq!((now.0, now.1 == ask.position), (ask.note, false));
+    let before = o.now().await;
+    let r = o.prepare(ask.clone()).await;
+    o.nothing(r, "Argument", &before, "the leaf it names").await;
+    ask.position = now.1;
+    assert_eq!(code(o.prepare(ask).await), "ok", "the control");
+}
+
+/// PQP-0116 "When an operation ends": a withdraw whose step A landed is not over while its step B is owed, by whatever state of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_withdraw_ends_with_the_last_transaction_it_needs() {
+    let mut o = Ops::new(false, &[2]).await;
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+    o.land(&p);
+    let st = o.state(&a).await;
+    assert!(matches!(st.state, OpState::Landed { .. }), "one alone");
+    assert_eq!(st.owes, [""; 0]);
+
+    let row = state::row(&o.w.sdk, &a).await.unwrap();
+    assert_eq!(row.state, "landed");
+    let owes = |r: &mut state::Row, b, l| r.pqz_pool.as_mut().unwrap().owes = (b, l);
+    o.forced(&row, |r| owes(r, true, true)).await;
+    let st = o.state(&a).await;
+    let included = InFlight::TxIncluded;
+    assert_eq!(st.state, OpState::InFlight { detail: included });
+    assert_eq!(st.owes, ["mtxPoolWithdrawStepB", "mtxPoolLink"]);
+    assert!(matches!(st.attempts[0].state, OpState::Landed { .. }));
+
+    let Ends::FirstSpend { key, .. } = row.pqz_pool.as_ref().unwrap().ends else {
+        panic!("a first spend")
+    };
+    let next = |r: &mut state::Row, op: &str, event| {
+        r.op = op.into();
+        let p = r.pqz_pool.as_mut().unwrap();
+        (p.class, p.ends) = (Class::Continuation, Ends::Continuation { key, event });
+    };
+    o.forced(&row, |r| next(r, "link", 4)).await;
+    let st = o.state(&a).await;
+    assert_eq!(st.owes, ["mtxPoolWithdrawStepB"], "its link landed");
+    assert!(!matches!(st.state, OpState::Landed { .. }));
+    o.forced(&row, |r| next(r, "b", 5)).await;
+    let st = o.state(&a).await;
+    assert_eq!(st.owes, [""; 0]);
+    assert!(matches!(st.state, OpState::Landed { .. }));
+}
+
+/// PQP-0116: "nothing is owed" is a committed scan's word: a withdraw that is out may still expire. It is the operation that is out, not an
+/// earlier one on the same note that ended without a spend.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_withdraw_that_is_out_owes_nothing_only_once_a_scan_holds_it() {
+    let mut o = Ops::new(false, &[2]).await;
+    let first = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&first).await;
+    let sent = |r: Result<PqzAnonOwed, SdkError>| r.map_err(|e| e.code());
+    let got = sent(o.owed(&first).await);
+    assert!(matches!(got, Ok(PqzAnonOwed::Waits)), "out: {got:?}");
+    let row = state::row(&o.w.sdk, &a).await.unwrap();
+    o.forced(&row, |r| {
+        (r.state, r.basis) = ("expired".into(), Some("one-endpoint".into()))
+    })
+    .await;
+    let got = sent(o.owed(&first).await);
+    assert!(matches!(got, Err("Argument")), "ended: {got:?}");
+
+    let second = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    o.send(&second).await;
+    let got = sent(o.owed(&second).await);
+    assert!(matches!(got, Ok(PqzAnonOwed::Waits)), "another: {got:?}");
+    o.land(&second);
+    o.w.scan().await;
+    let got = sent(o.owed(&second).await);
+    assert!(matches!(got, Ok(PqzAnonOwed::Landed)), "scanned: {got:?}");
+}
+
+/// PQP-0093, PQP-0114: every fee, whom it pays and the number of transactions are shown, those of an attempt that may still land too, and
+/// the quote names what the relayer of this transaction takes.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_fee_of_a_withdraw_in_two_transactions_is_shown() {
+    let mut o = Ops::new(false, &[2, 5]).await;
+    let urls = o.urls.clone();
+    o.w.over_at(&urls, two_steps()).await;
+    o.w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+    o.takes_two(0, 2, 3);
+    o.takes_two(1, 5, 4);
+    let mut by = o.by(0, 2);
+    let PqzAnonCarrier::Relayer { relayer } = &mut by else {
+        panic!("a relayer")
+    };
+    relayer.fee_b = Some("3".into());
+    let to = relayer.fee_recipient.clone();
+    let mut ask = o.ask(by);
+    ask.payout = PqzAnonPayout::Hidden {
+        request: payout_request(),
+    };
+    let p = o.prepare(ask).await.unwrap();
+    assert_eq!(p.entry(), "mtxPoolWithdrawStepA");
+    assert_eq!(p.t.pqz_pool.get().unwrap().owes, (true, false));
+    for (n, v) in [
+        ("fee", "2"),
+        ("feeB", "3"),
+        ("feeRecipient", &to),
+        ("transactions", "2"),
+    ] {
+        assert_eq!(shown(&p, n).as_deref(), Some(v), "{n}");
+    }
+    let q = o.w.sdk.op().quote(p.clone(), SubmitPath::Gateway).await;
+    assert_eq!(q.unwrap().fee_to_relayer, "2");
+    let a = o.send(&p).await;
+    assert_eq!(o.state(&a).await.owes, [""; 0], "nothing landed");
+    let p = o.next(&a, None).await.unwrap();
+    for (n, v) in [
+        ("fee", "5"),
+        ("feeB", "4"),
+        ("live.0.fee", "2"),
+        ("live.0.feeB", "3"),
+    ] {
+        assert_eq!(shown(&p, n).as_deref(), Some(v), "{n}");
+    }
 }

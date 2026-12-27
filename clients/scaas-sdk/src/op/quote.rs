@@ -942,7 +942,10 @@ impl Op {
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
                 // a pool entry's envelope names none: its relayer's is the one confirmed with it
                 let paid = prepared.t.pool.get().and_then(|p| p.paid.as_ref());
-                let paid = paid.map_or(fee.clone(), |(_, f)| f.to_string());
+                let paid = paid.map(|(_, f)| *f);
+                #[cfg(feature = "pqz")]
+                let paid = paid.or(prepared.t.pqz_pool.get().and_then(|p| p.paid()));
+                let paid = paid.map_or(fee.clone(), |f| f.to_string());
                 let chain = sdk.chain(&prepared.chain())?;
                 let gateways = chain.gateways.as_ref().map_or(0, |g| g.len());
                 // no signature here (ruling 1): the gas figure of the operation's key (ruling B, the gas-table rulings), on

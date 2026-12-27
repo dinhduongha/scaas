@@ -17,8 +17,8 @@ pub(super) mod fake_chain;
 
 use super::door::{Handle, Tier};
 use super::pages::abi::*;
-use super::pages::{el, sink_slot, El};
-use super::scan::{PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest};
+use super::pages::{el, sink_slot, El, SUNK};
+use super::scan::{PqzAnonNote, PqzAnonNoteId, PqzAnonNotes, PqzAnonScanRequest};
 use super::written;
 use crate::confidential::pqz::ns;
 use crate::confidential::words::{rec_slot, W};
@@ -86,6 +86,12 @@ pub(super) struct Served {
     pub form: u8,
     pub leaves: Vec<PqzPoolDigest>,
     pub deposits: Vec<PqzPoolDepositRecord>,
+    /// the head moves on each time it is asked for
+    pub moving: bool,
+    /// the byte of every step-1 credit's word answered altered
+    pub sink_byte: Option<usize>,
+    /// deposit 0 as the head alone has it
+    pub deposit_head: Option<PqzPoolDepositRecord>,
     pub completions: Vec<u64>,
     pub deliveries: Vec<PqzPoolDeliveryRecord>,
     pub spends: Vec<PqzPoolSpendRecord>,
@@ -103,6 +109,8 @@ pub(super) struct Served {
     pub left: Option<usize>,
     /// the blocks whose hash it names otherwise
     pub reorged: BTreeSet<u64>,
+    /// the list whose pages are followed by 64 bytes more
+    pub padded: Option<&'static str>,
     /// the length of every blob's code; none: one byte
     pub blob: Option<usize>,
     /// the block of every state request
@@ -396,6 +404,10 @@ impl Served {
                 if self.false_root == 2 {
                     r[0].w1 = U256::from(5);
                 }
+                // the ring's first root is its creation's, each completion moves it on
+                if let Some(now) = r.first().cloned() {
+                    r.resize(1 + self.completions.len(), now);
+                }
                 poolAssocRootsCall::abi_encode_returns(&poolAssocRootsReturn {
                     roots: ring(&r),
                     rootCount: r.len() as u64,
@@ -422,6 +434,9 @@ impl Served {
                 })
             }
             poolNextIndexCall::SELECTOR => be(self.leaves.len()),
+            poolReservedLeavesCall::SELECTOR => {
+                be(self.deposits.iter().filter(|d| d.status == SUNK).count())
+            }
             poolDepositCountCall::SELECTOR => be(self.deposits.len()),
             poolDeliveryCountCall::SELECTOR => be(self.deliveries.len()),
             poolLeavesCall::SELECTOR => {
@@ -432,7 +447,11 @@ impl Served {
             poolDepositsCall::SELECTOR => {
                 let c = poolDepositsCall::abi_decode(d).unwrap();
                 let r = run("deposits", c.from, c.count, self.deposits.len());
-                poolDepositsCall::abi_encode_returns(&self.deposits[r].to_vec())
+                let mut l = self.deposits[r].to_vec();
+                if let (true, 0, Some(d)) = (head, c.from, &self.deposit_head) {
+                    l[0] = d.clone();
+                }
+                poolDepositsCall::abi_encode_returns(&l)
             }
             poolDeliveriesCall::SELECTOR => {
                 let c = poolDeliveriesCall::abi_decode(d).unwrap();
@@ -609,6 +628,7 @@ pub(super) async fn node(s: Served) -> Node {
             let hash = |v: &Value| v["blockHash"].as_str().and_then(fake_chain::number_of_hash);
             match method {
                 "eth_getBlockByNumber" => {
+                    c.head += u64::from(s.moving && p[0] == "latest");
                     let n = p[0].as_str()?.trim_start_matches("0x");
                     let n = u64::from_str_radix(n, 16)
                         .ok()
@@ -628,6 +648,9 @@ pub(super) async fn node(s: Served) -> Node {
                     w[12..].copy_from_slice(blob_ptr(no).as_slice());
                     w[10..12].copy_from_slice(&16u16.to_be_bytes());
                     w[8..10].copy_from_slice(&(16 + PKP as u16).to_be_bytes());
+                    if let Some(x) = s.sink_byte.and_then(|i| w.get_mut(i)) {
+                        *x ^= 1;
+                    }
                     Some(json!({"result": hex::encode_prefixed(w)}))
                 }
                 "eth_getCode" => {
@@ -662,9 +685,13 @@ pub(super) async fn node(s: Served) -> Node {
                     };
                     let to: Address = to.parse().ok()?;
                     let head = hash(&p[1]).is_some_and(|n| n > c.finalized);
-                    let a = ([TOKEN, REG].contains(&to))
+                    let mut a = ([TOKEN, REG].contains(&to))
                         .then(|| s.view(&d, head, &note))
                         .flatten()?;
+                    let last = l.lock().unwrap().last().cloned().unwrap_or_default();
+                    if s.padded.is_some_and(|p| last.starts_with(p)) {
+                        a.extend([0; 64]);
+                    }
                     Some(json!({"result": hex::encode_prefixed(a)}))
                 }
                 _ => None,
@@ -709,6 +736,33 @@ pub(super) async fn sdk_of(
     policy: Policy,
 ) -> Arc<Sdk> {
     sdk_priced(store, urls, classes, policy, Default::default()).await
+}
+
+/// The reference rows, a withdraw's two steps at one measured figure whatever the token.
+pub(super) fn two_steps() -> crate::GasRows {
+    let file = crate::op::gas::reference_file();
+    let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
+    let bits = |n: u8| [3, 2, 1, 0].map(|i| n >> i & 1);
+    for (e, tails) in [
+        (
+            "mtxPoolWithdrawStepA",
+            &[",delivery=empty", ",delivery=populated"][..],
+        ),
+        ("mtxPoolWithdrawStepB", &[""][..]),
+    ] {
+        let row = g.base.iter().find(|b| b.entry == e).unwrap().clone();
+        g.base.retain(|b| b.entry != e);
+        for [a, c, l, u] in (0..16).map(bits) {
+            for tail in tails {
+                let mut b = row.clone();
+                b.variant = Some(format!(
+                    "A={a},C={c},L={l},U={u},hashMatrix=mds,path=precompile{tail}"
+                ));
+                g.base.push(b);
+            }
+        }
+    }
+    g
 }
 
 /// [`sdk_of`] over a chain with its own gas rows.
@@ -780,7 +834,7 @@ pub(super) async fn sdk_priced(
     sdk_over(store, urls, classes, policy, gas, vec![]).await
 }
 
-fn at(url: &str, class: Class) -> EndpointConfig {
+pub(super) fn at(url: &str, class: Class) -> EndpointConfig {
     EndpointConfig {
         url: url.into(),
         class,
@@ -798,8 +852,20 @@ pub(super) async fn sdk_over(
     gas: crate::GasRows,
     gateways: Vec<EndpointConfig>,
 ) -> Arc<Sdk> {
+    sdk_edited(store, (urls, classes), policy, gas, gateways, |_| ()).await
+}
+
+/// [`sdk_over`], its chain profile edited.
+pub(super) async fn sdk_edited(
+    store: Arc<dyn SecureStore>,
+    (urls, classes): (&[&str], &[Class]),
+    policy: Policy,
+    gas: crate::GasRows,
+    gateways: Vec<EndpointConfig>,
+    edit: impl FnOnce(&mut ChainProfile),
+) -> Arc<Sdk> {
     let endpoint = |(u, c): (&&str, &Class)| at(u, *c);
-    let p = ChainProfile {
+    let mut p = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -833,6 +899,7 @@ pub(super) async fn sdk_over(
         disabled_kinds: vec![],
         family_params: None,
     };
+    edit(&mut p);
     Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store,
@@ -1259,9 +1326,12 @@ impl World {
     }
     /// The same wallet over the gateways at `urls`, its pool not yet opened.
     pub(super) async fn over(&mut self, urls: &[String]) {
+        self.over_at(urls, Default::default()).await;
+    }
+    /// [`World::over`] with the chain's own gas rows.
+    pub(super) async fn over_at(&mut self, urls: &[String], gas: crate::GasRows) {
         let (store, node) = (self.store.clone(), self.node.url.clone());
         let named = [Class::Named];
-        let gas = Default::default();
         self.sdk = sdk_over(
             store,
             &[&node],
@@ -1345,7 +1415,7 @@ impl World {
             token: TOKEN,
             ua: on.who.ua,
         };
-        let tip = r.tip(st.held.leaves.len()).await.unwrap();
+        let tip = r.tip(st.held.leaves.len(), false).await.unwrap();
         f(tip, &kept, &st.held.leaves).await
     }
 
@@ -1403,6 +1473,25 @@ impl SecureStore for Failing {
     }
 }
 
+/// A request of a hidden payout, the vector's with a key the lattice encryption takes in place of its filler.
+pub(super) fn payout_request() -> String {
+    use super::fixture::{row, vectors, SET};
+    let hex = |b: &[u8]| Value::from(hex::encode_prefixed(b));
+    let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
+    let mut q = row(&all["requests"], "genuine/registry")["fields"].clone();
+    q["token"] = low(TOKEN).into();
+    q["chainUid"] = hex(&token().chain_uid);
+    let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+    let hash = scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap();
+    q["bundle"]["pqzKey"] = hex(&pk);
+    q["bundle"]["pqzKeyHash"] = hex(&hash);
+    q.to_string()
+}
+
+/// What a withdraw names of a listed note: its id and its leaf.
+pub(super) fn named(n: &PqzAnonNote) -> (PqzAnonNoteId, u32) {
+    (n.id, n.position.unwrap())
+}
 pub(super) fn one(n: &PqzAnonNotes) -> &PqzAnonNote {
     assert_eq!(n.notes.len(), 1, "{n:?}");
     &n.notes[0]

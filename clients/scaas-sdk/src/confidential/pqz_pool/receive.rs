@@ -315,6 +315,7 @@ async fn versions(me: &Me<'_, Pqz>) -> Result<PqzAnonVersions, SdkError> {
     let shared = |v: &&u64| list.what(**v) == VersionUse::Shared;
     let version = |version: &u64| PqzAnonVersion {
         version: *version,
+        outside: me.kem_pk_hash(*version).ok() != f.versions.get(version).copied(),
         used: match list.what(*version) {
             VersionUse::Dedicated((chain_uid, token)) => PqzAnonVersionUse::Dedicated {
                 chain_uid: hex(&chain_uid),

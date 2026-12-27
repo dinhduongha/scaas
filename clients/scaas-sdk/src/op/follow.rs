@@ -428,7 +428,7 @@ async fn pqz_pool_state(
     let lanes = p.ends.lane();
     let lanes = &lanes;
     let strict = pool.pool().policy() == Policy::StrictMajority;
-    let (mut now, mut from, mut seen) = (choice, p.from, ops::Final::default());
+    let (mut now, mut from, mut seen) = (choice, p.from, None::<ops::Final>);
     let (end, block, hash) = loop {
         let a = pool
             .read_at_block(now, Purpose::Plain, move |at| async move {
@@ -442,19 +442,22 @@ async fn pqz_pool_state(
             });
         }
         let (f, next, hash) = a.value;
-        seen = seen.and(f);
+        let all = match seen.take() {
+            Some(s) => s.and(f),
+            None => f,
+        };
         if let Some(next) = next {
-            from = next;
+            (from, seen) = (next, Some(all));
             continue;
         }
-        let end = p.at(&seen)?;
+        let end = p.at(&all)?;
         // CLI-RPC-0009, as [`pool_state`]
         let failed = matches!(end, ops::End::Consumed(_) | ops::End::Expired);
         if strict && failed && now != BlockChoice::Finalized {
-            (now, from, seen) = (BlockChoice::Finalized, p.from, ops::Final::default());
+            (now, from, seen) = (BlockChoice::Finalized, p.from, None);
             continue;
         }
-        break (end, seen.block, hash);
+        break (end, all.block, hash);
     };
     let basis = crate::events::Basis::of(strict);
     Ok(match end {

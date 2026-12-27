@@ -80,6 +80,42 @@ fn record_of(kind: Kind) -> Value {
         "payee": x(SECRETS[3]), "depositNo": DEPOSIT})
 }
 
+/// PQP-0112: the names an index and its head are found by, computed apart from this code: `HKDF-SHA256(poolSeed, "",
+/// "SCAAS-PQZ-POOL-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, 16)`, `of` the word `index/` or `head/`, the family's prefix and the
+/// scope's fields. One changed here loses every item kept before.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_name_is_its_known_answer() {
+    let (sdk, seed) = with_seed(Arc::new(Recording::default())).await;
+    let ua = watched().0;
+    let view = Scope::View {
+        chain_uid: CHAIN,
+        ua,
+        token: TOKEN,
+        tier: 1,
+        version: Some(7),
+    };
+    for (scope, index, head) in [
+        (
+            pool_scope(),
+            "qe442196ff2616eefa5c727d7269a819c",
+            "qcfae60f70bbbb901b548446d2dba2f95",
+        ),
+        (
+            view,
+            "qc0a6b435fc682b606d18259714233c0b",
+            "q21ae6e8c05522b4c3f0a66de461f0511",
+        ),
+        (
+            Scope::Ua { ua },
+            "q655495cc526099f3c0bb67e2a2473570",
+            "q554f0b6329307c6c2543a41ec2b66462",
+        ),
+    ] {
+        let at = shelf(&sdk, &seed, &scope);
+        assert_eq!((at.index.as_str(), at.head.as_str()), (index, head));
+    }
+}
+
 fn entry(of: Id, mark: u8) -> Name {
     Name::Entry { of, mark }
 }
@@ -270,6 +306,15 @@ async fn hidden_set_keeps_in_the_session_alone() {
 #[test]
 fn names_read_back() {
     let hash = "ab".repeat(32);
+    let part = |opening| Name::Part {
+        of: super::super::keys::PartOf {
+            ua: [9; 32],
+            version: 9,
+            ptr: [8; 20].into(),
+            opening,
+        },
+        hash: hash.clone(),
+    };
     let all = [
         entry(Id::Deposit(u64::MAX), 1),
         entry(Id::Leaf(u32::MAX), 4),
@@ -289,6 +334,8 @@ fn names_read_back() {
             ptr: [9; 20],
             hash: hash.clone(),
         },
+        part(false),
+        part(true),
     ];
     let pages = List::ALL.map(|l| ItemName::pages(l.of(), 0, 4_096, hash.clone()));
     let mut texts = BTreeSet::new();

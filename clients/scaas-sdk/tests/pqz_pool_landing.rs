@@ -293,6 +293,7 @@ impl Copy {
         PqzAnonWithdraw {
             scan: self.scan_of(token),
             note: n.id,
+            position: n.position.unwrap(),
             payout: PqzAnonPayout::Public {
                 recipient: to.into(),
             },
@@ -364,6 +365,7 @@ async fn a_linked_withdraw_and_its_link_land() {
     let owes = |n: &PqzAnonNote| n.spends.iter().any(|s| s.owes.is_some());
     let n = c.notes(&t, 1, owes).await.remove(0);
     let by = || PqzAnonOwedBy::Own {
+        fee_recipient: None,
         account: c.holder.clone(),
         linked: true,
     };

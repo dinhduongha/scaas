@@ -469,7 +469,11 @@ impl super::Confidential {
                 };
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
                     let of = (d.chain.as_str(), d.token.as_str(), &ua);
-                    *legs = drawn(&sdk, (&d.signer, d.key_version), of, legs, *decoys, kept.as_deref()).await?;
+                    *legs = match &kept {
+                        // ABS-0007 with CTR-UA-0029: who saw two draws would read the payees as the legs both have
+                        Some(k) => owing(k, legs),
+                        None => drawn(&sdk, (&d.signer, d.key_version), of, legs, *decoys).await?,
+                    };
                 }
                 let pk = key.1.pk();
                 let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
@@ -483,6 +487,12 @@ impl super::Confidential {
                 let op7 = matches!(d.form, Form::Multi { .. });
                 // the words first (§9.4): every check of them runs before anything else is read or proven
                 let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, (!others.is_empty()).then_some(&others)).await?;
+                // a kept leg is the auditor now, which no leg may be: one answer for a payee and a decoy, or a node that says so of
+                // one leg after another would learn which are real
+                let party = |a: &(W, u64, Vec<u8>)| others.contains(&a.0);
+                if op7 && kept.is_some() && r.auditor.as_ref().is_some_and(party) {
+                    return Err(SdkError::PreparedStale);
+                }
                 let offchain = sfield(&r.slot0, "pqzVerifyMode") == 1;
                 let entry = scaas_ua::wallet::entries::entry_rows()
                     .into_iter()
@@ -764,51 +774,33 @@ impl super::Confidential {
 /// lists ([`crate::line::decoy_lists`], each key once), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
 /// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
 /// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
-/// A payment built again takes its earlier legs `kept` in their order; a decoy that is the auditor now is drawn again in its place
-/// ([`rebuild::slots`]). One that this node's lists leave out is not: a registered key stays its UA's, and who saw both attempts
-/// would know the payees as the legs that no node can make the payer change. `PreparedStale`.
+/// A payment built again draws nothing: its legs are its earlier attempt's ([`drawn`]'s caller).
 async fn drawn(
     sdk: &Sdk,
     (signer, version): (&KeyRef, u64),
     (chain, token, ua): (&str, &str, &W),
     legs: &[(W, u64)],
     decoys: u32,
-    kept: Option<&[W]>,
 ) -> Result<Vec<(W, u64)>, SdkError> {
-    let owes = |u: W| legs.iter().find(|l| l.0 == u).map_or((u, 0), |l| *l);
     let real: Vec<W> = legs.iter().map(|l| l.0).collect();
-    let mut all = kept.unwrap_or(&real).to_vec();
+    let mut all = real.clone();
     if decoys > 0 {
         let (registry, pool) = crate::line::bound(sdk, chain)?;
-        let lists = crate::line::decoy_lists(&pool, registry).await?;
-        let cands = crate::line::distinct_by_key(&lists);
-        let auditor = super::pqz::auditor_party(sdk, chain, token).await?;
-        let usable = |u: &W| auditor != Some(*u);
-        // a UA whose key another one had first is no candidate, and in the list still
-        let listed = |u: &W| lists.iter().flatten().any(|(ua, _)| ua == u);
-        let mut old = kept.unwrap_or_default().iter();
-        if old.any(|u| !real.contains(u) && usable(u) && !listed(u)) {
-            return Err(SdkError::PreparedStale);
-        }
-        let slots = rebuild::slots(kept, &real, decoys, usable);
+        let cands = crate::line::distinct_by_key(&crate::line::decoy_lists(&pool, registry).await?);
         let mut exclude = vec![*ua];
         exclude.extend(&real);
-        exclude.extend(kept.unwrap_or_default());
-        exclude.extend(auditor);
-        let count = slots.iter().filter(|s| s.is_none()).count();
-        let mut new = picked(sdk, (signer, version), &cands, &exclude, count)
-            .await?
-            .into_iter();
-        all = slots
-            .into_iter()
-            .map(|s| s.or_else(|| new.next()).ok_or(SdkError::Internal))
-            .collect::<Result<_, _>>()?;
+        exclude.extend(super::pqz::auditor_party(sdk, chain, token).await?);
+        let count = usize::try_from(decoys).map_err(|_| SdkError::Argument)?;
+        all.extend(picked(sdk, (signer, version), &cands, &exclude, count).await?);
     }
-    let order = match kept {
-        Some(_) => all,
-        None => picked(sdk, (signer, version), &all, &[], all.len()).await?,
-    };
-    Ok(order.into_iter().map(owes).collect())
+    let order = picked(sdk, (signer, version), &all, &[], all.len()).await?;
+    Ok(owing(&order, legs))
+}
+
+/// The legs `order`, each with what `legs` owe it: a decoy, 0.
+fn owing(order: &[W], legs: &[(W, u64)]) -> Vec<(W, u64)> {
+    let owes = |u: &W| legs.iter().find(|l| l.0 == *u).map_or((*u, 0), |l| *l);
+    order.iter().map(owes).collect()
 }
 
 /// `count` of `from` but `exclude`, in a drawn order; none asked of the facade for 0.

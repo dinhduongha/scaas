@@ -1129,37 +1129,36 @@ fn handed_proof_bounded_then_verified_once() {
     let mut p = Proofs::default();
     let runs = std::cell::Cell::new(0);
     let (psid, stmt, altered) = ([1; 32], [2u8; 64], [3u8; 64]);
-    let mut check = |stmt: &[u8], proof: &[u8], ok: bool| {
-        let r = p.check((&psid, 8), stmt, proof, Some(100), || {
+    let bad = Err("ProofNotValid");
+    // the outcome of a call that would verify and fail; a proof that holds is `scaas-ua`'s to say (`handoff_tests.rs`)
+    let mut check = |stmt: &[u8], proof: &[u8]| {
+        let r = p.check((&psid, 8), stmt, proof, Some(100), |held| {
+            assert!(held.get().is_none());
             runs.set(runs.get() + 1);
-            Ok(ok)
+            Err::<(), _>(SdkError::ProofNotValid)
         });
         (r.map_err(|e| e.code()), runs.get())
     };
-    let bad = Err("ProofNotValid");
     assert_eq!(
-        check(&stmt, &[0; 101], true),
+        check(&stmt, &[0; 101]),
         (bad, 0),
         "own_bound_plus_one_refused_before_verification"
     );
-    assert_eq!(check(&stmt, &[], true), (bad, 0));
+    assert_eq!(check(&stmt, &[]), (bad, 0));
     // the altered statement first; the stored one with the same proof is verified on its own
-    assert_eq!(check(&altered, &[0; 100], false), (bad, 1));
+    assert_eq!(check(&altered, &[0; 100]), (bad, 1));
     assert_eq!(
-        check(&altered, &[0; 100], true),
+        check(&altered, &[0; 100]),
         (bad, 1),
         "same_junk_proof_handed_twice_verified_once"
     );
-    assert_eq!(check(&stmt, &[0; 100], true), (Ok(()), 2));
-    assert_eq!(check(&stmt, &[0; 100], false), (Ok(()), 2));
+    assert_eq!(check(&stmt, &[0; 100]), (bad, 2));
     // a verifier that could not run is no answer about the proof
-    let e = p.check((&psid, 9), &stmt, &[0; 9], Some(100), || {
-        Err(SdkError::Internal)
-    });
-    assert!(matches!(e, Err(SdkError::Internal)));
-    assert!(p
-        .check((&psid, 9), &stmt, &[0; 9], Some(100), || Ok(true))
-        .is_ok());
+    for r in [Err(SdkError::Internal), Ok(())] {
+        let want = r.is_ok();
+        let got = p.check((&psid, 9), &stmt, &[0; 9], Some(100), |_| r);
+        assert_eq!(got.is_ok(), want);
+    }
 }
 
 #[test]
@@ -1471,3 +1470,14 @@ async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
 
 #[path = "carrier_tests.rs"]
 mod carrier;
+
+/// ARCH-POS-0047: a node's block time so high that a sum passes the last one leaves no time to ask in, and no panic.
+#[test]
+fn a_head_at_the_end_of_time_leaves_none() {
+    let draw = |head| times(head, (600, 3_600), None, 180, |_| 0);
+    assert!(draw(at(12, 0, 0)).is_some(), "the control");
+    for before in (0..1_500).step_by(20) {
+        let _ = draw(u64::MAX - before);
+    }
+    assert_eq!(draw(u64::MAX - 100), None);
+}

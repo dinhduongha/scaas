@@ -22,8 +22,6 @@ pub(crate) struct Choice {
     pub op: String,
     /// as confirmed, the payee's request in it the one read then
     pub ask: PqzAnonWithdraw,
-    /// the leaf the first build spent
-    pub position: Option<u32>,
     /// the change this build leaves
     pub rest: u64,
 }

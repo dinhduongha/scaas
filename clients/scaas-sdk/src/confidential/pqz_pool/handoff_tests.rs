@@ -430,14 +430,55 @@ async fn a_handed_proof_that_fails_gets_no_signature_and_is_checked_once() {
         let r = real();
         let psid = token().pool_psid;
         let max = Some(usize::MAX);
-        _ = p.check((&psid, NOTE_IN), &r.done.stmt, &r.done.proof, max, || {
-            Ok(false)
+        _ = p.check((&psid, NOTE_IN), &r.done.stmt, &r.done.proof, max, |_| {
+            Err::<(), _>(SdkError::ProofNotValid)
         });
     };
     *w.sdk.handed.lock().unwrap() = Proofs::default();
     failed(&mut w.sdk.handed.lock().unwrap());
     w.refused("kept as failed", &handoff(), "ProofNotValid")
         .await;
+}
+
+/// PQP-0104: a proof that held is not verified again, whatever is sent again: every later renewal of it is signed by a wallet whose
+/// verifier can no longer run, and every other check is still made; another proof, or one never verified, is not signed over.
+#[tokio::test(flavor = "current_thread")]
+async fn a_handed_proof_that_holds_is_verified_once() {
+    use scaas_ua::facade::pqz_pool::{vectors_pqz_pool_verifier as fault, PqzPoolVerifierFault};
+    let w = world().await;
+    w.scan().await;
+    let h = handoff();
+    // on this thread, whose verifications the fault is of
+    let ask = async |h: &PqzAnonHandoff| {
+        let k = spend_handle(&w.sdk, &w.r)?;
+        request_auth(&On::of(&w.sdk, &w.r, &k, Tier::Spend)?, h).await
+    };
+    let refused = async |what: &str, h: &PqzAnonHandoff, e: &str| {
+        assert_eq!(ask(h).await.unwrap_err().code(), e, "{what}");
+    };
+    fault(Some(PqzPoolVerifierFault::Verify));
+    refused("never verified", &h, "InternalFault").await;
+    fault(None);
+    let first = ask(&h).await.unwrap();
+    fault(Some(PqzPoolVerifierFault::Verify));
+    for until in [None, Some(first.verdict_valid_until)] {
+        let again = PqzAnonHandoff {
+            verdict_valid_until: until,
+            ..handoff()
+        };
+        assert!(signs(&ask(&again).await.unwrap(), &again), "{until:?}");
+    }
+    let later = PqzAnonHandoff {
+        valid_until_block: UNTIL + 1,
+        ..with_statement(&real().later)
+    };
+    refused("another last block", &later, "InternalFault").await;
+    let leaf = PqzAnonHandoff {
+        valid_until_block: UNTIL + 1,
+        ..handoff()
+    };
+    refused("a held proof of another", &leaf, "HandoffMismatch").await;
+    fault(None);
 }
 
 /// R9-1: a handed `verdictValidUntil` still within every signer's limits is kept; one outside them is not.

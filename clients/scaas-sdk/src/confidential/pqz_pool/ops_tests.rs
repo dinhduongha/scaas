@@ -21,6 +21,7 @@ fn row(class: Class, ends: Ends) -> PoolRow {
         until: Some(UNTIL),
         n: 0,
         fee: 0,
+        owes: (false, false),
         dead: false,
         variants: vec![],
     }
@@ -54,6 +55,7 @@ fn spent(salt: u8, w: u64) -> Spent {
 }
 fn at(block: u64, spends: Vec<Spent>) -> Final {
     Final {
+        first: block,
         block,
         spends,
         ..Final::default()
@@ -188,6 +190,14 @@ fn a_step_two_by_its_leaf() {
     assert_eq!(r.at(&f(5, Some(d(9)))).unwrap(), End::Live);
     let lost = End::Consumed(Why::AnotherSpend);
     assert_eq!(r.at(&f(4, Some(d(8)))).unwrap(), lost);
+    // its record was read at the first run's block, whatever block the last run was at: it may have landed since
+    let mut r = r;
+    r.until = Some(500);
+    for (first, want) in [(500, End::Live), (501, End::Expired)] {
+        let mut f = f(4, None);
+        (f.first, f.block) = (first, 1_000);
+        assert_eq!(r.at(&f).unwrap(), want, "read at {first}");
+    }
 }
 
 #[test]

@@ -521,7 +521,7 @@ mod order {
         "Fit::read(",
         "scan(&on",
         ".tip(",
-        ".own_key(",
+        "listing(sdk",
         "front(sdk",
         "reads_of(",
         "Op::reads(",

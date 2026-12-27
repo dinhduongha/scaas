@@ -19,7 +19,7 @@ use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
-use crate::op::quote::{above_caps, check_cost, quote_inputs};
+use crate::op::quote::{above_caps, check_cost, payer_address, quote_inputs};
 use crate::op::{dec, evm, field, final_block, hex, unhex, KeyRef, Prepared, Source};
 use crate::wallet::{put_envelope, Envelope};
 use crate::{ChainProfile, Sdk, SdkError};
@@ -75,9 +75,8 @@ async fn payer(
     token: [u8; 20],
     (f, later): (&Fit, &Availability),
 ) -> Result<(), SdkError> {
-    if !matches!(key, KeyRef::Native { .. } | KeyRef::Imported { .. }) {
-        return Err(SdkError::Argument);
-    }
+    // a key a step 2's own quote refuses is no path (PQP-0091)
+    payer_address(sdk, key)?;
     let q = quote_inputs(sdk, chain, crate::op::gas::NATIVE_EVM, Address::from(token)).await?;
     let (regular, gas, bytes) = f.step_two_figure(sdk, c, later)?;
     above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;
@@ -95,7 +94,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
 
     // step 2 first: whether it fits, then who takes it
-    let f = Fit::read(sdk, &r.chain, at.token).await?;
+    let f = Fit::of_deposit(sdk, &r.chain, at.token).await?;
     super::ask::pathed(sdk, &r.chain, f.side.as_ref())?;
     let sig = signature_len(kind, false).ok_or(SdkError::Argument)?.0;
     let lean = sdk.lean(&r.chain);

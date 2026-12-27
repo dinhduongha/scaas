@@ -10,7 +10,7 @@ use super::lines::Words;
 use super::pages::{token_json, Reader, HIDDEN, SUNK};
 use super::price::max_proof;
 use super::scan::{spend_handle, On, PqzAnonScanRequest};
-use super::verifier::{read, request, times, About, Times};
+use super::verifier::{read, request, times, About, Times, Verified};
 use crate::op::{evm, hex, unhex, KeyRef};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -211,35 +211,23 @@ pub(crate) async fn request_auth(
         .wallet
         .ua_key(*kind, *account, *index)?;
     let signers: [&dyn scaas_ua::wallet::Signer; 1] = [&signer];
-    let keys = PqzPoolHandles {
-        signers: &signers,
-        pqz: Some(&key),
-        ..PqzPoolHandles::default()
+    // `scaas-ua` signs over nothing it has not verified itself, once a proof
+    let sign = |verified: &Verified| {
+        let keys = PqzPoolHandles {
+            signers: &signers,
+            pqz: Some(&key),
+            verified: Some(verified),
+            ..PqzPoolHandles::default()
+        };
+        on.who.h.call("poolSignVerifyRequest", &body, &keys)
     };
-    let ask = || on.who.h.call("poolSignVerifyRequest", &body, &keys);
-    let mut signed = None;
-    sdk.handed
+    let mut handed = sdk
+        .handed
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .check(
-            (&f.psid, NOTE_IN),
-            &about.statement,
-            &about.proof,
-            max,
-            || match ask() {
-                Ok(s) => {
-                    signed = Some(s);
-                    Ok(true)
-                }
-                Err(SdkError::ProofNotValid) => Ok(false),
-                Err(e) => Err(e),
-            },
-        )?;
-    let mut signed = match signed {
-        Some(s) => s,
-        // verified before: `scaas-ua` signs over nothing it has not verified itself
-        None => ask()?,
-    };
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let of = (&f.psid, NOTE_IN);
+    let mut signed = handed.check(of, &about.statement, &about.proof, max, sign)?;
+    drop(handed);
     let sig = signed.get_mut("ua").map(Value::take);
     let sig = sig.ok_or(SdkError::Internal)?;
     Ok(PqzAnonRequestAuth {

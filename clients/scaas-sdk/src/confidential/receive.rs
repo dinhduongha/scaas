@@ -551,7 +551,7 @@ impl<'a, F: Receives> Me<'a, F> {
         list(&self.ua_at, &self.h, &self.pair).await
     }
 
-    fn kem_pk_hash(&self, version: u64) -> Result<W, SdkError> {
+    pub(crate) fn kem_pk_hash(&self, version: u64) -> Result<W, SdkError> {
         Ok(self.record(version)?.kem_pk_hash)
     }
 
@@ -661,6 +661,99 @@ pub(crate) async fn change<F: Receives>(
         Ok((sealed, next))
     })
     .await
+}
+
+/// A registry write being sent that publishes payment KEM version 1 of a single key's UA, in its registration or beside it: where no
+/// registry this wallet uses lists a version of that UA, the wallet that makes the first one knows them all (PQP-0126, ZAP-0087), so
+/// its first request asks for no confirmation. Every other case stays the user's to confirm: a registry not read, a list not written.
+pub(crate) async fn publishes_first(sdk: &Arc<Sdk>, entry: &str, ua: W, args: &Value) {
+    let group = args
+        .pointer("/sig/members")
+        .and_then(Value::as_array)
+        .is_some_and(|l| !l.is_empty());
+    let records: Vec<&Value> = match entry {
+        "register" | "registerWebAuthn" => args
+            .pointer("/attrs/paymentKems")
+            .and_then(Value::as_array)
+            .map(|l| l.iter().collect())
+            .unwrap_or_default(),
+        "setPaymentKemKey" if !group => vec![args],
+        _ => return,
+    };
+    #[cfg(feature = "zether-anon")]
+    {
+        _ = first::<super::pool_store::Zether>(sdk, ua, &records).await;
+    }
+    #[cfg(feature = "pqz")]
+    {
+        _ = first::<super::pqz_pool::records::Pqz>(sdk, ua, &records).await;
+    }
+}
+
+/// [`publishes_first`] for one pool.
+async fn first<F: Receives>(sdk: &Arc<Sdk>, ua: W, records: &[&Value]) -> Result<(), SdkError> {
+    let is = |r: &Value, name: &str, n: u64| match r.get(name) {
+        Some(Value::String(s)) => s.parse() == Ok(n),
+        Some(v) => v.as_u64() == Some(n),
+        None => false,
+    };
+    let ours = |r: &&&Value| is(r, "family", F::FAMILY.into()) && is(r, "version", 1);
+    let Some(kem) = records.iter().find(ours).and_then(|r| r.get("kem")) else {
+        return Ok(());
+    };
+    // the open set whose key it is: another's registration is not this wallet's to know
+    let mut sets: Vec<(String, Arc<OpenSeed>)> = {
+        let open = sdk.open.lock().unwrap_or_else(PoisonError::into_inner);
+        open.iter().map(|(id, s)| (id.clone(), s.clone())).collect()
+    };
+    {
+        let hidden = sdk.hidden.lock().unwrap_or_else(PoisonError::into_inner);
+        sets.extend(hidden.iter().map(|(id, (_, s))| (id.clone(), s.clone())));
+    }
+    let its = |set: &OpenSeed| -> Result<bool, SdkError> {
+        let pk = set.wallet.payment_kem_key(ua, F::FAMILY, 1)?.kem_pk();
+        let of = |name: &str| {
+            let v = kem.get(name).and_then(Value::as_str);
+            v.and_then(|s| unhex(s).ok()).unwrap_or_default()
+        };
+        let scheme = kem.get("scheme").and_then(Value::as_u64);
+        Ok(scheme == pk.first().map(|b| u64::from(*b))
+            && pk.get(1..) == Some(&[of("mlkemEk"), of("x25519")].concat()[..]))
+    };
+    let mut own = vec![];
+    for (id, set) in sets {
+        if its(&set)? {
+            own.push((id, set));
+        }
+    }
+    if own.is_empty() {
+        return Ok(());
+    }
+    // the versions of the UA alone are asked for: the token is none
+    for (_, chain) in registries(sdk) {
+        if !facts::<F>(sdk, &chain, ua, [0; 20])
+            .await?
+            .versions
+            .is_empty()
+        {
+            return Ok(());
+        }
+    }
+    let p = Publishes {
+        version: 1,
+        pairs: None,
+        listed: false,
+        any: false,
+        orders: &BTreeMap::new(),
+        v1_missing: true,
+    };
+    let pair = ([0; 32], [0; 20]);
+    for (id, set) in own {
+        let at = Shelf::<F>::of(sdk, &id, &set, &Scope::Ua { ua })?;
+        let h = F::handle(&set, &ua, &pair)?;
+        change(&at, &h, &pair, |l| F::publishes(l, &p)).await?;
+    }
+    Ok(())
 }
 
 pub(crate) fn owed_name<F: Receives>(group: &str) -> F::Name {

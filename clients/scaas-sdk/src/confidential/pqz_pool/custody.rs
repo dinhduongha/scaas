@@ -29,6 +29,8 @@ pub(crate) enum Asked<'a> {
         domain: &'a Value,
         record: &'a Value,
         payee: Option<&'a Value>,
+        /// the token's origin mode is `LINEAGE`
+        lineage: bool,
     },
     /// the `UAPaymentKemRecord`
     KemVersion(&'a Value),
@@ -154,6 +156,7 @@ pub(crate) fn check(g: &Group, asked: &Asked<'_>, a: &Value) -> Result<Custody, 
             domain,
             record,
             payee,
+            lineage,
         } => {
             let mut q = json!({"domain": domain, "record": record});
             let mut to = None;
@@ -169,7 +172,14 @@ pub(crate) fn check(g: &Group, asked: &Asked<'_>, a: &Value) -> Result<Custody, 
                 Some(_) => Custodian::Payee,
                 None => Custodian::Member,
             };
-            Ok(shown(1, member, to, spends, Custodian::Group))
+            // PQP-0090: under `LINEAGE` a note of another owner has no ragequit by its depositor alone
+            let own = hex(&g.msig);
+            let theirs = to.as_ref().is_some_and(|t| !t.eq_ignore_ascii_case(&own));
+            let ragequits = match *lineage && theirs {
+                true => Custodian::Nobody,
+                false => Custodian::Group,
+            };
+            Ok(shown(1, member, to, spends, ragequits))
         }
         Asked::KemVersion(record) => {
             let member = verdict(g, json!({"kemRecord": record}), a)?;

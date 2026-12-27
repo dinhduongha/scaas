@@ -61,6 +61,9 @@ pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
     pub scan: ZetherAnonScanRequest,
     pub note: ZetherAnonNoteRef,
+    /// the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+    /// a second payment from its change (ZAP-0060)
+    pub position: u64,
     pub leg: ZetherAnonLeg,
     /// `0x` + 64 hex
     pub recipient: String,
@@ -86,6 +89,8 @@ pub struct ZetherAnonWithdraw {
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
     pub note: ZetherAnonNoteRef,
+    /// as [`ZetherAnonWithdraw::position`]
+    pub position: u64,
     /// the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
     pub recipient: String,
     /// `Y_rcpt`, `0x` + 256 hex
@@ -1052,6 +1057,7 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<ZetherAnonWithdrawState, 
 struct First {
     scan: ZetherAnonScanRequest,
     note: ZetherAnonNoteRef,
+    position: u64,
     payout: Payout,
     recipient: String,
     amount: String,
@@ -1076,7 +1082,7 @@ async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
     let c = Choice {
         op: String::new(),
         note: r.note,
-        position: None,
+        position: Some(r.position),
         payout: r.payout,
         recipient,
         amount,
@@ -1137,6 +1143,7 @@ impl super::Confidential {
         let r = First {
             scan: req.scan,
             note: req.note,
+            position: req.position,
             payout: Payout::Public(req.leg),
             recipient: req.recipient,
             amount: req.amount,
@@ -1167,6 +1174,7 @@ impl super::Confidential {
                 let r = First {
                     scan: req.scan,
                     note: req.note,
+                    position: req.position,
                     payout: Payout::Hidden {
                         y_rcpt: hex(&y),
                         auditor: req.auditor,

@@ -24,6 +24,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::wallet::{SecretBytes, Wallet};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use zeroize::Zeroizing;
 
@@ -67,11 +68,15 @@ impl Kept {
     }
 }
 
-/// The condition every form's row states (PQP-0114): the publish step, and what bytes exported before it do.
+/// The condition a shared or a full form's row states (PQP-0114): the publish step, and what bytes exported before it do.
 pub(crate) const PUBLISH_CONDITION: &str =
     "the bytes import on a chain only once a payment KEM version of their scope is registered there, by pqz_anon_publish_kem on \
 the spend handle of this seed, a public and permanent registry write; exported before it landed they give a handle that watches \
 and issues no request until a new export";
+/// The same of one version's key, whose requests its own entries decide, whenever it was exported.
+pub(crate) const PUBLISH_CONDITION_VERSION: &str =
+    "the bytes import on a chain only once this payment KEM version is registered there, by pqz_anon_publish_kem on the spend \
+handle of this seed, a public and permanent registry write; they issue requests for the pools they carry and for no other";
 /// The notice, from what this wallet's store knows alone.
 pub(crate) const NONE_REGISTERED: &str =
     "this wallet knows no registered version of this scope: if none is registered, the bytes import on no chain until the step \
@@ -129,7 +134,10 @@ pub(crate) fn export(kept: &Kept, form: Tier, listed: Option<&[u64]>) -> Result<
         Some(v) => d.known.contains(&v),
         None => !d.known.is_empty(),
     };
-    let mut lines = vec![PUBLISH_CONDITION];
+    let mut lines = vec![match version {
+        Some(_) => PUBLISH_CONDITION_VERSION,
+        None => PUBLISH_CONDITION,
+    }];
     lines.extend((!registered).then_some(NONE_REGISTERED));
     Ok(Export { body, lines })
 }
@@ -174,6 +182,8 @@ pub(crate) struct ImportShown {
     pub check: String,
     /// a shared or a full key: every version registered on the chain
     pub versions: Vec<(u64, VersionUse)>,
+    /// those of them whose registered key is not of this key's root: another seed's of the same UA (an `msig`'s)
+    pub outside: BTreeSet<u64>,
     /// a shared or a full key with an unconfirmed version: it issues nothing on this chain until a new export
     pub issues_nothing_here: bool,
     /// a per-version key: the pools it issues for, its carried entries; empty: it watches only
@@ -226,8 +236,10 @@ pub(crate) fn import(
         .filter(|_| shared)
         .map(|(v, _)| (*v, d.what(*v)))
         .collect();
+    let outside: Result<_, _> = array(&out, "outside").iter().map(number).collect();
     let shown = ImportShown {
         check: hex(&check),
+        outside: outside?,
         issues_nothing_here: versions.iter().any(|(_, u)| *u == VersionUse::Unconfirmed),
         versions,
         pools: match shared {
@@ -312,6 +324,8 @@ pub enum PqzAnonVersionUse {
 pub struct PqzAnonVersion {
     pub version: u64,
     pub used: PqzAnonVersionUse,
+    /// its registered key is not this key's: another seed of the same UA (an `msig`'s) made it, and no delivery sent under it opens here
+    pub outside: bool,
 }
 
 /// What the user is shown of an export before its bytes are given out (PQP-0114's view-key row).
@@ -321,7 +335,9 @@ pub struct PqzAnonVersion {
 pub struct PqzAnonViewExport {
     /// all 32 bytes, which the importing device shows too
     pub check: String,
-    /// `scaas-ua`'s terms as JSON text: what the key reads, and its dedications
+    /// `scaas-ua`'s terms as JSON text, fields alone: the tier, the scope, the version and the dedications. The client puts the rest
+    /// of PQP-0114's view-key row in words: what a key of this tier reads, that it cannot be revoked, that two devices that issue
+    /// under one version can hand out one address, and for one version the point it was dedicated at and the versions before it
     pub terms: String,
     /// what the publication of a payment KEM version decides about these bytes
     pub lines: Vec<String>,
@@ -516,8 +532,10 @@ async fn imported(
         state.confirm_check(&word32(&shown.check)?)?;
     }
     let dedicated = |(uid, token): super::door::Pool| (hex(&uid), hex(&token));
+    let outside = shown.outside;
     let version = |(version, used)| PqzAnonVersion {
         version,
+        outside: outside.contains(&version),
         used: match used {
             VersionUse::Dedicated(p) => {
                 let (chain_uid, token) = dedicated(p);

@@ -26,10 +26,11 @@ fn own(linked: bool) -> PqzAnonCarrier {
 }
 
 impl World {
-    fn withdraw(&self, note: &PqzAnonNoteId, amount: u64) -> PqzAnonWithdraw {
+    fn withdraw(&self, (note, position): (PqzAnonNoteId, u32), amount: u64) -> PqzAnonWithdraw {
         PqzAnonWithdraw {
             scan: self.r.clone(),
-            note: *note,
+            note,
+            position,
             payout: PqzAnonPayout::Public {
                 recipient: hex(&OTHER),
             },
@@ -56,8 +57,8 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let id = one(&w.scan().await).id;
-    let p = w.spends(w.withdraw(&id, 300)).await.unwrap();
+    let id = named(one(&w.scan().await));
+    let p = w.spends(w.withdraw(id, 300)).await.unwrap();
     assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdraw".into(), 1));
     let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
     let m = &p.t.message;
@@ -91,23 +92,13 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
 /// PQP-0092: a hidden payout is proved for the request's payee under its bundle's key; the record it ends by has no amount.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_hidden_payout_is_proved_for_the_key_its_bundle_names() {
-    use super::super::fixture::{row, vectors, SET};
     let mut w = World::payee(false).await;
     w.one_step();
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let mut r = w.withdraw(&one(&w.scan().await).id.clone(), 300);
-    let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
-    let mut q = row(&all["requests"], "genuine/registry")["fields"].clone();
-    q["token"] = low(TOKEN).into();
-    q["chainUid"] = hex(&token().chain_uid).into();
-    // the vector's key bytes are filler: a payout needs a key the lattice encryption takes
-    let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
-    let hash = scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap();
-    q["bundle"]["pqzKey"] = hex(&pk).into();
-    q["bundle"]["pqzKeyHash"] = hex(&hash).into();
+    let mut r = w.withdraw(named(one(&w.scan().await)), 300);
     r.payout = PqzAnonPayout::Hidden {
-        request: q.to_string(),
+        request: payout_request(),
     };
     let p = w.spends(r).await.unwrap();
     assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdrawHidden".into(), 1));
@@ -116,6 +107,7 @@ async fn a_hidden_payout_is_proved_for_the_key_its_bundle_names() {
         panic!("{:?}", row.ends)
     };
     assert_eq!((*paid, *event), (0, 1));
+    assert_eq!(row.owes, (false, false));
 }
 
 /// PQP-0093, PQP-0116: each refused before any proof, beside the control of the first test.
@@ -124,9 +116,9 @@ async fn a_withdraw_is_refused_before_its_proof() {
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let id = one(&w.scan().await).id;
+    let id = named(one(&w.scan().await));
     let of = |edit: &dyn Fn(&mut PqzAnonWithdraw)| {
-        let mut r = w.withdraw(&id, 300);
+        let mut r = w.withdraw(id, 300);
         edit(&mut r);
         r
     };
@@ -200,7 +192,7 @@ async fn the_reads_name_no_note() {
     let notes = w.scan().await.notes;
     let mut seen = vec![];
     let none = PqzAnonNoteId::Deposit { deposit_no: 77 };
-    for id in [&notes[0].id, &notes[1].id, &none] {
+    for id in [named(&notes[0]), named(&notes[1]), (none, 0)] {
         w.asked();
         // above both notes: refused where the note is first looked at
         assert_eq!(code(w.spends(w.withdraw(id, 401)).await), "Argument");
@@ -262,4 +254,15 @@ fn a_carrier_names_every_fee_the_payout_owes() {
     assert_eq!(of(&own(false), Form::Public, false), "ConfirmationMissing");
     assert_eq!(of(&own(true), Form::TwoStep, false), "Argument");
     assert_eq!(Form::TwoStep.first(), Priced::StepA);
+}
+
+/// PQP-0114: the review has each line the proving call was told is shown, the one a hidden deposit's note gives away on an opening token
+/// too.
+#[test]
+fn each_line_told_to_the_prover_is_shown() {
+    let names = |l: &[&str]| told(l).into_iter().map(|f| f.name).collect::<Vec<_>>();
+    assert_eq!(names(&[]), [""; 0]);
+    assert_eq!(names(&["publishesDelivery"]), ["payee.delivery"]);
+    let both = ["publishesDelivery", "learnsDeposit"];
+    assert_eq!(names(&both), ["payee.delivery", "payee.learns"]);
 }

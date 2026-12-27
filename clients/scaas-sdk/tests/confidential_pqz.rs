@@ -3182,8 +3182,8 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
         let r = build(Some(&op), decoys).await;
         assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
     }
-    let at = legs.iter().position(|u| *u != a).unwrap();
-    // a decoy the node's list leaves out: drawn again it would leave the payee among the legs both attempts have
+    // C3-1: a node that answers otherwise about one leg after another learns nothing of which it is: the same rebuild and the same
+    // requests with a leg left out of its list, the payee's or a decoy's, and one refusal for the leg that is the auditor
     let page = |uas: &[W]| {
         let list: String = uas.iter().map(word).collect();
         let n = n(uas.len() as u64);
@@ -3200,46 +3200,48 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
             a.2 = format!("0x{v}");
         }
     };
-    let short: Vec<W> = all.iter().filter(|u| **u != legs[at]).copied().collect();
-    page(&short);
-    assert_eq!(code(build(Some(&op), 3).await), "PreparedStale");
+    // what was asked of the chain since the last look, in no order: a block's reads go out together
+    let asked = || {
+        let all = std::mem::take(&mut c.lock().unwrap().requests);
+        let calls = |r: &String| match serde_json::from_str(r).unwrap() {
+            Value::Array(a) => a,
+            v => vec![v],
+        };
+        let one = |v: Value| format!("{}{}", v["method"], v["params"]);
+        let mut all: Vec<String> = all.iter().flat_map(calls).map(one).collect();
+        all.sort();
+        all
+    };
+    let mut seen = vec![];
+    for (i, gone) in legs.iter().enumerate() {
+        let short: Vec<W> = all.iter().filter(|u| *u != gone).copied().collect();
+        page(&short);
+        asked();
+        let p = build(Some(&op), 3)
+            .await
+            .unwrap_or_else(|e| panic!("leg {i}: {e:?}"));
+        seen.push(asked());
+        drop(p);
+    }
+    assert!(!seen[0].is_empty() && seen.iter().all(|s| *s == seen[0]));
     page(&all);
     let (next, got) = attempt(Some(&op)).await;
     assert_eq!(got, legs, "the control");
     op = next;
-    // a decoy whose holder rotated to the key of a UA the list has first: no candidate any more, and in the list still
-    let first = all[1..].iter().find(|u| !legs.contains(u)).unwrap();
-    let key_of = |u: &W| format!("{}{}", sel("pqzKeyOf(bytes32)"), word(u));
-    let (was, same) = {
-        let mut c = c.lock().unwrap();
-        let of = |c: &fake_chain::Chain, u: &W| {
-            let a = c.answers.iter().find(|a| a.1 == key_of(u)).unwrap();
-            a.2.clone()
-        };
-        let (was, same) = (of(&c, &legs[at]), of(&c, first));
-        let a = c.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
-        a.unwrap().2.clone_from(&same);
-        (was, same)
-    };
-    assert_ne!(was, same);
-    let rest = all.iter().filter(|u| *u != first);
-    page(&[first].into_iter().chain(rest).copied().collect::<Vec<W>>());
-    let (next, got) = attempt(Some(&op)).await;
-    assert_eq!(got, legs, "a key twice in the list");
-    op = next;
-    {
-        let mut c = c.lock().unwrap();
-        let a = c.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
-        a.unwrap().2 = was;
+    let mut seen = vec![];
+    for (i, leg) in legs.iter().enumerate() {
+        auditor(leg);
+        asked();
+        let r = build(Some(&op), 3).await;
+        assert_eq!(code(r), "PreparedStale", "the auditor is leg {i}");
+        seen.push(asked().len());
     }
-    page(&all);
-    // a decoy that is the auditor now
-    auditor(&legs[at]);
-    let (_, got) = attempt(Some(&op)).await;
-    for (i, (was, now)) in legs.iter().zip(&got).enumerate() {
-        assert_eq!(was == now, i != at, "leg {i}");
-    }
-    assert!(!legs.contains(&got[at]) && all.contains(&got[at]));
+    assert!(
+        seen[0] > 0 && seen.iter().all(|n| *n == seen[0]),
+        "{seen:?}"
+    );
+    auditor(&all[0]);
+    assert_eq!(attempt(Some(&op)).await.1, legs, "the auditor of before");
 }
 
 /// The token's auditor `aud`, a third UA: registered with row "A v0"'s key (another key than the recipient's) at versions 0 to 3,
@@ -4026,6 +4028,73 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
             let r = cf.prepare_pqz_transfer_multi(m).await;
             assert_eq!(code(r), want, "op 7 of {amount}");
         }
+    }
+}
+
+/// OPL-0005: what opens the nonce is asked again as the rebuild is submitted, by the same rule: a payment resent since and refused for its
+/// proof holds its nonce, and nothing is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_is_held_by_a_proof_refused_since() {
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let q = ops_quote(&s, &seed, &a).await;
+    let again = async |name: &str| {
+        refuse(&c, name);
+        s.op().resend(first.clone(), q.clone()).await.unwrap();
+        refused(&s, &first, name).await;
+    };
+    again("AuditorNotListed(bytes32)").await;
+    let mut t = transfer(&seed, &a, "100");
+    t.rebuilds = Some(first.clone());
+    let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+    let of = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    again("ProofRejected()").await;
+    let sent = c.lock().unwrap().bodies.len();
+    let submit = async || s.op().submit(p.clone(), of.clone()).await;
+    assert_eq!(code(submit().await), "LaneCommitted");
+    assert_eq!(c.lock().unwrap().bodies.len(), sent, "nothing sent");
+    again("AuditorNotAssigned(bytes32,bytes32)").await;
+    assert_eq!(code(submit().await), "Ok", "the control");
+}
+
+/// CTR-PQZ-0019: both attempts of a payment prove at the lane holder's one send counter; a debit that landed on another batch in between
+/// moves it, and the rebuild proves at the counter of now.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_proves_at_the_counter_of_now() {
+    for between in [0, 1] {
+        let (s, seed, c, a, _, store) = debit_setup(true).await;
+        let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+        row_at(&store, &first, "sent", "Queued").await;
+        refuse(&c, "AuditorNotListed(bytes32)");
+        let q = ops_quote(&s, &seed, &a).await;
+        s.op().resend(first.clone(), q).await.unwrap();
+        refused(&s, &first, "AuditorNotListed").await;
+        let from = row_of(&store, &first).await.unwrap()["from"].clone();
+        let slot = map(&w(&from), &add(&root(), 12));
+        let debits = {
+            let mut c = c.lock().unwrap();
+            let word = c.storage.get_mut(&(TOKEN.into(), hx(&slot))).unwrap();
+            let was = u64::from_str_radix(&word[50..], 16).unwrap();
+            *word = hx(&be(was + between));
+            was
+        };
+        let mut t = transfer(&seed, &a, "100");
+        t.rebuilds = Some(first.clone());
+        let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+        c.lock().unwrap().gw = fake_chain::Gw::Queue;
+        let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+        let second = s.op().submit(p, q).await.unwrap();
+        row_at(&store, &second, "sent", "Queued").await;
+        let bodies = c.lock().unwrap().verdict_bodies.clone();
+        let counter = |b: &String| {
+            let b: Value = serde_json::from_str(b).unwrap();
+            unhex(b["statement"].as_str().unwrap())[11 * 32..12 * 32].to_vec()
+        };
+        let (one, two) = (bodies.first().unwrap(), bodies.last().unwrap());
+        assert!(bodies.len() >= 2);
+        assert_eq!(counter(one), be(debits));
+        assert_eq!(counter(two), be(debits + between), "{between} between");
     }
 }
 

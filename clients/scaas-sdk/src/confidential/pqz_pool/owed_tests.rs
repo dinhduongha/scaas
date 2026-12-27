@@ -5,6 +5,7 @@
 use super::super::world::*;
 use super::super::written;
 use super::*;
+use crate::op::SubmitPath;
 use alloy::primitives::U256;
 use std::sync::atomic::Ordering::SeqCst;
 
@@ -14,10 +15,14 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.err().map_or("ok", |e| e.code())
 }
 
+/// Whom the fee of 3 that the simulated step A fixes for its step B pays.
+const TO: [u8; 32] = [0x7e; 32];
+
 fn own(linked: bool) -> PqzAnonOwedBy {
     PqzAnonOwedBy::Own {
         account: hex(&LANE),
         linked,
+        fee_recipient: Some(hex(&TO)),
     }
 }
 
@@ -73,6 +78,7 @@ async fn a_step_b_is_proved_from_the_scan_and_again_after_a_rotation() {
         let m = &p.t.message;
         assert_eq!(text(&m["recipientKeyVersion"]), version.to_string());
         assert_eq!(text(&m["relayer"]), hex(&LANE));
+        assert_eq!(text(&m["feeRecipient"]), hex(&TO));
         let row = p.t.pqz_pool.get().unwrap();
         let key = nullifier_key(&unhex(&nf).unwrap());
         assert_eq!(row.ends, Ends::Continuation { key, event: 5 });
@@ -98,7 +104,10 @@ async fn what_is_owed_is_told_before_a_proof() {
     assert_eq!(code(w.owed(&other, own(true)).await), "Argument");
     assert_eq!(of_mine, w.asked(), "the same requests whose spend it is");
     assert_eq!(code(w.owed(&nf, own(false)).await), "ConfirmationMissing");
-    let anyone = PqzAnonOwedBy::Anyone { linked: false };
+    let anyone = PqzAnonOwedBy::Anyone {
+        linked: false,
+        fee_recipient: Some(hex(&TO)),
+    };
     assert_eq!(code(w.owed(&nf, anyone).await), "ConfirmationMissing");
     assert_eq!(
         code(w.owed(&nf, PqzAnonOwedBy::Relayer).await),
@@ -110,6 +119,46 @@ async fn what_is_owed_is_told_before_a_proof() {
     let landed = w.owed(&nf, own(true)).await.unwrap();
     assert!(matches!(landed, PqzAnonOwed::Landed), "{landed:?}");
     assert_eq!(w.owed_proofs(), 0);
+}
+
+/// PQP-0093: the fee the first spend fixed is paid to the recipient the person confirms, which the proof binds, whoever sends it; the
+/// contract takes no such proof without one, so none is made.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fixed_fee_is_paid_to_the_confirmed_recipient() {
+    let (w, nf) = stepped(Some(1)).await;
+    let ways = |to: Option<String>| {
+        let own = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+            fee_recipient: to.clone(),
+        };
+        let anyone = PqzAnonOwedBy::Anyone {
+            linked: true,
+            fee_recipient: to,
+        };
+        [own, anyone]
+    };
+    for to in [None, Some(hex(&[0; 32]))] {
+        for by in ways(to) {
+            assert_eq!(code(w.owed(&nf, by.clone()).await), "Argument", "{by:?}");
+        }
+    }
+    assert_eq!(w.owed_proofs(), 0);
+    let [_, anyone] = ways(Some(hex(&TO)));
+    let p = ready(w.owed(&nf, anyone).await.unwrap());
+    let text = |k: &str| p.t.message[k].to_string().replace('"', "");
+    assert_eq!(
+        (text("feeRecipient"), text("relayer")),
+        (hex(&TO), hex(&[0; 20]))
+    );
+    let shown = p.review().into_iter().find(|f| f.name == "feeRecipient");
+    assert_eq!(shown.unwrap().value, hex(&TO));
+    let own = SubmitPath::Gateway;
+    let q = w.sdk.op().quote(p, own).await;
+    assert_eq!(
+        q.map(|q| q.fee_to_relayer).map_err(|e| e.code()),
+        Err("SubmitPathNone")
+    );
 }
 
 /// A pool that was never scanned here gives nothing to build from.
@@ -150,6 +199,15 @@ fn a_record_says_what_it_owes() {
     let auditor = Some([2; 32]);
     let mut s = written::step_a(first, &owed, Some(&link));
     let p = of(&s);
+    // contract spec §10, "Admission counts what the known state allows": a word only for a fee there is and an auditor list
+    let slots = |p: &Parent, tx, fee, copies| fresh_slots(p.later(tx, fee, copies).1);
+    assert_eq!(p.fee, 0);
+    let (free, paid) = (slots(&p, Tx::Link, 0, false), slots(&p, Tx::Link, 4, false));
+    let mut p = p;
+    p.fee = 11;
+    assert_eq!((free, paid, slots(&p, Tx::Link, 4, false)), (1, 3, 4));
+    let step_b = |copies| slots(&p, Tx::StepB, 0, copies);
+    assert_eq!((step_b(false), step_b(true)), (2, 3));
     let (cw, _, to, fee) = p.pays.unwrap();
     assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
     assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));

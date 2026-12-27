@@ -42,7 +42,7 @@ pub(super) struct Exclusion {
 }
 
 fn permanent() -> ReviewField {
-    let text = "permanent; it voids every association proof in flight";
+    let text = "permanent; where the deposit is in the association tree it voids every association proof in flight, else it only bars the deposit's later insertion";
     field("effect", text, text, Source::Derived)
 }
 

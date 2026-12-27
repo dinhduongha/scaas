@@ -684,8 +684,8 @@ impl Reads {
         self
     }
 
-    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]).
-    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]); empty: none lists it.
+    #[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
     pub(crate) fn with_listing(mut self, gateways: Vec<u32>) -> Self {
         self.listing = Some(gateways);
         self

@@ -3,21 +3,23 @@
 //! the seed and the chain's words of the last whole scan, so after a crash or on a new install nothing kept is needed; prepared again at
 //! each call of the app until it landed, never by a loop here. Nobody signs it and it pays no relayer: whoever has its bytes may land it
 //! (PQP-0025). PQZ != Zether. UNAUDITED.
+use super::deposit::STEP_TWO;
 use super::door::Tier;
 use super::gas::Entry;
 use super::kept::Kept;
 use super::lines::Words;
-use super::ops::{Class, Ends};
-use super::pages::abi::poolDepositsCall;
-use super::pages::{token_json, whole, Reader, HIDDEN, LANDED, SUNK};
+use super::ops::{Class, Ends, PoolRow};
+use super::pages::abi::{poolDepositsCall, PqzPoolDigest};
+use super::pages::{page, token_json, whole, Reader, DEPOSIT, HIDDEN, LANDED, SUNK};
 use super::public::{finish, line, At, Built, Place};
 use super::scan::{spend_handle, On, PqzAnonScanRequest};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
-use crate::line::view_at;
+use crate::op::pool_door::listing;
+use crate::op::state::Row;
 use crate::op::{evm, final_block, hex, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
 use crate::{Sdk, SdkError};
-use alloy::primitives::Address;
+use alloy::primitives::{Address, U256};
 use scaas_rpc::pool::BlockChoice;
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
@@ -27,38 +29,60 @@ use std::sync::Arc;
 /// Where an own hidden deposit's step 2 stands, at the app's call.
 #[derive(Clone, Debug)]
 pub enum PqzAnonStepTwo {
-    /// the note is in the pool: nothing is owed
+    /// the note is in the pool at a final block: nothing is owed
     Landed,
-    /// an operation that is out may land yet: follow it, or send it again by `resend`
-    Waits { op: String },
+    /// not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+    /// sent it, it is at the head alone, and a reorganisation may still take it back
+    Waits { op: Option<String> },
     /// to be sent
     Ready { prepared: Arc<Prepared> },
 }
 
-/// The live step 2 of the deposit `no` in the SDK's own rows. One whose last block passed lands no more, followed or not.
-async fn out(sdk: &Sdk, r: &On<'_>, no: u64, block: u64) -> Result<Option<String>, SdkError> {
-    let rows = crate::op::state::rows(sdk).await?;
-    let token = hex(&r.token);
-    let live = rows.into_iter().find(|x| {
-        x.chain == r.chain
-            && x.contract.eq_ignore_ascii_case(&token)
-            && x.may_land()
-            && x.pqz_pool.as_ref().is_some_and(|p| {
-                p.until.is_none_or(|u| block <= u)
-                    && matches!(p.ends, Ends::StepTwo { deposit_no, .. } if deposit_no == no)
-            })
-    });
-    Ok(live.map(|x| x.op))
+/// The SDK's own rows of the pool of `on`.
+fn own<'r>(rows: &'r [Row], on: &On<'_>) -> impl Iterator<Item = (&'r Row, &'r PoolRow)> {
+    let (chain, token) = (on.chain.to_owned(), hex(&on.token));
+    let of = move |x: &&Row| x.chain == chain && x.contract.eq_ignore_ascii_case(&token);
+    let rows = rows.iter().filter(of);
+    rows.filter_map(|x| Some((x, x.pqz_pool.as_ref()?)))
 }
 
-/// Whether the deposit `no` is in the pool now. Its record is public and names its depositor, and its step 2 names `no`: the read tells no
-/// more. A record that is not there is a node behind the scan's: not yet.
-async fn landed(sdk: &Sdk, on: &On<'_>, no: u64) -> Result<bool, SdkError> {
+fn step_two_of(p: &PoolRow, no: u64) -> bool {
+    matches!(p.ends, Ends::StepTwo { deposit_no, .. } if deposit_no == no)
+}
+
+/// The live step 2 of the deposit `no`. One whose last block passed lands no more, followed or not.
+fn out(rows: &[Row], on: &On<'_>, no: u64, block: u64) -> Option<String> {
+    let live = |(x, p): &(&Row, &PoolRow)| {
+        x.may_land() && p.until.is_none_or(|u| block <= u) && step_two_of(p, no)
+    };
+    own(rows, on).find(live).map(|(x, _)| x.op.clone())
+}
+
+/// The operation the step 2 of the deposit `no` belongs to, by its step 1 of this install, whose message names `commitment`, or by an
+/// earlier step 2, and how many it has (OPL-0001).
+fn place(rows: &[Row], on: &On<'_>, no: u64, commitment: &PqzPoolDigest) -> Place {
+    let word = |w: &U256| hex(&w.to_be_bytes::<32>());
+    let named = json!({"w0": word(&commitment.w0), "w1": word(&commitment.w1)});
+    let first = |p: &PoolRow, x: &Row| {
+        p.class == Class::StepOne && x.message.get("commitment") == Some(&named)
+    };
+    let group = own(rows, on).find(|(x, p)| first(p, x) || step_two_of(p, no));
+    let n = own(rows, on).filter(|(_, p)| step_two_of(p, no)).count();
+    Place {
+        group: group.map(|(_, p)| p.group.clone()),
+        n: n as u32,
+        ..Place::default()
+    }
+}
+
+/// Whether the deposit `no` is in the pool at `block`. Its record is public and names its depositor, and its step 2 names `no`: the read
+/// tells no more. A record that is not there is a node behind the scan's: not yet.
+async fn landed(sdk: &Sdk, on: &On<'_>, no: u64, block: BlockChoice) -> Result<bool, SdkError> {
     let (_, _, pool) = evm(sdk, on.chain)?;
     let (pool, token) = (&pool, Address::from(on.token));
-    let r = pool.read_at_block(BlockChoice::Latest, Purpose::Plain, |at| async move {
-        let page = poolDepositsCall { from: no, count: 1 };
-        whole(&at, view_at(pool, &at, token, page).await?, 1)
+    let r = pool.read_at_block(block, Purpose::Plain, |at| async move {
+        let c = poolDepositsCall { from: no, count: 1 };
+        whole(&at, page(pool, &at, token, c, (1, DEPOSIT)).await?, 1)
     });
     let page = r.await?.value;
     Ok(page.first().is_some_and(|d| d.status == LANDED))
@@ -95,15 +119,20 @@ async fn complete(
     let own = w
         .deposit(no)
         .filter(|d| d.depositor.0 == on.who.ua && d.source == HIDDEN);
-    match own.ok_or(SdkError::Argument)?.status {
+    let own = own.ok_or(SdkError::Argument)?;
+    let commitment = own.commitment.clone();
+    match own.status {
         LANDED => return Ok(PqzAnonStepTwo::Landed),
         SUNK => {}
         // taken back, or a status this build does not know
         _ => return Err(SdkError::Argument),
     }
-    if landed(sdk, &on, no).await? {
+    // it ends by a fact at a final block alone (PQP-0116)
+    let last = final_block(&chain_profile);
+    if landed(sdk, &on, no, last).await? {
         return Ok(PqzAnonStepTwo::Landed);
     }
+    let early = landed(sdk, &on, no, BlockChoice::Latest).await?;
     let at = At::of(sdk, &req.chain, &req.token)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
@@ -112,17 +141,22 @@ async fn complete(
         Purpose::Plain,
         |at| async move { Ok(at.number) },
     );
-    if let Some(op) = out(sdk, &on, no, last.await?.value).await? {
+    let last = last.await?.value;
+    let rows = crate::op::state::rows(sdk).await?;
+    let op = out(&rows, &on, no, last);
+    if early || op.is_some() {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
     if let Some(f) = super::availability::asked(sdk, &req.chain, at.token, t.offchain).await? {
         let entry = Entry::DepositComplete;
         f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
     }
+    let list = listing(sdk, &req.chain, &at.token, STEP_TWO).await;
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
-        .await?;
+        .await?
+        .with_listing(list);
     super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let (words, key) = w.step_one(no).await?;
@@ -176,7 +210,7 @@ async fn complete(
         from: (no, from.1),
         entry: Entry::DepositComplete,
         modes: t.modes(false),
-        place: Place::default(),
+        place: place(&rows, &on, no, &commitment),
         verdict: verdict(&t, &built)?,
     })?;
     Ok(PqzAnonStepTwo::Ready { prepared })

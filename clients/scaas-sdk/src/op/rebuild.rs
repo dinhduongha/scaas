@@ -83,29 +83,6 @@ pub(crate) async fn earlier(
     })
 }
 
-/// The legs of a payment in their order, `None` a decoy to draw. A first build: the payees `real`, then `decoys`, their order still
-/// to be drawn. A payment built again: its earlier legs `kept` as they stand, a decoy the token would refuse now (not `usable`) drawn alone,
-/// which tells of that leg only that it was a decoy.
-#[cfg(any(feature = "zether", feature = "pqz"))]
-pub(crate) fn slots(
-    kept: Option<&[[u8; 32]]>,
-    real: &[[u8; 32]],
-    decoys: u32,
-    usable: impl Fn(&[u8; 32]) -> bool,
-) -> Vec<Option<[u8; 32]>> {
-    match kept {
-        Some(k) => k
-            .iter()
-            .map(|u| (real.contains(u) || usable(u)).then_some(*u))
-            .collect(),
-        None => real
-            .iter()
-            .map(|u| Some(*u))
-            .chain((0..decoys).map(|_| None))
-            .collect(),
-    }
-}
-
 /// What became of the payment of the attempts `group` whose nonce is spent, each read from the chain: `PaymentLanded`: one of
 /// them landed; `PaymentNonceSpent`: none did (a cancel took the nonce); `PreparedStale`: not final yet.
 #[cfg(any(feature = "zether", feature = "pqz"))]

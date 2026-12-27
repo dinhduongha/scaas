@@ -123,7 +123,7 @@ async fn pqz_signers_absent_is_named() {
     let (mut w, key) = World::signing(false, KIND).await;
     w.sim.public(400);
     w.land();
-    let note = one(&w.scan().await).id;
+    let (note, position) = named(one(&w.scan().await));
     w.keyed(1);
     let c = w.sdk.confidential();
     // a note this wallet does not have gets the same name: the path is decided before the note is looked at
@@ -146,6 +146,7 @@ async fn pqz_signers_absent_is_named() {
         let r = PqzAnonWithdraw {
             scan: w.r.clone(),
             note,
+            position,
             payout: PqzAnonPayout::Public {
                 recipient: hex(&OTHER),
             },
@@ -245,6 +246,7 @@ async fn pqz_signers_absent_is_named() {
     w.land();
     let nf = one(&w.scan().await).spends[0].nullifier.clone();
     let by = PqzAnonOwedBy::Own {
+        fee_recipient: Some(hex(&OTHER)),
         account: hex(&[0xab; 20]),
         linked: true,
     };
@@ -273,4 +275,25 @@ async fn pqz_signers_absent_is_named() {
         matches!(got, crate::confidential::PqzAnonOwed::Landed),
         "{got:?}"
     );
+}
+
+/// PQP-0097: signers named without an endpoint are no path: the review says so before the token's verifier is asked for, so a node that
+/// fails that read changes nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signer_without_an_endpoint_is_no_path_and_no_read() {
+    let w = World::owner(false).await;
+    let l = lean(&[signer(verifier(7), &[]), signer(verifier(8), &[])]).unwrap();
+    w.sdk
+        .lean
+        .lock()
+        .unwrap()
+        .insert("local".into(), Arc::new(l));
+    w.node.s.lock().unwrap().left = Some(0);
+    let said = async || {
+        let r = commitment(&w.sdk, "local", &low(TOKEN), AT_REQUEST[0]).await;
+        r.map_err(|e| e.code())
+    };
+    assert_eq!(said().await, Ok(Commitment::SendUnpathed));
+    path_to(&w.sdk, verifier(7));
+    assert!(said().await.is_err(), "the control: a path, and the read");
 }

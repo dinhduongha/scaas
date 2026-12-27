@@ -180,6 +180,80 @@ async fn first_receive_steps_and_a_dedicated_version_1() {
     assert!(t.sent_none().await);
 }
 
+/// PQP-0126, ZAP-0087: the wallet that registers its UA with version 1, before any registry it uses listed one, knows every version of it:
+/// both pools' first requests are planned without a confirmation, and the wallet tells a note no request asked for. A UA that had a
+/// version before, on any chain, a registry that does not answer, and another wallet's record leave the question to the user.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_registration_makes_version_1_known() {
+    use crate::confidential::pool_store::Zether;
+    use crate::confidential::receive::{publishes_first, Me};
+    let entry = |t: &P, family: u8, version: u64, own: bool| {
+        let set = open_set(&t.s, &t.seed).unwrap();
+        let ua = if own { t.ua } else { [9; 32] };
+        let k = set.wallet.payment_kem_key(ua, family, version).unwrap();
+        let (scheme, rest) = (k.kem_pk()[0], k.kem_pk()[1..].to_vec());
+        let (ek, x) = rest.split_at(rest.len() - 32);
+        json!({"family": family, "version": version.to_string(),
+            "kem": {"scheme": scheme, "mlkemEk": hex(ek), "x25519": hex(x)}})
+    };
+    let of = |l: Vec<Value>| json!({"attrs": {"paymentKems": l}});
+    let state = async |t: &P| {
+        let r = t.req(1);
+        let me = Me::<Pqz>::of(&t.s, &r).await.unwrap();
+        me.list().await.unwrap().made_here
+    };
+    for (name, landed) in [("register", true), ("setPaymentKemKey", false)] {
+        let t = P::new().await;
+        for (family, l) in [(1, entry(&t, 1, 1, true)), (2, entry(&t, 2, 1, true))] {
+            if name == "register" && family == 1 {
+                let both = of(vec![l, entry(&t, 2, 1, true)]);
+                publishes_first(&t.s, name, t.ua, &both).await;
+            } else if name != "register" {
+                publishes_first(&t.s, name, t.ua, &l).await;
+            }
+        }
+        if landed {
+            t.lists(&t.c, &[1]);
+        }
+        assert_eq!(t.asks(t.req(1)).await, "Ok", "{name}");
+        assert!(state(&t).await, "{name}");
+        // the Zether pool's list, whose registry row lists version 1
+        t.0.lists(&t.c, &[1]);
+        let r = t.req(1);
+        let me = Me::<Zether>::of(&t.s, &r).await.unwrap();
+        me.list().await.unwrap().known_here(true).unwrap();
+    }
+    for (what, name, own, before, silent) in [
+        ("listed on another chain", "register", true, true, false),
+        ("a registry not read", "register", true, false, true),
+        ("another wallet's", "register", false, false, false),
+        ("no registration", "setKemKey", true, false, false),
+    ] {
+        let t = P::new().await;
+        if before {
+            t.lists(&t.other, &[1]);
+        }
+        if silent {
+            t.other.lock().unwrap().on_rpc = Some(Arc::new(|_, _| {
+                Some(json!({"error": {"code": -32000, "message": "down"}}))
+            }));
+        }
+        let l = of(vec![entry(&t, 1, 1, own), entry(&t, 2, 1, own)]);
+        publishes_first(&t.s, name, t.ua, &l).await;
+        t.other.lock().unwrap().on_rpc = None;
+        t.lists(&t.c, &[1]);
+        assert_eq!(
+            t.asks(t.req(1)).await,
+            "KemDedicationsUnconfirmed",
+            "{what}"
+        );
+        assert!(!state(&t).await, "{what}");
+        let r = t.req(1);
+        let me = Me::<Zether>::of(&t.s, &r).await.unwrap();
+        assert!(me.list().await.unwrap().known_here(true).is_err(), "{what}");
+    }
+}
+
 /// PQP-0126: a version is one pool's over every chain. The identical dedication is taken; another chain's token alone, another token,
 /// another version for the pool, both pairs together with every confirmation given, and the shared version are refused.
 #[tokio::test(flavor = "multi_thread")]
@@ -407,7 +481,11 @@ async fn dedication_point_read_from_own_ua_log_after_restore() {
             7 => used(&t.token, point, vec![1]),
             _ => PqzAnonVersionUse::Shared,
         };
-        PqzAnonVersion { version: v, used }
+        PqzAnonVersion {
+            version: v,
+            used,
+            outside: false,
+        }
     };
     let want = |point| [1, 3, 7, 8].map(|v| of(v, point)).to_vec();
     let read = || async { t.api().pqz_anon_versions(t.req(1)).await.unwrap() };
@@ -424,6 +502,12 @@ async fn dedication_point_read_from_own_ua_log_after_restore() {
         _ => was(c, r),
     }));
     assert_eq!(read().await.versions, want(None), "absent, not refused");
+    // another seed's key for the same UA
+    let mut own: Vec<_> = [1, 3, 7].map(|v| (v, t.own(v))).to_vec();
+    own.push((8, [8; 32]));
+    publish_in(&t.c, FAMILY.into(), &t.ua, &own);
+    let outside: Vec<bool> = read().await.versions.iter().map(|v| v.outside).collect();
+    assert_eq!(outside, [false, false, false, true]);
     assert_eq!(t.asks(t.req(7)).await, "Ok");
 }
 

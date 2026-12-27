@@ -141,7 +141,13 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
         return Ok((sig, p.t.extra.clone()));
     }
     if let Some((sig, _)) = &p.t.signed {
-        return Ok((sig.clone(), p.t.extra.clone()));
+        let mut extra = p.t.extra.clone();
+        // signed at its prepare, its signature an argument of the entry: in no question before this point (CLI-SDK-0033)
+        if p.t.name == "PqzPoolPublicDeposit" {
+            let args = extra.as_object_mut().ok_or(SdkError::Internal)?;
+            args.insert("poolAuth".into(), sig.clone());
+        }
+        return Ok((sig.clone(), extra));
     }
     if let super::KeyRef::Msig { ua, slots } = p.signer() {
         return Ok((sign_msig(sdk, p, &ua, &slots).await?, p.t.extra.clone()));

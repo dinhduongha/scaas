@@ -1605,6 +1605,16 @@ impl Account {
                 };
                 state::put(&sdk, &row).await?;
                 taken.keep();
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+                if let Some(h) = &write.held {
+                    crate::confidential::receive::publishes_first(
+                        &sdk,
+                        &write.entry,
+                        write.ua,
+                        &h.args,
+                    )
+                    .await;
+                }
                 let (s2, op) = (sdk.clone(), row.op.clone());
                 detach(&sdk, async move { send(&s2, row).await });
                 Ok(op)

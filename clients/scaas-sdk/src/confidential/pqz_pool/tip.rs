@@ -26,6 +26,8 @@ pub(crate) struct Tip {
     pub auditor: bool,
     /// its UA and its current key; none: it has no key a payout can carry
     pub reader: Option<(W, Current)>,
+    /// the reader's own current key, where it was asked for: a hidden exit's credit is proved to it at this block
+    pub own: Option<Current>,
     pub opening: bool,
     /// the key scope, [`super::keys::KeySpace::number`]
     pub scope: u8,

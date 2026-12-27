@@ -189,16 +189,18 @@ fn a_member_attests_what_its_seed_built_and_nothing_else() {
 fn a_cosigner_reads_who_holds_a_deposit() {
     let s = scene();
     let a = s.side(0);
-    let look = |n: &str, payee: Option<&Value>, at: &Value| {
+    let look_in = |n: &str, payee: Option<&Value>, at: &Value, lineage| {
         let r = &s.row(n)["record"];
         let d = deposit(r);
         let q = Asked::Deposit {
             domain: &r["domain"],
             record: &d,
             payee,
+            lineage,
         };
         check(&s.g, &q, at)
     };
+    let look = |n: &str, payee: Option<&Value>, at: &Value| look_in(n, payee, at, true);
     for n in ["A/public/self", "A/hidden/self"] {
         let c = look(n, None, &s.attest(&a, n)).unwrap();
         assert_eq!((c.role, c.member, c.payee), (1, Some(hex(&a.id)), None));
@@ -215,6 +217,10 @@ fn a_cosigner_reads_who_holds_a_deposit() {
             (c.spends, c.recovers),
             (Custodian::Payee, Custodian::Member)
         );
+        // the token's mode decides who takes it back without the payee: nobody under `LINEAGE`
+        assert_eq!(c.ragequits, Custodian::Nobody);
+        let c = look_in(n, Some(p), &at, false).unwrap();
+        assert_eq!(c.ragequits, Custodian::Group);
         // the payee shown is part of what is checked: none, another one
         assert_eq!(code(look(n, None, &at)), "CustodyAttestationRefused");
         let mut x = p.clone();

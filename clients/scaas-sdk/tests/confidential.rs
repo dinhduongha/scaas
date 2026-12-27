@@ -2526,8 +2526,8 @@ async fn zether_multi_one_transfer_per_auditor() {
 }
 
 /// ABS-0007 with CTR-UA-0029 (review F-1): who saw two attempts of a payment reads no payee from what both have. A rebuild has the
-/// earlier attempt's legs in their order, whatever else the list holds; a decoy the token would refuse now (it is the auditor; under
-/// flag 2, of another auditor) is drawn again alone, in its place; another count of decoys is another payment.
+/// earlier attempt's legs in their order, whatever the list holds; while the token would refuse one of them (it is the auditor; under
+/// flag 2, of another auditor), the payee or a decoy, there is one refusal; another count of decoys is another payment.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_rebuild_keeps_its_legs_and_their_order() {
     use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
@@ -2600,22 +2600,36 @@ async fn zether_rebuild_keeps_its_legs_and_their_order() {
             let r = build(Some(&op), decoys).await;
             assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
         }
-        let at = legs.iter().position(|i| *i != 1).unwrap();
-        let gone = &all[legs[at]];
-        match check {
-            0 => auditor_list(&c, gone),
-            _ => put(
-                &c,
-                TOKEN,
-                &map(&word_of(gone), &add(&ROOT, 21)),
-                &word_of(&own),
-            ),
+        // C3-1: one answer and as many requests, whichever leg cannot stand
+        let mut seen = vec![];
+        for (n, i) in legs.iter().enumerate() {
+            let gone = &all[*i];
+            let was = c.lock().unwrap().storage.clone();
+            match check {
+                0 => auditor_list(&c, gone),
+                _ => put(
+                    &c,
+                    TOKEN,
+                    &map(&word_of(gone), &add(&ROOT, 21)),
+                    &word_of(&own),
+                ),
+            }
+            c.lock().unwrap().requests.clear();
+            let r = build(Some(&op), 2).await;
+            assert_eq!(code(r), "PreparedStale", "flag {check}, leg {n}");
+            let asked = std::mem::take(&mut c.lock().unwrap().requests);
+            let calls = |r: &String| match serde_json::from_str(r).unwrap() {
+                Value::Array(a) => a.len(),
+                _ => 1,
+            };
+            seen.push(asked.iter().map(calls).sum::<usize>());
+            c.lock().unwrap().storage = was;
         }
-        let (_, got) = attempt(Some(&op)).await;
-        for (i, (was, now)) in legs.iter().zip(&got).enumerate() {
-            assert_eq!(was == now, i != at, "flag {check}, leg {i}");
-        }
-        assert!(!legs.contains(&got[at]) && got[at] > 1);
+        assert!(
+            seen[0] > 0 && seen.iter().all(|n| *n == seen[0]),
+            "{seen:?}"
+        );
+        assert_eq!(attempt(Some(&op)).await.1, legs, "the control");
     }
 }
 

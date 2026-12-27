@@ -2096,10 +2096,10 @@ fn a_log_line_holds_no_hidden_value() {
             "payout": {"Taxed": {"legs": [{"to": "p", "amount": known}]}},
             "link": {"Label": {"label": secret}}})),
         of::<ZetherAnonWithdraw>(json!({"scan": scan, "note": {"Root": {"root": 1}},
-            "leg": "Public", "recipient": "r", "amount": "1", "relayers": [relayer],
+            "position": 1, "leg": "Public", "recipient": "r", "amount": "1", "relayers": [relayer],
             "change": AMOUNT, "valid_blocks": 9})),
         of::<ZetherAnonWithdrawHidden>(json!({"scan": scan, "note": {"Root": {"root": 1}},
-            "recipient": "r", "y_rcpt": "y", "amount": AMOUNT, "relayers": [relayer],
+            "position": 1, "recipient": "r", "y_rcpt": "y", "amount": AMOUNT, "relayers": [relayer],
             "valid_blocks": 9})),
         of::<ZetherAnonDepositHidden>(
             json!({"seed": "s", "account": 0, "chain": "c", "token": "t",

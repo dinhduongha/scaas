@@ -10,8 +10,9 @@
 
 use super::super::records::keep;
 use super::super::world::*;
+use super::super::written;
 use super::*;
-use crate::confidential::pool_shelf::put;
+use crate::confidential::pool_shelf::{put, testing::holds};
 use crate::vault::MemoryStore;
 use scaas_rpc::{Class, Policy};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
@@ -132,14 +133,14 @@ async fn a_node_lost_at_any_request_hands_over() {
     assert!(handed > 0, "no page of the first node was ever kept");
 }
 
-/// A pointer's code past the read's bound is the node's fault, refused before anything of it is kept; at the bound it is taken.
+/// PQP-0092 Bounds: a pointer's code past its record's own length is the node's fault, refused before anything of it is kept; at the bound it is taken.
 #[tokio::test(flavor = "multi_thread")]
 async fn pointer_one_byte_over_refused_and_failed_over() {
     let mut w = World::payee(false).await;
     w.sim.hidden(70);
     w.sim.paid(V, false, (1, 5));
     w.land();
-    let max = crate::confidential::words::CODE_MAX;
+    let max = written::payout_blob([0; 16], &[0; PKP], &[&[0; VP]], OTHER, &[1]).len();
     w.node.s.lock().unwrap().blob = Some(max + 1);
     assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
     let good = w.second().await;
@@ -158,6 +159,64 @@ async fn pointer_one_byte_over_refused_and_failed_over() {
     // at the bound, by the first node alone
     w.node.s.lock().unwrap().blob = Some(max);
     assert_eq!(w.scan().await.notes.len(), 1);
+}
+
+/// PQP-0092 Bounds: every pointer a scan follows is read within its own record's length, the largest code a chain runs refused at each;
+/// and a page of records is no longer than its records, told before it is decoded.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_answer_is_longer_than_its_records() {
+    let mut w = World::payee(false).await;
+    w.audited([0xa0; 32], None);
+    w.keyed(1);
+    w.sim.hidden(70);
+    let n = w.sim.paid(V, false, (1, 5));
+    w.land();
+    w.sim.theirs(&n, 3);
+    w.step_b();
+    let link = super::super::pages::abi::PqzPoolLinkRecord {
+        blob: Address::repeat_byte(0x1b),
+        linked: true,
+        keyVersion: 1,
+        ..Default::default()
+    };
+    w.linked(w.sim.spends.last().unwrap().key, link);
+    w.land();
+    w.asked();
+    let fresh = async || {
+        let sdk = sdk_on(MemoryStore::new(), &[&w.node.url]).await;
+        w.by(&sdk, PAYEE).await.map(drop).map_err(|e| e.code())
+    };
+    assert_eq!(fresh().await, Ok(()), "the control");
+    let asked = w.asked();
+    let codes: BTreeSet<&str> = asked
+        .iter()
+        .filter_map(|l| l.strip_prefix("code "))
+        .collect();
+    assert_eq!(
+        codes.len(),
+        4,
+        "a sink's, a payout's, a link's, a key's: {codes:?}"
+    );
+    for at in codes {
+        let long = crate::op::hex(&vec![0; crate::confidential::words::CODE_MAX]);
+        let was = w.node.c.lock().unwrap().code.insert(at.into(), long);
+        assert_eq!(fresh().await, Err("EndpointAllFailed"), "{at}");
+        let mut c = w.node.c.lock().unwrap();
+        match was {
+            Some(was) => c.code.insert(at.into(), was),
+            None => c.code.remove(at),
+        };
+    }
+    for list in ["leaves", "deposits", "completions", "deliveries", "spends"] {
+        assert!(
+            asked.iter().any(|l| l.starts_with(list)),
+            "{list}: {asked:?}"
+        );
+        w.node.s.lock().unwrap().padded = Some(list);
+        assert_eq!(fresh().await, Err("EndpointAllFailed"), "{list}");
+    }
+    w.node.s.lock().unwrap().padded = None;
+    assert_eq!(fresh().await, Ok(()), "the control again");
 }
 
 /// ARCH-POS-0015: discovered nodes feed no decryption but under the majority option of three, beside a trusted one.
@@ -449,6 +508,36 @@ async fn a_stopped_read_keeps_its_place() {
     w.node.s.lock().unwrap().left = None;
     assert_eq!(w.scan().await.notes.len(), 1);
     assert!(!w.asked().contains(&leaves), "read twice");
+}
+
+/// PQP-0117: a read that stops commits nothing of what it found: the notes shown are the last whole scan's, an exclusion that only the
+/// stopped read has seen among them; the next whole one tells of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_read_shows_no_exclusion() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let was = w.scan().await;
+    assert_ne!(was.notes[0].state, S::Excluded);
+    w.excluded.insert(0);
+    w.node.s.lock().unwrap().epoch = 1;
+    w.land();
+    w.asked();
+    for left in 10.. {
+        w.node.s.lock().unwrap().left = Some(left);
+        assert_eq!(code(w.try_scan().await), "EndpointAllFailed", "{left}");
+        assert_eq!(w.notes().await, was, "{left}");
+        if w.asked().iter().any(|l| l.starts_with("deposits 0")) {
+            break;
+        }
+    }
+    // stopped again after it, the page not read a second time
+    w.node.s.lock().unwrap().left = Some(10);
+    assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
+    assert_eq!(w.notes().await, was, "stopped twice");
+    w.node.s.lock().unwrap().left = None;
+    assert_eq!(w.scan().await.notes[0].state, S::Excluded);
+    assert_eq!(w.notes().await.notes[0].state, S::Excluded);
 }
 
 // ------------------------------------------------------------------ Task 10: the notes
@@ -880,6 +969,35 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
     }
 }
 
+/// The code of a step 1 of `amount` into the pool of an opening token, without an auditor's copy, and the seed of its leg.
+fn step_one_alone(amount: u64) -> (Vec<u8>, [u8; 32]) {
+    use scaas_ua::facade::pqz_ffi::{opening as op, pqzl::keygen};
+    let (uid, to) = (token().chain_uid, scaas_ua::pqz_pool_sink());
+    let pool = scaas_ua::facade::pqz_pool::vectors_pqz_pool_sink_key(&uid).unwrap();
+    let pk = pool.try_into().unwrap();
+    let d = core::array::from_fn(|i| ((amount >> (4 * i)) & 15) as u8);
+    let own = keygen(&[0x46; 32]).unwrap();
+    let s = op::enc_split(&own.pk, [2; 16], &to, &pk, d, None, &[0x77; 32]);
+    let s = s.unwrap().unwrap();
+    let (u, v) = (op::pack(&s.leg.u[..]), op::pack(&s.leg.vs[0]));
+    let none = vec![0; op::OPENING];
+    let mut b = [
+        &[0u8][..],
+        &[0x5a; 16],
+        &u,
+        &v,
+        &to,
+        &u,
+        &v,
+        &none,
+        &[0x0e; 32],
+    ]
+    .concat();
+    b.extend(0u64.to_be_bytes());
+    b.push(1);
+    (b, s.seed_leg)
+}
+
 /// A change of one word of what a node serves, by name.
 type Altered = (String, Box<dyn Fn(&Node)>);
 
@@ -963,11 +1081,23 @@ fn altered(w: &World) -> Vec<Altered> {
     out
 }
 
+/// One a world, beside each other: [`reads_show_nothing`].
+mod no_request_tells_whether_a_record_reads {
+    macro_rules! of {
+        ($($name:ident $world:literal),*) => { $(
+            #[tokio::test(flavor = "multi_thread")]
+            async fn $name() {
+                super::reads_show_nothing($world).await;
+            }
+        )* };
+    }
+    of!(payout "payout", step_a "step A", named "named", opening "opening", credited "credited", received "received");
+}
+
 /// PQP-0117's Change of 2026-12-27, point 6: of every handle, the requests of this scan and of the next one tell nothing of what its key
 /// read. Each word of the records and of the payout's blob is altered in turn: whether it reads or not, a handle of other words for
 /// the same UA, to which nothing of the pool opens, asks the same of each node, and so did this one before the word was altered.
-#[tokio::test(flavor = "multi_thread")]
-async fn no_request_tells_whether_a_record_reads() {
+async fn reads_show_nothing(world: &str) {
     let mut paid = World::owner(false).await;
     paid.keyed(1);
     let own = wallet(OWNER);
@@ -1008,6 +1138,33 @@ async fn no_request_tells_whether_a_record_reads() {
     open.sim.theirs(&a, 100);
     open.land();
 
+    // there too, a received hidden deposit's: its step-1 credit is read
+    let (credit, seed_leg) = step_one_alone(70);
+    let mut credited = World::payee(false).await;
+    credited.audited([0xa0; 32], Some(Address::ZERO));
+    let a = credited.sim.sunk_by(70, false, (1, 6), seed_leg);
+    credited.sim.completed(&a);
+    credited.land();
+    let ptr_c = blob_ptr(a.no.into());
+    let code = crate::op::hex(&credit);
+    credited
+        .node
+        .c
+        .lock()
+        .unwrap()
+        .code
+        .insert(low(ptr_c), code);
+    let (first, own) = (1 + 16, 1 + 16 + PKP + VP + 32);
+    let parts = [
+        ("credit salt", 1),
+        ("credit u", first + 5),
+        ("credit v_t", first + PKP + 5),
+        ("credit to", first + PKP + VP),
+        ("credit own part", own + 5),
+        ("credit recipient's slot", own + PKP + VP),
+        ("credit auditors", credit.len() - 1),
+    ];
+
     // the public words that name whose keys are read, of every record alike: the payee's version in a blob, the UA a pending step A pays,
     // the epoch of a landed link. Another word there asks for another key, by every reader: the comparison with another handle holds them
     const NAMES: [&str; 4] = [
@@ -1016,12 +1173,18 @@ async fn no_request_tells_whether_a_record_reads() {
         "spends step A consumed",
         "spends link linked",
     ];
-    let mut told = vec![];
+    let (mut told, mut ran) = (vec![], false);
     for (name, w, words, tiers) in [
         ("payout", &paid, OWNER, &[Tier::Spend, Tier::Full][..]),
         ("step A", &owed, OWNER, &[Tier::Spend, Tier::Full]),
         ("named", &named, OWNER, &[Tier::Spend, Tier::Full]),
         ("opening", &open, PAYEE, &[Tier::Spend, Tier::Incoming]),
+        (
+            "credited",
+            &credited,
+            PAYEE,
+            &[Tier::Spend, Tier::Full, Tier::Incoming],
+        ),
         (
             "received",
             &had,
@@ -1029,10 +1192,22 @@ async fn no_request_tells_whether_a_record_reads() {
             &[Tier::Spend, Tier::Full, Tier::Incoming, Tier::Version(1)],
         ),
     ] {
+        if name != world {
+            continue;
+        }
+        ran = true;
         let other = [PAYEE, OWNER][usize::from(words == PAYEE)];
         let mut words_of = altered(w);
         if name == "payout" {
             words_of.extend(blob.map(|at| blob_byte(ptr, at)));
+        }
+        if name == "credited" {
+            words_of.extend(parts.map(|at| blob_byte(ptr_c, at)));
+            // `consumed`, `vOff`, `uOff`: the rest of the word is the blob's address
+            words_of.extend([7, 9, 11].map(|at| -> Altered {
+                let f = move |n: &Node| n.s.lock().unwrap().sink_byte = Some(at);
+                (format!("sink word {at}"), Box::new(f))
+            }));
         }
         for tier in tiers {
             let good = runs(w, (words, *tier), &|_| (), None).await;
@@ -1055,6 +1230,7 @@ async fn no_request_tells_whether_a_record_reads() {
             assert!(unread > 2, "{name} {tier:?}: {unread}");
         }
     }
+    assert!(ran, "no world {world}");
     assert_eq!(told, Vec::<String>::new());
 }
 
@@ -1639,6 +1815,15 @@ async fn raw_store_names_no_note() {
     w.scan().await;
     let names = w.mem.items().clone();
     assert!(names.len() > 5);
+    // who reads and through which node (PQP-0117: never in clear): the hash of its payment KEM key, which the registry maps to its UA
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let (_, _, pool) = evm(&w.sdk, "local").unwrap();
+    let st = Kept::load(&on.at, &pool, true).await.unwrap().1;
+    let by = st.pos.source.unwrap();
+    let of = |b: &[u8]| names.iter().find(|(_, i)| holds(i, b)).map(|i| i.0);
+    assert_eq!(of(&st.pos.tried[0].1), None, "the KEM key's hash");
+    assert_eq!(of(by.sources.first().unwrap().as_bytes()), None, "the node");
     for (name, bytes) in names {
         let text = String::from_utf8_lossy(&bytes);
         for secret in [
@@ -1652,6 +1837,115 @@ async fn raw_store_names_no_note() {
             );
         }
     }
+}
+
+/// PQP-0117, PKR-0002: the followed keys are items of their own, each below the bound of a profile's store, and one round's scan
+/// follows on another's: 512 UAs, 2,000 at the largest key of any set, and 10,000 (the rest of an item's size is the set's). A UA
+/// followed no more takes its items with it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_followed_keys_fit_the_store() {
+    // `n2816-kmax65536`'s key and its code's first byte
+    const LARGEST: usize = 22_529;
+    let w = World::payee(false).await;
+    w.scan().await;
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let (_, _, pool) = evm(&w.sdk, "local").unwrap();
+    let least = w.mem.items().len();
+    for (n, len) in [(512, LARGEST), (2_000, LARGEST), (10_000, 33), (1, 33)] {
+        let (kept, mut st) = Kept::load(&on.at, &pool, true).await.unwrap();
+        st.keys = super::super::keys::tests::filled(n, len, st.pos.source.as_ref().unwrap());
+        let put = kept.commit(&on.at, &st, None, vec![], BTreeSet::new());
+        put.await.unwrap();
+        let (most, items) = {
+            let i = w.mem.items();
+            (i.values().map(Vec::len).max().unwrap(), i.len())
+        };
+        assert!(most <= 16 << 20, "{n} UAs: an item of {most} bytes");
+        assert!(
+            items <= least + 2 * n as usize + 30,
+            "{n} UAs: {items} items"
+        );
+        let got = Kept::load(&on.at, &pool, true).await.unwrap().1;
+        assert!(got.keys == st.keys, "{n} UAs");
+    }
+}
+
+/// PQP-0117's Change of 2026-12-27: whether a key read something decides no request, of a scan over a damaged store either. Each kept
+/// item of the pool's public words lost or altered: this wallet, whose note needs it, and one of other words ask the same, on that scan
+/// and on the next. An entry of this wallet's own, which the other has none of: it asks as the other does over a whole store, and shows
+/// its note.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_request_tells_whether_a_damaged_item_was_needed() {
+    let mut paid = World::owner(false).await;
+    paid.keyed(1);
+    let own = wallet(OWNER);
+    let me = own.pqz_pool_spend(OWNER_UA).unwrap();
+    let a = paid.sim.public(1_000);
+    paid.merged(&a, 300, &me);
+    paid.land();
+    let mut had = World::payee(false).await;
+    let a = had.sim.paid(400, false, (1, 5));
+    had.sim.theirs(&a, 100);
+    had.sim.sunk(70, false, (1, 6));
+    had.land();
+    let mut told = vec![];
+    for (w, me, other) in [(&paid, OWNER, PAYEE), (&had, PAYEE, OWNER)] {
+        let (whole, asked, _) = damaged(w, other, None).await;
+        let (names, _, good) = damaged(w, me, None).await;
+        assert!(good.as_ref().is_ok_and(|n| !n.is_empty()));
+        for n in names.iter().filter(|n| !n.starts_with("m.")) {
+            for lost in [true, false] {
+                let (_, own, said) = damaged(w, me, Some((n, lost))).await;
+                let none = match whole.contains(n) {
+                    true => damaged(w, other, Some((n, lost))).await.1,
+                    false => asked.clone(),
+                };
+                if own != none {
+                    told.push(format!("{n} lost {lost}"));
+                }
+                if lost {
+                    assert_eq!(said, good, "{n}");
+                }
+            }
+        }
+        assert!(names.iter().any(|n| n.starts_with("b.")), "{names:?}");
+    }
+    assert_eq!(told, Vec::<String>::new());
+}
+
+/// The kept names of `w`'s UA (less the hash each ends with) after a scan of a new store by the handle `words` have, then the item of
+/// one of them lost, or else altered, and what two more scans ask and the last one says.
+async fn damaged(
+    w: &World,
+    words: &str,
+    item: Option<(&str, bool)>,
+) -> (BTreeSet<String>, Vec<Vec<Value>>, Said) {
+    let node = w.second().await;
+    let mem = MemoryStore::new();
+    let sdk = sdk_on(mem.clone(), &[&node.url]).await;
+    let mut r = w.r.clone();
+    r.seed = words_in(&sdk, words).await;
+    if let Some(crate::op::KeyRef::Ua { seed, .. }) = &mut r.signer {
+        seed.clone_from(&r.seed);
+    }
+    let h = spend_handle(&sdk, &r).unwrap();
+    let on = On::of(&sdk, &r, &h, Tier::Spend).unwrap();
+    super::scan(&on, &r, None).await.unwrap();
+    let names = short_names(&on).await.into_keys().collect();
+    if let Some((n, lost)) = item {
+        damage(&on, &mem, n, lost).await;
+    }
+    let mut asked = vec![];
+    let mut said = Err("");
+    traced(&node);
+    for _ in 0..2 {
+        grown(&node);
+        let got = super::scan(&on, &r, None).await;
+        said = got.map(|x| x.0.notes).map_err(|e| e.code());
+        asked.push(traced(&node));
+    }
+    (names, asked, said)
 }
 
 /// PQP-0117: the depositor's ragequit of a passed note: the payee's note goes, and an event says so once.
@@ -1943,10 +2237,17 @@ async fn a_view_keys_export_waits_for_its_check_and_its_versions() {
     assert_eq!(code(go(&one_version).await), "Ok", "it reads no list");
     let own = c.pqz_anon_view_key_terms(shared.clone(), None).await;
     assert_eq!(code(own), "KemDedicationsUnconfirmed");
+    let (bytes2, s2) = (bytes.clone(), s.clone());
     let later = c.pqz_anon_view_key_import(bytes, s, true).await.unwrap();
     let shown = later.shown();
     assert!(shown.issues_nothing_here);
     assert_eq!(shown.versions[1].used, PqzAnonVersionUse::Unconfirmed);
+    // the third another seed's of the same UA (an `msig`'s): confirmed or not, this key opens nothing sent under it
+    w.node.s.lock().unwrap().kems.push((3, [9; 32]));
+    let v = c.pqz_anon_view_key_import(bytes2, s2, true).await.unwrap();
+    let outside: Vec<bool> = v.shown().versions.iter().map(|v| v.outside).collect();
+    assert_eq!(outside, [false, false, true]);
+    w.node.s.lock().unwrap().kems.pop();
     // known to the wallet, its new export says so
     knows(&w, &list(&[1, 2])).await;
     assert_eq!(code(c.pqz_anon_view_key_terms(shared, None).await), "Ok");
@@ -1987,50 +2288,33 @@ async fn a_lost_or_altered_item_is_read_again() {
     each_item_lost(&w, value(400), 8).await;
 }
 
-/// Each kept item of `w` lost, then altered: the note worth `v` is shown all the same, and the next scan reads no page again.
+/// Each kept item of `w` altered, then lost: the note worth `v` is shown all the same, and the next scan reads no page again. Of an
+/// entry of this wallet's that is altered no scan asks anything (PQP-0117's Change of 2026-12-27): its note waits for the user's own
+/// reread.
 async fn each_item_lost(w: &World, v: PqzAnonAmount, least: usize) {
     let want = w.scan().await.notes;
     assert_eq!(want[0].live_value, v);
-    let text = |b: &[u8]| {
-        let v: serde_json::Value = serde_json::from_slice(b).ok()?;
-        Some(v.get("v")?.as_str()?.to_owned())
-    };
-    let kept: Vec<String> = w.mem.items().values().filter_map(|b| text(b)).collect();
-    let mut met = 0;
-    for t in kept.iter().filter(|t| t.len() > 1) {
-        for lost in [true, false] {
-            {
-                let mut items = w.mem.items();
-                let all = items.iter();
-                let mut at = all.filter(|(_, b)| text(b).as_ref() == Some(t));
-                // what a scan since replaced
-                let Some((n, b)) = at.next().map(|(n, b)| (n.clone(), b.clone())) else {
-                    continue;
-                };
-                drop(at);
-                let mut v: serde_json::Value = serde_json::from_slice(&b).unwrap();
-                v["v"] = t.chars().rev().collect::<String>().into();
-                match lost {
-                    true => _ = items.remove(&n),
-                    false => _ = items.insert(n, serde_json::to_vec(&v).unwrap()),
-                }
-            }
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let kept = short_names(&on).await;
+    let (mut met, mut waited) = (0, 0);
+    // an address number's name is all of it
+    for t in kept.keys().filter(|t| !t.starts_with("m.")) {
+        for lost in [false, true] {
+            damage(&on, &w.mem, t, lost).await;
             met += 1;
-            let what = format!("lost {lost}: {}", &t[..t.len().min(60)]);
+            let what = format!("lost {lost}: {t}");
             w.later();
-            let mut got = w.try_scan().await;
-            // an altered entry may be a record's fault as well: its note is found again by the next scan, from position 0
-            if !lost && got.as_ref().is_ok_and(|n| n.notes != want) {
+            let mut got = w.scan().await.notes;
+            if t.starts_with("e.") && !lost {
+                assert_eq!(got[0].state, S::Waiting, "{what}");
+                waited += 1;
                 w.later();
-                got = w.try_scan().await;
-                w.later();
-                w.scan().await;
+                let c = w.sdk.confidential();
+                let again = c.pqz_anon_replay(w.r.clone());
+                got = again.await.unwrap().notes;
             }
-            assert_eq!(
-                got.map(|n| n.notes).map_err(|e| e.code()),
-                Ok(want.clone()),
-                "{what}"
-            );
+            assert_eq!(got, want, "{what}");
             w.asked();
             w.later();
             w.scan().await;
@@ -2042,4 +2326,25 @@ async fn each_item_lost(w: &World, v: PqzAnonAmount, least: usize) {
         }
     }
     assert!(met >= least, "{met} of {}", kept.len());
+    println!("{waited} entries");
+}
+
+/// The kept names of `on`'s scope, each less the hash it ends with.
+async fn short_names(on: &On<'_>) -> BTreeMap<String, String> {
+    let of = crate::confidential::pool_shelf::stored(&on.at).await;
+    let short = |(t, i): (&String, &String)| (t.rsplit_once('.').unwrap().0.to_owned(), i.clone());
+    of.unwrap().items.iter().map(short).collect()
+}
+
+/// The item of `on` in `mem` whose short name is `n`: lost, or else altered.
+async fn damage(on: &On<'_>, mem: &MemoryStore, n: &str, lost: bool) {
+    let at = &short_names(on).await[n];
+    let mut i = mem.items();
+    let mut v: Value = serde_json::from_slice(&i[at]).unwrap();
+    let text: String = v["v"].as_str().unwrap().chars().rev().collect();
+    v["v"] = text.into();
+    match lost {
+        true => _ = i.remove(at),
+        false => _ = i.insert(at.clone(), serde_json::to_vec(&v).unwrap()),
+    }
 }

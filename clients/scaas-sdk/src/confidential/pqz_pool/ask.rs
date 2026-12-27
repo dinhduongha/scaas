@@ -139,7 +139,11 @@ pub(crate) async fn commitment(
     if !AT_REQUEST.contains(&entry) {
         return Ok(Commitment::Send);
     }
-    let Some(lean) = sdk.lean(chain) else {
+    // no path of any signer: the verifier is not asked for, since no answer changes this
+    let pathed = |l: &Arc<Lean>| {
+        !l.paths.endpoints.is_empty() || l.paths.stores.values().any(|s| !s.is_empty())
+    };
+    let Some(lean) = sdk.lean(chain).filter(pathed) else {
         return Ok(Commitment::SendUnpathed);
     };
     let side = read(sdk, chain, token).await?.0;

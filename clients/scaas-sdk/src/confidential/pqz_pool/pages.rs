@@ -27,16 +27,18 @@ use crate::confidential::pqz::{field, ns, PQZ_KINDS};
 use crate::confidential::words::{
     add, be, class_kind, code_within, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
-use crate::line::{each, malformed, view_at, At, Line};
+use crate::line::{each, malformed, view_at, view_within, At, Line};
 use crate::text::hex;
 use crate::SdkError;
 use alloy::primitives::{Address, B256, B512};
+use alloy::sol_types::SolCall;
 use scaas_rpc::evm::{BatchCall, EvmPool};
 use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
     PqzPoolHandles, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE,
 };
+use scaas_ua::pqz3k::OPENING;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -88,6 +90,7 @@ pub(crate) mod abi {
         function poolAssocRoots() external view returns (PqzPoolDigest[30] roots, uint64 rootCount, uint64 assocEpoch);
         function poolAspRoots() external view returns (PqzPoolDigest[30] roots, uint64 aspSeq);
         function poolNextIndex() external view returns (uint64);
+        function poolReservedLeaves() external view returns (uint64);
         function poolDepositCount() external view returns (uint64);
         function poolDeliveryCount() external view returns (uint64);
         function poolLeaves(uint64 from, uint64 count) external view returns (PqzPoolDigest[]);
@@ -195,6 +198,8 @@ pub(crate) struct KeyAt {
 pub(crate) struct Held {
     pub leaves: Vec<El>,
     pub deposits: Vec<Deposit>,
+    /// the deposits a read that stopped found excluded: not so at the last whole scan's block
+    pub since: BTreeSet<u64>,
     pub completions: Vec<u64>,
     pub deliveries: Vec<Delivery>,
     pub spends: Vec<Spend>,
@@ -305,6 +310,13 @@ pub(crate) struct Facts {
     pub versions: Vec<(u64, W)>,
 }
 
+impl Facts {
+    /// `(opening, auditor)`: what the lengths of the token's blobs follow from.
+    fn form(&self) -> (bool, bool) {
+        (self.opening, !self.auditors.is_empty())
+    }
+}
+
 /// What an issuance reads of its token.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Issuance {
@@ -338,8 +350,19 @@ pub(super) struct Pooled {
     pub config: PqzPoolConfig,
     pub offchain: bool,
     pub step: u8,
-    /// the association root was written
+    pub known: Known,
+}
+
+/// What the token's state says of the slots a later entry finds written (contract spec §10, "Admission counts what the known state
+/// allows").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Known {
+    /// the association tree's root node is written: an insertion or an exclusion wrote it, never the token's creation
     pub rooted: bool,
+    /// created with an auditor list (bit 32, ABS-0008): an audited entry writes its own word
+    pub listed: bool,
+    /// a step 1 made now takes the last reservation, none outstanding
+    pub last: bool,
 }
 
 impl From<Refusal> for SdkError {
@@ -392,6 +415,37 @@ pub(super) fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
     (from..to)
         .step_by(PAGE as usize)
         .map(move |f| (f, PAGE.min(to - f)))
+}
+
+/// The ABI bytes of one record of a page.
+pub(super) const DIGEST: usize = fixed::<Digest>();
+pub(super) const DEPOSIT: usize = fixed::<Deposit>();
+pub(super) const SPEND: usize = fixed::<Spend>();
+pub(super) const NUMBER: usize = 32;
+/// Its offset, its two numbers and the offset of the delivery, that one's scheme and three offsets, then the three values.
+pub(super) const DELIVERY: usize = 32 * 8
+    + 32 * 3
+    + POOL_KEM_CT.next_multiple_of(32)
+    + POOL_SEALED_NOTE.next_multiple_of(32)
+    + POOL_CREATOR_MEMO.next_multiple_of(32);
+
+const fn fixed<T: alloy::sol_types::SolType>() -> usize {
+    match T::ENCODED_SIZE {
+        Some(n) => n,
+        None => 0,
+    }
+}
+
+/// The page view `c` of `n` records of `size` bytes each. The answer has at most the bytes of its list, the offset and the length of
+/// it and one number beside: more is refused before any of it is decoded.
+pub(super) async fn page<C: SolCall>(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    c: C,
+    (n, size): (u64, usize),
+) -> Result<C::Return, ReadError> {
+    view_within(pool, at, token, c, 3 * 32 + n as usize * size).await
 }
 
 /// `r` as a page of `n` records.
@@ -468,7 +522,7 @@ pub(crate) async fn kem_versions(
             from: alloy::primitives::U256::from(from),
             n: alloy::primitives::U256::from(n),
         };
-        whole(at, view_at(pool, at, registry, c).await?, n)
+        whole(at, page(pool, at, registry, c, (n, NUMBER)).await?, n)
     });
     let versions = each(versions.await?.concat(), |version| async move {
         let c = paymentKemAtCall {
@@ -520,10 +574,11 @@ impl Reader<'_> {
     }
 
     /// What a withdraw of any note is proved on at the head, in one read: the token's words and rings, the leaves after the `kept`
-    /// ones, under `CHAIN_DERIVED` every deposit. The same requests whatever the note.
+    /// ones, under `CHAIN_DERIVED` every deposit; `own`: the reader's own current key too, for a credit to itself. The same requests
+    /// whatever the note.
     // ponytail: every deposit at one head block, as [`Self::exclusion_path`]; a cursor over kept pages when a pool outgrows a node's
     // head window
-    pub(crate) async fn tip(&self, kept: usize) -> Result<Tip, SdkError> {
+    pub(crate) async fn tip(&self, kept: usize, own: bool) -> Result<Tip, SdkError> {
         let (pool, token, kept) = (self.pool, self.token, kept as u64);
         let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
             let at = &at;
@@ -537,14 +592,14 @@ impl Reader<'_> {
             }
             let leaves = each(pages(kept, count), |(from, count)| async move {
                 let c = poolLeavesCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?, count)
+                whole(at, page(pool, at, token, c, (count, DIGEST)).await?, count)
             });
             let deposits = match config.associationMode {
                 CHAIN_DERIVED => {
                     let n = view_at(pool, at, token, poolDepositCountCall {}).await?;
                     let l = each(pages(0, n), |(from, count)| async move {
                         let c = poolDepositsCall { from, count };
-                        whole(at, view_at(pool, at, token, c).await?, count)
+                        whole(at, page(pool, at, token, c, (count, DEPOSIT)).await?, count)
                     });
                     l.await?.concat()
                 }
@@ -563,6 +618,10 @@ impl Reader<'_> {
                 association: config.associationMode,
                 creator: config.ragequitMode == CREATOR,
                 link: config.auditorLink,
+                own: match own {
+                    true => super::keys::current(pool, at, &space, self.ua).await?,
+                    false => None,
+                },
                 form: view_at(pool, at, token, poolWithdrawFormCall {}).await?,
                 step: view_at(pool, at, token, poolAssocStepCall {}).await?,
                 auditor,
@@ -577,22 +636,6 @@ impl Reader<'_> {
         Ok(a.await?.value?)
     }
 
-    /// The reader's own current key at the head, for a credit to itself; `None`: it has none.
-    pub(crate) async fn own_key(&self) -> Result<Option<super::keys::Current>, SdkError> {
-        let a = self
-            .pool
-            .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
-                match self.config(&at).await? {
-                    Ok((_, _, space)) => Ok(Ok(super::keys::current(
-                        self.pool, &at, &space, self.ua,
-                    )
-                    .await?)),
-                    Err(r) => Ok(Err(r)),
-                }
-            });
-        Ok(a.await?.value?)
-    }
-
     /// The token at `at`'s block: catalogued, of this chain, its pool on; its modes, the word of its disclosure, and where it reads
     /// a UA's key.
     async fn config(
@@ -601,7 +644,7 @@ impl Reader<'_> {
     ) -> Result<Result<(PqzPoolConfig, W, KeySpace), Refusal>, ReadError> {
         let (pool, token) = (self.pool, self.token);
         let rec = word(pool, at, self.factory, &rec_slot(&token.into_array())).await?;
-        let code = pool.code_at(at, token).await?;
+        let code = code_within(pool, at, token, CODE_MAX).await?;
         let (class, kind) = class_kind(&rec);
         let Some((_, env)) = scaas_ua::factory::clone_env(&code)
             .filter(|_| class == CLASS_TOKEN && PQZ_KINDS.contains(&kind))
@@ -662,16 +705,23 @@ impl Reader<'_> {
     /// The token's pool words a price reads, at `at`'s block.
     pub(super) async fn pooled(&self, at: &At) -> Result<Result<Pooled, Refusal>, ReadError> {
         let (pool, token) = (self.pool, self.token);
-        let (config, _, space) = match self.config(at).await? {
+        let (config, slot0, space) = match self.config(at).await? {
             Ok(c) => c,
             Err(r) => return Ok(Err(r)),
         };
         let r = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+        let next = view_at(pool, at, token, poolNextIndexCall {}).await?;
+        let reserved = view_at(pool, at, token, poolReservedLeavesCall {}).await?;
         Ok(Ok(Pooled {
             config,
             offchain: space.scope.is_some(),
             step: view_at(pool, at, token, poolAssocStepCall {}).await?,
-            rooted: r.rootCount > 0,
+            known: Known {
+                // creation sets the ring's first root alone; an exclusion that writes the tree restarts the ring and moves the epoch
+                rooted: r.rootCount > 1 || r.assocEpoch > 0,
+                listed: crate::confidential::pqz::auditor_list(&slot0),
+                last: reserved == 0 && next == u64::from(u32::MAX),
+            },
         }))
     }
 
@@ -696,7 +746,7 @@ impl Reader<'_> {
             }
             let rows = each(pages(0, count), |(from, count)| async move {
                 let c = poolDepositsCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?, count)
+                whole(at, page(pool, at, token, c, (count, DEPOSIT)).await?, count)
             });
             let rows = rows.await?.concat();
             if usize::try_from(no)
@@ -929,7 +979,7 @@ impl Reader<'_> {
         }
         while let Some(r) = next(h.deposits.len(), f.deposits) {
             let recs = self.deposits(pin, r).await?;
-            let (sinks, codes) = self.sinks(pin, r.0, &recs).await?;
+            let (sinks, codes) = self.sinks(pin, r.0, &recs, f.form()).await?;
             for (s, code) in sinks.iter().zip(&codes) {
                 let auditor = blob_versions(code).and_then(|v| v.get(1).copied());
                 if let Some(v) = auditor.filter(|_| s.auditor != [0; 32]) {
@@ -953,7 +1003,7 @@ impl Reader<'_> {
             h.deliveries.extend(self.deliveries(pin, r).await?);
         }
         while let Some(r) = next(h.spends.len(), f.spends) {
-            let (recs, codes) = self.spends(pin, r, h).await?;
+            let (recs, codes) = self.spends(pin, r, h, f.form()).await?;
             if recs.iter().any(|s| !(1..=EVENTS).contains(&s.spendEvent)) {
                 return Err(SdkError::PoolReleaseUnsupported);
             }
@@ -1015,7 +1065,7 @@ impl Reader<'_> {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolLeavesCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?, count)
+                whole(at, page(pool, at, token, c, (count, DIGEST)).await?, count)
             });
             Ok(l.await?.concat().iter().map(el).collect())
         });
@@ -1032,7 +1082,7 @@ impl Reader<'_> {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolDepositsCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?, count)
+                whole(at, page(pool, at, token, c, (count, DEPOSIT)).await?, count)
             });
             Ok(l.await?.concat())
         });
@@ -1045,8 +1095,9 @@ impl Reader<'_> {
         pin: &Pin<'_>,
         from: u64,
         recs: &[Deposit],
+        form: (bool, bool),
     ) -> Result<(Vec<Sink>, Vec<Vec<u8>>), SdkError> {
-        let (pool, token) = (self.pool, self.token);
+        let (pool, token, most) = (self.pool, self.token, op_blob(form));
         let hidden: Vec<(u64, B256)> = (from..)
             .zip(recs)
             .filter(|(_, d)| d.source == HIDDEN)
@@ -1063,7 +1114,7 @@ impl Reader<'_> {
                         .await?
                         .0,
                 };
-                Ok((sink, blob(pool, at, sink.blob()).await?))
+                Ok((sink, blob(pool, at, sink.blob(), most).await?))
             });
             l.await
         });
@@ -1080,7 +1131,11 @@ impl Reader<'_> {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolCompletionsCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?.depositNos, count)
+                whole(
+                    at,
+                    page(pool, at, token, c, (count, NUMBER)).await?.depositNos,
+                    count,
+                )
             });
             Ok(l.await?.concat())
         });
@@ -1097,7 +1152,11 @@ impl Reader<'_> {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolDeliveriesCall { from, count };
-                let page = whole(at, view_at(pool, at, token, c).await?, count)?;
+                let page = whole(
+                    at,
+                    page(pool, at, token, c, (count, DELIVERY)).await?,
+                    count,
+                )?;
                 let ok = page.iter().all(|d| {
                     let d = &d.delivery;
                     // an empty delivery leaves no record (PQP-0081)
@@ -1118,23 +1177,32 @@ impl Reader<'_> {
         pin: &Pin<'_>,
         (from, to): (u64, u64),
         held: &Held,
+        form: (bool, bool),
     ) -> Result<(Vec<Spend>, BTreeMap<Address, Vec<u8>>), SdkError> {
         let (pool, token) = (self.pool, self.token);
         let unit = pin.read(|at| async move {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolSpendsCall { from, count };
-                whole(at, view_at(pool, at, token, c).await?.spends, count)
+                whole(
+                    at,
+                    page(pool, at, token, c, (count, SPEND)).await?.spends,
+                    count,
+                )
             });
             let recs = l.await?.concat();
             let mut seen = BTreeSet::new();
-            let named = recs.iter().flat_map(|s| [s.nullifier.outBlob, s.link.blob]);
+            let payout = op_blob(form).max(taxed_blob(form));
+            let named = recs
+                .iter()
+                .flat_map(|s| [(s.nullifier.outBlob, payout), (s.link.blob, 1 + PKP + VP)]);
             // an earlier entry of the same key named it too: held in memory, or read by an earlier scan and kept
-            let mut new: Vec<Address> = named
-                .filter(|a| !a.is_zero() && !held.names(a) && seen.insert(*a))
+            let new: Vec<(Address, usize)> = named
+                .filter(|(a, _)| !a.is_zero() && !held.names(a) && seen.insert(*a))
                 .collect();
-            new.dedup();
-            let codes = each(new, |a| async move { Ok((a, blob(pool, at, a).await?)) });
+            let codes = each(new, |(a, most)| async move {
+                Ok((a, blob(pool, at, a, most).await?))
+            });
             Ok((recs, codes.await?.into_iter().collect()))
         });
         Ok(unit.await?.0)
@@ -1255,7 +1323,7 @@ impl Reader<'_> {
                 let unit = pin.read(|at| async move {
                     let at = &at;
                     let (ptr, pop_hash, proven) = key_word(pool, at, &space, ua, version).await?;
-                    let code = code_within(pool, at, ptr, CODE_MAX).await?;
+                    let code = code_within(pool, at, ptr, super::keys::KEY_CODE).await?;
                     let open_kem = match space.opening {
                         true => Some(super::keys::open_kem(pool, at, &space, ua, version).await?),
                         false => None,
@@ -1280,10 +1348,30 @@ impl Reader<'_> {
     }
 }
 
-/// The code of a blob a record names: written in the record's own transaction (SSTORE2), so an account without code is a false
-/// answer.
-async fn blob(pool: &EvmPool, at: &At, ptr: Address) -> Result<Vec<u8>, ReadError> {
-    let code = code_within(pool, at, ptr, CODE_MAX).await?;
+/// The code of the longest op blob of a token's `(opening, auditor)`, a step 1's or a payout's (`_transferBlob`, `_payoutBlob`): the salt,
+/// `u`, a `v` for each reader, whom it is for, the sender's `v`, on an opening token its own `u` and an opening for each reader, the own
+/// tag, the versions, their count.
+fn op_blob((opening, auditor): (bool, bool)) -> usize {
+    let n = 1 + usize::from(auditor);
+    let open = usize::from(opening) * (PKP + n * OPENING);
+    1 + 16 + PKP + VP * (n + 1) + 32 + open + 32 + 8 * n + 1
+}
+
+/// The same of a taxed payout's main blob (`PqzPoolTaxLib._mainBlob`) with a shared fee leg: `terms` is 44 bytes, `sealedRef` 80, an
+/// envelope 1,680 with its version. A record does not say which of the two forms its payout has.
+fn taxed_blob((opening, auditor): (bool, bool)) -> usize {
+    let n = 1 + usize::from(auditor);
+    let more = match opening {
+        true => 80 + (1 + n) * OPENING,
+        false => 2 * (1_680 + 8),
+    };
+    1 + 16 + PKP + 3 * (VP * n + 32) + 32 + 44 + more + 32 + 8 * (2 + n) + 1
+}
+
+/// The code of a blob a record names, at most `most` bytes: written in the record's own transaction (SSTORE2), so an account without code
+/// is a false answer.
+async fn blob(pool: &EvmPool, at: &At, ptr: Address, most: usize) -> Result<Vec<u8>, ReadError> {
+    let code = code_within(pool, at, ptr, most).await?;
     match code.is_empty() {
         true => Err(malformed(at, "a recorded blob with no code")),
         false => Ok(code),

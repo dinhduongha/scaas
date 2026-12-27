@@ -20,6 +20,7 @@ fn row(class: Class, ends: Ends) -> PoolRow {
         until: None,
         n: 0,
         fee: 0,
+        owes: (false, false),
         dead: false,
         variants: vec![],
     }
@@ -122,9 +123,13 @@ async fn a_long_wait_is_read_in_runs() {
     }
     let (first, next) = run(&w, (0, 0)).await;
     assert_eq!((first.deposits.len() as u64, next), (RUN, Some((RUN, 0))));
+    let at = first.block;
+    w.later();
     let (last, end) = run(&w, next.unwrap()).await;
     assert_eq!((last.deposits.len(), end), (3, None));
-    let all = first.and(last);
+    let (now, all) = (last.block, first.and(last));
+    assert!(now > at);
+    assert_eq!((all.first, all.block), (at, now), "each deposit read once");
     assert_eq!(all.deposits.len() as u64, RUN + 3);
     let d = all.deposits.last().unwrap();
     assert_eq!((d.no, d.salt), (RUN + 2, [8; 16]));

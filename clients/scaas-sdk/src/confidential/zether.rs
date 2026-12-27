@@ -1136,53 +1136,36 @@ impl super::Confidential {
                     if let Some((legs, _)) = &p.multi {
                         // CTR-UA-0029: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
                         // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only. A
-                        // payment built again keeps its earlier legs and their order, but a decoy the token would refuse now
-                        // (`rebuild::slots`); a key stays its UA's for good
-                        let old = kept.as_deref().unwrap_or_default();
-                        let mut exclude = vec![hex(&ua)];
-                        exclude.extend(real.iter().map(|u| hex(u)));
-                        exclude.extend(old.iter().filter(|u| !real.contains(u)).map(|u| hex(u)));
-                        // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
-                        let want = u64::from(decoys).saturating_add(exclude.len() as u64 + 1);
-                        let mut ask = asked(&p.of, p.check, &ua, &real)?;
-                        if p.check == 2 {
-                            ask.parties.extend(old);
-                        }
-                        let mut s =
-                            read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
-                                .await?;
-                        // CZT-8: a transfer carrying the auditor's copies never takes the auditor it names as a decoy (the
-                        // prover's `AuditorKeyAsParty`); under flag 2 a decoy is one of the same auditor (ABS-0015: the token
-                        // checks every leg's recipient)
-                        let mut drawn = None;
-                        if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
-                            let n = named(&s.auditors, &p.of, p.check, &ua, &real, &real)?.0.ua;
-                            if p.check == 2 {
-                                s.list
-                                    .retain(|u| s.auditors.of(u).is_ok_and(|a| a.0.ua == n));
-                            }
-                            exclude.push(hex(&n));
-                            drawn = Some(n);
-                        }
-                        let usable = |u: &[u8; 32]| {
-                            drawn.is_none_or(|n| {
-                                let same = || s.auditors.of(u).is_ok_and(|a| a.0.ua == n);
-                                *u != n && (p.check != 2 || same())
-                            })
-                        };
-                        let slots = rebuild::slots(kept.as_deref(), &real, decoys, usable);
-                        let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
-                        let count = slots.iter().filter(|s| s.is_none()).count();
-                        let req =
-                            json!({"candidates": hx(&s.list), "exclude": exclude, "count": count});
-                        let mut new = picked(&sdk, (&p.seed, p.account), req).await?.into_iter();
-                        let all = slots
-                            .into_iter()
-                            .map(|s| s.or_else(|| new.next()).ok_or(SdkError::Internal))
-                            .collect::<Result<Vec<_>, _>>()?;
-                        let order = match kept {
-                            Some(_) => all,
+                        // payment built again draws nothing and reads no list: it keeps its earlier legs in their order
+                        let order = match &kept {
+                            Some(k) => k.clone(),
                             None => {
+                                let mut exclude = vec![hex(&ua)];
+                                exclude.extend(real.iter().map(|u| hex(u)));
+                                // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
+                                let want = u64::from(decoys).saturating_add(exclude.len() as u64 + 1);
+                                let ask = asked(&p.of, p.check, &ua, &real)?;
+                                let mut s =
+                                    read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
+                                        .await?;
+                                // CZT-8: a transfer carrying the auditor's copies never takes the auditor it names as a decoy (the
+                                // prover's `AuditorKeyAsParty`); under flag 2 a decoy is one of the same auditor (ABS-0015: the token
+                                // checks every leg's recipient)
+                                let mut drawn = None;
+                                if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
+                                    let n = named(&s.auditors, &p.of, p.check, &ua, &real, &real)?.0.ua;
+                                    if p.check == 2 {
+                                        s.list
+                                            .retain(|u| s.auditors.of(u).is_ok_and(|a| a.0.ua == n));
+                                    }
+                                    exclude.push(hex(&n));
+                                    drawn = Some(n);
+                                }
+                                drawn_aud = Some((s.auditor_mode, drawn));
+                                let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
+                                let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
+                                let mut all = real.clone();
+                                all.extend(picked(&sdk, (&p.seed, p.account), req).await?);
                                 let req = json!({"candidates": hx(&all), "exclude": [], "count": all.len()});
                                 picked(&sdk, (&p.seed, p.account), req).await?
                             }
@@ -1195,7 +1178,6 @@ impl super::Confidential {
                             );
                             others.push(u);
                         }
-                        drawn_aud = Some((s.auditor_mode, drawn));
                     }
                     // the words first (§9.4); every check of them runs before anything else is read
                     let ask = if burn {
@@ -1219,6 +1201,14 @@ impl super::Confidential {
                         .as_ref()
                         .and_then(|a| a.as_ref().ok())
                         .map(|a| a.0.ua);
+                    // a kept leg the token would refuse now, the auditor or under flag 2 one of another auditor: one answer for a payee
+                    // and a decoy, or a node that says so of one leg after another would learn which are real
+                    if p.multi.is_some() && kept.is_some() {
+                        let another = matches!(auditor, Some(Err(SdkError::AuditorNotAssigned)));
+                        if (p.check == 2 && another) || now.is_some_and(|n| others.contains(&n)) {
+                            return Err(SdkError::PreparedStale);
+                        }
+                    }
                     if drawn_aud.is_none_or(|a| a == (r.auditor_mode, now)) {
                         break (amounts, r, auditor.transpose()?);
                     }

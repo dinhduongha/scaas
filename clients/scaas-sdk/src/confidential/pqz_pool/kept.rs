@@ -4,6 +4,11 @@
 //! read holds, each item named by its content's hash, and where the read stands. One commit writes a scan's items with its
 //! checkpoint. The index that names them is sealed, so what stands here is what a scan wrote.
 //!
+//! - **In clear** only the pool's own public words and the keys' bytes. Where the read stands says who reads and through which nodes: it
+//!   is sealed, in pieces of at most a record's length, and the followed keys are items of their own.
+//!
+//! - **Checked** before a scan's first request, every item of them: what is found missing later, a key having decided that it is
+//!   needed, is an error and no request (PQP-0117's Change of 2026-12-27).
 //! - **Used again** only whole and only while the chain profile's list and policy would take every answer of it now: else the next
 //!   scan reads from position 0.
 //! - **No line is kept**: the notes are followed again over these lists by each call ([`super::lines`]), so they are a fresh
@@ -11,7 +16,7 @@
 //!
 //! PQZ ≠ Zether. UNAUDITED.
 use super::pages::{Block, Delivery, Deposit, El, Facts, Held, KeyAt, Pos, Sink, Spend, State};
-use super::records::{List, Name, Pqz, PqzShelf};
+use super::records::{open_at, seal_at, Kind, List, Name, Pqz, PqzShelf};
 use crate::confidential::pool_shelf::{
     commit, digits, kept_list, pages_item, stored, stored_for_scan, Commit, Stored, SEGMENT,
 };
@@ -21,7 +26,9 @@ use alloy::primitives::{Address, U256};
 use alloy::sol_types::SolValue;
 use base64::engine::{general_purpose::STANDARD_NO_PAD, Engine};
 use scaas_rpc::evm::EvmPool;
-use scaas_ua::facade::pqz_pool::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
+use scaas_ua::facade::pqz_pool::{
+    POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_RECORD_MAX, POOL_SEALED_NOTE,
+};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,7 +39,8 @@ const TIER: &str = "scan";
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Ckpt {
-    state: String,
+    /// the pieces of [`Place`], in their order
+    state: Vec<String>,
     /// the positions kept of each list, by its letter
     counts: BTreeMap<String, u64>,
     seen: Option<Seen>,
@@ -53,11 +61,13 @@ pub(crate) struct Seen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Received(pub bool, pub u64, pub u64, pub u32);
 
-/// The state's item: public.
+/// Where the read stands: sealed.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Place {
     pos: Pos,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    since: BTreeSet<u64>,
     keys: super::keys::Keys,
 }
 
@@ -70,8 +80,12 @@ pub(crate) struct Kept<'a> {
     pub seen: Option<Seen>,
 }
 
+fn digest(b: &[u8]) -> String {
+    digits(&scaas_ua::keccak256(b))
+}
+
 fn hash(text: &str) -> String {
-    digits(&scaas_ua::keccak256(text.as_bytes()))
+    digest(text.as_bytes())
 }
 
 fn json<T: Serialize>(v: &T) -> Result<String, SdkError> {
@@ -198,7 +212,12 @@ impl<'a> Kept<'a> {
             whole: false,
             seen: None,
         };
-        let st = match kept.read(pool).await? {
+        let st = match kept.read(at, pool).await? {
+            // an item of a scan's is lost or altered: every list from position 0, and the notes shown before are no news
+            Some((_, seen)) if scan && !kept.stands().await? => {
+                kept.seen = seen;
+                State::default()
+            }
             Some((st, seen)) => {
                 (kept.whole, kept.seen) = (true, seen);
                 st
@@ -208,7 +227,38 @@ impl<'a> Kept<'a> {
         Ok((kept, st))
     }
 
-    async fn read(&self, pool: &EvmPool) -> Result<Option<(State, Option<Seen>)>, SdkError> {
+    /// Whether every code and key named here is there, whatever this reader needs of them.
+    async fn stands(&self) -> Result<bool, SdkError> {
+        for n in &self.names {
+            if matches!(n, Name::Code { .. } | Name::Key { .. }) {
+                match self.hashed(n).await {
+                    Err(SdkError::VaultFormat) => return Ok(false),
+                    r => _ = r?,
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// The pieces `of` of [`Place`], whole.
+    async fn place(&self, at: &PqzShelf<'_>, of: &[String]) -> Result<Option<Place>, SdkError> {
+        let mut all = zeroize::Zeroizing::new(vec![]);
+        for h in of {
+            let text = self.of.get(&Name::State(h.clone())).await?;
+            let piece = text.and_then(|t| open_at(at, Kind::Read, &t));
+            let Some(piece) = piece.filter(|p| digest(p) == *h) else {
+                return Ok(None);
+            };
+            all.extend_from_slice(&piece);
+        }
+        Ok(serde_json::from_slice(&all).ok())
+    }
+
+    async fn read(
+        &self,
+        at: &PqzShelf<'_>,
+        pool: &EvmPool,
+    ) -> Result<Option<(State, Option<Seen>)>, SdkError> {
         let Some(c) = self
             .of
             .checkpoint(TIER)
@@ -216,11 +266,12 @@ impl<'a> Kept<'a> {
         else {
             return Ok(None);
         };
-        let name = Name::State(c.state.clone());
-        let Some(place) = self.of.get(&name).await?.filter(|t| hash(t) == c.state) else {
-            return Ok(None);
-        };
-        let Ok(Place { pos, keys }) = serde_json::from_str::<Place>(&place) else {
+        let Some(Place {
+            pos,
+            since,
+            mut keys,
+        }) = self.place(at, &c.state).await?
+        else {
             return Ok(None);
         };
         // one answer the current list and policy would not take: none of it is used (ARCH-POS-0031, PKR-0003)
@@ -232,7 +283,25 @@ impl<'a> Kept<'a> {
         {
             return Ok(None);
         }
-        let mut held = Held::default();
+        let part = |n: &Name| match n {
+            Name::Part { of, .. } => Some((*of, n.clone())),
+            _ => None,
+        };
+        let parts: BTreeMap<_, Name> = self.names.iter().filter_map(part).collect();
+        for (of, p) in &mut keys.parts {
+            let bytes = match parts.get(of) {
+                Some(n) => self.bytes(n).await,
+                None => Err(SdkError::VaultFormat),
+            };
+            p.bytes = match bytes {
+                Err(SdkError::VaultFormat) => return Ok(None),
+                b => b?.into(),
+            };
+        }
+        let mut held = Held {
+            since,
+            ..Held::default()
+        };
         let names: Vec<Name> = self.names.iter().cloned().collect();
         for l in List::ALL {
             let n = c.counts.get(l.of().0).copied().unwrap_or(0);
@@ -265,10 +334,18 @@ impl<'a> Kept<'a> {
     async fn hashed(&self, name: &Name) -> Result<String, SdkError> {
         let text = self.of.get(name).await?;
         let own = |t: &String| match name {
-            Name::Code { hash: h, .. } | Name::Key { hash: h, .. } => *h == hash(t),
+            Name::Code { hash: h, .. } | Name::Key { hash: h, .. } | Name::Part { hash: h, .. } => {
+                *h == hash(t)
+            }
             _ => false,
         };
         text.filter(own).ok_or(SdkError::VaultFormat)
+    }
+
+    /// The bytes [`Kept::hashed`] has as text.
+    async fn bytes(&self, name: &Name) -> Result<Vec<u8>, SdkError> {
+        let b = STANDARD_NO_PAD.decode(self.hashed(name).await?);
+        b.map_err(|_| SdkError::VaultFormat)
     }
 
     /// The code of a pointer the pages named, whose reads are these of the state [`Kept::load`] gave with it.
@@ -277,10 +354,7 @@ impl<'a> Kept<'a> {
             return Ok(c.clone());
         }
         let name = self.code_name(a).ok_or(SdkError::VaultFormat)?;
-        let text = self.hashed(name).await?;
-        STANDARD_NO_PAD
-            .decode(text)
-            .map_err(|_| SdkError::VaultFormat)
+        self.bytes(name).await
     }
 
     /// That code's content hash, its item's name's where the store has it.
@@ -341,19 +415,32 @@ impl<'a> Kept<'a> {
             let (ua, version, hash) = (*ua, *version, hash(&text));
             staged.push((Name::Key { ua, version, hash }, text));
         }
-        let place = json(&Place {
-            pos: st.pos.clone(),
-            keys: st.keys.clone(),
-        })?;
-        let state = hash(&place);
-        staged.push((Name::State(state.clone()), place));
+        let (pos, mut keys) = (st.pos.clone(), st.keys.clone());
+        keys.trim();
+        for (of, p) in &keys.parts {
+            let text = STANDARD_NO_PAD.encode(&p.bytes);
+            let (of, hash) = (*of, hash(&text));
+            staged.push((Name::Part { of, hash }, text));
+        }
+        let place = zeroize::Zeroizing::new(json(&Place {
+            pos,
+            since: h.since.clone(),
+            keys,
+        })?);
+        let mut state = vec![];
+        for piece in place.as_bytes().chunks(POOL_RECORD_MAX) {
+            let h = digest(piece);
+            let name = Name::State(h.clone());
+            staged.push((name, seal_at(at, Kind::Read, piece)?));
+            state.push(h);
+        }
         keep.extend(staged.iter().map(|(n, _)| n.clone()));
         removed.extend(
             self.names
                 .iter()
                 .filter(|n| !keep.contains(n))
                 .filter(|n| match n {
-                    Name::Pages { .. } | Name::State(_) => true,
+                    Name::Pages { .. } | Name::State(_) | Name::Part { .. } => true,
                     // a pointer or a version this read had from the store stays; one it asked again is what it answered
                     Name::Code { ptr, .. } => !h.stored.0.contains(&Address::from(*ptr)),
                     Name::Key { ua, version, .. } => !h.stored.1.contains(&(*ua, *version)),

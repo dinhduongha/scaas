@@ -20,12 +20,13 @@ use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::{
     assemble_verdict, pqz_request_abi, pqz_request_id, pqz_request_row_abi, PqzPoolDomain,
+    PqzPoolVerifiedProof,
 };
 use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 type W = [u8; 32];
 
@@ -250,10 +251,11 @@ pub(crate) fn times(
     }
     // used for a minute at least, the margin kept (OPL-0003)
     let least = head
-        .saturating_add(margin)
-        .saturating_add(60)
-        .next_multiple_of(60);
-    let (from, to) = (least.max(expires_at + 60), latest.min(expires_at + 600));
+        .checked_add(margin)?
+        .checked_add(60)?
+        .checked_next_multiple_of(60)?;
+    let (next, last) = (expires_at.checked_add(60)?, expires_at.checked_add(600)?);
+    let (from, to) = (least.max(next), latest.min(last));
     let valid_until = if from <= to {
         from + 60 * pick((to - from) / 60 + 1)
     } else {
@@ -1045,22 +1047,26 @@ pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
 /// The outcomes kept at once.
 const OUTCOMES: usize = 4_096;
 
+/// What `scaas-ua` says of a proof it verified, taken back by it alone.
+pub(crate) type Verified = OnceLock<PqzPoolVerifiedProof>;
+
 /// The verification of proofs this wallet did not make, each outcome kept: a proof is checked once, by what was checked (its system, its
-/// op, its statement, itself), whatever is sent again.
+/// op, its statement, itself), whatever is sent again. `None`: it failed.
 #[derive(Default)]
-pub(crate) struct Proofs(BTreeMap<(W, u8, W, W), bool>);
+pub(crate) struct Proofs(BTreeMap<(W, u8, W, W), Option<Verified>>);
 
 impl Proofs {
-    /// `max`: the longest proof of the entry's own relation ([`super::price::max_proof`]); a longer one is refused before `verify` runs.
+    /// `max`: the longest proof of the entry's own relation ([`super::price::max_proof`]); a longer one is refused before `sign` runs.
+    /// `sign` is given what an earlier call verified of this proof, or an empty cell to fill, and its `ProofNotValid` is kept as the proof's.
     /// `ProofNotValid`: nothing is signed over it.
-    pub(crate) fn check(
+    pub(crate) fn check<T>(
         &mut self,
         (psid, op): (&W, u8),
         statement: &[u8],
         proof: &[u8],
         max: Option<usize>,
-        verify: impl FnOnce() -> Result<bool, SdkError>,
-    ) -> Result<(), SdkError> {
+        sign: impl FnOnce(&Verified) -> Result<T, SdkError>,
+    ) -> Result<T, SdkError> {
         if proof.is_empty() || max.is_none_or(|m| proof.len() > m) {
             return Err(SdkError::ProofNotValid);
         }
@@ -1070,20 +1076,22 @@ impl Proofs {
             scaas_ua::keccak256(statement),
             scaas_ua::keccak256(proof),
         );
-        let ok = match self.0.get(&key) {
-            Some(ok) => *ok,
-            None => {
-                // a verifier that could not run says nothing of the proof: not kept
-                let ok = verify()?;
-                // one submitter's junk never fills the memory: what is forgotten is verified once more
-                if self.0.len() >= OUTCOMES {
-                    self.0.clear();
-                }
-                self.0.insert(key, ok);
-                ok
-            }
+        let held = match self.0.get(&key) {
+            Some(None) => return Err(SdkError::ProofNotValid),
+            Some(Some(v)) => v.clone(),
+            None => Verified::new(),
         };
-        ok.then_some(()).ok_or(SdkError::ProofNotValid)
+        let r = sign(&held);
+        // a verifier that could not run, and a refusal before it ran, say nothing of the proof: not kept
+        let failed = matches!(r, Err(SdkError::ProofNotValid));
+        if failed || held.get().is_some() {
+            // one submitter's junk never fills the memory: what is forgotten is verified once more
+            if self.0.len() >= OUTCOMES {
+                self.0.clear();
+            }
+            self.0.insert(key, (!failed).then_some(held));
+        }
+        r
     }
 }
 

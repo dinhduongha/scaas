@@ -81,6 +81,9 @@ pub struct ZetherAnonViewImport {
     pub issues: bool,
     /// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
     pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    /// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+    /// envelope sent under it opens here
+    pub outside: Vec<u64>,
     /// the key is the pool key of the set it is imported beside
     pub own_seed: bool,
 }
@@ -367,9 +370,11 @@ async fn import(
         })
     };
     let entries: Option<Vec<_>> = entries.iter().map(of).collect();
-    let known: Option<Vec<u64>> =
-        serde_json::from_value(v.get("knownVersions").cloned().unwrap_or(Value::Null))
-            .map_err(|_| SdkError::Internal)?;
+    let numbers = |k: &str| -> Result<Option<Vec<u64>>, SdkError> {
+        let l = v.get(k).cloned().unwrap_or(Value::Null);
+        serde_json::from_value(l).map_err(|_| SdkError::Internal)
+    };
+    let (known, outside) = (numbers("knownVersions")?, numbers("outside")?);
     let check = v.get("check").and_then(Value::as_str);
     let mine = set.wallet.zether_pool_spend(ua, chain_uid, token)?;
     let probe = s.version.unwrap_or(1);
@@ -378,6 +383,7 @@ async fn import(
             check: check.ok_or(SdkError::Internal)?.to_owned(),
             issues: false,
             versions: vec![],
+            outside: outside.unwrap_or_default(),
             own_seed: h.kem_pk_hash(probe)? == mine.kem_pk_hash(probe)?,
         },
         h,

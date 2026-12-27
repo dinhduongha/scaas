@@ -284,7 +284,13 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         let code = if ptr == [0; 20] {
             vec![]
         } else {
-            code_within(pool, at, Address::from(ptr), CODE_MAX).await?
+            code_within(
+                pool,
+                at,
+                Address::from(ptr),
+                super::pqz_pool::keys::KEY_CODE,
+            )
+            .await?
         };
         keys.push((u, cur, record, code));
     }

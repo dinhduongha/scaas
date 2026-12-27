@@ -5,7 +5,7 @@
 use super::ask::Lean;
 use super::door::W;
 use super::gas::{Entry, Modes, Tables};
-use super::pages::{Reader, Refusal, CREATOR};
+use super::pages::{Known, Reader, Refusal, CREATOR};
 use super::price::{
     continuations, fresh_slots, key_data_len, max_proof, pad32, signature_len, Asked, Availability,
     Chain, Continuation, Later, Tx, Unfit,
@@ -144,11 +144,11 @@ pub(crate) struct Fit {
     /// of an `OFFCHAIN` token
     pub side: Option<Side>,
     pub modes: Modes,
-    /// the association root's words are written
-    rooted: bool,
+    /// what a later entry finds written
+    known: Known,
     /// the block's gas limit
     limit: u64,
-    /// the kinds of the verifier's signers a precompile checks: a fact of the registry's release, asked beside the read
+    /// the kinds a precompile checks, of the verifier's signers and of the entry's own: a fact of the registry's release, asked beside the read
     precompiled: Vec<u16>,
 }
 
@@ -162,7 +162,7 @@ pub(crate) async fn asked(
     if !offchain {
         return Ok(None);
     }
-    let f = Fit::read(sdk, chain, token).await?;
+    let f = Fit::read(sdk, chain, token, None).await?;
     super::ask::listed(sdk, chain, f.side.as_ref(), &UNSIGNED)?;
     Ok(Some(f))
 }
@@ -172,7 +172,13 @@ const UNSIGNED: [usize; 1] = [super::price::SIG_MAX_FLOOR];
 
 impl Fit {
     /// Read at the chain profile's final block. A read that cannot be made ends by its own error, a refused token by its own name.
-    pub(crate) async fn read(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Fit, SdkError> {
+    /// `signer`: the kind of the key that signs the entry itself, where one does.
+    pub(crate) async fn read(
+        sdk: &Sdk,
+        chain: &str,
+        token: [u8; 20],
+        signer: Option<u16>,
+    ) -> Result<Fit, SdkError> {
         let (chain_profile, _, rpc) = evm(sdk, chain)?;
         let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
         let factory = Address::from(addr20(&factory.to_ascii_lowercase())?);
@@ -209,7 +215,7 @@ impl Fit {
                         assoc_step: f.step,
                         ..Modes::default()
                     },
-                    rooted: f.rooted,
+                    known: f.known,
                     limit: pool.gas_limit_at(&at).await?,
                     precompiled: vec![],
                 }))
@@ -218,10 +224,29 @@ impl Fit {
         let (f, _) = a.await?;
         let mut f = f.map_err(|r: Refusal| SdkError::from(r))?;
         let signers = f.side.as_ref().map_or(&[][..], |s| s.verifier.signers());
-        let kinds: Vec<u16> = signers.iter().map(|s| s.kind).collect();
+        let kinds: Vec<u16> = signers.iter().map(|s| s.kind).chain(signer).collect();
         f.precompiled =
             crate::line::precompiled(&rpc, chain_profile.registry.as_deref(), &kinds).await;
         Ok(f)
+    }
+
+    /// [`Fit::read`] for a hidden deposit, whose step 2 cannot be judged without it: one that no node answers is
+    /// `AnonDepositUnavailable` (PQP-0116); a refused token keeps its name.
+    pub(crate) async fn of_deposit(
+        sdk: &Sdk,
+        chain: &str,
+        token: [u8; 20],
+    ) -> Result<Fit, SdkError> {
+        let f = Fit::read(sdk, chain, token, None).await;
+        f.map_err(|e| match e {
+            SdkError::Rpc(_) => SdkError::AnonDepositUnavailable,
+            e => e,
+        })
+    }
+
+    /// Whether a payout to the auditor of `modes` writes a word of its own (ABS-0008).
+    pub(super) fn copies(&self, modes: &Modes) -> bool {
+        modes.audited && self.known.listed
     }
 
     fn tables<'a>(&'a self, sdk: &'a Sdk, c: &'a ChainProfile) -> Tables<'a> {
@@ -266,9 +291,9 @@ impl Fit {
         let proof = max_proof(e, &self.modes).ok_or(SdkError::GasUnquoted)?;
         let slots = fresh_slots(Later::Complete {
             assoc_step: self.modes.assoc_step,
-            terminal: false,
+            terminal: self.known.last,
             excluded: false,
-            rooted: self.rooted,
+            rooted: self.known.rooted,
         });
         let bytes = (STEP_TWO_BYTES + pad32(proof)) as u64;
         self.tx((sdk, c), e, &self.modes, bytes, slots)
@@ -356,7 +381,7 @@ impl Fit {
                     Entry::StepB,
                     Later::StepB {
                         fee: paid(fees.fee_b),
-                        auditor: modes.audited,
+                        auditor: self.copies(modes),
                     },
                 ),
                 super::ops::Tx::Link => (
@@ -499,7 +524,7 @@ impl From<Availability> for PqzAnonAvailability {
 
 impl Confidential {
     /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
-    /// what this build does not make, where it does not. A read that cannot be made ends by its own error; `GasUnquoted`; `Argument`: a token without a pool.
+    /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
     pub async fn pqz_anon_availability(
         &self,
         chain: String,
@@ -509,7 +534,7 @@ impl Confidential {
         self.sdk
             .spawn(async move {
                 let token = addr20(&token.to_ascii_lowercase())?;
-                let f = Fit::read(&sdk, &chain, token).await?;
+                let f = Fit::of_deposit(&sdk, &chain, token).await?;
                 let (chain_profile, ..) = evm(&sdk, &chain)?;
                 let lean = sdk.lean(&chain);
                 let a = f.step_two(&sdk, &chain_profile, lean.as_deref(), &[], sdk.now())?;

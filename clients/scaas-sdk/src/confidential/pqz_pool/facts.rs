@@ -5,7 +5,7 @@
 use super::door::W;
 use super::ops::{Deposit, Final, Spent};
 use super::pages::abi::*;
-use super::pages::{el, pages, whole, LANDED, RUN};
+use super::pages::{el, page, pages, whole, DEPOSIT, DIGEST, LANDED, RUN, SPEND};
 use crate::line::{each, malformed, view_at, At};
 use crate::op::nonce_call;
 use alloy::primitives::{Address, U256};
@@ -20,6 +20,7 @@ impl Final {
         self.spends.extend(next.spends);
         self.deposits.extend(next.deposits);
         Final {
+            first: self.first,
             spends: self.spends,
             deposits: self.deposits,
             ..next
@@ -52,18 +53,22 @@ pub(crate) async fn since(
 
     let deposits = each(pages(from.0, end.0), |(from, count)| async move {
         let c = poolDepositsCall { from, count };
-        whole(at, view_at(pool, at, token, c).await?, count)
+        whole(at, page(pool, at, token, c, (count, DEPOSIT)).await?, count)
     });
     let spends = each(pages(from.1, end.1), |(from, count)| async move {
         let c = poolSpendsCall { from, count };
-        whole(at, view_at(pool, at, token, c).await?.spends, count)
+        whole(
+            at,
+            page(pool, at, token, c, (count, SPEND)).await?.spends,
+            count,
+        )
     });
     let leaf = |i: u32| async move {
         let c = poolLeavesCall {
             from: i.into(),
             count: 1,
         };
-        let l = whole(at, view_at(pool, at, token, c).await?, 1)?;
+        let l = whole(at, page(pool, at, token, c, (1, DIGEST)).await?, 1)?;
         let l = l.first().map(|d| el(d).to_vec());
         l.ok_or_else(|| malformed(at, "a pool page short of its count"))
     };
@@ -107,6 +112,7 @@ pub(crate) async fn since(
     let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
     let f = Final {
         block: at.number,
+        first: at.number,
         spends: spends.await?,
         deposits: deposits.await?,
         nonces: nonces.await?,

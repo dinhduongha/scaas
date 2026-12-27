@@ -11,6 +11,7 @@
 //!
 //! PQZ ≠ Zether. UNAUDITED.
 use super::door::Handle;
+use super::keys::PartOf;
 use crate::confidential::pool_shelf::{
     digits, field, get, json_bytes, put, Family, ItemName, ListOf, Scope, Shelf,
 };
@@ -44,12 +45,14 @@ pub(crate) enum Kind {
     Dedications = 10,
     /// a cosigner's approved role-2 custody attestation
     Attestation = 11,
-    /// an imported view handle's `check` confirmation, with the versions its import carried
+    /// an imported view handle's `check` confirmation: that value alone
     ViewCheck = 12,
     /// a step of a registry sequence owed and not signed
     OwedStep = 13,
     /// a taxed or plain payment's own record: its reference among it
     Payment = 14,
+    /// a piece of where the read of a pool stands ([`Name::State`])
+    Read = 15,
 }
 
 impl Kind {
@@ -57,7 +60,7 @@ impl Kind {
         Kind::ALL.into_iter().find(|k| *k as u8 == code)
     }
 
-    pub(crate) const ALL: [Kind; 13] = [
+    pub(crate) const ALL: [Kind; 14] = [
         Kind::Deposit,
         Kind::Outgoing,
         Kind::Passed,
@@ -71,6 +74,7 @@ impl Kind {
         Kind::ViewCheck,
         Kind::OwedStep,
         Kind::Payment,
+        Kind::Read,
     ];
 
     /// Whether it is the UA's as a whole, no pool's (PQP-0117: the dedication list, a role-2 attestation, the `check`
@@ -93,7 +97,8 @@ pub(crate) enum Name {
     Record { kind: u8, key: String },
     /// a posted ASP root's leaf list (public bytes), by its root and its content's hash
     AspList { root: [u8; 64], hash: W },
-    /// where the read of the pool stands, with the current keys (public), by its content's hash
+    /// a sealed piece of where the read of the pool stands: its source, the versions tried, the followed UAs' current key words and how
+    /// each was read, by its content's hash
     State(String),
     /// the highest address number `k` this wallet saw or issued under a payment KEM version, outliving the note it was seen on
     Used { version: u64, k: u32 },
@@ -108,6 +113,8 @@ pub(crate) enum Name {
     Code { ptr: [u8; 20], hash: String },
     /// the PQZ key a blob of the pages records, by its UA, version and content's hash: public bytes
     Key { ua: W, version: u64, hash: String },
+    /// a part of a followed UA's current key, by its content's hash: public bytes
+    Part { of: PartOf, hash: String },
 }
 
 /// A list whose pages below the checkpoint are kept, each position in words of 32 bytes.
@@ -197,6 +204,10 @@ impl ItemName for Name {
             Name::Key { ua, version, hash } if field(hash) => {
                 format!("k.{}.{version}.{hash}", digits(ua))
             }
+            Name::Part { of, hash } if field(hash) => {
+                let (ua, ptr, o) = (digits(&of.ua), digits(of.ptr.as_slice()), of.opening);
+                format!("p.{ua}.{}.{ptr}.{}.{hash}", of.version, u8::from(o))
+            }
             _ => return Err(SdkError::Argument),
         })
     }
@@ -228,6 +239,15 @@ impl ItemName for Name {
             ["k", ua, version, hash] => Name::Key {
                 ua: unhex(ua)?,
                 version: version.parse().ok()?,
+                hash: (*hash).into(),
+            },
+            ["p", ua, version, ptr, opening @ ("0" | "1"), hash] => Name::Part {
+                of: PartOf {
+                    ua: unhex(ua)?,
+                    version: version.parse().ok()?,
+                    ptr: unhex::<20>(ptr)?.into(),
+                    opening: *opening == "1",
+                },
                 hash: (*hash).into(),
             },
             [of, from, to, hash] => Name::Pages {
@@ -318,6 +338,19 @@ pub(crate) fn seal_bytes(
         Handle::Full(h) => h.pool_record_seal(kind as u8, scope, plain)?,
         Handle::Incoming(h) => h.pool_record_seal(kind as u8, scope, plain)?,
     })
+}
+
+/// `plain` sealed as a record of type `kind` by the wallet `at` is of, whatever handle its call is made with.
+pub(super) fn seal_at(at: &PqzShelf<'_>, kind: Kind, plain: &[u8]) -> Result<String, SdkError> {
+    let (h, pool) = &*at.key;
+    Ok(h.pool_record_seal(kind as u8, scope_of(kind, pool), plain)?)
+}
+
+/// What [`seal_at`] sealed; `None`: the text is not it.
+pub(super) fn open_at(at: &PqzShelf<'_>, kind: Kind, sealed: &str) -> Option<Zeroizing<Vec<u8>>> {
+    let (h, pool) = &*at.key;
+    let plain = h.pool_record_open(kind as u8, scope_of(kind, pool), sealed);
+    plain.ok()
 }
 
 /// The record `sealed` of type `kind`, as [`seal`] made it. `VaultFormat`: it is not one.

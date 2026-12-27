@@ -11,7 +11,7 @@ use super::gas::{Entry, Modes};
 use super::kept::Kept;
 use super::keys::Current;
 use super::lines::{number, Line, Words};
-use super::ops::{Class, End, Tx};
+use super::ops::{over, Class, End, OpEnd, Tx};
 use super::pages::{token_json, Reader, HIDDEN};
 use super::price;
 use super::public::{finish, line, paid, At, Built, Keep, Outgoing, Place, Terms};
@@ -28,6 +28,7 @@ use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::words::W;
 use crate::confidential::Confidential;
+use crate::events::InFlight;
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, state, unhex, KeyRef, Op, OpState, Prepared,
     ReviewField, Source, NATIVE_EVM,
@@ -88,6 +89,9 @@ pub struct PqzAnonWithdraw {
     /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
     pub scan: PqzAnonScanRequest,
     pub note: PqzAnonNoteId,
+    /// the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+    /// the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+    pub position: u32,
     pub payout: PqzAnonPayout,
     pub amount: String,
     pub by: PqzAnonCarrier,
@@ -255,12 +259,10 @@ pub(super) async fn pay_to(
 /// Which attempt of an operation is built.
 enum Turn {
     First,
-    /// the next of the operation `of`, for the carrier the person named; none: the next free relayer. `position`: the leaf the first
-    /// build spent
+    /// the next of the operation `of`, for the carrier the person named; none: the next free relayer
     Next {
         of: String,
         by: Option<PqzAnonCarrier>,
-        position: Option<u32>,
     },
 }
 
@@ -296,19 +298,19 @@ async fn withdraw(
             request: q.to_string(),
         });
     }
-    let (tries, by, first_leaf) = match turn {
-        Turn::First => (None, Some(r.by.clone()), None),
-        Turn::Next { of, by, position } => {
+    let (tries, by) = match turn {
+        Turn::First => (None, Some(r.by.clone())),
+        Turn::Next { of, by } => {
             let t = Tries::read(sdk, &of).await?;
             t.open()?;
-            (Some(t), by, position)
+            (Some(t), by)
         }
     };
     let gateways = match &by {
         Some(PqzAnonCarrier::Own { .. }) => vec![],
         _ => said(sdk, &r.scan.chain, &at.token).await?,
     };
-    let fit = Fit::read(sdk, &r.scan.chain, at.token).await?;
+    let fit = Fit::read(sdk, &r.scan.chain, at.token, None).await?;
     super::ask::listed(
         sdk,
         &r.scan.chain,
@@ -328,7 +330,7 @@ async fn withdraw(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
-    let tip = reader_.tip(st.held.leaves.len()).await?;
+    let tip = reader_.tip(st.held.leaves.len(), false).await?;
     let signer = |ua: &str| KeyRef::Signed { signer: ua.into() };
     let to = match &payout {
         Ok(q) => q.get("recipient").and_then(Value::as_str),
@@ -387,8 +389,8 @@ async fn withdraw(
     let token = token_json(&reader_, &seen.facts);
     let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
     let l = live(&w, &r.note).await?;
-    let at_leaf = l.notes.last().and_then(|n| n.position);
-    if first_leaf.is_some() && first_leaf != at_leaf {
+    // the note moved on since the person chose it: another one, and no second payment from its change (PQP-0092)
+    if l.notes.last().and_then(|n| n.position) != Some(r.position) {
         return Err(SdkError::Argument);
     }
     let v = l.notes.last().and_then(|n| n.v.as_deref());
@@ -409,9 +411,10 @@ async fn withdraw(
         "sender": {"relayer": hex(&o.relayer), "feeRecipient": hex(&o.fee_recipient), "validUntilBlock": until},
         "fee": o.fees.fee, "feeL": o.fees.fee_l.unwrap_or(0),
     }, "amount": amounts.w});
+    let mut lines: Vec<&str> = vec![];
     if let Some(q) = &request {
         let hidden = w.deposit(l.deposit_no).is_some_and(|d| d.source == HIDDEN);
-        let mut lines = vec!["publishesDelivery"];
+        lines.push("publishesDelivery");
         if tip.opening && hidden {
             lines.push("learnsDeposit");
         }
@@ -472,7 +475,6 @@ async fn withdraw(
         },
         choice: Some(Choice {
             op: String::new(),
-            position: at_leaf,
             rest,
             ask: r.clone(),
         }),
@@ -485,7 +487,12 @@ async fn withdraw(
         signer,
         kind: NATIVE_EVM,
         reads,
-        review: review(&r, (form, &recipient), (&o, by_gateway), rest),
+        review: review(
+            &r,
+            (form, &recipient),
+            (&o, by_gateway),
+            (rest, owed.len().saturating_add(1), &lines),
+        ),
         ends: ends(form, &op)?,
         message: op,
         until,
@@ -591,6 +598,15 @@ async fn earlier(sdk: &Arc<Sdk>, t: &Tries, p: &Prepared) -> Result<(), SdkError
         p.add_review(line(&named("amount"), &c.ask.amount));
         p.add_review(line(&named("change"), &c.rest.to_string()));
         p.add_review(line(&named("fee"), &row.fee.to_string()));
+        let (fee_b, fee_l) = match &c.ask.by {
+            PqzAnonCarrier::Relayer { relayer: r } => (&r.fee_b, &r.fee_l),
+            PqzAnonCarrier::Own { fee_b, fee_l, .. } => (fee_b, fee_l),
+        };
+        for (n, f) in [("feeB", fee_b), ("feeL", fee_l)] {
+            if let Some(f) = f {
+                p.add_review(line(&named(n), f));
+            }
+        }
         p.add_review(line(
             &named("relayer"),
             &hex(&row.relayer.unwrap_or_default()),
@@ -623,11 +639,7 @@ pub(crate) async fn again(
         let new = now.revised(some_units(change.as_ref())?, some_units(payout.as_ref())?)?;
         (c.ask.amount, c.ask.change) = (new.w.to_string(), new.q.map(|q| q.to_string()));
     }
-    let turn = Turn::Next {
-        of: group,
-        by,
-        position: c.position,
-    };
+    let turn = Turn::Next { of: group, by };
     Box::pin(withdraw(sdk, c.ask, turn)).await
 }
 
@@ -660,8 +672,12 @@ crate::text::name_only!(PqzAnonAttempt);
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdrawState {
     pub group: String,
-    /// the first spend's: landed, else what may still land, else how the last one ended
+    /// the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+    /// owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+    /// that its last attempt's, `InFlight` where none can land
     pub state: OpState,
+    /// the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+    pub owes: Vec<String>,
     pub attempts: Vec<PqzAnonAttempt>,
     /// a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
     pub dead: bool,
@@ -675,10 +691,40 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<PqzAnonWithdrawState, Sdk
     let first = || t.all.iter().filter(|a| a.tried.tx == Tx::First);
     let landed = first().find(|a| a.tried.end == End::Landed);
     let live = || first().rfind(|a| !a.state.is_terminal());
-    let state = landed.or_else(live).or_else(|| first().next_back());
-    // a continuation alone, made again after a restore, stands for itself
-    let state = state.or(t.all.last()).ok_or(SdkError::Internal)?;
-    let state = state.state.clone();
+    let rows: Vec<_> = t.all.iter().map(|a| (a.tried.tx, a.tried.end)).collect();
+    let needs = landed.and_then(|a| Some(a.row.pqz_pool.as_ref()?.needs()));
+    let needs = needs.unwrap_or_default();
+    // PQP-0116: over when each transaction it needs has landed
+    let owed: Vec<Tx> = needs
+        .iter()
+        .copied()
+        .filter(|n| over(&rows, &[*n]) != OpEnd::Landed)
+        .collect();
+    let last = |tx: &Tx| t.all.iter().rfind(|a| a.tried.tx == *tx);
+    let state = match owed.first() {
+        Some(tx) => match last(tx).filter(|a| !a.state.is_terminal()) {
+            Some(a) => a.state.clone(),
+            None => OpState::InFlight {
+                detail: InFlight::TxIncluded,
+            },
+        },
+        None => {
+            let state = needs.last().and_then(last).or(landed);
+            let state = state.filter(|a| a.tried.end == End::Landed);
+            let state = state.or(landed).or_else(live);
+            let state = state.or_else(|| first().next_back());
+            // a continuation alone, made again after a restore, stands for itself
+            state
+                .or(t.all.last())
+                .ok_or(SdkError::Internal)?
+                .state
+                .clone()
+        }
+    };
+    let owes = owed.iter().map(|tx| match tx {
+        Tx::Link => Entry::Link.name().to_owned(),
+        _ => Entry::StepB.name().to_owned(),
+    });
     let mut attempts = vec![];
     for a in &t.all {
         let p = a.row.pqz_pool.as_ref().ok_or(SdkError::Internal)?;
@@ -701,6 +747,7 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<PqzAnonWithdrawState, Sdk
     }
     let dead = t.all.iter().any(|a| a.tried.job == Job::Dead);
     Ok(PqzAnonWithdrawState {
+        owes: owes.collect(),
         group: t.id,
         state,
         attempts,
@@ -713,7 +760,7 @@ fn review(
     r: &PqzAnonWithdraw,
     (form, recipient): (Form, &str),
     (o, by_gateway): (&Offer, bool),
-    rest: u64,
+    (rest, transactions, lines): (u64, usize, &[&str]),
 ) -> Vec<ReviewField> {
     let named = |n: &str, v: &str| field(n, v, v, Source::Request);
     let mut out = vec![
@@ -721,6 +768,8 @@ fn review(
         named("request.recipient", recipient),
         line("change", &rest.to_string()),
         line("fee", &o.fees.fee.to_string()),
+        line("feeRecipient", &hex(&o.fee_recipient)),
+        line("transactions", &transactions.to_string()),
         line(
             "reveals",
             match form {
@@ -751,7 +800,23 @@ fn review(
             line("payee.amount", &rest.to_string()),
         ]),
     }
+    out.extend(told(lines));
     out
+}
+
+/// The lines the proving call was told are shown, as the review has them (PQP-0114).
+fn told(lines: &[&str]) -> Vec<ReviewField> {
+    let of = lines.iter().map(|l| match *l {
+        "learnsDeposit" => line(
+            "payee.learns",
+            "the payee learns the number of the deposit this note came from and the amount of its step 1",
+        ),
+        _ => line(
+            "payee.delivery",
+            "the pass publishes a delivery: the chain shows that the change went to another owner",
+        ),
+    });
+    of.collect()
 }
 
 impl Confidential {

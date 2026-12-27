@@ -62,7 +62,8 @@ export call only after the user confirmed its disclosure row (the Zether pool's
 [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)).
 On the web the [pool custody rule](#pool-web-custody) below limits that exception.
 No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
-`ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
+`ua-rs` vault, or an address of a hidden set; a request record prints only what its caller put in it that is public (ids, UAs,
+chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
 <a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
@@ -489,11 +490,12 @@ A token without a list resolves to its shared auditor.
   `prepare_pqz_transfer_multi` and their compact forms, the tag keyed from the PQZ key under a label of its own. The auditor and
   its key version are the ones read then.
 - **A rebuild with decoys** (BUILT, UNAUDITED; both families): it has the legs of the attempt it names in the same order, read from
-  that attempt's signed message, since who saw two draws would read the payees as the legs both have. A decoy that the token would
-  refuse now (it is the auditor, or under flag 2 its auditor is another) is drawn again alone, in its place: that tells only that
-  it was a decoy. One that the asked node's lists leave out is not drawn again, since a node could so change every leg but the
-  payees': `PreparedStale` in PQZ, which reads those lists for the draw. Another count of decoys is another payment:
-  `LaneCommitted` while the earlier one holds the nonce.
+  that attempt's signed message, since who saw two draws would read the payees as the legs both have. It reads no list of the
+  token's accounts and draws nothing. A leg that can no longer stand, payee or decoy (it is the auditor now, or under flag 2 of a
+  Zether token its auditor is another), is `PreparedStale` before any proof, after the same requests whichever leg it is, so that
+  neither the answer nor what the nodes were asked tells the payees apart. **A new payment to the same payees then draws other
+  decoys: whoever sees both can compare them, and reads the payees as the legs both have.** The app says so before it offers one.
+  Another count of decoys is another payment: `LaneCommitted` while the earlier one holds the nonce.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
@@ -652,9 +654,22 @@ one, tells what a key read: a record, a credit or a kept note that does not read
 amount, and no scan deletes it. `pqz_anon_replay` is the user's own reread from position 0, on the wallet's spend handle; an
 imported view handle has none. It starts from an empty state and alone drops a received note that its whole read proves
 to be none of the pool's; a replacement opening taken earlier is kept. The SDK never starts or offers it, an app offers it
-from no line's state, and it is no remedy for a line that waits, which the majority option is. Tests:
+from no line's state, and it is no remedy for a line that waits, which the majority option is. What a scan keeps names no
+note and no key in clear: where the read stands and the payment KEM keys it follows are sealed records of at most 1 MiB each,
+named from the sealed index; one that is lost or does not open is read again from position 0, whatever it held. An answer is
+refused before it is decoded when it is longer than its records can be, the next endpoint asked. Tests:
 `src/confidential/pqz_pool/scan_tests.rs` `no_request_tells_whether_a_record_reads`,
-`a_kept_note_whose_check_fails_waits_and_is_kept`, `an_unreadable_payout_stops_its_own_line_alone`.
+`a_kept_note_whose_check_fails_waits_and_is_kept`, `an_unreadable_payout_stops_its_own_line_alone`,
+`the_followed_keys_fit_the_store`, `raw_store_names_no_note`.
+
+**The PQZ pool's calls that receive and spend** (feature `pqz`; BUILT, UNAUDITED; the rules are
+[PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s). A wallet that registers its UA with payment KEM
+version 1, where no registry it uses listed one before, knows that version as shared and asks for no confirmation; any other
+wallet confirms its dedications first (the Zether pool's list the same). An imported view key shows, per registered version,
+its use and whether it is `outside` the key: made from another seed of the same UA. A withdraw names its note by `position` as
+the note list showed it, compared at the first call too, before any proof. A proof handed over for a
+hidden deposit's step 2 is verified once: `ua-rs` alone says that it held, and a renewal over the same proof makes every other
+check again.
 
 **The PQZ pool's pricing and its client of a token's verifier** (BUILT, UNAUDITED; internal, under the pool's calls).
 `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
@@ -782,7 +797,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
 - **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
   `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
-  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
+  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. The request names the note's position
+  as the note list showed it (`position`), compared at the first call too, before any proof: another one is refused as a spent
+  note is, so the same request sent twice is never a second payment. A self-relay goes by
   `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
   confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is

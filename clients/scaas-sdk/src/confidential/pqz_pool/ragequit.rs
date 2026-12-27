@@ -18,6 +18,7 @@ use super::spend::{modes_of, origin, prove, reader, units, verdict, word};
 use super::tip::Tip;
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
+use crate::op::pool_door::listing;
 use crate::op::{addr20, evm, final_block, hex, KeyRef, Op, Prepared};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -229,8 +230,11 @@ impl PqzAnonRagequitHandoff {
     fn parts(&self) -> Result<Handoff, SdkError> {
         let low = |s: &String| s.to_ascii_lowercase();
         let nf = crate::text::unhex(&low(&self.nullifier));
-        let nf = nf.map_err(|_| SdkError::HandoffMismatch)?;
-        let (w0, w1) = nf.split_at_checked(32).ok_or(SdkError::HandoffMismatch)?;
+        let nf: [u8; 64] = nf
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or(SdkError::HandoffMismatch)?;
+        let (w0, w1) = nf.split_at(32);
         let op = json!({"chainUid": low(&self.chain_uid), "token": low(&self.token),
             "depositor": low(&self.depositor), "depositNo": self.deposit_no, "leafIndex": self.leaf_index,
             "nullifier": {"w0": hex(w0), "w1": hex(w1)}, "payout": self.payout, "amount": self.amount,
@@ -251,8 +255,6 @@ struct Front<'a> {
     from: super::facts::From,
     pages: Kept<'a>,
     st: State,
-    /// the wallet's own current key, for a hidden payout
-    own: Option<super::keys::Current>,
     /// what an `OFFCHAIN` token's verdict is priced by, where this call needs one
     fit: Option<Fit>,
 }
@@ -262,12 +264,12 @@ fn signed(kind: u16) -> usize {
     price::signature_len(kind, false).map_or(price::SIG_MAX_FLOOR, |s| s.0)
 }
 
-/// `asks`: a verdict is needed, asked with a signature of so many bytes.
+/// `asks`: a verdict is needed, asked with the signature of a key of this kind, the exit's own.
 async fn front<'a>(
     sdk: &'a Arc<Sdk>,
     r: &'a PqzAnonScanRequest,
     on: &'a On<'a>,
-    (hidden, asks): (bool, Option<usize>),
+    (hidden, asks): (bool, Option<u16>),
 ) -> Result<Front<'a>, SdkError> {
     if r.asp.is_some() {
         return Err(SdkError::Argument);
@@ -277,9 +279,9 @@ async fn front<'a>(
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
     let fit = match asks.filter(|_| t.offchain) {
-        Some(sig) => {
-            let f = Fit::read(sdk, &r.chain, at.token).await?;
-            super::ask::listed(sdk, &r.chain, f.side.as_ref(), &[sig])?;
+        Some(kind) => {
+            let f = Fit::read(sdk, &r.chain, at.token, asks).await?;
+            super::ask::listed(sdk, &r.chain, f.side.as_ref(), &[signed(kind)])?;
             Some(f)
         }
         None => None,
@@ -294,11 +296,7 @@ async fn front<'a>(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
-    let own = match hidden {
-        true => reads.own_key().await?,
-        false => None,
-    };
-    let tip = reads.tip(st.held.leaves.len()).await?;
+    let tip = reads.tip(st.held.leaves.len(), hidden).await?;
     Ok(Front {
         at,
         t,
@@ -306,7 +304,6 @@ async fn front<'a>(
         from,
         pages,
         st,
-        own,
         fit,
     })
 }
@@ -353,7 +350,7 @@ async fn body(
         To::Own { .. } if !own => return Err(SdkError::Argument),
         To::Own { hidden: false } => json!({"public": {}}),
         To::Own { hidden: true } => {
-            let k = f.own.as_ref().ok_or(SdkError::Argument)?;
+            let k = f.tip.own.as_ref().ok_or(SdkError::Argument)?;
             let mut c = json!({"reader": reader(&on.who.ua, k)?});
             if f.tip.auditor {
                 let (ua, k) = f.tip.reader.as_ref().ok_or(SdkError::Argument)?;
@@ -446,8 +443,8 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         line(
             "reveals",
             match hidden {
-                true => "the depositor, the deposit, the note and the time",
-                false => "the depositor, the deposit, the note, its value and the time",
+                true => "the depositor, the deposit, the note and the time; by public data the withdraw that made a change note; earlier steps may be inferred",
+                false => "the depositor, the deposit, the note, its value and the time; by public data the withdraw that made a change note; earlier steps may be inferred",
             },
         ),
     ];
@@ -487,14 +484,17 @@ fn no_output() -> Value {
     json!({"u": "0x", "vRecipient": "0x", "vAuditor": "0x", "openingTo": none, "openingAuditor": none})
 }
 
+/// The last reads of an exit, own or handed over, before anything of the wallet's is opened.
 async fn reads_of(
     sdk: &Arc<Sdk>,
     chain: &str,
     key: &KeyRef,
     token: [u8; 20],
 ) -> Result<crate::op::Reads, SdkError> {
+    let list = listing(sdk, chain, &token, "mtxPoolRagequit").await;
     let r = Op::reads(sdk, chain, "pqz", key, None).await?;
-    r.with_quote(sdk, chain, key, token).await
+    let r = r.with_quote(sdk, chain, key, token).await?;
+    Ok(r.with_listing(list))
 }
 
 async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
@@ -505,10 +505,10 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let (chain_profile, _, _) = evm(sdk, &r.scan.chain)?;
-    let f = front(sdk, &r.scan, &on, (r.hidden, Some(signed(kind)))).await?;
+    let f = front(sdk, &r.scan, &on, (r.hidden, Some(kind))).await?;
     let fit = match &f.fit {
         Some(fit) => fit,
-        None => &Fit::read(sdk, &r.scan.chain, f.at.token).await?,
+        None => &Fit::read(sdk, &r.scan.chain, f.at.token, Some(kind)).await?,
     };
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
     // --- no read from here (CLI-SDK-0010) ---
@@ -570,7 +570,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     let value = units(&r.value)?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    let f = front(sdk, &r.scan, &on, (false, Some(signed(kind)))).await?;
+    let f = front(sdk, &r.scan, &on, (false, Some(kind))).await?;
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
     // --- no read from here: nothing of the handoff was asked of a node ---
     let modes = modes_of(&f.t, &f.tip);

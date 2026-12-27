@@ -105,6 +105,66 @@ async fn lying_node_cannot_feed_another_credit() {
     // the control is the first test: the same wallet over the same chain with the genuine credit
 }
 
+/// PQP-0116: an operation ends by a fact at a final block: a step 2 that the head alone has is not told as landed, and no other one is
+/// built meanwhile.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_two_at_the_head_alone_waits() {
+    let w = world().await;
+    w.scan().await;
+    let done = {
+        let mut s = w.node.s.lock().unwrap();
+        let mut d = s.deposits[0].clone();
+        super::super::written::complete(&mut d, 0);
+        s.deposit_head = Some(d.clone());
+        d
+    };
+    let now = w.step_two(UNTIL).await.unwrap();
+    assert!(matches!(now, PqzAnonStepTwo::Waits { op: None }), "{now:?}");
+    w.node.s.lock().unwrap().deposits[0] = done;
+    let now = w.step_two(UNTIL).await.unwrap();
+    assert!(matches!(now, PqzAnonStepTwo::Landed), "{now:?}");
+}
+
+/// OPL-0001: the step 1 of this install and every step 2 of its deposit are one operation; another deposit's row lends no group.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_two_joins_its_step_ones_operation() {
+    let w = world().await;
+    w.scan().await;
+    let p = w.ready(UNTIL).await;
+    let alone = kept(&p).group;
+    let c = w.node.s.lock().unwrap().deposits[0].commitment.clone();
+    let c = [c.w0, c.w1].map(|w| w.to_be_bytes::<32>()).concat();
+    let row = |op: &str, pool: &PoolRow, commitment: &[u8]| -> state::Row {
+        let (w0, w1) = (hex(&commitment[..32]), hex(&commitment[32..]));
+        serde_json::from_value(json!({"op": op, "chain": "local", "entry": p.entry(), "struct": "PqzAuth",
+            "kind": "pqz", "contract": low(TOKEN), "from": w.r.ua, "batch": "0", "nonce": "0", "valid_until": u64::MAX,
+            "digest": op, "op_json": null, "calldata": "0x", "raw": null, "tx_id": null, "tx_nonce": null,
+            "path": "gateway", "payer": null, "from_block": 0, "state": "sent", "detail": "", "landed": null,
+            "message": {"commitment": {"w0": w0, "w1": w1}}, "relayer_bound": false, "pqz_pool": pool}))
+        .unwrap()
+    };
+    let first = |group: &str| PoolRow {
+        class: Class::StepOne,
+        ends: Ends::Shared,
+        group: group.into(),
+        ..kept(&p)
+    };
+    let put = async |r: state::Row| state::force(&w.sdk, &r).await.unwrap();
+    put(row("a", &first("theirs"), &[1; 64])).await;
+    let apart = kept(w.ready(UNTIL).await.as_ref());
+    assert!(!["theirs", &alone].contains(&&apart.group[..]));
+    put(row("b", &first("ours"), &c)).await;
+    for n in 0..2 {
+        let mut next = kept(w.ready(UNTIL).await.as_ref());
+        assert_eq!((&next.group[..], next.n), ("ours", n));
+        // its last block passed: another one is made
+        next.until = Some(1);
+        put(row(&format!("two{n}"), &next, &[2; 64])).await;
+    }
+    let all = super::super::tries::rows_of(&w.sdk, "ours").await.unwrap();
+    assert_eq!(all.len(), 3);
+}
+
 /// One that is out waits, one whose last block passed is built again, one that landed owes nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_two_waits_or_is_built_again_until_it_landed() {
@@ -132,7 +192,7 @@ async fn a_step_two_waits_or_is_built_again_until_it_landed() {
     w.ready(UNTIL + 1).await;
     state::force(&w.sdk, &out(&kept(&p), "live")).await.unwrap();
     match w.step_two(UNTIL + 1).await.unwrap() {
-        PqzAnonStepTwo::Waits { op } => assert_eq!(op, "live"),
+        PqzAnonStepTwo::Waits { op } => assert_eq!(op.as_deref(), Some("live")),
         x => panic!("{x:?}"),
     }
 
@@ -166,7 +226,6 @@ async fn a_step_two_goes_where_it_is_listed() {
     let url = serve(g.clone()).await;
     w.over(&[url]).await;
     w.scan().await;
-    let p = w.ready(UNTIL).await;
     let lists = |e: &str| {
         let pool = json!({"token": low(TOKEN), "design": "pqz", "relayers": [], "fee_min": {}, "release_margin_blocks": 8,
             "fee0_entries": [e]});
@@ -179,7 +238,8 @@ async fn a_step_two_goes_where_it_is_listed() {
         index: 0,
     });
     let op = w.sdk.op();
-    let quote = async |path| match op.quote(p.clone(), path).await {
+    // which gateways list it is read by the prepare, before the credit is opened
+    let quote = async |path| match op.quote(w.ready(UNTIL).await, path).await {
         Ok(q) => (format!("{:?}", q.path), q.gateways),
         Err(e) => (e.code().to_owned(), vec![]),
     };
@@ -195,6 +255,7 @@ async fn a_step_two_goes_where_it_is_listed() {
     lists("mtxPoolDepositComplete");
     let gateway = ("Gateway".to_owned(), vec![0]);
     assert_eq!(quote(SubmitPath::Auto { payer }).await, gateway);
+    let p = w.ready(UNTIL).await;
     let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
     lists("mtxPoolRagequit");
     let late = op.submit(p.clone(), q).await;

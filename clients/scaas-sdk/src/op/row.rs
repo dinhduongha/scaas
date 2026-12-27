@@ -153,12 +153,14 @@ pub(crate) struct Attempt {
     pub tag: String,
 }
 
-/// Whether the last send of `r` was refused by a name of [`CHANGED`], [`MOVED`], [`REJECTED`] or [`LIMIT`], a PQZ payment's
-/// by [`KEY_MOVED`] too.
+/// Whether the last send of `r` was refused by a name that opens its nonce to a rebuild, asked by the prepare and by the submit alike:
+/// one of [`CHANGED`], [`MOVED`] or [`LIMIT`], a PQZ payment's by [`KEY_MOVED`] too; [`REJECTED`] a Zether payment's alone, whose
+/// prepare has checked that proof (OPL-0005: a PQZ proof the token rejected opens nothing).
 pub(crate) fn refused(r: &Row) -> bool {
     r.refusal.as_deref().is_some_and(|why| {
-        let known = CHANGED.iter().chain(&MOVED).chain([&REJECTED, &LIMIT]);
-        known.into_iter().any(|e| names(why, e)) || (r.kind == "pqz" && names(why, KEY_MOVED))
+        let known = CHANGED.iter().chain(&MOVED).chain([&LIMIT]);
+        known.into_iter().any(|e| names(why, e))
+            || names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })
     })
 }
 
@@ -248,6 +250,9 @@ pub(crate) mod pqz {
         /// what the entry pays the address its `ctx` names
         #[serde(default)]
         pub fee: u64,
+        /// a first spend's: whether a step B and a link are owed after it
+        #[serde(default)]
+        pub owes: (bool, bool),
         /// a job of it read `dead` (PQP-0092): the SDK builds no further first spend of the operation
         #[serde(default)]
         pub dead: bool,

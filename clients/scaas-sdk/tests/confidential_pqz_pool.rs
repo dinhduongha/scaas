@@ -51,6 +51,8 @@ alloy::sol! {
     function poolAssocRoots() external view returns (Digest[30] roots, uint64 rootCount, uint64 assocEpoch);
     function poolAspRoots() external view returns (Digest[30] roots, uint64 aspSeq);
     function poolDepositCount() external view returns (uint64);
+    function poolNextIndex() external view returns (uint64);
+    function poolReservedLeaves() external view returns (uint64);
     function poolSpends(uint64 from, uint64 count) external view returns (Digest[] spends, uint64 spendCount);
 }
 
@@ -145,6 +147,8 @@ impl World {
             &poolAspRootsCall::abi_encode_returns(&roots),
         );
         answer(&c, poolDepositCountCall {}, &be(0));
+        answer(&c, poolNextIndexCall {}, &be(0));
+        answer(&c, poolReservedLeavesCall {}, &be(0));
         let spends = poolSpendsReturn {
             spends: vec![],
             spendCount: 0,
@@ -367,7 +371,24 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
         network: "evm".into(),
         index: 0,
     });
-    assert_eq!(code(wide.prepare(r).await), "Ok");
+    assert_eq!(code(wide.prepare(r.clone()).await), "Ok");
+    // a key that the step 2's own quote refuses is no path: nothing is signed
+    for key in [
+        KeyRef::Imported {
+            seed: wide.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        KeyRef::Native {
+            seed: wide.seed.clone(),
+            network: "solana".into(),
+            index: 0,
+        },
+    ] {
+        r.payer = Some(key.clone());
+        let got = code(wide.prepare(r.clone()).await);
+        assert_eq!(got, "SubmitPathNone", "{key:?}");
+    }
     // the app's own submitter
     let mut r = w.deposit(None);
     r.submitter = true;
@@ -380,6 +401,14 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
         "AnonDepositUnavailable"
     );
     assert_eq!(tight.sent(), 0);
+
+    // the read it is judged by is answered by no node: a word of it is missing
+    let cut = World::new(0, |_| ()).await;
+    let word = hx(&poolReservedLeavesCall {}.abi_encode());
+    cut.c.lock().unwrap().answers.retain(|a| a.1 != word);
+    let got = code(cut.prepare(cut.deposit(None)).await);
+    assert_eq!(got, "AnonDepositUnavailable");
+    assert_eq!(cut.sent(), 0);
 }
 
 /// A step 1 is proved only where the operations' item has room for its row and for its step 2's.

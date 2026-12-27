@@ -120,6 +120,8 @@ pub(crate) struct Deposit {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Final {
     pub block: u64,
+    /// the block of the first run, where the deposits a row was prepared on were read: one of them may complete between two runs
+    pub first: u64,
     pub spends: Vec<Spent>,
     pub deposits: Vec<Deposit>,
     /// `(ua, batch, next nonce)` of the UA ledger, each keyed by a signer of the wallet's own
@@ -187,6 +189,11 @@ impl PoolRow {
         Ok(match &self.ends {
             Ends::Shared => return Err(SdkError::Internal),
             Ends::StepTwo { deposit_no, leaf } => {
+                // the one record that changes: judged at the block it was read at
+                let absent = match self.until {
+                    Some(u) if f.first > u => End::Expired,
+                    _ => End::Live,
+                };
                 let mut d = f.deposits.iter().filter(|d| d.no == *deposit_no);
                 match d.next().and_then(|d| d.leaf.as_ref()) {
                     Some(l) if l == leaf => End::Landed,
@@ -298,6 +305,18 @@ pub(crate) enum Tx {
 }
 
 impl PoolRow {
+    /// What its own fields pay the address its `ctx` names; `None`: an entry that names none.
+    pub(crate) fn paid(&self) -> Option<u64> {
+        matches!(self.class, Class::FirstSpend | Class::Continuation).then_some(self.fee)
+    }
+
+    /// The transactions its operation needs once it is the first spend that lands.
+    pub(crate) fn needs(&self) -> Vec<Tx> {
+        let owed = [(self.owes.0, Tx::StepB), (self.owes.1, Tx::Link)];
+        let owed = owed.into_iter().filter(|o| o.0).map(|o| o.1);
+        [Tx::First].into_iter().chain(owed).collect()
+    }
+
     pub(crate) fn tx(&self) -> Tx {
         match self.ends {
             Ends::StepTwo { .. } => Tx::StepTwo,
