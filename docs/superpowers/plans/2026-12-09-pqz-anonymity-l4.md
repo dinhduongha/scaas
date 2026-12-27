@@ -1642,7 +1642,8 @@ Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-ke
 - Price step 2 first (Tasks 19, 20) and show availability before funding. Require a step-2 path before step 1.
   A gateway qualifies only if `GET /v1/gateway` lists step 2 for this token. A job-API submitter qualifies.
   A native payer qualifies only if its CLI-SDK-0009 quote for the budgeted step 2 including the margin passes
-  both caps. With no path, refuse `SubmitPathNone` with zero sends. Check the payee's request
+  both caps (the built figure; Task 36a holds the regular figure without the margin, PQP-0091 as changed).
+  With no path, refuse `SubmitPathNone` with zero sends. Check the payee's request
   (`AnonRequestForeign`, `KemHashMismatch`) or read it by UA (Task 14). Send step 1 and await its receipt. Take `depositNo`
   from the `poolDepositAt(ua, i)` whose record's commitment and salt equal the ones built. Prove step 2, record
   its `proofHash` with the statement and send it on the chosen path. Every admitted deposit for another owner
@@ -2181,7 +2182,8 @@ Run only the landing cases for the phase that just closed. At round end run both
   the registrable verifier of seven EOAs and one cached `mldsa65`, all required, landing the same signing list.
 - [ ] **Step 4:** on the capped profile at `n2304-kmax4096`, with the native payer as the sole step-2 path,
   pin PQP-0091's `NOTE-IN` case (matrix `mds`) where the continuation fits but the payer's quote fails.
-  The maximum proof alone costs `206,248 × 64 × 1.5 = 19,799,808` gas with the margin, above 16,777,216.
+  The maximum proof alone costs `206,248 × 64 × 1.5 = 19,799,808` gas with the margin, above 16,777,216
+  (the built figure: Task 36a Step 3 replaces this pin).
   Assert `GasAboveTxCap` on the quote,
   `SubmitPathNone` before funding and zero step-1 sends. **(door)** Keep the capped landing through a local
   gateway listing step 2. For self-relay use a local profile without a transaction cap and with block and SDK
@@ -2197,6 +2199,55 @@ Run only the landing cases for the phase that just closed. At round end run both
 - [ ] **Step 5:** the record: `step | commit | rc | counts`, each asserted figure beside the spec's, no durations.
   A figure that differs: stop and report.
 - [ ] **Step 6: Commit** `pqz-pool L4 T36: landing tests on a local chain`.
+
+### Task 36a: What the landing found: the regular figure, each signature's check, a public destination, one PQZ key
+
+**Waits for** Task 36's record (`runs/2026-12-09-pqz-pool-l4-landing.txt`). It edits `src/op/`, which both pools and
+every debit outside the pool quote through: no other edit of `src/op/{gas,quote,submit}.rs` beside it, and G-op at
+its end.
+
+**The rules** (all SPECIFIED, controller calls 2026-12-27): the two Changes of that date in
+[CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s entry, with their tests and mutants; PQP-0116 "A public destination
+is checked before the proof"; the SDK spec's §7 "One PQZ key, one UA"; PQP-0091's step-2 path as changed.
+
+**Files:** Modify `src/op/{gas,quote}.rs`, `P/{hidden,withdraw}.rs`, `src/account/register.rs`, `src/error.rs`,
+`gas/generate.py`, `gas/test_generate.py`, `gas/reference/`, the forge gas suite that measures the entries of Step 2
+with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its record.
+
+**Required properties:**
+- One figure is held to the regular cap wherever the SDK holds one: for one transaction the operation's quote, its
+  signed re-quote, a `resend`, the fit decision before a proof (PTX-0041) and the continuation's fit (PQP-0098) give
+  the same `max(floor, standard)`, with no half margin. No gas limit moves: every gas limit an existing test pins is
+  the same before and after.
+- Every signature an entry has checked is a verify part by the kind of its key on the chain's verify path; the base
+  rows of the eight entries the second Change names are measured with the native reference for the statement, the
+  PQZ precompile's stand-in staying, each row old → new in the commit.
+- A public destination and a PQZ key held by another UA are refused by their names before any proof and any send.
+
+- [ ] **Step 1: The regular figure.** Write tests (1), (3), (4) and (5) of the first Change, red; implement; the
+  agreement of the sites as one test over a pool withdraw, a taxed payment and a hidden deposit's step 2.
+- [ ] **Step 2: Each signature's check.** Measure the eight base rows again and regenerate (G-gas); tests (1) and
+  (3) of the second Change, red, then green.
+- [ ] **Step 3: The pins that move.** `capped_step_two_has_no_path` pinned the built figure: on the SCaaS testnet's
+  profile the native payer is now a path. It becomes two cases: a cap one gas under step 2's regular figure refuses
+  `SubmitPathNone` before step 1 with nothing sent and the payer's nonce unchanged; at 2^24 the hidden deposit runs
+  and its step 2 lands, self-relayed. Task 36 Step 4's `19,799,808` and Task 27's "including the margin" describe
+  the built figure and go with it.
+- [ ] **Step 4: A public destination.** PQP-0116's test, red; the check in the withdraw's `prepare`, before the
+  proof; green.
+- [ ] **Step 5: One PQZ key, one UA.** §7's test, red; the read before the proof and the first write; the new name
+  in the error list and in the refusal tables the readers check (CLI-SDK-0013; G-bind); green.
+- [ ] **Step 6: The landing again,** both configurations, on the profile that names the cap: test (2) of both
+  Changes over every landed transaction (the figure at or above the receipt's `max(floor, standard)`, the gas used
+  within the gas limit); the `mldsa65` holder's hidden deposit in the software configuration, refused on the capped
+  profile and landed on the one without a cap, its figures replacing the estimate; one debit outside the pool with
+  `pqzAuth` in the software configuration, which nothing has measured. The two negatives of Steps 4 and 5 stand beside
+  the record's workarounds (a native recipient, two accounts), which stay as positives. The record states each
+  asserted figure beside the old one; a figure under the chain's count: stop and report, no margin added.
+- [ ] **Step 7: Mutants** (`POOL_TASK=36a`, through `scripts/mutant_guard.py`): the lists of the two Changes, of
+  PQP-0116's paragraph and of §7's; no survivor.
+- [ ] **Step 8:** G-sdk, G-op, G-gas, G-bind, G-fmt, G-docs. The spec's "as built" sentences on the old figure and
+  the status of the five texts move with the code (Task 37). **Commit** `pqz-pool L4 T36a: the landing's findings`.
 
 ### Task 37: Docs
 
@@ -2369,3 +2420,7 @@ stops.
 | BCF-0006 (S4 §9) | the wasm32 pause | 5 |
 | VWF-0006 … VWF-0008, VWF-0012 | the fixture's SDK readers | 1, 21 |
 | RFP-0004, RFP-0005 | the reader's side | 1, 35 |
+| CLI-SDK-0009, Changes of 2026-12-27 | the regular figure; each signature at its own check | 36a |
+| PQP-0091 | the step-2 path at the regular figure | 36a |
+| PQP-0116 | a public destination checked before the proof | 36a |
+| SDK spec §7 | one PQZ key, one UA: `RegistrationPqzKeyInUse` | 36a |

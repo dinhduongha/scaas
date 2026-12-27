@@ -1293,7 +1293,10 @@ limits; nothing in the token or the prover refuses a form for a gas or block rea
   writes them anew. A non-zero `pendingSeq` does not say the slots are filled, and a `pending` with one point
   set is priced as it stands; what the built entry writes for the auditor's epoch. Two payments of one form can
   so fall on both sides of a limit: by §8's estimate the dearest form is about 1.7 M under a cap of `2^24`. It
-  requires regular ≤ the cap and regular + state ≤ the block gas limit (EIP-8037). When it does not fit it refuses `TX_EXCEEDS_CHAIN_LIMIT` with the two figures and the two
+  requires regular ≤ the cap and regular + state ≤ the block gas limit (EIP-8037). The regular gas is CLI-SDK-0009's
+  regular figure, the chain's own `max(floor, standard)` with no margin (SPECIFIED;
+  [its Change of 2026-12-27](../../decisions/CLI-SDK-0009.md)).
+  When it does not fit it refuses `TX_EXCEEDS_CHAIN_LIMIT` with the two figures and the two
   limits, makes no proof, and names what fits on that chain (the same payment with fee mode (a), (b) or (c), or
   without an envelope). It never changes the payment itself. **Where the chain profile has no gas row of the
   form, nothing is refused here** (controller call 2026-12-26; owner: no, the owner may override: to refuse would

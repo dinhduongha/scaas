@@ -8,3 +8,78 @@
 **Source.** NODE-GW-0003, NODE-ADM-0006, CLI-RPC-0008; [spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §13.3, §13.4.
 
 Change (owner 2026-11-17, on the `scaas-tui` spec review's ask D9 (a); owner: yes; status: SPECIFIED): old, `submit` ran to `sent`; new, `submit` returns the `OpId` once the row is written, and every send result after that arrives as `OpState`, never as an `Err` of `submit` (an `Err` means nothing was signed or written), so no caller takes a send error for "not paid" and pays again.
+
+Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED, the built quote holds the
+old figure): **the figure held to the regular cap is the chain's own count.** Old: the quote's regular figure was the
+rows' regular execution plus the intrinsic cost and every calldata byte at the floor's price, with the half margin on
+the sum, and that was held to the regular cap. New, two figures of one quote:
+- **The regular figure**, held to the regular cap (`GasAboveTxCap`): what the chain counts as the transaction's regular
+  gas, `max(floor, standard)`. `floor` is the intrinsic cost plus the calldata bytes at the floor's byte price (the
+  `transaction` row); `standard` is the intrinsic cost plus the same bytes at the standard side's byte price (the
+  `transaction.standard` row; a table without that row prices them at the `transaction` row's, which is the sum of
+  before) plus the execution's regular gas from the rows (the base row's `regular` with its parts, and every signature
+  check as the next Change prices it). **No half margin is on it.** Each part is already a bound: every byte at the
+  non-zero price on both sides, the signature at its kind's `sig_bytes` before signing and at its real length after
+  (the signed re-quote recomputes both sides), the longest proof where none is made yet (PQP-0098), every row the
+  measured worst case rounded up to 1,000, a data-dependent check with its row's own `margin`, a counted row's line at
+  or above every measured point. The figure is not sent to the chain, which holds what a transaction uses and not
+  what it asks, so a margin on it protects nothing and refuses what fits.
+- **The gas limit** is unchanged: the rows' regular and state gas, the intrinsic cost and the calldata, then the half
+  margin on all of it, held to the total cap and to `FeeAboveCap`. It keeps the margin because it is what the
+  transaction may draw: a forge-measured state figure is below what a node charges
+  ([ARCH-POS-0033](ARCH-POS-0033.md), owner 2026-12-01); the state at landing is not the state at the quote (a slot
+  another transaction wrote or cleared, a fresh lane); and a limit asked too low loses the transaction and its gas,
+  where one asked too high is charged only for what was used and stays under the confirmed maximum cost.
+- **A transaction whose real need is over the cap is still refused.** The regular figure is at or above the chain's
+  count for every transaction its rows describe, and a row found under it is a defect of the row, fixed in the table
+  and never by a margin. A figure with no split (a native send's estimate, an app's figure, a write without its row)
+  is held to the cap whole, as before. The simulation of the signed calldata stays a second guard where the node
+  enforces the cap (`SimRefused`, never broadcast); a passing simulation is never the reason a figure passes.
+- **Why.** The local landing (`clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.txt`): every landed transaction
+  with a proof counted 6.2 to 14.2 M regular at the chain and was quoted 18.2 to 36.0 M, so a chain profile that names
+  the cap 2^24 refused the self-relay of each.
+- **Class.** One figure wherever the SDK holds a transaction's regular gas to the cap: an operation's quote, its signed
+  re-quote and a `resend`'s, for every entry (both pools' and, outside the pool, the PQZ debits, the Zether transfers,
+  the taxed payments); the fit decisions before a proof (PTX-0041, PPX-0060, ZTX-0030, ZPX-0014); a hidden deposit's
+  step-2 path (PQP-0091); a registry write, whose own rule of which parts carry a margin stands (owner 2026-11-20).
+  PQP-0098's continuations hold this figure already. Unchanged: the group registration's limit
+  ([CLI-SDK-0032](CLI-SDK-0032.md), owner 2026-11-22) and the tree planner's bounds, rules of their own.
+- **Tests, by property.** (1) The larger side: for a transaction its calldata binds the figure is the floor, for one
+  its execution binds the standard side; each side moved alone moves the figure only while it is the larger. (2) The
+  landing: for every landed transaction of the record's operations, in both configurations, the figure is at or above
+  the receipt's `max(floor, standard)` and the gas used is at most the gas limit. (3) The cap: on a chain profile
+  whose cap is one gas under the figure the quote is `GasAboveTxCap` with nothing signed or sent and the payer's nonce
+  unchanged; at the figure it passes and lands. (4) After signing: a signature longer than the quote counted, enough
+  to lift the floor over the cap, is `GasAboveTxCap` with nothing written. (5) A figure with no split is held whole.
+  Mutants: the sum for the larger side; the half left on the regular figure; the half taken off the gas limit; the
+  floor's byte price on the standard side; the signed re-quote keeping the quote's figure.
+
+Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED): **every signature a
+transaction has checked is priced at this chain's own check for its key kind.** Old: the envelope's signature and an
+attached one (`payerSig`, `consent`) were verify parts by kind on the chain's verify path; a holder's statement beside
+the envelope's signature (`pqzAuth`) was inside the entry's base row, measured with a stand-in at a precompile's price
+on every chain. New: a base row is measured with the native reference signer for every signature the entry has
+checked, the statement's too (the stand-in goes; a verify row stays the kind's excess over that reference). Each
+signature the entry has checked (the envelope's `auth`, `payerSig`, `consent`, `pqzAuth`, `ownerSig`, `poolAuth`) is a
+verify part of its own, by the kind of the key that signs it, on this chain's verify path for that kind (a
+precompile, the registry's cached path, Solidity), in both figures of the Change above; its bytes at the kind's
+`sig_bytes` where the quote's calldata does not hold them yet.
+A kind that cannot be read takes the dearest accepted kind; a check with no row on this chain's path is no figure
+(`GasUnquoted` on a self-relay), never another path's row. The entries with two checks, read from the contracts: in the
+pool `mtxPoolDepositHidden`; outside it `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`,
+`mtxConfidentialTransferSingle`, `mtxConfidentialTransferSingleCompact`, `mtxUnshield`, `mtxUnshieldUnwrap` and
+`mtxConfidentialPayWithTax`, each of the envelope's `auth` and the holder's `pqzAuth`. No Zether entry has a
+holder's statement beside its envelope's signature.
+- **Why.** The same landing, software configuration, `mtxPoolDepositHidden` by an `fndsa512` holder: the chain counted
+  10,877,271 regular where the rows gave 8,820,984, the second check being Solidity there (7,501,940 of other
+  execution against 5,179,435 with the precompile). For an `mldsa65` holder the same transaction is about 18 M
+  [estimate, not measured], over 2^24, where the rows give about 12.4 M: it would pass the check and fail on chain.
+  For the debits outside the pool nothing was measured.
+- **Tests, by property.** (1) The same entry quoted on two chain profiles that differ only in a kind's verify path:
+  both figures differ by that kind's two verify rows' difference, once per signature the entry has checked. (2) Test
+  (2) of the Change above over `mtxPoolDepositHidden` and one debit outside the pool, in the software configuration.
+  (3) The `mldsa65` holder's hidden deposit in the software configuration: on a chain profile naming the cap,
+  `GasAboveTxCap` before step 1 with nothing sent; on one naming none it lands and the record takes its figures.
+  Mutants: the statement's check left in the base row at its stand-in's price; one check counted where two are made;
+  the envelope signer's kind taken for a signature of another kind's key; the precompile's row answering a chain that
+  checks in Solidity.
