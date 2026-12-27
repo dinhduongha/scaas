@@ -3555,6 +3555,85 @@ async fn a_public_operation_is_built_beside_a_held_one() {
     both("0").await;
 }
 
+/// The hold is the account's on its contract: a debit in flight keeps back a roll-over of its own account alone, and one on
+/// another contract keeps back nothing here.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_account_or_contract_is_not_held() {
+    let there = "0x5ca00000000000000000000000000000000000c3";
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let domain = ("SCaaS PqzToken".into(), uid());
+    c.lock().unwrap().domains.insert(there.into(), domain);
+    let mut roll = account_op(evm_signer(&seed), "0", &b, "3");
+    roll.token = there.into();
+    queued(&s, cf.prepare_pqz_roll_over(roll).await.unwrap()).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    for (ua, want) in [(&b, "LaneCommitted"), (&a, "Ok")] {
+        let roll = account_op(evm_signer(&seed), "0", ua, "3");
+        assert_eq!(code(cf.prepare_pqz_roll_over(roll).await), want);
+    }
+}
+
+/// An operation's own retry (the same message) and a cancel are built beside it. No PQZ payment names one it rebuilds.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_a_rebuild_and_a_cancel_pass_the_hold() {
+    let (s, seed, _, a, b, _) = debit_setup(false).await;
+    let cf = s.confidential();
+    let roll = account_op(evm_signer(&seed), "0", &b, "3");
+    let p = cf.prepare_pqz_roll_over(roll.clone()).await.unwrap();
+    queued(&s, p).await;
+    let same = cf.prepare_pqz_roll_over(roll.clone()).await;
+    assert_eq!(code(same), "Ok", "the same message");
+    let other = scaas_sdk::confidential::PqzAccountOp {
+        value: "2".into(),
+        ..roll
+    };
+    let other = cf.prepare_pqz_roll_over(other).await;
+    assert_eq!(code(other), "LaneCommitted", "another");
+
+    let (s, seed, _, _, _, _) = debit_setup(false).await;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(code(on_lane(&s, &seed, &a, "0").await), "LaneCommitted");
+    let cancel = scaas_sdk::wallet::CancelNonce {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        contract: TOKEN.into(),
+        batch: "0".into(),
+        lane: "0".into(),
+        envelope: env(),
+    };
+    let cancel = s.wallet().prepare_cancel_nonce(cancel).await;
+    assert_eq!(code(cancel), "Ok", "a cancel");
+}
+
+/// Of two debits prepared before either is submitted, the second is refused at its own `submit`, before it is signed; a shield,
+/// which proves nothing over the account's words, is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_prepared_before_either_is_submitted() {
+    let (s, seed, c, a, b, _) = debit_setup(false).await;
+    let shield = scaas_sdk::confidential::PqzShield {
+        signer: evm_signer(&seed),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "2".into(),
+        to_ua: hx(&b),
+        amount: "4".into(),
+        envelope: env(),
+    };
+    let first = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let second = on_lane(&s, &seed, &a, "1").await.unwrap();
+    let shield = s.confidential().prepare_pqz_shield(shield).await.unwrap();
+    let q = s.op().quote(second.clone(), GATEWAY).await.unwrap();
+    queued(&s, first).await;
+    for _ in 0..2 {
+        let late = s.op().submit(second.clone(), q.clone()).await;
+        assert_eq!(code(late), "PreparedStale");
+    }
+    queued(&s, shield).await;
+    let two = until(&c, |c| c.bodies.len() == 2).await;
+    assert!(two, "the first and the shield alone");
+}
+
 /// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write. Once `stall` is
 /// set, the next lock of `sdk.state` clears it and is given two seconds late.
 struct Cut {

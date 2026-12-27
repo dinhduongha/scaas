@@ -288,6 +288,9 @@ _KEPT = """        if !self.committed.is_empty() {
             return Err(SdkError::LaneCommitted);
         }
 """
+_PQZ_TESTS = "--test confidential_pqz"
+_NO_RETRY = '            && (d.kind == "pqz" || !r.committed.iter().any(retry))\n'
+_CANCEL = '&& !d.name.contains("CancelNonce")'
 
 
 def hold(name, test="--test confidential"):
@@ -438,6 +441,39 @@ TASKS["HOLD"] = [
         "hold-not-asked-at-submit",
         [(SUBMIT, _AGAIN, "")],
         hold("two_prepared_before_either_is_submitted"),
+        'left: "Ok"',
+    ),
+    (
+        "hold-over-another-pqz-account",
+        [(_H, _PAIR, _PAIR.replace("&& ", "&& (self.pqz || ") + ")")],
+        hold("another_account_or_contract_is_not_held", _PQZ_TESTS),
+        'right: "Ok"',
+    ),
+    (
+        "hold-over-another-pqz-contract",
+        [
+            (_H, "&& it.contract.eq", "&& (self.pqz || it.contract.eq"),
+            (_H, "(&self.contract)\n", "(&self.contract))\n"),
+        ],
+        hold("another_account_or_contract_is_not_held", _PQZ_TESTS),
+        "LaneCommitted",
+    ),
+    (
+        "hold-refuses-a-pqz-retry",
+        [(PREPARED, "            && !r.committed.iter().any(retry)\n", _NO_RETRY)],
+        hold("a_retry_a_rebuild_and_a_cancel_pass_the_hold", _PQZ_TESTS),
+        "the same message",
+    ),
+    (
+        "hold-refuses-a-pqz-cancel",
+        [(PREPARED, _CANCEL, _CANCEL.replace("&& ", '&& (d.kind == "pqz" || ') + ")")],
+        hold("a_retry_a_rebuild_and_a_cancel_pass_the_hold", _PQZ_TESTS),
+        "a cancel",
+    ),
+    (
+        "pqz-hold-not-asked-at-submit",
+        [(_H, 'matches!(kind, "zether" | "pqz")', 'matches!(kind, "zether")')],
+        hold("two_prepared_before_either_is_submitted", _PQZ_TESTS),
         'left: "Ok"',
     ),
 ]

@@ -734,8 +734,8 @@ byte, holds nothing and is removed by the next `submit`; it is no earlier attemp
 **Change (controller call, 2026-12-27; owner: no, the owner may override; BUILT, UNAUDITED: `clients/scaas-sdk`
 `src/confidential/hold.rs` and the tests named below, in `tests/confidential.rs` for Zether and
 `tests/confidential_pqz.rs` for PQZ, the hidden deposit's in `src/confidential/pool_deposit_tests.rs`;
-`another_account_or_contract_is_not_held`, `a_retry_a_rebuild_and_a_cancel_pass_the_hold` and
-`two_prepared_before_either_is_submitted` stand in the Zether file alone): the hold is the account's, and it is found by the state the proof is made over.** Before it, at `1fb3756e8`,
+the PQZ half of `a_retry_a_rebuild_and_a_cancel_pass_the_hold` has a retry and a cancel alone, as no PQZ request of the SDK
+names an operation it rebuilds): the hold is the account's, and it is found by the state the proof is made over.** Before it, at `1fb3756e8`,
 the hold was found by one equality: the lane's nonce, read in the pending state, against a row's nonce. An own
 confidential operation at nonce `n` that waited in the pool, or was mined and not yet in the final block, made that
 read answer `n + 1`. No row was found, and a second operation was proved over the final block's state, which did not
