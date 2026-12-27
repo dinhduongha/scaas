@@ -236,15 +236,18 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 59] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
     "Admin::zether_anon_exclude",
     "Admin::zether_anon_set_asp_root",
     "Confidential::zether_anon_audit_scan",
+    "Confidential::zether_anon_custody_attest",
+    "Confidential::zether_anon_custody_check",
     "Confidential::zether_anon_dedications_confirm",
     "Confidential::zether_anon_deposit_hidden",
+    "Confidential::zether_anon_deposit_propose",
     "Confidential::zether_anon_deposit_public",
     "Confidential::zether_anon_import_opening",
     "Confidential::zether_anon_load_reference",
@@ -2974,14 +2977,107 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
     }
 }
 
+/// The Zether pool's calls (and the auditor list's two) that need a confirm, each with its class, whatever its name (§23.11 row 2;
+/// ZAP-0082; the L6 plan's controller call 2): a call that can prove, sign, seal or send on any path, a first receive's
+/// included, and one that shows a row and acts on the answer. `op`: the CLI's confirm of what the call returns, before it is
+/// submitted; `sign`: asked before the SDK call. An `EXCLUDED` call is here too, with the class its command would have.
+const POOL_CONFIRMS: [(&str, &str); 31] = [
+    ("Admin::sign_zether_auditor_list_consent", "sign"),
+    ("Admin::zether_anon_exclude", "op"),
+    ("Admin::zether_anon_set_asp_root", "op"),
+    ("Confidential::zether_anon_dedications_confirm", "sign"),
+    ("Confidential::zether_anon_custody_attest", "sign"),
+    // with `approve` it seals what it approved
+    ("Confidential::zether_anon_custody_check", "sign"),
+    ("Confidential::zether_anon_deposit_hidden", "op"),
+    ("Confidential::zether_anon_deposit_propose", "sign"),
+    ("Confidential::zether_anon_deposit_public", "op"),
+    ("Confidential::zether_anon_publish_kem", "op"),
+    ("Confidential::zether_anon_publish_request", "op"),
+    ("Confidential::zether_anon_ragequit", "op"),
+    ("Confidential::zether_anon_ragequit_prove", "sign"),
+    ("Confidential::zether_anon_ragequit_sign", "op"),
+    ("Confidential::zether_anon_receive_next", "op"),
+    ("Confidential::zether_anon_receive_resume", "sign"),
+    ("Confidential::zether_anon_receive_submit", "sign"),
+    ("Confidential::zether_anon_request", "op"),
+    ("Confidential::zether_anon_resend_opening", "sign"),
+    ("Confidential::zether_anon_tax_pay", "op"),
+    ("Confidential::zether_anon_view_dedications_confirm", "sign"),
+    ("Confidential::zether_anon_view_key_check_confirm", "sign"),
+    ("Confidential::zether_anon_view_key_export", "sign"),
+    ("Confidential::zether_anon_view_key_import", "sign"),
+    ("Confidential::zether_anon_view_request", "sign"),
+    ("Confidential::zether_anon_withdraw", "op"),
+    ("Confidential::zether_anon_withdraw_hidden", "op"),
+    ("Confidential::zether_anon_withdraw_next", "op"),
+    ("Op::resend_linked", "sign"),
+    ("Op::revise", "op"),
+    ("Op::submit_linked", "sign"),
+];
+
+/// The others: none proves, signs, seals or sends, so its command asks nothing.
+const POOL_READS: [&str; 28] = [
+    "Confidential::zether_anon_audit_scan",
+    "Confidential::zether_anon_import_opening",
+    "Confidential::zether_anon_load_reference",
+    "Confidential::zether_anon_notes",
+    "Confidential::zether_anon_payee_terms",
+    "Confidential::zether_anon_published_request",
+    "Confidential::zether_anon_ready",
+    "Confidential::zether_anon_receive_owed",
+    "Confidential::zether_anon_receive_quote",
+    "Confidential::zether_anon_relayers",
+    "Confidential::zether_anon_replay",
+    "Confidential::zether_anon_scan",
+    "Confidential::zether_anon_tax_review",
+    "Confidential::zether_anon_versions",
+    "Confidential::zether_anon_view_import_opening",
+    "Confidential::zether_anon_view_key_terms",
+    "Confidential::zether_anon_view_notes",
+    "Confidential::zether_anon_view_scan",
+    "Confidential::zether_anon_withdraw_relayers",
+    "Confidential::zether_anon_withdraw_state",
+    "Confidential::zether_payment_auditors",
+    "ZetherAnonReceive::call",
+    "ZetherAnonReceive::group",
+    "ZetherAnonReceive::review",
+    "ZetherAnonReceive::steps",
+    "ZetherAnonReceive::terms",
+    "ZetherAnonViewKey::scope",
+    "ZetherAnonViewKey::shown",
+];
+
+/// The confirm of the command of `sdk`: the lists' for a pool call, else by the call's name ([`confirm_class`]).
+fn expected_class(sdk: &str) -> Option<&'static str> {
+    if let Some((_, class)) = POOL_CONFIRMS.iter().find(|(c, _)| *c == sdk) {
+        return Some(class);
+    }
+    if POOL_READS.contains(&sdk) {
+        return None;
+    }
+    confirm_class(sdk)
+}
+
 /// `scaas commands` names each command's confirm, and it is the one its SDK call asks for (both ways): a signing command
-/// listed without its confirm, or a reading one listed with one, fails here.
+/// listed without its confirm, or a reading one listed with one, fails here. Every pool call is on one side of the two lists.
 #[test]
 fn every_command_declares_its_confirm_class() {
+    let confirms: BTreeSet<&str> = POOL_CONFIRMS.iter().map(|(c, _)| *c).collect();
+    let reads: BTreeSet<&str> = POOL_READS.into_iter().collect();
+    let sides = |c: &str| usize::from(confirms.contains(c)) + usize::from(reads.contains(c));
+    for call in pool_calls() {
+        assert_eq!(sides(&call), 1, "{call}: a pool call is on one side");
+    }
+    let sdk = sdk_calls();
+    for call in confirms.iter().chain(&reads) {
+        assert_eq!(sides(call), 1, "{call}: on both sides");
+        assert!(sdk.contains(*call), "{call}: no SDK call");
+    }
     let c = commands();
     let (mut sign, mut op) = (0, 0);
     for x in c["commands"].as_array().unwrap() {
-        let want = confirm_class(x["sdk"].as_str().unwrap());
+        let want = expected_class(x["sdk"].as_str().unwrap());
         assert_eq!(
             x["confirm"].as_str(),
             want,
@@ -3247,7 +3343,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
     p.wait_with_output().unwrap()
 }
 
-/// Every signing command of `scaas commands` (its SDK call signs or submits, [`confirm_class`]) shows what it signs and asks
+/// Every signing command of `scaas commands` (its SDK call signs or submits, [`expected_class`]) shows what it signs and asks
 /// before anything is signed or sent: one run each, answered `n` (a session's confirm, with no terminal, refuses by name),
 /// against the fake chain and gateway, which receive nothing. A command without its run here fails the test; so does one
 /// that signs or sends without asking. Then each operation object (a prepared operation, registry writes, an order, a native
@@ -3565,7 +3661,7 @@ fn every_signing_command_asks_first() {
         let mut ran = 0;
         let mut failures = vec![];
         for x in commands()["commands"].as_array().unwrap() {
-            if confirm_class(x["sdk"].as_str().unwrap()) != Some("sign") {
+            if expected_class(x["sdk"].as_str().unwrap()) != Some("sign") {
                 continue;
             }
             let cmd = x["command"].as_str().unwrap();
