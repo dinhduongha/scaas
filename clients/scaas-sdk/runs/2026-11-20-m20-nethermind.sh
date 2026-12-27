@@ -113,7 +113,7 @@ NAME=local-31990-testnet
 # them on its cache, a path the reference gas table has no row of, and the SDK's quote is GasUnquoted
 sh "$CH/copy.sh" profile "$COPY/genesis.pqz0.json" "$RPC" "$COPY/profile.json" >>"$LOG" 2>&1
 (cd smartcontracts && PQ_TEST_PROFILE_JSON=$(cat "$COPY/profile.json") PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$NAME CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 VERIFY=none VERIFY_REASON="a throwaway local copy" \
-    DEPLOY_LOG=$COPY/deploy.log "$W/scripts/capped" bash scripts/deploy.sh evm "$RPC") >>"$LOG" 2>&1
+DEPLOY_LOG=$COPY/deploy.log "$W/scripts/capped" bash scripts/deploy.sh evm "$RPC") >>"$LOG" 2>&1
 BOOK=$W/smartcontracts/evm/deployments/$NAME.json
 cp "$BOOK" "$COPY/book.json"
 rm -f "$W"/smartcontracts/evm/deployments/$NAME*.json
