@@ -101,10 +101,11 @@ is `BAD_REQUEST`.
 a JSON name is given once.** A body in which any object gives one name twice is `BAD_REQUEST`, at every depth (the
 request, `op`, `op.args`, a struct within it, a leg of a list), whichever value comes last and however the name is
 spelled (an escaped spelling is the same name), before the named fields are read and before any chain read. Before it
-the last value was read, so two readers of one body could take two meanings. `POST /v1/pqz-verdict` and its probe; the
-lean routes take the rule with their decoding (SPECIFIED). Test (`name_given_twice_is_refused`): a taxed payment's
-request is signed as given; the first name of the request, of `op`, of `op.args` and of a struct within it given
-again, plain and escaped, with the same last value, is refused; so is a leg of op 7 naming two UAs.
+the typed decoding already refused a name repeated in the request itself or in `op`; in `op.args` and below the last
+value was read, so two readers of one body could take two meanings. `POST /v1/pqz-verdict` and its probe; the lean
+routes take the rule with their decoding (SPECIFIED). Test (`name_given_twice_is_refused`): a taxed payment's request
+is signed as given; the first name of the request, of `op`, of `op.args` and of a struct within it given again, plain
+and escaped, with the same last value, is refused; so is a leg of op 7 naming two UAs.
 
 <a id="VS-0002"></a>**VS-0002 — The request id** (owner 2026-12-01). `requestId = keccak256(abi.encode(PqzVerifyRequestWire))`
 over VS-0007's canonical form with the authentication field (`pqzAuth`, `poolAuth`, `requestSig`) zeroed; the encoding is no

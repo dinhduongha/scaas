@@ -488,11 +488,11 @@ command answers that slot's member signature over the checked exclusion; the cal
 `msig`'s signature, which the registry's rule takes under `PURPOSE_METATX` over the exclusion's digest
 ([CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the bit takes any holder). The exclusion is checked and shown as
 without `by`. `Argument`, no key asked: an exclusion from another id than the `msig`'s, a disabled slot, a native slot
-with no registry or with one of another chain than the exclusion's, a `by` that names no slot, and, without `by`, a
-single key for an `msig`. Before it only a single-key holder could sign through the command. Tests
-(`tests/support/exclusion_msig.rs`, one list for both pool families): a 2-of-3 `msig` of a native, a `0x0108` and a
-`0x0101` key signs by two commands, each key asked once, and the combined signature passes the registry's rule; each
-refusal above with no key asked.
+with no registry, a registry of another chain than the exclusion's on any slot, native or not, a `by` that names no
+slot, and, without `by`, a single key for an `msig`. Before it only a single-key holder could sign through the
+command. Tests (`tests/support/exclusion_msig.rs`, one list for both pool families): a 2-of-3 `msig` of a native, a
+`0x0108` and a `0x0101` key signs by two commands, each key asked once, and the combined signature passes the
+registry's rule; each refusal above with no key asked.
 
 **Inside the key worker** (no export but ZAP-0087's): `poolSeed` and every derivation of ZAP-0053 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (ZAP-0087), the payment KEM key and its
 decapsulation (ZAP-0054), the delivery's sealing and opening and the creator memo (ZAP-0055), and **a received note's `ρ`**
