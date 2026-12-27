@@ -220,6 +220,8 @@ mod tests {
             max_valid_secs: None,
             verifiers: vec![],
             verifier_policy: Policy::Failover,
+            #[cfg(feature = "pqz")]
+            pqz_signers: vec![],
             dexes: vec![],
             wrappers: vec![],
             family_params: None,

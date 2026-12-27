@@ -371,15 +371,15 @@ pub struct Sdk {
     pub(crate) open: Mutex<HashMap<String, Arc<vault::OpenSeed>>>,
     /// hidden sets of this session: session id -> (its seed's id, its wallet); never written
     pub(crate) hidden: Mutex<HashMap<String, (String, Arc<vault::OpenSeed>)>>,
-    /// the Zether pool's sealed items of the hidden sets, by session id (ZAP-0078, CLI-SDK-0004): never written, dropped
+    /// the pools' sealed items of the hidden sets, by session id (ZAP-0078, PQP-0117, CLI-SDK-0004): never written, dropped
     /// when the set's seed locks
-    #[cfg(feature = "zether-anon")]
-    pub(crate) pool_session: Mutex<confidential::pool_store::Session>,
-    /// the pools opened in this session ([`confidential::pool_store::Opened`])
-    #[cfg(feature = "zether-anon")]
-    pub(crate) pool_opened: Mutex<confidential::pool_store::Opened>,
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) pool_session: Mutex<confidential::pool_shelf::Session>,
+    /// the pools opened in this session ([`confidential::pool_shelf::Opened`])
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) pool_opened: Mutex<confidential::pool_shelf::Opened>,
     /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
     /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
     #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
@@ -413,6 +413,12 @@ pub struct Sdk {
     /// such a row's `resend` can meet its nonce taken by a later write)
     #[cfg(feature = "evm")]
     pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
+    /// where each chain's signers take an authenticated verdict request, by chain key
+    #[cfg(feature = "pqz")]
+    pub(crate) lean: Mutex<HashMap<String, Arc<confidential::pqz_pool::ask::Lean>>>,
+    /// the outcome of every handed-over proof verified in this session (PQP-0104)
+    #[cfg(feature = "pqz")]
+    pub(crate) handed: Mutex<confidential::pqz_pool::verifier::Proofs>,
     /// held from the payer nonce an attach takes to the write of its row, so that of two calls attaching one row the second
     /// finds it written and takes none (OPL-0004)
     // ponytail: one lock for every payer; one a payer if a slow endpoint of one ever holds up another
@@ -431,10 +437,10 @@ pub struct Sdk {
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
     /// the tests' count of withdraw proofs asked of `ua-rs`
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// the tests' count of the pool scans that began to try and to match what they read
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) trials: std::sync::atomic::AtomicU32,
     /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
     #[cfg(all(test, feature = "zether-anon"))]
@@ -491,6 +497,22 @@ impl Sdk {
         Self::open_at(config, &|u| checkpoints.get(u).copied()).await
     }
 
+    /// Test-only (feature `test-fixtures`; PQZ pool L4 Task 25): the verifier `ua` of chain `chain` takes authenticated requests at
+    /// `url`, as if the chain profile's `pqz_signers` named it: for an address known only once the SDK is open.
+    #[cfg(all(feature = "test-fixtures", feature = "pqz"))]
+    #[doc(hidden)]
+    pub fn verify_at(&self, chain: &str, ua: [u8; 32], url: &str) -> Result<(), SdkError> {
+        let e = scaas_rpc::Endpoint::new(url, scaas_rpc::Class::Named, None, None)?;
+        let policy = scaas_rpc::Policy::Failover;
+        let list = scaas_rpc::NodeList::new(vec![e], policy, 5_000, 5_000, 10_000)?;
+        let mut lean = confidential::pqz_pool::ask::Lean::default();
+        let client = scaas_rpc::verify::VerifyClient::new(list)?;
+        lean.paths.endpoints.insert(ua, client);
+        let mut l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.insert(chain.into(), Arc::new(lean));
+        Ok(())
+    }
+
     async fn open_at(
         config: SdkConfig,
         checkpoint: &CheckpointOf<'_>,
@@ -500,6 +522,8 @@ impl Sdk {
         let mut keys = HashSet::new();
         let mut words = HashSet::new();
         let mut chains = Vec::with_capacity(config.chain_profiles.len());
+        #[cfg(feature = "pqz")]
+        let mut lean = HashMap::new();
         for p in config.chain_profiles {
             if !config::is_word_hex(&p.chain_uid) {
                 return Err(SdkError::Argument);
@@ -746,6 +770,13 @@ impl Sdk {
                     p.verifier_policy,
                 )?)?)
             };
+            #[cfg(feature = "pqz")]
+            if !p.pqz_signers.is_empty() {
+                let of = confidential::pqz_pool::ask::Lean::of(&p.pqz_signers, |e| {
+                    list(e, scaas_rpc::Policy::Failover)
+                })?;
+                lean.insert(p.key.clone(), Arc::new(of));
+            }
             chains.push(Chain {
                 chain_profile: p,
                 #[cfg(feature = "evm")]
@@ -803,11 +834,11 @@ impl Sdk {
             heavy_max: Arc::default(),
             open: Mutex::new(HashMap::new()),
             hidden: Mutex::new(HashMap::new()),
-            #[cfg(feature = "zether-anon")]
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             pool_session: Mutex::default(),
-            #[cfg(feature = "zether-anon")]
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             pool_opened: Mutex::default(),
-            #[cfg(feature = "zether-anon")]
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             receives: Mutex::default(),
             #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
             session_ops: Mutex::default(),
@@ -826,6 +857,10 @@ impl Sdk {
             sent_nonces: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             given_back: Mutex::default(),
+            #[cfg(feature = "pqz")]
+            lean: Mutex::new(lean),
+            #[cfg(feature = "pqz")]
+            handed: Mutex::default(),
             #[cfg(feature = "evm")]
             attaching: tokio::sync::Mutex::default(),
             #[cfg(feature = "evm")]
@@ -836,9 +871,9 @@ impl Sdk {
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, feature = "zether-anon"))]
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             proofs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, feature = "zether-anon"))]
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             trials: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, feature = "zether-anon"))]
             proved_auditor: Mutex::default(),
@@ -1063,6 +1098,13 @@ impl Sdk {
             .ok()
             .and_then(|c| c.chain_profile.max_valid_secs)
             .unwrap_or(self.limits.max_valid_secs)
+    }
+
+    /// Where the signers of chain `chain`'s tokens are asked by authenticated requests; `None`: not configured.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn lean(&self, chain: &str) -> Option<Arc<confidential::pqz_pool::ask::Lean>> {
+        let l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.get(chain).cloned()
     }
 
     /// The verifier client of chain `chain`'s PQZ verifiers (`ChainUnknown`; `VerdictRefused`: the chain profile lists none).

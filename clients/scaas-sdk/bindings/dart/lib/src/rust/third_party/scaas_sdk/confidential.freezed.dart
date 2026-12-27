@@ -13,6 +13,302 @@ part of 'confidential.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$PqzAnonNoteId {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzAnonNoteId);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PqzAnonNoteId()';
+}
+
+
+}
+
+/// @nodoc
+class $PqzAnonNoteIdCopyWith<$Res>  {
+$PqzAnonNoteIdCopyWith(PqzAnonNoteId _, $Res Function(PqzAnonNoteId) __);
+}
+
+
+/// Adds pattern-matching-related methods to [PqzAnonNoteId].
+extension PqzAnonNoteIdPatterns on PqzAnonNoteId {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PqzAnonNoteId_Deposit value)?  deposit,TResult Function( PqzAnonNoteId_Leaf value)?  leaf,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit() when deposit != null:
+return deposit(_that);case PqzAnonNoteId_Leaf() when leaf != null:
+return leaf(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PqzAnonNoteId_Deposit value)  deposit,required TResult Function( PqzAnonNoteId_Leaf value)  leaf,}){
+final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit():
+return deposit(_that);case PqzAnonNoteId_Leaf():
+return leaf(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PqzAnonNoteId_Deposit value)?  deposit,TResult? Function( PqzAnonNoteId_Leaf value)?  leaf,}){
+final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit() when deposit != null:
+return deposit(_that);case PqzAnonNoteId_Leaf() when leaf != null:
+return leaf(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt depositNo)?  deposit,TResult Function( int index)?  leaf,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit() when deposit != null:
+return deposit(_that.depositNo);case PqzAnonNoteId_Leaf() when leaf != null:
+return leaf(_that.index);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt depositNo)  deposit,required TResult Function( int index)  leaf,}) {final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit():
+return deposit(_that.depositNo);case PqzAnonNoteId_Leaf():
+return leaf(_that.index);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt depositNo)?  deposit,TResult? Function( int index)?  leaf,}) {final _that = this;
+switch (_that) {
+case PqzAnonNoteId_Deposit() when deposit != null:
+return deposit(_that.depositNo);case PqzAnonNoteId_Leaf() when leaf != null:
+return leaf(_that.index);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class PqzAnonNoteId_Deposit extends PqzAnonNoteId {
+  const PqzAnonNoteId_Deposit({required this.depositNo}): super._();
+  
+
+ final  BigInt depositNo;
+
+/// Create a copy of PqzAnonNoteId
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PqzAnonNoteId_DepositCopyWith<PqzAnonNoteId_Deposit> get copyWith => _$PqzAnonNoteId_DepositCopyWithImpl<PqzAnonNoteId_Deposit>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzAnonNoteId_Deposit&&(identical(other.depositNo, depositNo) || other.depositNo == depositNo));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,depositNo);
+}
+
+@override
+String toString() {
+    return 'PqzAnonNoteId.deposit(depositNo: $depositNo)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PqzAnonNoteId_DepositCopyWith<$Res> implements $PqzAnonNoteIdCopyWith<$Res> {
+  factory $PqzAnonNoteId_DepositCopyWith(PqzAnonNoteId_Deposit value, $Res Function(PqzAnonNoteId_Deposit) _then) = _$PqzAnonNoteId_DepositCopyWithImpl;
+@useResult
+$Res call({
+ BigInt depositNo
+});
+
+
+
+
+}
+/// @nodoc
+class _$PqzAnonNoteId_DepositCopyWithImpl<$Res>
+    implements $PqzAnonNoteId_DepositCopyWith<$Res> {
+  _$PqzAnonNoteId_DepositCopyWithImpl(this._self, this._then);
+
+  final PqzAnonNoteId_Deposit _self;
+  final $Res Function(PqzAnonNoteId_Deposit) _then;
+
+/// Create a copy of PqzAnonNoteId
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? depositNo = null,}) {
+  return _then(PqzAnonNoteId_Deposit(
+depositNo: null == depositNo ? _self.depositNo : depositNo // ignore: cast_nullable_to_non_nullable
+as BigInt,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PqzAnonNoteId_Leaf extends PqzAnonNoteId {
+  const PqzAnonNoteId_Leaf({required this.index}): super._();
+  
+
+ final  int index;
+
+/// Create a copy of PqzAnonNoteId
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PqzAnonNoteId_LeafCopyWith<PqzAnonNoteId_Leaf> get copyWith => _$PqzAnonNoteId_LeafCopyWithImpl<PqzAnonNoteId_Leaf>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzAnonNoteId_Leaf&&(identical(other.index, index) || other.index == index));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,index);
+}
+
+@override
+String toString() {
+    return 'PqzAnonNoteId.leaf(index: $index)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PqzAnonNoteId_LeafCopyWith<$Res> implements $PqzAnonNoteIdCopyWith<$Res> {
+  factory $PqzAnonNoteId_LeafCopyWith(PqzAnonNoteId_Leaf value, $Res Function(PqzAnonNoteId_Leaf) _then) = _$PqzAnonNoteId_LeafCopyWithImpl;
+@useResult
+$Res call({
+ int index
+});
+
+
+
+
+}
+/// @nodoc
+class _$PqzAnonNoteId_LeafCopyWithImpl<$Res>
+    implements $PqzAnonNoteId_LeafCopyWith<$Res> {
+  _$PqzAnonNoteId_LeafCopyWithImpl(this._self, this._then);
+
+  final PqzAnonNoteId_Leaf _self;
+  final $Res Function(PqzAnonNoteId_Leaf) _then;
+
+/// Create a copy of PqzAnonNoteId
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? index = null,}) {
+  return _then(PqzAnonNoteId_Leaf(
+index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$PqzTaxPay {
 
 

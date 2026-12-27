@@ -17,6 +17,10 @@ import {
   POOL_SINK,
   pqzVerifyRequestId,
   pqzVerifyRequestAbi,
+  pqzRequestRowAbi,
+  pqzDirectCalldata,
+  pqzPoolIntentId,
+  PQZ_WIRE_STRUCTS,
   pqzVerifyRequestDigest,
 } from "../src/pqz-pool.js";
 import {
@@ -364,6 +368,7 @@ const WIRE = [
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawStepB",
     "mtxPoolLink",
+    "mtxPoolPayWithTax",
     "verifyTransferAmount",
     "mtxPoolDepositComplete/msig",
   ].map((x) => [x, "requestSig"]),
@@ -400,5 +405,161 @@ test("requestId and the ABI form of every entry", () => {
           assert.throws(() => pqzVerifyRequestDigest(domain, { cls, requestId, request }), refused, `${at} as ${cls}`);
       }
     }
+  }
+});
+
+/// VS-0032: a store's row in ABI, with a signed form and without; nothing in it but the request's own copies and an own signature.
+test("a store's row in ABI is the kept bytes, and a row that is not canonical is refused", () => {
+  const refused = { code: "Argument" };
+  for (const set of SETS) {
+    const rows = read(set, "typed-signer.json").verifyStoreRows;
+    assert.deepEqual(
+      rows.map((r) => [r.name, "signedForm" in r.row]),
+      [
+        ["mtxPoolDepositHidden", true],
+        ["mtxPoolDepositComplete", false],
+      ],
+    );
+    for (const { name, row, abiBytes, abiKeccak256 } of rows) {
+      const abi = pqzRequestRowAbi(row);
+      assert.deepEqual([abi.length, hex(keccak_256(abi))], [abiBytes, abiKeccak256], `${set} ${name}`);
+    }
+    const [{ row }, { row: other }] = rows;
+    const empty = { keyData: "0x", signature: "0x", members: [] };
+    for (const x of [
+      { ...row, v: 2 },
+      { ...row, verifier: `0x${"77".repeat(32)}` },
+      { ...row, expiresAt: "1" },
+      { ...row, more: 1 },
+      { ...row, signedForm: { ...row.signedForm, auth: empty } },
+      { ...row, signedForm: { envelope: row.signedForm.envelope } },
+      { ...other, signedForm: row.signedForm },
+    ])
+      assert.throws(() => pqzRequestRowAbi(x), refused);
+  }
+});
+
+/// VS-0001, VS-0007, VS-0032: a direct call and a store row are of a whole request in its own form; each row one change of an accepted one.
+test("the direct calls and store rows that are refused", () => {
+  const changed = (x, [k, ...path], row) => {
+    if (path.length) return { ...x, [k]: changed(x[k], path, row) };
+    const { [k]: _, ...rest } = x;
+    return Object.hasOwn(row, "value") ? { ...rest, [k]: row.value } : rest;
+  };
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    const { row } = f.verifyStoreRows[0];
+    const op = { ...row.request.op, binding: `0x${"00".repeat(32)}` };
+    const of = {
+      call: [{ ...row.request, op }, (x) => pqzDirectCalldata(x, f.verifyVerdict)],
+      row: [row, pqzRequestRowAbi],
+    };
+    assert.equal(f.verifyFormRefusals.length, 6);
+    for (const r of f.verifyFormRefusals) {
+      const [x, run] = of[r.of];
+      run(x);
+      assert.throws(() => run(changed(x, r.path, r)), { code: r.error }, `${set}: ${r.name}`);
+    }
+  }
+});
+
+/// VS-0007's Change of 2026-12-26: a payment's auditor is in its `<Args>`; the rows ua-rs and the service read too.
+const PAYMENTS = JSON.parse(readFileSync(new URL("../pqz/verify_request.json", VEC), "utf8")).payments;
+const AUDITOR = { auditorUA: `0x${"5a".repeat(32)}`, auditorKeyVersion: "3", auditorCheck: 1 };
+test("payment_request_rows_agree", () => {
+  assert.deepEqual(
+    PAYMENTS.map((r) => r.op),
+    [1, 7, 16],
+  );
+  for (const { op, request, requestId, abi } of PAYMENTS) {
+    assert.equal(hex(pqzVerifyRequestAbi(request)), abi, `op ${op}`);
+    assert.equal(pqzVerifyRequestId(request), requestId, `op ${op}`);
+  }
+});
+test("request_id_moves_with_each_auditor_field", () => {
+  for (const { op, request, requestId, abi } of PAYMENTS)
+    for (const [k, v] of Object.entries(AUDITOR)) {
+      const x = { ...request, op: { ...request.op, [k]: v } };
+      assert.notEqual(pqzVerifyRequestId(x), requestId, `op ${op}: ${k}`);
+      assert.notEqual(hex(pqzVerifyRequestAbi(x)), abi, `op ${op}: ${k}`);
+    }
+});
+test("payment_without_an_auditor_field_is_bad_request", () => {
+  const refused = { code: "Argument" };
+  for (const { request } of PAYMENTS) {
+    for (const k of Object.keys(AUDITOR)) {
+      const { [k]: _, ...op } = request.op;
+      assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, k);
+    }
+    for (const [k, v] of [
+      ["auditorCheck", 3],
+      ["auditorCheck", "1"],
+      ["auditorKeyVersion", 3],
+    ])
+      assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...request.op, [k]: v } }), refused, `${k} ${v}`);
+  }
+});
+test("auditor_field_on_another_entry_is_bad_request", () => {
+  for (const { name, request } of read(SETS[1], "typed-signer.json").verifyWire) {
+    if ("auditorUA" in request.op) continue;
+    for (const [k, v] of Object.entries(AUDITOR))
+      assert.throws(
+        () => pqzVerifyRequestId({ ...request, op: { ...request.op, [k]: v } }),
+        { code: "Argument" },
+        name,
+      );
+  }
+});
+
+/// CTR-PQZ-0028: each entry's direct call; its selector is of the parameters the token's own interface declares.
+test("a request's direct call is the entry's own parameters with the verdict last", () => {
+  const evm = new URL("../../../smartcontracts/evm/src/pqz/", import.meta.url);
+  const sol = ["IPqzToken.sol", "IPqzTaxedPayment.sol", "pool/IPqzPool.sol", "pool/IPqzPoolTax.sol"]
+    .map((f) => readFileSync(new URL(f, evm), "utf8"))
+    .join("\n");
+  const abi = (t) => (PQZ_WIRE_STRUCTS[t] ? `(${PQZ_WIRE_STRUCTS[t].map((f) => abiOf(f.type))})` : t);
+  const abiOf = (t) => (t.endsWith("[]") ? `${abi(t.slice(0, -2))}[]` : abi(t));
+  const declared = (name) => {
+    const forms = [...sol.matchAll(new RegExp(`function ${name}\\(([^)]*)\\)`, "g"))].map((m) =>
+      m[1].split(",").map((p) => abiOf(p.trim().split(/\s+/)[0].split(".").pop())),
+    );
+    assert.equal(forms.length, 1, name);
+    return hex(keccak_256(utf8(`${name}(${forms[0]})`)).slice(0, 4));
+  };
+  const direct = (r) => ("binding" in r.op ? { ...r, op: { ...r.op, binding: `0x${"00".repeat(32)}` } } : r);
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    const wire = Object.fromEntries(f.verifyWire.map((r) => [r.name, r.request]));
+    assert.equal(f.verifyCalls.length, 17);
+    let ids = 0;
+    for (const { name, selector, callBytes, callKeccak256, chainUid, intentId } of f.verifyCalls) {
+      const call = pqzDirectCalldata(direct(wire[name]), f.verifyVerdict);
+      assert.deepEqual(
+        [hex(call.slice(0, 4)), call.length, hex(keccak_256(call))],
+        [selector, callBytes, callKeccak256],
+      );
+      assert.equal(selector, declared(name.split("/")[0]), name);
+      if ("binding" in wire[name].op)
+        assert.throws(() => pqzDirectCalldata(wire[name], f.verifyVerdict), { code: "Argument" }, `${name}: signed`);
+      const { sig: _, ...unsigned } = f.verifyVerdict;
+      assert.throws(() => pqzDirectCalldata(direct(wire[name]), unsigned), { code: "Argument" }, name);
+      // PQP-0129: an entry nobody signs has the id of its call, another chain, token or proof another one
+      const q = direct(wire[name]);
+      if (!("requestSig" in q)) {
+        assert.equal(intentId, undefined, name);
+        assert.throws(() => pqzPoolIntentId(`0x${"07".repeat(32)}`, q), { code: "Argument" }, name);
+        continue;
+      }
+      ids += 1;
+      assert.equal(pqzPoolIntentId(chainUid, q), intentId, name);
+      for (const [c, r] of [
+        [`0x${"08".repeat(32)}`, q],
+        [chainUid, { ...q, token: `0x${"22".repeat(20)}` }],
+        [chainUid, { ...q, proof: `${q.proof}00` }],
+      ])
+        assert.notEqual(pqzPoolIntentId(c, r), intentId, name);
+    }
+    assert.equal(ids, 8);
+    assert.throws(() => pqzDirectCalldata(wire.verifyTransferAmount, f.verifyVerdict), { code: "Argument" });
   }
 });

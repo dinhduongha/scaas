@@ -132,6 +132,8 @@ fn chain_profile_of(key: &str, rpc: &str, p: Value, rows: &Value) -> (ChainProfi
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: match p["l1Fee"].as_str() {

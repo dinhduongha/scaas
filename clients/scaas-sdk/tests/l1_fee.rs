@@ -59,6 +59,8 @@ fn chain_profile(rpc: &str, l1_fee: Option<L1Fee>) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         family_params: None,

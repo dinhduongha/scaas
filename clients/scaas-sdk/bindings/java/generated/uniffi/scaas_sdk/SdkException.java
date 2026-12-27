@@ -1055,9 +1055,9 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
-     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
-     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
      */
     public static class KemKeyNotOwn extends SdkException {
       public KemKeyNotOwn(java.lang.String message) {
@@ -1207,6 +1207,44 @@ public class SdkException extends java.lang.Exception {
      */
     public static class StateFull extends SdkException {
       public StateFull(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+     * UA's own current record at the token's scope
+     */
+    public static class PayoutBundleNotCurrent extends SdkException {
+      public PayoutBundleNotCurrent(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden payout asked on a note-only request
+     */
+    public static class PayoutBundleRequired extends SdkException {
+      public PayoutBundleRequired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+     */
+    public static class PayoutBundleMismatch extends SdkException {
+      public PayoutBundleMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
+     * verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
+     */
+    public static class SignerPathUnconfigured extends SdkException {
+      public SignerPathUnconfigured(java.lang.String message) {
         super(message);
       }
     }

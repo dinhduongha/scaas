@@ -10,8 +10,8 @@
 /// Zether anonymity L4: the pool's calls into `scaas-ua`
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool;
-/// Zether anonymity L4 Task 8: `NAMED_ASP` lists
-#[cfg(feature = "zether-anon")]
+/// `NAMED_ASP` lists: Zether anonymity L4 Task 8, and a label's state over the window for both pools
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 mod pool_asp;
 /// Zether anonymity L4 Task 27: the auditor's scan
 #[cfg(feature = "zether-anon")]
@@ -62,6 +62,16 @@ pub use pool_notes::{
     ZetherAnonTaxDetail, ZetherAnonTaxPayment, ZetherAnonTaxReference,
 };
 /// Zether anonymity L4 Task 5: the pool's sealed records
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) mod pool_shelf;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod receive;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub use receive::{
+    AnonDedication, AnonOwed, AnonPayee, AnonPayeeTerms, AnonPaymentNotice, AnonReceive,
+    AnonReceiveCall, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
+};
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;
 #[cfg(feature = "pqz")]
@@ -70,6 +80,45 @@ pub(crate) mod pqz;
 mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::audit::{
+    PqzAnonAudit, PqzAnonAuditAmount, PqzAnonAuditDeposit, PqzAnonAuditLink, PqzAnonAuditRequest,
+    PqzAnonAuditSpend,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::availability::PqzAnonAvailability;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::complete::PqzAnonStepTwo;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::hidden::PqzAnonDepositHidden;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::public::{PqzAnonDepositPublic, PqzAnonPostAspRoot};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::ragequit::{
+    PqzAnonRagequit, PqzAnonRagequitHandoff, PqzAnonRagequitProve, PqzAnonRagequitSign,
+    PqzAnonRagequitTerms,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::receive::PqzAnonVersions;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::scan::{
+    PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
+    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::spend::{
+    PqzAnonAttempt, PqzAnonCarrier, PqzAnonPayout, PqzAnonRelayer, PqzAnonWithdraw,
+    PqzAnonWithdrawState,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::viewkey::{
+    PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
+    PqzAnonViewKey, PqzAnonViewScope,
+};
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "pqz")]
@@ -83,7 +132,7 @@ mod tax_seller;
 #[cfg(any(feature = "pqz", feature = "zether"))]
 mod tax_shared;
 #[cfg(feature = "pqz")]
-mod verdict;
+pub(crate) mod verdict;
 pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;
@@ -143,7 +192,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// The UA kind `zether-bls12381`.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "admin"))]
 pub(crate) const ZETHER_KIND: u16 = 0x0141;
 
 /// The Zether key's `<coin>` on an EVM chain: the network's SLIP-44, EVM 60 (CLI-SGN-0010).
@@ -439,6 +488,51 @@ mod order {
         "Depositor::of(",
     ];
 
+    /// The PQZ pool's (PQZ anonymity L4 Task 34; PQP-0117): what opens a note, a memo or a credit of the wallet's, or proves over it.
+    const PQZ_POOL_SOURCES: [(&str, &str); 8] = [
+        ("audit.rs", include_str!("pqz_pool/audit.rs")),
+        ("complete.rs", include_str!("pqz_pool/complete.rs")),
+        ("handoff.rs", include_str!("pqz_pool/handoff.rs")),
+        ("hidden.rs", include_str!("pqz_pool/hidden.rs")),
+        ("owed.rs", include_str!("pqz_pool/owed.rs")),
+        ("ragequit.rs", include_str!("pqz_pool/ragequit.rs")),
+        ("scan.rs", include_str!("pqz_pool/scan.rs")),
+        ("spend.rs", include_str!("pqz_pool/spend.rs")),
+    ];
+    const PQZ_POOL_FACADE: [&str; 9] = [
+        "held(&w",
+        "p.deposit(",
+        "p.link(",
+        "live(&w",
+        "spent(&w",
+        ".step_one(",
+        "body(&on",
+        "= prove(sdk",
+        ".heavy(",
+    ];
+    const PQZ_POOL_REQUESTS: [&str; 20] = [
+        "Tries::read(",
+        "history(",
+        "read_one(",
+        "read(&reader",
+        "reader.head(",
+        ".terms(",
+        "paid(&at",
+        "said(sdk",
+        "Fit::read(",
+        "scan(&on",
+        ".tip(",
+        "listing(sdk",
+        "front(sdk",
+        "reads_of(",
+        "Op::reads(",
+        ".reads(",
+        ".with_quote(",
+        "landed(sdk",
+        "= read(",
+        ".read_at_block(",
+    ];
+
     /// Every `(file, request)` that follows a decrypting call in its function.
     fn after_a_facade_call(sources: &[(&str, &str)]) -> Vec<(String, String)> {
         after(sources, &FACADE, &REQUESTS)
@@ -468,6 +562,20 @@ mod order {
     fn no_request_after_a_facade_call() {
         let bad = after_a_facade_call(&SOURCES);
         assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+    }
+
+    #[test]
+    fn no_request_after_a_decrypting_facade_call_in_p() {
+        let of = |s: &[(&str, &str)]| after(s, &PQZ_POOL_FACADE, &PQZ_POOL_REQUESTS);
+        let bad = of(&PQZ_POOL_SOURCES);
+        assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+        for (name, src) in PQZ_POOL_SOURCES {
+            let sees = |f: &&str| PQZ_POOL_FACADE.iter().any(|c| f.contains(c));
+            assert!(fns(src).iter().any(sees), "{name}: none seen");
+        }
+        let src =
+            "async fn f() {\n    let l = live(&w, n).await?;\n    let t = at.terms(b).await?;\n}\n";
+        assert_eq!(of(&[("t.rs", src)]).len(), 1);
     }
 
     /// The same of the pool's prepares; the guard finds a read put after the proof.

@@ -13,7 +13,7 @@ F = "vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-
 T = f"cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --features {F} --test confidential "
 MUTANTS = [
     ("decoys may be the holder or a real recipient",
-     [(Z, '"exclude": exclude, "count": decoys', '"exclude": Vec::<String>::new(), "count": decoys')],
+     [(Z, '"exclude": exclude, "count": count', '"exclude": Vec::<String>::new(), "count": count')],
      T + "zether_transfer_multi_pairs"),
     ("expectedPendingSeq taken from accSeq",
      [(Z, '"expectedPendingSeq": pending.to_string(), "validUntilBlock": valid_until_block.to_string()})),',

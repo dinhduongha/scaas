@@ -797,8 +797,8 @@ but the rules both share (the payment KEM record, the published request, a group
   [OPL-0001](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0001)): `poolSignRagequitHandoff` takes the owner's `op` and
   `proof` and the depositor's reads (`token`, `creator`, `leaf`, `readsAgreed`), no statement: it rebuilds op 12's, verifies the proof
   over it and signs. In the Rust crate alone, `check_ragequit_handoff` is that check without a signer, for the prepare, and returns the
-  statement. Both answer `Argument` for another statement and for a proof that fails. Nothing
-  calls `check_ragequit_handoff` yet: the SDK's prepare, which names that refusal `HandoffMismatch`, is L4's (SPECIFIED, PQP-0116).
+  statement (`PqzPoolToken::read` makes its token from the commands' form). Both answer `Argument` for another statement and for a
+  proof that fails, which the SDK's `pqz_anon_ragequit_sign` names `HandoffMismatch`.
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
   through the bounded reader (T22), ua-c, ua-py, ua-go, ua-cs, ua-cxx, ua-qt and ua-dart-frb over them (T23), all in `3d87329c1`;
   wasm32 and the CI cells per pool set (T24 `cc5e1ce0b`). A build at `n2816-kmax65536` (no pool) answers every pool command
@@ -890,6 +890,14 @@ requirements; the library's word checks stop a careless caller, never a forger. 
 A Rust reading layer outside the reference readers takes its endpoint list, failover, strict majority and the discovered-endpoint
 rule from `scaas-rpc` ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005), [CLI-RPC-0006](scaas-rpc.md#CLI-RPC-0006); BUILT for EVM in the crate);
 requirements 1 to 7 stay the reading layer's.
+
+**Requirement 7 covers the next run too** (Change 2026-12-27; controller call; owner: no, the owner may override;
+SPECIFIED; under [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): a refusal after a key was used is final for that run
+and never the ground for a request, in that run or a later one; a flag, a list or a checkpoint kept in the store that
+changes what is asked next counts as a request. In `ua-rs` the public checks are a call that takes no key, whose failure
+may lead to a request, and after the key there is one refusal. The pools' rules:
+[PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) and
+[ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078), their Changes of that day.
 
 Encryption to a public key is public: a debit's `pkT`, `pkA`, the op 7 legs' keys and the Zether `yTo` / `yAud` stay caller
 fields, and a wrong key is refused on chain.

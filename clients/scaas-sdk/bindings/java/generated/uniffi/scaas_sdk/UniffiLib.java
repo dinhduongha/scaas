@@ -2810,6 +2810,24 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_clone_pqzanonviewkey
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_pqzanonviewkey = findDowncallHandle("uniffi_scaas_sdk_fn_clone_pqzanonviewkey", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static long uniffi_scaas_sdk_fn_clone_pqzanonviewkey(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_clone_pqzanonviewkey.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_free_pqzanonviewkey
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_free_pqzanonviewkey = findDowncallHandle("uniffi_scaas_sdk_fn_free_pqzanonviewkey", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_free_pqzanonviewkey(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_free_pqzanonviewkey.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_clone_preparedorder
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_preparedorder = findDowncallHandle("uniffi_scaas_sdk_fn_clone_preparedorder", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
 

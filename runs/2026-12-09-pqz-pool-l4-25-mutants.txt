@@ -1,0 +1,21 @@
+# 25 mutants at commit f83b70a1c (name | outcome | test)
+at-request-written-pending | killed elsewhere | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib at_request_row_written_committed_before_the_request_leaves
+committed-row-droppable | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib drop_unsent_refuses_a_committed_row
+request-leaves-before-its-row | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib at_request_row_written_committed_before_the_request_leaves
+kept-requests-not-read-back | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib committed_resume_asks_the_same_request
+signed-form-over-a-hint | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib signed_form_row_carries_signed_form_over_empty_acc_hint
+store-only-signer-asked-in-abi | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_webauthn_signer_is_counted_and_asked_in_abi
+carrier-takes-the-rows-id | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_recomputes_the_id
+carrier-trusts-the-rows-copies | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_recomputes_the_id
+carrier-carries-another-token | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_recomputes_the_id
+carrier-carries-a-past-epoch | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_recomputes_the_id
+carrier-signed-form-of-a-pool-entry | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_recomputes_the_id
+result-used-against-the-chains-word | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_trusts_a_result_only_after_its_checks
+carrier-uses-a-verdict-about-to-end | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_trusts_a_result_only_after_its_checks
+job-without-the-proved-fee | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib step1_request_in_json_and_abi_carried_as_the_named_job
+duplicate-digest-read-as-a-refusal | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib carrier_follows_the_duplicate_digest_uid
+export-drops-a-committed-row | killed | ../../scripts/capped cargo test --locked --features user-profile,test-hooks --test user_profile export_carries_no_pending_row
+16 mutants, 15 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 25 mutants at commit f83b70a1c (name | outcome | test)
+at-request-written-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib op::tests::committed
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

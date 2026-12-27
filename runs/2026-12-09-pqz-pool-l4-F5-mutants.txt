@@ -1,0 +1,11 @@
+# F5 mutants at commit a704843f5 (name | outcome | test)
+taxed-pool-payment-under-the-pools-id | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib renewal_by_class
+taxed-payment-under-the-pools-tax-id | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib renewal_by_class
+taxed-entry-renewed-without-its-id | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib renewal_by_class
+taxed-pool-payment-renewed-by-its-pqz-auth | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib renewal_by_class
+zero-id-held | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib verifier_read_and_verdict_asked_of_the_chain
+tax-ids-swapped-at-the-read | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib verifier_read_and_verdict_asked_of_the_chain
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# F5 mutants at commit bad2eab2d (name | outcome | test)
+auditor-word-without-a-list | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_fit_before_the_proof
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -31,12 +31,18 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterSequenceTypeHistoryItem.INSTANCE.read(buf)
           );
-        case 11 -> new Event.StateChanged(FfiConverterLong.INSTANCE.read(buf)
+        case 11 -> new Event.PqzAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
+          FfiConverterString.INSTANCE.read(buf),
+          FfiConverterString.INSTANCE.read(buf),
+          FfiConverterTypePqzAnonNoteId.INSTANCE.read(buf),
+          FfiConverterTypePqzAnonNoteChange.INSTANCE.read(buf)
           );
-        case 12 -> new Event.ProfileIndexMismatch();
-        case 13 -> new Event.ProfileRollback();
-        case 14 -> new Event.ProfileDamaged();
-        case 15 -> new Event.ProfileKeychainStale();
+        case 12 -> new Event.StateChanged(FfiConverterLong.INSTANCE.read(buf)
+          );
+        case 13 -> new Event.ProfileIndexMismatch();
+        case 14 -> new Event.ProfileRollback();
+        case 15 -> new Event.ProfileDamaged();
+        case 16 -> new Event.ProfileKeychainStale();
         default ->
           throw new java.lang.RuntimeException("invalid enum value, something is very wrong!");
       };
@@ -79,6 +85,13 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
             + FfiConverterString.INSTANCE.allocationSize(account)
             + FfiConverterString.INSTANCE.allocationSize(chain)
             + FfiConverterSequenceTypeHistoryItem.INSTANCE.allocationSize(items));
+          case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) ->
+            (4L
+            + FfiConverterString.INSTANCE.allocationSize(account)
+            + FfiConverterString.INSTANCE.allocationSize(chain)
+            + FfiConverterString.INSTANCE.allocationSize(token)
+            + FfiConverterTypePqzAnonNoteId.INSTANCE.allocationSize(note)
+            + FfiConverterTypePqzAnonNoteChange.INSTANCE.allocationSize(change));
           case Event.StateChanged(var rev) ->
             (4L
             + FfiConverterLong.INSTANCE.allocationSize(rev));
@@ -140,21 +153,29 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterString.INSTANCE.write(chain, buf);
           FfiConverterSequenceTypeHistoryItem.INSTANCE.write(items, buf);
         }
-        case Event.StateChanged(var rev) -> {
+        case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) -> {
           buf.putInt(11);
+          FfiConverterString.INSTANCE.write(account, buf);
+          FfiConverterString.INSTANCE.write(chain, buf);
+          FfiConverterString.INSTANCE.write(token, buf);
+          FfiConverterTypePqzAnonNoteId.INSTANCE.write(note, buf);
+          FfiConverterTypePqzAnonNoteChange.INSTANCE.write(change, buf);
+        }
+        case Event.StateChanged(var rev) -> {
+          buf.putInt(12);
           FfiConverterLong.INSTANCE.write(rev, buf);
         }
         case Event.ProfileIndexMismatch() -> {
-          buf.putInt(12);
-        }
-        case Event.ProfileRollback() -> {
           buf.putInt(13);
         }
-        case Event.ProfileDamaged() -> {
+        case Event.ProfileRollback() -> {
           buf.putInt(14);
         }
-        case Event.ProfileKeychainStale() -> {
+        case Event.ProfileDamaged() -> {
           buf.putInt(15);
+        }
+        case Event.ProfileKeychainStale() -> {
+          buf.putInt(16);
         }
       };
     }

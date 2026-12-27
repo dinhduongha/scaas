@@ -708,3 +708,42 @@ async fn creation_code_runs_on_an_evm() {
         assert!(ask(to, None, ids(2), false).await.is_err(), "{to}");
     }
 }
+
+/// The keys of a read that follows the UAs `0..n`, each word confirmed and both parts of `len` bytes held, all read `by`.
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
+pub(crate) fn filled(n: u64, len: usize, by: &ReadBy) -> Keys {
+    let by = Evidence {
+        number: 1,
+        hash: [7; 32],
+        by: by.clone(),
+    };
+    let mut k = Keys {
+        cursors: Some(vec![0]),
+        followed: (0..n).map(ua).collect(),
+        ..Keys::default()
+    };
+    let ptr = Address::repeat_byte(3);
+    for u in k.followed.clone() {
+        let raw = pqzKeyOfCall::abi_encode_returns(&pqzKeyOfReturn {
+            version: 1,
+            ptr,
+            pqzPopHash: B256::repeat_byte(4),
+            proven: true,
+        });
+        k.answered(u, raw, &by);
+        for opening in [false, true] {
+            let of = PartOf {
+                ua: u,
+                version: 1,
+                ptr,
+                opening,
+            };
+            let mut bytes = vec![opening as u8; len.max(33)];
+            bytes[..32].copy_from_slice(&u);
+            let (bytes, hash) = (bytes.into(), [5; 32]);
+            let by = by.clone();
+            k.parts.insert(of, Part { bytes, hash, by });
+        }
+    }
+    k
+}

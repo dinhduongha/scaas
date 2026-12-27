@@ -11,24 +11,29 @@
 //! - every attempt before it was refused by name, for a reason that spends nothing, and not sent since: one in flight, lost or
 //!   refused for anything else is not opened, so one rebuild is open at a time, at the prepare and again at the submit.
 //!
+//! The attempts of a payment with decoys have the same legs in the same order ([`Earlier::kept`], [`slots`]): who saw two of them would
+//! else read its payees as the legs both have. The earlier legs are read from the message that attempt signed.
+//!
 //! At most one attempt lands because all carry one nonce of the contract. The earlier attempt stays an operation of its own,
 //! followed until its `validUntil` or its nonce ends it. UNAUDITED.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use super::hex;
 use super::row::Attempt;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use super::row::{names, refused, REJECTED};
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use super::state;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::{unhex, Prepared, Reads};
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::{Sdk, SdkError};
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use alloy::primitives::U256;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use std::sync::Arc;
 
 /// The payment a request builds again.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) struct Earlier {
     /// the operation it was named by
     row: state::Row,
@@ -42,7 +47,7 @@ pub(crate) struct Earlier {
 /// The operation `op` as the payment that `from` builds again on `contract`'s lane `batch` of `chain`. `Argument`: no such
 /// operation, or one of another chain, contract, sender, lane or struct than `names`; one that ended with its nonce spent:
 /// [`ended`]'s.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) async fn earlier(
     sdk: &Arc<Sdk>,
     op: &str,
@@ -80,7 +85,7 @@ pub(crate) async fn earlier(
 
 /// What became of the payment of the attempts `group` whose nonce is spent, each read from the chain: `PaymentLanded`: one of
 /// them landed; `PaymentNonceSpent`: none did (a cancel took the nonce); `PreparedStale`: not final yet.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
     use crate::events::OpState;
     let rows = state::rows(sdk).await?;
@@ -112,8 +117,41 @@ pub(crate) struct Opened {
     pub beside: Option<Vec<String>>,
 }
 
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 impl Earlier {
+    /// The UAs of the legs its signed message pays, in that order: a PQZ leg names its own, a Zether leg the key it is of.
+    fn legs(&self) -> Option<Vec<[u8; 32]>> {
+        let args = self.row.message.get("args")?;
+        let one = |leg: &serde_json::Value| match leg.get("yTo") {
+            Some(y) => {
+                let word = |k: &str| unhex(y.get(k)?.as_str()?).ok();
+                let all = ["x0", "x1", "y0", "y1"].into_iter().map(word);
+                let key: Option<Vec<Vec<u8>>> = all.collect();
+                scaas_ua::derive_ua(0x0141, &key?.concat(), false).ok()
+            }
+            None => {
+                let ua = leg.get("ua").or_else(|| leg.get("toUA"))?;
+                unhex(ua.as_str()?).ok()?.try_into().ok()
+            }
+        };
+        match args.get("legs").and_then(serde_json::Value::as_array) {
+            Some(l) => l.iter().map(one).collect(),
+            None => Some(vec![one(args)?]),
+        }
+    }
+
+    /// The legs a build of the same payment to `real` with `decoys` decoys takes over, in their order. Other payees or another count
+    /// is another payment: `LaneCommitted` while this one holds its nonce, `Argument` after.
+    pub(crate) fn kept(&self, real: &[[u8; 32]], decoys: u32) -> Result<Vec<[u8; 32]>, SdkError> {
+        let count = u64::from(decoys).checked_add(real.len() as u64);
+        self.legs()
+            .filter(|l| Some(l.len() as u64) == count && real.iter().all(|u| l.contains(u)))
+            .ok_or(match self.row.holds_nonce() {
+                true => SdkError::LaneCommitted,
+                false => SdkError::Argument,
+            })
+    }
+
     /// The lane's nonce `now` is still the earlier payment's. Spent: [`ended`]'s; `PreparedStale`: an endpoint behind the
     /// block the earlier payment was built on.
     pub(crate) async fn unspent(&self, sdk: &Arc<Sdk>, now: U256) -> Result<(), SdkError> {
@@ -170,5 +208,73 @@ impl Earlier {
             attempt: Attempt { group, tag },
             beside: Some(beside),
         }
+    }
+}
+
+/// A payee and what it is owed, before any tax and fee (decimal).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) type Owed = ([u8; 32], String);
+
+/// What makes a payment this one ([`Attempt`]'s tag is over it): it owes each of `owed` its amount under the payment id `id` on
+/// one lane and nonce: the chain UID, the token, the sender, the batch and the nonce.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn payment_words(
+    (chain_uid, token, from, batch, nonce): (&str, &[u8; 20], &[u8; 32], U256, U256),
+    mut owed: Vec<Owed>,
+    id: serde_json::Value,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
+    owed.sort_unstable();
+    let owed: Vec<_> = owed.iter().map(|(u, a)| (hex(u), a)).collect();
+    let all = (
+        chain_uid.to_ascii_lowercase(),
+        hex(token),
+        hex(from),
+        batch.to_string(),
+        nonce.to_string(),
+        owed,
+        id,
+    );
+    crate::confidential::json_bytes(&all)
+}
+
+/// `reads` with the nonce that the refused attempts of the payment hold taken as its own, and their ids; as they were where
+/// anything else holds it. `LaneCommitted`: another operation holds it beside them. `same`: whether a tag is the holder's of this payment. `holds`: the wallet's own verifier accepts the
+/// proof of a row the token refused for it.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) async fn reopened(
+    sdk: &Arc<Sdk>,
+    e: &Earlier,
+    reads: Reads,
+    same: impl Fn(&[u8]) -> Result<bool, SdkError>,
+    holds: impl Fn(&state::Row) -> bool,
+) -> Result<(Reads, Vec<String>), SdkError> {
+    e.unspent(sdk, reads.nonce().ok_or(SdkError::Internal)?)
+        .await?;
+    Ok(
+        match e.opens(reads.held(), |tag| same(&unhex(tag)?), holds)? {
+            Some(beside) if !e.alone(sdk, &beside).await? => return Err(SdkError::LaneCommitted),
+            Some(beside) => (reads.opened(), beside),
+            None => (reads, vec![]),
+        },
+    )
+}
+
+/// The attempt that `prepared` is of the payment of `tag`: the next of `e`'s, or a first one.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn attempt(
+    e: Option<&Earlier>,
+    prepared: &Prepared,
+    tag: String,
+    beside: Vec<String>,
+) -> Opened {
+    match e {
+        Some(e) => e.next(tag, beside),
+        None => Opened {
+            attempt: Attempt {
+                group: prepared.id(),
+                tag,
+            },
+            beside: None,
+        },
     }
 }
