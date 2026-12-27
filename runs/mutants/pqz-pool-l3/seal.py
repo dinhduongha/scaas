@@ -36,7 +36,7 @@ TASKS["seal"] = [
         "type 255",
     ),
     ("index-without-its-scope", _aad("record_aad(POOL_INDEX_RECORD, &PqzPoolRecordScope::Ua)"), _FORM, "another token"),
-    ("refusals-told-apart", [(_READ, "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))\n            .map_err(one_refusal)", "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))")], _FORM, "another wallet"),
+    ("refusals-told-apart", [(_READ, "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key(scope)?, &aad, s))\n            .map_err(one_refusal)", "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key(scope)?, &aad, s))")], _FORM, "another wallet"),
     ("name-without-its-pool", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, of]")], _NAMES, "assertion `left != right` failed"),
     ("name-without-its-item", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, chain_uid, token]")], _NAMES, "assertion `left != right` failed"),
     ("tag-without-a-fresh-prefix", [(_SEAL, "    let mut r = [0u8; 16];\n    OsRng.try_fill_bytes(&mut r).map_err(|_| Error::Rng)?;\n    tag(", "    let r = [0u8; 16];\n    tag(")], _TAG, "assertion `left != right` failed"),

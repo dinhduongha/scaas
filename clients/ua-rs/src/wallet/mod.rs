@@ -1486,7 +1486,20 @@ impl Wallet {
         chain_uid: [u8; 32],
         read: &crate::facade::pqz_pool::PqzPoolKemRead<'_>,
     ) -> Result<crate::facade::pqz_pool::PqzPoolViewImported> {
-        crate::facade::pqz_pool::view_import(&self.store, bytes, ua, chain_uid, read)
+        self.pqz_pool_view_import_if(bytes, ua, chain_uid, read, |_, _, _| true)?
+            .ok_or(Error::InternalFault)
+    }
+
+    /// [`Self::pqz_pool_view_import`], the secret kept only where `fits` takes the answer; else `None`.
+    pub(crate) fn pqz_pool_view_import_if(
+        &self,
+        bytes: &[u8],
+        ua: [u8; 32],
+        chain_uid: [u8; 32],
+        read: &crate::facade::pqz_pool::PqzPoolKemRead<'_>,
+        fits: impl FnOnce(&crate::facade::pqz_pool::Parsed, &[u64], &[u64]) -> bool,
+    ) -> Result<Option<crate::facade::pqz_pool::PqzPoolViewImported>> {
+        crate::facade::pqz_pool::view_import(&self.store, bytes, ua, chain_uid, read, fits)
     }
 
     /// The PQZ key of `account` / `index` at key version `version` (group 3g C8, ua-rs-sign T15o): version 0 is
