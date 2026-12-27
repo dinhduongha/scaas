@@ -19,7 +19,7 @@ fn scope(w: &World, tier: &str, version: Option<u64>) -> Value {
 }
 
 /// The shell line's descriptors: the profile's passphrase, the seed's, and the file `key` on 5.
-fn command(w: &World, options: &[&str], args: &[&str], key: Option<&str>) -> Command {
+pub fn command(w: &World, options: &[&str], args: &[&str], key: Option<&str>) -> Command {
     let on = |n: &str, t: &str| w.file(n, &format!("{t}\n"), 0o600);
     let mut c = Command::new("setsid");
     c.args([
@@ -43,7 +43,7 @@ fn command(w: &World, options: &[&str], args: &[&str], key: Option<&str>) -> Com
 }
 
 /// `scaas <options> <args>` with the seed open and no terminal, `stdin` whole on descriptor 0 (what it does not read is dropped).
-fn go(w: &World, options: &[&str], args: &[&str], stdin: &[u8], key: Option<&str>) -> Output {
+pub fn go(w: &World, options: &[&str], args: &[&str], stdin: &[u8], key: Option<&str>) -> Output {
     let mut p = command(w, options, args, key).spawn().unwrap();
     let mut say = p.stdin.take().unwrap();
     std::thread::scope(|s| {
@@ -77,7 +77,7 @@ pub fn between(
 
 /// The import `args` with `key` piped to descriptor 0 on a terminal of its own where `answer` is typed: its output, and how many
 /// bytes of the pipe it left unread.
-fn piped_on_a_terminal(w: &World, args: &[&str], key: &str, answer: &str) -> (Output, usize) {
+pub fn piped_on_a_terminal(w: &World, args: &[&str], key: &str, answer: &str) -> (Output, usize) {
     let on = |n: &str, t: &str| w.file(n, t, 0o600);
     let (p, q) = (
         on("p", &format!("{PPASS}\n")),
@@ -131,7 +131,7 @@ fn piped_on_a_terminal(w: &World, args: &[&str], key: &str, answer: &str) -> (Ou
     )
 }
 
-fn path(w: &World, name: &str) -> String {
+pub fn path(w: &World, name: &str) -> String {
     w.dir.join(name).to_str().unwrap().into()
 }
 
@@ -466,7 +466,7 @@ fn a_large_key_never_answers_its_own_notice() {
     assert_eq!(left, 0);
 }
 
-fn say(more: &[&str]) -> Value {
+pub fn say(more: &[&str]) -> Value {
     json!([&["confidential"], more].concat())
 }
 
@@ -690,7 +690,9 @@ fn no_spending_command_takes_a_view_handle() {
     for x in commands()["commands"].as_array().unwrap() {
         let has = |f: &str| x["flags"].as_array().unwrap().iter().any(|y| y == f);
         let sdk = x["sdk"].as_str().unwrap();
-        if has("view") {
+        // the PQZ pool's have their own test
+        let pqz = sdk.contains("::pqz_anon_view_") || sdk.starts_with("PqzAnonViewKey::");
+        if has("view") && !pqz {
             assert!(
                 sdk.contains("::zether_anon_view_") || sdk.starts_with("ZetherAnonViewKey::"),
                 "{sdk}"

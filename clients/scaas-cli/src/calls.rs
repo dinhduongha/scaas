@@ -631,6 +631,8 @@ fn ok() -> Out {
 
 /// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
 const ASP_LIST_MAX: u64 = 360_000;
+/// The same count of a PQZ pool's records, whose label is 64 bytes.
+const PQZ_ASP_LIST_MAX: u64 = 680_000;
 
 /// The reference string for a command that proves or checks a proof: the app's one call before its first (ZAP-0078's Change of
 /// 2026-12-22), made here because a command is a process of its own. A session makes it once.
@@ -650,16 +652,17 @@ struct AspFiles {
 }
 
 impl AspFiles {
-    /// `req` with the lists of `files`. A file that cannot be read or is too large is left out alone.
-    fn read(
-        mut req: ZetherAnonScanRequest,
+    /// The lists of `files`, as hex. A file that cannot be read or is too large is left out alone. `named`: the request has lists.
+    fn lists(
+        named: bool,
         files: Option<Vec<String>>,
-    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        max: u64,
+    ) -> Result<(Option<Vec<String>>, AspFiles), Fail> {
         let mut out = AspFiles::default();
         let Some(files) = files else {
-            return Ok((req, out));
+            return Ok((None, out));
         };
-        if req.asp.is_some() {
+        if named {
             return Err(Fail::cli(
                 "Argument",
                 "--asp-file: the request names lists of its own",
@@ -667,7 +670,7 @@ impl AspFiles {
         }
         let mut lists = vec![];
         for f in files {
-            match crate::config::read_bytes(&f, ASP_LIST_MAX) {
+            match crate::config::read_bytes(&f, max) {
                 Ok(b) => {
                     lists.push(crate::hex(&b));
                     out.handed.push(f);
@@ -675,11 +678,31 @@ impl AspFiles {
                 Err(e) => out.refused.push(json!({"file": f, "code": e.code()})),
             }
         }
-        req.asp = Some(ZetherAnonAspLists {
-            limit: ASP_LIST_MAX,
-            lists,
-        });
+        Ok((Some(lists), out))
+    }
+
+    /// `req` with [`Self::lists`] of `files`.
+    fn read(
+        mut req: ZetherAnonScanRequest,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        let (lists, out) = AspFiles::lists(req.asp.is_some(), files, ASP_LIST_MAX)?;
+        let limit = ASP_LIST_MAX;
+        req.asp = lists
+            .map(|lists| ZetherAnonAspLists { limit, lists })
+            .or(req.asp);
         Ok((req, out))
+    }
+
+    /// `asp`, or [`Self::lists`] of `files`, for a scan of a PQZ pool.
+    fn pqz(
+        asp: Option<PqzAnonAspLists>,
+        files: Option<Vec<String>>,
+    ) -> Result<(Option<PqzAnonAspLists>, AspFiles), Fail> {
+        let (lists, out) = AspFiles::lists(asp.is_some(), files, PQZ_ASP_LIST_MAX)?;
+        let limit = PQZ_ASP_LIST_MAX;
+        let read = lists.map(|lists| PqzAnonAspLists { limit, lists });
+        Ok((read.or(asp), out))
     }
 
     /// [`Self::read`] for the scan of the payment `r`.
@@ -712,26 +735,50 @@ impl AspFiles {
     }
 
     /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
-    fn shown(mut self, notes: &ZetherAnonNotes) -> Value {
-        let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);
-        let dropped = notes
-            .asp_refused
-            .iter()
-            .filter_map(|i| self.handed.get(*i as usize));
+    fn shown(self, notes: &ZetherAnonNotes) -> Value {
+        let older = ZetherAnonNoteState::SpendableOlderRoot;
+        let older = notes.notes.iter().any(|n| n.state == older);
+        self.put(json!(notes), &notes.asp_refused, older)
+    }
+
+    /// [`Self::shown`] of a PQZ pool's notes.
+    fn shown_pqz(self, notes: &PqzAnonNotes) -> Value {
+        let older = PqzAnonNoteState::SpendableOlderRoot;
+        let older = notes.notes.iter().any(|n| n.state == older);
+        self.put(json!(notes), &notes.asp_refused, older)
+    }
+
+    fn put(mut self, mut v: Value, dropped: &[u32], older: bool) -> Value {
+        let dropped = dropped.iter().filter_map(|i| self.handed.get(*i as usize));
         self.refused
             .extend(dropped.map(|f| json!({"file": f, "code": "AspListRefused"})));
         if !self.refused.is_empty() {
             crate::set(&mut v, "asp_files_refused", self.refused.into());
         }
-        if notes
-            .notes
-            .iter()
-            .any(|n| n.state == ZetherAnonNoteState::SpendableOlderRoot)
-        {
+        if older {
             crate::set(&mut v, "older_root", "spendable using an older root, at risk: spend before newer posts of the ASP push that root out".into());
         }
         v
     }
+}
+
+/// What is shown of the export `e` of a PQZ pool's view key: the SDK's `check`, terms and lines, and the rest of PQP-0114's row, which
+/// is the client's to say. A dedicated version's block and the versions before it are `confidential pqz-anon-versions`'.
+fn pqz_view_export(scope: &PqzAnonViewScope, e: &PqzAnonViewExport) -> Value {
+    let reads = match scope.tier {
+        PqzAnonTier::Full => "a full key reads all an incoming key may, and the spends, changes and hidden amounts of every note this seed built or received and of their lines, in every pool on every chain, past and future; a guessed amount of an own hidden deposit can be confirmed from it, and a public ragequit can link earlier steps of its line",
+        PqzAnonTier::Incoming => "an incoming key reads every note delivered to or opened for this UA's addresses of its scope and, on a token whose depositor can revoke, those notes' spends, their amounts and changes, and those of the other steps of their lines, the line's deposit amount included",
+    };
+    let covers = match scope.version {
+        Some(_) => "one payment KEM version: nothing delivered under another version reaches it, and its holder issues requests for the pools it carries alone",
+        None => "every payment KEM version of this seed, later ones included",
+    };
+    let terms = serde_json::from_str(&e.terms).unwrap_or_else(|_| json!(e.terms));
+    json!({"check": e.check, "terms": terms, "lines": e.lines, "means": [reads, covers,
+        "more may be inferred from the key with the chain's public data",
+        "its holder can issue requests in this UA's name and so direct payments away from it: a payer cannot check a request's address",
+        "two devices that issue requests for one UA do not see each other's `k`: let one of them issue, or two payers can be handed one address",
+        "it cannot be revoked; no withdraw is proved from it, and what this wallet refuses on a view handle binds this API, not the bytes"]})
 }
 
 fn key_shown() -> Value {
@@ -1295,6 +1342,60 @@ calls! { cx;
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
         js(sdk(cx)?.confidential().pqz_anon_dedications_confirm(req, entries).await?)
     };
+    // the PQZ pool's view key (PQP-0114, PQP-0122, PQP-0126)
+    "confidential pqz-anon-view-key-terms" "Confidential::pqz_anon_view_key_terms" {scope: PqzAnonViewScope, from: Option<H<Arc<PqzAnonViewKey>>>} => {
+        let terms = sdk(cx)?.confidential().pqz_anon_view_key_terms(scope.clone(), from.map(|f| f.0)).await?;
+        Out::Json(pqz_view_export(&scope, &terms))
+    };
+    "confidential pqz-anon-view-key-export" "Confidential::pqz_anon_view_key_export" {scope: PqzAnonViewScope, from: Option<H<Arc<PqzAnonViewKey>>>, out_file: String} @sign => {
+        if crate::config::taken(&out_file) {
+            return Err(Fail::cli("Argument", "--out-file: a new file is asked for"));
+        }
+        let (c, from) = (sdk(cx)?.confidential(), from.map(|f| f.0));
+        let terms = c.pqz_anon_view_key_terms(scope.clone(), from.clone()).await?;
+        cx.ask(json!({"export": pqz_view_export(&scope, &terms), "file": out_file}), "no key was exported")?;
+        // the `check` just shown: another key than that is refused
+        let key = c.pqz_anon_view_key_export(scope.clone(), from, terms.check.clone()).await?;
+        key.with(|b| crate::config::write_new(&out_file, b))?;
+        Out::Json(json!({"file": out_file, "scope": scope, "check": terms.check}))
+    };
+    "confidential pqz-anon-view-key-import-notice" "Confidential::pqz_anon_view_key_import_notice" {scope: PqzAnonViewScope} => named("notice", sdk(cx)?.confidential().pqz_anon_view_key_import_notice(scope)?);
+    "confidential pqz-anon-view-key-import" "Confidential::pqz_anon_view_key_import" {scope: PqzAnonViewScope, file: Option<String>} ["view-key"] @sign => {
+        let source = cx.key_source("view-key", file)?;
+        let c = sdk(cx)?.confidential();
+        let notice = c.pqz_anon_view_key_import_notice(scope.clone())?;
+        // `told` is this answer
+        let told = cx.ask(json!({"import": scope, "notice": notice}), "nothing was read").map(|()| true)?;
+        let key = source.read(scaas_ua::facade::pqz_pool::POOL_VIEW_KEY_MAX)?;
+        let v = c.pqz_anon_view_key_import(key, scope, told).await?;
+        let shown = json!(v.shown());
+        handle(v, shown)
+    };
+    "confidential pqz-anon-view-key-check-confirm" "Confidential::pqz_anon_view_key_check_confirm" {view: H<Arc<PqzAnonViewKey>>, check: String} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "check": view.0.shown().check, "compare": "with the check the exporting device showed"}), "the check is not confirmed")?;
+        sdk(cx)?.confidential().pqz_anon_view_key_check_confirm(view.0, check).await?;
+        ok()
+    };
+    "confidential pqz-anon-view-scan" "Confidential::pqz_anon_view_scan" {view: H<Arc<PqzAnonViewKey>>, token: String, asp: Option<PqzAnonAspLists>, asp_file: Option<Vec<String>>} => {
+        let (asp, files) = AspFiles::pqz(asp, asp_file)?;
+        Out::Json(files.shown_pqz(&sdk(cx)?.confidential().pqz_anon_view_scan(view.0, token, asp).await?))
+    };
+    "confidential pqz-anon-view-notes" "Confidential::pqz_anon_view_notes" {view: H<Arc<PqzAnonViewKey>>, token: String} => Out::Json(AspFiles::default().shown_pqz(&sdk(cx)?.confidential().pqz_anon_view_notes(view.0, token).await?));
+    "confidential pqz-anon-view-import-opening" "Confidential::pqz_anon_view_import_opening" {view: H<Arc<PqzAnonViewKey>>, token: String, opening: String} => js(sdk(cx)?.confidential().pqz_anon_view_import_opening(view.0, token, opening).await?);
+    "confidential pqz-anon-view-request" "Confidential::pqz_anon_view_request" {view: H<Arc<PqzAnonViewKey>>, token: String, version: u64, k: Option<u32>, hidden_payout: Option<bool>} @sign => {
+        let hidden = hidden_payout.unwrap_or(false);
+        cx.ask(json!({"request": view.0.scope(), "token": token, "version": version, "k": k, "hidden_payout": hidden,
+            "address": "the seed the key was exported from spends what is paid to it; a device that issues for the same UA does not see this `k`"}), "no request was issued")?;
+        named("request", sdk(cx)?.confidential().pqz_anon_view_request(view.0, token, version, k, hidden).await?)
+    };
+    "confidential pqz-anon-view-dedications-confirm" "Confidential::pqz_anon_view_dedications_confirm" {view: H<Arc<PqzAnonViewKey>>, entries: Vec<AnonDedication>} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "dedications": entries,
+            "note": "held to the registry's versions; nothing is kept, no version's use changes"}), "nothing was confirmed")?;
+        sdk(cx)?.confidential().pqz_anon_view_dedications_confirm(view.0, entries).await?;
+        ok()
+    };
+    "pqz-anon-view-key scope" "PqzAnonViewKey::scope" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.scope());
+    "pqz-anon-view-key shown" "PqzAnonViewKey::shown" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.shown());
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;

@@ -116,7 +116,7 @@ TASKS["5"] = [
     ),
     (
         "dedications-confirm-shows-a-count",
-        [(_CALLS, '"dedications": entries,', '"dedications": entries.len(),')],
+        [(_CALLS, '"key": req.key, "dedications": entries,', '"key": req.key, "dedications": entries.len(),')],
         _rx("a_restored_wallets_pqz_request_waits_for_its_dedications"),
         "right: 7",
     ),

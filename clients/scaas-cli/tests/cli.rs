@@ -358,7 +358,7 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 34] = [
+const PQZ_POOL_UNTIL_L6: [&str; 22] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
     "Confidential::pqz_anon_audit_export",
@@ -376,23 +376,11 @@ const PQZ_POOL_UNTIL_L6: [&str; 34] = [
     "Confidential::pqz_anon_replay",
     "Confidential::pqz_anon_scan",
     "Confidential::pqz_anon_versions",
-    "Confidential::pqz_anon_view_dedications_confirm",
-    "Confidential::pqz_anon_view_import_opening",
-    "Confidential::pqz_anon_view_key_check_confirm",
-    "Confidential::pqz_anon_view_key_export",
-    "Confidential::pqz_anon_view_key_import",
-    "Confidential::pqz_anon_view_key_import_notice",
-    "Confidential::pqz_anon_view_key_terms",
-    "Confidential::pqz_anon_view_notes",
-    "Confidential::pqz_anon_view_request",
-    "Confidential::pqz_anon_view_scan",
     "Confidential::pqz_anon_withdraw",
     "Confidential::pqz_anon_withdraw_next",
     "Confidential::pqz_anon_withdraw_owed",
     "Confidential::pqz_anon_withdraw_relayers",
     "Confidential::pqz_anon_withdraw_state",
-    "PqzAnonViewKey::scope",
-    "PqzAnonViewKey::shown",
 ];
 
 #[test]
@@ -3756,7 +3744,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 11] = [
+    const ELSEWHERE: [&str; 15] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3772,6 +3760,11 @@ fn every_signing_command_asks_first() {
         "confidential zether-anon-view-key-check-confirm",
         "confidential zether-anon-view-request",
         "confidential zether-anon-view-dedications-confirm",
+        // the PQZ pool's, with a key exported first (`pqz_view_key_tests`)
+        "confidential pqz-anon-view-key-export",
+        "confidential pqz-anon-view-key-check-confirm",
+        "confidential pqz-anon-view-request",
+        "confidential pqz-anon-view-dedications-confirm",
     ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
@@ -4042,6 +4035,8 @@ fn every_signing_command_asks_first() {
                 // asked before the file is opened
                 "confidential zether-anon-view-key-import" => zf(&["confidential", "zether-anon-view-key-import"],
                     json!({"scope": {"seed": seed, "ua": ua_id, "chain": "local", "token": token, "tier": "Incoming"}, "file": "none"})),
+                "confidential pqz-anon-view-key-import" => zf(&["confidential", "pqz-anon-view-key-import"],
+                    json!({"scope": {"seed": seed, "ua": ua_id, "chain": "local", "tier": "Incoming"}, "file": "none"})),
                 "confidential zether-tax-invoice" => {
                     let mut a = s(&["confidential", "zether-tax-invoice", "--stdout"]);
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
@@ -4797,6 +4792,10 @@ mod pool_world;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_receive_tests.rs"]
 mod pqz_receive_tests;
+
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_view_key_tests.rs"]
+mod pqz_view_key_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_world.rs"]
 mod pqz_world;

@@ -225,6 +225,10 @@ impl Served {
         let one = |d| json!({"public": public(d), "excluded": d.excluded});
         let l: Vec<Value> = self.deposits.iter().map(one).collect();
         let pages: Vec<&[Value]> = l.chunks(100).collect();
+        // no association
+        if self.step == 0 {
+            return PqzPoolDigest::default();
+        }
         let body = json!({"step": self.step, "pages": pages, "completions": []});
         root(&self.token, "poolAssociationTree", body)
     }
@@ -310,7 +314,10 @@ impl Served {
         Some(match <[u8; 4]>::try_from(d.get(..4)?).unwrap() {
             paymentKemCountCall::SELECTOR => be(of().count() as u64).to_vec(),
             paymentKemVersionsCall::SELECTOR => {
-                paymentKemVersionsCall::abi_encode_returns(&of().map(|k| k.1).collect())
+                let c = paymentKemVersionsCall::abi_decode(d).ok()?;
+                let all: Vec<u64> = of().map(|k| k.1).collect();
+                let (from, n) = (c.from.to::<u64>(), c.n.to::<u64>());
+                paymentKemVersionsCall::abi_encode_returns(&page(&all, from, n))
             }
             paymentKemAtCall::SELECTOR => {
                 let c = paymentKemAtCall::abi_decode(d).ok()?;
@@ -408,7 +415,7 @@ impl Served {
 pub fn word_at(v: &Value) -> W {
     let s = v.as_str().unwrap();
     match s.strip_prefix("0x") {
-        Some(h) => unhex(&format!("{h:0>64}")).try_into().unwrap(),
+        Some(h) => unhex(&format!("0x{h:0>64}")).try_into().unwrap(),
         None => s.parse::<alloy::primitives::U256>().unwrap().to_be_bytes(),
     }
 }
@@ -462,7 +469,7 @@ pub fn later(w: &World) {
 }
 
 /// The slot and the byte of `label` in the pinned layout of the token's own words, and of its pool's.
-fn token_row(label: &str) -> (W, usize) {
+pub fn token_row(label: &str) -> (W, usize) {
     row("pqz", label)
 }
 
@@ -563,7 +570,9 @@ pub fn deposited(s: &mut Served, v: u64, request: Option<&Value>) -> (u64, u32) 
         signers: &signers,
         ..Default::default()
     };
-    let out = me(kind).pool_call("poolDepositPublic", body.to_string().as_bytes(), &keys);
+    // the handle and the key are of one opened seed
+    let h = w.pqz_pool_spend(super::registry_world::ua(kind)).unwrap();
+    let out = h.pool_call("poolDepositPublic", body.to_string().as_bytes(), &keys);
     let out: Value = serde_json::from_str(&out.unwrap()).unwrap();
     s.land(&out["deposit"])
 }
@@ -579,7 +588,7 @@ pub fn nullifier(s: &Served, no: u64) -> Vec<u8> {
         "deposits": [{"depositNo": no.to_string(), "commitment": hex(&bytes_of(&d.commitment)), "leafIndex": d.leafIndex,
             "source": d.source, "status": d.status}],
         "sinkCredits": [], "own": [{"depositNo": no.to_string(), "salt": hex(d.salt.as_slice()), "denomination": d.denomination}],
-        "spends": [], "carries": [], "entries": [], "versions": []});
+        "spends": [], "carries": [], "entries": []});
     let r = call(&me(super::registry_world::MLDSA65), "poolRecover", &body);
     unhex(r["lines"][0]["nullifier"].as_str().unwrap())
 }
@@ -637,28 +646,34 @@ fn blob_ptr(no: u64) -> [u8; 20] {
     a
 }
 
-fn word_of(a: &[u8; 20]) -> W {
+pub fn word_of(a: &[u8; 20]) -> W {
     [&[0u8; 12][..], a].concat().try_into().unwrap()
 }
 
 /// The seed's UA of `kind` has its PQZ key at version 0 and holds `amount` of the token of `s`: one credit whose amount is public.
 pub fn holds(w: &World, s: &mut Served, kind: u16, amount: u64) {
-    let (ua, token) = (super::registry_world::ua(kind), s.token.clone());
+    let ua = super::registry_world::ua(kind);
     s.keys.push((ua, KEY_PTR));
-    let pk = super::registry_world::wallet().pqz_key(0, 0).unwrap().pk();
+    held(w, &s.token, ua, 0, amount);
+}
+
+/// `ua` has the seed's PQZ key `index` at version 0 and one credit of `amount` of `token`, public.
+pub fn held(w: &World, token: &str, ua: W, index: u32, amount: u64) {
+    let pk = super::registry_world::wallet().pqz_key(0, index).unwrap();
+    let (pk, ptr) = (pk.pk(), [KEY_PTR[0] + index as u8; 20]);
     let code = |a: [u8; 20], b: &[u8]| {
         let b = hex(&[&[0u8][..], b].concat());
         w.chain.lock().unwrap().code.insert(hex(&a), b);
     };
-    code(KEY_PTR, &pk);
-    let mut record = word_of(&KEY_PTR);
+    code(ptr, &pk);
+    let mut record = word_of(&ptr);
     record[11] = 1;
     let mut versions = [0u8; 32];
     versions[15] = 1;
     let mut credit = [0u8; 32];
     credit[12..20].copy_from_slice(&amount.to_be_bytes());
     credit[31] = 1;
-    put(&w.chain, &token, &token_row("psid").0, &PQZL_ID);
+    put(&w.chain, token, &token_row("psid").0, &PQZL_ID);
     put(
         &w.chain,
         World::REGISTRY,
@@ -675,10 +690,10 @@ pub fn holds(w: &World, s: &mut Served, kind: u16, amount: u64) {
         &be(0),
         &map_slot(&ua, &token_row("acct[U][7].pendingCount").0),
     );
-    put(&w.chain, &token, &account, &be(1));
+    put(&w.chain, token, &account, &be(1));
     put(
         &w.chain,
-        &token,
+        token,
         &map_slot(&be(0), &add(&account, 4)),
         &credit,
     );
