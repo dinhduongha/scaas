@@ -395,6 +395,13 @@ to do, and the rule below ends it for every entry.
   anything is signed, and for an entry built for its path (a withdraw, a taxed payment, a hidden deposit) before the
   scan opens anything and before anything is proved; a ragequit's proof binds no path and leaves the device only after
   it.
+- **What every own-account review says** (SPECIFIED; controller call 2026-12-28, from the review of the PQZ pool's
+  twin rule; owner: no, the owner may override; built for both pools by the PQZ pool's
+  [L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), Task 27). Beside the lines above: the account's other transactions
+  stand beside this one for good, and an account that sends both a deposit and the withdrawal of its note ties the two
+  through itself, so the pool hides nothing for that note. Where the wallet's own operation records hold a deposit
+  into the token's pool sent by this account (for a deposit's review, a withdrawal), the review says so and names
+  them. Those records alone are read, never a node, so a restored wallet shows the general line alone.
 - **What is built.** A withdraw, either form and either leg: `relayer = 0` and `fee = 0`, which the contract takes
   (ZAP-0020 (2)). The own account's id as `relayer` would bind nothing here, since `relayer` binds no sender; the PQZ
   pool names its own address because its contract checks the sender (PQP-0026). A taxed payment: the same, with no
@@ -418,6 +425,13 @@ to do, and the rule below ends it for every entry.
   so its review says that this gateway can tie its client to the own account's attempt. A taxed payment's retry is its
   two calls under the same payment id with the own account chosen; a hidden deposit's next attempt is a new call, as
   the status above has it.
+- **An own-account attempt while an earlier one may still land** (SPECIFIED; the same call and task). Its review says:
+  that attempt's relayer can land it first and take its fee; the account's transaction then fails on the spent
+  nullifier, costs its gas and still shows the account beside the call; and the block after which that attempt can no
+  longer land, since waiting for it at a final block avoids both. It says too, waiting or not, that a gateway given
+  any attempt of this operation knows its nullifier and so ties its client to the account. Tests and mutants: (5) and
+  (10) of the PQZ pool's ["The own account"](2026-11-30-pqz-anonymity-sdk.md#own-account), which run for this pool
+  too.
 - **`resend`** of an own-account attempt is the same bytes from the same or another own account. Another own account
   sends on the confirmation that names it (`Op::resend_linked`). The account that already sent a withdraw built for a
   gateway is asked nothing a second time: the link was confirmed for that account at its first send

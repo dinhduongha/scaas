@@ -24,7 +24,8 @@ Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 20
 owner's rulings of 2026-12-14 was re-reviewed (area L6) to no P0–P2 and reached `dev` in PR #108. Part E (lane S, Tasks
 20 to 24) was added on 2026-12-26 by controller calls and has
 had no review; Tasks 27 to 29 (the own account, a landed link proved again) were added on 2026-12-28
-and have had none either. Everything cryptographic below this layer is
+and read the same day by two fresh reviewers (areas A and E: no P0 or P1; nine P2 and nine P3, fixed in the text).
+Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: this is the PQZ pool; the classical
 Zether pool's L6 is [its own plan](2026-12-09-zether-anonymity-l6.md).
 
@@ -420,11 +421,19 @@ joins them, and one agent makes the commit on the round's branch; the lanes star
     choice for one operation, shown and confirmed first, never by `Auto`, never a fallback (Tasks 27 and 29). Taken
     with it on 2026-12-28: a first spend keeps `relayer` the account at fee 0 and not the Zether pool's `relayer = 0`
     (the token takes a named relayer's call from that address alone, and on an `OFFCHAIN` token the bound relayer
-    signs the verdict request); a hidden deposit's choice says which of its two steps the account sends.
+    signs the verdict request); a hidden deposit's choice says which of its two steps the account sends. After the
+    review of 2026-12-28: a call whose `prepare` proves takes the choice in its request, and the path alone carries it
+    for the public deposit and the ASP's root; the review's lines (a deposit and its withdrawal tied through one
+    account, an attempt that may still land) hold for both pools and the Zether pool's display moves in Task 27;
+    CLI-SDK-0042's check before the scan is built for a first spend of this pool on both paths; Task 27 runs before
+    Task 25.
 14. **A landed link proved again** (2026-12-28; PFS-0030's replacement, the withdrawer's side; Tasks 28 and 29): the
     call is for an `OFFCHAIN` token alone; its `PqzPoolLinkOpen` carries a last block of 0, so the item can never
     land; its output is an export of the auditor's kept evidence; `n` is never searched for where the scan holds no
-    note.
+    note. After the review of 2026-12-28: every word comes from the committed scan, read on as ordered pages, with no
+    read keyed by the nullifier and no key read of its own; the call, its command and its list row wait together for
+    the payment-from-state plan's Tasks E1, E2 and E3, and where those are not in the round's base nothing of them
+    enters the public surface.
 
 ---
 
@@ -1560,7 +1569,7 @@ payout's amounts.
 
 ### Task 25: The taxed payment from the pool in the SDK (PPX-0060; the taxed plan's Tasks PE1 to PE3; controller call 9)
 
-**Lane S**, after Task 24. **Files:** Part E's frame; the files the [taxed plan](2026-12-22-pqz-taxed-payment.md)
+**Lane S**, after Task 27. **Files:** Part E's frame; the files the [taxed plan](2026-12-22-pqz-taxed-payment.md)
 names for its Tasks PD0 to PD3 and PE1 to PE3.
 
 **What it is.** The taxed plan's Tasks PE1, PE2 and PE3 waited for the pool's L4 round. They run here, with the tasks
@@ -1577,29 +1586,48 @@ plan's text and the SDK as merged is a row for the controller, not a change made
   old → new in the body (Part E's frame); Task 13 gives it its binding row, Task 26 its command.
 - Task 24's cell for a taxed payout's amounts, where it waited for this operation, is closed here: its `NoRead` goes
   with the test that reads `N`, `T` and a hidden `F`.
+- The taxed payout takes the own account as Task 27 built the rule: its step A is a first spend, its taxed step B goes
+  with no fee leg, the choice is in the request and confirmed before the scan. The spec's test (1) for a taxed payout
+  and the mutant `own-account-pays-a-fee` on its step B run here.
 
-**Waits for:** Task 24 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
-round's base. Where they are not there this task waits, and with it Task 26's last step and lane B, whose Task 13
-starts from the join that carries lane S's last task (Task 28): no other command task of the round waits for the
-taxed payout.
+**Waits for:** Task 27 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
+round's base. Where they are not there this task waits, and with it Task 26's `T26-2` and lane B's Task 13, which
+starts from the join that carries lane S's last task of the round. Task 28 goes ahead of it in the lane, and no other
+command of the round waits for the taxed payout (Task 29's `T29-0` does not).
 
 **Steps:** Part E's steps, a commit a task of the taxed plan under that plan's commit names. **Closes:** PPX-0060 at
 the SDK, with that plan's list for its three tasks.
 
 ### Task 27: The own account sends every pool entry (PQP-0093 "The own account"; controller call 13)
 
-**Lane S**, after Task 25. **Files:** Part E's frame: `clients/scaas-sdk/src/op/pool_door.rs`, `src/op/quote.rs`,
-`src/op/submit.rs`, the pool's calls under `src/confidential/pqz_pool/` and `src/admin/`, with their tests. The three
-files under `src/op/` serve the Zether pool too: its tests stay green, and its rule is not edited here.
+**Lane S**, after Task 24 and before Task 25 (controller call 2026-12-28: the unconfirmed `Auto` send does not wait
+for the taxed payout). **Files:** Part E's frame: `clients/scaas-sdk/src/op/pool_door.rs`, `src/op/quote.rs`,
+`src/op/submit.rs`, the pool's calls under `src/confidential/pqz_pool/` and `src/admin/`, with their tests; for the
+review's lines the Zether pool's files that build an own-account review (`src/confidential/pool_withdraw.rs`,
+`pool_deposit.rs`, `pool_ragequit.rs`, `pool_tax.rs`) with their tests. The three files under `src/op/` serve the
+Zether pool too: its tests stay green, and nothing of its rule moves here but those lines.
 
 **Ruling.** The spec's paragraph ["The own account"](../specs/2026-11-30-pqz-anonymity-sdk.md#own-account) is this
-task's contract: its table says what moves, its nine tests and its mutants are this task's, at the SDK. Read at
-`2977dd645`, the code differs from it in five places: `Auto`'s payer sends step 1 where the chain profile lists no
-gateway, and step 2, the public deposit, the ragequit and the ASP's root where no gateway lists the entry
-(`pool_door::self_relays`; `a_signed_direct_entry_has_three_paths_or_none` holds that today and moves, old → new in
-the commit); a hidden deposit's `payer` counts as step 2's path with no display; none of those five entries asks the
-confirmation that names the account (`pool_door::admit` asks it of the Zether pool's alone); a first spend refuses a
-missing display only after its scan (`pqz_pool/spend.rs`); the linked `resend` is the Zether pool's alone.
+task's contract: its table says what moves, its ten tests and its mutants are this task's, at the SDK. Read at
+`2977dd645`, the code differs from it in these places:
+
+1. `Auto`'s payer sends step 1 where the chain profile lists no gateway, and step 2, the public deposit, the ragequit
+   and the ASP's root where no gateway lists the entry (`pool_door::self_relays`;
+   `a_signed_direct_entry_has_three_paths_or_none` holds that today and moves, old → new in the commit).
+2. A hidden deposit's `payer` counts as step 2's path with no display.
+3. None of those five entries asks the confirmation that names the account: `pool_door::admit` asks it of the Zether
+   pool's alone, and `Op::submit_linked` answers `Argument` for step 2, the public deposit, the ragequit and the ASP's
+   root.
+4. A first spend refuses a missing display only after its scan (`pqz_pool/spend.rs`).
+5. The linked `resend` is the Zether pool's alone, and the generic `Op::resend` moves step 2, a public deposit, a
+   ragequit and an ASP's root from a gateway to a payer's account with no question.
+6. CLI-SDK-0042's check before the scan is not built for a first spend of this pool on any path: no call of
+   `Reads::fits` under `pqz_pool/`; `Fit::takes` comes after the scan, answers `NoFittingPath` and passes a token with
+   no verifier side.
+7. The ragequit and step 2 have no field for the choice: the ragequit proves in its `prepare` and answers
+   `SubmitPathNone` at the submit.
+8. The own-account review has two builders: `pool_door::Way::lines` for the Zether pool, a `self-relay` line of its
+   own in the PQZ pool's withdraw; neither holds the spec's lines.
 
 **Required properties:**
 
@@ -1607,38 +1635,60 @@ missing display only after its scan (`pqz_pool/spend.rs`); the linked `resend` i
   after `SubmitPathNone`, `NoFreeRelayer`, a refusal or a timeout. Step 1 of a hidden deposit is a pool entry for this
   rule. A hidden deposit's choice says which of its two steps the account sends, and the account counts as step 2's
   path before step 1 only so chosen, confirmed, and with a quote that passes both caps.
-- **The confirmation** names the sending account and comes before any read of the pool for an entry built for its
-  path, and before anything is signed or leaves the device for an entry whose bytes are the same on every path. An
-  entry that names no sender is sent, and sent again by a second own account, only through the submit that names the
-  account.
+- **The choice is in the request** of every call whose `prepare` proves or reads the pool's pages for the entry, as a
+  field that names the account with its confirmation (the Zether pool's `own_account` is the twin); with no gateway
+  that takes the entry and no such field `prepare` answers `SubmitPathNone` before any proof. The path alone carries
+  it for the public deposit and the ASP's root, through the linked submit.
+- **The confirmation** names the sending account and comes before any read of the pool where the request carries the
+  choice, and before anything is signed or leaves the device for the public deposit and the ASP's root. An entry that
+  names no sender is sent again by any account that has not sent it, the own account after a gateway among them, only
+  through the linked resend with the confirmation that names it; the generic one answers `ConfirmationMissing`.
+- **The review's lines, one builder for both pools:** the general line on a deposit and its withdrawal, the named
+  deposits from the SDK's own operation rows with no request, the lines of an attempt made while an earlier one may
+  still land with that attempt's last block, and on an `OFFCHAIN` token the verifier service. The Zether pool's
+  reviews gain them in this task, through the same builder where the code allows it (`pool_door::Way::lines` today);
+  where it does not, the reason is in the task's record.
+- **CLI-SDK-0042 before the scan** for a first spend, on the gateway path and on the own account's: the row of the
+  entry's shape held to the cap before the scan opens anything, `GasAboveTxCap`, zero proofs, the pool's pages not
+  read. This is the one thing that moves on the gateway path. Step 0 reads the pool's other proving calls (the
+  ragequit, what a spend owes, step 2) against the rule: a departure there is a row for the controller, not built
+  here.
 - **What is built does not move for a first spend** (`relayer` the account, `fee = 0`) nor for what it owes. Step 1
-  goes at fee 0 with nothing bound; a taxed payout's step B, where Task 25 built it, with no fee leg.
+  goes at an envelope fee of 0 with nothing bound; the taxed payout is Task 25's, which follows this task.
 - **An own-account entry on another path** is `Argument` at the quote and at the submit alike; for every pool entry
   and path the two give one answer.
-- **Nothing else moves.** A gateway stays the default; a job-API submitter keeps its path; an operation outside the
-  pool keeps CLI-SDK-0009's `Auto`; the registry writes and the exclusion are not touched.
+- **Nothing else moves,** but the gas check above. A gateway stays the default; a job-API submitter keeps its path; an
+  operation outside the pool keeps CLI-SDK-0009's `Auto`; the registry writes and the exclusion are not touched.
 - **A record or call that moves** in the public surface is lane B's row (Task 13): named in the task's record, not
   written here. A call made public enters `PQZ_POOL_UNTIL_L6` as Part E's frame has it.
 
-- [ ] **Step 1: tests,** red first: the spec's (1) to (8) on the SDK tests' fake chain with a `PRECOMPILE` token; (9)
-  runs with Task 16's `OFFCHAIN` steps and is recorded as waiting where they are not in the round. Red: `Auto` with a
-  payer sends each of the five entries; a hidden deposit names a payer and step 1 goes out with no choice; an
-  own-account withdraw without its display is refused after the pool's pages were read.
-- [ ] **Steps 2–4:** the code; green, the Zether pool's own-account tests among them; G-low.
+- [ ] **Step 0:** read the pool's proving calls against CLI-SDK-0042 and the review builders of both pools; record
+  what is reused. A departure outside the eight above is a row for the controller.
+- [ ] **Step 1: tests,** red first: the spec's (1) to (8) and (10) on the SDK tests' fake chain with a `PRECOMPILE`
+  token, (1) without the taxed payout, which is Task 25's; (5) and (10) for the Zether pool too; (9) runs with Task
+  16's `OFFCHAIN` steps and is recorded as waiting where they are not in the round. Red: `Auto` with a payer sends
+  each of the five entries; a hidden deposit names a payer and step 1 goes out with no choice; an own-account withdraw
+  without its display is refused after the pool's pages were read; a ragequit given to a gateway is resent by a
+  payer's account unasked; a first spend above the cap is refused after its scan.
+- [ ] **Steps 2–4:** the code; green, the Zether pool's own-account tests among them (those that read a review move
+  with its new lines, old → new in the commit); G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=27`), the spec's, one change each: `own-account-by-auto`,
   `own-account-after-none`, `step-two-payer-unchosen`, `own-account-link-not-asked`, `own-account-link-after-scan`,
   `own-account-reads-an-announce`, `own-account-pays-a-fee`, `first-spend-at-relayer-zero`, `own-account-quote-only`,
-  each killed by its test.
+  `proof-before-path-none`, `own-account-resend-not-asked`, `own-account-next-review-silent`,
+  `own-account-review-without-the-tie`, `first-spend-gas-after-scan`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T27: the own account sends every pool entry`.
 
-**Closes:** the spec's paragraph at the SDK; its commands are Task 29's. **Waits for:** Task 25 (one lane; the taxed
-payout's calls exist).
+**Closes:** the spec's paragraph at the SDK, the taxed payout's part with Task 25; its commands are Task 29's. **Waits
+for:** Task 24 (one lane).
 
 ### Task 28: A landed link proved again (PFS-0030; PQP-0116's row; controller call 14)
 
-**Lane S**, after Task 27. **Files:** Part E's frame: the pool facade of `clients/ua-rs` only where the read below
-finds a check missing (the prover is built: `PqzPoolSpend::prove_link`); the call's file under
-`clients/scaas-sdk/src/confidential/pqz_pool/` with its tests, and that pool's key read.
+**Lane S**, after Task 27, the lane's last task. **Files:** Part E's frame: the pool facade of `clients/ua-rs` only
+where the read below finds a check missing (the prover is built: `PqzPoolSpend::prove_link`); the call's file under
+`clients/scaas-sdk/src/confidential/pqz_pool/` with its tests; one test in the pool's forge tests
+(`smartcontracts/evm/test/pqz/pool/`) and one in the prover's pool tests (`pqz-core/pqzh/ligero/tests/`), tests alone:
+no contract and no file under `pqzh/ligero/src` moves, so no full gate, the prover's affected step.
 
 **Ruling.** The spec's paragraph ["A landed link proved again"](../specs/2026-11-30-pqz-anonymity-sdk.md#link-again)
 is this task's contract. Nothing of `pqz-core`, no statement, no vector and no contract moves: the proof is op 14's,
@@ -1648,11 +1698,13 @@ over the record's own words.
 
 - **One call,** for the spend handle, its inputs the token and the nullifier of an own spend. No secret, no
   ciphertext, no key and no number is an input.
-- **Rebuilt from state and the seed alone:** the record's words, the stored ciphertext, the auditor of the record's
-  epoch and its key at the recorded version from one read at a final block; `ρ_l`, the encryption seed, the nullifier
-  and `n` from the seed and the wallet's committed scan. A wallet restored from its seed makes the item after a scan,
-  with nothing kept from the first proof. The key at a recorded version is a read this task adds: the pool's key store
-  holds the current version alone.
+- **Rebuilt from the committed scan and the seed alone:** the call runs the pool's scan on to a final block as ordered
+  pages and takes the record's words, the stored ciphertext, the auditor of the record's epoch and its key at the
+  recorded version from what that scan committed (`Kept::key`, the pointer cache; each is kept at `2977dd645`); `ρ_l`,
+  the encryption seed, the nullifier and `n` from the seed and that scan. No read keyed by the nullifier, no pointer
+  read and no key read of its own: the requests are the same whichever own nullifier is named. A key the scan has not
+  been given makes the call wait, nothing proved. A wallet restored from its seed makes the item after a scan, with
+  nothing kept from the first proof.
 - **Held before the proof:** the link landed; the token is `OFFCHAIN`; the derived commitment is the record's; the
   ciphertext made again equals the stored bytes. Each failure is the spec's named refusal with zero proofs.
 - **The item:** another proof with fresh randomness over a `PqzPoolLinkOpen` whose relayer and fee recipient are 0 and
@@ -1661,23 +1713,30 @@ over the record's own words.
   call are the same whatever its outcome (CLI-SDK-0010).
 - **The review before the proof** says what handing the item over shows, and a declined review proves nothing.
 
-- [ ] **Step 0:** read `prove_link` and the SDK's `owed` build of a link at the task's base and record what this call
-  reuses; a property the spec does not give is a row for the controller.
+- [ ] **Step 0:** read `prove_link` and the SDK's `owed` build of a link at the task's base, which takes its words
+  from the committed pages already, and record what this call reuses; a property the spec does not give is a row for
+  the controller.
 - [ ] **Step 1: tests,** red first, the spec's: the item after a restore, imported, verified and read by the auditor's
   reader with `n` equal to the landed read's and shown as not the landed one; two calls, two proof hashes, one
-  ciphertext; after the auditor's rotation; the item's call refused by the token at every block; the trace and the
-  key-use count; each refusal with zero proofs.
+  ciphertext; after the auditor's rotation; two own nullifiers from one committed position, one request trace, no read
+  keyed by a nullifier; the key-use count; each refusal with zero proofs. At the token, one forge test: `mtxPoolLink`
+  with a last block of 0 on a link not yet landed reverts `PoolExpired`, and with the current block lands (the
+  control). At the prover, one test: one random seed and one witness with two context words give unrelated first
+  commitments on op 14.
 - [ ] **Steps 2–4:** `ua-rs` first where a check is missing, then the SDK; green; G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=28`): `link-proof-sender-from-caller`, `link-proof-landable`,
   `link-proof-current-key`, `link-proof-ciphertext-unchecked`, `link-proof-before-landing`, `link-proof-searches-n`,
-  `link-proof-on-view-handle`, `link-proof-fixed-randomness`, each killed by its test.
+  `link-proof-on-view-handle`, `link-proof-fixed-randomness`, `link-proof-read-by-nullifier`, each killed by its
+  test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T28: a landed link proved again`.
 
-**Waits for:** Task 27 (one lane). The item's form and the reader that imports a replacement are the
-[payment-from-state plan](2026-12-27-payment-from-state.md)'s Tasks E2 and E3: where they are not in the round's base,
-the call is built to its proof and its refusals, and the item's form with the import test waits for that merge,
-recorded as waiting. **Closes:** PFS-0030's replacement on the withdrawer's side; its command is Task 29's, its list
-row Task 13's.
+**Waits for:** Task 27 (one lane; not Task 25, which it passes where that one waits). And, whole, for the
+[payment-from-state plan](2026-12-27-payment-from-state.md)'s Tasks E1, E2 and E3 in the round's base: the record's
+proof hash, the item's form and the reader that imports a replacement. Where they are not there this task does not run
+in the round: no call enters the public surface or `PQZ_POOL_UNTIL_L6`, Task 29's `T29-1` and Task 13's row for it are
+not written, and the task after that merge adds the call, its command and its list row together, under this task's
+properties. **Closes:** PFS-0030's replacement on the withdrawer's side; its command is Task 29's, its list row Task
+13's.
 
 ## Part F — the tax commands (lane C)
 
@@ -1759,7 +1818,7 @@ step A before its confirmation. **Commits** `pqz-pool L6 T26-0: a record input f
 in a flag`, `T26-1: the tax commands through the binary`, `T26-2: the pool's taxed payout`.
 
 **Last step, with `T26-2`** (the one end of L4's exception; Task 2, Task 10 and controller call 8 point here; since
-2026-12-28 it is made with Task 29's last commit, whose calls enter the constant after Task 25's):
+2026-12-28 it is made as Task 29's last step says, with the lane's last command commit):
 `PQZ_POOL_UNTIL_L6` in `tests/cli.rs` is empty and deleted, and `one_command_per_sdk_call_both_ways` is green with
 no pool file left out of `sdk_calls`. The lane's order puts Tasks 10 and 16 before it and Task 25's call enters the
 constant only with its join, so nothing can enter after. Where Task 16 has not run in the round (controller call
@@ -1769,13 +1828,17 @@ constant only with its join, so nothing can enter after. Where Task 16 has not r
 
 **Files:** Modify `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `tests/cli.rs`.
 
-**Waits for:** Tasks 6, 7, 8, 10 and 26's `T26-2` (the commands it changes); Tasks 27 and 28 joined into lane C.
+**Waits for:** `T29-0`: Tasks 6, 7, 8 and 10 (the commands it changes) and Task 27 joined into lane C; not the taxed
+payout, whose command takes the option in whichever of `T26-2` and `T29-0` comes second. `T29-1`: Task 28 joined, so
+the payment-from-state plan's Tasks E1 to E3 in the round's base; where Task 28 does not run, neither does `T29-1`.
 
 **Required properties:**
 
 - **One way a command, no new global option** (the Zether plan's Task 26, one frame for both pools): where the SDK's
-  request carries the choice, the flag derived from that field; where the path alone carries it, the built `--path`
-  naming the account and no second flag. A relayer option beside it is the SDK's `Argument`.
+  request carries the choice, which is every command whose call proves or reads the pool's pages, the flag derived
+  from that field; where the path alone carries it, the public deposit's and the ASP root's commands, the built
+  `--path` naming the account and no second flag. A relayer option beside it is the SDK's `Argument`. A resend on the
+  own account of an entry a gateway was given goes through the linked resend's command and its prompt.
 - **The CLI adds no logic.** It prints the SDK's review line that names the account and what the chain ties to it,
   asks apart from the review's confirm, and passes the printed address and no other (Task 7's linked calls, for every
   entry now). `--yes` answers that prompt as Task 7 has it, until question 1 is answered. On `SubmitPathNone` it
@@ -1790,20 +1853,23 @@ constant only with its join, so nothing can enter after. Where Task 16 has not r
 
 - [ ] **Step 1: tests,** red first, in `tests/cli.rs` on the fake chain with no gateway: each pool command with its
   option lands after `y` at the account's prompt and sends nothing after `n`; the address passed is the printed one;
-  without the option `SubmitPathNone` by name, the two ways printed, zero sends; the option beside a relayer,
-  `Argument`; a hidden deposit with the account chosen for step 2 alone; under `--json` the same codes. The link's
-  command: `n`, zero proofs and no output; `y`, the item, which the audit import's command reads; a view handle and a
-  link not landed, each by its name.
+  the SDK's review lines are printed whole before the prompt; without the option `SubmitPathNone` by name, the two
+  ways printed, zero sends and zero proofs; the option beside a relayer, `Argument`; a hidden deposit with the account
+  chosen for step 2 alone; a ragequit given to a gateway and resent on the own account, asked again; under `--json`
+  the same codes. The link's command (`T29-1`): `n`, zero proofs and no output; `y`, the item, which the audit
+  import's command reads; a view handle and a link not landed, each by its name.
 - [ ] **Steps 2–4:** the code; green; G-cli.
 - [ ] **Step 5: Mutants** (`POOL_TASK=29`): `cli-own-account-not-the-printed-one`, `cli-own-account-on-none` (the CLI
   adds the option itself after `SubmitPathNone`), `cli-own-account-prompt-skipped`,
   `cli-link-proof-before-the-answer`, `cli-link-proof-sent`, each killed by its test.
 - [ ] **Step 6: Commits** `pqz-pool L6 T29-0: the own account's option`, `T29-1: the link's command`.
 
-**Last step, with `T29-1`.** Task 26's last step is made here: Tasks 27 and 28 enter `PQZ_POOL_UNTIL_L6` after Task 25
-does, so the constant is empty and deleted with this task's last commit, and every pointer to "Task 26's last step"
-reads so. **Closes:** both rules at the CLI. Task 18's run sends by the own account, chosen and confirmed. Task 17
-moves the component docs' lines with the built code.
+**Last step, with the lane's last command commit.** Task 26's last step is made with whichever of `T26-2`, `T29-0` and
+`T29-1` the round runs last: by then every name lane S entered into `PQZ_POOL_UNTIL_L6` has left with its command, the
+constant is empty and deleted, and every pointer to "Task 26's last step" reads so. A call of Task 25 or Task 28 that
+does not run in the round is not public and never entered the constant, so nothing stays for it. **Closes:** both
+rules at the CLI. Task 18's run sends by the own account, chosen and confirmed. Task 17 moves the component docs'
+lines with the built code.
 
 ## Part D — what waits for the verifier service, docs, the round
 
@@ -1940,7 +2006,7 @@ not write it. No two tasks of one lane run at once.
 |---|---|---|
 | **C**, the CLI | `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; the runner `runs/2026-12-09-pqz-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 5, 9; 4, 6, 7, 8, 10; 11, 12; 16; 26; 29; 15; 18 |
 | **B**, the bindings and the wrappers' record | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `ffi/`, `bindings/`; `tests/binding.rs` once lane S has ended; `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | 14; 13 |
-| **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 25, 27, 28 |
+| **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 27, 25, 28 |
 
 Every task owns its own `runs/mutants/pqz-pool-l6/<n>.py` and its record. Task 1 writes in two lanes' files
 (`tests/cli.rs` and `tests/binding.rs`): it is joined before lane S's first commit that names a call in
@@ -1952,7 +2018,8 @@ goes back to the lane that owns the file.
 lane C's `PQZ_POOL_UNTIL_L6`. So the controller merges a finished task of lane S into lane C's branch at a task
 boundary, never into `pqz-pool-l6` itself; lane C's first commit on it adds the call's name to its list (the count old
 → new), and the name leaves with its command (Tasks 4, 8, 10, 26). `pqz-pool-l6` receives lane S's code with lane
-C's next join, and Task 13 starts from the join that carries lane S's last task (Task 28 since 2026-12-28).
+C's next join, and Task 13 starts from the join that carries lane S's last task of the round (Task 28; Task 25
+where Task 28 does not run, Task 27 where neither does).
 
 | Task | Lane | Waits for, in this plan | May run beside |
 |---|---|---|---|
@@ -1968,19 +2035,19 @@ C's next join, and Task 13 starts from the join that carries lane S's last task 
 | 11 | C | 6, 7, 8 | lane S or 13 |
 | 12 | C | 6, 7, 8 | lane S or 13 |
 | 16 | C | 6, 7, 8; the `OFFCHAIN` steps in the merged L4, else the later merge its text names | lane S or 13 |
-| 26 | C | 3; the file form where the Zether round has not built it; its last step: 25 joined into lane C | lane S or 13 |
-| 29 | C | 6, 7, 8, 10 and 26's `T26-2`; 27 and 28 joined into lane C; it holds the lane's last step in the place of Task 26 | 13 |
+| 26 | C | 3; the file form where the Zether round has not built it; `T26-2`: 25 joined into lane C | lane S or 13 |
+| 29 | C | `T29-0`: 6, 7, 8, 10 and 27 joined into lane C; `T29-1`: 28 joined, so the payment-from-state plan's Tasks E1 to E3 in the round's base; the lane's last step goes with the last of `T26-2`, `T29-0`, `T29-1` the round runs | lane S or 13 |
 | 15 | C | 4–10, 16 where it has run, 26, 29 | 13 |
 | 14 | B | L3 Tasks 23 and 23b merged | lanes C and S |
-| 13 | B | 1 joined; lane S ended, its code in `pqz-pool-l6`; open point 5 for the JS build alone | lane C |
+| 13 | B | 1 joined; lane S ended, its code in `pqz-pool-l6`; the link's row: 28 has run, else no row; open point 5 for the JS build alone | lane C |
 | 17 | — | every lane joined | — |
 | 18 | C | 1 … 15; L4 Task 36 | nothing heavy on the machine |
 | 19 | — | every task | — |
 | 20 | S | nothing of this plan to start; its commit and its Step 5 after Task 1 is joined (`tests/binding.rs`, the runner) | lanes C and B |
 | 21, 22, 23, 24 | S | the task before it (one lane) | lanes C and B |
-| 25 | S | 24; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base | lanes C and B |
-| 27 | S | 25 | lanes C and B |
-| 28 | S | 27; the item's form and its import test: the payment-from-state plan's Tasks E2 and E3 in the round's base | lanes C and B |
+| 27 | S | 24 | lanes C and B |
+| 25 | S | 27; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base | lanes C and B |
+| 28 | S | 27; whole: the payment-from-state plan's Tasks E1, E2 and E3 in the round's base, else it does not run in the round | lanes C and B |
 
 Every task waits for L4 in `dev` (PQP-0107; owner 2026-12-09, Q1), which on 2026-12-26 it is not: the draft is a
 branch, and on 2026-12-27 it still is. Task 26's commits `T26-0` and `T26-1` read only what `41467b71c` holds (the
@@ -2110,6 +2177,6 @@ points the plan found.
 | PQP-0116's replacement opening on the payer's side (PQP-0039) | 21, 8, 13 | controller call 2026-12-26 |
 | PQP-0038 "The list's bytes" as a vector row | 22 | controller call 2026-12-26 |
 | PQP-0093 "The own account": every pool entry by the user's own account, chosen and confirmed | 27, 29, 13 | controller call 13 |
-| PFS-0030's replacement on the withdrawer's side: a landed link proved again | 28, 29, 13 | controller call 14; the item's form: the payment-from-state plan's Tasks E2 and E3 |
+| PFS-0030's replacement on the withdrawer's side: a landed link proved again | 28, 29, 13 | controller call 14; waits whole for the payment-from-state plan's Tasks E1 to E3 |
 | ABS-0017 an auditor's read of a balance entry | 23, 10, 13 | controller call 2026-12-26; a list auditor's cells with the auditor-by-sender plan's Task 4 |
 | PQP-0035 the pool's scan: a hidden payout on an opening token; an `msig` auditor; an own-key token's auditor; a taxed payout's amounts | 23 (the payout), 24, 10 | controller calls 2026-12-26; the refusals until then are the L4 plan's Task 33 |
