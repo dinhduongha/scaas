@@ -323,10 +323,10 @@ library RegulatedLib {
         IRegulatedToken.TaxRate storage t = $().taxRate;
         uint32 eff = effectiveRate();
         uint64 eta = ratePpm <= eff ? 0 : uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
-        (uint16 version, uint16 row, uint64 from) = Versions.next(t.version, t.eta, eta);
+        (uint16 version, uint16 row, uint64 from) = Versions.next(t.version, t.eta, eta, ratePpm == eff);
         (t.ratePpm, t.pendingPpm) = eta == 0 ? (ratePpm, uint32(0)) : (eff, ratePpm);
         (t.eta, t.version) = (eta, version);
-        $().taxRateRows[row] = TaxRateRow(ratePpm, from);
+        if (row != 0) $().taxRateRows[row] = TaxRateRow(ratePpm, from);
         emit IRegulatedToken.TaxRateSet(ratePpm, from);
     }
 

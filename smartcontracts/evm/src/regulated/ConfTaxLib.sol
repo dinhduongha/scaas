@@ -20,7 +20,7 @@ import {IOpenFactory} from "../factory/IOpenFactory.sol";
 ///         matured pending value folds in first; a change that tightens nothing applies at once and clears the pending one;
 ///         any other waits the factory's `noticePeriod()`. The views fold too, whatever the features say, so a change
 ///         announced before its feature was disabled still matures (PTX-0014). Every change writes the row of its version, which
-///         no payment writes and no later change once it was in force (PFS-0010).
+///         no payment writes and no later change once it was in force; a call with the words in force takes none (PFS-0010).
 library ConfTaxLib {
     /// @dev PTX-0006: the ids 1 to 16 for the life of the token, used or retired.
     uint8 internal constant MAX_TAX_CLASSES = 16;
@@ -62,20 +62,23 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (c.terms, c.pending) = (cur, next);
         }
-        _classRow(id, c, next, eta);
+        _classRow(id, c, cur, next, eta);
         (c.eta, c.retiresAt) = (eta, 0);
         emit IConfidentialTax.ConfTaxClassSet(id, cur, next, eta);
     }
 
-    /// @dev PFS-0010: the version of the change to `next` and its row, before `c.eta` is written.
+    /// @dev PFS-0010: the version of the change from `cur` to `next` and its row, before `c.eta` is written.
     function _classRow(
         uint8 id,
         RegulatedLib.TaxClassState storage c,
+        IConfidentialTax.TaxTerms memory cur,
         IConfidentialTax.TaxTerms memory next,
         uint64 eta
     ) private {
-        (uint16 version, uint16 row, uint64 from) = Versions.next(c.version, c.eta, eta);
+        bool same = keccak256(abi.encode(next)) == keccak256(abi.encode(cur));
+        (uint16 version, uint16 row, uint64 from) = Versions.next(c.version, c.eta, eta, same);
         c.version = version;
+        if (row == 0) return;
         // a block's time and a notice period of at most 30 days: 48 bits hold it
         RegulatedLib.$().taxClassRows[id][row] =
             RegulatedLib.ClassRow(next.mode, next.taxRateLo, next.taxFloor, next.taxRateHi, next.taxCap, uint48(from));
@@ -256,8 +259,8 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (r.minAmt, r.pendingMinAmt) = (cur, next);
         }
-        (uint16 version, uint16 row, uint64 from) = Versions.next(r.minAmtVersion, r.minAmtEta, eta);
-        r.minAmtRows[row] = RegulatedLib.MinAmtRow(next, from);
+        (uint16 version, uint16 row, uint64 from) = Versions.next(r.minAmtVersion, r.minAmtEta, eta, next == cur);
+        if (row != 0) r.minAmtRows[row] = RegulatedLib.MinAmtRow(next, from);
         (r.minAmtVersion, r.minAmtEta) = (version, eta);
         emit IConfidentialTax.ConfMinAmtSet(cur, next, eta);
     }
@@ -295,16 +298,18 @@ library ConfTaxLib {
             eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
             (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor) = (rate_, floor_, ratePpm, floor);
         }
-        _feeFloorsRow(r, ratePpm, floor, eta);
+        _feeFloorsRow(r, ratePpm, floor, eta, ratePpm == rate_ && floor == floor_);
         r.feeFloorsEta = eta;
         emit IConfidentialTax.ConfFeeFloorsSet(rate_, floor_, ratePpm, floor, eta);
     }
 
     /// @dev PFS-0010, as `_classRow`: before `r.feeFloorsEta` is written.
-    function _feeFloorsRow(RegulatedLib.RegulatedStorage storage r, uint32 ratePpm, uint64 floor, uint64 eta) private {
-        (uint16 version, uint16 row, uint64 from) = Versions.next(r.feeFloorsVersion, r.feeFloorsEta, eta);
+    function _feeFloorsRow(RegulatedLib.RegulatedStorage storage r, uint32 ratePpm, uint64 floor, uint64 eta, bool same)
+        private
+    {
+        (uint16 version, uint16 row, uint64 from) = Versions.next(r.feeFloorsVersion, r.feeFloorsEta, eta, same);
         r.feeFloorsVersion = version;
-        r.feeFloorsRows[row] = RegulatedLib.FeeFloorsRow(ratePpm, floor, from);
+        if (row != 0) r.feeFloorsRows[row] = RegulatedLib.FeeFloorsRow(ratePpm, floor, from);
     }
 
     /// @notice PFS-0010, as `classAt`.

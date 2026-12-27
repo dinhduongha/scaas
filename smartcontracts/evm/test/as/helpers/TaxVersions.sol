@@ -40,8 +40,8 @@ abstract contract TaxVersions is Test {
         _never(s, 1);
         uint64 now_ = uint64(block.timestamp);
 
-        _put(s, 0); // the first words, at once
-        _began(0, now_);
+        _put(s, 0); // a class's first words, at once; the others' words in force already: no version
+        if (s == What.CLASS) _began(0, now_);
         _shown(s, 0, 0);
 
         vm.warp(now_ += 1 hours);
@@ -70,10 +70,27 @@ abstract contract TaxVersions is Test {
         vm.warp(now_ = eta + 1);
         _shown(s, 0, 0);
 
-        _put(s, 5); // two in one block, and the same words again
+        _put(s, 5); // and the same words again
         _began(5, now_);
         _put(s, 5);
-        _began(5, now_);
+        _shown(s, 0, 0);
+        _put(s, 4); // two versions in one block
+        _began(4, now_);
+        _shown(s, 0, 0);
+
+        _put(s, 9); // the words in force over a waiting change: it is cancelled, no version
+        eta = now_ + WAIT;
+        vm.warp(now_ += 1 hours);
+        _put(s, 4);
+        _shown(s, 0, 0);
+        vm.warp(now_ = eta + 1);
+        _shown(s, 0, 0);
+
+        _put(s, 7); // the words of a matured change again: its version stays
+        vm.warp(now_ += WAIT);
+        _began(7, now_);
+        vm.warp(now_ += 1 hours);
+        _put(s, 7);
         _shown(s, 0, 0);
 
         _wait(0); // a notice period of 0: a raise is in force for the next call
@@ -90,13 +107,13 @@ abstract contract TaxVersions is Test {
         _wait(WAIT);
         _put(s, 3);
         vm.warp(block.timestamp + WAIT);
-        _put(s, 3);
+        _put(s, 2);
         (bytes memory first, uint64 from) = _at(s, 1);
         _storeVersion(s, type(uint16).max - 1);
 
         uint256 snap = vm.snapshotState();
-        _put(s, 2); // the last number, at once
-        _ended(s, 2, uint64(block.timestamp));
+        _put(s, 1); // the last number, at once
+        _ended(s, 1, uint64(block.timestamp));
         vm.revertToState(snap);
 
         uint64 eta = uint64(block.timestamp) + WAIT;
@@ -110,7 +127,8 @@ abstract contract TaxVersions is Test {
     }
 
     function _ended(What s, uint64 v, uint64 from) private {
-        for (uint64 w = v - 1; w <= v + 1; ++w) {
+        _put(s, v); // the words in force need no number
+        for (uint64 w = v - 1; w <= v + 1; w += 2) {
             try this.putVersion(s, w) {
                 fail("version 65,536");
             } catch (bytes memory e) {
@@ -142,7 +160,7 @@ abstract contract TaxVersions is Test {
         uint16 n = uint16(values.length);
         (bytes memory w, bytes memory p, uint64 eta_, uint16 version) = _view(s);
         assertEq(version, n, "the version in force");
-        assertEq(w, _words(s, values[n - 1]), "the words in force");
+        assertEq(w, _words(s, n == 0 ? 0 : values[n - 1]), "the words in force");
         assertEq(p, eta == 0 ? _none(s) : _words(s, pending), "the waiting words");
         assertEq(eta_, eta, "their time");
         for (uint16 i; i < n; ++i) {
