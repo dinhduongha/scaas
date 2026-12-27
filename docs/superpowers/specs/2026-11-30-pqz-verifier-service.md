@@ -576,6 +576,37 @@ checks it (D-V3).
 
 <a id="VS-0026"></a>**VS-0026 — Outside this spec.** Client side: anonymity spec [PQP-0097](2026-11-30-pqz-anonymity-sdk.md#PQP-0097).
 
+<a id="VS-0027"></a>**VS-0027 — The link proof store, an option of a signer** (owner 2026-12-27; SPECIFIED, nothing
+built). The proof of a pool link is calldata only, and a proof, and only a proof, may live outside state
+([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). A setting `link_keep`, off by default, lets a signer keep it.
+Whether an operator turns it on, what it keeps and whether it loses it is the operator's own matter: the option
+promises nothing, and nothing in a client or a contract relies on it.
+
+- **Kept, public data only:** for each request of entry `mtxPoolLink` the signer answered valid (its record final
+  `ok`; a member: its part), one item: `chainId`, `token`, the call's named arguments and the proof. No
+  authentication, subject, address or time.
+- **Served by** the link's state key and the hash of its proof: `GET
+  /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`, `linkKey` the state key of the link's record as the token
+  computes it from the nullifier, `proofHash` the verdict's, which the link's record holds once it landed
+  ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)). `200` the item, `abi.encode` of one typed struct (VS-0007's
+  rules); `404 UNKNOWN_LINK_PROOF` for none: the option off, the item never kept, dropped or lost. None is a normal
+  answer. No authentication (VS-0021); the route is rate limited as the other routes (VS-0024), reads no chain, checks
+  no proof and signs nothing.
+- **Bounds, as settings:** an item is at most what step 3 admitted for the request; `link_keep_bytes` bounds all items
+  together (no default: the option does not start without it) and `link_keep_secs` an item's age (0: no end). An item
+  that does not fit is not kept and the verdict is answered as always. A full store keeps no new item until an old one
+  ends: with `link_keep_secs` 0 whoever fills it first holds it, which "no promise" covers.
+- **Stated** where the operator publishes its endpoints (VS-0065): on or off, nothing more. No backup, no warning, no
+  guarantee.
+- **No key, no decryption** (VS-0060, VS-0062): the reader verifies an item against words of current state before it
+  uses its own key, so a wrong item, another link's or none costs availability only (CTR-PQZ-0081). **VS-0023 is
+  unchanged** for every record, result and row; the item is a copy held apart. - *Build tests (with VS-0080's):* an
+  `ok` link record leaves one item, fetched by its key with the request's arguments and proof byte for byte; a
+  `refused` one, another entry's, and any with the option off leave none, and the route answers `404`; two valid
+  requests of one link with different proofs are both kept, each under its hash; a full store keeps no new item and
+  changes no verdict; an item past `link_keep_secs` is gone; a fetch makes no RPC call, no proof check and no
+  signature (counted) and is `RATE_LIMITED` above the rate.
+
 ## 7. Transport 2: a mailbox
 
 <a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they expire and

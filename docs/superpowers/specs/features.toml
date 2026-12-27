@@ -649,6 +649,18 @@ b = "dev"
 a = "–"
 
 [[feature]]
+name = "A payment is found from contract state"
+specs = ["2026-12-27-payment-from-state.md"]
+plans = ["2026-12-27-payment-from-state.md"]
+note = "Owner 2026-12-27 (ARCH-POS-0049): every credit leads to its payment (Zether index for every transfer, PQZ origin in the blob), old tax terms kept by version, the order record stores its order, the verifier fee by version (`NONE_FEE` removed), a pool link's proof hash in state on an `OFFCHAIN` token, a shield's payer in state, the latest reference of each administrative act. Nothing built; reviewed 2026-12-27 (two Fable areas, findings verified), the fixes are in the text"
+
+[[feature.part]]
+s = "F–C–"
+p = "F–C–"
+b = "–"
+a = "–"
+
+[[feature]]
 name = "The node"
 rules = ["node/README.md"]
 note = "Rules only; each spec above has its node part. No dedicated review. The pools' node specs are in the pool rows"

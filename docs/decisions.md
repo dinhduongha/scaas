@@ -125,6 +125,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0046](decisions/ARCH-POS-0046.md) | An EVM chain without EIP-2537 refuses classical Zether; no software BLS12-381 verify is built for it | current | yes |
 | [ARCH-POS-0047](decisions/ARCH-POS-0047.md) | A wait caused by what a node answers is a stated limit, never a P0 to P2 finding | current | yes |
 | [ARCH-POS-0048](decisions/ARCH-POS-0048.md) | At a set other than the default, a high gas or size figure is not a finding | current | yes |
+| [ARCH-POS-0049](decisions/ARCH-POS-0049.md) | A payment is found from contract state; an event or log is an index aid | current | yes |
 
 ## 2. Node — General
 

@@ -44,7 +44,7 @@ EIP-2537 on the chain with the verifier contracts.
 | Z-R10 | The per-seller tax-account mapping is set under bit 34 `TAX_ACCOUNT` (R21 of the PQZ spec, for Zether): a power with no scalar and no scope, contract-only (an `msig` UA counts; replaced, owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): any holder, narrowed by the token's holder level). Bit 21 `MODERATE` is not used and stays as built | [ZTX-0002](#ZTX-0002), PTX-0008, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md) |
 | Z-R11 | `minAmt` is one value per token, set and changed by the holder of bit 23 `TAX` (R25, for Zether): no creation field and no field of a class; a decrease applies at once, a raise waits the notice period. Its purpose is the relayer's floor under a hidden percentage fee | [ZTX-0002](#ZTX-0002), PTX-0005 |
 | Z-R12 | At every taxed payment the tax account and a hidden-fee payee take the fee-leg seat; the payee is not read (R22, for Zether) | [ZTX-0022](#ZTX-0022) |
-| Z-R13 | The terms an earlier payment was proven against are not kept in state after its class changed: the record holds the class id | [ZTX-0023](#ZTX-0023) |
+| Z-R13 | The terms an earlier payment was proven against are not kept in state after its class changed: the record holds the class id. **Reversed (owner 2026-12-27):** they are kept, by version ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010)); as built until that lands | [ZTX-0023](#ZTX-0023) |
 | Z-R15, Z-R16 | Replaced by Z-R17. First: the request optional with a token setting that required it; then per-seller tax classes under bit 34 and no standing request | [ZTX-0003](#ZTX-0003) |
 | Z-R17 | **The contract never sees or checks a seller's request** (R29 of the PQZ spec and its PTX-0015, for Zether; it replaces Z-R6, Z-R7, Z-R15 and Z-R16). The payer names a live class of the token, bound by the proof; the entry checks that the class is live and the proof that the tax meets it. No request struct, signature, setting or per-seller class exists on chain. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. Bit 34 holds the seller's tax account only | [ZTX-0003](#ZTX-0003), PTX-0015 |
 | Z-R14 | `ua-rs` keeps its opaque `msig` member call beside a new checked one (R26); accepted, not to be closed. A Zether payer and seller have one key each, so on this route it reaches only an `msig` that signs the relaying envelope | [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), §6.4 |
@@ -1047,6 +1047,16 @@ from state it already has.**
   id, the parties and `payId`, and no `N` or rate computed from them; whoever estimates `N` from `T` (§7.1) needs
   the words of the landing time, which state gives only while the class is unchanged. Ruled (owner 2026-12-22,
   Z-R13): the terms of an earlier payment are not kept in state after its class changed.
+- **Changed (owner 2026-12-27; SPECIFIED, nothing built).** A payment is found from contract state
+  ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). (1) Z-R13 is reversed: every word a tax setter can change keeps
+  its versions in state, the payment records the versions it was proven against, and the readers and the rebuild below
+  take the terms from state ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010) to
+  [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). (2) The credit index and the tax record become the index and
+  the record of every transfer entry, under general names ([PFS-0001](2026-12-27-payment-from-state.md#PFS-0001),
+  [PFS-0002](2026-12-27-payment-from-state.md#PFS-0002)). (3) A payment from the pool writes the index too, its word
+  the spend's nullifier, so a receiver has one walk ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007)). (4) The
+  record's flags say whether the public fee was charged ([PFS-0017](2026-12-27-payment-from-state.md#PFS-0017)). Until
+  that is built this rule describes the contract.
 - **Rebuilding a past statement: every word a setter can change has a source of the landing** (PTX-0034's rule
   for Zether), never the value in force now. The terms (block words 3 to 9: the class's words, `minAmt`, the
   fee floors), which bits 23 and 33 change and state does not keep (Z-R13): the named arguments in the
@@ -1706,7 +1716,8 @@ ZAP-0054's Change of 2026-12-22 already names family `zether-pool` for the envel
 stored form, commit-reveal (Z-R9); the mapping's bit is 34
 `TAX_ACCOUNT` (Z-R10); `minAmt` is set under bit 23 (Z-R11); **O1**, the credit seats: as applied (Z-R12, R22 of
 the PQZ spec); **O2**, the words an earlier payment was proven against: not kept in state after the class changed
-(Z-R13), with the reader rule of ZTX-0023; the opaque member call of `ua-rs` stays (Z-R14); **the contract never
+(Z-R13, reversed by the owner on 2026-12-27: [PFS-0010](2026-12-27-payment-from-state.md#PFS-0010)), with the
+reader rule of ZTX-0023; the opaque member call of `ua-rs` stays (Z-R14); **the contract never
 sees a seller's request**: the payer names a live class, the invoice is off chain, and the earlier rulings on a
 request (its fields, its signer, the setting that required it, per-seller classes) are replaced (Z-R17).
 
