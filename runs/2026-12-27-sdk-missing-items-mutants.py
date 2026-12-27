@@ -3,7 +3,7 @@
 DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kept with), TABLE (CTR-ZTH-0034, Change of
 2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof),
 NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request), DECOYS (ARCH-POS-0015: the decoy list is
-one read of one block).
+one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -25,6 +25,7 @@ MSIG = "clients/scaas-sdk/src/account/msig.rs"
 ZETHER = "clients/zether-prover/src/zether.rs"
 PREPARED = "clients/scaas-sdk/src/op/prepared.rs"
 CONF = "clients/scaas-sdk/src/confidential/"
+SUBMIT = "clients/scaas-sdk/src/op/submit.rs"
 
 
 def sdk(target, name):
@@ -268,6 +269,132 @@ TASKS["DECOYS"] = [
         ],
         sdk("--test account", "decoys_over_the_line"),
         "3 answers of the pool",
+    ),
+]
+
+_H = CONF + "hold.rs"
+_PAIR = "&& it.accounts.iter().any(|a| self.accounts.contains(a))"
+_END = "    if w.len() == 32 && U256::from_be_slice(&w) > nonce {\n        return Ok(Some(a.number));"
+_AGAIN = "                crate::confidential::hold::again(&sdk, &prepared).await?;\n"
+_KEPT = """        if !self.committed.is_empty() {
+            return Err(SdkError::LaneCommitted);
+        }
+"""
+
+
+def hold(name, test="--test confidential"):
+    return sdk(test, name)
+
+
+TASKS["HOLD"] = [
+    (
+        "hold-by-equal-nonce",
+        [(_H, "            && holds(it.class, self.class, self.pqz, ordered)", "            && false")],
+        hold("a_pooled_confidential_operation_holds_its_account"),
+        'left: "Argument"',
+    ),
+    (
+        "hold-by-equal-nonce-pqz",
+        [(_H, "            && holds(it.class, self.class, self.pqz, ordered)", "            && !self.pqz")],
+        hold("a_pooled_confidential_operation_holds_its_account", "--test confidential_pqz"),
+        'left: "Argument"',
+    ),
+    (
+        "hold-by-lane",
+        [(_H, _PAIR, _PAIR + "\n            && ordered")],
+        hold("an_operation_in_another_batch_holds_the_account"),
+        'left: "Ok"',
+    ),
+    (
+        "hold-ended-at-the-head",
+        [
+            (
+                _H,
+                "    let choice = final_block(&chain_profile);",
+                "    let _ = final_block(&chain_profile);\n    let choice = scaas_rpc::pool::BlockChoice::Latest;",
+            ),
+            (_H, _END, _END.replace("a.number", "0")),
+        ],
+        hold("a_mined_operation_holds_until_the_final_block"),
+        'right: "LaneCommitted"',
+    ),
+    (
+        "hold-ended-above-the-words",
+        [(_H, ".filter(|(n, _)| *n > block)", ".filter(|(n, _)| *n > block && false)")],
+        hold("what_landed_above_the_words_still_holds"),
+        'left: "Ok"',
+    ),
+    (
+        "hold-after-the-proof",
+        [(PREPARED, _KEPT, "")],
+        hold("a_pooled_confidential_operation_holds_its_account"),
+        'left: "Argument"',
+    ),
+    (
+        "hidden-deposit-outside-the-hold",
+        [(_H, '        "mtxPoolDepositHidden" => Some(Class::Debit),\n', "")],
+        hold("confidential::pool_deposit::tests::a_hidden_pool_deposit_holds_and_is_held", "--lib"),
+        'left: "Ok"',
+    ),
+    (
+        "hold-refuses-its-own-retry",
+        [(PREPARED, "            && !r.committed.iter().any(retry)\n", "            && (true || r.committed.iter().any(retry))\n")],
+        hold("a_retry_a_rebuild_and_a_cancel_pass_the_hold"),
+        "the same message",
+    ),
+    (
+        "hold-over-another-account",
+        [(_H, _PAIR, "")],
+        hold("another_account_or_contract_is_not_held"),
+        'right: "Ok"',
+    ),
+    (
+        "hold-over-another-contract",
+        [(_H, "            && it.contract.eq_ignore_ascii_case(&self.contract)\n", "")],
+        hold("another_account_or_contract_is_not_held"),
+        "LaneCommitted",
+    ),
+    (
+        "shield-holds-the-account",
+        [(_H, '        "mtxPoolDepositHidden" =>', '        "mtxShield" | "mtxPoolDepositHidden" =>')],
+        hold("a_public_operation_is_built_beside_a_held_one"),
+        "LaneCommitted",
+    ),
+    (
+        "roll-over-holds-nothing",
+        [(_H, "        (_, Debit) | (Roll | OwnRoll, OwnRoll) => true,", "        (Debit, Debit) => true,\n        (Roll | OwnRoll, Debit | OwnRoll) => false,")],
+        hold("a_held_roll_over_holds_a_debit"),
+        'left: "Ok"',
+    ),
+    (
+        "other-lane-roll-over-built",
+        [(_H, "        (Debit | OwnRoll, Roll) => !ordered,", "        (Debit | OwnRoll, Roll) => false,")],
+        hold("a_roll_over_is_held_from_another_lane_only"),
+        'left: "Ok"',
+    ),
+    (
+        "roll-over-account-from-the-sender",
+        [(_H, "        (Class::Debit, _) => vec![from.to_ascii_lowercase()],", "        (_, None) => vec![from.to_ascii_lowercase()],\n        (Class::Debit, _) => vec![from.to_ascii_lowercase()],")],
+        hold("a_roll_over_holds_the_account_it_rolls"),
+        'left: "Ok"',
+    ),
+    (
+        "direct-roll-over-ended-by-another-s",
+        [(_H, "    if !sent && field(", "    if field(")],
+        hold("a_direct_roll_over_holds_until_its_own_end"),
+        "another's moved it",
+    ),
+    (
+        "direct-roll-over-never-ended-by-its-transaction",
+        [(_H, "TxState::Final { number, .. } => return Ok(Some(number)),", "TxState::Final { .. } => {}")],
+        hold("a_direct_roll_over_holds_until_its_own_end"),
+        "true final",
+    ),
+    (
+        "hold-not-asked-at-submit",
+        [(SUBMIT, _AGAIN, "")],
+        hold("two_prepared_before_either_is_submitted"),
+        'left: "Ok"',
     ),
 ]
 

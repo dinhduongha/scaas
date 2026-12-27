@@ -377,14 +377,17 @@ impl super::Confidential {
                     _ => vec![],
                 };
                 let op7 = matches!(d.form, Form::Multi { .. });
-                // the words first (§9.4): every check of them runs before anything else is read or proven
+                // OPL-0005: what keeps it back, before the words, so that what ended by now is in them
+                let batch = dec(&json!(d.batch))?;
+                let held = super::hold::debit(&sdk, &d.chain, (&t, "pqz"), &ua, Some(batch)).await?;
+                // then the words (§9.4): every check of them runs before anything else is read or proven
                 let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, &others).await?;
                 let offchain = sfield(&r.slot0, "pqzVerifyMode") == 1;
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
-                let batch = dec(&json!(d.batch))?;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
                 let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
+                    .held_by(held.over(r.block))
                     .with_quote(&sdk, &d.chain, &d.signer, t)
                     .await?;
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof

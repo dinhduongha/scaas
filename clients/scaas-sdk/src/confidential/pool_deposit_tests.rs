@@ -790,3 +790,67 @@ async fn held(d: &D, uas: &[W]) -> (Vec<Option<u64>>, usize) {
     let rows = crate::op::state::rows(&d.r.s).await.unwrap();
     (out, rows.len())
 }
+
+/// OPL-0005 (3): a pool's hidden deposit debits the account, so it holds and is held as a debit is, by `sendCounter` in place of a
+/// nonce: another deposit and an unshield, both ways. What nothing followed to its end, as an imported row, holds until the final
+/// block has passed its counter or its nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_pool_deposit_holds_and_is_held() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    d.r.c.lock().unwrap().timestamp = d.r.s.now();
+    let api = d.r.api();
+    let q = hidden(&d, 100).await;
+    let deposit = || api.zether_anon_deposit_hidden(q.clone());
+    let unshield = || {
+        api.prepare_zether_unshield(crate::confidential::ZetherUnshield {
+            seed: d.r.seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: d.r.token.clone(),
+            batch: "0".into(),
+            recipient: format!("0x{}{}", "00".repeat(12), &RECIPIENT[2..]),
+            amount: "1".into(),
+            valid_until_block: FAR,
+            envelope: crate::wallet::Envelope {
+                valid_until: d.r.c.lock().unwrap().timestamp + 60,
+                mode: 0,
+                relayer: None,
+                fee: "0".into(),
+                fee_recipient: None,
+            },
+            table_bits: Some(18),
+            bound_bits: Some(20),
+        })
+    };
+    assert_eq!(code(unshield().await), "Ok", "control");
+    let op = d.send(&deposit().await.unwrap()).await;
+    assert_eq!(code(unshield().await), "LaneCommitted");
+    assert_eq!(code(deposit().await), "LaneCommitted");
+    let mut row = crate::op::state::row(&d.r.s, &op).await.unwrap();
+    row.state = "imported".into();
+    crate::op::state::put(&d.r.s, &row).await.unwrap();
+    assert_eq!(code(deposit().await), "LaneCommitted", "imported");
+    // the counters' word of the account, `sendCounter` one further
+    let ua = w(match &row.pool.as_ref().unwrap().ends {
+        crate::op::row::Ends::Deposit { ua, .. } => ua,
+        e => panic!("{e:?}"),
+    });
+    let root = add(&zether_prover::state::ROOT, 8);
+    let at = add(&super::super::words::map_slot(&ua, &root), 4);
+    let t = d.r.token.to_ascii_lowercase();
+    let mut c = get(&d.r.c, &t, &at);
+    c[7] += 1;
+    put_word(&d.r.c, &t, &at, &c);
+    assert_eq!(code(deposit().await), "Ok", "its counter passed");
+
+    // the other way: a debit of the token in flight
+    row.entry = "mtxUnshield".into();
+    (row.from, row.batch, row.nonce) = (hx(&ua), "0".into(), "0".into());
+    (row.pool, row.valid_until) = (None, u64::MAX);
+    crate::op::state::put(&d.r.s, &row).await.unwrap();
+    assert_eq!(code(deposit().await), "LaneCommitted");
+    d.r.c.lock().unwrap().nonces.insert(t, 1);
+    assert_eq!(code(deposit().await), "Ok", "its nonce passed");
+}

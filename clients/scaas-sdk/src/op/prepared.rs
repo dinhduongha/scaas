@@ -119,6 +119,8 @@ pub(crate) struct Typed {
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::row::PoolRow>,
+    /// the operations its account's were compared with at the prepare (OPL-0005): `submit` refuses one committed since
+    pub seen: Vec<String>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
     /// of a taxed payment: what `submit` checks and writes in one step with its row
@@ -645,14 +647,20 @@ impl Prepared {
 /// and the chain's time. A decrypting operation takes it before the facade's prove call ([`Op::reads`]) and builds offline after
 /// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
 pub(crate) struct Reads {
+    /// the ids of the operations [`Self::held_by`]'s were found among
+    seen: Vec<String>,
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
     door: Option<super::pool_door::Door>,
     listing: Option<Vec<u32>>,
-    /// the confidential operations past their commitment point on this lane and nonce (OPL-0005): the attempts of one payment
+    /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
+    /// nonce, and those of its account ([`Self::held_by`])
     committed: Vec<super::state::Row>,
 }
+
+/// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
+pub(crate) type Kept = (Vec<super::state::Row>, Vec<String>);
 
 impl Reads {
     /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]).
@@ -685,13 +693,25 @@ impl Reads {
         self.nonce
     }
 
-    /// The live operations that hold the lane's nonce.
+    /// With the operations of its account that keep it back ([`crate::confidential::hold`]), read before the account's words.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn held_by(mut self, (rows, seen): Kept) -> Self {
+        self.seen = seen;
+        for r in rows {
+            if !self.committed.iter().any(|c| c.op == r.op) {
+                self.committed.push(r);
+            }
+        }
+        self
+    }
+
+    /// The live operations that keep this one back.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn held(&self) -> &[super::state::Row] {
         &self.committed
     }
 
-    /// The lane's nonce taken as the operation's own: each that holds it is a refused attempt of the same payment
+    /// None of them does: each is a refused attempt of the same payment
     /// ([`super::rebuild::Earlier::opens`]), or the operation is only reviewed.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn opened(mut self) -> Self {
@@ -804,6 +824,28 @@ impl Op {
         d: Draft,
         signed: Option<(Value, u16)>,
     ) -> Result<Arc<Prepared>, SdkError> {
+        #[cfg(any(feature = "pqz", feature = "zether"))]
+        let held = match entry_named(d.name, d.kind) {
+            Some(e) => {
+                let at = (&d.contract, d.kind);
+                crate::confidential::hold::of(sdk, &d.chain, at, e, &d.message)
+                    .await?
+                    .live()
+            }
+            None => Kept::default(),
+        };
+        #[cfg(not(any(feature = "pqz", feature = "zether")))]
+        let held = Kept::default();
+        Op::prepare_held(sdk, d, signed, held).await
+    }
+
+    /// [`Op::prepare_signed`] of an operation whose holding ones, `held`, were read before what it is made over.
+    pub(crate) async fn prepare_held(
+        sdk: &Arc<Sdk>,
+        d: Draft,
+        signed: Option<(Value, u16)>,
+        held: Kept,
+    ) -> Result<Arc<Prepared>, SdkError> {
         // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
         // as given), not an envelope lane's: no lane is read or checked for it
         let lane = match envelope(&d.message).filter(|_| d.name != "UAWrapOrder") {
@@ -822,6 +864,10 @@ impl Op {
             .as_ref()
             .map(|(from, batch)| (d.contract, from.as_slice(), *batch, target));
         let r = Op::reads(sdk, &d.chain, d.kind, &d.signer, lane).await?;
+        #[cfg(any(feature = "pqz", feature = "zether"))]
+        let r = r.held_by(held);
+        #[cfg(not(any(feature = "pqz", feature = "zether")))]
+        drop(held);
         Op::build(sdk, d, signed, r, None)
     }
 
@@ -858,6 +904,7 @@ impl Op {
         };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
+            seen: vec![],
             nonce,
             now,
             quote: None,
@@ -931,7 +978,7 @@ impl Op {
             .get("message")
             .cloned()
             .ok_or(SdkError::Internal)?;
-        // OPL-0005: the lane and nonce are a committed operation's; only its own retry (the same message, T13b ruling 7) and a
+        // OPL-0005: an operation in flight keeps this one back; only its own retry (the same message, T13b ruling 7) and a
         // cancel (S3 §5) are built
         let retry = |c: &super::state::Row| {
             c.name == d.name
@@ -1122,6 +1169,7 @@ impl Op {
                 door,
                 listing,
                 pool: std::sync::OnceLock::new(),
+                seen: r.seen,
                 attempt: std::sync::OnceLock::new(),
                 paying: std::sync::OnceLock::new(),
             },

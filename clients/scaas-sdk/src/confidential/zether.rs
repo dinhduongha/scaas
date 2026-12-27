@@ -1085,6 +1085,14 @@ impl super::Confidential {
                 let (y, ua) = (key.1.y(), key.1.ua());
                 drop(key);
                 let t = addr20(&token.to_ascii_lowercase())?;
+                // OPL-0005: what keeps the roll-over back, before the counters it signs
+                let held = match (&what, &relay) {
+                    (Owner::Mode(_), _) => Default::default(),
+                    (Owner::Roll, relay) => {
+                        let batch = relay.as_ref().map(|r| dec(&json!(r.batch))).transpose()?;
+                        super::hold::own_roll(&sdk, &chain, &t, &ua, batch).await?
+                    }
+                };
                 let r = read::zether(&sdk, &chain, &token, Some(&y), ua, &[]).await?;
                 // the counters word and `modeNonce ‖ mode` (zether-prover `LAYOUT`; `modeNonce` the low 8 bytes of slot 5)
                 let (c, m) = (r.account.get(4).ok_or(SdkError::Internal)?, r.account.get(5).ok_or(SdkError::Internal)?);
@@ -1148,7 +1156,7 @@ impl super::Confidential {
                     d.message = Value::Object(m);
                     d.owner = Some((inner.0, "ownerSig", inner.1));
                 }
-                Op::prepare(&sdk, d).await
+                Op::prepare_held(&sdk, d, None, held.over(r.block)).await
             })
             .await
     }
@@ -1173,6 +1181,9 @@ impl super::Confidential {
                     }
                     None => None,
                 };
+                // OPL-0005: what keeps it back, before the words, so that what ended by now is in them
+                let held =
+                    super::hold::debit(&sdk, &p.chain, (&t, "zether"), &ua, Some(batch)).await?;
                 let burn = p.cmd == "proveBurn";
                 // the real recipients: whose auditor `Recipient` means
                 let real: Vec<[u8; 32]> = match &p.multi {
@@ -1313,7 +1324,8 @@ impl super::Confidential {
                     &signer,
                     Some((t, &ua, batch, None)),
                 )
-                .await?;
+                .await?
+                .held_by(held.over(r.block));
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 // whom this payment owes what, on this nonce (a burn is never built again)
                 let owed: Vec<Leg> = match (&p.multi, p.fields.get("amount")) {

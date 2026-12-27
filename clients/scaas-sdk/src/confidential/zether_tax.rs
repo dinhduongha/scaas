@@ -959,10 +959,11 @@ async fn prepare(
         None => None,
     };
     state::room(sdk, state::row_room(p.form.calldata())).await?;
-    // the holder's own words, then the lane's nonce, the chain's time and its limits: the last requests before the proof
-    let mut words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[])
-        .await?
-        .words;
+    // OPL-0005: what keeps it back, then the holder's own words, the lane's nonce, the chain's time and its limits: the last
+    // requests before the proof
+    let held = super::hold::debit(sdk, &r.chain, (&t, "zether"), &ua, Some(batch)).await?;
+    let read = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
+    let (block, mut words) = (read.block, read.words);
     for (k, v) in [("tableBits", r.table_bits), ("boundBits", r.bound_bits)] {
         if let Some(v) = v {
             set(&mut words, k, json!(v))?;
@@ -976,7 +977,8 @@ async fn prepare(
         &signer,
         Some((t, &ua, batch, None)),
     )
-    .await?;
+    .await?
+    .held_by(held.over(block));
     let nonce = reads.nonce().ok_or(SdkError::Internal)?;
     let lane = (chain_profile.chain_uid.as_str(), &t, &ua, batch, nonce);
     // ours and the one the payee knows

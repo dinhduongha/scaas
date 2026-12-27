@@ -405,9 +405,26 @@ for its verdict holds nothing: the write of another operation on its lane and no
 `Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it, nor does one that held it while another call
 attached its verdict and sent it (OPL-0005 (a)). A lane is what the nonce view is read with: a `target` is part of it for a
 router's operation of a derived id alone. A confidential operation past
-its commitment point holds its lane and nonce until a chain fact ends it: another prepare there, but its own retry or a cancel of
-the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. An `imported` one holds it unread: `Op::follow_imported`,
-then `Op::state`, is the way out. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
+its commitment point holds its lane and nonce until a chain fact ends it: another confidential prepare there, but its own retry, a
+rebuild that names it or a cancel of the nonce, is `LaneCommitted`. **It holds its account too**, whatever the lane, where one of the
+two would make the other's proof or signature stale (BUILT, UNAUDITED; `confidential/hold.rs`; the
+[Change of 2026-12-27](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)): a proof is made over the final block, which
+holds nothing of what waits in the pool or was just mined. The account is the chain, the contract and the sender's UA, or each UA a
+roll-over rolls; `batch` does not divide it.
+
+| In flight | keeps back a debit | the owner's signed roll-over | a roll-over that signs nothing of the account |
+|---|---|---|---|
+| a debit: a transfer, a taxed payment, an unshield, the Zether pool's hidden deposit | yes | on another lane; on PQZ on its own too | on another lane |
+| the owner's signed roll-over | yes | yes | on another lane |
+| another roll-over | yes | yes | no |
+
+A shield, a wrap into the token, `prepareAcc` and the pool's public deposit neither hold an account nor are held by it. The refusal
+comes before the account's words are read, so before anything is decrypted or proved. `submit` asks the store once more, before the
+signature: one of the account committed since the prepare makes it `PreparedStale`, nothing signed, written or sent (prepare again
+once that one ended). Two submitted at the same moment, and what another wallet of the same key sent, are the contract's to refuse:
+gas is lost, never funds. An `imported` operation holds until the final block has passed its nonce or its deadline, or until
+`Op::follow_imported` and then `Op::state` read its end. The owner's roll-over sent directly has no lane: it holds until its own
+transaction is final or replaced, or its last block passed; where the row keeps no transaction, until `accSeq` moved. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
 `Op::deadline` until when the operation may land (OPL-0008). A user profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
@@ -1155,8 +1172,8 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
 `NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
-(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a prepare on the lane
-and nonce of a confidential operation past its commitment point, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
+(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a confidential prepare
+that an own operation past its commitment point keeps back, by its lane and nonce or by its account, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
 `FileHashMismatch` shared with `scaas-ua`
 ([CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065), [off-chain readers](../contracts/accounts.md#off-chain-readers)). A

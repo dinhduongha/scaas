@@ -438,7 +438,8 @@ const CONFIDENTIAL: [&str; 6] = [
     "mtxPrepareAcc",
 ];
 
-/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (each
+/// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (what the
+/// account holds beyond them is [`crate::confidential::hold`]'s; each
 /// followed once, as [`earlier_on_lane`] does): one, or the attempts of one payment (ABS-0007). A Pending row holds nothing. An `imported` row is not read before
 /// [`Op::follow_imported`], so it holds its nonce until then.
 pub(crate) async fn committed(
@@ -559,6 +560,9 @@ impl Op {
                 if let Some(op) = earlier_on_lane(&sdk, &prepared).await? {
                     return Ok(op);
                 }
+                // OPL-0005: one that keeps it back was committed since its prepare
+                #[cfg(any(feature = "pqz", feature = "zether"))]
+                crate::confidential::hold::again(&sdk, &prepared).await?;
                 take(&sdk, &prepared)?;
                 // the signature and the arguments with any statement signed first, kept for an `OFFCHAIN` debit's verdict
                 let signed = match &how {

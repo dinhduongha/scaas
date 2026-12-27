@@ -682,6 +682,18 @@ impl T {
         edit(&self.store, f);
     }
 
+    /// The kept operation `op` as one of another account of the wallet: what a payment's name or reference refuses, apart from
+    /// what an account's own operation keeps back (OPL-0005).
+    async fn by_another_account(&self, op: &str) {
+        self.by_account(op, TAX).await;
+    }
+
+    async fn by_account(&self, op: &str, who: u32) {
+        let mut r = state::row(&self.s, op).await.unwrap();
+        r.from = hex(&ua(who));
+        state::force(&self.s, &r).await.unwrap();
+    }
+
     /// The row `op` in the state `s`, ended long ago, and a later write of the item, which prunes.
     async fn ended_long_ago(&self, op: &str, s: &str) {
         let mut r = state::row(&self.s, op).await.unwrap();
@@ -1332,8 +1344,10 @@ async fn ztax_no_cached_selection() {
             r
         };
         let a = t.review(&pay("a", "0")).await.unwrap();
-        t.submit(t.prepare(&pay("a", "0"), &a.confirm).await.unwrap())
-            .await;
+        let p = t.prepare(&pay("a", "0"), &a.confirm).await.unwrap();
+        let digest = p.id();
+        t.submit(p).await;
+        t.execute(&digest);
         t.all(change);
         let r = pay("b", "1");
         let b = t.review(&r).await.unwrap();
@@ -1384,11 +1398,14 @@ async fn ztax_one_payment_once() {
     let (va, vb) = (t.review(&a).await.unwrap(), t.review(&b).await.unwrap());
     let p = t.prepare(&a, &va.confirm).await.unwrap();
     let first = p.id();
-    t.submit(p).await;
+    let op = t.submit(p).await;
+    // what moved the counters meanwhile is no operation of this account that the wallet knows (OPL-0005)
+    t.by_another_account(&op).await;
     let second = t.submit(t.prepare(&b, &vb.confirm).await.unwrap()).await;
     t.refused(&second, "StaleSendCounter(3, 2)").await;
     t.forget();
     assert_eq!(code(t.both(&b).await), "Ok");
+    t.by_account(&op, BUYER).await;
     assert_eq!(t.asked::<confTaxClassesCall>(), 0, "no refusal of the rule");
     // the lane moved on
     let mut other = a.clone();
@@ -2505,6 +2522,7 @@ async fn taxpay_reference_compared_at_submit() {
         let free = second.both(&on("c", 8, "2")).await.unwrap();
         let q = second.s.op().quote(two.clone(), SubmitPath::Gateway).await;
         let op = t.submit(one).await;
+        t.by_another_account(&op).await;
         let late = second.s.op().submit(two, q.unwrap()).await;
         assert_eq!(
             code(late),
@@ -2514,7 +2532,8 @@ async fn taxpay_reference_compared_at_submit() {
         assert_eq!(state::rows(&t.s).await.unwrap().len(), 1);
         assert_eq!(t.sends(), 1);
         // another reference
-        second.submit(free).await;
+        let free = second.submit(free).await;
+        t.by_another_account(&free).await;
         // told and confirmed
         let row = state::row(&t.s, &op).await.unwrap();
         for (i, since) in ["", "landed", "built again", "expired", "pruned"]
@@ -2539,12 +2558,14 @@ async fn taxpay_reference_compared_at_submit() {
                     state::force(&t.s, &now).await.unwrap();
                 }
             }
-            second.submit(p).await;
+            let sent = second.submit(p).await;
+            t.by_another_account(&sent).await;
         }
     }
     // the word is over the names
     let t = T::one().await;
     let op = t.submit(t.both(&t.invoiced("a", 7)).await.unwrap()).await;
+    t.by_another_account(&op).await;
     let mut b = t.invoiced("b", 7);
     b.batch = "1".into();
     let one = t.review(&b).await.unwrap();
@@ -2984,7 +3005,8 @@ async fn taxpay_id_is_per_payee() {
     let r = t.pay("1001");
     let p = t.both(&r).await.unwrap();
     let d = p.id();
-    t.submit(p).await;
+    let op = t.submit(p).await;
+    t.by_another_account(&op).await;
     let mut other = r.clone();
     other.batch = "1".into();
     if let ZetherTaxPay::Amounts { payee, .. } = &mut other.pay {
@@ -3262,8 +3284,11 @@ async fn ztax_last_account_by_the_read_block() {
         t.review(&a).await.unwrap();
         later();
         t.all(|c| set_tax_account(c, SELLER, RELAYER));
-        t.submit(t.both(&b).await.unwrap()).await;
+        let p = t.both(&b).await.unwrap();
+        let digest = p.id();
+        t.submit(p).await;
         later();
+        t.execute(&digest);
         // its kept read stands: the review says that b's account is another, and is what the person confirms
         let v = t.review(&a).await.unwrap();
         assert_eq!(

@@ -586,10 +586,14 @@ async fn before_proof(
         },
     };
 
-    // the holder's own words, then the lane's nonce, the chain's time and its limits: the last requests before the proof
+    // OPL-0005: what keeps it back, then the holder's own words, the lane's nonce, the chain's time and its limits: the last
+    // requests before the proof
+    let held = super::hold::debit(sdk, &r.chain, (&t, "pqz"), &ua, Some(batch)).await?;
     let pk = key.1.pk();
     let words = read(sdk, &r.chain, &r.token, ua, r.key_version, &pk, false, &[]).await?;
-    let mut reads = Op::reads(sdk, &r.chain, "pqz", &r.signer, Some((t, &ua, batch, None))).await?;
+    let mut reads = Op::reads(sdk, &r.chain, "pqz", &r.signer, Some((t, &ua, batch, None)))
+        .await?
+        .held_by(held.over(words.block));
     // a review builds nothing: the payment's own operation on the nonce is what it says, not what refuses it
     if fresh && reads.held().iter().all(|x| x.pays(&slot.name)) {
         reads = reads.opened();
