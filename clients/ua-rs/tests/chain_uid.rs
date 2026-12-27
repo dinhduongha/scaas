@@ -57,7 +57,7 @@ fn chain_uid_kat() {
     }
     assert_eq!(pos, kat["positive"].as_u64().unwrap());
     assert_eq!(neg, kat["negative"].as_u64().unwrap());
-    assert_eq!((pos, neg, wrapped), (40, 13, 49));
+    assert_eq!((pos, neg, wrapped), (42, 13, 51));
 }
 
 #[test]

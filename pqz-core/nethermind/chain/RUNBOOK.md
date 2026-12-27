@@ -122,6 +122,23 @@ $C/probe.sh $E && python3 -I $C/e2e.py e2e --engine $E --key <throwaway key>
 
 Results: `../runs/*-copy-*.txt`, `../runs/*-rehearsal.txt`.
 
+## The two long-lived local chains (`local-chain.sh`; written 2026-12-27, no container started yet)
+
+| Chain | Id | Node | For |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 | the PQZ plugin's image (op 16), the reset genesis with `engine.Pqz` | the dry run before a reset of the SCaaS testnet, the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 | the stock Nethermind the plugin's image is built on, the same genesis without `engine.Pqz` | the software path (ARCH-POS-0018), `OFFCHAIN` tokens, the service bundle |
+
+`copy-genesis.py --chain <name>` makes each genesis from `scaas-testnet/genesis.json`: only the name, the chain ids, the
+signer, the `extraData` nonce and, on 22781, `engine.Pqz` differ. Each chain is a row of `smartcontracts/evm/chain-uids.json`,
+so its genesis is the same on every machine; `--check` compares it with the row. The signer is the public test key
+whose number is the chain id: never expose these chains. A new genesis is a new chain (NET-ALL-0025): a new nonce and row.
+
+The data is under `$HOME/scaas-chains/<name>` (`SCAAS_CHAINS_DIR`), never in a work tree. `local-chain.sh <name>` takes `init`,
+`up`, `stop`, `status`, `backup <label>`, `restore <label>`. It has no command that wipes a chain. It refuses, by name and before any
+change, a container, network, port or data directory that is not the chain's own (`test_local_chain.py`). A run ends with
+`stop`. Memory: 3.5 GB a chain (its containers' limits), so one at a time beside builds.
+
 ## Live roll-out on the SCaaS testnet (Task 10, executed 2026-10-16)
 
 *Live only.* **Executed on 2026-10-16** with image `pqz1`; log `../runs/2026-10-16-live.txt`. It ran `pqz2` from

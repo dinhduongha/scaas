@@ -33,7 +33,7 @@ contract ChainUidKatTest is Test {
         }
         assertEq(pos, vm.parseJsonUint(j, ".positive"), "positive count");
         assertEq(neg, vm.parseJsonUint(j, ".negative"), "negative count");
-        assertEq(pos, 40, "positive literal");
+        assertEq(pos, 42, "positive literal");
         assertEq(neg, 13, "negative literal");
         // the `family` section (NET-ALL-0022, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
         uint256 other;
