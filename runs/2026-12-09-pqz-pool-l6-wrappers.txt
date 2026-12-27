@@ -1,0 +1,577 @@
+# The wrappers' readers of the PQZ pool's rows (pqz-pool L6 Task 14: PQP-0115, PQP-0119, RFP-0004; §28.11 row 9).
+# Read from the tree at e4226c88c; UNAUDITED. The Zether pool's record is runs/2026-12-09-zether-pool-l6-wrappers.txt.
+# One line: wrapper | entry point | reader test | list. An entry point is a command of `PQZ_POOL_COMMANDS`
+# (clients/ua-rs/src/facade/pqz_pool/cmd.rs, 57), then the rows read through ua-c's test-only library (a secret's value or
+# fixed randomness, never through the command), then what is no command. A test is named by its path under clients/<wrapper>/;
+# ua-c's and ua-py's class `PqzPool` runs clients/ua-c/tests/pqz_pool_rows.py, ua-qt's build runs ua-cxx's
+# tests/pqz_pool_rows.hpp. <set>: a build links one pool set; every wrapper reads n2304-kmax4096, and CI runs ua-c's, ua-cxx's
+# and ua-dart-frb's readers over builds of n2048-kmax1024 and n2560-kmax16384 too; ua-dart reads the three sets in one run.
+# [refusals]: a list with refusals, read with its count and each row's exact code. `none`: no test of the wrapper has the
+# command answer a valid body; it is still in the wrapper's list, which its line `the command list` holds to ua-rs's. Four of
+# them (poolLink, poolDepositPublic, poolRagequit, and poolWithdraw, which has a reader too) are refused there on a view handle.
+#
+# What ran. CI, each reader by name in the job's log where the job prints one:
+# - run 52145525120 at 683789405, jobs ua-c (18 tests of `PqzPool`, at each of the three sets), ua-cxx (13 `pool_pqz_*`, at
+#   each set), ua-qt (13 `pool_cxx_pqz_*`; the QML file in `tst_ua`), ua-py (16 of `PqzPool`), ua-dart-frb (14, at each set):
+#   green; ua-cs (100 passed, 0 skipped) and ua-go (`ok` for ./wallet): green, their logs name no single test.
+# - run 52108973285 at 8cf3de68d, job ua-dart (skipped in the first): 8 tests of pqz_pool_test.dart, on the VM and on Node: green.
+# Between those commits and this tree no file of the wrapper, of its PQZ readers, of the PQZ pool's facade or of the lists named
+# below changed: `git diff 683789405 e4226c88c` is empty over the eight wrappers and is, in clients/ua-rs/src, two lines of
+# wallet/policy.rs (an EVM trade order's name); `git diff 8cf3de68d e4226c88c -- clients/ua-dart` is empty.
+# Run 52155792318 at ffa63d885 is no evidence here: it is green with every wrapper job skipped, none being touched by its diff.
+# Here, on a scratch copy, ua-dart's pqz_pool_test.dart: 8 passed; one row's outcome replaced (typed-signer.json custody
+# `A/public/X`, the digest's last digit): `pqz_custody_rows` red at that row, the other 7 green; the row restored: 8 passed.
+# No other suite was run here. The same class of change in the other wrappers was killed or not at the commits they name:
+# runs/2026-12-09-pqz-pool-l3-23-mutants.txt (ua-c, ua-go, ua-cxx, ua-dart-frb), runs/2026-12-09-pqz-pool-l3-23b-mutants.txt
+# (ua-dart). The refusal lists' readers are also held by scripts/vector_refusals.py --check: 37 lines, 21 files, 0 errors.
+#
+# Findings, none fixed here (wrapper and ua-rs code is not this task's)
+# 1. No signing wrapper reads the role-1 custody record's rows: `poolTypedCustodyDeposit` (PQP-0115 names the struct) has eight
+#    rows a set (typed-signer.json custody[].record.deposit, its value and hashStruct), read by ua-dart alone. The seven read the
+#    custody rows through `poolTypedCustody`, which is handed the record's digest. The Zether pool's twin is read by all eight.
+# 2. No wrapper reads the key chain's rows (seeds.json chainNotes: `ak`, `o`, `a_k`), though ua-c's test-only library has a
+#    command for them (`chain`) and PQP-0119 names every ua-* as their reader; ua-rs's pqz_pool_seeds.rs reads them. The other
+#    lists of the two derivation files no wrapper reads (derive.json pi, sink, seedPay, seedGrp; seeds.json sampler,
+#    step1Recovery) are inner values no command and no test command gives.
+# 3. 29 commands are answered by a valid body in no wrapper's test. As the controller ruled for the Zether pool (2026-12-27), a
+#    wrapper sends every command through one door, whose code does not depend on the name, so none is needed there if the name is
+#    sent with a valid body in ua-rs's tests or by the SDK's code. That holds for 19:
+#   poolLeafTree, poolAssociationTree, poolPathRoot, poolPayerCheck, poolCustodyCheck, poolSignRagequitHandoff,
+#   poolSignVerifyRequest, poolSignGroupRequest, poolCosignPaymentRequest, poolIssueRequest, poolScan, poolImport, poolSealRecord,
+#   poolDepositComplete, poolWithdrawStepA, poolWithdrawHidden, poolWithdrawStepB, poolRagequit, poolLink
+#    and not for these ten, whose arm in cmd.rs no test reaches with a valid body (the calls behind them are tested; what is open
+#    is the arm's field names): the Zether pool's nine were closed in clients/ua-rs/tests/zether_pool_cmd.rs:
+#   poolTypedCustodyDeposit, poolAssociationLeaf, poolWriteLeaves, poolExclusionPath, poolHiddenDepositAmount,
+#   poolCosignHiddenDeposit, poolCosignPublicDeposit, poolSignGroupKemRecord, poolAssembleVerdict, poolOpenRecord
+# 4. Nine commands are called with a valid body by ua-dart-frb's `signing_path` alone; the reason of 3 holds for the other six:
+#   poolSignRagequit, poolSignExclude, poolSignEnvelope, poolSignPaymentKemRecord, poolSignPaymentRequest, poolDepositHidden,
+#   poolDepositPublic, poolCustodyDecode, poolCustodyAttest
+# 5. ua-dart has no builder of the taxed step B (`PqzPoolPayWithTax`, PPX-0041): its reader asserts that the name is refused and
+#    skips those ctx rows (12 of 74 at n2304-kmax4096); the other seven read them, counted apart.
+ua-c | poolTypedData | tests/test_vectors.py::PqzPool.test_typed_rows, test_typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-c | poolTypedExclude | tests/test_vectors.py::PqzPool.test_typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-c | poolTypedCustody | tests/test_vectors.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json custody
+ua-c | poolTypedCustodyDeposit | none | -
+ua-c | poolTypedVerifyRequest | tests/test_vectors.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-c | poolRequestId | tests/test_vectors.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-c | poolPaymentKemRecord | tests/test_vectors.py::PqzPool.test_typed_ops_and_payment_rows | ua/payment_request.json kemRecords
+ua-c | poolPaymentRequestRecord | tests/test_vectors.py::PqzPool.test_typed_ops_and_payment_rows | ua/payment_request.json rows
+ua-c | poolLabel | tests/test_vectors.py::PqzPool.test_derivation_rows | pqz-pool/<set>/derive.json labels
+ua-c | poolAssociationLeaf | none | -
+ua-c | poolLeafTree | none | -
+ua-c | poolAssociationTree | none | -
+ua-c | poolWriteLeaves | none | -
+ua-c | poolAspTree | tests/test_vectors.py::PqzPool.test_asp_rows | pqz-pool/<set>/trees.json asp [refusals]
+ua-c | poolPathRoot | none | -
+ua-c | poolExclusionPath | none | -
+ua-c | poolRequestRead | tests/test_vectors.py::PqzPool.test_wire_rows | pqz-pool/<set>/requests.json requests [refusals]
+ua-c | poolResendRead | tests/test_vectors.py::PqzPool.test_wire_rows | pqz-pool/<set>/requests.json resends [refusals]
+ua-c | poolPayerCheck | none | -
+ua-c | poolPublishedRequest | tests/test_vectors.py::PqzPool.test_published_request_rows | ua/payment_request_state_family2.json rows [refusals]
+ua-c | poolCustodyCheck | none | -
+ua-c | poolHiddenDepositAmount | none | -
+ua-c | poolCosignHiddenDeposit | none | -
+ua-c | poolCosignPublicDeposit | none | -
+ua-c | poolSignRagequit | none | -
+ua-c | poolSignRagequitHandoff | none | -
+ua-c | poolSignAspRoot | tests/test_vectors.py::PqzPool.test_key_handles_in_their_slots | no list: signed with its key, refused with any other handle
+ua-c | poolSignExclude | none | -
+ua-c | poolSignEnvelope | none | -
+ua-c | poolSignVerifyRequest | none | -
+ua-c | poolSignGroupKemRecord | none | -
+ua-c | poolSignGroupRequest | none | -
+ua-c | poolCosignPaymentRequest | none | -
+ua-c | poolSignPaymentKemRecord | none | -
+ua-c | poolAssembleVerdict | none | -
+ua-c | poolLinkRead | tests/test_vectors.py::PqzPool.test_key_handles_in_their_slots | no list: the deposit number, by the scope's own key alone
+ua-c | poolViewKeyImport | tests/test_vectors.py::PqzPool.test_view_key_rows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-c | poolAddress | tests/test_vectors.py::PqzPool.test_view_handle_refused_and_a_spend_command_on_no_handle | no list: one address from the spend handle and from a view handle
+ua-c | poolIssueRequest | none | -
+ua-c | poolScan | none | -
+ua-c | poolImport | none | -
+ua-c | poolSealRecord | none | -
+ua-c | poolOpenRecord | none | -
+ua-c | poolViewKeyExport | tests/test_vectors.py::PqzPool.test_view_key_rows | pqz-pool/viewkeys.json viewKeys
+ua-c | poolRecover | tests/test_vectors.py::PqzPool.test_proves_and_reads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-c | poolSignPaymentRequest | none | -
+ua-c | poolDepositHidden | none | -
+ua-c | poolDepositComplete | none | -
+ua-c | poolDepositPublic | none | -
+ua-c | poolWithdraw | tests/test_vectors.py::PqzPool.test_proves_and_reads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-c | poolWithdrawStepA | none | -
+ua-c | poolWithdrawHidden | none | -
+ua-c | poolWithdrawStepB | none | -
+ua-c | poolRagequit | none | -
+ua-c | poolLink | none | -
+ua-c | poolCustodyDecode | none | -
+ua-c | poolCustodyAttest | none | -
+ua-c | test-only library: sealed delivery, opened | tests/test_vectors.py::PqzPool.test_delivery_rows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-c | test-only library: creator memo | tests/test_vectors.py::PqzPool.test_delivery_rows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-c | test-only library: derived secrets | tests/test_vectors.py::PqzPool.test_derivation_rows | pqz-pool/<set>/seeds.json ua.lines
+ua-c | test-only library: payment KEM seeds | tests/test_vectors.py::PqzPool.test_derivation_rows | pqz-pool/<set>/seeds.json ua.kem
+ua-c | the purpose-and-digest door | tests/test_vectors.py::PqzPool.test_pool_purposes_refused_on_the_digest_door | no list: the two pool purposes refused
+ua-c | the door: a secret's name, an unknown command, a handle of another tier | tests/test_vectors.py::PqzPool.test_view_handle_refused_and_a_spend_command_on_no_handle, test_refusals_at_the_door | no list: each refused
+ua-c | the command list | tests/test_vectors.py::PqzPool.test_surface_is_full | cmd.rs PQZ_POOL_COMMANDS
+ua-c | registration arguments | tests/test_vectors.py::test_registration_calldata_rows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-cxx | poolTypedData | tests/pqz_pool_rows.hpp::pqz_typed_rows, pqz_typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-cxx | poolTypedExclude | tests/pqz_pool_rows.hpp::pqz_typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-cxx | poolTypedCustody | tests/pqz_pool_rows.hpp::pqz_typed_rows | pqz-pool/<set>/typed-signer.json custody
+ua-cxx | poolTypedCustodyDeposit | none | -
+ua-cxx | poolTypedVerifyRequest | tests/pqz_pool_rows.hpp::pqz_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-cxx | poolRequestId | tests/pqz_pool_rows.hpp::pqz_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-cxx | poolPaymentKemRecord | tests/pqz_pool_rows.hpp::pqz_typed_ops_and_payment_rows | ua/payment_request.json kemRecords
+ua-cxx | poolPaymentRequestRecord | tests/pqz_pool_rows.hpp::pqz_typed_ops_and_payment_rows | ua/payment_request.json rows
+ua-cxx | poolLabel | tests/pqz_pool_rows.hpp::pqz_derivation_rows | pqz-pool/<set>/derive.json labels
+ua-cxx | poolAssociationLeaf | none | -
+ua-cxx | poolLeafTree | none | -
+ua-cxx | poolAssociationTree | none | -
+ua-cxx | poolWriteLeaves | none | -
+ua-cxx | poolAspTree | tests/pqz_pool_rows.hpp::pqz_asp_rows | pqz-pool/<set>/trees.json asp [refusals]
+ua-cxx | poolPathRoot | none | -
+ua-cxx | poolExclusionPath | none | -
+ua-cxx | poolRequestRead | tests/pqz_pool_rows.hpp::pqz_wire_rows | pqz-pool/<set>/requests.json requests [refusals]
+ua-cxx | poolResendRead | tests/pqz_pool_rows.hpp::pqz_wire_rows | pqz-pool/<set>/requests.json resends [refusals]
+ua-cxx | poolPayerCheck | none | -
+ua-cxx | poolPublishedRequest | tests/pqz_pool_rows.hpp::pqz_published_request_rows | ua/payment_request_state_family2.json rows [refusals]
+ua-cxx | poolCustodyCheck | none | -
+ua-cxx | poolHiddenDepositAmount | none | -
+ua-cxx | poolCosignHiddenDeposit | none | -
+ua-cxx | poolCosignPublicDeposit | none | -
+ua-cxx | poolSignRagequit | none | -
+ua-cxx | poolSignRagequitHandoff | none | -
+ua-cxx | poolSignAspRoot | tests/pqz_pool_rows.hpp::pqz_key_handles_in_their_slots | no list: signed with its key, refused with any other handle
+ua-cxx | poolSignExclude | none | -
+ua-cxx | poolSignEnvelope | none | -
+ua-cxx | poolSignVerifyRequest | none | -
+ua-cxx | poolSignGroupKemRecord | none | -
+ua-cxx | poolSignGroupRequest | none | -
+ua-cxx | poolCosignPaymentRequest | none | -
+ua-cxx | poolSignPaymentKemRecord | none | -
+ua-cxx | poolAssembleVerdict | none | -
+ua-cxx | poolLinkRead | tests/pqz_pool_rows.hpp::pqz_key_handles_in_their_slots | no list: the deposit number, by the scope's own key alone
+ua-cxx | poolViewKeyImport | tests/pqz_pool_rows.hpp::pqz_view_key_rows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-cxx | poolAddress | tests/pqz_pool_rows.hpp::pqz_door_refusals | no list: one address from the spend handle and from a view handle
+ua-cxx | poolIssueRequest | none | -
+ua-cxx | poolScan | none | -
+ua-cxx | poolImport | none | -
+ua-cxx | poolSealRecord | none | -
+ua-cxx | poolOpenRecord | none | -
+ua-cxx | poolViewKeyExport | tests/pqz_pool_rows.hpp::pqz_view_key_rows | pqz-pool/viewkeys.json viewKeys
+ua-cxx | poolRecover | tests/pqz_pool_rows.hpp::pqz_proves_and_reads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-cxx | poolSignPaymentRequest | none | -
+ua-cxx | poolDepositHidden | none | -
+ua-cxx | poolDepositComplete | none | -
+ua-cxx | poolDepositPublic | none | -
+ua-cxx | poolWithdraw | tests/pqz_pool_rows.hpp::pqz_proves_and_reads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-cxx | poolWithdrawStepA | none | -
+ua-cxx | poolWithdrawHidden | none | -
+ua-cxx | poolWithdrawStepB | none | -
+ua-cxx | poolRagequit | none | -
+ua-cxx | poolLink | none | -
+ua-cxx | poolCustodyDecode | none | -
+ua-cxx | poolCustodyAttest | none | -
+ua-cxx | test-only library: sealed delivery, opened | tests/pqz_pool_rows.hpp::pqz_delivery_rows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-cxx | test-only library: creator memo | tests/pqz_pool_rows.hpp::pqz_delivery_rows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-cxx | test-only library: derived secrets | tests/pqz_pool_rows.hpp::pqz_derivation_rows | pqz-pool/<set>/seeds.json ua.lines
+ua-cxx | test-only library: payment KEM seeds | tests/pqz_pool_rows.hpp::pqz_derivation_rows | pqz-pool/<set>/seeds.json ua.kem
+ua-cxx | the purpose-and-digest door | tests/pqz_pool_rows.hpp::pqz_pool_purposes_refused_on_the_digest_door | no list: the two pool purposes refused
+ua-cxx | the door: a secret's name, an unknown command, a handle of another tier | tests/pqz_pool_rows.hpp::pqz_door_refusals | no list: each refused
+ua-cxx | the command list | tests/pqz_pool_rows.hpp::pqz_surface_is_full | cmd.rs PQZ_POOL_COMMANDS
+ua-cxx | registration arguments | tests/pool_test.cpp::registration_calldata_rows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-qt | poolTypedData | CMakeLists.txt::pqz_typed_rows (ua-cxx, over this build), pqz_typed_ops_and_payment_rows; tests/tst_pqz_pool.qml::test_typed_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-qt | poolTypedExclude | CMakeLists.txt::pqz_typed_ops_and_payment_rows (ua-cxx, over this build) | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-qt | poolTypedCustody | CMakeLists.txt::pqz_typed_rows (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_typed_rows | pqz-pool/<set>/typed-signer.json custody
+ua-qt | poolTypedCustodyDeposit | none | -
+ua-qt | poolTypedVerifyRequest | CMakeLists.txt::pqz_typed_rows (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_typed_rows (its verifyRequests rows) | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-qt | poolRequestId | CMakeLists.txt::pqz_typed_rows (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_typed_rows (its verifyRequests and verifyWire rows) | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-qt | poolPaymentKemRecord | CMakeLists.txt::pqz_typed_ops_and_payment_rows (ua-cxx, over this build) | ua/payment_request.json kemRecords
+ua-qt | poolPaymentRequestRecord | CMakeLists.txt::pqz_typed_ops_and_payment_rows (ua-cxx, over this build) | ua/payment_request.json rows
+ua-qt | poolLabel | CMakeLists.txt::pqz_derivation_rows (ua-cxx, over this build) | pqz-pool/<set>/derive.json labels
+ua-qt | poolAssociationLeaf | none | -
+ua-qt | poolLeafTree | none | -
+ua-qt | poolAssociationTree | none | -
+ua-qt | poolWriteLeaves | none | -
+ua-qt | poolAspTree | CMakeLists.txt::pqz_asp_rows (ua-cxx, over this build) | pqz-pool/<set>/trees.json asp [refusals]
+ua-qt | poolPathRoot | none | -
+ua-qt | poolExclusionPath | none | -
+ua-qt | poolRequestRead | CMakeLists.txt::pqz_wire_rows (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_wire_rows | pqz-pool/<set>/requests.json requests [refusals]
+ua-qt | poolResendRead | CMakeLists.txt::pqz_wire_rows (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_wire_rows | pqz-pool/<set>/requests.json resends [refusals]
+ua-qt | poolPayerCheck | none | -
+ua-qt | poolPublishedRequest | CMakeLists.txt::pqz_published_request_rows (ua-cxx, over this build) | ua/payment_request_state_family2.json rows [refusals]
+ua-qt | poolCustodyCheck | none | -
+ua-qt | poolHiddenDepositAmount | none | -
+ua-qt | poolCosignHiddenDeposit | none | -
+ua-qt | poolCosignPublicDeposit | none | -
+ua-qt | poolSignRagequit | none | -
+ua-qt | poolSignRagequitHandoff | none | -
+ua-qt | poolSignAspRoot | CMakeLists.txt::pqz_key_handles_in_their_slots (ua-cxx, over this build) | no list: signed with its key, refused with any other handle
+ua-qt | poolSignExclude | none | -
+ua-qt | poolSignEnvelope | none | -
+ua-qt | poolSignVerifyRequest | none | -
+ua-qt | poolSignGroupKemRecord | none | -
+ua-qt | poolSignGroupRequest | none | -
+ua-qt | poolCosignPaymentRequest | none | -
+ua-qt | poolSignPaymentKemRecord | none | -
+ua-qt | poolAssembleVerdict | none | -
+ua-qt | poolLinkRead | CMakeLists.txt::pqz_key_handles_in_their_slots (ua-cxx, over this build) | no list: the deposit number, by the scope's own key alone
+ua-qt | poolViewKeyImport | CMakeLists.txt::pqz_view_key_rows (ua-cxx, over this build) | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-qt | poolAddress | CMakeLists.txt::pqz_door_refusals (ua-cxx, over this build) | no list: one address from the spend handle and from a view handle
+ua-qt | poolIssueRequest | none | -
+ua-qt | poolScan | none | -
+ua-qt | poolImport | none | -
+ua-qt | poolSealRecord | none | -
+ua-qt | poolOpenRecord | none | -
+ua-qt | poolViewKeyExport | CMakeLists.txt::pqz_view_key_rows (ua-cxx, over this build) | pqz-pool/viewkeys.json viewKeys
+ua-qt | poolRecover | CMakeLists.txt::pqz_proves_and_reads (ua-cxx, over this build) | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-qt | poolSignPaymentRequest | none | -
+ua-qt | poolDepositHidden | none | -
+ua-qt | poolDepositComplete | none | -
+ua-qt | poolDepositPublic | none | -
+ua-qt | poolWithdraw | CMakeLists.txt::pqz_proves_and_reads (ua-cxx, over this build) | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-qt | poolWithdrawStepA | none | -
+ua-qt | poolWithdrawHidden | none | -
+ua-qt | poolWithdrawStepB | none | -
+ua-qt | poolRagequit | none | -
+ua-qt | poolLink | none | -
+ua-qt | poolCustodyDecode | none | -
+ua-qt | poolCustodyAttest | none | -
+ua-qt | test-only library: sealed delivery, opened | CMakeLists.txt::pqz_delivery_rows (ua-cxx, over this build) | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-qt | test-only library: creator memo | CMakeLists.txt::pqz_delivery_rows (ua-cxx, over this build) | pqz-pool/<set>/delivery.json memos [refusals]
+ua-qt | test-only library: derived secrets | CMakeLists.txt::pqz_derivation_rows (ua-cxx, over this build) | pqz-pool/<set>/seeds.json ua.lines
+ua-qt | test-only library: payment KEM seeds | CMakeLists.txt::pqz_derivation_rows (ua-cxx, over this build) | pqz-pool/<set>/seeds.json ua.kem
+ua-qt | the purpose-and-digest door | CMakeLists.txt::pqz_pool_purposes_refused_on_the_digest_door (ua-cxx, over this build) | no list: the two pool purposes refused
+ua-qt | the door: a secret's name, an unknown command, a handle of another tier | CMakeLists.txt::pqz_door_refusals (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_refusals_at_the_door | no list: each refused
+ua-qt | the command list | CMakeLists.txt::pqz_surface_is_full (ua-cxx, over this build); tests/tst_pqz_pool.qml::test_surface_is_full | cmd.rs PQZ_POOL_COMMANDS
+ua-qt | registration arguments | tests/tst_pool.qml::test_registration_calldata_rows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-cs | poolTypedData | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedRows, PqzTypedOpsAndPaymentRows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-cs | poolTypedExclude | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedOpsAndPaymentRows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-cs | poolTypedCustody | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedRows | pqz-pool/<set>/typed-signer.json custody
+ua-cs | poolTypedCustodyDeposit | none | -
+ua-cs | poolTypedVerifyRequest | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedRows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-cs | poolRequestId | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedRows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-cs | poolPaymentKemRecord | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedOpsAndPaymentRows | ua/payment_request.json kemRecords
+ua-cs | poolPaymentRequestRecord | Scaas.Ua.Tests/PqzPoolTests.cs::PqzTypedOpsAndPaymentRows | ua/payment_request.json rows
+ua-cs | poolLabel | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDerivationRows | pqz-pool/<set>/derive.json labels
+ua-cs | poolAssociationLeaf | none | -
+ua-cs | poolLeafTree | none | -
+ua-cs | poolAssociationTree | none | -
+ua-cs | poolWriteLeaves | none | -
+ua-cs | poolAspTree | Scaas.Ua.Tests/PqzPoolTests.cs::PqzAspRows | pqz-pool/<set>/trees.json asp [refusals]
+ua-cs | poolPathRoot | none | -
+ua-cs | poolExclusionPath | none | -
+ua-cs | poolRequestRead | Scaas.Ua.Tests/PqzPoolTests.cs::PqzWireRows | pqz-pool/<set>/requests.json requests [refusals]
+ua-cs | poolResendRead | Scaas.Ua.Tests/PqzPoolTests.cs::PqzWireRows | pqz-pool/<set>/requests.json resends [refusals]
+ua-cs | poolPayerCheck | none | -
+ua-cs | poolPublishedRequest | Scaas.Ua.Tests/PqzPoolTests.cs::PqzPublishedRequestRows | ua/payment_request_state_family2.json rows [refusals]
+ua-cs | poolCustodyCheck | none | -
+ua-cs | poolHiddenDepositAmount | none | -
+ua-cs | poolCosignHiddenDeposit | none | -
+ua-cs | poolCosignPublicDeposit | none | -
+ua-cs | poolSignRagequit | none | -
+ua-cs | poolSignRagequitHandoff | none | -
+ua-cs | poolSignAspRoot | Scaas.Ua.Tests/PqzPoolTests.cs::PqzKeyHandlesInTheirSlots | no list: signed with its key, refused with any other handle
+ua-cs | poolSignExclude | none | -
+ua-cs | poolSignEnvelope | none | -
+ua-cs | poolSignVerifyRequest | none | -
+ua-cs | poolSignGroupKemRecord | none | -
+ua-cs | poolSignGroupRequest | none | -
+ua-cs | poolCosignPaymentRequest | none | -
+ua-cs | poolSignPaymentKemRecord | none | -
+ua-cs | poolAssembleVerdict | none | -
+ua-cs | poolLinkRead | Scaas.Ua.Tests/PqzPoolTests.cs::PqzKeyHandlesInTheirSlots | no list: the deposit number, by the scope's own key alone
+ua-cs | poolViewKeyImport | Scaas.Ua.Tests/PqzPoolTests.cs::PqzViewKeyRows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-cs | poolAddress | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDoorRefusals | no list: one address from the spend handle and from a view handle
+ua-cs | poolIssueRequest | none | -
+ua-cs | poolScan | none | -
+ua-cs | poolImport | none | -
+ua-cs | poolSealRecord | none | -
+ua-cs | poolOpenRecord | none | -
+ua-cs | poolViewKeyExport | Scaas.Ua.Tests/PqzPoolTests.cs::PqzViewKeyRows | pqz-pool/viewkeys.json viewKeys
+ua-cs | poolRecover | Scaas.Ua.Tests/PqzPoolTests.cs::PqzProvesAndReads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-cs | poolSignPaymentRequest | none | -
+ua-cs | poolDepositHidden | none | -
+ua-cs | poolDepositComplete | none | -
+ua-cs | poolDepositPublic | none | -
+ua-cs | poolWithdraw | Scaas.Ua.Tests/PqzPoolTests.cs::PqzProvesAndReads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-cs | poolWithdrawStepA | none | -
+ua-cs | poolWithdrawHidden | none | -
+ua-cs | poolWithdrawStepB | none | -
+ua-cs | poolRagequit | none | -
+ua-cs | poolLink | none | -
+ua-cs | poolCustodyDecode | none | -
+ua-cs | poolCustodyAttest | none | -
+ua-cs | test-only library: sealed delivery, opened | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDeliveryRows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-cs | test-only library: creator memo | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDeliveryRows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-cs | test-only library: derived secrets | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDerivationRows | pqz-pool/<set>/seeds.json ua.lines
+ua-cs | test-only library: payment KEM seeds | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDerivationRows | pqz-pool/<set>/seeds.json ua.kem
+ua-cs | the purpose-and-digest door | Scaas.Ua.Tests/PqzPoolTests.cs::PqzPoolPurposesRefusedOnTheDigestDoor | no list: the two pool purposes refused
+ua-cs | the door: a secret's name, an unknown command, a handle of another tier | Scaas.Ua.Tests/PqzPoolTests.cs::PqzDoorRefusals | no list: each refused
+ua-cs | the command list | Scaas.Ua.Tests/PqzPoolTests.cs::PqzSurfaceIsFull | cmd.rs PQZ_POOL_COMMANDS
+ua-cs | registration arguments | Scaas.Ua.Tests/PoolTests.cs::RegistrationCalldataRows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-py | poolTypedData | tests/test_pqz_pool.py::PqzPool.test_typed_rows, test_typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-py | poolTypedExclude | tests/test_pqz_pool.py::PqzPool.test_typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-py | poolTypedCustody | tests/test_pqz_pool.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json custody
+ua-py | poolTypedCustodyDeposit | none | -
+ua-py | poolTypedVerifyRequest | tests/test_pqz_pool.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-py | poolRequestId | tests/test_pqz_pool.py::PqzPool.test_typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-py | poolPaymentKemRecord | tests/test_pqz_pool.py::PqzPool.test_typed_ops_and_payment_rows | ua/payment_request.json kemRecords
+ua-py | poolPaymentRequestRecord | tests/test_pqz_pool.py::PqzPool.test_typed_ops_and_payment_rows | ua/payment_request.json rows
+ua-py | poolLabel | tests/test_pqz_pool.py::PqzPool.test_derivation_rows | pqz-pool/<set>/derive.json labels
+ua-py | poolAssociationLeaf | none | -
+ua-py | poolLeafTree | none | -
+ua-py | poolAssociationTree | none | -
+ua-py | poolWriteLeaves | none | -
+ua-py | poolAspTree | tests/test_pqz_pool.py::PqzPool.test_asp_rows | pqz-pool/<set>/trees.json asp [refusals]
+ua-py | poolPathRoot | none | -
+ua-py | poolExclusionPath | none | -
+ua-py | poolRequestRead | tests/test_pqz_pool.py::PqzPool.test_wire_rows | pqz-pool/<set>/requests.json requests [refusals]
+ua-py | poolResendRead | tests/test_pqz_pool.py::PqzPool.test_wire_rows | pqz-pool/<set>/requests.json resends [refusals]
+ua-py | poolPayerCheck | none | -
+ua-py | poolPublishedRequest | tests/test_pqz_pool.py::PqzPool.test_published_request_rows | ua/payment_request_state_family2.json rows [refusals]
+ua-py | poolCustodyCheck | none | -
+ua-py | poolHiddenDepositAmount | none | -
+ua-py | poolCosignHiddenDeposit | none | -
+ua-py | poolCosignPublicDeposit | none | -
+ua-py | poolSignRagequit | none | -
+ua-py | poolSignRagequitHandoff | none | -
+ua-py | poolSignAspRoot | tests/test_pqz_pool.py::PqzPool.test_key_handles_in_their_slots | no list: signed with its key, refused with any other handle
+ua-py | poolSignExclude | none | -
+ua-py | poolSignEnvelope | none | -
+ua-py | poolSignVerifyRequest | none | -
+ua-py | poolSignGroupKemRecord | none | -
+ua-py | poolSignGroupRequest | none | -
+ua-py | poolCosignPaymentRequest | none | -
+ua-py | poolSignPaymentKemRecord | none | -
+ua-py | poolAssembleVerdict | none | -
+ua-py | poolLinkRead | tests/test_pqz_pool.py::PqzPool.test_key_handles_in_their_slots | no list: the deposit number, by the scope's own key alone
+ua-py | poolViewKeyImport | tests/test_pqz_pool.py::PqzPool.test_view_key_rows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-py | poolAddress | tests/test_pqz_pool.py::PqzPool.test_view_handle_refused_and_a_spend_command_on_no_handle | no list: one address from the spend handle and from a view handle
+ua-py | poolIssueRequest | none | -
+ua-py | poolScan | none | -
+ua-py | poolImport | none | -
+ua-py | poolSealRecord | none | -
+ua-py | poolOpenRecord | none | -
+ua-py | poolViewKeyExport | tests/test_pqz_pool.py::PqzPool.test_view_key_rows | pqz-pool/viewkeys.json viewKeys
+ua-py | poolRecover | tests/test_pqz_pool.py::PqzPool.test_proves_and_reads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-py | poolSignPaymentRequest | none | -
+ua-py | poolDepositHidden | none | -
+ua-py | poolDepositComplete | none | -
+ua-py | poolDepositPublic | none | -
+ua-py | poolWithdraw | tests/test_pqz_pool.py::PqzPool.test_proves_and_reads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-py | poolWithdrawStepA | none | -
+ua-py | poolWithdrawHidden | none | -
+ua-py | poolWithdrawStepB | none | -
+ua-py | poolRagequit | none | -
+ua-py | poolLink | none | -
+ua-py | poolCustodyDecode | none | -
+ua-py | poolCustodyAttest | none | -
+ua-py | test-only library: sealed delivery, opened | tests/test_pqz_pool.py::PqzPool.test_delivery_rows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-py | test-only library: creator memo | tests/test_pqz_pool.py::PqzPool.test_delivery_rows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-py | test-only library: derived secrets | tests/test_pqz_pool.py::PqzPool.test_derivation_rows | pqz-pool/<set>/seeds.json ua.lines
+ua-py | test-only library: payment KEM seeds | tests/test_pqz_pool.py::PqzPool.test_derivation_rows | pqz-pool/<set>/seeds.json ua.kem
+ua-py | the purpose-and-digest door | tests/test_pqz_pool.py::PqzPool.test_pool_purposes_refused_on_the_digest_door | no list: the two pool purposes refused
+ua-py | the door: a secret's name, an unknown command, a handle of another tier | tests/test_pqz_pool.py::PqzPool.test_view_handle_refused_and_a_spend_command_on_no_handle, test_refusals_at_the_door | no list: each refused
+ua-py | the command list | tests/test_pqz_pool.py::PqzPool.test_surface_is_full | cmd.rs PQZ_POOL_COMMANDS
+ua-py | registration arguments | tests/test_pool.py::test_registration_calldata_rows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-go | poolTypedData | wallet/pqz_pool_test.go::TestPqzPoolTypedRows, TestPqzPoolTypedOpsAndPaymentRows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-go | poolTypedExclude | wallet/pqz_pool_test.go::TestPqzPoolTypedOpsAndPaymentRows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-go | poolTypedCustody | wallet/pqz_pool_test.go::TestPqzPoolTypedRows | pqz-pool/<set>/typed-signer.json custody
+ua-go | poolTypedCustodyDeposit | none | -
+ua-go | poolTypedVerifyRequest | wallet/pqz_pool_test.go::TestPqzPoolTypedRows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-go | poolRequestId | wallet/pqz_pool_test.go::TestPqzPoolTypedRows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-go | poolPaymentKemRecord | wallet/pqz_pool_test.go::TestPqzPoolTypedOpsAndPaymentRows | ua/payment_request.json kemRecords
+ua-go | poolPaymentRequestRecord | wallet/pqz_pool_test.go::TestPqzPoolTypedOpsAndPaymentRows | ua/payment_request.json rows
+ua-go | poolLabel | wallet/pqz_pool_test.go::TestPqzPoolDerivationRows | pqz-pool/<set>/derive.json labels
+ua-go | poolAssociationLeaf | none | -
+ua-go | poolLeafTree | none | -
+ua-go | poolAssociationTree | none | -
+ua-go | poolWriteLeaves | none | -
+ua-go | poolAspTree | wallet/pqz_pool_test.go::TestPqzPoolAspRows | pqz-pool/<set>/trees.json asp [refusals]
+ua-go | poolPathRoot | none | -
+ua-go | poolExclusionPath | none | -
+ua-go | poolRequestRead | wallet/pqz_pool_test.go::TestPqzPoolWireRows | pqz-pool/<set>/requests.json requests [refusals]
+ua-go | poolResendRead | wallet/pqz_pool_test.go::TestPqzPoolWireRows | pqz-pool/<set>/requests.json resends [refusals]
+ua-go | poolPayerCheck | none | -
+ua-go | poolPublishedRequest | wallet/pqz_pool_test.go::TestPqzPoolPublishedRequestRows | ua/payment_request_state_family2.json rows [refusals]
+ua-go | poolCustodyCheck | none | -
+ua-go | poolHiddenDepositAmount | none | -
+ua-go | poolCosignHiddenDeposit | none | -
+ua-go | poolCosignPublicDeposit | none | -
+ua-go | poolSignRagequit | none | -
+ua-go | poolSignRagequitHandoff | none | -
+ua-go | poolSignAspRoot | wallet/pqz_pool_test.go::TestPqzPoolKeyHandlesInTheirSlots | no list: signed with its key, refused with any other handle
+ua-go | poolSignExclude | none | -
+ua-go | poolSignEnvelope | none | -
+ua-go | poolSignVerifyRequest | none | -
+ua-go | poolSignGroupKemRecord | none | -
+ua-go | poolSignGroupRequest | none | -
+ua-go | poolCosignPaymentRequest | none | -
+ua-go | poolSignPaymentKemRecord | none | -
+ua-go | poolAssembleVerdict | none | -
+ua-go | poolLinkRead | wallet/pqz_pool_test.go::TestPqzPoolKeyHandlesInTheirSlots | no list: the deposit number, by the scope's own key alone
+ua-go | poolViewKeyImport | wallet/pqz_pool_test.go::TestPqzPoolViewKeyRows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-go | poolAddress | wallet/pqz_pool_test.go::TestPqzPoolDoorRefusals | no list: one address from the spend handle and from a view handle
+ua-go | poolIssueRequest | none | -
+ua-go | poolScan | none | -
+ua-go | poolImport | none | -
+ua-go | poolSealRecord | none | -
+ua-go | poolOpenRecord | none | -
+ua-go | poolViewKeyExport | wallet/pqz_pool_test.go::TestPqzPoolViewKeyRows | pqz-pool/viewkeys.json viewKeys
+ua-go | poolRecover | wallet/pqz_pool_test.go::TestPqzPoolProvesAndReads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-go | poolSignPaymentRequest | none | -
+ua-go | poolDepositHidden | none | -
+ua-go | poolDepositComplete | none | -
+ua-go | poolDepositPublic | none | -
+ua-go | poolWithdraw | wallet/pqz_pool_test.go::TestPqzPoolProvesAndReads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-go | poolWithdrawStepA | none | -
+ua-go | poolWithdrawHidden | none | -
+ua-go | poolWithdrawStepB | none | -
+ua-go | poolRagequit | none | -
+ua-go | poolLink | none | -
+ua-go | poolCustodyDecode | none | -
+ua-go | poolCustodyAttest | none | -
+ua-go | test-only library: sealed delivery, opened | wallet/pqz_pool_test.go::TestPqzPoolDeliveryRows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-go | test-only library: creator memo | wallet/pqz_pool_test.go::TestPqzPoolDeliveryRows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-go | test-only library: derived secrets | wallet/pqz_pool_test.go::TestPqzPoolDerivationRows | pqz-pool/<set>/seeds.json ua.lines
+ua-go | test-only library: payment KEM seeds | wallet/pqz_pool_test.go::TestPqzPoolDerivationRows | pqz-pool/<set>/seeds.json ua.kem
+ua-go | the purpose-and-digest door | wallet/pqz_pool_test.go::TestPqzPoolPurposesRefusedOnTheDigestDoor | no list: the two pool purposes refused
+ua-go | the door: a secret's name, an unknown command, a handle of another tier | wallet/pqz_pool_test.go::TestPqzPoolDoorRefusals | no list: each refused
+ua-go | the command list | wallet/pqz_pool_test.go::TestPqzPoolSurfaceIsFull | cmd.rs PQZ_POOL_COMMANDS
+ua-go | registration arguments | wallet/pool_test.go::TestPoolRegistrationCalldataRows | ua/portable.json registrationCalldata (families 1 and 2)
+ua-dart | poolTypedData | test/pqz_pool_test.dart::pqz_typed_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx
+ua-dart | poolTypedExclude | test/pqz_pool_test.dart::pqz_unbound_relayer_zeroed | typed/typed_ops.json ops.UAPqzPoolExclude, ops.UAPqzPoolDepositHidden
+ua-dart | poolTypedCustody | test/pqz_pool_test.dart::pqz_custody_rows | pqz-pool/<set>/typed-signer.json custody
+ua-dart | poolTypedCustodyDeposit | test/pqz_pool_test.dart::pqz_custody_rows | pqz-pool/<set>/typed-signer.json custody (the role-1 records)
+ua-dart | poolTypedVerifyRequest | no entry point (no secret in Dart; ua-dart-frb: typed_rows) | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-dart | poolRequestId | no entry point (no secret in Dart; ua-dart-frb: typed_rows) | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-dart | poolPaymentKemRecord | test/pqz_pool_test.dart::payment_record_digests_built_in_dart | ua/payment_request.json kemRecords
+ua-dart | poolPaymentRequestRecord | test/pqz_pool_test.dart::payment_record_digests_built_in_dart | ua/payment_request.json rows
+ua-dart | poolLabel | no entry point (no secret in Dart; ua-dart-frb: derivation_rows) | pqz-pool/<set>/derive.json labels
+ua-dart | poolAssociationLeaf | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolLeafTree | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolAssociationTree | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolWriteLeaves | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolAspTree | no entry point (no secret in Dart; ua-dart-frb: asp_rows) | pqz-pool/<set>/trees.json asp [refusals]
+ua-dart | poolPathRoot | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolExclusionPath | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolRequestRead | no entry point (no secret in Dart; ua-dart-frb: wire_rows) | pqz-pool/<set>/requests.json requests [refusals]
+ua-dart | poolResendRead | no entry point (no secret in Dart; ua-dart-frb: wire_rows) | pqz-pool/<set>/requests.json resends [refusals]
+ua-dart | poolPayerCheck | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolPublishedRequest | no entry point (no secret in Dart; ua-dart-frb: published_request_rows) | ua/payment_request_state_family2.json rows [refusals]
+ua-dart | poolCustodyCheck | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolHiddenDepositAmount | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolCosignHiddenDeposit | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolCosignPublicDeposit | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignRagequit | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignRagequitHandoff | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignAspRoot | no entry point (no secret in Dart; ua-dart-frb: key_handles_in_their_slots) | no list: signed with its key, refused with any other handle
+ua-dart | poolSignExclude | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignEnvelope | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignVerifyRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignGroupKemRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignGroupRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolCosignPaymentRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignPaymentKemRecord | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolAssembleVerdict | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolLinkRead | no entry point (no secret in Dart; ua-dart-frb: key_handles_in_their_slots) | no list: the deposit number, by the scope's own key alone
+ua-dart | poolViewKeyImport | no entry point (no secret in Dart; ua-dart-frb: view_key_rows) | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-dart | poolAddress | no entry point (no secret in Dart; ua-dart-frb: refusals_at_the_door) | no list: one address from the spend handle and from a view handle
+ua-dart | poolIssueRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolScan | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolImport | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSealRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolOpenRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolViewKeyExport | no entry point (no secret in Dart; ua-dart-frb: view_key_rows) | pqz-pool/viewkeys.json viewKeys
+ua-dart | poolRecover | no entry point (no secret in Dart; ua-dart-frb: proves_and_reads) | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-dart | poolSignPaymentRequest | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolDepositHidden | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolDepositComplete | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolDepositPublic | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolWithdraw | no entry point (no secret in Dart; ua-dart-frb: proves_and_reads) | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-dart | poolWithdrawStepA | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolWithdrawHidden | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolWithdrawStepB | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolRagequit | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolLink | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolCustodyDecode | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolCustodyAttest | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | test-only library: sealed delivery, opened | no entry point (no secret in Dart; ua-dart-frb: delivery_rows) | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-dart | test-only library: creator memo | no entry point (no secret in Dart; ua-dart-frb: delivery_rows) | pqz-pool/<set>/delivery.json memos [refusals]
+ua-dart | test-only library: derived secrets | no entry point (no secret in Dart; ua-dart-frb: derivation_rows) | pqz-pool/<set>/seeds.json ua.lines
+ua-dart | test-only library: payment KEM seeds | no entry point (no secret in Dart; ua-dart-frb: derivation_rows) | pqz-pool/<set>/seeds.json ua.kem
+ua-dart | the purpose-and-digest door | no entry point (no secret in Dart; ua-dart-frb: pool_purposes_refused_on_the_digest_door) | no list: the two pool purposes refused
+ua-dart | the door: a secret's name, an unknown command, a handle of another tier | no entry point (no secret in Dart; ua-dart-frb: refusals_at_the_door) | no list: each refused
+ua-dart | the command list | no entry point (no secret in Dart; ua-dart-frb: surface_is_full) | cmd.rs PQZ_POOL_COMMANDS
+ua-dart | registration arguments | no entry point (no secret in Dart; ua-dart-frb: registration_calldata_rows) | ua/portable.json registrationCalldata (families 1 and 2)
+ua-dart | type strings and typehashes | test/pqz_pool_test.dart::pqz_typed_rows | pqz-pool/<set>/typed.json typehashes, typed-signer.json custodyTypes
+ua-dart | step 1's folded memo hash | test/pqz_pool_test.dart::pqz_builders_refuse | pqz-pool/<set>/typed.json fold; a malformed field refused
+ua-dart | a digest lane of q | test/pqz_pool_test.dart::pqz_digest_lane_of_q_refused | no list: each word of each struct, q refused and q - 1 taken
+ua-dart | an unbound relayer and fee recipient | test/pqz_pool_test.dart::pqz_unbound_relayer_zeroed | no list: non-zero values, the digest of the zero ones
+ua-dart | display check | test/pqz_pool_test.dart::pqz_display_rows | no list: PQP-0114 per row
+ua-dart | an error's text | test/pqz_pool_test.dart::errors_hold_no_caller_text | no list: CLI-UAL-0004
+ua-dart | no secret in the package | test/pool_test.dart::dart_holds_no_secret | no list: the exported names, the PQZ pool's among them
+ua-dart-frb | poolTypedData | test/pqz_pool_test.dart::typed_rows, typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
+ua-dart-frb | poolTypedExclude | test/pqz_pool_test.dart::typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude
+ua-dart-frb | poolTypedCustody | test/pqz_pool_test.dart::typed_rows | pqz-pool/<set>/typed-signer.json custody
+ua-dart-frb | poolTypedCustodyDeposit | none | -
+ua-dart-frb | poolTypedVerifyRequest | test/pqz_pool_test.dart::typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyRefusals [refusals]
+ua-dart-frb | poolRequestId | test/pqz_pool_test.dart::typed_rows | pqz-pool/<set>/typed-signer.json verifyRequests, verifyIds, verifyWire
+ua-dart-frb | poolPaymentKemRecord | test/pqz_pool_test.dart::typed_ops_and_payment_rows | ua/payment_request.json kemRecords
+ua-dart-frb | poolPaymentRequestRecord | test/pqz_pool_test.dart::typed_ops_and_payment_rows | ua/payment_request.json rows
+ua-dart-frb | poolLabel | test/pqz_pool_test.dart::derivation_rows | pqz-pool/<set>/derive.json labels
+ua-dart-frb | poolAssociationLeaf | none | -
+ua-dart-frb | poolLeafTree | none | -
+ua-dart-frb | poolAssociationTree | none | -
+ua-dart-frb | poolWriteLeaves | none | -
+ua-dart-frb | poolAspTree | test/pqz_pool_test.dart::asp_rows | pqz-pool/<set>/trees.json asp [refusals]
+ua-dart-frb | poolPathRoot | none | -
+ua-dart-frb | poolExclusionPath | none | -
+ua-dart-frb | poolRequestRead | test/pqz_pool_test.dart::wire_rows | pqz-pool/<set>/requests.json requests [refusals]
+ua-dart-frb | poolResendRead | test/pqz_pool_test.dart::wire_rows | pqz-pool/<set>/requests.json resends [refusals]
+ua-dart-frb | poolPayerCheck | none | -
+ua-dart-frb | poolPublishedRequest | test/pqz_pool_test.dart::published_request_rows | ua/payment_request_state_family2.json rows [refusals]
+ua-dart-frb | poolCustodyCheck | none | -
+ua-dart-frb | poolHiddenDepositAmount | none | -
+ua-dart-frb | poolCosignHiddenDeposit | none | -
+ua-dart-frb | poolCosignPublicDeposit | none | -
+ua-dart-frb | poolSignRagequit | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignRagequitHandoff | none | -
+ua-dart-frb | poolSignAspRoot | test/pqz_pool_test.dart::key_handles_in_their_slots, signing_path | no list: signed with its key, refused with any other handle; the signature over the digest ua-dart builds
+ua-dart-frb | poolSignExclude | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignEnvelope | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignVerifyRequest | none | -
+ua-dart-frb | poolSignGroupKemRecord | none | -
+ua-dart-frb | poolSignGroupRequest | none | -
+ua-dart-frb | poolCosignPaymentRequest | none | -
+ua-dart-frb | poolSignPaymentKemRecord | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolAssembleVerdict | none | -
+ua-dart-frb | poolLinkRead | test/pqz_pool_test.dart::key_handles_in_their_slots | no list: the deposit number, by the scope's own key alone
+ua-dart-frb | poolViewKeyImport | test/pqz_pool_test.dart::view_key_rows | pqz-pool/viewkeys.json viewKeyMalformed [refusals]
+ua-dart-frb | poolAddress | test/pqz_pool_test.dart::refusals_at_the_door | no list: one address from the spend handle and from a view handle
+ua-dart-frb | poolIssueRequest | none | -
+ua-dart-frb | poolScan | none | -
+ua-dart-frb | poolImport | none | -
+ua-dart-frb | poolSealRecord | none | -
+ua-dart-frb | poolOpenRecord | none | -
+ua-dart-frb | poolViewKeyExport | test/pqz_pool_test.dart::view_key_rows | pqz-pool/viewkeys.json viewKeys
+ua-dart-frb | poolRecover | test/pqz_pool_test.dart::proves_and_reads | pqz-pool/<set>/entries-fixture.json: one note read back
+ua-dart-frb | poolSignPaymentRequest | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolDepositHidden | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolDepositComplete | none | -
+ua-dart-frb | poolDepositPublic | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolWithdraw | test/pqz_pool_test.dart::proves_and_reads | pqz-pool/<set>/entries-fixture.json: built and proved
+ua-dart-frb | poolWithdrawStepA | none | -
+ua-dart-frb | poolWithdrawHidden | none | -
+ua-dart-frb | poolWithdrawStepB | none | -
+ua-dart-frb | poolRagequit | none | -
+ua-dart-frb | poolLink | none | -
+ua-dart-frb | poolCustodyDecode | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolCustodyAttest | test/pqz_pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | test-only library: sealed delivery, opened | test/pqz_pool_test.dart::delivery_rows | pqz-pool/<set>/delivery.json deliveries [refusals], the key uses counted
+ua-dart-frb | test-only library: creator memo | test/pqz_pool_test.dart::delivery_rows | pqz-pool/<set>/delivery.json memos [refusals]
+ua-dart-frb | test-only library: derived secrets | test/pqz_pool_test.dart::derivation_rows | pqz-pool/<set>/seeds.json ua.lines
+ua-dart-frb | test-only library: payment KEM seeds | test/pqz_pool_test.dart::derivation_rows | pqz-pool/<set>/seeds.json ua.kem
+ua-dart-frb | the purpose-and-digest door | test/pqz_pool_test.dart::pool_purposes_refused_on_the_digest_door | no list: the two pool purposes refused
+ua-dart-frb | the door: a secret's name, an unknown command, a handle of another tier | test/pqz_pool_test.dart::refusals_at_the_door | no list: each refused
+ua-dart-frb | the command list | test/pqz_pool_test.dart::surface_is_full | cmd.rs PQZ_POOL_COMMANDS
+ua-dart-frb | registration arguments | test/pool_test.dart::registration_calldata_rows | ua/portable.json registrationCalldata (families 1 and 2)
