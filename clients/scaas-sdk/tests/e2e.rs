@@ -2721,6 +2721,7 @@ async fn e2e_pqz_debit_on_a_node() {
                 to_ua: uas[0].clone(),
                 amount: "10".into(),
                 valid_until_block: block + 200,
+                rebuilds: None,
                 envelope: envelope(),
             })
         };

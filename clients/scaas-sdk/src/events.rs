@@ -243,6 +243,7 @@ impl Subscription {
 }
 
 #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 

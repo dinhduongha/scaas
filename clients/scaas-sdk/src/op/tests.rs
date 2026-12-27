@@ -2085,6 +2085,8 @@ async fn a_row_without_a_lane_holds_until_its_last_block() {
         from: (0, 0),
         until: last,
         attempt: None,
+        signer: None,
+        variants: vec![],
     };
     let (one, until) = (hex(&ua), last.to_string());
     let roll = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3"});
