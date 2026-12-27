@@ -1641,8 +1641,8 @@ Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-ke
 **Interfaces:**
 - Price step 2 first (Tasks 19, 20) and show availability before funding. Require a step-2 path before step 1.
   A gateway qualifies only if `GET /v1/gateway` lists step 2 for this token. A job-API submitter qualifies.
-  A native payer qualifies only if its CLI-SDK-0009 quote for the budgeted step 2 including the margin passes
-  both caps (the built figure; Task 36a holds the regular figure without the margin, PQP-0091 as changed).
+  A native payer qualifies only if its CLI-SDK-0009 quote for the budgeted step 2 passes
+  both caps, the regular figure without a margin (PQP-0091 as changed; Task 36a).
   With no path, refuse `SubmitPathNone` with zero sends. Check the payee's request
   (`AnonRequestForeign`, `KemHashMismatch`) or read it by UA (Task 14). Send step 1 and await its receipt. Take `depositNo`
   from the `poolDepositAt(ua, i)` whose record's commitment and salt equal the ones built. Prove step 2, record
@@ -2181,13 +2181,11 @@ Run only the landing cases for the phase that just closed. At round end run both
 - [ ] **Step 3: The software profile:** that verifier refused at registration (47,963,500 against 12,000,000);
   the registrable verifier of seven EOAs and one cached `mldsa65`, all required, landing the same signing list.
 - [ ] **Step 4:** on the capped profile at `n2304-kmax4096`, with the native payer as the sole step-2 path,
-  pin PQP-0091's `NOTE-IN` case (matrix `mds`) where the continuation fits but the payer's quote fails.
-  The maximum proof alone costs `206,248 × 64 × 1.5 = 19,799,808` gas with the margin, above 16,777,216
-  (the built figure: Task 36a Step 3 replaces this pin).
-  Assert `GasAboveTxCap` on the quote,
-  `SubmitPathNone` before funding and zero step-1 sends. **(door)** Keep the capped landing through a local
+  PQP-0091's `NOTE-IN` case (matrix `mds`): at 2^24 step 2 lands, self-relayed (the maximum proof alone costs
+  `206,248 × 64 = 13,199,872` gas); with the cap one gas under step 2's regular figure, `SubmitPathNone` before
+  funding and zero step-1 sends (Task 36a Step 3). **(door)** Keep the capped landing through a local
   gateway listing step 2. For self-relay use a local profile without a transaction cap and with block and SDK
-  limits that take the full quotes including margins. Land a hidden deposit with its step 2, a public withdraw,
+  limits that take the whole figures. Land a hidden deposit with its step 2, a public withdraw,
   a two-step withdraw with its link and a ragequit on `PRECOMPILE` and `OFFCHAIN` tokens. **(door)** Run the
   same operations through the gateway on a fitting profile.
 - [ ] **Step 4b: The unfit exits** (owner 2026-12-13). Add `unfit_exit_refused_before_any_send_then_public_lands`
