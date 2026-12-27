@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Which CI jobs a run needs: one output per job, "true" when a changed path starts with one of its prefixes.
 
-A push (to main), a change to .github/, or a failed diff runs every job. Prefixes are the job's own directory plus every
+A push (to main), a change to .github/ (this script alone excepted: no job reads it, and its self-check below runs before
+every selection), or a failed diff runs every job. Prefixes are the job's own directory plus every
 directory its tests read (vectors, contracts, ua-rs for the wrappers); when in doubt a prefix is wider, never narrower.
 `docs` runs on every pull request: it reads ids in code comments too.
 A path no component test reads starts no component job, only `docs`: Markdown anywhere, and everything under a `runs/`
@@ -305,15 +306,18 @@ GROUPS = {
 }
 
 
+SELF = ".github/ci_changes.py"
+
+
 def diff_paths(base, cwd=None):
-    """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/. A moved
-    file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
+    """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/ but
+    SELF. A moved file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
     cmd = ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"]  # -z: a non-ASCII name comes unquoted
     r = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
     paths = [p for p in r.stdout.split("\0") if p]
-    return None if any(p.startswith(".github/") for p in paths) else paths
+    return None if any(p.startswith(".github/") and p != SELF for p in paths) else paths
 
 
 def changed():
@@ -689,6 +693,10 @@ if __name__ == "__main__":
     assert bind_cells(["clients/scaas-profile/src/store.rs"]) == bind_cells(["clients/scaas-sdk/src/lib.rs"])
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())
+    # owner 2026-12-27: a change of the node alone, with no label
+    node = needed(["scaas-node/src/submit.rs"])
+    assert [j for j in JOBS if node[j]] == ["node", "docs", "clientkeys"], node
+    assert needed([SELF]) == {j: j == "docs" for j in JOBS}
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
         ["docs/x.md"], ["ci-full-node"]
     )  # other labels ignored
@@ -978,6 +986,8 @@ if __name__ == "__main__":
             assert auto_paths(bad, t) is None, bad  # unresolved: every job
         put("smartcontracts/ton/\u00e9.rs")  # git quotes a non-ASCII name unless -z: the path must keep its prefix
         assert "smartcontracts/ton/\u00e9.rs" in auto_paths("dev", t)
+        put(SELF)
+        assert SELF in auto_paths("dev", t)  # this script alone: the other paths still select
         put(".github/\u00e9.yml")
         assert auto_paths("dev", t) is None  # a change under .github/, even a quoted name: every job
     main()
