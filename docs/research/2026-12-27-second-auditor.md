@@ -222,7 +222,7 @@ Figures are from the built tables: the gas pins under `smartcontracts/evm/test/`
 | PQZ one payee, opening token, both auditors | 54.34 M | 1,748 B stored, about 2.7 M | about 57.0 M: fits, 3 M left |
 | PQZ one payee, opening token, `n2560-kmax16384` | 63.40 M | the same bytes | over 60 M already; that set is for larger blocks |
 | PQZ taxed, no opening, no hidden fee | about 30.2 M | about 0.3 M | fits |
-| PQZ taxed, opening token, no hidden fee, both auditors | 57.74 M | 1,748 B stored and the proof's rows, about 2.8 M | **about 60.5 M: over a 60 M block** |
+| PQZ taxed, opening token, no hidden fee, both auditors | 57.74 M | 1,748 B stored, the proof's rows and the record's slots, about 3.1 M | **about 60.9 M: over a 60 M block** |
 | PQZ four payees, both auditors | about 52.0 M (two groups) | four copies, still two groups: about 1 M | fits |
 | PQZ eight payees, both auditors | about 78.4 M (three groups), over 60 M already | a fourth group, about 20 M | does not fit 60 M; proof near the 98,304 B bound |
 | PQZ pool payout, two steps | 14.05 M regular (calldata floor) | 128 B of calldata and the proof's growth | to measure |
@@ -232,7 +232,7 @@ Figures are from the built tables: the gas pins under `smartcontracts/evm/test/`
 | Zether taxed, pool payout | at most 10.5 M + 16.8 M | one point each | fits |
 
 - **The opening token's taxed form is the one hard case at the default set**: with both auditors and C it passes a 60 M
-  block by about 0.5 M, with C alone it costs what it costs today. The built answer for a form that passes the
+  block by about 0.9 M, with C alone it costs what it costs today. The built answer for a form that passes the
   connected chain's block is a refusal by name at send time
   ([PTX-0041](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0041)); the form with a hidden fee is already
   beyond 60 M. Under [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) the measured figure goes to the owner.
