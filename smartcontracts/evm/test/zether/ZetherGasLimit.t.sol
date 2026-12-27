@@ -38,12 +38,10 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
     uint256 internal constant CAP = 1 << 24;
     uint256 internal constant MARGIN = CAP / 100;
     /// @dev The limit above the regular cap that pays EIP-8037 state gas (every recipient's first credit, the SSTORE2 record):
-    ///      40 M covers the dearest cell (commit-reveal, M = 8: 18.5 M, measured). The regular gas stays within `CAP`.
-    uint256 internal constant STATE_RESERVOIR = 40_000_000;
+    ///      60 M covers the dearest cell (a bundle to 16: 49.4 M, measured). The regular gas stays within `CAP`.
+    uint256 internal constant STATE_RESERVOIR = 60_000_000;
     uint256 internal constant EDGE_LIMIT = CAP + STATE_RESERVOIR;
     uint256 internal constant PAYER_PK = 0x9A7E5;
-    /// @dev The probe's: the state gas of a bundle to 16 is 49 M.
-    uint256 internal constant PROBE_RESERVOIR = 60_000_000;
     /// @dev As many as the contract takes (`ZetherLib.MAX_RECIPIENTS`).
     User[16] internal rs;
 
@@ -266,7 +264,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         _edge(2);
     }
 
-    /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + PROBE_RESERVOIR`); stops at the first
+    /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + STATE_RESERVOIR`); stops at the first
     ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap), or at the contract's largest `M`.
     function _measure(ZetherTypes.TransferMode mode) internal {
         vm.skip(!vm.envOr("ZETHER_GAS_PROBE", false));
@@ -281,7 +279,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                 audOut ? " out" : " on"
             );
             for (uint256 m = 1; m <= rs.length; ++m) {
-                (bool ok, uint256 reg, uint256 st) = _run(_build(m, mode, relayed), CAP + PROBE_RESERVOIR, relayed);
+                (bool ok, uint256 reg, uint256 st) = _run(_build(m, mode, relayed), CAP + STATE_RESERVOIR, relayed);
                 console2.log(
                     string.concat(
                         head,
@@ -381,6 +379,6 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
 /// forge-config: default.isolate = true
 contract ZetherGasLimitBls12381Test is ZetherGasLimitSuite {
     function _edges() internal pure override returns (uint8[8] memory) {
-        return [8, 8, 8, 8, 7, 7, 8, 8];
+        return [16, 16, 16, 16, 15, 14, 16, 16];
     }
 }

@@ -22,7 +22,13 @@ mod calls;
 mod config;
 mod flex;
 
-use scaas_sdk::op::{Prepared, ReviewField, SubmitPath, SubmitQuote};
+use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
+use scaas_sdk::confidential::receive::{
+    AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
+};
+use scaas_sdk::op::{
+    ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
+};
 use scaas_sdk::user_profile::{
     same_name, HiddenMatch, ProfileSdkConfig, ProfileUnlock, UserProfile, UserProfileInfo,
     UserProfiles,
@@ -38,8 +44,20 @@ use zeroize::Zeroizing;
 
 /// The largest output of one command (1 MiB): above it `OutputTooLarge`, nothing printed.
 pub const OUTPUT_MAX: usize = 1 << 20;
+/// The state of a write its simulation refused: signed, kept, not sent.
+const SIM_REFUSED: OpState = OpState::InFlight {
+    detail: InFlight::SimRefused,
+};
 /// How long a command waits for its operation's send to be reported (as CLI-TUI-0009's bounded wait at quit).
 const SEND_WAIT_MS: u64 = 30_000;
+/// What `scaas commands` says of a flag whose value names a payment or a hidden amount.
+const PROCESS_LIST: &str =
+    "the machine's process list shows this flag's value while the command runs";
+/// What stands where a review's salt would.
+const SALT_HELD: &str =
+    "the reference has a salt, not shown: the command that reads it writes it to `--out-file <new file>`";
+/// The Zether key's UA kind (CTR-UA-0001).
+const ZETHER_KIND: u16 = 0x0141;
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
 /// The longest secret line read from a descriptor or the terminal.
@@ -56,7 +74,7 @@ impl Fail {
     pub fn cli(code: &'static str, detail: impl Into<String>) -> Fail {
         Fail::Cli(code, flex::short(&detail.into()))
     }
-    fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Fail::Sdk(e) => e.code(),
             Fail::Cli(c, _) => c,
@@ -101,9 +119,14 @@ pub struct Globals {
 pub enum Out {
     Json(Value),
     Prepared(Arc<Prepared>),
-    Writes(Vec<Arc<scaas_sdk::account::RegistryWrite>>),
+    Withdraw(Withdraw),
+    Writes(Vec<Arc<RegistryWrite>>),
+    /// a reviewed registration's writes, signed
+    Registration(Vec<Arc<RegistryWrite>>, Registration),
+    Receive(Receive),
     Order(Arc<scaas_sdk::dex::PreparedOrder>),
-    Native(Box<scaas_sdk::wallet::NativeQuote>),
+    /// a chain transaction: the rows of what it calls, where the SDK gives them, and its quote
+    Native(Vec<ReviewField>, Box<scaas_sdk::wallet::NativeQuote>),
     Seed(scaas_sdk::vault::NewSeed),
     Handle(Arc<dyn Any + Send + Sync>, Value),
 }
@@ -120,7 +143,42 @@ impl IntoOp for Arc<Prepared> {
     }
 }
 
-impl IntoOp for Vec<Arc<scaas_sdk::account::RegistryWrite>> {
+/// An attempt of a pool withdraw (ZAP-0059): `of`, the operation it is the next attempt of.
+pub struct Withdraw {
+    pub p: Arc<Prepared>,
+    pub of: Option<String>,
+}
+
+impl IntoOp for Withdraw {
+    fn into_op(self) -> Out {
+        Out::Withdraw(self)
+    }
+}
+
+impl IntoOp for (Arc<UnsignedRegistration>, Vec<Arc<RegistryWrite>>) {
+    fn into_op(self) -> Out {
+        let r = Registration::of(&self.0, &self.1);
+        Out::Registration(self.1, r)
+    }
+}
+
+impl IntoOp for Receive {
+    fn into_op(self) -> Out {
+        Out::Receive(self)
+    }
+}
+
+/// No next step: the record it waits for is not final yet, or nothing is owed any more.
+impl IntoOp for Option<Receive> {
+    fn into_op(self) -> Out {
+        match self {
+            Some(r) => Out::Receive(r),
+            None => named("next", Value::Null),
+        }
+    }
+}
+
+impl IntoOp for Vec<Arc<RegistryWrite>> {
     fn into_op(self) -> Out {
         Out::Writes(self)
     }
@@ -134,7 +192,17 @@ impl IntoOp for Arc<scaas_sdk::dex::PreparedOrder> {
 
 impl IntoOp for scaas_sdk::wallet::NativeQuote {
     fn into_op(self) -> Out {
-        Out::Native(Box::new(self))
+        Out::Native(vec![], Box::new(self))
+    }
+}
+
+/// The holder's own transaction, or the router's operation: each goes the way its kind goes everywhere else.
+impl IntoOp for scaas_sdk::admin::exclusion::AnonExclusion {
+    fn into_op(self) -> Out {
+        match self {
+            Self::Direct { review, quote } => Out::Native(review, quote),
+            Self::Router(p) => Out::Prepared(p),
+        }
     }
 }
 
@@ -172,6 +240,50 @@ impl<'de, T: Clone + Send + Sync + 'static> serde::Deserialize<'de> for H<T> {
     }
 }
 
+/// Where a command's raw key bytes are read, once its notice is answered.
+pub enum KeySource {
+    File(String),
+    Fd(u32),
+}
+
+impl KeySource {
+    /// Every byte, at most `max` (`FileTooLarge`), into a wiped buffer; a file that group or others can open is refused.
+    pub fn read(self, max: usize) -> Result<Arc<SecretBytes>, Fail> {
+        let (mut f, name, code) = match self {
+            KeySource::File(p) => (config::private(&p)?, p, "FileUnreadable"),
+            KeySource::Fd(fd) => {
+                let name = format!("descriptor {fd}");
+                let f = open_fd(fd).map_err(|_| Fail::cli("SecretUnreadable", &name))?;
+                (f, name, "SecretUnreadable")
+            }
+        };
+        let mut buf = Zeroizing::new(vec![0u8; max + 1]);
+        let mut n = 0;
+        while let Some(rest) = buf.get_mut(n..).filter(|r| !r.is_empty()) {
+            match f.read(rest) {
+                Ok(0) => break,
+                Ok(k) => n += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => return Err(Fail::cli(code, name)),
+            }
+        }
+        if n > max {
+            return Err(Fail::cli("FileTooLarge", name));
+        }
+        buf.truncate(n);
+        let b = SecretBytes::from_zeroizing(buf).map_err(|e| Fail::Sdk(SdkError::Ua(e)))?;
+        Ok(Arc::new(b))
+    }
+}
+
+/// Descriptor `fd` as a file; stdin through a copy of descriptor 0 (its offset shared), never through std's buffer.
+fn open_fd(fd: u32) -> std::io::Result<std::fs::File> {
+    match fd {
+        0 => stdin_file(),
+        _ => std::fs::File::open(format!("/dev/fd/{fd}")),
+    }
+}
+
 /// The input the CLI reads lines from: stdin for one command, the terminal in a session (stdin carries the commands).
 pub struct Cx {
     /// the open profile's `Sdk`; none for a command of [`calls::NO_PROFILE`]
@@ -185,8 +297,14 @@ pub struct Cx {
     pub g: Globals,
     app: Option<Arc<scaas_sdk::app_core::AppCore>>,
     session: bool,
+    /// stdin gave a record (`--<name>-file -`) or a key, so a confirm is answered on the terminal
+    stdin_record: bool,
     stdin: std::io::StdinLock<'static>,
     fds: Vec<(String, String)>,
+    /// the registrations a session signed, for what a refusal at one of their writes says
+    registrations: Vec<Registration>,
+    /// the next attempts of a withdraw prepared here, each with the operation it belongs to
+    attempts: Vec<(String, String)>,
     /// the descriptors read in this process, by number (review E-16: `3` and `03` are one): one descriptor per secret
     /// (CLI-UPR-0016), so a second read is refused
     read_fds: HashSet<u32>,
@@ -235,10 +353,8 @@ impl Cx {
         self.read_secret(name)
     }
 
-    /// Secret `name` read now, never the open's profile passphrase (review E-6: `profile hidden-matches` searches with the
-    /// passphrase given for it). Descriptor 0 in a session is `Argument`, nothing read (review H-7: stdin carries the
-    /// commands); a descriptor that is a terminal is read without echo (review E-16).
-    pub fn read_secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
+    /// The descriptor given for secret `name`, taken: read once in this process, never 0 in a session.
+    fn descriptor(&mut self, name: &str) -> Result<Option<u32>, Fail> {
         let fd = self
             .fds
             .iter()
@@ -268,6 +384,35 @@ impl Cx {
                 return Err(Fail::cli("SecretFdReused", format!("descriptor {fd}")));
             }
         }
+        Ok(fd)
+    }
+
+    /// Where the raw key `name` comes from, nothing read yet: `--<name>-fd N` or the file `file`. Read from stdin, the confirm
+    /// is answered on the terminal or by `--yes`, never by the key's own bytes.
+    pub fn key_source(&mut self, name: &str, file: Option<String>) -> Result<KeySource, Fail> {
+        match (self.descriptor(name)?, file) {
+            (Some(fd), None) => {
+                if fd == 0 {
+                    self.stdin_record = true;
+                    if !self.g.yes {
+                        terminal()?;
+                    }
+                }
+                Ok(KeySource::Fd(fd))
+            }
+            (None, Some(f)) => Ok(KeySource::File(f)),
+            _ => {
+                let why = format!("one of --file and --{name}-fd gives the key");
+                Err(Fail::cli("Argument", why))
+            }
+        }
+    }
+
+    /// Secret `name` read now, never the open's profile passphrase (review E-6: `profile hidden-matches` searches with the
+    /// passphrase given for it). Descriptor 0 in a session is `Argument`, nothing read (review H-7: stdin carries the
+    /// commands); a descriptor that is a terminal is read without echo (review E-16).
+    pub fn read_secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
+        let fd = self.descriptor(name)?;
         let prompt = || {
             rpassword::prompt_password(format!("{name}: "))
                 .map(Zeroizing::new)
@@ -280,13 +425,8 @@ impl Cx {
         };
         let line = match fd {
             Some(fd) => {
-                // stdin is read through a copy of descriptor 0 (its offset shared), never through std's buffer
-                let f = match fd {
-                    0 => stdin_file(),
-                    _ => std::fs::File::open(format!("/dev/fd/{fd}")),
-                };
-                let mut f =
-                    f.map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
+                let mut f = open_fd(fd)
+                    .map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
                 if f.is_terminal() {
                     prompt()?
                 } else {
@@ -311,13 +451,11 @@ impl Cx {
         ))
     }
 
-    /// One line from the user: stdin for one command, the terminal in a session.
+    /// One line from the user: stdin for one command, the terminal in a session or where stdin gave a record.
     fn answer(&mut self) -> Result<String, Fail> {
         let mut s = String::new();
-        if self.session {
-            let tty = std::fs::File::open("/dev/tty")
-                .map_err(|_| Fail::cli("NoTerminal", "no terminal to confirm on; give --yes"))?;
-            std::io::BufReader::new(tty)
+        if self.session || self.stdin_record {
+            std::io::BufReader::new(terminal()?)
                 .read_line(&mut s)
                 .map_err(|_| Fail::cli("NoTerminal", "the terminal"))?;
         } else {
@@ -337,6 +475,11 @@ impl Cx {
 
     /// Prints what is about to be signed or sent and asks; `--yes` answers for a script.
     pub fn confirm(&mut self, what: Value) -> Result<(), Fail> {
+        self.ask(what, "nothing was signed or sent")
+    }
+
+    /// [`Self::confirm`] of a later step: `no` is what a refusal says, for something was signed or sent before it.
+    pub fn ask(&mut self, what: Value, no: &str) -> Result<(), Fail> {
         print_out(&self.g, &what)?;
         if self.g.yes {
             return Ok(());
@@ -346,7 +489,7 @@ impl Cx {
         if a == "y" || a == "yes" {
             Ok(())
         } else {
-            Err(Fail::cli("NotConfirmed", "nothing was signed or sent"))
+            Err(Fail::cli("NotConfirmed", no))
         }
     }
 
@@ -370,8 +513,8 @@ impl Cx {
         // review H-16 (2): a retry on the lane of an operation imported with the user profile answers with that one,
         // never sent or read until the user's word
         if let Some(sdk) = &self.sdk {
-            let imported = scaas_sdk::op::OpState::InFlight {
-                detail: scaas_sdk::op::InFlight::Imported,
+            let imported = OpState::InFlight {
+                detail: InFlight::Imported,
             };
             if sdk
                 .op()
@@ -389,9 +532,129 @@ impl Cx {
         )
     }
 
+    /// A receive's step as the SDK answers it, its write's send waited for and told as [`Self::sent`] does.
+    pub async fn received(&self, did: AnonReceived) -> Out {
+        let mut v = json!(did);
+        if let Some(op) = did.op {
+            if let (Some(v), Value::Object(sent)) =
+                (v.as_object_mut(), out_json(self.sent(op).await))
+            {
+                v.extend(sent);
+            }
+        }
+        Out::Json(v)
+    }
+
+    /// [`Self::sent`], then the state the SDK reports of `op` until it ended, was refused by its simulation, or the same wait
+    /// is over; `None`: none was read.
+    async fn settled(&self, op: &str) -> Option<OpState> {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(SEND_WAIT_MS);
+        self.sent(op.to_string()).await;
+        loop {
+            let now = self.sdk().ok()?.op().state(op.to_string()).await.ok();
+            if now
+                .as_ref()
+                .is_some_and(|s| s.is_terminal() || *s == SIM_REFUSED)
+                || std::time::Instant::now() >= end
+            {
+                return now;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+    }
+
     /// The review of `p` and `quote`, confirmed.
-    pub fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
-        self.confirm(json!({"review": review(&p.review()), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()}))
+    pub async fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
+        let shown = json!({"review": review_op(p), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()});
+        let of = self.attempts.iter().find(|(id, _)| *id == p.id());
+        let Some(op) = of.map(|(_, op)| op.clone()) else {
+            return self.confirm(shown);
+        };
+        // an earlier attempt may still land: a no ends this one alone
+        let asked = self.ask(shown, "this next attempt was not signed or sent");
+        if asked.is_err() {
+            let of = self
+                .sdk()?
+                .confidential()
+                .zether_anon_withdraw_state(op)
+                .await?;
+            print_out(&self.g, &json!({ "withdraw": of }))?;
+        }
+        asked
+    }
+
+    /// The account that would send `what` itself, shown beside it and asked by itself (ZAP-0059): the address printed is the one
+    /// confirmed. `None`: a gateway sends it.
+    pub fn confirm_link(
+        &mut self,
+        payer: Option<&String>,
+        what: &str,
+    ) -> Result<Option<ConfirmPayerLink>, Fail> {
+        let Some(payer) = payer.cloned() else {
+            return Ok(None);
+        };
+        self.ask(
+            json!({"sends": what, "payer": payer,
+                "link": "this account sends it itself: the chain shows the two together for good"}),
+            "it was not signed or sent",
+        )?;
+        Ok(Some(ConfirmPayerLink { payer }))
+    }
+
+    /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
+    /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
+    pub async fn own_link(
+        &mut self,
+        own: Option<&String>,
+        what: &str,
+    ) -> Result<Option<ConfirmPayerLink>, Fail> {
+        if let (Some(own), false) = (own, self.session) {
+            let path = self.path_account().await?;
+            if !path.is_some_and(|p| p.eq_ignore_ascii_case(own)) {
+                return Err(Fail::cli(
+                    "Argument",
+                    "--own-account: `--path` names no `SelfRelay` of this account",
+                ));
+            }
+        }
+        self.confirm_link(own, what)
+    }
+
+    /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
+    /// `None`: the path names none.
+    pub async fn path_account(&self) -> Result<Option<String>, Fail> {
+        let SubmitPath::SelfRelay { payer } = self.path()? else {
+            return Ok(None);
+        };
+        let scaas_sdk::op::KeyRef::Native {
+            seed,
+            network,
+            index,
+        } = payer
+        else {
+            return Err(SdkError::Argument.into());
+        };
+        let key = scaas_sdk::wallet::NativeKeyRef {
+            seed,
+            network,
+            index,
+            change: None,
+            coin_type: None,
+            path: None,
+        };
+        Ok(self
+            .sdk()?
+            .wallet()
+            .native_address(key, None)
+            .await?
+            .address)
+    }
+
+    /// [`Self::sent`] of a native transaction, its operation id under `tx` too.
+    pub async fn sent_tx(&self, op: String) -> Out {
+        let mut v = out_json(self.sent(op.clone()).await);
+        set(&mut v, "tx", op.into());
+        Out::Json(v)
     }
 
     /// `--path` (a `SubmitPath`; default `Auto` without a payer).
@@ -408,6 +671,68 @@ impl Cx {
             }
         }
     }
+}
+
+fn terminal() -> Result<std::fs::File, Fail> {
+    std::fs::File::open("/dev/tty")
+        .map_err(|_| Fail::cli("NoTerminal", "no terminal to confirm on; give --yes"))
+}
+
+/// Whether `v` holds a field `salt` at any depth.
+fn salted(v: &Value) -> bool {
+    match v {
+        Value::Object(m) => m.contains_key("salt") || m.values().any(salted),
+        Value::Array(a) => a.iter().any(salted),
+        _ => false,
+    }
+}
+
+/// The records of `line` ([`calls::RECORDS`]) from their file form, before anything is opened or read: an inline value that
+/// holds a `salt` is `Argument`, the value not echoed; stdin gives one input of one command, whose confirm the terminal or
+/// `--yes` answers (`NoTerminal`, before the record is read).
+fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
+    let no = |n: &str, why: &str| Fail::cli("Argument", format!("--{n}: {why}"));
+    // at the top, or in the one request given as JSON
+    let given = |m: &serde_json::Map<String, Value>, n: &str| m.contains_key(n);
+    let inner = line.map.get("req").and_then(Value::as_object);
+    for n in calls::own(&line.cmd) {
+        if given(&line.map, n) || inner.is_some_and(|m| given(m, n)) {
+            return Err(no(n, "not an input: the account that sends is named by its own flag and confirmed at its prompt"));
+        }
+    }
+    let names = calls::records(&line.cmd);
+    for n in names {
+        match line.map.get(*n) {
+            Some(v) if salted(v) => return Err(no(n, "holds a salt; give it by its -file form")),
+            Some(v) if !v.is_object() => return Err(no(n, "one JSON object of named fields")),
+            _ => {}
+        }
+    }
+    for n in names {
+        let file = format!("{n}_file");
+        let Some(f) = line.map.remove(&file) else {
+            continue;
+        };
+        let (Value::String(f), false) = (f, line.map.contains_key(*n)) else {
+            return Err(no(n, "given once, inline or by its -file form"));
+        };
+        let text = if f == "-" {
+            let mut fds = line.fds.iter().chain(&cx.g.fds);
+            if cx.session || cx.stdin_record || fds.any(|(_, d)| d.parse() == Ok(0)) {
+                return Err(no(n, "stdin gives one input of one command"));
+            }
+            cx.stdin_record = true;
+            if calls::confirms(&line.cmd) && !cx.g.yes {
+                terminal()?;
+            }
+            config::bounded(&mut cx.stdin, "stdin")?
+        } else {
+            config::read_private(&f)?
+        };
+        let v = serde_json::from_str(&text).map_err(|_| no(n, "the file is not JSON"))?;
+        line.map.insert(n.to_string(), v);
+    }
+    Ok(())
 }
 
 /// Descriptor 0 as a file of its own (a `dup`: the same offset, no buffer in front of it).
@@ -460,19 +785,69 @@ pub fn review(r: &[ReviewField]) -> Value {
     serde_json::to_value(r).unwrap_or(Value::Null)
 }
 
+/// A chain transaction as it is confirmed: its quote, with the rows of what it calls where there are any.
+fn native_shown(rows: &[ReviewField], q: &scaas_sdk::wallet::NativeQuote) -> Value {
+    let mut v = json!({"quote": q});
+    if !rows.is_empty() {
+        set(&mut v, "review", review(rows));
+    }
+    v
+}
+
+/// The review of `p`; a Zether payment's without its salt, which its own review command writes where the user names.
+pub fn review_op(p: &Prepared) -> Value {
+    let r = review(&p.review());
+    match p.signer() {
+        scaas_sdk::op::KeyRef::Ua { kind, .. } if kind == ZETHER_KIND => without_salt(r),
+        // the pool's operations, whose note signs
+        scaas_sdk::op::KeyRef::Signed { .. } => without_salt(r),
+        _ => r,
+    }
+}
+
+/// `v` with every record's `salt` and the value of every reviewed field `reference.salt` left out, each saying so.
+fn without_salt(mut v: Value) -> Value {
+    fn walk(v: &mut Value) {
+        match v {
+            Value::Object(m) if m.get("name").is_some_and(|n| n == "reference.salt") => {
+                for k in ["value", "display"] {
+                    m.insert(k.into(), SALT_HELD.into());
+                }
+            }
+            Value::Object(m) => {
+                if let Some(s) = m.get_mut("salt") {
+                    *s = SALT_HELD.into();
+                }
+                m.values_mut().for_each(walk)
+            }
+            Value::Array(a) => a.iter_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    walk(&mut v);
+    v
+}
+
 /// Into the output's JSON (`Argument` if the value cannot be written, which no SDK type does).
 pub fn js<T: serde::Serialize>(v: T) -> Out {
     Out::Json(serde_json::to_value(v).unwrap_or(Value::Null))
 }
 
 /// A registration built and not signed (ZAP-0077): each write's rows and quote, in order, and the payment KEM families left out.
-pub fn unsigned(v: &scaas_sdk::account::UnsignedRegistration) -> Value {
+pub fn unsigned(v: &UnsignedRegistration) -> Value {
     let writes: Vec<Value> = v
         .writes()
         .iter()
-        .map(|w| json!({"entry": w.entry, "review": review(&w.review), "gas": w.gas, "signatures": w.signatures}))
+        .map(|w| json!({"entry": w.entry, "review": review(&w.review), "gas": w.gas, "max_cost": w.max_cost, "signatures": w.signatures}))
         .collect();
     json!({"chain": v.chain(), "ua": v.ua(), "writes": writes, "familiesLeftOut": v.families_left_out()})
+}
+
+/// `x` as the field `name` of the object `v`.
+pub fn set(v: &mut Value, name: &str, x: Value) {
+    if let Some(m) = v.as_object_mut() {
+        m.insert(name.into(), x);
+    }
 }
 
 /// A named result: `{name: value}`.
@@ -482,8 +857,18 @@ pub fn named<T: serde::Serialize>(name: &str, v: T) -> Out {
 
 /// Bytes as `0x` hex under a name.
 pub fn hexed(name: &str, b: &[u8]) -> Out {
-    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
-    Out::Json(json!({ name: format!("0x{h}") }))
+    Out::Json(json!({ name: hex(b) }))
+}
+
+/// `0x` hex.
+pub fn hex(b: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut s = String::with_capacity(2 + 2 * b.len());
+    s.push_str("0x");
+    for x in b {
+        let _ = write!(s, "{x:02x}");
+    }
+    s
 }
 
 fn out_json(o: Out) -> Value {
@@ -561,6 +946,393 @@ fn shown_prepared(p: &Prepared) -> Value {
     json!({"id": p.id(), "chain": p.chain(), "entry": p.entry(), "expires_at": p.expires_at()})
 }
 
+/// A reviewed registration once signed (ZAP-0077, CLI-SDK-0030): what a stop at one of its writes says.
+pub struct Registration {
+    /// each write's id, its entry and how many signatures of the UA were made for it now
+    writes: Vec<(String, String, u32)>,
+    /// each write that landed or was sent, with its operation and the SDK's state
+    sent: Vec<Value>,
+}
+
+impl Registration {
+    fn of(reviewed: &UnsignedRegistration, ws: &[Arc<RegistryWrite>]) -> Registration {
+        let made = reviewed.writes().into_iter().map(|w| w.signatures);
+        Registration {
+            writes: (ws.iter().zip(made))
+                .map(|(w, n)| (w.id(), w.entry(), n))
+                .collect(),
+            sent: vec![],
+        }
+    }
+
+    /// The registration's detail at write `id`, which ended `how` ("declined", a refusal's code, the state it was left in).
+    fn at(&self, id: &str, how: Value) -> Value {
+        // a cache part, the proof and the KEM key's fill carry no signature
+        let carries = |e: &str| e.starts_with("register") || e == "setPaymentKemKey";
+        let i = self.writes.iter().position(|(w, ..)| w == id).unwrap_or(0);
+        let made: u32 = self.writes.iter().map(|(.., n)| n).sum();
+        let registers = |(_, e, n): &&(String, String, u32)| *n > 0 && e.starts_with("register");
+        let pop = self.writes.iter().filter(registers).count() as u32;
+        let records = made.saturating_sub(pop);
+        let signed = match (made, records) {
+            (0, _) if self.writes.iter().any(|(_, e, _)| carries(e)) => {
+                "nothing was signed now: the signatures kept before were taken"
+            }
+            (0, _) => "nothing was signed",
+            (_, 0) => "no payment KEM record was signed",
+            _ => "signatures were made; those of the writes not sent stay on this device",
+        };
+        let entry = self.writes.get(i).map(|(_, e, _)| e.as_str());
+        let entry = entry.unwrap_or_default();
+        let later = self.writes.iter().skip(i + 1).map(|(_, e, _)| e);
+        let mut v = json!({"write": entry, "ended": how, "signed": signed,
+            "signatures": {"proof_of_possession": pop, "payment_kem_records": records}, "sent": self.sent,
+            "dropped": later.collect::<Vec<_>>(),
+            "again": "the same command again takes up what the UA still misses, from the entries and the proof kept"});
+        if carries(entry) && v.pointer("/ended/state/InFlight/detail") == Some(&json!("SimRefused"))
+        {
+            set(
+                &mut v,
+                "endpoint",
+                "the endpoint has seen the signed write".into(),
+            );
+        }
+        v
+    }
+
+    /// Prints [`Self::at`] and refuses with `f`.
+    fn stop<T>(&self, cx: &Cx, id: &str, how: Value, f: Fail) -> Result<T, Fail> {
+        print_out(&cx.g, &json!({"registration": self.at(id, how)}))?;
+        Err(f)
+    }
+}
+
+/// The registration of a session that write `id` is of.
+fn registration(cx: &Cx, id: &str) -> Option<usize> {
+    let of = |r: &Registration| r.writes.iter().any(|(w, ..)| w == id);
+    cx.registrations.iter().position(of)
+}
+
+/// What a registry write's confirm shows.
+fn write_shown(w: &RegistryWrite, quote: &SubmitQuote) -> Value {
+    json!({"review": review(&w.review()), "quote": quote, "write": w.id(), "chain": w.chain(), "entry": w.entry(), "ua": w.ua()})
+}
+
+/// `account quote-registry-write`: a refusal at a registration's write says what was signed and sent till then.
+pub async fn quote_write(cx: &Cx, w: Arc<RegistryWrite>) -> Result<Option<SubmitQuote>, Fail> {
+    let id = w.id();
+    match cx.sdk()?.account().quote_registry_write(w).await {
+        Ok(q) => Ok(q),
+        Err(e) => match registration(cx, &id).and_then(|i| cx.registrations.get(i)) {
+            Some(r) => r.stop(cx, &id, e.code().into(), e.into()),
+            None => Err(e.into()),
+        },
+    }
+}
+
+/// `account submit-registry-write`: asked, sent, and for a registration's write its refusal as [`quote_write`]'s.
+pub async fn submit_write(
+    cx: &mut Cx,
+    w: Arc<RegistryWrite>,
+    quote: SubmitQuote,
+) -> Result<Out, Fail> {
+    let (id, entry, of) = (w.id(), w.entry(), registration(cx, &w.id()));
+    let shown = write_shown(&w, &quote);
+    let Some(i) = of else {
+        cx.confirm(shown)?;
+        let op = cx.sdk()?.account().submit_registry_write(w, quote).await?;
+        return Ok(cx.sent(op).await);
+    };
+    let mut r = cx.registrations.swap_remove(i);
+    let sent = send_write(cx, &mut r, w, quote, shown).await;
+    let out = sent.map(|(op, state)| {
+        let mut v = json!({"op": op, "state": state, "entry": entry});
+        if v.pointer("/state/InFlight/detail") == Some(&json!("SimRefused")) {
+            let at = r.at(&id, v.clone());
+            set(&mut v, "registration", at);
+        }
+        Out::Json(v)
+    });
+    cx.registrations.push(r);
+    out
+}
+
+/// One write of `r` asked and sent: its operation and the state it was left in.
+async fn send_write(
+    cx: &mut Cx,
+    r: &mut Registration,
+    w: Arc<RegistryWrite>,
+    quote: SubmitQuote,
+    shown: Value,
+) -> Result<(String, Option<OpState>), Fail> {
+    let (id, entry) = (w.id(), w.entry());
+    if let Err(f) = cx.ask(shown, &format!("{entry} was not sent")) {
+        return r.stop(cx, &id, "declined".into(), f);
+    }
+    let op = match cx.sdk()?.account().submit_registry_write(w, quote).await {
+        Ok(op) => op,
+        Err(e) => return r.stop(cx, &id, e.code().into(), e.into()),
+    };
+    let state = cx.settled(&op).await;
+    r.sent
+        .push(json!({"entry": entry, "op": op, "state": state}));
+    Ok((op, state))
+}
+
+/// Whether a call goes on after a write left in `state`: it landed, or it is the `last`, which may land on its own time.
+fn goes_on(state: &Option<OpState>, last: bool) -> bool {
+    match state {
+        Some(OpState::Landed { .. }) => true,
+        Some(s) => last && !s.is_terminal() && *s != SIM_REFUSED,
+        None => last,
+    }
+}
+
+/// How the write `op` ended that is not there: its state and, refused by its simulation, why and what is `kept`.
+async fn not_landed(
+    cx: &Cx,
+    op: String,
+    state: Option<OpState>,
+    kept: &str,
+) -> Result<Value, Fail> {
+    let mut how = json!({"op": op, "state": state});
+    if state == Some(SIM_REFUSED) {
+        let refusal = cx.sdk()?.op().refusal(op).await.unwrap_or_default();
+        set(&mut how, "refusal", json!(refusal));
+        set(&mut how, "kept", kept.into());
+    }
+    Ok(how)
+}
+
+/// A registration's writes in order: each quoted once the one before it landed, shown and asked on its own; a write declined,
+/// refused, reverted or still in flight ends it, no later one quoted (ZAP-0077, CLI-SDK-0030).
+async fn register(
+    cx: &mut Cx,
+    ws: Vec<Arc<RegistryWrite>>,
+    mut r: Registration,
+) -> Result<Value, Fail> {
+    let last = ws.len().saturating_sub(1);
+    for (i, w) in ws.into_iter().enumerate() {
+        let (id, entry) = (w.id(), w.entry());
+        let quote = match cx.sdk()?.account().quote_registry_write(w.clone()).await {
+            Ok(Some(q)) => q,
+            // stored meanwhile: landed, nothing to send
+            Ok(None) => {
+                r.sent
+                    .push(json!({"entry": entry, "ua": w.ua(), "landed": true}));
+                continue;
+            }
+            Err(e) => return r.stop(cx, &id, e.code().into(), e.into()),
+        };
+        let shown = write_shown(&w, &quote);
+        let (op, state) = send_write(cx, &mut r, w, quote, shown).await?;
+        if !goes_on(&state, i == last) {
+            let how = not_landed(cx, op, state, "nothing of it was sent from this device: the same command again makes the write anew; the one kept goes by `op resend`, whose quote a session holds (`account prepare-register`, `account quote-registry-write`, `op resend`)").await?;
+            let f = Fail::cli("WriteNotLanded", entry);
+            return r.stop(cx, &id, how, f);
+        }
+    }
+    Ok(json!({"ops": r.sent}))
+}
+
+/// A receive planned (`confidential zether-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
+/// its later steps are planned from.
+pub struct Receive {
+    pub plan: Arc<AnonReceive>,
+    pub req: AnonReceiveRequest,
+    /// an owed step: its call signed and sent something before
+    pub owed: bool,
+}
+
+impl Receive {
+    fn shown(&self) -> Value {
+        let mut v = plan_shown(&self.plan);
+        if self.owed {
+            set(&mut v, "earlier", "the operation id of the step before is not known here: `wallet history` of the UA lists it under `ops`".into());
+        }
+        v
+    }
+}
+
+/// What the user confirms of a planned receive: its steps, its terms, the rows of the write its first step sends.
+pub fn plan_shown(p: &AnonReceive) -> Value {
+    json!({"call": p.call(), "group": p.group(), "steps": p.steps(), "terms": p.terms(), "review": review(&p.review())})
+}
+
+/// ZAP-0077's payment notice among `terms`: what payers by UA use, and a signed request that did not land, `signed` one of this
+/// call's.
+fn notice(terms: &[AnonReceiveTerm], signed: bool) -> Option<Value> {
+    let of = terms.iter().find_map(|t| match t {
+        AnonReceiveTerm::Notice(n) => Some(n),
+        _ => None,
+    });
+    let pending = signed || of.is_some_and(|n| n.pending);
+    let mut v = match of {
+        Some(n) => {
+            let by_ua = match n.published {
+                Some(v) => format!("payers by UA use the request published under version {v}"),
+                None => "payment by UA is unavailable: no request is published".into(),
+            };
+            json!({"published": n.published, "pending": pending, "by_ua": by_ua})
+        }
+        None if signed => json!({ "pending": pending }),
+        None => return None,
+    };
+    if pending {
+        set(
+            &mut v,
+            "warning",
+            "a signed request did not land: anyone may land it".into(),
+        );
+    }
+    Some(v)
+}
+
+/// The command that plans a receive's step left owed.
+const OWED_NEXT: &str = "`confidential zether-anon-receive-next` plans the step owed";
+
+/// A receive's steps: the first shown with its terms and its quote, asked, and submitted on the terms shown; the next one
+/// planned, shown and asked again once the write before it landed, else it stays owed. A write that did not land refuses the call as
+/// a registration's does; the last one may land on its own time.
+async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
+    let c = cx.sdk()?.confidential();
+    let mut sent: Vec<Value> = vec![];
+    loop {
+        let (step, terms) = (r.plan.steps().into_iter().next(), r.plan.terms());
+        let stop = |cx: &Cx, sent: &[Value], how: Value| {
+            print_out(
+                &cx.g,
+                &json!({"receive": {"step": step, "ended": how, "sent": sent, "notice": notice(&terms, false)}}),
+            )
+        };
+        let quote = match c.zether_anon_receive_quote(r.plan.clone()).await {
+            Ok(q) => q,
+            Err(e) => {
+                stop(cx, &sent, e.code().into())?;
+                return Err(e.into());
+            }
+        };
+        let mut shown = r.shown();
+        set(&mut shown, "quote", json!(quote));
+        let no = match r.owed || !sent.is_empty() {
+            true => "this step was not signed or sent",
+            false => "nothing was signed or sent",
+        };
+        if let Err(f) = cx.ask(shown, no) {
+            stop(cx, &sent, "declined".into())?;
+            return Err(f);
+        }
+        let did = c
+            .zether_anon_receive_submit(r.plan.clone(), quote, terms.clone())
+            .await;
+        let did = match did {
+            Ok(d) => d,
+            Err(e) => {
+                stop(cx, &sent, e.code().into())?;
+                return Err(e.into());
+            }
+        };
+        let mut landed = false;
+        if let Some(op) = did.op {
+            let state = cx.settled(&op).await;
+            landed = matches!(state, Some(OpState::Landed { .. }));
+            sent.push(json!({"step": step, "op": op, "state": state}));
+            if !goes_on(&state, did.owed.is_none()) {
+                let request = matches!(step, Some(AnonReceiveStep::PublishRequest { .. }));
+                let seen = state == Some(SIM_REFUSED);
+                let mut how = not_landed(cx, op, state, "nothing of it was sent from this device, and this command refuses while it is kept: it goes by `op resend`, whose quote a session holds").await?;
+                if seen {
+                    set(
+                        &mut how,
+                        "endpoint",
+                        "the endpoint has seen the signed write".into(),
+                    );
+                }
+                let mut v = json!({"step": step, "ended": how, "sent": sent, "notice": notice(&terms, request)});
+                if did.owed.is_some() {
+                    set(&mut v, "owed", json!(did.owed));
+                    set(&mut v, "next", OWED_NEXT.into());
+                }
+                print_out(&cx.g, &json!({ "receive": v }))?;
+                let entry = match request {
+                    true => "setPaymentRequest",
+                    false => "setPaymentKemKey",
+                };
+                return Err(Fail::cli("WriteNotLanded", entry));
+            }
+        }
+        if let (true, Some(group)) = (landed, &did.owed) {
+            let next = c.zether_anon_receive_next(r.req.clone(), group.clone());
+            match next.await {
+                Ok(Some(plan)) => {
+                    r.plan = plan;
+                    continue;
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    stop(cx, &sent, e.code().into())?;
+                    return Err(e.into());
+                }
+            }
+        }
+        let mut v = json!({"sent": sent, "request": did.request, "owed": did.owed});
+        if did.owed.is_some() {
+            set(&mut v, "next", OWED_NEXT.into());
+        }
+        return Ok(v);
+    }
+}
+
+/// The revision of a withdraw as the user named it. Refused where a job of the operation read `dead` (the SDK's own state, never the
+/// refusal's code), the withdraw's own command is the way on.
+pub async fn revise(
+    cx: &mut Cx,
+    op: String,
+    change: Option<String>,
+    payout: Option<String>,
+    own_account: Option<String>,
+) -> Result<Withdraw, Fail> {
+    let link = cx.own_link(own_account.as_ref(), &op).await?;
+    let of = cx.sdk()?.op();
+    match of
+        .revise(op.clone(), change, payout, own_account, link)
+        .await
+    {
+        Ok(p) => Ok(Withdraw { p, of: Some(op) }),
+        Err(e) => {
+            if let Ok(s) = cx
+                .sdk()?
+                .confidential()
+                .zether_anon_withdraw_state(op)
+                .await
+            {
+                if s.dead {
+                    print_out(
+                        &cx.g,
+                        &json!({"withdraw": s, "next": "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`"}),
+                    )?;
+                }
+            }
+            Err(e.into())
+        }
+    }
+}
+
+/// `p` submitted under `quote`, both confirmed. Where the SDK asks the confirmation of the account that sends, it is asked here and the
+/// same operation submitted on it.
+async fn submitted(cx: &mut Cx, p: Arc<Prepared>, quote: SubmitQuote) -> Result<Value, Fail> {
+    let r = cx.sdk()?.op().submit(p.clone(), quote.clone()).await;
+    let op = match r {
+        Err(SdkError::ConfirmationMissing) => {
+            let link = cx.confirm_link(quote.payer.as_ref(), &p.id())?;
+            let link = link.ok_or(SdkError::ConfirmationMissing)?;
+            cx.sdk()?.op().submit_linked(p, quote, link).await?
+        }
+        r => r?,
+    };
+    Ok(out_json(cx.sent(op).await))
+}
+
 /// One command's result: an operation runs to its end (review, quote, confirm, submit); a session keeps objects by name.
 async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
     let name = cx.g.name.clone();
@@ -568,9 +1340,15 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
         (Out::Json(v), _) => Ok(v),
         (Out::Prepared(p), false) => {
             let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
-            cx.confirm_op(&p, &quote)?;
-            let op = cx.sdk()?.op().submit(p, quote).await?;
-            Ok(out_json(cx.sent(op).await))
+            cx.confirm_op(&p, &quote).await?;
+            submitted(cx, p, quote).await
+        }
+        (Out::Withdraw(w), false) => {
+            let p = w.p;
+            cx.attempts.extend(w.of.map(|op| (p.id(), op)));
+            let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
+            cx.confirm_op(&p, &quote).await?;
+            submitted(cx, p, quote).await
         }
         (Out::Writes(ws), false) => {
             let mut ops = vec![];
@@ -587,15 +1365,18 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             }
             Ok(json!({"ops": ops}))
         }
+        (Out::Registration(ws, r), false) => register(cx, ws, r).await,
+        (Out::Receive(r), false) => receive(cx, r).await,
         (Out::Order(o), false) => {
             cx.confirm(
                 json!({"review": review(&o.review()), "order": o.id(), "chain": o.chain()}),
             )?;
             Ok(json!({"placed": cx.sdk()?.dex().place(o).await?}))
         }
-        (Out::Native(q), false) => {
-            cx.confirm(json!({"quote": q}))?;
-            Ok(json!({"tx": cx.sdk()?.wallet().submit_native_send(*q).await?}))
+        (Out::Native(r, q), false) => {
+            cx.confirm(native_shown(&r, &q))?;
+            let tx = cx.sdk()?.wallet().submit_native_send(*q).await?;
+            Ok(out_json(cx.sent_tx(tx).await))
         }
         (Out::Seed(s), session) => {
             let info = serde_json::to_value(&s.info).unwrap_or(Value::Null);
@@ -622,13 +1403,35 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
                 json!({"backup": if session { name.unwrap_or_else(|| call.to_string()) } else { "closed".into() }}),
             )
         }
-        (Out::Prepared(p), true) => {
+        (o @ (Out::Prepared(_) | Out::Withdraw(_)), true) => {
+            let p = match o {
+                Out::Withdraw(w) => {
+                    cx.attempts.extend(w.of.map(|op| (w.p.id(), op)));
+                    w.p
+                }
+                Out::Prepared(p) => p,
+                _ => return Err(Fail::cli("Internal", call)),
+            };
             let n = name.unwrap_or_else(|| call.to_string());
             let shown = shown_prepared(&p);
             keep(&n, Arc::new(p));
             Ok(json!({"handle": n, "prepared": shown}))
         }
-        (Out::Writes(ws), true) => {
+        (Out::Receive(r), true) => {
+            let n = name.unwrap_or_else(|| call.to_string());
+            let shown = r.shown();
+            keep(&n, Arc::new(r.plan));
+            Ok(json!({"handle": n, "receive": shown}))
+        }
+        (o @ (Out::Writes(_) | Out::Registration(..)), true) => {
+            let ws = match o {
+                Out::Registration(ws, r) => {
+                    cx.registrations.push(r);
+                    ws
+                }
+                Out::Writes(ws) => ws,
+                _ => vec![],
+            };
             let n = name.unwrap_or_else(|| call.to_string());
             let shown: Vec<Value> = ws
                 .iter()
@@ -648,11 +1451,12 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             keep(&n, Arc::new(o));
             Ok(json!({"handle": n, "order": shown}))
         }
-        (Out::Native(q), true) => {
+        (Out::Native(r, q), true) => {
             let n = name.unwrap_or_else(|| call.to_string());
-            let shown = serde_json::to_value(&q).unwrap_or(Value::Null);
+            let mut shown = native_shown(&r, &q);
+            set(&mut shown, "handle", json!(n));
             keep(&n, Arc::new(*q));
-            Ok(json!({"handle": n, "quote": shown}))
+            Ok(shown)
         }
         (Out::Handle(h, shown), true) => {
             let n = name.unwrap_or_else(|| call.to_string());
@@ -672,7 +1476,42 @@ struct Line {
     call: String,
     map: serde_json::Map<String, Value>,
     fds: Vec<(String, String)>,
+    sink: Sink,
 }
+
+/// Where a command's answer goes ([`calls::SINKS`]).
+enum Sink {
+    /// printed, as every other answer
+    Print,
+    /// printed without the salt
+    Bare,
+    /// to a new file of the user's, and nowhere else
+    File(String),
+}
+
+/// The sink the flags of `line` name; an existing path is `Argument` here, before anything is asked, read or signed.
+fn sink(line: &mut Line) -> Result<(), Fail> {
+    let Some((_, needed)) = calls::SINKS.iter().find(|(c, _)| *c == line.cmd) else {
+        return Ok(());
+    };
+    let no = |why: &str| Err(Fail::cli("Argument", why));
+    let stdout = match line.map.remove("stdout") {
+        None => false,
+        Some(v) if v == "true" => true,
+        Some(_) => return no("--stdout takes no value"),
+    };
+    line.sink = match (line.map.remove("out_file"), stdout, *needed) {
+        (None, true, _) => Sink::Print,
+        (None, false, false) => Sink::Bare,
+        (Some(Value::String(f)), false, _) if !config::taken(&f) => Sink::File(f),
+        (Some(Value::String(_)), false, _) => return no("--out-file: a new file is asked for"),
+        _ => return no("the answer holds a salt: --out-file <new file> or --stdout"),
+    };
+    Ok(())
+}
+
+/// Said of words that name no command, which are not quoted: a secret typed without its flag stands where a command does.
+const NO_COMMAND: &str = "no such command: `scaas commands` lists them";
 
 /// The user profile's own descriptors: they name and open it, so they go before the command.
 const PROFILE_FDS: &[&str] = &["profile-name", "profile-passphrase"];
@@ -691,10 +1530,10 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         .ok_or_else(|| Fail::cli("UnknownCommand", "no command"))?;
     let (call, flags) = rest
         .split_first()
-        .ok_or_else(|| Fail::cli("UnknownCommand", group.as_str()))?;
+        .ok_or_else(|| Fail::cli("UnknownCommand", NO_COMMAND))?;
     let cmd = format!("{group} {call}");
     if calls::describe(&cmd).is_none() {
-        return Err(Fail::cli("UnknownCommand", cmd));
+        return Err(Fail::cli("UnknownCommand", NO_COMMAND));
     }
     let (map, fds) = flex::flags(flags)?;
     let own = calls::secrets(&cmd);
@@ -717,6 +1556,7 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         call: call.clone(),
         map,
         fds,
+        sink: Sink::Print,
     })
 }
 
@@ -727,10 +1567,33 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
         open_sdk(cx).await?;
     }
     cx.fds = line.fds;
-    let out = calls::dispatch(cx, &line.cmd, line.map).await?;
+    let record = !calls::records(&line.cmd).is_empty();
+    let out = calls::dispatch(cx, &line.cmd, line.map)
+        .await
+        .map_err(|f| match f {
+            // a type's refusal quotes the value, which may be a record's salt in another field; a field's name may be said, and
+            // what the command itself says of a flag
+            Fail::Cli("Argument", d)
+                if record && !d.starts_with("--") && !d.contains(" field `") =>
+            {
+                Fail::cli(
+                    "Argument",
+                    "a value of the record is not of its field's type",
+                )
+            }
+            f => f,
+        })?;
     let v = finish(cx, &line.call, out).await?;
     cx.fds.clear();
-    Ok(v)
+    match line.sink {
+        Sink::Print => Ok(v),
+        Sink::Bare => Ok(without_salt(v)),
+        Sink::File(f) => {
+            let text = serde_json::to_vec(&v).map_err(|_| Fail::cli("Internal", "output"))?;
+            config::write_new(&f, &text)?;
+            Ok(json!({ "file": f }))
+        }
+    }
 }
 
 /// The options before the command, and the rest.
@@ -741,6 +1604,8 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
         let Some(opt) = a.strip_prefix("--") else {
             break;
         };
+        // what a refusal may say of the word: `--<name>=<value>` is no form of these options, and the value may be a secret
+        let named = opt.split_once('=').map_or(opt, |(n, _)| n);
         let mut val = || {
             i += 1;
             args.get(i)
@@ -761,7 +1626,7 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
                     .iter()
                     .any(|(c, _, _)| calls::secrets(c).contains(&n))
                 {
-                    return Err(Fail::cli("UnknownFlag", format!("--{opt}")));
+                    return Err(Fail::cli("UnknownFlag", format!("--{named}")));
                 }
                 let v = val()?;
                 g.fds.push((n.to_string(), v));
@@ -771,7 +1636,7 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
             "as" => g.name = Some(val()?),
             "json" => g.json = true,
             "yes" => g.yes = true,
-            _ => return Err(Fail::cli("UnknownFlag", format!("--{opt}"))),
+            _ => return Err(Fail::cli("UnknownFlag", format!("--{named}"))),
         }
         i += 1;
     }
@@ -782,7 +1647,17 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
 fn commands() -> Value {
     let list: Vec<Value> = calls::CALLS
         .iter()
-        .map(|(cli, sdk, confirm)| json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": calls::describe(cli).unwrap_or_default(), "secret_fds": calls::secrets(cli)}))
+        .map(|(cli, sdk, confirm)| {
+            let mut flags = calls::describe(cli).unwrap_or_default();
+            flags.retain(|f| !calls::own(cli).contains(f));
+            let mut flags: Vec<String> = flags.into_iter().map(String::from).collect();
+            flags.extend(calls::records(cli).iter().map(|n| format!("{n}_file")));
+            if calls::SINKS.iter().any(|(c, _)| c == cli) {
+                flags.extend(["out_file", "stdout"].map(String::from));
+            }
+            let notes: serde_json::Map<String, Value> = calls::payment_flags(cli).map(|f| (f.into(), PROCESS_LIST.into())).collect();
+            json!({"command": cli, "sdk": sdk, "confirm": confirm, "flags": flags, "notes": notes, "secret_fds": calls::secrets(cli)})
+        })
         .collect();
     json!({"commands": list, "excluded": calls::EXCLUDED.iter().map(|(s, why)| json!({"sdk": s, "why": why})).collect::<Vec<_>>()})
 }
@@ -940,7 +1815,7 @@ async fn protect_hint(cx: &Cx, up: &UserProfile) -> String {
     ))
 }
 
-async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
+async fn main_inner(args: Vec<String>, step: &mut Option<String>) -> Result<(), Fail> {
     let (g, rest) = globals(&args)?;
     config::banner(&g);
     if rest.first().map(String::as_str) == Some("commands") {
@@ -959,11 +1834,14 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
         g,
         app: None,
         session,
+        stdin_record: false,
         stdin: std::io::stdin().lock(),
         fds: vec![],
+        registrations: vec![],
+        attempts: vec![],
         read_fds: HashSet::new(),
     };
-    let r = run_all(&mut cx, &rest).await;
+    let r = run_all(&mut cx, &rest, step).await;
     // the start's, the open's and the commands' events (a legacy store beside profiles, a rollback, a changed hint), printed
     // in one place, a failed open's too (review E-15): no id, no name
     for e in cx.profiles.events() {
@@ -977,10 +1855,13 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
 }
 
 /// The command, or a session's commands; the user profile opened before the first command that runs inside one (review
-/// E-2: a session of `profile import-preview` and `import` opens none).
-async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
+/// E-2: a session of `profile import-preview` and `import` opens none). `step`: the session's command at work, by the
+/// table's name alone; `None` for a line that names none, which is the user's text.
+async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Result<(), Fail> {
     if !cx.session {
-        let line = parse_line(rest)?;
+        let mut line = parse_line(rest)?;
+        sink(&mut line)?;
+        records(cx, &mut line)?;
         if opens_profile(&line.cmd) {
             open_profile(cx).await?;
         } else if !cx.g.unlock.is_empty() {
@@ -995,6 +1876,7 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
     let mut line = String::new();
     loop {
         line.clear();
+        *step = None;
         let n = cx
             .stdin
             .read_line(&mut line)
@@ -1005,7 +1887,9 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
         if line.trim().is_empty() {
             continue;
         }
-        let words: Vec<String> = serde_json::from_str(&line)?;
+        // not quoted either: the line is the user's text
+        let words: Vec<String> = serde_json::from_str(&line)
+            .map_err(|_| Fail::cli("Argument", "a line is one JSON list of words"))?;
         // `--as <name>` before the command names what it returns
         let (name, words) = match words.split_first() {
             Some((a, r)) if a == "--as" => match r.split_first() {
@@ -1015,7 +1899,11 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
             _ => (None, words),
         };
         cx.g.name = name;
-        let line = parse_line(&words)?;
+        let named = words.get(..2).map(|w| w.join(" "));
+        *step = named.filter(|c| calls::describe(c).is_some());
+        let mut line = parse_line(&words)?;
+        sink(&mut line)?;
+        records(cx, &mut line)?;
         if opens_profile(&line.cmd) && cx.profile.is_none() {
             open_profile(cx).await?;
         }
@@ -1038,13 +1926,23 @@ fn main() {
         Ok(rt) => rt,
         Err(_) => std::process::exit(70),
     };
-    if let Err(f) = rt.block_on(main_inner(args)) {
+    let mut step = None;
+    if let Err(f) = rt.block_on(main_inner(args, &mut step)) {
         let detail = match &f {
             Fail::Cli(_, d) => plain(d),
+            Fail::Sdk(SdkError::PayEnvelopeNoKey { ua }) => format!(
+                "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
+            ),
+            // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
+            Fail::Sdk(SdkError::SubmitPathNone) => "no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag".into(),
             Fail::Sdk(_) => String::new(),
         };
         if json {
-            eprintln!("{}", json!({"error": f.code(), "detail": detail}));
+            let mut said = json!({"error": f.code(), "detail": detail});
+            if let Some(c) = step {
+                set(&mut said, "command", json!(c));
+            }
+            eprintln!("{said}");
         } else {
             eprintln!("error: {} {}", f.code(), detail);
         }

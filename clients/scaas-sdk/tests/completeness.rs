@@ -124,3 +124,41 @@ fn zether_and_pqz_pairs_are_apart() {
         }
     }
 }
+
+/// A pair still [`PLANNED`] has no command: one whose call the CLI's table has belongs to `ENTRY_POINTS`.
+#[test]
+fn no_planned_pair_has_a_command() {
+    let calls = std::fs::read_to_string(root("../scaas-cli/src/calls.rs")).unwrap();
+    // the calls that would prepare or sign the pair, by the names the SDK gives them, of those the CLI's table has
+    let made = |s: &str, kind: &str| -> Vec<String> {
+        let mut name = String::new();
+        for (i, c) in s.trim_start_matches("UA").chars().enumerate() {
+            if c.is_ascii_uppercase() && i > 0 {
+                name.push('_');
+            }
+            name.push(c.to_ascii_lowercase());
+        }
+        let name = name.replace("auditor_u_a", "auditor_ua");
+        let mut all = vec![
+            format!("admin_ua_{name}"),
+            format!("sign_{kind}_{name}"),
+            format!("prepare_{name}"),
+        ];
+        all.retain(|f| calls.contains(&format!("::{f}\"")));
+        all
+    };
+    for (s, kind) in [
+        ("UASetAuditorUA", "gov_router"),
+        ("AuditorConsent", "zether"),
+        ("UABurn", "token"),
+    ] {
+        assert!(!made(s, kind).is_empty(), "control: {s} has a command");
+    }
+    // a call the table lists is its own pair's (`prepare_pqz_roll_over` signs `UAPqzRollOver`)
+    let listed = |f: &String| ENTRY_POINTS.iter().any(|e| e.function == f);
+    let built: Vec<_> = PLANNED
+        .iter()
+        .filter(|(s, k)| made(s, k).iter().any(|f| !listed(f)))
+        .collect();
+    assert!(built.is_empty(), "PLANNED pairs with a command: {built:?}");
+}

@@ -265,6 +265,8 @@ impl S {
 
     fn amounts(&self, id: &str, at: u64, (net, tax): (u64, u64)) -> ZetherAnonTaxPay {
         ZetherAnonTaxPay {
+            own_account: None,
+            own_link: None,
             scan: self.t.d.scan_of(&self.t.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: at },
             payment: id.into(),
@@ -954,6 +956,63 @@ async fn zpool_tax_read_trace() {
     let before = s.now().await;
     assert_ne!(code(s.pay(&r, &v.confirm).await), "Ok");
     assert_eq!(s.now().await.1, before.1);
+}
+
+/// The same rule from the pool: a missing payment key is looked for again by a payment with no operation, everything else of its first
+/// read kept, and never beside one.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_missing_payment_key_is_read_again() {
+    for built in [false, true] {
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 5, None));
+        for a in [PAYEE, TAX, FEE] {
+            s.kem(a, 0, |v| v);
+        }
+        let at = s.note(V).await;
+        let mut r = s.ask("a", at);
+        if built {
+            s.t.d.send(&s.both(&r).await.unwrap()).await;
+        }
+        r.reference.seal = ZetherTaxSeal::PayeeAndTaxAccount;
+        let named = |e: Result<ZetherTaxReview, SdkError>, a: u32| match e {
+            Err(SdkError::PayEnvelopeNoKey { ua }) => assert_eq!(ua, hex(&s.ua(a))),
+            e => panic!("{}", code(e)),
+        };
+        named(s.review(&r).await, PAYEE);
+        let mut traces = vec![];
+        for _ in 0..2 {
+            forget(s.c());
+            named(s.review(&r).await, PAYEE);
+            assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+            traces.push(trace(s.c()));
+        }
+        assert_eq!(traces[0], traces[1]);
+        forget(s.c());
+        assert_eq!(code(s.pay(&r, "").await), "TaxReadUnconfirmed");
+        assert_eq!(s.about_seller(), 0, "a build asked");
+        // the payee's key, and beside it other words than the first read had
+        s.kem(PAYEE, 1, |v| v);
+        s.terms(501, class(50_000, 50_000), (0, 0));
+        s.tax_account(FEE);
+        forget(s.c());
+        named(s.review(&r).await, if built { PAYEE } else { TAX });
+        assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+        s.tax_account(TAX);
+        s.kem(TAX, 1, |v| v);
+        forget(s.c());
+        let v = s.review(&r).await;
+        assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+        if built {
+            named(v, PAYEE);
+            continue;
+        }
+        let v = v.unwrap();
+        assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("1".into()));
+        assert_eq!(of(&v, "payment.taxAccount"), Some(hex(&s.ua(TAX))));
+        assert_eq!(of(&v, "payment.taxRateLo"), Some("100000".into()));
+        s.pay(&r, &v.confirm).await.unwrap();
+        assert_eq!(s.reads(), 1, "found once, then kept");
+    }
 }
 
 /// OPL-0007: what is asked by the prepare of a payment and by its quote is what the prepare of a payment asks that its note does not
@@ -2000,6 +2059,8 @@ impl S {
     /// A withdraw of the note at `at` that is no taxed payment.
     fn plain(&self, at: u64) -> ZetherAnonWithdraw {
         ZetherAnonWithdraw {
+            own_account: None,
+            own_link: None,
             scan: self.t.d.scan_of(&self.t.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: at },
             position: at,
@@ -2144,6 +2205,63 @@ async fn taxpay_failed_transaction_stays_in_flight() {
     assert_eq!(s.t.d.state(&id).await, OpState::InFlight { detail: failed });
     s.land(&p);
     assert!(s.landed(&id).await);
+}
+
+/// ZAP-0059 "The own account" (1) to (3), ZPX-0011 (2): a taxed payment with no gateway. The review shows the account, so its word covers
+/// the choice; the confirmation is asked before anything is read; the build pays no relayer and no hidden fee, and lands.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_from_the_own_account() {
+    let s = S::new(1).await;
+    s.takes(0, 0, Some(s.ua(FEE)));
+    let at = s.note(V).await;
+    let s = s
+        .over(|c| {
+            c.gas = gas(rows());
+            c.gateways.clear();
+        })
+        .await;
+    let d = &s.t.d;
+    d.forget_gateways();
+    let before = s.now().await;
+    let none = s.review(&s.ask("a", at)).await;
+    s.nothing(none, "SubmitPathNone", &before, "no choice")
+        .await;
+    let ask = |own: u32, link: Option<u32>| ZetherAnonTaxPay {
+        own_account: Some(d.own(own).1),
+        own_link: link.map(|i| ConfirmPayerLink { payer: d.own(i).1 }),
+        ..s.ask("a", at)
+    };
+    let mut beside = [ask(0, Some(0)), ask(0, Some(0))];
+    beside[0].gateway = Some(0);
+    beside[1].hidden_fee = Some("5".into());
+    for r in &beside {
+        s.nothing(s.review(r).await, "Argument", &before, "a gateway's")
+            .await;
+    }
+    let v = s.review(&ask(0, None)).await.unwrap();
+    assert_eq!(of(&v, "own-account"), Some(d.own(0).1));
+    assert_eq!(of(&v, "fee").as_deref(), Some("0"));
+    assert_eq!((of(&v, "relayer"), of(&v, "gateway")), (None, None));
+    for link in [None, Some(1)] {
+        forget(s.c());
+        let r = s.pay(&ask(0, link), &v.confirm).await;
+        s.nothing(r, "ConfirmationMissing", &before, "unconfirmed")
+            .await;
+        assert!(s.c().lock().unwrap().requests.is_empty(), "nothing read");
+    }
+    let r = s.pay(&ask(1, Some(1)), &v.confirm).await;
+    s.nothing(r, CHANGED, &before, "another account's word")
+        .await;
+    let p = s.pay(&ask(0, Some(0)), &v.confirm).await.unwrap();
+    let w = &p.t.message["p"];
+    let zero = json!(hex(&[0; 32]));
+    assert_eq!((&w["relayer"], &w["fee"]), (&zero, &json!("0")));
+    assert_eq!(w["feePayee"], zero);
+    d.one_path(&p, 0).await;
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    s.land(&p);
+    assert!(s.landed(&id).await);
+    d.unasked();
 }
 
 /// ZAP-0060 for a taxed payment: refused before it was sent from an own account it leaves its gateway free; once sent it does not.

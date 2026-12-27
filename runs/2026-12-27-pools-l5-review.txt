@@ -1,0 +1,20 @@
+What L5 (app cores) of both anonymity pools holds by review, not by a test
+Zether: ZAP-0097, ZAP-0099, S4 (2026-12-08-before-confirmation.md §6, the app core's row); plan 2026-12-09-zether-anonymity-l5.md Task 4
+PQZ:    PQP-0139, PQP-0141, the same row of S4; plan 2026-12-09-pqz-anonymity-l5.md Task 4
+Read 2026-12-27 at commit b5d943761 with `git grep` on that commit. The two app cores: clients/pqchat-core/src, clients/pqvault-core/src.
+
+P = (zether|pqz)_anon|(Zether|Pqz)?Anon[A-Z]|(zether|pqz)_pool|view_key_export|\bpool_[a-z]
+
+what | commit | result
+no app core names a pool call, the view-key export or a pool record: git grep -hE "$P" | b5d943761 | pqchat-core/src 0 lines, pqvault-core/src 0 lines; control, the same search in scaas-sdk/src: 3092
+neither manifest asks the SDK for a pool: the `scaas-sdk` features of both Cargo.toml | b5d943761 | pqchat-core: app-core, pqchat-records, arweave (its own features add vectors, user-profile, test-hooks); pqvault-core: app-core, mlock, arweave (vectors); no zether-anon, no zether, no pqz, default-features = false in both
+no app core makes a chain read or a node call for a pool, none runs a scan | b5d943761 | the contract entries named ("I<Contract>.<entry>") are of IPqChat, IPqChatTreeViews, IOpenFactory and IUARegistry only; every read goes through the SDK's read_app* calls; scaas_rpc is named in pqchat-core/src/tree.rs under #[cfg(test)] only, scaas_ua in one comment
+no app core calls a `prepare` of a decrypting confidential operation (OPL-0007's classes): git grep -hE "\b[Cc]onfidential\b" | b5d943761 | 0 lines in both; control, clients/scaas-cli/src: 49. The SDK `prepare`s called: prepare_app_call, prepare_app_call_measured, prepare_pqchat_*, prepare_pqvault_record; one wallet() call, submit_native_send of a quote already prepared
+the SDK gains no app module for a pool (ZAP-0096, PQP-0138): "$P" in src/app_core.rs and src/app_core/ | b5d943761 | 0 lines; the pools' files (a name with pool or anon) are under src/confidential/ (39), src/confidential/pqz_pool/ (70), src/admin/ (4) and src/op/ (2: the door's plumbing)
+
+So today:
+- ZAP-0097 and PQP-0139 (no second copy) have no pool record in an app core to bind: their store test comes with the first app core that makes a pool call.
+- the "no keyed read" half of ZAP-0099 and PQP-0141 has no pool read to bind.
+- S4 §6's paired trace at an app core's boundary has no subject at L5.
+An app core that makes a pool call brings the store test, the review of its reads and S4's paired trace in the same change, under its own plan.
+Limits: read by search and by eye at one commit; a later change of an app core is not covered. UNAUDITED.

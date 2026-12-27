@@ -129,7 +129,7 @@ async fn list(s: &Arc<Sdk>, q: &ZetherTaxSentRequest) -> ZetherTaxSent {
 }
 
 /// `(method, params)` of every request since the last look, in order.
-fn asked(c: &Fake) -> Vec<(String, Value)> {
+pub(super) fn asked(c: &Fake) -> Vec<(String, Value)> {
     let mut c = c.lock().unwrap();
     let all = std::mem::take(&mut c.requests);
     let of = |v: &Value| {

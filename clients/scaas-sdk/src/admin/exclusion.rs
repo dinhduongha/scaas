@@ -14,6 +14,8 @@ use std::sync::Arc;
 
 /// An exclusion as the holder confirms it; nothing is signed yet.
 #[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum AnonExclusion {
     /// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
     Direct {
@@ -21,6 +23,10 @@ pub enum AnonExclusion {
         quote: Box<NativeQuote>,
     },
     /// the router's entry: `Op::quote` and `Op::submit`
+    #[cfg_attr(
+        feature = "wasm",
+        serde(serialize_with = "crate::wasm::handle::serialize")
+    )]
     Router(Arc<Prepared>),
 }
 

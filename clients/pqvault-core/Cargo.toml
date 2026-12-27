@@ -10,7 +10,8 @@ description = "PqVault's app core above scaas-sdk (CLI-PQV-0001): vault records,
 
 # Spec docs/superpowers/specs/2026-11-17-pqvault.md §7 (CLI-PQV-0001, CLI-PQV-0012, CLI-PQV-0013): the SDK (feature `app-core`) is the
 # only SCaaS dependency; every signature, KEM, HKDF, Argon2id and AEAD runs in `scaas-ua` behind the SDK's handles.
-# tests/deps.rs checks that `scaas-ua` and `scaas-rpc` are no direct dependency.
+# tests/core.rs (`depends_on_the_sdk_only`) checks that `scaas-ua`, `scaas-rpc` and the anonymity pools' crates are no direct
+# dependency.
 [features]
 default = []
 # test-only (the vectors' fixed key bytes through the SDK's `vectors` entries); a release build refuses it (the SDK's
@@ -31,7 +32,7 @@ async-trait = "0.1"
 alloy = { version = "~2.6", default-features = false, features = ["std", "sol-types", "dyn-abi", "json-abi"] }
 
 [dev-dependencies]
-# the tests' chain profiles name scaas-rpc's endpoint class and policy (never a dependency of the library: tests/deps.rs)
+# the tests' chain profiles name scaas-rpc's endpoint class and policy (never a dependency of the library: tests/core.rs)
 scaas-rpc = { path = "../scaas-rpc", default-features = false }
 # tests/devices.rs: the repository seed's KEM keys at several versions (the registry's `kemKeyAt` answers); never in the
 # crate's normal graph (`depends_on_the_sdk_only`)

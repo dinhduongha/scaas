@@ -103,6 +103,23 @@ public sealed interface Event {
   }
   
     /**
+     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+     * position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+     * scan that reads the pool again from its first record repeats the events of what it finds.
+     */
+  record ZetherAnonNoteChanged(
+    java.lang.String account, 
+    java.lang.String chain, 
+    java.lang.String token, 
+    java.lang.Long root, 
+    uniffi.scaas_sdk.ZetherAnonNoteChange change) implements Event {
+    
+    
+    
+
+  }
+  
+    /**
      * A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
      * Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
      */

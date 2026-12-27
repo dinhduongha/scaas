@@ -33,6 +33,12 @@ pub(crate) struct PoolRow {
     /// a withdraw's place in its operation; `None`: any other entry
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt: Option<PoolAttempt>,
+    /// the id a fee-0 entry names as its signer on the chain (`0x` + 64 hex); `None`: one that names none, any other entry
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<String>,
+    /// the gas rows an entry that is no withdraw may run, for a self-relay `resend`
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<String>,
 }
 
 /// One attempt of a withdraw (OPL-0001's Change of 2026-12-09: a row each, one group). Public: the group is random, the rest

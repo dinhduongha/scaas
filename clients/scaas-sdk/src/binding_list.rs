@@ -122,12 +122,16 @@ macro_rules! binding_list {
                 async quote / quote_blocking (prepared: Arc<Prepared>, path: SubmitPath) -> SubmitQuote;
                 async quote_with_gas / quote_with_gas_blocking (prepared: Arc<Prepared>, path: SubmitPath, gas: u64) -> SubmitQuote;
                 async submit / submit_blocking (prepared: Arc<Prepared>, quote: SubmitQuote) -> String;
+                #[cfg(feature = "zether-anon")] async submit_linked / submit_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, link: ConfirmPayerLink) -> String;
                 async bls_multi_part / bls_multi_part_blocking (prepared: Arc<Prepared>, member: KeyRef) -> BlsMultiPart;
                 async submit_bls_multi / submit_bls_multi_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool) -> String;
+                #[cfg(feature = "zether-anon")] async submit_bls_multi_linked / submit_bls_multi_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool, link: ConfirmPayerLink) -> String;
                 async quote_register_bls_multi / quote_register_bls_multi_blocking (chain: String, key_data: String, payer: KeyRef) -> SubmitQuote;
                 async register_bls_multi / register_bls_multi_blocking (chain: String, key_data: String, parts: Vec<BlsMultiPart>, quote: SubmitQuote) -> String;
                 async resume / resume_blocking () -> u32;
                 async resend / resend_blocking (op: String, quote: SubmitQuote) -> ();
+                #[cfg(feature = "zether-anon")] async resend_linked / resend_linked_blocking (op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: Option<ConfirmImportedResign>) -> ();
+                #[cfg(feature = "zether-anon")] async revise / revise_blocking (op: String, change: Option<String>, payout: Option<String>, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 async hand_off / hand_off_blocking (prepared: Arc<Prepared>) -> SignedOpBlob;
                 async import_signed / import_signed_blocking (blob: SignedOpBlob, expect: ImportExpect) -> Arc<Prepared>;
                 // user-profiles plan W4 and review B-2 (bound at W7): an operation marked `imported` by a profile import
@@ -182,6 +186,53 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether")] async prepare_zether_roll_over_signed / prepare_zether_roll_over_signed_blocking (r: ZetherOwnerRollOver, relay: OwnerRelay) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_owner_set_mode / prepare_zether_owner_set_mode_blocking (r: ZetherOwnerSetMode) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_set_roll_over_mode / prepare_zether_set_roll_over_mode_blocking (r: ZetherOwnerSetMode, relay: OwnerRelay) -> Arc<Prepared>;
+                #[cfg(feature = "zether")] async zether_audit_read / zether_audit_read_blocking (r: ZetherAuditReadRequest) -> ZetherAuditRead;
+                #[cfg(feature = "zether")] async zether_payment_auditors / zether_payment_auditors_blocking (r: ZetherPaymentAuditors) -> Vec<ZetherPaymentAuditor>;
+                // the Zether pool (ZAP-0077, ZAP-0086; L6 T13); a view key's bytes are `PoolKeyBytes`, each binding's own
+                // secret handle (CLI-SDK-0002)
+                #[cfg(feature = "zether-anon")] async zether_anon_audit_scan / zether_anon_audit_scan_blocking (r: ZetherAnonAuditRequest) -> ZetherAnonAudit;
+                #[cfg(feature = "zether-anon")] async zether_anon_custody_attest / zether_anon_custody_attest_blocking (req: ZetherAnonCustodyAttest, from: Option<Arc<ZetherAnonViewKey>>) -> ZetherAnonCustodyAttested;
+                #[cfg(feature = "zether-anon")] async zether_anon_custody_check / zether_anon_custody_check_blocking (req: ZetherAnonCustodyCheck, from: Option<Arc<ZetherAnonViewKey>>) -> ZetherAnonCustody;
+                #[cfg(feature = "zether-anon")] async zether_anon_dedications_confirm / zether_anon_dedications_confirm_blocking (req: AnonReceiveRequest, entries: Vec<AnonDedication>) -> ZetherAnonVersions;
+                #[cfg(feature = "zether-anon")] async zether_anon_deposit_hidden / zether_anon_deposit_hidden_blocking (req: ZetherAnonDepositHidden) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_deposit_propose / zether_anon_deposit_propose_blocking (req: ZetherAnonDepositPublic, builder: Option<String>, told: bool, from: Option<Arc<ZetherAnonViewKey>>) -> ZetherAnonGroupDeposit;
+                #[cfg(feature = "zether-anon")] async zether_anon_deposit_public / zether_anon_deposit_public_blocking (req: ZetherAnonDepositPublic) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_import_opening / zether_anon_import_opening_blocking (req: ZetherAnonScanRequest, opening: String) -> ZetherAnonNote;
+                #[cfg(feature = "zether-anon")] async zether_anon_load_reference / zether_anon_load_reference_blocking (chain: String) -> ();
+                #[cfg(feature = "zether-anon")] async zether_anon_notes / zether_anon_notes_blocking (req: ZetherAnonScanRequest) -> ZetherAnonNotes;
+                #[cfg(feature = "zether-anon")] async zether_anon_payee_terms / zether_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
+                #[cfg(feature = "zether-anon")] async zether_anon_publish_kem / zether_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "zether-anon")] async zether_anon_publish_request / zether_anon_publish_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "zether-anon")] async zether_anon_published_request / zether_anon_published_request_blocking (chain: String, payee: String, token: String) -> String;
+                #[cfg(feature = "zether-anon")] async zether_anon_ragequit / zether_anon_ragequit_blocking (req: ZetherAnonRagequit) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_ragequit_prove / zether_anon_ragequit_prove_blocking (req: ZetherAnonRagequitProve) -> ZetherAnonRagequitHandoff;
+                #[cfg(feature = "zether-anon")] async zether_anon_ragequit_sign / zether_anon_ragequit_sign_blocking (req: ZetherAnonRagequitSign) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_receive_next / zether_anon_receive_next_blocking (req: AnonReceiveRequest, group: String) -> Option<Arc<AnonReceive>>;
+                #[cfg(feature = "zether-anon")] async zether_anon_receive_owed / zether_anon_receive_owed_blocking (req: AnonReceiveRequest) -> Vec<AnonOwed>;
+                #[cfg(feature = "zether-anon")] async zether_anon_receive_quote / zether_anon_receive_quote_blocking (plan: Arc<AnonReceive>) -> Option<SubmitQuote>;
+                #[cfg(feature = "zether-anon")] async zether_anon_receive_resume / zether_anon_receive_resume_blocking (req: AnonReceiveRequest, group: String) -> Option<AnonReceived>;
+                #[cfg(feature = "zether-anon")] async zether_anon_receive_submit / zether_anon_receive_submit_blocking (plan: Arc<AnonReceive>, quote: Option<SubmitQuote>, terms: Vec<AnonReceiveTerm>) -> AnonReceived;
+                #[cfg(feature = "zether-anon")] async zether_anon_relayers / zether_anon_relayers_blocking (chain: String, token: String) -> Vec<ZetherAnonRelayer>;
+                #[cfg(feature = "zether-anon")] async zether_anon_replay / zether_anon_replay_blocking (req: ZetherAnonScanRequest) -> ZetherAnonNotes;
+                #[cfg(feature = "zether-anon")] async zether_anon_request / zether_anon_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "zether-anon")] async zether_anon_resend_opening / zether_anon_resend_opening_blocking (req: ZetherAnonScanRequest, position: u64) -> String;
+                #[cfg(feature = "zether-anon")] async zether_anon_scan / zether_anon_scan_blocking (req: ZetherAnonScanRequest) -> ZetherAnonNotes;
+                #[cfg(feature = "zether-anon")] async zether_anon_tax_pay / zether_anon_tax_pay_blocking (r: ZetherAnonTaxPay, confirm: String) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_tax_review / zether_anon_tax_review_blocking (r: ZetherAnonTaxPay, reported: Option<String>) -> ZetherTaxReview;
+                #[cfg(feature = "zether-anon")] async zether_anon_versions / zether_anon_versions_blocking (req: AnonReceiveRequest) -> ZetherAnonVersions;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_dedications_confirm / zether_anon_view_dedications_confirm_blocking (view: Arc<ZetherAnonViewKey>, entries: Vec<AnonDedication>) -> ();
+                #[cfg(feature = "zether-anon")] async zether_anon_view_import_opening / zether_anon_view_import_opening_blocking (view: Arc<ZetherAnonViewKey>, opening: String) -> ZetherAnonNote;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_key_export / zether_anon_view_key_export_blocking (scope: ZetherAnonViewScope, from: Option<Arc<ZetherAnonViewKey>>, check: String) -> PoolKeyBytes;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_key_import / zether_anon_view_key_import_blocking (bytes: PoolKeyBytes, scope: ZetherAnonViewScope, told: bool) -> Arc<ZetherAnonViewKey>;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_key_terms / zether_anon_view_key_terms_blocking (scope: ZetherAnonViewScope, from: Option<Arc<ZetherAnonViewKey>>) -> ZetherAnonViewExport;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_notes / zether_anon_view_notes_blocking (view: Arc<ZetherAnonViewKey>) -> ZetherAnonNotes;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_request / zether_anon_view_request_blocking (view: Arc<ZetherAnonViewKey>, version: u64, k: Option<u32>, not_own_seed: bool) -> String;
+                #[cfg(feature = "zether-anon")] async zether_anon_view_scan / zether_anon_view_scan_blocking (view: Arc<ZetherAnonViewKey>) -> ZetherAnonNotes;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw / zether_anon_withdraw_blocking (req: ZetherAnonWithdraw) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_hidden / zether_anon_withdraw_hidden_blocking (req: ZetherAnonWithdrawHidden) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_next / zether_anon_withdraw_next_blocking (op: String, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_relayers / zether_anon_withdraw_relayers_blocking (chain: String, token: String, hidden: bool) -> Vec<ZetherAnonRelayer>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_state / zether_anon_withdraw_state_blocking (op: String) -> ZetherAnonWithdrawState;
             }
             /// The DEX (spec §10).
             #[cfg(feature = "dex")]
@@ -206,6 +257,9 @@ macro_rules! binding_list {
                 async sign_rescue_vault / sign_rescue_vault_blocking (req: RescueVault) -> SignedRescue;
                 async sign_pqz_auditor_consent / sign_pqz_auditor_consent_blocking (req: AuditorConsent) -> String;
                 async sign_zether_auditor_consent / sign_zether_auditor_consent_blocking (req: AuditorConsent) -> String;
+                async sign_zether_auditor_list_consent / sign_zether_auditor_list_consent_blocking (req: AuditorListConsent) -> String;
+                #[cfg(feature = "zether-anon")] async zether_anon_exclude / zether_anon_exclude_blocking (req: ZetherAnonExclude) -> AnonExclusion;
+                #[cfg(feature = "zether-anon")] async zether_anon_set_asp_root / zether_anon_set_asp_root_blocking (req: ZetherAnonSetAspRoot) -> Arc<Prepared>;
                 async governance_delay / governance_delay_blocking (chain: String, token: String, bit: u16, holder: Option<HolderKind>) -> Vec<DelaySentence>;
                 async power_sentences / power_sentences_blocking (bit: u16) -> Vec<String>;
                 async admin_ua_grant_role / admin_ua_grant_role_blocking (req: UaGrantRole) -> Arc<Prepared>;
@@ -249,6 +303,12 @@ macro_rules! binding_list {
                 async admin_ua_set_proof_store / admin_ua_set_proof_store_blocking (req: UaSetProofStore) -> Arc<Prepared>;
                 async admin_ua_set_auditor_key / admin_ua_set_auditor_key_blocking (req: UaSetAuditorKey) -> Arc<Prepared>;
                 async admin_ua_set_auditor_ua / admin_ua_set_auditor_ua_blocking (req: UaSetAuditorUA) -> Arc<Prepared>;
+                async admin_ua_enrol_auditor_key / admin_ua_enrol_auditor_key_blocking (req: UaEnrolAuditorKey) -> Arc<Prepared>;
+                async admin_ua_enable_auditor / admin_ua_enable_auditor_blocking (req: UaEnableAuditor) -> Arc<Prepared>;
+                async admin_ua_disable_auditor / admin_ua_disable_auditor_blocking (req: UaDisableAuditor) -> Arc<Prepared>;
+                async admin_ua_set_ua_auditor / admin_ua_set_ua_auditor_blocking (req: UaSetUaAuditor) -> Arc<Prepared>;
+                async admin_ua_set_ua_auditor_group / admin_ua_set_ua_auditor_group_blocking (req: UaSetUaAuditorGroup) -> Arc<Prepared>;
+                async admin_ua_set_group_auditor / admin_ua_set_group_auditor_blocking (req: UaSetGroupAuditor) -> Arc<Prepared>;
                 async admin_ua_set_verifier_fee / admin_ua_set_verifier_fee_blocking (req: UaSetVerifierFee) -> Arc<Prepared>;
                 async admin_ua_set_wrap_limits / admin_ua_set_wrap_limits_blocking (req: UaSetWrapLimits) -> Arc<Prepared>;
                 async admin_ua_set_wrap_member / admin_ua_set_wrap_member_blocking (req: UaSetWrapMember) -> Arc<Prepared>;
