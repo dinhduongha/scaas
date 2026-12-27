@@ -120,6 +120,31 @@ fn a_taxed_payment_is_built_on_the_words_of_its_review() {
     );
 }
 
+/// A list of the ASP's that `tax-pay` could not read is named by its file and code before anything is asked.
+#[test]
+fn a_refused_asp_list_of_a_payment_is_named_first() {
+    let (mut p, d) = world("pt-asp", &[]);
+    let mut r = pay(&p, &d, "p-1");
+    let payer = json!({"Native": {"seed": p.w.seed, "network": "evm", "index": 0}});
+    *p.w.base.last_mut().unwrap() = json!({"SelfRelay": {"payer": payer}}).to_string();
+    r["own_account"] = json!(format!("0x{}", &hex(&native(0))[26..]));
+    let line = super::exit_tests::cmd("tax-pay", &json!({"req": r, "confirm": "a word"}));
+    let mut a: Vec<&str> = line
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap())
+        .collect();
+    let missing = p.w.dir.join("no-list").to_str().unwrap().to_owned();
+    a.extend(["--asp-file", missing.as_str()]);
+    let o = p.w.run(&a, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let l = lines(&o);
+    let refused = json!([{"file": missing, "code": "FileUnreadable"}]);
+    assert_eq!(l[0]["asp_files_refused"], refused, "{}", out(&o));
+    assert!(l[1]["link"].is_string(), "then it is asked: {}", out(&o));
+}
+
 /// The user's own account sends it through the linked submit alone, on the payer shown; with no gateway that takes the entry there is
 /// neither a review nor a build.
 #[test]

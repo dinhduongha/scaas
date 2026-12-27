@@ -7,6 +7,12 @@ _WORD = cli_test(f"{_TAX}a_taxed_payment_is_built_on_the_words_of_its_review")
 
 TASKS["21"] = [
     (
+        "tax-pay-refused-list-unnamed",
+        [(_CALLS, "        files.told(cx)?;\n", "        let _ = files;\n")],
+        cli_test(f"{_TAX}a_refused_asp_list_of_a_payment_is_named_first"),
+        "asp_files_refused",
+    ),
+    (
         "pooltax-pay-fetches-the-word",
         [
             (

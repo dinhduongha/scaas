@@ -679,6 +679,14 @@ impl AspFiles {
         }
     }
 
+    /// The files that could not be handed to the SDK, printed now: the answer of the command is an operation's.
+    fn told(self, cx: &Cx) -> Result<(), Fail> {
+        match self.refused.is_empty() {
+            true => Ok(()),
+            false => crate::print_out(&cx.g, &json!({ "asp_files_refused": self.refused })),
+        }
+    }
+
     /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
     fn shown(mut self, notes: &ZetherAnonNotes) -> Value {
         let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);
@@ -1180,10 +1188,10 @@ calls! { cx;
         files.beside(js(sdk(cx)?.confidential().zether_anon_tax_review(req, reported).await?))
     };
     "confidential zether-anon-tax-pay" "Confidential::zether_anon_tax_pay" {req: ZetherAnonTaxPay, confirm: String, asp_file: Option<Vec<String>>} @op => {
-        let link = cx.confirm_link(req.own_account.as_ref(), "a payment with tax")?;
+        let (mut req, files) = AspFiles::of(req, asp_file)?;
+        files.told(cx)?;
+        req.own_link = cx.confirm_link(req.own_account.as_ref(), "a payment with tax")?;
         proves(cx, &req.scan.chain).await?;
-        let (mut req, _) = AspFiles::of(req, asp_file)?;
-        req.own_link = link;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_tax_pay(req, confirm).await?, of: None }
     };
     "confidential zether-anon-withdraw-state" "Confidential::zether_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().zether_anon_withdraw_state(op).await?);
