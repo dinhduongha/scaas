@@ -20,10 +20,9 @@ MUTANTS = [
                                       "                    .map_err(|_| SdkError::RegistrationPopInvalid)?;", "")],
      T + "sponsored_registration_checks"),
     ("prepare the payment before the registration lands (no receiver check)",
-     # re-anchored 2026-11-23 (T26 B2-9: the check is `payee`, called by every payment prepare):
-     # the same mutation on `prepare_pay`'s call, the one the test drives
-     [("clients/scaas-sdk/src/wallet/ops.rs",
-       "R16)\n                payee(&sdk, &req.chain, &req.to).await?;\n", "R16)\n")],
+     # re-anchored 2026-12-27 (Task 36a: one check for every credit, `line::credited`): the same mutation on the payments' row
+     [("clients/scaas-sdk/src/line.rs",
+       "\"UAMetaTransfer\" | \"UAOperatorTransfer\" =>", "\"UAOperatorTransfer\" =>")],
      T + "pay_to_unregistered_derived_ua"),
     ("skip the setKemKey when kemPkHash is set", [(R, "    if let Some(fill) = kem_fill {", "    if let Some(fill) = kem_fill.filter(|_| false) {")],
      T + "sponsored_registration_checks"),

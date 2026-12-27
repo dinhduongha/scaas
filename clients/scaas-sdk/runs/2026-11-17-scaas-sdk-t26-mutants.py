@@ -406,7 +406,7 @@ MUTANTS = [
     ),
     (
         "B2-9: a transfer skips the receiver check",
-        [(OPS, "                payee(&sdk, &req.chain, &req.to).await?;\n                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m", "                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m")],
+        [("clients/scaas-sdk/src/line.rs", "\"UAMetaTransfer\" | \"UAOperatorTransfer\" =>", "\"UAOperatorTransfer\" =>")],
         T + " --test account_ops pay_to_unregistered_derived_ua",
     ),
     (

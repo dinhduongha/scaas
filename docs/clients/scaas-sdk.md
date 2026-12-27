@@ -264,7 +264,13 @@ the execution's regular gas (EIP-7976; the standard price from the row `transact
 figure is that and the state gas. Neither carries a margin where a cap decides. The gas limit is the whole figure and half of it,
 cut to the total cap and never below the whole figure; the quote's `gas` keeps the uncut one, from which a later quote reads the
 whole figure back. An app's figure has no split: with its calldata at the floor's price it is held whole to both caps. The fit of
-a taxed payment and a pool's continuation are decided on the same figures. By default the total cap is the block gas limit as the
+a taxed payment and a pool's continuation are decided on the same figures. **Every signature an entry has checked is counted once**
+(the decision's second Change of 2026-12-27; BUILT, `src/op/gas.rs` `statement`, UNAUDITED): a hidden deposit into the PQZ pool and the
+PQZ debits have the holder's statement checked beside the envelope's signature, by the same key, so the check of its kind on this
+chain's path (the precompile, or in Solidity) is in both figures twice; a debit's bytes too, its statement being put in after the
+quote. The base rows of the PQZ token hold no check: the pinned measurement less the pinned check it contained, both named in the
+row's source (`gas/generate.py` `without_check`). A kind with no row on the chain's path is `GasUnquoted`; for a hidden deposit both
+checks are held to the caps before step 1's proof. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -1124,6 +1130,17 @@ derived UA the operation names** (owner 2026-11-24; SPECIFIED).
   - when the kind exists in that generation, the UA registers there too, with the same bytes and the same id;
   - when it does not, the user uses another UA or a native address.
 - **Wallets:** a wallet creating a UA registers it in the oldest generation still in use that supports its kind.
+- **Built for a receiver** (Task 36a, UNAUDITED; `src/line.rs` `credited`, `src/op/receiver_tests.rs`, `tests/dex.rs`): every
+  operation that credits a UA in the clear asks the registry's line before it is signed, and asks what the contract's entry asks, no more.
+  One list holds the entries; a test walks every typed operation and every entry of the SDK and fails on a receiver the list does not name.
+  The signer and the role holders are not checked yet, and the error's way out is not named.
+
+  | Entries | What is asked | Refused as |
+  |---|---|---|
+  | transfer, operator transfer, taxed payment, payee fee, mandate payment, relay fee, wrap order, trade order, liquidity order; the unshields' recipient and a pool withdraw's public one | a native id, or a registered UA of a kind that signs | `ReceiverUnregistered`, `ReceiverKindNotAccepted` |
+  | wrap to a UA, unwrap to a UA, mint to a UA | a registered UA of a kind that signs; a native id is refused | the same |
+  | Zether shield and wrap-shield | a registered UA of kind `0x0141` | the same |
+  | PQZ shield and wrap-shield | a registered UA with a PQZ key the token reads (its proof, its length, its holder kind) | the same |
 
 **QR payloads** (owner 2026-11-28; SPECIFIED, nothing built): the SDK depends on the format core of `scaas-qr` and offers its
 QR calls (`Qr::receive`, `Qr::pay_request`, `Qr::sign_pay_request`, `Qr::from_hand_off`, `Qr::assemble`, `Qr::review_info`, the

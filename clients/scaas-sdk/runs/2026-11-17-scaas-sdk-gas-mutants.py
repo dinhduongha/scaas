@@ -75,7 +75,7 @@ MUTANTS = [
         [
             (
                 G,
-                "let checks = v.saturating_add(s).saturating_add(inner);",
+                "let checks = own.saturating_add(s).saturating_add(inner);",
                 "let checks = s.saturating_add(inner);",
             )
         ],
