@@ -3219,6 +3219,5 @@
       }
     }
   ],
-  "statusDifference": "UNKNOWN_ENTRY is 400 here; VS-0020 lists it under every other 422 (VWF, revision 2, C-5)",
   "verifierUA": "0x000000000000000000000000501d9b198010bc786d8b0dac53ac700c8acdc02d"
 }

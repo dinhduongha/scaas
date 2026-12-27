@@ -559,7 +559,6 @@ async fn generate() -> Value {
         "generator": "scaas-pqz-verifier/src/wire.rs (SCAAS_PQZ_VERIFIER_WRITE_WIRE=1 cargo test --lib wire)",
         "description": "The verdict exchange as scaas-pqz-verifier reads and writes it (spec 2026-12-08-verdict-wire-fixture.md, \
             VWF-0001 to VWF-0004): bodies through the decode path only, short statement and proof bytes; no trust anchor. UNAUDITED.",
-        "statusDifference": "UNKNOWN_ENTRY is 400 here; VS-0020 lists it under every other 422 (VWF, revision 2, C-5)",
         "verifierUA": serde_json::from_str::<Value>(VERDICTS).unwrap()["verifierUA"],
         "counts": {"requests": requests_.len(), "requestRefusals": refusals.len(), "answers": answers_.len(),
             "errorBodies": errors.len()},
@@ -582,26 +581,117 @@ async fn verdict_wire_file_is_the_generators() {
     );
 }
 
+/// VWF-0003's closed list, written out here: a case the generator leaves out, or one it adds, is a failure by name.
+#[tokio::test]
+async fn cases_are_vwf_0003s() {
+    let f = generate().await;
+    let names = |s: &str| -> Vec<String> {
+        let rows = f[s].as_array().unwrap().iter();
+        rows.map(|r| r["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut want = vec![];
+    for e in [
+        "mtxConfidentialPayWithTax",
+        "mtxConfidentialTransfer",
+        "mtxConfidentialTransferCompact",
+        "mtxConfidentialTransferSingle",
+        "mtxConfidentialTransferSingleCompact",
+        "mtxUnshield",
+        "mtxUnshieldUnwrap",
+    ] {
+        want.extend([format!("{e}/direct"), format!("{e}/signed")]);
+    }
+    want.extend(
+        [
+            "verifyTransferAmount/direct",
+            "mtxConfidentialTransferSingle/binding-absent",
+            "probe",
+            "probe/proposal",
+        ]
+        .map(String::from),
+    );
+    assert_eq!(names("requests"), want);
+    let refused = [
+        "unknown-top-level-field",
+        "unknown-field-in-op",
+        "p-as-a-string",
+        "key-version-as-a-string",
+        "proof-missing",
+        "unknown-entry",
+        "over-the-depth-bound",
+        "probe-unknown-field",
+        "probe-chain-id-missing",
+    ];
+    assert_eq!(names("requestRefusals"), refused);
+    // the optional members of `op`, each present: `binding` above, the burns' two forms, a payment's auditor
+    for (entry, member) in [
+        ("mtxUnshield", "amount"),
+        ("mtxUnshield", "recipient"),
+        ("mtxUnshieldUnwrap", "unwrap"),
+        ("mtxConfidentialTransfer", "auditorUA"),
+    ] {
+        let rows = f["requests"].as_array().unwrap();
+        let of = |r: &&Value| r["body"]["op"]["entry"] == entry;
+        assert!(
+            rows.iter()
+                .filter(of)
+                .all(|r| !r["body"]["op"][member].is_null()),
+            "{entry}: {member}"
+        );
+    }
+}
+
+/// A section's rows, refused unless both the section and the file's own count are `n`.
+fn section(f: &Value, s: &str, n: usize) -> Result<Vec<Value>, String> {
+    let v = f[s].as_array().ok_or(s)?;
+    if v.len() != n || f["counts"][s] != json!(n) {
+        return Err(format!("{s}: {} rows, not {n}", v.len()));
+    }
+    Ok(v.clone())
+}
+
+const SECTIONS: [(&str, usize); 4] = [
+    ("requests", 18),
+    ("requestRefusals", 9),
+    ("answers", 3),
+    ("errorBodies", 34),
+];
+
+/// VWF-0005's counts can fail: a copy of the file without one row, or with another count, is refused in each section.
+#[test]
+fn section_counts_asserted() {
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
+    for (s, n) in SECTIONS {
+        assert_eq!(section(&f, s, n).map(|v| v.len()), Ok(n));
+        let mut short = f.clone();
+        short[s].as_array_mut().unwrap().pop();
+        assert!(section(&short, s, n).is_err(), "{s}: a row removed");
+        let mut count = f.clone();
+        count["counts"][s] = json!(n - 1);
+        assert!(section(&count, s, n).is_err(), "{s}: another count");
+    }
+}
+
 /// VWF-0005: the file read back through the service, each section's count asserted here, not taken from the file.
 #[tokio::test]
 async fn verdict_wire_file_reads_back() {
     let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
-    let rows = |s: &str, n: usize| {
-        let v = f[s].as_array().unwrap().clone();
-        assert_eq!((v.len(), &f["counts"][s]), (n, &json!(n)), "{s}");
-        v
+    let rows = |s: &str| {
+        let n = SECTIONS.iter().find(|x| x.0 == s).unwrap().1;
+        section(&f, s, n).unwrap()
     };
     let t = |v: &Value| v.as_str().unwrap().to_owned();
-    for r in rows("requests", 18) {
+    for r in rows("requests") {
         let got = meaning(&t(&r["route"]), r["body"].to_string().as_bytes()).unwrap();
         assert_eq!(got, r["values"], "{}", r["name"]);
     }
-    for r in rows("requestRefusals", REFUSED.len()) {
+    for r in rows("requestRefusals") {
         let e = meaning(&t(&r["route"]), r["body"].to_string().as_bytes()).unwrap_err();
         assert_eq!(e.error, t(&r["error"]), "{}", r["name"]);
         assert_eq!(json!(e.into_response().status().as_u16()), r["status"]);
     }
-    for r in rows("answers", 3) {
+    for r in rows("answers") {
         let v = &r["values"];
         let s = Signed {
             pqz_verdict: PqzVerdict {
@@ -621,7 +711,7 @@ async fn verdict_wire_file_reads_back() {
         };
         assert_eq!(text(Json(s).into_response()).await, (200, t(&r["text"])));
     }
-    for r in rows("errorBodies", 34) {
+    for r in rows("errorBodies") {
         let code = codes().into_iter().find(|c| r["error"] == *c).unwrap();
         let (status, body) = text(refuse(code, "why").into_response()).await;
         assert_eq!(
