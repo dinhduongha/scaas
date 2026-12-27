@@ -859,10 +859,7 @@ fn transport(e: anyhow::Error) -> SimError {
 }
 
 fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    crate::submit::now()
 }
 
 impl AptosAdapter {

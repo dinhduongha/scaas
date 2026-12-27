@@ -1911,6 +1911,16 @@ uint64_t uniffi_scaas_sdk_fn_method_wallet_submit_native_send(uint64_t ptr, Rust
 uint64_t uniffi_scaas_sdk_fn_method_wallet_tokens(uint64_t ptr, RustBuffer chain, int8_t with_index
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PQZANONVIEWKEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PQZANONVIEWKEY
+uint64_t uniffi_scaas_sdk_fn_clone_pqzanonviewkey(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_PQZANONVIEWKEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_PQZANONVIEWKEY
+void uniffi_scaas_sdk_fn_free_pqzanonviewkey(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PREPAREDORDER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PREPAREDORDER
 uint64_t uniffi_scaas_sdk_fn_clone_preparedorder(uint64_t handle, RustCallStatus *_Nonnull out_status

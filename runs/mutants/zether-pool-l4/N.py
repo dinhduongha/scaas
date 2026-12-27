@@ -16,7 +16,7 @@ TASKS["N"] = [
     ("tag-not-compared", [(_NR, "if !named.map_or(Ok(false), |a| same(&a.tag))? {", "if !named.map_or(Ok(false), |a| same(&a.tag).map(|_| true))? {"), (_NR, "a.group == self.group && same(&a.tag)?", "a.group == self.group && same(&a.tag).is_ok()")], sdk_test(_NC + "is_the_same_payment", POOL), "amount"),
     ("named-tag-not-compared", [(_NR, "if !named.map_or(Ok(false), |a| same(&a.tag))? {", "if !named.map_or(Ok(false), |a| same(&a.tag).map(|_| true))? {")], sdk_test(_NC + "of_an_expired_one_is_the_same_payment", POOL), 'right: "Argument"'),
     ("other-attempts-tag-not-compared", [(_NR, "a.group == self.group && same(&a.tag)?", "a.group == self.group && same(&a.tag).is_ok()")], sdk_test(_NT + "ztax_rebuilt_beside_its_own_attempts_only", POOL), "an earlier one of another tag"),
-    ("tag-without-the-amount", [(_NZ, "map(|(u, a)| (hex(u), a))", "map(|(u, _)| (hex(u), 0))")], sdk_test(_NC + "is_the_same_payment", POOL), "amount"),
+    ("tag-without-the-amount", [(_NZ, "p.others.iter().map(|u| (*u, a.clone())).collect()", "p.others.iter().map(|u| (*u, a[..0].to_owned())).collect()")], sdk_test(_NC + "is_the_same_payment", POOL), "amount"),
     ("two-rebuilds-open", [(_NS, "ops.iter().filter(live).all(open)", "ops.iter().filter(live).any(open)")], sdk_test(_NC + "followed_beside_the_first", POOL), "one open at a time"),
     ("spent-nonce-is-a-landing", [(_NR, "false => SdkError::PaymentNonceSpent,", "false => SdkError::PaymentLanded,")], sdk_test(_NC + "followed_beside_the_first", POOL), "PaymentNonceSpent"),
     ("worthless-proof-opens", [(_NR, ".is_some_and(proof) && !holds(r))", ".is_some_and(proof) && !holds(r) && false)")], sdk_test(_NT + "ztax_proof_rejected_reads_once", POOL), "a proof of no worth"),

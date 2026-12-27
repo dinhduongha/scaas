@@ -30,6 +30,36 @@ fn signatures_of(w: &RegistryWrite) -> Vec<String> {
         .collect()
 }
 
+/// PQP-0126, ZAP-0087: the registration sent is what makes version 1 known to the wallet, in both pools' lists.
+#[cfg(all(feature = "zether-anon", feature = "pqz"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_registration_sent_makes_version_1_known() {
+    use crate::confidential::pool_shelf::{open_set, Scope, Shelf};
+    use crate::confidential::pool_store::Zether;
+    use crate::confidential::pqz_pool::records::Pqz;
+    use crate::confidential::receive::{list, Receives};
+    async fn kept<F: Receives>(t: &T, ua: [u8; 32]) -> F::List {
+        let set = open_set(&t.sdk, &t.seed).unwrap();
+        let pair = ([0; 32], [0; 20]);
+        let at = Shelf::<F>::of(&t.sdk, &t.seed, &set, &Scope::Ua { ua }).unwrap();
+        let h = F::handle(&set, &ua, &pair).unwrap();
+        list::<F>(&at, &h, &pair).await.unwrap()
+    }
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let (_, ws) = ready(&t, ED25519, Default::default()).await;
+    let ua = crate::op::unhex(&ws[0].ua()).unwrap().try_into().unwrap();
+    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let known = async || {
+        let z = kept::<Zether>(&t, ua).await.known_here(true).is_ok();
+        (z, kept::<Pqz>(&t, ua).await.made_here)
+    };
+    assert_eq!(known().await, (false, false), "not before it is sent");
+    let op = acc.submit_registry_write(ws[0].clone(), q.unwrap()).await;
+    op.unwrap();
+    assert_eq!(known().await, (true, true));
+}
+
 /// The registry's signature check: a call of a write that takes a signature reverts as the contract does without the UA's,
 /// unless it is one of the signed writes themselves; `refuse` a revert of a check the contract makes before that one.
 #[derive(Clone, Default)]

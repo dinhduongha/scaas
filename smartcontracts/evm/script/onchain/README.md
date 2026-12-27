@@ -89,7 +89,9 @@ RPC_SCAAS_TESTNET=http://127.0.0.1:9 COPY=$PWD/../../scratchpad/onchain-copy sh 
   and `COPY_IMAGE` `scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096`, which `pqz-core/nethermind/build-image.sh
   taxcal-n2304-kmax4096` builds. An image from before 2026-12-24 (`2.2.0-pqz7` to `2.2.0-pqz11`, `2.2.0-pooll2-*`) has no
   op 16 (its plugin does not hold the id): the taxed payments of `pq` and `pqoff` fail on it, and those before
-  `2.2.0-pooll2-*` have no pool op either. Name the image in the runs note.
+  `2.2.0-pooll2-*` have no pool op either. `matrix.sh`,
+  `ragequitfit.sh`, `mldsa_on_copy.sh` and `scripts/e2e-public-wraps-pqz.sh` refuse an image whose PQZ library is not the
+  tree's before they start anything (`copy.sh image`: `COPY_IMAGE_STALE`, `COPY_IMAGE_MISSING`). Name the image in the runs note.
 
 ## SCaaS testnet
 

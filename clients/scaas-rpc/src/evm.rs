@@ -1189,6 +1189,16 @@ impl EvmPool {
         self.pool.accepts(&ids, by, purpose)
     }
 
+    /// The source a scan's next key read starts at ([`Pool::next_source`]).
+    pub fn next_source(
+        &self,
+        asked: &[Vec<usize>],
+        silent: Option<usize>,
+        purpose: Purpose,
+    ) -> Result<Option<Vec<usize>>, RpcError> {
+        self.pool.next_source(asked, silent, purpose)
+    }
+
     /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
     pub fn pinned_reads(&self) -> bool {
         self.pinned_reads

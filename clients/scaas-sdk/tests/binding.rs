@@ -158,6 +158,59 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 49] = [
     ("Op", "submit_linked"),
 ];
 
+/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
+    ("Admin", "pqz_anon_exclude"),
+    ("Admin", "pqz_anon_post_asp_root"),
+    ("Confidential", "pqz_anon_audit_export"),
+    ("Confidential", "pqz_anon_audit_import"),
+    ("Confidential", "pqz_anon_audit_scan"),
+    ("Confidential", "pqz_anon_availability"),
+    ("Confidential", "pqz_anon_dedications_confirm"),
+    ("Confidential", "pqz_anon_deposit_complete"),
+    ("Confidential", "pqz_anon_deposit_hidden"),
+    ("Confidential", "pqz_anon_deposit_public"),
+    ("Confidential", "pqz_anon_import_opening"),
+    ("Confidential", "pqz_anon_notes"),
+    ("Confidential", "pqz_anon_payee_terms"),
+    ("Confidential", "pqz_anon_publish_kem"),
+    ("Confidential", "pqz_anon_publish_request"),
+    ("Confidential", "pqz_anon_published_request"),
+    ("Confidential", "pqz_anon_ragequit"),
+    ("Confidential", "pqz_anon_ragequit_prove"),
+    ("Confidential", "pqz_anon_ragequit_sign"),
+    ("Confidential", "pqz_anon_receive_next"),
+    ("Confidential", "pqz_anon_receive_owed"),
+    ("Confidential", "pqz_anon_receive_quote"),
+    ("Confidential", "pqz_anon_receive_resume"),
+    ("Confidential", "pqz_anon_receive_submit"),
+    ("Confidential", "pqz_anon_replay"),
+    ("Confidential", "pqz_anon_request"),
+    ("Confidential", "pqz_anon_request_auth"),
+    ("Confidential", "pqz_anon_scan"),
+    ("Confidential", "pqz_anon_versions"),
+    ("Confidential", "pqz_anon_view_dedications_confirm"),
+    ("Confidential", "pqz_anon_view_import_opening"),
+    ("Confidential", "pqz_anon_view_key_check_confirm"),
+    ("Confidential", "pqz_anon_view_key_export"),
+    ("Confidential", "pqz_anon_view_key_import"),
+    ("Confidential", "pqz_anon_view_key_import_notice"),
+    ("Confidential", "pqz_anon_view_key_terms"),
+    ("Confidential", "pqz_anon_view_notes"),
+    ("Confidential", "pqz_anon_view_request"),
+    ("Confidential", "pqz_anon_view_scan"),
+    ("Confidential", "pqz_anon_withdraw"),
+    ("Confidential", "pqz_anon_withdraw_next"),
+    ("Confidential", "pqz_anon_withdraw_owed"),
+    ("Confidential", "pqz_anon_withdraw_relayers"),
+    ("Confidential", "pqz_anon_withdraw_state"),
+];
+
+/// Whether `f` of `o` waits for its binding.
+fn until_l6(o: &str, f: &str) -> bool {
+    ZETHER_POOL_UNTIL_L6.contains(&(o, f)) || PQZ_POOL_UNTIL_L6.contains(&(o, f))
+}
+
 #[test]
 fn every_async_call_has_a_blocking_twin() {
     let list = scaas_sdk::binding::surface();
@@ -174,6 +227,7 @@ fn every_async_call_has_a_blocking_twin() {
     assert!(src_named.len() > 100, "control: the source is read");
     let later: BTreeSet<_> = ZETHER_POOL_UNTIL_L6
         .iter()
+        .chain(&PQZ_POOL_UNTIL_L6)
         .map(|(o, f)| (o.to_string(), f.to_string()))
         .collect();
     let stale: Vec<_> = later
@@ -201,6 +255,22 @@ fn every_async_call_has_a_blocking_twin() {
     );
 }
 
+/// The L4 plan's "Coverage until L6": a call that waits for its row is not generated for Dart either (its `impl` block or the call
+/// carries `frb_hint!(ignore)`).
+#[test]
+fn no_waiting_call_is_generated_for_dart() {
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/ffi/src/frb_generated.rs");
+    let made = std::fs::read_to_string(p).unwrap();
+    let has = |o: &str, f: &str| made.contains(&format!("__{o}_{f}_impl("));
+    assert!(has("Op", "submit"), "control: the generated names are read");
+    let early: Vec<_> = PQZ_POOL_UNTIL_L6
+        .iter()
+        .chain(&[("Op", "revise"), ("Op", "submit_linked")])
+        .filter(|(o, f)| has(o, f))
+        .collect();
+    assert!(early.is_empty(), "generated before L6: {early:?}");
+}
+
 /// Review B7: every typed entry point of the SDK (`ENTRY_POINTS`, the macro-made calls among them) is a call of the list.
 #[test]
 fn every_typed_entry_point_is_listed() {
@@ -210,7 +280,8 @@ fn every_typed_entry_point_is_listed() {
         .collect();
     let eps = entry_points();
     assert!(eps.len() > 60, "control: the table is read ({})", eps.len());
-    let later = |f: &str| ZETHER_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
+    let l6 = ZETHER_POOL_UNTIL_L6.iter().chain(&PQZ_POOL_UNTIL_L6);
+    let later = |f: &str| l6.clone().any(|(_, l)| *l == f);
     let missing: Vec<_> = eps.difference(&listed).filter(|f| !later(f)).collect();
     assert!(
         missing.is_empty(),
@@ -231,6 +302,8 @@ fn every_sync_call_is_exported() {
         ("Sdk", "heavy_peak"),
         ("Sdk", "api_version"),
         ("Sdk", "features"),
+        // test-only (feature `test-fixtures`)
+        ("Sdk", "verify_at"),
         ("UserProfile", "part_store"),
         ("UserProfile", "pqchat_part"),
         ("UserProfile", "matrix_store"),
@@ -273,7 +346,7 @@ fn every_sync_call_is_exported() {
         .filter(|(o, f)| {
             !exported_here.contains(&(o.clone(), f.clone()))
                 && !rust_only.contains(&(o.as_str(), f.as_str()))
-                && !ZETHER_POOL_UNTIL_L6.contains(&(o.as_str(), f.as_str()))
+                && !until_l6(o, f)
         })
         .collect();
     assert!(

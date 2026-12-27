@@ -336,6 +336,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "Sdk::open_with_checkpoints",
         "feature test-fixtures: debug-build tests only (the vector-pinned suites' checkpoint opener), never a command",
     ),
+    (
+        "Sdk::verify_at",
+        "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
+    ),
 ];
 
 fn take<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T, Fail> {

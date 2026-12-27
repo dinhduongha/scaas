@@ -694,8 +694,18 @@ makes its compares in that same write ([OPL-0010](#OPL-0010), 3 and 8). (b) An
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
 
-**Change (controller call, 2026-12-25; owner: no, the owner may override; SPECIFIED for PQZ; on Zether
-built with its L4 branch, the SDK's `zether_rebuild_*` tests, UNAUDITED): a rebuild after a refusal the token names is an attempt of the same operation.**
+**Change (controller call, 2026-12-26; owner: no, the owner may override; BUILT with the L4 round's PR 2,
+UNAUDITED): `commitment` is decided from the configuration and the token's verifier.** Where the chain profile names a
+signer path ([PQP-0097's Change](2026-11-30-pqz-anonymity-sdk.md#pqz-signers)), `prepare` of an `OFFCHAIN`
+operation whose own signature authenticates its request reads the token's verifier, with its other public
+reads and before the facade is called, to tell whether a signer of that verifier has a path: `at-request` if
+one has, else `at-send`. No request goes to a signer, and a read that fails fails `prepare`. Where the profile
+names no path, nothing is read. The value is still fixed before step 7, so (b) stands.
+
+**Change (controller call, 2026-12-25; owner: no, the owner may override; BUILT, UNAUDITED: on Zether with its L4
+branch, the SDK's `zether_rebuild_*` tests, on PQZ with the PQZ L4 round's PR 2, branch `pqz-pool-l4-draft`, the
+SDK's `pqz_rebuild_*` tests; the legs' rule of 2026-12-27 in condition (1) is SPECIFIED):
+a rebuild after a refusal the token names is an attempt of the same operation.**
 [ABS-0007](2026-12-24-auditor-by-sender.md#ABS-0007) has the sender read and prove again on the same nonce after the
 token refused the auditor it signed (that spec's §7 "SDK", §8 item 16), and the taxed payments build again a payment
 whose terms moved ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005),
@@ -704,7 +714,17 @@ is another attempt of it, not another operation: a row of its own in that operat
 2026-12-09, "the rows of one operation carry the same group id", so far used by the pools alone), so the hold above
 does not refuse it. Every other `prepare` on that lane and nonce stays refused. Its conditions, on both families: (1)
 **The payment stays, its terms may move.** Fixed: the chain, the contract, `from`, `batch`, the nonce, the payees,
-what each is owed before tax and fee, and `payId`. Free: the auditor's words (the auditor, on PQZ its key version, the
+what each is owed before tax and fee, and `payId`. **The legs stay, and a rebuild tells nobody which leg is real**
+(controller call 2026-12-27 on review row C3-1 of the PQZ L4 round's PR 2; for Zether and PQZ alike; as built each
+family draws again for a decoy the token would refuse now, and PQZ refuses for a decoy alone): a rebuild keeps the
+first attempt's legs, payees and decoys, in their order; it reads no decoy list and draws nothing again. If any
+kept leg can no longer stand (it is the token's auditor now; on Zether under flag 2 its auditor is another), the
+rebuild is refused, `PreparedStale`, before any proof, and its requests are the same whichever leg that is. No
+outcome and no request of a rebuild depends on whether a kept leg is a payee or a decoy. Reason: a node that
+states one leg to be the auditor, or leaves it out of a list, would otherwise read from "drawn again or not" which
+leg is the payee. Test: each kept leg in turn, a payee and a decoy, made the auditor (on Zether under flag 2, given
+another auditor): `PreparedStale`, zero proofs, the request traces equal; mutant: a decoy drawn again. Free: the
+auditor's words (the auditor, on PQZ its key version, the
 check flag), the tax terms, the tax account and the tax amount, the fee, the relayer, the proof, the ciphertexts and
 `validUntil`; a changed amount the payer pays, relayer or tax account is shown and confirmed again before anything is
 signed. The fixed part is compared through a keyed tag that stands in each attempt's own row under a fresh random
@@ -779,6 +799,10 @@ the export marks it `imported` with its verdict request; on the other device `fo
 no signed byte ever left, `drop_unsent` then refuses it, and a `resend` sends it for the first time, also after the
 first device dropped it. Each of those steps needs the holder's word on the second device, so nothing is sent
 unattended; the fault is that the row's state there is false.
+**A Committed row is exported** (2026-12-26; BUILT, `clients/scaas-profile/src/export.rs` with
+`export_carries_no_pending_row`; UNAUDITED): a row whose request is `at-request` is Committed and not Pending
+([OPL-0005](#OPL-0005) (b)): what lands it may have left the device, so the other device needs the row to follow
+it.
 
 <a id="OPL-0010"></a>**OPL-0010 — A taxed payment is bound by its rows; its kept record is no evidence** (controller
 call 2026-12-26; owner: no, the owner may override; SPECIFIED; both families: the Zether balance and pool routes, the

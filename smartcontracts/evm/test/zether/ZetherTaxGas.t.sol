@@ -17,6 +17,8 @@ import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
 contract ZetherTaxGasTest is ZetherTaxFixture {
     uint256 internal constant CAP = 1 << 24;
     uint256 internal constant BLOCK = 60_000_000; // spec §8's example limit: regular + state of one transaction
+    /// A payment without an envelope names its reference all the same: the buyer hands it over.
+    bool internal handedOver;
 
     function _isWrapped() internal pure override returns (bool) {
         return false;
@@ -28,7 +30,7 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         _kemRecords();
     }
 
-    /// Tax mode `m` (T3 above a floor, T2 without a maximum, T1, T2 within bounds), fee `f` (a public fee, a hidden fee above a
+    /// Tax mode `m` (T3 above a floor, T2 without a maximum, T1, T2 within bounds, T1 of 0 %), fee `f` (a public fee, a hidden fee above a
     /// floor, a hidden fee above a rate), `n` envelopes.
     function _form(uint256 m, uint256 f, uint256 n) internal returns (uint256 reg, uint256 st) {
         uint256 snap = vm.snapshotState();
@@ -49,11 +51,14 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         if (m == 0) _class(1, 3, 0, 0, false, 5);
         else if (m == 1) _class(1, 2, 80_000, 0, false, 0);
         else if (m == 3) _class(1, 2, 80_000, 120_000, true, 0);
+        else if (m == 4) _class(1, 1, 0, 0, false, 0);
         if (f == 1) _floors(0, 5);
         else if (f == 2) _floors(5000, 0);
-        Pay memory p = f == 0 ? _pay(1000, 100) : _payFee(1000, 100, 5);
+        uint256 tax = m == 4 ? 0 : 100;
+        Pay memory p = f == 0 ? _pay(1000, tax) : _payFee(1000, tax, 5);
         if (f == 0) p.ben = cId;
-        if (n != 0) (p.payId, p.env[0], p.version[0]) = (keccak256("invoice"), _env1680(1), 3);
+        if (n != 0 || handedOver) p.payId = keccak256("invoice");
+        if (n != 0) (p.env[0], p.version[0]) = (_env1680(1), 3);
         if (n == 2) (p.env[1], p.version[1]) = (_env1680(2), 4);
         MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
@@ -88,6 +93,12 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         _sdkRow("t1", 2, 0, 0);
         _sdkRow("t1_c", 2, 1, 0);
         _sdkRow("t2_bounds_d_env2", 3, 2, 2);
+        _nameListed();
+        _sdkRow("t1_listed", 2, 0, 0);
+    }
+
+    /// The buyer's auditor of the token's list, named under flag 1.
+    function _nameListed() internal {
         (bytes memory key, bytes memory pop, bytes32 w) =
             (ZetherKeys.pub(0xB0D1E5, bls), _listPop(tok, 0xB0D1E5), _word());
         vm.startPrank(audHolder);
@@ -95,7 +106,51 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         tok.setUaAuditor(ZetherTypes.UA.unwrap(alice.ua), _uaOfKey(0xB0D1E5), w);
         vm.stopPrank();
         _nameAuditor(0xB0D1E5, 1);
-        _sdkRow("t1_listed", 2, 0, 0);
+    }
+
+    /// The SDK's rows of every form a payment from the balance takes (`confidential::zether_tax_fit`, `TaxForm::variant`): the
+    /// 13 pairs of legs and bounds the tax modes and the fee floors make (T1 of 0 % among them), each with 0, 1 and 2
+    /// envelopes and a reference, with the copies for a listed auditor (the dearer one) and without them.
+    function test_sdkGas_payWithTax_listed_env0() public {
+        _nameListed();
+        _sdkForms("_env0_listed", 0);
+    }
+
+    function test_sdkGas_payWithTax_listed_env1() public {
+        _nameListed();
+        _sdkForms("_env1_listed", 1);
+    }
+
+    function test_sdkGas_payWithTax_listed_env2() public {
+        _nameListed();
+        _sdkForms("_env2_listed", 2);
+    }
+
+    function test_sdkGas_payWithTax_noCopy_env0() public {
+        audOut = true;
+        _sdkForms("_env0_nocopy", 0);
+    }
+
+    function test_sdkGas_payWithTax_noCopy_env1() public {
+        audOut = true;
+        _sdkForms("_env1_nocopy", 1);
+    }
+
+    function test_sdkGas_payWithTax_noCopy_env2() public {
+        audOut = true;
+        _sdkForms("_env2_nocopy", 2);
+    }
+
+    /// T2 above a fee floor has no row of its own: without a maximum it has the bounds of T3 above a fee rate, within bounds
+    /// those of T2 without a maximum above a fee rate, and each of these costs more.
+    function _sdkForms(string memory suffix, uint256 n) internal {
+        handedOver = true;
+        string[5] memory ms = ["t3", "t2", "t1", "t2_bounds", "t1_zero"];
+        for (uint256 m; m < 5; ++m) {
+            _sdkRow(string.concat(ms[m], suffix), m, 0, n);
+            if (m != 1 && m != 3) _sdkRow(string.concat(ms[m], "_c", suffix), m, 1, n);
+            _sdkRow(string.concat(ms[m], "_d", suffix), m, 2, n);
+        }
     }
 
     /// Z24: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the dearest

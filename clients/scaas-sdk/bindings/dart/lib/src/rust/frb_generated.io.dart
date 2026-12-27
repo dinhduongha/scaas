@@ -1046,6 +1046,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp dco_decode_box_autoadd_pqz_account_op(dynamic raw);
 
   @protected
+  PqzAnonNoteId dco_decode_box_autoadd_pqz_anon_note_id(dynamic raw);
+
+  @protected
   PqzBalanceRequest dco_decode_box_autoadd_pqz_balance_request(dynamic raw);
 
   @protected
@@ -1852,6 +1855,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzLeg> dco_decode_list_pqz_leg(dynamic raw);
 
   @protected
+  List<PqzSignerConfig> dco_decode_list_pqz_signer_config(dynamic raw);
+
+  @protected
   List<PqzTaxChange> dco_decode_list_pqz_tax_change(dynamic raw);
 
   @protected
@@ -2214,6 +2220,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp dco_decode_pqz_account_op(dynamic raw);
 
   @protected
+  PqzAnonNoteChange dco_decode_pqz_anon_note_change(dynamic raw);
+
+  @protected
+  PqzAnonNoteId dco_decode_pqz_anon_note_id(dynamic raw);
+
+  @protected
   PqzBalance dco_decode_pqz_balance(dynamic raw);
 
   @protected
@@ -2230,6 +2242,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzShield dco_decode_pqz_shield(dynamic raw);
+
+  @protected
+  PqzSignerConfig dco_decode_pqz_signer_config(dynamic raw);
 
   @protected
   PqzTaxChange dco_decode_pqz_tax_change(dynamic raw);
@@ -3752,6 +3767,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzAnonNoteId sse_decode_box_autoadd_pqz_anon_note_id(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzBalanceRequest sse_decode_box_autoadd_pqz_balance_request(
     SseDeserializer deserializer,
   );
@@ -4770,6 +4790,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzLeg> sse_decode_list_pqz_leg(SseDeserializer deserializer);
 
   @protected
+  List<PqzSignerConfig> sse_decode_list_pqz_signer_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PqzTaxChange> sse_decode_list_pqz_tax_change(
     SseDeserializer deserializer,
   );
@@ -5204,6 +5229,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp sse_decode_pqz_account_op(SseDeserializer deserializer);
 
   @protected
+  PqzAnonNoteChange sse_decode_pqz_anon_note_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonNoteId sse_decode_pqz_anon_note_id(SseDeserializer deserializer);
+
+  @protected
   PqzBalance sse_decode_pqz_balance(SseDeserializer deserializer);
 
   @protected
@@ -5222,6 +5255,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzShield sse_decode_pqz_shield(SseDeserializer deserializer);
+
+  @protected
+  PqzSignerConfig sse_decode_pqz_signer_config(SseDeserializer deserializer);
 
   @protected
   PqzTaxChange sse_decode_pqz_tax_change(SseDeserializer deserializer);
@@ -7137,6 +7173,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_balance_request(
     PqzBalanceRequest self,
     SseSerializer serializer,
@@ -8422,6 +8464,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_list_pqz_leg(List<PqzLeg> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_pqz_signer_config(
+    List<PqzSignerConfig> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_pqz_tax_change(
     List<PqzTaxChange> self,
     SseSerializer serializer,
@@ -8978,6 +9026,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_pqz_account_op(PqzAccountOp self, SseSerializer serializer);
 
   @protected
+  void sse_encode_pqz_anon_note_change(
+    PqzAnonNoteChange self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_balance(PqzBalance self, SseSerializer serializer);
 
   @protected
@@ -8997,6 +9057,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_pqz_shield(PqzShield self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_signer_config(
+    PqzSignerConfig self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_pqz_tax_change(PqzTaxChange self, SseSerializer serializer);

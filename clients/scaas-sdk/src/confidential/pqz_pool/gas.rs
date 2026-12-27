@@ -33,6 +33,8 @@ pub(crate) struct Modes {
 
 /// A pool entry with the operation's fields its cost depends on; `delivery`: one is carried (`None`: not known to the caller).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// `Exclude`: its own route prices it
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Entry {
     DepositHidden { delivery: Option<bool> },
     DepositComplete,
@@ -161,6 +163,8 @@ impl Tables<'_> {
 
     /// The quote of a pool entry of `len` calldata bytes whose envelope a `signer` key signs: its row with the signature's, else the
     /// app's figure `app` under its name (CLI-SDK-0009's estimate rule); `None`: neither.
+    // no caller now: its tests alone read it
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn quote(
         &self,
         e: Entry,

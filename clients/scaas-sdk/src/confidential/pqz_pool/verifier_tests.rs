@@ -106,6 +106,8 @@ impl Quorum {
             epoch: 7,
             psid: [0x9c; 32],
             pool_psid: [0x1a; 32],
+            tax_psid: None,
+            pool_tax_psid: None,
             verifier,
             recs: Recs::of_list(recs),
         };
@@ -373,7 +375,7 @@ fn swapped_psid_pair_refused_by_the_expected_verdict() {
         ("mtxPoolDepositHidden", q.side.psid),
         ("mtxUnshield", q.side.psid),
     ] {
-        let v = Verdict::expected(&About { entry, ..about() }, &q.side, at(12, 10, 0));
+        let v = Verdict::expected(&About { entry, ..about() }, &q.side, at(12, 10, 0)).unwrap();
         assert_eq!(v.psid, psid, "{entry}");
     }
     let life = q.life(t(at(12, 2, 0), at(12, 10, 0)));
@@ -887,10 +889,15 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(got, *row, "{entry}");
         entries.insert(entry);
     }
-    assert_eq!(entries.len(), 16);
+    assert_eq!(entries.len(), 17);
     // VS-0007: the binary form the service reads is `ua-rs`'s
-    let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&service[0]["body"]).unwrap();
-    assert_eq!(hex(&abi), service[0]["abi"]);
+    let mut abis = 0;
+    for r in service.iter().filter(|r| !r["abi"].is_null()) {
+        let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&r["body"]).unwrap();
+        assert_eq!(hex(&abi), r["abi"], "{}", r["name"]);
+        abis += 1;
+    }
+    assert_eq!(abis, 2, "a step 2's and op 17's");
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read
@@ -1122,89 +1129,91 @@ fn handed_proof_bounded_then_verified_once() {
     let mut p = Proofs::default();
     let runs = std::cell::Cell::new(0);
     let (psid, stmt, altered) = ([1; 32], [2u8; 64], [3u8; 64]);
-    let mut check = |stmt: &[u8], proof: &[u8], ok: bool| {
-        let r = p.check((&psid, 8), stmt, proof, Some(100), || {
+    let bad = Err("ProofNotValid");
+    // the outcome of a call that would verify and fail; a proof that holds is `scaas-ua`'s to say (`handoff_tests.rs`)
+    let mut check = |stmt: &[u8], proof: &[u8]| {
+        let r = p.check((&psid, 8), stmt, proof, Some(100), |held| {
+            assert!(held.get().is_none());
             runs.set(runs.get() + 1);
-            Ok(ok)
+            Err::<(), _>(SdkError::ProofNotValid)
         });
         (r.map_err(|e| e.code()), runs.get())
     };
-    let bad = Err("ProofNotValid");
     assert_eq!(
-        check(&stmt, &[0; 101], true),
+        check(&stmt, &[0; 101]),
         (bad, 0),
         "own_bound_plus_one_refused_before_verification"
     );
-    assert_eq!(check(&stmt, &[], true), (bad, 0));
+    assert_eq!(check(&stmt, &[]), (bad, 0));
     // the altered statement first; the stored one with the same proof is verified on its own
-    assert_eq!(check(&altered, &[0; 100], false), (bad, 1));
+    assert_eq!(check(&altered, &[0; 100]), (bad, 1));
     assert_eq!(
-        check(&altered, &[0; 100], true),
+        check(&altered, &[0; 100]),
         (bad, 1),
         "same_junk_proof_handed_twice_verified_once"
     );
-    assert_eq!(check(&stmt, &[0; 100], true), (Ok(()), 2));
-    assert_eq!(check(&stmt, &[0; 100], false), (Ok(()), 2));
+    assert_eq!(check(&stmt, &[0; 100]), (bad, 2));
     // a verifier that could not run is no answer about the proof
-    let e = p.check((&psid, 9), &stmt, &[0; 9], Some(100), || {
-        Err(SdkError::Internal)
-    });
-    assert!(matches!(e, Err(SdkError::Internal)));
-    assert!(p
-        .check((&psid, 9), &stmt, &[0; 9], Some(100), || Ok(true))
-        .is_ok());
+    for r in [Err(SdkError::Internal), Ok(())] {
+        let want = r.is_ok();
+        let got = p.check((&psid, 9), &stmt, &[0; 9], Some(100), |_| r);
+        assert_eq!(got.is_ok(), want);
+    }
 }
 
 #[test]
 fn renewal_by_class() {
+    let mut side = Quorum::new(1, &[1], 0, 1).side;
     assert_eq!(
-        renewal("mtxPoolDepositComplete").unwrap(),
+        renewal("mtxPoolDepositComplete", &side).unwrap(),
         Renewal::Depositor,
         "step2_renewal_never_signed_by_a_relayer_key"
     );
     for e in ["mtxPoolWithdraw", "mtxPoolWithdrawStepB", "mtxPoolLink"] {
-        assert_eq!(renewal(e).unwrap(), Renewal::RelayerOrRecipient);
+        assert_eq!(renewal(e, &side).unwrap(), Renewal::RelayerOrRecipient);
     }
     assert_eq!(
-        renewal("mtxPoolRagequit").unwrap(),
+        renewal("mtxPoolRagequit", &side).unwrap(),
         Renewal::Own("poolAuth")
     );
     for e in ["mtxPoolDepositHidden", "mtxUnshield", "mtxUnshieldUnwrap"] {
         assert_eq!(
-            renewal(e).unwrap(),
+            renewal(e, &side).unwrap(),
             Renewal::Own("pqzAuth"),
             "debit_renewal_needs_no_new_signature"
         );
     }
-    // the taxed entries' verdicts name the token's tax ids, which no `Side` holds: not asked for
-    for e in [
-        "mtxPoolPostAspRoot",
-        "mtxConfidentialPayWithTax",
-        "mtxPoolPayWithTax",
-    ] {
-        assert!(renewal(e).is_err(), "{e}");
+    // V-5, X-2: a taxed entry's verdict names the token's own tax id: asked for once that id, and no other, is held
+    let taxed = [
+        (
+            "mtxConfidentialPayWithTax",
+            Renewal::Own("pqzAuth"),
+            [0x7a; 32],
+        ),
+        ("mtxPoolPayWithTax", Renewal::RelayerOrRecipient, [0x7b; 32]),
+    ];
+    let expected = |entry, side: &Side| {
+        Verdict::expected(&About { entry, ..about() }, side, NOON).map(|v| v.psid)
+    };
+    for n in [0, 1] {
+        (side.tax_psid, side.pool_tax_psid) = (None, None);
+        let id = [&mut side.tax_psid, &mut side.pool_tax_psid];
+        *id.into_iter().nth(n).unwrap() = Some(taxed[n].2);
+        for (i, (e, r, id)) in taxed.iter().enumerate() {
+            if i == n {
+                assert_eq!(renewal(e, &side).unwrap(), *r, "{e}");
+                assert_eq!(expected(e, &side).unwrap(), *id, "{e}");
+            } else {
+                assert!(renewal(e, &side).is_err(), "{e} by the other id");
+                assert!(expected(e, &side).is_err(), "{e} by the other id");
+            }
+        }
     }
+    assert!(renewal("mtxPoolPostAspRoot", &side).is_err());
     // R7-1: only `[1]` counted, both contributions in hand: the request carries `[1]`
     assert_eq!(signing_list(&[vec![1]], &[0, 1]), Some(vec![1]));
     assert_eq!(signing_list(&[vec![0, 1], vec![1]], &[1]), Some(vec![1]));
     assert_eq!(signing_list(&[vec![0, 1]], &[1]), None);
-}
-
-#[test]
-fn handoff_naming_another_deposit_leaf_or_statement_refused() {
-    let (leaf, other) = (json!({"w0": "1"}), json!({"w0": "2"}));
-    let own = (17, &leaf, &[1u8; 4][..]);
-    assert!(
-        handed((17, &leaf, &[1; 4]), own).is_ok(),
-        "the matching handoff"
-    );
-    for theirs in [
-        (18, &leaf, &[1u8; 4][..]),
-        (17, &other, &[1; 4]),
-        (17, &leaf, &[2; 4]),
-    ] {
-        assert_eq!(handed(theirs, own).unwrap_err().code(), "HandoffMismatch");
-    }
 }
 
 /// R9-1: the replacement of a restored wallet reuses the handed `verdictValidUntil`, goes to B alone and is assembled with A's held part.
@@ -1258,6 +1267,8 @@ async fn on_chain(c: &fake_chain::Fake) -> Arc<Sdk> {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -1318,6 +1329,17 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
     let (side, line) = read(&sdk, "local", &token).await.unwrap();
     assert_eq!((side.ua, side.epoch), (native, 7));
     assert_eq!((side.psid, side.pool_psid), ([0x9c; 32], [0x1a; 32]));
+    assert_eq!((side.tax_psid, side.pool_tax_psid), (None, None), "no view");
+    for (view, w) in [
+        ("proofSystemIdTax()", [0x7a; 32]),
+        ("poolTaxPsid()", [0; 32]),
+    ] {
+        let answer = (token.clone(), sel(view), hex(&w));
+        c.lock().unwrap().answers.push(answer);
+    }
+    let (taxed, _) = read(&sdk, "local", &token).await.unwrap();
+    let ids = (taxed.tax_psid, taxed.pool_tax_psid);
+    assert_eq!(ids, (Some([0x7a; 32]), None), "0: a token without a pool");
     assert!(matches!(
         side.verifier,
         Verifier::Single(Signer { kind: 0, .. })
@@ -1393,4 +1415,69 @@ async fn an_msig_verifier_is_read_by_its_accepted_slots() {
     assert_eq!((version, threshold), (0, 3));
     let all = q.side.verifier.signers();
     assert_eq!(slots, [all[0].clone(), all[2].clone()]);
+}
+
+/// PQP-0098, VS-0007: a `webauthn-p256` signer, whose longest result fits no JSON answer, is counted by an endpoint or by a store
+/// alone, and asked in ABI at each: the request's form at the endpoint, its row's in the store.
+#[tokio::test]
+async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
+    let mut q = Quorum::new(1, &[1], 0, 1);
+    let Verifier::Msig { slots, .. } = &mut q.side.verifier else {
+        panic!("a quorum");
+    };
+    slots[0].kind = 0x0100;
+    let ua = slots[0].ua;
+    let (url, _, seen) = endpoint(vec![pending()]).await;
+    let shelf = Arc::new(Shelf::default());
+    let (both, store) = (
+        paths(vec![(ua, client(&[&url]))], vec![(ua, shelf.clone())]),
+        paths(vec![], vec![(ua, shelf.clone())]),
+    );
+    let asked = super::super::price::Asked {
+        chain_id: 22779,
+        epoch: 7,
+        valid_until: NOON,
+        auth: &[65],
+        margin: 180,
+    };
+    let count = |p: &Paths| {
+        let r = reach(&q.side, p, |_| (7_856, 600, 600));
+        super::super::price::counted(&q.side.verifier.signers()[0], true, &r, &asked)
+    };
+    assert_eq!(count(&store), Some(Encoding::Abi));
+    assert_eq!(count(&both), Some(Encoding::Abi));
+    let sig = json!({"keyData": "0x", "signature": hex(&[0x77; 65]), "members": []});
+    let admitted = Admission {
+        signers: vec![(0, Encoding::Abi)],
+        worst: Worst::default(),
+    };
+    let times = t(at(12, 2, 0), at(12, 10, 0));
+    let mut l = Life::with_auth(&about(), &q.side, times, ("requestSig", sig), &admitted).unwrap();
+    q.round(&mut l, &both, NOON).await;
+    let r = &l.request;
+    let row = json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r});
+    let row = scaas_ua::facade::pqz_pool::pqz_request_row_abi(&row).unwrap();
+    assert_eq!(*shelf.put.lock().unwrap(), [row]);
+    // the store has it: its signer's endpoint after a minute alone
+    assert!(seen.lock().unwrap().is_empty());
+    q.round(&mut l, &both, NOON + 60).await;
+    let abi = pqz_request_abi(&l.request).unwrap();
+    let sent = seen.lock().unwrap()[0].clone();
+    assert_eq!(sent.0, "POST /v1/pqz-verify");
+    assert_eq!(sent.1, String::from_utf8_lossy(&abi));
+    assert_eq!(shelf.put.lock().unwrap().len(), 1);
+}
+
+#[path = "carrier_tests.rs"]
+mod carrier;
+
+/// ARCH-POS-0047: a node's block time so high that a sum passes the last one leaves no time to ask in, and no panic.
+#[test]
+fn a_head_at_the_end_of_time_leaves_none() {
+    let draw = |head| times(head, (600, 3_600), None, 180, |_| 0);
+    assert!(draw(at(12, 0, 0)).is_some(), "the control");
+    for before in (0..1_500).step_by(20) {
+        let _ = draw(u64::MAX - before);
+    }
+    assert_eq!(draw(u64::MAX - 100), None);
 }

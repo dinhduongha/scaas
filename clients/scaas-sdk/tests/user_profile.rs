@@ -407,6 +407,8 @@ fn local(url: String) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -2666,7 +2668,7 @@ async fn w4_attacker_export_ops_never_sent_or_read() {
 
 /// OPL-0009 (S3; PQZ pool L4 Task 2): an export's `sdk.state` holds no Pending row (an `OFFCHAIN` debit whose verdict is not
 /// attached: nothing of it left the SDK), and the profile's own store keeps it. The control: the same row with its verdict
-/// attached (Ready) and every other row are exported.
+/// attached (Ready), a Committed one (`at-request`, OPL-0005 (b)) and every other row are exported.
 #[tokio::test(flavor = "multi_thread")]
 async fn export_carries_no_pending_row() {
     let (ups, up, _) = open_protected().await;
@@ -2675,6 +2677,10 @@ async fn export_carries_no_pending_row() {
     for (op, verdict) in [
         ("pending", serde_json::json!({"request": {}, "sig": {}})),
         ("ready", serde_json::json!({"request": {}, "attached": {}})),
+        (
+            "committed",
+            serde_json::json!({"request": {"commitment": "at-request"}, "sig": {}}),
+        ),
     ] {
         let mut r = row.clone();
         (r["op"], r["verdict"]) = (op.into(), verdict);
@@ -2731,7 +2737,17 @@ async fn export_carries_no_pending_row() {
         .collect();
     assert_eq!(
         ops,
-        ["op0", "op1", "op2", "op3", "op4", "op5", "op6", "ready"]
+        [
+            "op0",
+            "op1",
+            "op2",
+            "op3",
+            "op4",
+            "op5",
+            "op6",
+            "ready",
+            "committed"
+        ]
     );
 }
 

@@ -12,8 +12,10 @@
 # (Docker with memory limits, pqz-core/nethermind/chain/copy.sh), stopped when this script ends, also after a failure or a
 # signal; its data stays, so a second run resumes from the state files. Never the live SCaaS testnet.
 # Env: FIT_DIR (default <repo>/scratchpad/ragequitfit, git-ignored: copies, states, logs), FIT_IMAGE (default
-# scaas/nethermind-pqz:2.2.0-pooll2-<set>), FIT_PLAIN_IMAGE (nethermind/nethermind:2.2.0), COPY_PORT (18546), COPY_SUBNET
-# (10.76.23), FIT_ONLY (part of a row's name).
+# scaas/nethermind-pqz:2.2.0-taxcal-<set>; refused at the start when its PQZ library is not this tree's, copy.sh image),
+# FIT_PLAIN_IMAGE (nethermind/nethermind:2.2.0), COPY_PORT (18546), COPY_SUBNET (10.76.23), FIT_ONLY (part of a row's name),
+# FIT_DRIVER (another script run over the same copies in place of the rows, with the same arguments:
+# clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.py).
 set -eu
 cd "$(dirname "$0")/../.."
 EVM=$PWD ROOT=$(cd ../.. && pwd)
@@ -29,7 +31,7 @@ for c in $CONFIGS; do
     case $c in soft | precompile | offchain) ;; *) echo "FIT_CONFIG_REFUSED $c" >&2 && exit 2 ;; esac
 done
 DIR=${FIT_DIR:-$ROOT/scratchpad/ragequitfit}
-IMAGE=${FIT_IMAGE:-scaas/nethermind-pqz:2.2.0-pooll2-$SET}
+IMAGE=${FIT_IMAGE:-scaas/nethermind-pqz:2.2.0-taxcal-$SET}
 PLAIN=${FIT_PLAIN_IMAGE:-nethermind/nethermind:2.2.0}
 export COPY_PROJECT=pqzfit COPY_PORT="${COPY_PORT:-18546}" COPY_SUBNET="${COPY_SUBNET:-10.76.23}"
 COPYSH=$ROOT/pqz-core/nethermind/chain/copy.sh
@@ -71,7 +73,15 @@ except p.Refused as e:
     [ -f "$OUT/NormalPqzToken.sol/NormalPqzToken.json" ] && [ "$at" = "$SET" ] ||
         { echo "FIT_BUILD_MISSING the release contracts at $SET: run ragequitfit.sh build $SET" >&2 && exit 1; }
     for i in $IMAGES; do
-        docker image inspect "$i" >/dev/null 2>&1 || { echo "FIT_IMAGE_MISSING $i" >&2 && exit 1; }
+        if [ "$i" = "$PLAIN" ]; then
+            docker image inspect "$i" >/dev/null 2>&1 || { echo "FIT_IMAGE_MISSING $i" >&2 && exit 1; }
+            continue
+        fi
+        sh "$COPYSH" image "$i" "$SET"
+        # a copy kept from an earlier tree has that tree's ids in its genesis
+        e=$DIR/pool-$SET/engine.json
+        [ ! -f "$e" ] || python3 -I script/onchain/ragequitfit.py engine --set "$SET" | cmp -s - "$e" ||
+            { echo "FIT_COPY_STALE $DIR/pool-$SET: its engine.Pqz is not this tree's; another FIT_DIR, or move the copy away" >&2 && exit 1; }
     done
 }
 
@@ -146,7 +156,7 @@ case $CMD in
             export DEPLOY_SALT
             say "$c at $SET: rows (full log $c-$SET.log)"
             # the rows' progress lines here, everything in the log; python's own exit code kept
-            { "$ROOT/scripts/capped" python3 -I script/onchain/ragequitfit_chain.py run --config "$c" --set "$SET" --rpc "$RPC" \
+            { "$ROOT/scripts/capped" python3 -I "${FIT_DRIVER:-script/onchain/ragequitfit_chain.py}" run --config "$c" --set "$SET" --rpc "$RPC" \
                 --state "$DIR/$c-$SET.jsonl" ${FIT_ONLY:+--only "$FIT_ONLY"} 2>&1 && echo 0 >"$DIR/rc" || echo 1 >"$DIR/rc"; } |
                 tee -a "$DIR/$c-$SET.log" | grep --line-buffered '^\[fit\]\|^FAIL\|^\[capped\]' || true
             [ "$(cat "$DIR/rc")" = 0 ] || rc=1

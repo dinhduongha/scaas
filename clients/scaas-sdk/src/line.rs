@@ -10,6 +10,7 @@ use crate::{Sdk, SdkError};
 use alloy::network::TransactionBuilder;
 use alloy::primitives::{Address, U256};
 use alloy::rpc::types::TransactionRequest;
+use alloy::sol_types::abi::AbiDecoderConfig;
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
@@ -242,6 +243,33 @@ pub(crate) async fn call_at(
     pool.call_at(at, to, d.into()).await.map(|b| b.to_vec())
 }
 
+/// The records a read asks for at once.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) const AHEAD: usize = 32;
+
+/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
+/// answers changes nothing that is asked.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) async fn each<X, T, F>(
+    items: impl IntoIterator<Item = X>,
+    f: impl Fn(X) -> F,
+) -> Result<Vec<T>, ReadError>
+where
+    F: std::future::Future<Output = Result<T, ReadError>>,
+{
+    let mut items = items.into_iter();
+    let mut out = vec![];
+    loop {
+        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
+        if group.is_empty() {
+            return Ok(out);
+        }
+        for one in scaas_rpc::join_all(group).await {
+            out.push(one?);
+        }
+    }
+}
+
 /// One view call `c` on `to` at the read's block; an answer that does not decode is the endpoint's failure.
 pub(crate) async fn view_at<C: SolCall>(
     pool: &EvmPool,
@@ -249,8 +277,25 @@ pub(crate) async fn view_at<C: SolCall>(
     to: Address,
     c: C,
 ) -> Result<C::Return, ReadError> {
+    view_within(pool, at, to, c, usize::MAX).await
+}
+
+/// [`view_at`], an answer above `most` bytes refused before any of it is decoded. The decoder takes no more memory than the answer has
+/// bytes: parts that point to the same place are not multiplied.
+pub(crate) async fn view_within<C: SolCall>(
+    pool: &EvmPool,
+    at: &At,
+    to: Address,
+    c: C,
+    most: usize,
+) -> Result<C::Return, ReadError> {
     let out = pool.call_at(at, to, c.abi_encode().into()).await?;
-    C::abi_decode_returns(&out).map_err(|_| malformed(at, "a registry view that does not decode"))
+    if out.len() > most {
+        return Err(malformed(at, "a view's answer above its bound"));
+    }
+    let config = AbiDecoderConfig::new().memory_limit(out.len());
+    C::abi_decode_returns_with_config(&out, config)
+        .map_err(|_| malformed(at, "a registry view that does not decode"))
 }
 
 /// F2 (owner 2026-11-23; CTR-UA-0070, CTR-UA-0072; folds in review A-7): the bound registry's line as one endpoint answers it at
@@ -293,6 +338,12 @@ impl Line {
         }
         gens.reverse();
         Ok(Line { gens })
+    }
+
+    /// The generations, oldest first.
+    #[cfg(all(feature = "pqz", feature = "wallet"))]
+    pub(crate) fn gens(&self) -> &[Address] {
+        &self.gens
     }
 
     /// The bound registry (the chain profile's).
@@ -430,10 +481,19 @@ pub(crate) fn distinct_by_key(lists: &[Vec<([u8; 32], [u8; 32])>]) -> Vec<[u8; 3
 /// its walk (`predecessor()`, at most `MAX_GENERATION`) that enables `0x0142`, oldest first, concatenated; each UA's key read
 /// through the bound registry (`pqzKeyOf`, which forwards to its home) and hashed (`keyHashOf(0x0142, key)`), so the set is
 /// distinct by key hash ([`distinct_by_key`]). `Argument` above [`DECOYS_MAX`] candidates or a walk longer than the line.
+#[cfg(feature = "account")]
 pub(crate) async fn decoy_candidates(
     pool: &scaas_rpc::evm::EvmPool,
     registry: Address,
 ) -> Result<Vec<[u8; 32]>, SdkError> {
+    Ok(distinct_by_key(&decoy_lists(pool, registry).await?))
+}
+
+/// The lists of [`decoy_candidates`] as they stand, each `(ua, key hash)`.
+pub(crate) async fn decoy_lists(
+    pool: &scaas_rpc::evm::EvmPool,
+    registry: Address,
+) -> Result<Vec<Vec<([u8; 32], [u8; 32])>>, SdkError> {
     let mut walk = vec![registry];
     loop {
         let last = *walk.last().ok_or(SdkError::Internal)?;
@@ -492,7 +552,7 @@ pub(crate) async fn decoy_candidates(
         }
         lists.push(list);
     }
-    Ok(distinct_by_key(&lists))
+    Ok(lists)
 }
 
 /// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes

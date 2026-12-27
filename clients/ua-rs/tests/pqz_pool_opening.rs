@@ -360,6 +360,53 @@ fn deposit_held_to_its_credits_amount() {
     }
 }
 
+/// Anyone writes a hidden deposit's delivery: one whose `seedLeg` is not its credit's, and one with a `β` no note has, on a deposit that
+/// is what it says otherwise, are left out alone, the good one of the same page beside them.
+#[test]
+fn a_strangers_hidden_deposit_is_left_out_alone() {
+    let mut o = opening();
+    let (seed, hash) = (o.c.seed_leg, o.w.hist.hash());
+    let mut near = seed;
+    near[31] ^= 1;
+    let mut good = vec![];
+    for land in [false, true] {
+        for s in [near, [0; 32], [0xff; 32]] {
+            o.deposit(AMOUNT, s, land);
+        }
+        for beta in [2, u8::MAX, 0] {
+            let no = o.deposit(AMOUNT, seed, land);
+            if beta == 0 {
+                good.push(PqzPoolIdentity::Deposit(no));
+                continue;
+            }
+            let rho = [21 + no; 8];
+            let c = hash.commit(&hash.pre(&o.a(), &rho), false);
+            let note = PqzPoolNote {
+                v: AMOUNT,
+                beta: false,
+                rho,
+                deposit_no: u64::MAX,
+                seed_leg: seed,
+            };
+            let (q, t) = (o.w.request(1, 3), o.w.t());
+            let id = MemoId::Deposit([9; 16]);
+            let d =
+                o.w.payer
+                    .vectors_seal_k(&q.1, &t, &note, (3, beta), &c, &id);
+            let d = d.unwrap();
+            let r = o.w.hist.deliveries.last_mut().unwrap();
+            (r.kem_ct, r.sealed_note) = (d.kem_ct, d.sealed_note);
+        }
+    }
+    let g: Vec<Given> = (0..o.w.hist.deposit_count)
+        .map(|n| given(n, &o.c))
+        .collect();
+    let s = o.scan(&o.w.hist, &g, &[]);
+    let got: Vec<_> = s.notes.iter().map(|n| n.identity).collect();
+    assert_eq!(got, good);
+    assert!(s.unmatched.is_empty() && s.needs.is_empty());
+}
+
 /// PQP-0005's modes: no auditor; an optional one with a copy in the leg and without; a full one, whose copy must hold.
 #[test]
 fn sink_check_per_auditor_mode() {

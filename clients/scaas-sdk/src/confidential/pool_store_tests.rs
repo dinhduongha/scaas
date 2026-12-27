@@ -14,123 +14,14 @@ use super::by_id::{edited, get, is_index, is_item, names, put, remove, select, s
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, import_body, load};
 use crate::confidential::pool::{on_handle, open_set, spend, view_import};
-use crate::vault::{ImportWords, MemoryStore, SecureStore, StoreLock, StoredItem, Unlock};
-use crate::{Limits, RuntimeChoice, SdkConfig};
+pub(crate) use crate::confidential::pool_shelf::testing::Recording;
+use crate::confidential::pool_shelf::testing::{holds, open, sec, PASS};
+use crate::vault::{ImportWords, MemoryStore, Unlock};
+use crate::Sdk;
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
-use scaas_ua::wallet::SecretBytes;
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use zeroize::Zeroizing;
-
-const PASS: &str = "river-otter-7 ünï";
-
-/// A store (a memory store, or a user profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
-/// index write with a competing writer's (`Conflict`, that writer's index kept).
-pub(crate) struct Recording {
-    inner: Arc<dyn SecureStore>,
-    writes: AtomicUsize,
-    written: Mutex<Vec<(String, Vec<u8>)>>,
-    rival: Mutex<Option<Vec<u8>>>,
-    /// how many more writes and deletions there are before the process is gone (none: no such stop)
-    left: Mutex<Option<usize>>,
-}
-
-impl Recording {
-    fn over(inner: Arc<dyn SecureStore>) -> Recording {
-        Recording {
-            inner,
-            writes: AtomicUsize::default(),
-            written: Mutex::default(),
-            rival: Mutex::default(),
-            left: Mutex::default(),
-        }
-    }
-
-    fn step(&self) -> Result<(), StoreError> {
-        let mut left = self.left.lock().unwrap();
-        match left.as_mut() {
-            Some(0) => return Err(StoreError::Io),
-            Some(n) => *n -= 1,
-            None => {}
-        }
-        Ok(())
-    }
-}
-
-impl Default for Recording {
-    fn default() -> Recording {
-        Recording::over(MemoryStore::new())
-    }
-}
-
-#[async_trait::async_trait]
-impl SecureStore for Recording {
-    async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
-        self.inner.get(name, reason).await
-    }
-    async fn put_if(
-        &self,
-        name: String,
-        prev: Option<u64>,
-        bytes: Vec<u8>,
-        policy: StorePolicy,
-    ) -> Result<(), StoreError> {
-        let rival = match is_index(&name) {
-            true => self.rival.lock().unwrap().take(),
-            false => None,
-        };
-        if let Some(theirs) = rival {
-            self.inner.put_if(name, prev, theirs, policy).await?;
-            return Err(StoreError::Conflict);
-        }
-        self.step()?;
-        self.writes.fetch_add(1, Ordering::SeqCst);
-        self.written
-            .lock()
-            .unwrap()
-            .push((name.clone(), bytes.clone()));
-        self.inner.put_if(name, prev, bytes, policy).await
-    }
-    async fn delete(&self, name: String) -> Result<(), StoreError> {
-        self.step()?;
-        self.writes.fetch_add(1, Ordering::SeqCst);
-        self.inner.delete(name).await
-    }
-    async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
-        self.inner.lock(name).await
-    }
-    async fn settle(&self) -> Result<(), StoreError> {
-        self.inner.settle().await
-    }
-}
-
-fn sec(s: &str) -> Arc<SecretBytes> {
-    Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
-}
-
-impl Recording {
-    /// Whether any write so far holds `needle` in clear.
-    pub(crate) fn holds_in_clear(&self, needle: &[u8]) -> bool {
-        let w = self.written.lock().unwrap();
-        w.iter().any(|(_, b)| holds(b, needle))
-    }
-}
-
-async fn open(store: Arc<Recording>) -> Arc<Sdk> {
-    Sdk::open(SdkConfig {
-        chain_profiles: vec![],
-        store,
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: None,
-        gas_tables: vec![],
-    })
-    .await
-    .unwrap()
-}
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 /// The fixture seed `pq_kat` imported into an SDK over `store`: the seed id.
 pub(crate) async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
@@ -228,31 +119,6 @@ fn scope_for(ua_scope: bool) -> Scope {
     } else {
         pool_scope(uid, ua, token)
     }
-}
-
-/// Whether `needle` occurs in `hay` raw, as hex, as the numbers serde writes a byte array as, as hex of a text that has it as
-/// either, or as base64.
-fn holds(hay: &[u8], needle: &[u8]) -> bool {
-    use base64::Engine;
-    let hex = |b: &[u8]| crate::text::hex(b).split_off(2).into_bytes();
-    let numbers = needle.iter().map(u8::to_string).collect::<Vec<_>>();
-    let numbers = numbers.join(",").into_bytes();
-    let forms = [
-        needle.to_vec(),
-        hex(needle),
-        hex(&hex(needle)),
-        hex(&numbers),
-        numbers,
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .encode(needle)
-            .into_bytes(),
-        base64::engine::general_purpose::STANDARD_NO_PAD
-            .encode(needle)
-            .into_bytes(),
-    ];
-    forms
-        .iter()
-        .any(|f| hay.windows(f.len()).any(|w| w == f.as_slice()))
 }
 
 /// ZAP-0078 "Kept" without `user-profile`: each record type and a run of kept entries written, the SDK reopened over the
@@ -457,16 +323,22 @@ async fn pools_kept_apart() {
         kind: 1,
         key: "same".into(),
     };
-    for (i, s) in scopes.iter().enumerate() {
-        put(&sdk, &seed, s, &name, &format!("v{i}")).await.unwrap();
-    }
-    for (i, s) in scopes.iter().enumerate() {
-        assert_eq!(
-            get(&sdk, &seed, s, &name).await.unwrap(),
-            Some(format!("v{i}")),
-            "scope {i} holds its own"
-        );
-        assert_eq!(names(&sdk, &seed, s).await.unwrap().len(), 1, "scope {i}");
+    // a hidden set's session finds its items by the scope's bytes alone, the store by a name the key makes too
+    let pass = Unlock::Passphrase(sec(PASS));
+    let words = sec("a hidden one");
+    let hidden = sdk.vault().open_hidden(seed.clone(), pass, words).await;
+    for set in [&seed, &hidden.unwrap().id] {
+        for (i, s) in scopes.iter().enumerate() {
+            put(&sdk, set, s, &name, &format!("v{i}")).await.unwrap();
+        }
+        for (i, s) in scopes.iter().enumerate() {
+            assert_eq!(
+                get(&sdk, set, s, &name).await.unwrap(),
+                Some(format!("v{i}")),
+                "scope {i} holds its own"
+            );
+            assert_eq!(names(&sdk, set, s).await.unwrap().len(), 1, "scope {i}");
+        }
     }
 }
 

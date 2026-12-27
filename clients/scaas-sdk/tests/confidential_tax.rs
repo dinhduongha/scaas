@@ -574,6 +574,14 @@ async fn tax_fit_before_the_proof() {
     let a = w.s.confidential().pqz_tax_fit(over("d")).await;
     let a = a.unwrap().fit.unwrap();
     assert_eq!(a.total_gas, f.total_gas + 26_000_000);
+    // the auditor on, no list (`auditorList`, byte 30 of slot 0): its token writes no word
+    w.all(|c| {
+        let mut s = slot0(c);
+        s[32 - 30 - 1] = 0;
+        put(c, TOKEN, &root(), &s);
+    });
+    let a = w.s.confidential().pqz_tax_fit(over("e")).await;
+    assert_eq!(a.unwrap().fit.unwrap().total_gas, f.total_gas);
 }
 
 /// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.

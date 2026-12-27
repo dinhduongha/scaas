@@ -21198,6 +21198,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonNoteId dco_decode_box_autoadd_pqz_anon_note_id(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_note_id(raw);
+  }
+
+  @protected
   PqzBalanceRequest dco_decode_box_autoadd_pqz_balance_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_pqz_balance_request(raw);
@@ -22236,8 +22242,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ChainProfile dco_decode_chain_profile(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 24)
-      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
+    if (arr.length != 25)
+      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
     return ChainProfile(
       key: dco_decode_String(arr[0]),
       family: dco_decode_family(arr[1]),
@@ -22263,6 +22269,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       l1Fee: dco_decode_opt_box_autoadd_l_1_fee(arr[21]),
       disabledKinds: dco_decode_list_String(arr[22]),
       pinnedReads: dco_decode_bool(arr[23]),
+      pqzSigners: dco_decode_list_pqz_signer_config(arr[24]),
     );
   }
 
@@ -22589,14 +22596,22 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           items: dco_decode_list_history_item(raw[3]),
         );
       case 10:
-        return Event_StateChanged(rev: dco_decode_u_64(raw[1]));
+        return Event_PqzAnonNoteChanged(
+          account: dco_decode_String(raw[1]),
+          chain: dco_decode_String(raw[2]),
+          token: dco_decode_String(raw[3]),
+          note: dco_decode_box_autoadd_pqz_anon_note_id(raw[4]),
+          change: dco_decode_pqz_anon_note_change(raw[5]),
+        );
       case 11:
-        return Event_ProfileIndexMismatch();
+        return Event_StateChanged(rev: dco_decode_u_64(raw[1]));
       case 12:
-        return Event_ProfileRollback();
+        return Event_ProfileIndexMismatch();
       case 13:
-        return Event_ProfileDamaged();
+        return Event_ProfileRollback();
       case 14:
+        return Event_ProfileDamaged();
+      case 15:
         return Event_ProfileKeychainStale();
       default:
         throw Exception("unreachable");
@@ -23473,6 +23488,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   List<PqzLeg> dco_decode_list_pqz_leg(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_pqz_leg).toList();
+  }
+
+  @protected
+  List<PqzSignerConfig> dco_decode_list_pqz_signer_config(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_signer_config).toList();
   }
 
   @protected
@@ -24573,6 +24594,25 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonNoteChange dco_decode_pqz_anon_note_change(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonNoteChange.values[raw as int];
+  }
+
+  @protected
+  PqzAnonNoteId dco_decode_pqz_anon_note_id(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonNoteId_Deposit(depositNo: dco_decode_u_64(raw[1]));
+      case 1:
+        return PqzAnonNoteId_Leaf(index: dco_decode_u_32(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
   PqzBalance dco_decode_pqz_balance(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -24650,6 +24690,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       toUa: dco_decode_String(arr[4]),
       amount: dco_decode_String(arr[5]),
       envelope: dco_decode_envelope(arr[6]),
+    );
+  }
+
+  @protected
+  PqzSignerConfig dco_decode_pqz_signer_config(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzSignerConfig(
+      ua: dco_decode_String(arr[0]),
+      endpoints: dco_decode_list_endpoint_config(arr[1]),
+      sigMax: dco_decode_opt_box_autoadd_u_32(arr[2]),
+      requestMaxSecs: dco_decode_opt_box_autoadd_u_64(arr[3]),
+      validMaxSecs: dco_decode_opt_box_autoadd_u_64(arr[4]),
     );
   }
 
@@ -24838,8 +24893,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzTransfer dco_decode_pqz_transfer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return PqzTransfer(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24850,6 +24905,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       amount: dco_decode_String(arr[6]),
       validUntilBlock: dco_decode_u_64(arr[7]),
       envelope: dco_decode_envelope(arr[8]),
+      rebuilds: dco_decode_opt_String(arr[9]),
     );
   }
 
@@ -24857,8 +24913,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzTransferMulti dco_decode_pqz_transfer_multi(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return PqzTransferMulti(
       signer: dco_decode_key_ref(arr[0]),
       chain: dco_decode_String(arr[1]),
@@ -24870,6 +24926,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       decoyFee: dco_decode_String(arr[7]),
       validUntilBlock: dco_decode_u_64(arr[8]),
       envelope: dco_decode_envelope(arr[9]),
+      rebuilds: dco_decode_opt_String(arr[10]),
     );
   }
 
@@ -30040,6 +30097,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonNoteId sse_decode_box_autoadd_pqz_anon_note_id(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_note_id(deserializer));
+  }
+
+  @protected
   PqzBalanceRequest sse_decode_box_autoadd_pqz_balance_request(
     SseDeserializer deserializer,
   ) {
@@ -31292,6 +31357,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_l1Fee = sse_decode_opt_box_autoadd_l_1_fee(deserializer);
     var var_disabledKinds = sse_decode_list_String(deserializer);
     var var_pinnedReads = sse_decode_bool(deserializer);
+    var var_pqzSigners = sse_decode_list_pqz_signer_config(deserializer);
     return ChainProfile(
       key: var_key,
       family: var_family,
@@ -31317,6 +31383,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       l1Fee: var_l1Fee,
       disabledKinds: var_disabledKinds,
       pinnedReads: var_pinnedReads,
+      pqzSigners: var_pqzSigners,
     );
   }
 
@@ -31636,15 +31703,28 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           items: var_items,
         );
       case 10:
+        var var_account = sse_decode_String(deserializer);
+        var var_chain = sse_decode_String(deserializer);
+        var var_token = sse_decode_String(deserializer);
+        var var_note = sse_decode_box_autoadd_pqz_anon_note_id(deserializer);
+        var var_change = sse_decode_pqz_anon_note_change(deserializer);
+        return Event_PqzAnonNoteChanged(
+          account: var_account,
+          chain: var_chain,
+          token: var_token,
+          note: var_note,
+          change: var_change,
+        );
+      case 11:
         var var_rev = sse_decode_u_64(deserializer);
         return Event_StateChanged(rev: var_rev);
-      case 11:
-        return Event_ProfileIndexMismatch();
       case 12:
-        return Event_ProfileRollback();
+        return Event_ProfileIndexMismatch();
       case 13:
-        return Event_ProfileDamaged();
+        return Event_ProfileRollback();
       case 14:
+        return Event_ProfileDamaged();
+      case 15:
         return Event_ProfileKeychainStale();
       default:
         throw UnimplementedError('');
@@ -32752,6 +32832,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var ans_ = <PqzLeg>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_pqz_leg(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzSignerConfig> sse_decode_list_pqz_signer_config(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzSignerConfig>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_signer_config(deserializer));
     }
     return ans_;
   }
@@ -34309,6 +34403,32 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonNoteChange sse_decode_pqz_anon_note_change(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonNoteChange.values[inner];
+  }
+
+  @protected
+  PqzAnonNoteId sse_decode_pqz_anon_note_id(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_depositNo = sse_decode_u_64(deserializer);
+        return PqzAnonNoteId_Deposit(depositNo: var_depositNo);
+      case 1:
+        var var_index = sse_decode_u_32(deserializer);
+        return PqzAnonNoteId_Leaf(index: var_index);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   PqzBalance sse_decode_pqz_balance(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_amount = sse_decode_String(deserializer);
@@ -34382,6 +34502,23 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       toUa: var_toUa,
       amount: var_amount,
       envelope: var_envelope,
+    );
+  }
+
+  @protected
+  PqzSignerConfig sse_decode_pqz_signer_config(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ua = sse_decode_String(deserializer);
+    var var_endpoints = sse_decode_list_endpoint_config(deserializer);
+    var var_sigMax = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_requestMaxSecs = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_validMaxSecs = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return PqzSignerConfig(
+      ua: var_ua,
+      endpoints: var_endpoints,
+      sigMax: var_sigMax,
+      requestMaxSecs: var_requestMaxSecs,
+      validMaxSecs: var_validMaxSecs,
     );
   }
 
@@ -34607,6 +34744,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_amount = sse_decode_String(deserializer);
     var var_validUntilBlock = sse_decode_u_64(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
+    var var_rebuilds = sse_decode_opt_String(deserializer);
     return PqzTransfer(
       signer: var_signer,
       chain: var_chain,
@@ -34617,6 +34755,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       amount: var_amount,
       validUntilBlock: var_validUntilBlock,
       envelope: var_envelope,
+      rebuilds: var_rebuilds,
     );
   }
 
@@ -34633,6 +34772,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_decoyFee = sse_decode_String(deserializer);
     var var_validUntilBlock = sse_decode_u_64(deserializer);
     var var_envelope = sse_decode_envelope(deserializer);
+    var var_rebuilds = sse_decode_opt_String(deserializer);
     return PqzTransferMulti(
       signer: var_signer,
       chain: var_chain,
@@ -34644,6 +34784,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       decoyFee: var_decoyFee,
       validUntilBlock: var_validUntilBlock,
       envelope: var_envelope,
+      rebuilds: var_rebuilds,
     );
   }
 
@@ -40955,6 +41096,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_note_id(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_pqz_balance_request(
     PqzBalanceRequest self,
     SseSerializer serializer,
@@ -42348,6 +42498,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_opt_box_autoadd_l_1_fee(self.l1Fee, serializer);
     sse_encode_list_String(self.disabledKinds, serializer);
     sse_encode_bool(self.pinnedReads, serializer);
+    sse_encode_list_pqz_signer_config(self.pqzSigners, serializer);
   }
 
   @protected
@@ -42632,17 +42783,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_String(account, serializer);
         sse_encode_String(chain, serializer);
         sse_encode_list_history_item(items, serializer);
-      case Event_StateChanged(rev: final rev):
+      case Event_PqzAnonNoteChanged(
+        account: final account,
+        chain: final chain,
+        token: final token,
+        note: final note,
+        change: final change,
+      ):
         sse_encode_i_32(10, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(chain, serializer);
+        sse_encode_String(token, serializer);
+        sse_encode_box_autoadd_pqz_anon_note_id(note, serializer);
+        sse_encode_pqz_anon_note_change(change, serializer);
+      case Event_StateChanged(rev: final rev):
+        sse_encode_i_32(11, serializer);
         sse_encode_u_64(rev, serializer);
       case Event_ProfileIndexMismatch():
-        sse_encode_i_32(11, serializer);
-      case Event_ProfileRollback():
         sse_encode_i_32(12, serializer);
-      case Event_ProfileDamaged():
+      case Event_ProfileRollback():
         sse_encode_i_32(13, serializer);
-      case Event_ProfileKeychainStale():
+      case Event_ProfileDamaged():
         sse_encode_i_32(14, serializer);
+      case Event_ProfileKeychainStale():
+        sse_encode_i_32(15, serializer);
     }
   }
 
@@ -43542,6 +43706,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_pqz_leg(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_signer_config(
+    List<PqzSignerConfig> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_signer_config(item, serializer);
     }
   }
 
@@ -44927,6 +45103,31 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_pqz_anon_note_change(
+    PqzAnonNoteChange self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_note_id(
+    PqzAnonNoteId self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonNoteId_Deposit(depositNo: final depositNo):
+        sse_encode_i_32(0, serializer);
+        sse_encode_u_64(depositNo, serializer);
+      case PqzAnonNoteId_Leaf(index: final index):
+        sse_encode_i_32(1, serializer);
+        sse_encode_u_32(index, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_pqz_balance(PqzBalance self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.amount, serializer);
@@ -44981,6 +45182,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.toUa, serializer);
     sse_encode_String(self.amount, serializer);
     sse_encode_envelope(self.envelope, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_signer_config(
+    PqzSignerConfig self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.ua, serializer);
+    sse_encode_list_endpoint_config(self.endpoints, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.sigMax, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.requestMaxSecs, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.validMaxSecs, serializer);
   }
 
   @protected
@@ -45145,6 +45359,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.amount, serializer);
     sse_encode_u_64(self.validUntilBlock, serializer);
     sse_encode_envelope(self.envelope, serializer);
+    sse_encode_opt_String(self.rebuilds, serializer);
   }
 
   @protected
@@ -45163,6 +45378,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.decoyFee, serializer);
     sse_encode_u_64(self.validUntilBlock, serializer);
     sse_encode_envelope(self.envelope, serializer);
+    sse_encode_opt_String(self.rebuilds, serializer);
   }
 
   @protected
@@ -50011,8 +50227,8 @@ class OpImpl extends RustOpaque implements Op {
 
   /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
-  /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
-  /// it).
+  /// row is removed, nothing is sent then or later. `Argument` for any other row, a `VerdictCommitted` one whether or not its
+  /// request had left (its bytes may be public: a chain fact ends it).
   Future<void> dropUnsent({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpDropUnsent(that: this, op: op);
 
@@ -50120,7 +50336,7 @@ class OpImpl extends RustOpaque implements Op {
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
-  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
   /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
   /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
   /// import). `Argument`: no such operation.

@@ -5,14 +5,15 @@
 //! takes one, so the refusal is its type's. A handle lives in this process; its notes are kept in the store of the set it
 //! was imported beside. UNAUDITED.
 use super::pool::{on_handle, open_set, spend, view_import, Door};
+use super::pool_dedications::ZetherAnonVersionUse;
 use super::pool_dedications::{self as dedications, Held, Listed};
-use super::pool_dedications::{ZetherAnonDedication, ZetherAnonVersionUse};
 use super::pool_notes::{
     import_view, notes_view, scan_view, view_shelf, ZetherAnonNote, ZetherAnonNotes,
     ZetherAnonScanRequest,
 };
-use super::pool_receive::{facts, index, issue};
-use super::pool_store::{Scope, Shelf};
+use super::pool_receive::{index, issue};
+use super::pool_store::{Scope, Shelf, Zether};
+use super::receive::{facts, AnonDedication};
 use super::words::{add, be, code_within, held_at, map_slot, word, PURPOSE, W};
 use crate::op::{evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
@@ -80,6 +81,9 @@ pub struct ZetherAnonViewImport {
     pub issues: bool,
     /// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
     pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    /// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+    /// envelope sent under it opens here
+    pub outside: Vec<u64>,
     /// the key is the pool key of the set it is imported beside
     pub own_seed: bool,
 }
@@ -92,7 +96,7 @@ pub struct ZetherAnonViewKey {
     chain_uid: W,
     token: [u8; 20],
     /// the entries its bytes carried, and the versions they know
-    entries: Vec<ZetherAnonDedication>,
+    entries: Vec<AnonDedication>,
     known: Option<Vec<u64>>,
     shown: ZetherAnonViewImport,
     confirmed: AtomicBool,
@@ -220,7 +224,7 @@ async fn export_body<H: Door>(
             taxed = last;
         }
         None => {
-            let f = facts(sdk, &s.chain, ua, token).await?;
+            let f = facts::<Zether>(sdk, &s.chain, ua, token).await?;
             if !f.versions.iter().any(|(v, hash)| own(*v, hash)) {
                 return Err(SdkError::KemKeyNotOwn);
             }
@@ -344,7 +348,7 @@ async fn import(
 ) -> Result<ZetherAnonViewKey, SdkError> {
     let (ua, chain_uid, token) = named(sdk, &s)?;
     let set = open_set(sdk, &s.seed)?;
-    let f = facts(sdk, &s.chain, ua, token).await?;
+    let f = facts::<Zether>(sdk, &s.chain, ua, token).await?;
     let y = match s.tier {
         ZetherAnonTier::Full => zether_y(sdk, &s.chain, ua).await?,
         ZetherAnonTier::Incoming => None,
@@ -359,16 +363,18 @@ async fn import(
     let entries = v.get("dedications").cloned().unwrap_or(json!([]));
     let entries: Vec<Value> = serde_json::from_value(entries).map_err(|_| SdkError::Internal)?;
     let of = |e: &Value| {
-        Some(ZetherAnonDedication {
+        Some(AnonDedication {
             chain_uid: e.get("chainUid")?.as_str()?.to_owned(),
             token: e.get("token")?.as_str()?.to_owned(),
             version: e.get("version")?.as_u64()?,
         })
     };
     let entries: Option<Vec<_>> = entries.iter().map(of).collect();
-    let known: Option<Vec<u64>> =
-        serde_json::from_value(v.get("knownVersions").cloned().unwrap_or(Value::Null))
-            .map_err(|_| SdkError::Internal)?;
+    let numbers = |k: &str| -> Result<Option<Vec<u64>>, SdkError> {
+        let l = v.get(k).cloned().unwrap_or(Value::Null);
+        serde_json::from_value(l).map_err(|_| SdkError::Internal)
+    };
+    let (known, outside) = (numbers("knownVersions")?, numbers("outside")?);
     let check = v.get("check").and_then(Value::as_str);
     let mine = set.wallet.zether_pool_spend(ua, chain_uid, token)?;
     let probe = s.version.unwrap_or(1);
@@ -377,6 +383,7 @@ async fn import(
             check: check.ok_or(SdkError::Internal)?.to_owned(),
             issues: false,
             versions: vec![],
+            outside: outside.unwrap_or_default(),
             own_seed: h.kem_pk_hash(probe)? == mine.kem_pk_hash(probe)?,
         },
         h,
@@ -428,7 +435,7 @@ async fn request(
             version_hash(sdk, &v.scope.chain, v.ua, version).await?.0
         }
         None => {
-            let f = facts(sdk, &v.scope.chain, v.ua, v.token).await?;
+            let f = facts::<Zether>(sdk, &v.scope.chain, v.ua, v.token).await?;
             let held = v.held()?;
             held.knows(&f.order)?;
             // the first receive signs registry records, which no view handle does
@@ -573,7 +580,7 @@ impl super::Confidential {
     pub async fn zether_anon_view_dedications_confirm(
         &self,
         view: Arc<ZetherAnonViewKey>,
-        entries: Vec<ZetherAnonDedication>,
+        entries: Vec<AnonDedication>,
     ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
