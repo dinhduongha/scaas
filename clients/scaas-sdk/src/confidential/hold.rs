@@ -152,7 +152,7 @@ impl Held {
     }
 }
 
-/// Of a debit of `ua` on `contract` (`kind`: its domain); `batch`: its lane's, none for a pool's deposit. Asked before the
+/// Of a debit of `ua` on `contract` (`kind`: its domain); `batch`: its lane's, none for the Zether pool's deposit. Asked before the
 /// account's words are read, so that what ended by then is in them.
 pub(crate) async fn debit(
     sdk: &Arc<Sdk>,
