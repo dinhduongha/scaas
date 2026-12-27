@@ -27,7 +27,9 @@
 #    behind each. A valid body goes through the door by name in ua-rs's tests or in the SDK's code for 14 of them:
 #   poolNoteTree, poolAssociationLeaf, poolPathRoot, poolDepositLeaf, poolSignGroupRequest, poolCosignPaymentRequest,
 #   poolIssueRequest, poolSealRecord, poolOpenRecord, poolImport, poolResend, poolRecover, poolDepositHidden, poolWithdraw
-#    and for nine nowhere: the call behind the command is tested, the command's own decoding of a valid body is not:
+#    and for the other nine in clients/ua-rs/tests/zether_pool_cmd.rs (`association_tree_by_name`,
+#    `deliveries_and_kept_entries_by_name`, `group_signatures_and_the_outgoing_name_by_name`) and zether_pool_link_read.rs
+#    (`auditor_reads_by_name`), added after this record was first written, each field renamed and left out:
 #   poolAssociationTree, poolCosignDepositPublic, poolSignGroupKemRecord, zetherPoolLinkRead, zetherPoolDepositRead,
 #   poolSealDelivery, poolDummyDelivery, poolKeptRead, poolOutgoingName
 # 4. Five signing commands are called by ua-dart-frb's `signing_path` alone; the reason of 3 holds for the other six wrappers:
