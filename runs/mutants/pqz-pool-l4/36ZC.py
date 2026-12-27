@@ -392,8 +392,8 @@ TASKS["36ZC"] = [
     _lib(
         "C1-03-the-own-key-is-read-at-another-head",
         f"{_P}/pages.rs",
-        "true => super::keys::current(pool, at, &space, self.ua).await?,",
-        "true => { let (space, ua) = (&space, self.ua); pool.read_at_block(BlockChoice::Latest, PURPOSE, |b| async move { super::keys::current(pool, &b, space, ua).await }).await.map_err(|_| malformed(at, \"no head\"))?.value },",
+        "own: match own {\n                    true => super::keys::current(pool, at, &space, self.ua).await?,",
+        "own: match own {\n                    true => { let (space, ua) = (&space, self.ua); pool.read_at_block(BlockChoice::Latest, PURPOSE, |b| async move { super::keys::current(pool, &b, space, ua).await }).await.map_err(|_| malformed(at, \"no head\"))?.value },",
         "unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call",
     ),
     # --- the requests' forms ---
