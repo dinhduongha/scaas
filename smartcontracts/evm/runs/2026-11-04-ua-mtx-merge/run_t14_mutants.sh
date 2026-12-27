@@ -7,6 +7,7 @@
 # output in git-ignored mutant-t14-<name>.log beside this script. A mutant that fails to compile is reported COMPILE ERROR
 # (it kills nothing). CARGO_TARGET_DIR is the caller's.
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' "$(python3 "$(dirname "$0")/t14_mutants.py" --list)" -- "$@" || exit 2
 here=$(cd "$(dirname "$0")" && pwd)
 node="$here/../../../../scaas-node"
 capped="$here/../../../../scripts/capped"

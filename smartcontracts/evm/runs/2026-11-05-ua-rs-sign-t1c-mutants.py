@@ -24,6 +24,10 @@ M = [
 ]
 bad = 0
 assert len({m[0] for m in M}) == len(M)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:  # T20: every replacement found once at this commit, no run
     for name, f, a, _ in M:
         assert open(f, encoding="utf-8").read().count(a) == 1, (name, f, a)

@@ -111,8 +111,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/submit.rs",
-                "Some(w) if spent => self",
-                "Some(w) if true => self",
+                "(Some(w), Some(used)) => self.report_consumed(&w, used).await,",
+                "(Some(w), used) => self.report_consumed(&w, used.unwrap_or_default()).await,",
             )
         ],
         node("a_journaled_job_the_chain_does_not_show_waits_for_its_nonce"),
@@ -207,8 +207,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/submit.rs",
-                "if w.envelope_until < now() {\n            return self.refused",
-                "if false {\n            return self.refused",
+                "if w.envelope_until < now() {\n            return self.refused(&w, guard::EXPIRED.into()).await;\n        }\n        // closing",
+                "if false {\n            return self.refused(&w, guard::EXPIRED.into()).await;\n        }\n        // closing",
             ),
             (
                 f"{NODE}/submit.rs",
@@ -275,7 +275,7 @@ TASKS["NR1"] = [
     ),
     (
         "no-deadline-job-dead-as-expired",
-        [(f"{NODE}/guard.rs", "Verdict::Dead(window_closed(w))", "Verdict::Dead(reason)")],
+        [(f"{NODE}/guard.rs", "Verdict::Dead(window_closed(w.enforced_until))", "Verdict::Dead(reason)")],
         node("a_job_without_a_signed_deadline_ends_send_window_closed"),
         "a_job_without_a_signed_deadline_ends_send_window_closed",
     ),
@@ -284,8 +284,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/guard.rs",
-                "Ok((false, false)) if closed => Verdict::Dead(window_closed(w))",
-                "Ok((false, false)) if closed => Verdict::Dead(reason)",
+                "Ok((None, false)) if closed => Verdict::Dead(window_closed(w.enforced_until))",
+                "Ok((None, false)) if closed => Verdict::Dead(reason)",
             )
         ],
         node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
@@ -296,8 +296,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/guard.rs",
-                "Ok((false, false)) if closed => Verdict::Dead(window_closed(w))",
-                "Ok((false, false)) if closed => Verdict::Hold(reason, crate::submit::now() + UNREAD_WAIT)",
+                "Ok((None, false)) if closed => Verdict::Dead(window_closed(w.enforced_until))",
+                "Ok((None, false)) if closed => Verdict::Hold(reason, crate::submit::now() + UNREAD_WAIT)",
             )
         ],
         node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
@@ -385,7 +385,13 @@ TASKS["NR1"] = [
     ),
     (
         "used-nonce-job-without-a-read-queued",
-        [(f"{NODE}/submit.rs", "r if r.is_some()\n", "r if r.is_some() || !spent\n")],
+        [
+            (
+                f"{NODE}/submit.rs",
+                "(r, _)\n                        if r.is_some()\n",
+                "(r, unread)\n                        if r.is_some() || unread.is_none()\n",
+            )
+        ],
         node("a_refused_tracked_job_is_judged_by_its_nonce"),
         "not held, ",
     ),
@@ -406,7 +412,7 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/adapter.rs",
-                "let expired = now() > f.valid_until.saturating_add(EXPIRY_GRACE);",
+                "let expired = f.valid_until != 0 && now() > f.valid_until.saturating_add(grace);",
                 "let expired = true;",
             )
         ],
@@ -490,8 +496,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/adapter.rs",
-                'Ok(None) => Some(("consumed", format!("unknown: {LOST}; sent {}", f.tx_id))),',
-                'Ok(None) => Some(("queued", LOST.into())),',
+                'Ok(None) => Some(("consumed", external_pull.sent(f.job).unknown(LOST))),\n        Err(e)',
+                'Ok(None) => Some(("queued", LOST.into())),\n        Err(e)',
             )
         ],
         node("a_used_hedera_slot_is_judged_by_the_subject_nonce"),

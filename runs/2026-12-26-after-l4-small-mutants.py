@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
-REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
+REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name, whichever account or note of the seed paid it), LOOKS (OPL-0010, 2: a landing between two looks),
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
 SPENT (OPL-0010, 2 and 4: a spent nonce beside a landing is named), VAULT (a batch of an import is a call the SDK takes),
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
@@ -136,6 +136,9 @@ TASKS["AL2"] = [
 
 STUB = sdk("--lib", "op::state::tests::a_pruned_payment_keeps_the_references_it_paid")
 NAMED = sdk("--lib", "confidential::zether_tax::tests::taxpay_reference_name_keyed")
+FAR = sdk("--test confidential_tax", "tax_warns_reference_paid_from_another_account")
+ZFAR = sdk("--lib", "confidential::zether_tax::tests::ztax_warns_reference_paid_from_another_account")
+UFAR = sdk("--lib", "confidential::pool_tax::tests::pay::zpool_tax_warns_reference_paid_under_another_ua")
 PRUNED = sdk("--test confidential_tax", "tax_warns_paid_pay_id_after_the_prune")
 ZREAD = "clients/scaas-sdk/src/confidential/zether_tax_read.rs"
 PREAD = "clients/scaas-sdk/src/confidential/tax_read.rs"
@@ -143,6 +146,8 @@ _OF = '[&b"reference/"[..], chain_uid, token, pay_id].concat()'
 _KEEPS = "filter(|_| end != End::Expired)"
 _ENDS = "                payments.insert(name.clone(), end);\n"
 
+_BY = "by: (seed, w32(uid)?),"
+NOTETAX = "clients/scaas-sdk/src/confidential/pool_tax.rs"
 TASKS["REFNAME"] = [
     ("the-prune-drops-the-name", [(STATE, _KEEPS, "filter(|_| false)")], PRUNED, "consumed: Ok"),
     (
@@ -203,6 +208,61 @@ TASKS["REFNAME"] = [
     ("one-name-for-every-token", [(ZREAD, _OF, _OF.replace("token, ", "&[0; 20], "))], NAMED, "contains(&one)"),
     ("one-name-for-every-chain", [(ZREAD, _OF, _OF.replace("chain_uid, ", "&[0; 32], "))], NAMED, "contains(&one)"),
     ("a-payments-kind-of-input", [(ZREAD, _OF, _OF.replace("reference/", "payment/"))], NAMED, "payment.contains"),
+    # the lookup narrowed to who pays: the account, the note's route, the UA
+    (
+        "the-pqz-review-looks-at-its-own-account",
+        [
+            (
+                PTAX,
+                "same_reference(&rows, &stubs,",
+                "same_reference(rows.iter().filter(|x| x.from.eq_ignore_ascii_case(&hex(&ua))), &stubs,",
+            )
+        ],
+        FAR,
+        "another account's row: Ok",
+    ),
+    (
+        "the-zether-review-looks-at-its-own-account",
+        [
+            (
+                ZTAX,
+                "same_reference(&t.rows, &t.stubs,",
+                "same_reference(t.rows.iter().filter(|x| r.from.is_none_or(|ua| x.from.eq_ignore_ascii_case(&hex(&ua)))), &t.stubs,",
+            )
+        ],
+        ZFAR,
+        "another account's row",
+    ),
+    (
+        "the-reference-is-named-by-account",
+        [
+            (
+                ZTAX,
+                _BY,
+                "by: (seed, { let (u, a) = (w32(uid)?, k.read.from.unwrap_or_default()); std::array::from_fn(|i| u[i] ^ a[i]) }),",
+            )
+        ],
+        ZFAR,
+        "another account's stub",
+    ),
+    (
+        "a-notes-review-looks-at-no-other-notes-row",
+        [
+            (
+                ZTAX,
+                "same_reference(&t.rows, &t.stubs,",
+                "same_reference(t.rows.iter().filter(|x| r.from.is_some() || x.pool.is_none()), &t.stubs,",
+            )
+        ],
+        UFAR,
+        "another UA's row",
+    ),
+    (
+        "the-reference-is-named-by-the-notes-ua",
+        [(NOTETAX, "by: (&*set, at.chain_uid),", "by: (&*set, std::array::from_fn(|i| at.chain_uid[i] ^ ua[i])),")],
+        UFAR,
+        "another UA's stub",
+    ),
 ]
 
 DEX = "clients/scaas-sdk/src/dex.rs"

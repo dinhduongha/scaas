@@ -39,6 +39,10 @@ M = [
                                                                   "fn wallet<T>(r: uw::Result<T>) -> Res<T> {\n    r.map_err(|_| ARG.to_string())")]),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

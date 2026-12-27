@@ -207,6 +207,7 @@ M = [
     ),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _ in M:
         for f, a, _ in reps:

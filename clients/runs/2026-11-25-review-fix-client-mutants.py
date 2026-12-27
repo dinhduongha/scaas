@@ -324,6 +324,7 @@ M = [
     ("sdkv", "CTR-UA-74: the accepted bits masked by the current enabled word", [(SA, "            rec.active = accepted;\n", "            rec.active = std::array::from_fn(|i| accepted[i] & enabled[i]);\n")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for _, name, reps in M:
         for f, a, _ in reps:

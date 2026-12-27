@@ -63,6 +63,7 @@ EQUIVALENT = {
     "musig2-secp256k1 x(P_i) < N not read": "a key with x(P_i) >= N has no known discrete log: Q's BIP-340 PoP cannot exist (row pk-x-ge-n: sigValid false)",
 }
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

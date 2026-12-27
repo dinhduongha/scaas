@@ -65,6 +65,7 @@ M = [
     ("the refusal at 512 too", [(C, "        if (t.size <= TREE_LEAVES_512) return;", "        if (t.size < TREE_LEAVES_512) return;")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, *_ in M:
         for f, a, _ in reps:

@@ -89,7 +89,8 @@ ffi_native() {
         }
         case $F in
             *'pqz-ffi feature "pqzl-c"'*)
-                A=$(ls -t $TD/release/build/pqz-ffi-*/out/libpqz.a | head -1)
+                # both layouts of cargo's build directory: the old pqz-ffi-<hash>/ and 1.100.1's pqz-ffi/<hash>/; the newest
+                A=$(ls -t $TD/release/build/pqz-ffi-*/out/libpqz.a $TD/release/build/pqz-ffi/*/out/libpqz.a 2>/dev/null | head -1)
                 OUT ../pqzl/check_symbols.sh "$A" || f=1
                 ;;
             *'pqz-ffi feature "pqzl-rust"'*)

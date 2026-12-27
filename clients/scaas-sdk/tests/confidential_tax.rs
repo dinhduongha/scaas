@@ -771,6 +771,16 @@ async fn tax_warns_paid_pay_id() {
     assert_eq!(both, want);
 }
 
+/// OPL-0010, 8: a reference that another account of the seed paid is the same reference.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_warns_reference_paid_from_another_account() {
+    let w = one_node().await;
+    let op = sent(&w, pay(&w, from_invoice(&w, "a", invoice())).await.unwrap()).await;
+    edit(&w, |v| v["ops"][0]["from"] = json!(hx(&ua(2)))).await;
+    let r = from_invoice(&w, "b", invoice());
+    assert_eq!(paid_by(&w, &r, "another account's row").await, [op]);
+}
+
 /// OPL-0010, 8: the warning outlives the rows. A pruned payment that landed, or whose nonce was spent, warns by its own name, which
 /// is handed back; one that spent nothing warns of nothing; and what is left of any names no reference to who has no seed.
 #[tokio::test(flavor = "multi_thread")]

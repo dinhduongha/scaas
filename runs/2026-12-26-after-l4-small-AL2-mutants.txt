@@ -14,3 +14,6 @@ any-word-confirms-all | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo 
 # AL2 mutants at commit a4dc1cae9 (name | outcome | test)
 any-word-confirms-all | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test confidential_tax -- --exact tax_warns_paid_pay_id
 1 mutants, 0 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# AL2 mutants at commit 41467b71c (name | outcome | test)
+any-word-confirms-all | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test confidential_tax -- --exact tax_warns_paid_pay_id
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

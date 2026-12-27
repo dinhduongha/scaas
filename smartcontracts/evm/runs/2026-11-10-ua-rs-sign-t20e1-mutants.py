@@ -39,6 +39,10 @@ M = [
     ("amount at 2^192 accepted", [(PAY, "(amount[..8] == [0; 8] && block[..24] == [0; 24])", "(block[..24] == [0; 24])")], TP),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)
