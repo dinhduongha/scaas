@@ -39,5 +39,8 @@ payment's reference from the slot; `R` does not change and every reader of a blo
 PFS-0004). (2) **The terms of an earlier payment stay in state:** the setters keep versions, the taxed entry records
 the versions it was proven against in its pointer word, and the seller's reader, its match and the rebuild take the
 terms from state, no longer from the call or a proof log (PFS-0010 to PFS-0013); the pool route's blob holds the words
-already. (3) The seller's reader starts from the payee's pending slots, the event only an aid (PFS-0005). The fee of
-the landing under `NONE` stays as ruled on 2026-12-22 (R28). No ciphertext, statement, proof or typehash changes.
+already. (3) The seller's reader starts from the payee's pending slots, the event only an aid (PFS-0005). (4) **The
+fee of the landing comes from state on every token** (this changes R28 of 2026-12-22): `verifierFee` keeps its
+versions as the tax words do and the taxed entry records the one of its landing in the same pointer word; the option
+`proofStore` 2 `NONE_FEE`, the mapping behind it and `taxedFeeOf` are removed, their code to `legacy/` (PFS-0015). No
+ciphertext, statement, proof or typehash changes.

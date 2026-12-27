@@ -527,6 +527,13 @@ account); public → `totalShielded -= amount`, then `amount·shieldScale` `SHIE
 spends, and, for a change note, may link its immediate predecessor: its `leafIndex` equals that withdraw's public
 `changeIndex`; earlier hops may be inferable from other evidence (Codex T-8).
 
+**Changed (owner 2026-12-27; SPECIFIED, nothing built), for ZAP-0021, ZAP-0023 and ZAP-0063:** a payout that credits a
+Zether account writes that account's credit index at the credit, its word the nullifier; a ragequit's nullifier record
+names the index of its deposit in free bits of its word (ZAP-0008's word uses 168 of 256), a field of its own in the
+view, `changeIndex` reading 0; a spend whose nullifier is 0 is refused
+([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007), [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). Until that
+is built these rules describe the contract.
+
 ### 5.5 Labels
 
 <a id="ZAP-0024"></a>**ZAP-0024 — The label is the contract's.** `label = uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-LABEL-V1"),

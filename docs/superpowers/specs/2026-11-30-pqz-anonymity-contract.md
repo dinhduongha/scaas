@@ -1036,6 +1036,20 @@ the `spendKey` (97,920) make at least 20,693,250 and 24,916,050 [computed], and 
 link record's and spend event's writes and the fresh slots the link can create ([fresh slots](#fresh-slots)). Fees: both paid by the link transaction, `fee` to the withdraw's recorded fee
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
+**Changed (owner 2026-12-27; SPECIFIED, nothing built).** On an `OFFCHAIN` token the link's record keeps `proofHash =
+keccak256(proof)` of the landed verdict and the verifier's epoch of it, and the token keeps the verifier of every
+epoch ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)): one more word a link, read by `poolLink`. The rule
+above stands as written: any proof that verifies against the state inputs is enough to read a link. The hash adds
+this: the landed proof is recognised without the transaction; the hash alone never proves misconduct (an item with an
+equal hash that does not verify is mismatched evidence, discarded, and a report still needs the landing call's own
+`ctx` and the statement hash of the landed verdict, as above); an item with another hash that a source was asked for
+by the hash, or that is offered as the landing transaction's, is discarded before the verification; an item with
+another hash that the caller imports on purpose is a replacement proof (the withdrawer's wallet can make one again
+from its seed), fully verified before the key is used, marked as not the landed one, never evidence of misconduct and
+never written over kept landed evidence; and the proof hash of a misconduct report comes from state. The tool may ask
+a verifier service that keeps link proofs, one more untrusted source
+([PFS-0030](2026-12-27-payment-from-state.md#PFS-0030)). Until that is built this rule describes the contract.
+
 <a id="PQP-0037"></a>**PQP-0037 — Exclusion** (`CHAIN_DERIVED`; kept as specified, owner 2026-12-01; the regulated
 `freeze` pattern, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)): the token's direct entry `poolExclude(uint64 depositNo,
 bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, relayed for a holder that is no native account only by the
