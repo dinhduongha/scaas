@@ -718,6 +718,8 @@ impl super::Confidential {
     }
 
     /// Prepares `UAZetherUnshield` (spec §9.1): as [`Self::prepare_zether_transfer`], the proof a burn of `amount` to `recipient`.
+    /// A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not sign `ReceiverKindNotAccepted`,
+    /// both before the balance is read or anything is proved.
     pub async fn prepare_zether_unshield(
         &self,
         r: ZetherUnshield,
@@ -753,7 +755,7 @@ impl super::Confidential {
     }
 
     /// Prepares `UAZetherUnshieldUnwrap` (spec §9.1): the burn proof of `amount` to the unwrap's `recipient`, the `Unwrap` leg
-    /// signed in the struct.
+    /// signed in the struct. The recipient is checked as [`Self::prepare_zether_unshield`]'s.
     pub async fn prepare_zether_unshield_unwrap(
         &self,
         r: ZetherUnshieldUnwrap,
@@ -1106,6 +1108,12 @@ impl super::Confidential {
                 let batch = dec(&json!(p.batch))?;
                 if p.check > 2 {
                     return Err(SdkError::Argument);
+                }
+                // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
+                // own `transferToUA` alike (CTR-ZTH-0051, CTR-UA-0028)
+                if let Some(to) = p.fields.get("recipient").and_then(Value::as_str) {
+                    let of = crate::line::Receiver::Payee;
+                    crate::line::receiver_accepted(&sdk, &p.chain, &w32(to)?, of).await?;
                 }
                 // ABS-0007: a payment built again is built on its own nonce; its row says which
                 let earlier = match &p.rebuilds {

@@ -555,17 +555,28 @@ pub(crate) async fn decoy_lists(
     Ok(lists)
 }
 
-/// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes
-/// not all zero) that no generation of the chain profile's line holds (one `holderOf(to)` on the bound registry by [`read_line`]:
-/// one endpoint, one block), or a chain profile naming no registry (fail closed); a native id passes. Every payment prepare calls
-/// it, in every build with `evm`.
-pub(crate) async fn receiver_registered(
+/// What an entry takes as its receiver (spec §7.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Receiver {
+    /// a payee in public units: a native id, or a UA of a kind that signs, a Zether UA among them (CTR-UA-0027)
+    Payee,
+}
+
+/// The receiver check of a payment and of a pool's public payout (spec §7.1, owner 2026-11-19 R3; T26 B2-9; PQP-0116, ZAP-0077),
+/// before anything is proved, signed or sent. `ReceiverUnregistered`: `to` a derived UA that no generation of the chain profile's
+/// line holds (one `holderOf(to)` on the bound registry by [`read_line`]: one endpoint, one block), or a chain profile naming no
+/// registry (fail closed). `ReceiverKindNotAccepted`: its record is of a kind `of` does not take. A native id (its top 12 bytes all
+/// zero) passes as a payee with nothing read.
+pub(crate) async fn receiver_accepted(
     sdk: &Sdk,
     chain: &str,
     to: &[u8; 32],
+    of: Receiver,
 ) -> Result<(), SdkError> {
-    if to.get(..12).is_some_and(|h| h.iter().all(|b| *b == 0)) {
-        return Ok(());
+    if scaas_ua::in_native_space(to) {
+        return match of {
+            Receiver::Payee => Ok(()),
+        };
     }
     let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
     if chain_profile.registry.is_none() {
@@ -577,10 +588,14 @@ pub(crate) async fn receiver_registered(
         chain,
         BlockChoice::Latest,
         Purpose::Plain,
-        |pool, at, line| async move { Ok(line.holder(&pool, &at, to).await?.is_some()) },
+        |pool, at, line| async move { line.holder_of(&pool, &at, to).await },
     )
     .await?;
-    held.then_some(()).ok_or(SdkError::ReceiverUnregistered)
+    let (_, kind, _) = held.ok_or(SdkError::ReceiverUnregistered)?;
+    let takes = match of {
+        Receiver::Payee => scaas_ua::is_signing(kind),
+    };
+    takes.then_some(()).ok_or(SdkError::ReceiverKindNotAccepted)
 }
 
 /// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.

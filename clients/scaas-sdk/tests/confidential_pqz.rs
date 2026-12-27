@@ -2069,6 +2069,31 @@ async fn debit(
     }
 }
 
+/// Spec §7.1: an unshield's recipient and an unwrap leg's are under the receiver rule the token runs, checked before the balance is
+/// read (an amount above it answers the same) and before the proof; a signing kind passes.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_unshield_to_a_derived_recipient() {
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let to = hx(&[3u8; 32]);
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0140), "ReceiverKindNotAccepted"),
+        (Some(0x0102), "Ok"),
+        (Some(0x0141), "Ok"),
+    ] {
+        fake_chain::holds(&c, REGISTRY, &to, kind);
+        for op in [2, 3] {
+            let r = debit(&s, &seed, &a, op, "100").await;
+            assert_eq!(code(r), want, "{op}: {kind:?}");
+            if want != "Ok" {
+                let r = debit(&s, &seed, &a, op, "258").await;
+                assert_eq!(code(r), want, "{op}: {kind:?}, above the balance");
+            }
+        }
+    }
+}
+
 /// X-PQZ-1 (P1; OPL-0007): each of the six debits (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
 /// 257) and one it does not (258) make the same requests; the second is the facade's refusal. On a `PRECOMPILE` and on an
 /// `OFFCHAIN` token, where no verifier is asked in `prepare`.

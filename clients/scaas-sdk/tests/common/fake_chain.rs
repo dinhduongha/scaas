@@ -521,11 +521,12 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
             } else if !c.call_revert && data == sel("predecessor()") {
                 ok(json!(format!("0x{:064x}", 0)))
             } else if !c.call_revert && data.starts_with(&sel("holderOf(bytes32)")) {
-                // a generation 1 holds what it is asked about (kind 0 and no PQZ home: read as its own records say)
+                // a generation 1 holds what it is asked about, a p256 UA (a kind that signs) with no PQZ home: read as its own records
+                // say
                 ok(json!(format!(
                     "0x{:0>64}{:064x}{:064x}",
                     to.trim_start_matches("0x"),
-                    0,
+                    0x0101,
                     0
                 )))
             } else if data.starts_with(&sel("kindHome(uint16)")) {
@@ -870,6 +871,24 @@ pub async fn serve(c: Fake) -> String {
         }
     });
     url
+}
+
+/// `registry`'s line holds `ua` (`0x` hex) as a UA of `kind`, or holds no such UA.
+pub fn holds(c: &Fake, registry: &str, ua: &str, kind: Option<u16>) {
+    let registry = registry.to_ascii_lowercase();
+    let data = format!("{}{}", &keccak_hex(b"holderOf(bytes32)")[..10], &ua[2..]);
+    let holder = kind.map_or("", |_| &registry[2..]);
+    let row = format!("0x{holder:0>64}{:064x}{:064x}", kind.unwrap_or(0), 0);
+    let mut c = c.lock().unwrap();
+    c.answers.retain(|(_, d, _)| *d != data);
+    c.answers.insert(0, (registry, data, row));
+}
+
+/// How often `ua`'s holder was asked for.
+pub fn holder_reads(c: &Fake, ua: &str) -> usize {
+    let data = format!("{}{}", &keccak_hex(b"holderOf(bytes32)")[..10], &ua[2..]);
+    let c = c.lock().unwrap();
+    c.requests.iter().map(|r| r.matches(&data).count()).sum()
 }
 
 /// `to` answers as `from` does now: its words, views, code, nonce and domain, and each word of `slots` (one of `from`'s, one of
