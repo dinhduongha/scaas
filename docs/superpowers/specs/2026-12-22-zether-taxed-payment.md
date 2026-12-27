@@ -377,6 +377,30 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      or a listed auditor it did not cover. The whole read is made again, as in cases 1 and 2 and never a part
      of it, and the person confirms; nothing is built without it, and the payment's id is not closed for it
      (review row S3-2 (b); as built).
+  5. **A missing KEM version, on a record that has no operation** (controller call 2026-12-27; owner: no, the
+     owner may override; SPECIFIED: the code follows on branch `zether-pool-l6-c`). Where the first read found no
+     payment KEM version for a UA that an envelope of the payment is sealed to, and the payment has no operation,
+     the next review makes the whole first read again, on both routes: the same batch with its other sellers, in
+     the same requests, under the first read's own rule. **Only the missing KEM versions are taken from it;**
+     every other word of the first read stays. A request for the payee's key alone would tell the node which
+     seller of the batch is paid. A payment that has an operation never reads for this case. Still no version:
+     the refusal (`PayEnvelopeNoKey` as built) names the UA that has none. A version found is a changed term: the
+     review shows it and its word changes, so a confirmation given before does not pass. **Only the review
+     reads.** A build asks a node nothing about the seller, as above: with a needed version missing from the kept
+     read it answers `TaxReadUnconfirmed`. **A tax account reassigned before anything was built keeps its first
+     value**, since the rest of the read stays: an envelope to it stays refused while that account publishes no
+     key. The ways out are a new payment id, or no envelope to the tax account, and the refusal says so.
+     **Reason:** the first read is kept before the refusal, so the id stayed refused after the payee had
+     published a key. Tests, per route: a review refused for a payee without a version; the payee publishes one;
+     the next review's requests are those of the first read, one for one, it shows the envelope's version, and a
+     build under its word passes; a build before that review is `TaxReadUnconfirmed` with no request; a tax
+     account reassigned between the two reads stays the first one, and the refusal names both ways out; the
+     control, a payment with an operation, asks nothing. Mutants: the version taken from the kept record; the
+     payee's key asked alone; another word of the record taken from the second read. **PQZ's door has the same
+     class** (as built: `pqz_tax_fit` keeps the record before the envelope's key is checked, `clients/scaas-sdk`
+     `src/confidential/pqz_tax.rs`; its way out, `pqz_tax_reread` then `pqz_tax_confirm`, is told by no refusal
+     and no text): the same rule stands in [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) "Once per
+     payment", SPECIFIED.
 
   A retry for any other reason (a passed bound, a new quote, a stale root, the sender's own account moved, a revert that
   names no refusal)
