@@ -24,7 +24,7 @@ use zeroize::Zeroizing;
 const PASS: &str = "river-otter-7 ünï";
 const KIND: u16 = 0x0101;
 
-fn sec(s: &str) -> Arc<SecretBytes> {
+pub(crate) fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 

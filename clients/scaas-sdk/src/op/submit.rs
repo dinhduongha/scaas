@@ -128,9 +128,16 @@ pub(crate) fn unsigned(p: &Prepared) -> Result<Built, SdkError> {
 /// an imported operation's own, made elsewhere (spec §27.5 (c)). A stored key row (a passkey, a secure-element key) signs
 /// through the platform's authenticator (`external`); [`build`] makes the entry of both.
 pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value), SdkError> {
+    // a group's slots and parts sign the same body below
     #[cfg(feature = "zether-anon")]
-    if let Some((call, body)) = p.t.signs.get() {
-        let key = p.signer();
+    let key = p.signer();
+    #[cfg(feature = "zether-anon")]
+    let group = matches!(
+        key,
+        super::KeyRef::Msig { .. } | super::KeyRef::BlsMulti { .. }
+    );
+    #[cfg(feature = "zether-anon")]
+    if let Some((call, body)) = p.t.signs.get().filter(|_| !group) {
         let sig = crate::confidential::pool_deposit::sign_call(sdk, &key, call, body).await?;
         return Ok((sig, p.t.extra.clone()));
     }

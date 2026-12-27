@@ -8,9 +8,11 @@
 //!
 //! The cooperative exit has two halves on two wallets that share nothing: the note's owner proves
 //! ([`super::Confidential::zether_anon_ragequit_prove`]) and hands over public fields and the proof; the label's depositor
-//! checks each against the chain's pages and signs ([`super::Confidential::zether_anon_ragequit_sign`]). UNAUDITED.
+//! checks each against the chain's pages and signs ([`super::Confidential::zether_anon_ragequit_sign`]). A group's deposit
+//! exits through the same two (L6 Task 24b; ZAP-0053): each signer of an `msig` or a `bls12381-multi` group prepares from the
+//! one handoff on its own device, after its own checks, and the group signs as it signs any operation. UNAUDITED.
 use super::pool::{free, json_bytes, Door as _};
-use super::pool_deposit::{At, Depositor};
+use super::pool_deposit::{group_of, At, Depositor};
 use super::pool_gas::{PoolEntry, PoolFacts};
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
@@ -22,11 +24,20 @@ use crate::op::{
 };
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
-use scaas_ua::wallet::ZetherPoolSpend;
+use scaas_ua::facade::zether_pool::typed::PoolDomain;
+#[cfg(feature = "account")]
+use scaas_ua::ua_portable::{Inner, MemberSig, MsigAt};
+use scaas_ua::wallet::{
+    sign_ragequit, DepositSignature, DepositSigner, LabelRecord, RagequitShown, Signer,
+    ZetherPoolSpend,
+};
+#[cfg(feature = "account")]
+use scaas_ua::wallet::{CustodyAttestation, Slot};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
 const ENTRY: &str = "mtxPoolRagequit";
+pub(crate) const STRUCT: &str = "ZetherPoolRagequit";
 
 // CLI-SDK-0002: until the exit lands, the note's value is its owner's and the depositor's alone
 crate::text::name_only!(
@@ -204,24 +215,26 @@ async fn verify(
 /// The depositor's signature over `f` and the prepared operation, offline.
 struct Exit<'a> {
     at: &'a At<'a>,
-    by: &'a Depositor,
+    ua: W,
+    /// `ua-rs`'s `by` and the key's kind; none of a group, whose signers sign through [`Cosign`]
+    by: Option<(&'a Value, u16)>,
     key: KeyRef,
     front: (Terms, Reads),
     now: &'a Now,
     record: (u8, Value),
     f: ZetherAnonRagequitHandoff,
-    /// the owner's proof came from another wallet
-    handed: bool,
+    /// the head read, where the owner's proof came from another wallet
+    handed: Option<u64>,
 }
 
 fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     let (t, reads) = x.front;
     let domain = x.at.domain();
     let fields = x.f.fields()?;
-    let shown = json!({"depositor": hex(&x.by.ua), "value": x.f.amount});
+    let shown = json!({"depositor": hex(&x.ua), "value": x.f.amount});
     let body = json_bytes(
         &json!({"domain": domain, "ragequit": fields, "record": x.record.1, "shown": shown,
-        "by": x.by.by}),
+        "by": x.by.map(|b| b.0)}),
     )?;
     let typed = free(
         "poolTypedRagequit",
@@ -235,26 +248,33 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         line("value", &x.f.amount.to_string()),
         line(
             "payout",
-            match hidden {
-                true => "a credit of the depositor's own Zether account",
-                false => "public units of the depositor's own account",
+            match (hidden, x.by) {
+                (true, _) => "a credit of the depositor's own Zether account",
+                (_, Some(_)) => "public units of the depositor's own account",
+                (_, None) => "the whole note, as public units to the account the deposit came from: the group's own",
             },
         ),
-        line("depositor", &hex(&x.by.ua)),
+        line("depositor", &hex(&x.ua)),
         line(
             "reveals",
             "the deposit and the note, this value, and by public data the withdraw that made a change note; earlier steps may be inferred",
         ),
     ];
-    if x.handed {
+    if let Some(head) = x.handed {
         review.push(line(
             "proof",
             "made by the note's owner, checked on this device",
         ));
+        let until = x.f.valid_until_block;
+        let left = format!(
+            "until block {until}: {} left at block {head}",
+            until.saturating_sub(head)
+        );
+        review.push(field("bound", &until.to_string(), &left, Source::Derived));
     }
     let d = Draft {
         chain: x.at.chain.to_owned(),
-        name: "ZetherPoolRagequit",
+        name: STRUCT,
         kind: "zether",
         contract: x.at.token,
         message: message.ok_or(SdkError::Internal)?,
@@ -270,8 +290,8 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         key_index: alloy::primitives::U256::ZERO,
         target: None,
     };
-    // signed at `submit`, once these terms are confirmed
-    let unsigned = Some((Value::Null, x.by.kind));
+    // signed at `submit`, once these terms are confirmed; a group's slots or parts make the signature themselves
+    let unsigned = x.by.map(|(_, kind)| (Value::Null, kind));
     let p = Op::build(x.at.sdk, d, unsigned, reads, None)?;
     let digest = typed.get("signedDigest").and_then(Value::as_str);
     if Some(p.id().as_str()) != digest {
@@ -303,6 +323,94 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
+/// A group's ragequit as each of its signers signs it: what it prepared and was shown, checked again by `ua-rs`.
+pub(crate) struct Cosign {
+    domain: PoolDomain,
+    ragequit: Value,
+    record: LabelRecord,
+    shown: RagequitShown,
+}
+
+impl Cosign {
+    /// Of the prepared `p`, which asks nothing.
+    pub(crate) fn of(sdk: &Sdk, p: &Prepared) -> Result<Cosign, SdkError> {
+        let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
+        let (_, body) = p.t.signs.get().ok_or(SdkError::Internal)?;
+        let v: Value = serde_json::from_slice(body).map_err(|_| SdkError::Internal)?;
+        let of = |k: &str| v.pointer(k).ok_or(SdkError::Internal);
+        let n = |k: &str| of(k)?.as_u64().ok_or(SdkError::Internal);
+        let w = |k: &str| word(of(k)?.as_str().ok_or(SdkError::Internal)?);
+        Ok(Cosign {
+            domain: PoolDomain {
+                contract: p.t.contract,
+                chain_id,
+                chain_uid: word(&chain_profile.chain_uid)?,
+            },
+            ragequit: of("/ragequit")?.clone(),
+            record: LabelRecord {
+                depositor: w("/record/depositor")?,
+                source: u8::try_from(n("/record/source")?).map_err(|_| SdkError::Internal)?,
+                nonce: n("/record/nonce")?,
+            },
+            shown: RagequitShown {
+                depositor: w("/shown/depositor")?,
+                value: n("/shown/value")?,
+            },
+        })
+    }
+
+    fn sign(&self, by: &DepositSigner<'_>) -> Result<DepositSignature, SdkError> {
+        Ok(sign_ragequit(
+            &self.domain,
+            &self.ragequit,
+            &self.record,
+            &self.shown,
+            by,
+        )?)
+    }
+
+    /// The partial of the participant `key` of the group `key_data`.
+    pub(crate) fn partial(&self, key: &dyn Signer, key_data: &[u8]) -> Result<Vec<u8>, SdkError> {
+        match self.sign(&DepositSigner::Group { key, key_data })? {
+            DepositSignature::Partial(s) => Ok(s),
+            _ => Err(SdkError::Internal),
+        }
+    }
+
+    /// The `MemberSig` of `slot` of the `msig` whose first structure is `first`.
+    #[cfg(feature = "account")]
+    pub(crate) fn sign_slot(
+        &self,
+        first: &[u8],
+        current: &MsigAt<'_>,
+        inner: &Inner<'_>,
+        registry: Option<&scaas_ua::Domain>,
+        slot: &Slot<'_>,
+    ) -> Result<MemberSig, SdkError> {
+        // a ragequit has no custody record: `ua-rs` reads neither of the two
+        let none = CustodyAttestation {
+            msig: [0; 32],
+            member: [0; 32],
+            role: 0,
+            record_digest: [0; 32],
+            signature: vec![],
+        };
+        let by = DepositSigner::Msig {
+            first,
+            current,
+            inner,
+            slot,
+            registry,
+            attestation: &none,
+            members: &[],
+        };
+        match self.sign(&by)? {
+            DepositSignature::Member(m) => Ok(m),
+            _ => Err(SdkError::Internal),
+        }
+    }
+}
+
 async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
@@ -330,13 +438,14 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     .await?;
     exit(Exit {
         at: &at,
-        by: &by,
+        ua: by.ua,
+        by: Some((&by.by, by.kind)),
         key: r.key,
         front,
         now: &now,
         record,
         f,
-        handed: false,
+        handed: None,
     })
 }
 
@@ -385,8 +494,15 @@ async fn ragequit_sign(
 ) -> Result<Arc<Prepared>, SdkError> {
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
-    let by = Depositor::of(&at, &r.key).await?;
-    if by.ua != word(&r.scan.ua)? {
+    // a group's signers sign at `submit`, each through its own slot or part
+    let (ua, by) = match group_of(&r.key)? {
+        Some((ua, _)) => (ua, None),
+        None => {
+            let d = Depositor::of(&at, &r.key).await?;
+            (d.ua, Some((d.by, d.kind)))
+        }
+    };
+    if ua != word(&r.scan.ua)? {
         return Err(SdkError::Argument);
     }
     let value = units(&r.value)?;
@@ -400,7 +516,7 @@ async fn ragequit_sign(
         word(&f.label).map_err(other)?,
         word(&f.nullifier).map_err(other)?,
     );
-    let matches = now.depositor(&label) == Some(by.ua)
+    let matches = now.depositor(&label) == Some(ua)
         && f.leaf_index < now.kept.leaves.len() as u64
         && !now.spent(&nf)
         && f.amount == value
@@ -412,16 +528,17 @@ async fn ragequit_sign(
     verify(&at, front.0.creator, &now, &f)
         .await
         .map_err(other)?;
-    let record = record(&at, &now, by.ua, label)?;
+    let record = record(&at, &now, ua, label)?;
     exit(Exit {
         at: &at,
-        by: &by,
+        ua,
+        by: by.as_ref().map(|(by, kind)| (by, *kind)),
         key: r.key,
         front,
         now: &now,
         record,
         f,
-        handed: true,
+        handed: Some(head),
     })
 }
 
@@ -457,7 +574,9 @@ impl super::Confidential {
 
     /// The depositor's half: prepares the entry from the handoff alone. `HandoffMismatch`, before anything is signed: a label
     /// this UA did not deposit, a leaf the tree does not have, a spent nullifier, another amount than the confirmed one, a
-    /// passed `validUntilBlock`, a proof that does not verify on this device.
+    /// passed `validUntilBlock`, a proof that does not verify on this device. An `msig`'s and a `bls12381-multi` group's
+    /// signers each prepare from the one handoff, the same operation, and sign it as any other of the group's
+    /// (`Op::member_sign`, `Op::bls_multi_part`). `KindUnavailable`: a MuSig2 or FROST group.
     pub async fn zether_anon_ragequit_sign(
         &self,
         req: ZetherAnonRagequitSign,

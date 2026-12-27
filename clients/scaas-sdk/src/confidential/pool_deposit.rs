@@ -717,7 +717,7 @@ async fn deposit_public(
 
 /// The UA and the kind of the group `r` signs for, none for a single key. `KindUnavailable`: the SDK has no signer for the
 /// kind, a MuSig2 or a FROST group (`0x0110` to `0x0113`).
-fn group_of(r: &KeyRef) -> Result<Option<(W, u16)>, SdkError> {
+pub(super) fn group_of(r: &KeyRef) -> Result<Option<(W, u16)>, SdkError> {
     Ok(match r {
         KeyRef::Msig { ua, .. } => Some((custody::id(ua)?, MSIG)),
         KeyRef::BlsMulti { .. } => Some((crate::op::bls_multi::ua(r)?, BLS_MULTI)),

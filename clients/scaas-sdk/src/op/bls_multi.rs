@@ -240,6 +240,14 @@ impl Op {
                         signature: hex(&s),
                     });
                 }
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_ragequit::STRUCT {
+                    let c = crate::confidential::pool_ragequit::Cosign::of(&sdk, &prepared)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&c.partial(&k, &d)?),
+                    });
+                }
                 let s = scaas_ua::wallet::sign_scaas_bls_multi(
                     &k,
                     &d,
