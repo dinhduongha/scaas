@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 22 there are 484
+`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 22 there are 485
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -83,7 +83,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (64 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (65 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
   (261 commands): no signature, no submit. The answer is `y` or `yes`; anything

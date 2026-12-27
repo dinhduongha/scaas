@@ -265,6 +265,8 @@ impl S {
 
     fn amounts(&self, id: &str, at: u64, (net, tax): (u64, u64)) -> ZetherAnonTaxPay {
         ZetherAnonTaxPay {
+            own_account: None,
+            own_link: None,
             scan: self.t.d.scan_of(&self.t.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: at },
             payment: id.into(),
@@ -2057,6 +2059,8 @@ impl S {
     /// A withdraw of the note at `at` that is no taxed payment.
     fn plain(&self, at: u64) -> ZetherAnonWithdraw {
         ZetherAnonWithdraw {
+            own_account: None,
+            own_link: None,
             scan: self.t.d.scan_of(&self.t.d.r.ua),
             note: ZetherAnonNoteRef::Root { root: at },
             position: at,

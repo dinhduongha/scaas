@@ -268,7 +268,7 @@ fn msig(w: &World) -> (String, Vec<u32>) {
 /// of the threshold is `UAPoP`, nothing sent.
 #[test]
 fn an_msigs_exclusion_is_signed_by_its_members() {
-    let (w, token) = issuer("ex-msig", true);
+    let (w, token) = issuer("iss-msig", true);
     let (id, keys) = msig(&w);
     let label = hex(&labels(&w, &token)[0]);
     let slot = |i: usize| json!({"Member": {"index": i, "key": p256(&w, keys[i])}});

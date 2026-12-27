@@ -9,7 +9,7 @@ _M = cli_test("every_command_declares_its_confirm_class")
 def _moved(call):
     return [
         (_T, f'    ("{call}", "sign"),\n', ""),
-        (_T, "const POOL_CONFIRMS: [(&str, &str); 31] = [", "const POOL_CONFIRMS: [(&str, &str); 30] = ["),
+        (_T, "const POOL_CONFIRMS: [(&str, &str); 32] = [", "const POOL_CONFIRMS: [(&str, &str); 31] = ["),
         (_T, "const POOL_READS: [&str; 28] = [", f'const POOL_READS: [&str; 29] = [\n    "{call}",'),
     ]
 
@@ -31,7 +31,7 @@ TASKS["2"] = [
         "class-pool-call-unlisted",
         [
             (_T, '    ("Confidential::zether_anon_ragequit_prove", "sign"),\n', ""),
-            (_T, "const POOL_CONFIRMS: [(&str, &str); 31] = [", "const POOL_CONFIRMS: [(&str, &str); 30] = ["),
+            (_T, "const POOL_CONFIRMS: [(&str, &str); 32] = [", "const POOL_CONFIRMS: [(&str, &str); 31] = ["),
         ],
         _M,
         "Confidential::zether_anon_ragequit_prove: a pool call is on one side",

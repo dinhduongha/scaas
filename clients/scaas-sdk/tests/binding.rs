@@ -411,7 +411,7 @@ fn wasm_exports_every_binding_call() {
 
 /// The calls and objects L6 Task 13 asserts by name beside the pool's own rows (ZAP-0077): the account review and its unsigned
 /// registration, the taxed balance calls, the auditor list, the two linked sends and the re-made withdraw.
-const NAMED: [(&str, &str); 14] = [
+const NAMED: [(&str, &str); 15] = [
     ("Account", "review_register"),
     ("Admin", "sign_zether_auditor_list_consent"),
     ("Confidential", "prepare_zether_tax_payment"),
@@ -425,6 +425,7 @@ const NAMED: [(&str, &str); 14] = [
     ("Confidential", "zether_tax_sent"),
     ("Op", "resend_linked"),
     ("Op", "revise"),
+    ("Op", "submit_bls_multi_linked"),
     ("Op", "submit_linked"),
 ];
 

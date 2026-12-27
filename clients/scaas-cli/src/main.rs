@@ -627,6 +627,14 @@ fn salted(v: &Value) -> bool {
 /// `--yes` answers (`NoTerminal`, before the record is read).
 fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
     let no = |n: &str, why: &str| Fail::cli("Argument", format!("--{n}: {why}"));
+    // at the top, or in the one request given as JSON
+    let given = |m: &serde_json::Map<String, Value>, n: &str| m.contains_key(n);
+    let inner = line.map.get("req").and_then(Value::as_object);
+    for n in calls::own(&line.cmd) {
+        if given(&line.map, n) || inner.is_some_and(|m| given(m, n)) {
+            return Err(no(n, "not an input: the account that sends is named by its own flag and confirmed at its prompt"));
+        }
+    }
     let names = calls::records(&line.cmd);
     for n in names {
         match line.map.get(*n) {
@@ -1180,8 +1188,13 @@ pub async fn revise(
     op: String,
     change: Option<String>,
     payout: Option<String>,
+    own_account: Option<String>,
 ) -> Result<Withdraw, Fail> {
-    match cx.sdk()?.op().revise(op.clone(), change, payout).await {
+    let of = cx.sdk()?.op();
+    match of
+        .revise(op.clone(), change, payout, own_account, None)
+        .await
+    {
         Ok(p) => Ok(Withdraw { p, of: Some(op) }),
         Err(e) => {
             if let Ok(s) = cx
@@ -1513,7 +1526,9 @@ fn commands() -> Value {
     let list: Vec<Value> = calls::CALLS
         .iter()
         .map(|(cli, sdk, confirm)| {
-            let mut flags: Vec<String> = calls::describe(cli).unwrap_or_default().into_iter().map(String::from).collect();
+            let mut flags = calls::describe(cli).unwrap_or_default();
+            flags.retain(|f| !calls::own(cli).contains(f));
+            let mut flags: Vec<String> = flags.into_iter().map(String::from).collect();
             flags.extend(calls::records(cli).iter().map(|n| format!("{n}_file")));
             if calls::SINKS.iter().any(|(c, _)| c == cli) {
                 flags.extend(["out_file", "stdout"].map(String::from));

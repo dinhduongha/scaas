@@ -61,6 +61,10 @@ pub struct ZetherAnonSetAspRoot {
     /// `0x` + 64 hex
     pub root: String,
     pub seq: u64,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    #[serde(default)]
+    pub own_account: Option<String>,
     pub valid_until_block: u64,
 }
 
@@ -177,6 +181,7 @@ pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkEr
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {
+    crate::op::pool_door::no_own(r.own_account.as_ref(), None)?;
     // the first post is 1: a row of 0 would have no slot in the ring to be looked for
     if r.seq == 0 {
         return Err(SdkError::Argument);

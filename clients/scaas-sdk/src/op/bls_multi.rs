@@ -293,6 +293,26 @@ impl Op {
         .await
     }
 
+    /// [`Op::submit_bls_multi`] of a Zether pool entry sent by the user's own account (ZAP-0059): `link` as [`Op::submit_linked`]'s.
+    /// `Argument` for any other operation.
+    #[cfg(feature = "zether-anon")]
+    pub async fn submit_bls_multi_linked(
+        &self,
+        prepared: Arc<Prepared>,
+        quote: SubmitQuote,
+        parts: Vec<BlsMultiPart>,
+        surplus: bool,
+        link: super::ConfirmPayerLink,
+    ) -> Result<String, SdkError> {
+        let e = super::pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+        if prepared.t.kind != "zether" || e.is_none() {
+            return Err(SdkError::Argument);
+        }
+        // the send is not built yet (L6 Task 26)
+        let _ = (quote, parts, surplus, link);
+        Err(SdkError::FeatureMissing)
+    }
+
     /// Member `member`'s PoP part for its group's registration (spec §4: over `popMsg` derived from the key data, N5).
     /// `Argument` (not a group key, a key the group does not list), `WalletLocked`.
     pub fn bls_multi_pop_part(&self, member: KeyRef) -> Result<BlsMultiPart, SdkError> {

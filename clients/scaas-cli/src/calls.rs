@@ -11,11 +11,9 @@ use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
 use scaas_sdk::confidential::pool_audit::*;
 use scaas_sdk::confidential::pool_custody::*;
-use scaas_sdk::confidential::pool_dedications::*;
 use scaas_sdk::confidential::pool_deposit::*;
 use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_ragequit::*;
-use scaas_sdk::confidential::pool_receive::*;
 use scaas_sdk::confidential::pool_tax::*;
 use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::pool_withdraw::*;
@@ -364,6 +362,19 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential zether-anon-tax-pay", &["req"]),
 ];
 
+/// The fields of a request this program fills itself, never an input (ZAP-0059 "The own account"): the confirmation of the account
+/// that sends is the answer at its prompt; where the path names that account, `--path` is its one flag.
+pub const OWN: &[(&str, &[&str])] = &[
+    ("confidential zether-anon-deposit-hidden", &["own_link"]),
+    ("confidential zether-anon-withdraw", &["own_link"]),
+    ("confidential zether-anon-withdraw-hidden", &["own_link"]),
+    ("confidential zether-anon-tax-review", &["own_link"]),
+    ("confidential zether-anon-tax-pay", &["own_link"]),
+    ("confidential zether-anon-ragequit", &["own_account"]),
+    ("confidential zether-anon-ragequit-sign", &["own_account"]),
+    ("admin zether-anon-set-asp-root", &["own_account"]),
+];
+
 /// The other flags of those commands whose value names a payment.
 const PAYMENT_FLAGS: &[(&str, &[&str])] = &[(
     "confidential zether-tax-invoice",
@@ -388,6 +399,11 @@ fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static st
 /// The record inputs of command `cmd`.
 pub fn records(cmd: &str) -> &'static [&'static str] {
     of(RECORDS, cmd)
+}
+
+/// The fields of `cmd` this program fills itself.
+pub fn own(cmd: &str) -> &'static [&'static str] {
+    of(OWN, cmd)
 }
 
 /// Whether command `cmd` asks before it signs or sends.
@@ -885,8 +901,8 @@ calls! { cx;
         sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;
         cx.sent(op).await
     };
-    "op revise" "Op::revise" {op: String, change: Option<String>, payout: Option<String>} @op => {
-        crate::revise(cx, op, change, payout).await?
+    "op revise" "Op::revise" {op: String, change: Option<String>, payout: Option<String>, own_account: Option<String>} @op => {
+        crate::revise(cx, op, change, payout, own_account).await?
     };
     // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
     // contract and that the calldata is the import's
@@ -916,6 +932,11 @@ calls! { cx;
     "op submit-bls-multi" "Op::submit_bls_multi" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
         cx.confirm_op(&prepared.0, &quote.0).await?;
         { let op = sdk(cx)?.op().submit_bls_multi(prepared.0, quote.0, parts, surplus).await?; cx.sent(op).await }
+    };
+    "op submit-bls-multi-linked" "Op::submit_bls_multi_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
+        cx.confirm_op(&prepared.0, &quote.0).await?;
+        let link = cx.confirm_link(&quote.0, &prepared.0.id())?.ok_or(SdkError::Argument)?;
+        { let op = sdk(cx)?.op().submit_bls_multi_linked(prepared.0, quote.0, parts, surplus, link).await?; cx.sent(op).await }
     };
     "op bls-multi-pop-part" "Op::bls_multi_pop_part" {member: KeyRef} @sign => {
         cx.confirm(json!({"sign": "a BLS proof-of-possession part", "member": member}))?;
@@ -1129,8 +1150,8 @@ calls! { cx;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_hidden(r).await?, of: None }
     };
     // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
-    "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String} @op => {
-        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await?, of: Some(op) }
+    "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String, own_account: Option<String>} @op => {
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, None).await?, of: Some(op) }
     };
     // the taxed payment from the pool (ZPX-0012): the build takes the review's word from `--confirm` alone
     "confidential zether-anon-tax-review" "Confidential::zether_anon_tax_review" {req: ZetherAnonTaxPay, reported: Option<String>, asp_file: Option<Vec<String>>} => {

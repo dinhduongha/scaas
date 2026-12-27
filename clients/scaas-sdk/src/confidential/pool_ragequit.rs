@@ -17,7 +17,7 @@ use super::pool_gas::PoolEntry;
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
-use crate::op::pool_door::fee0_gateways;
+use crate::op::pool_door::{fee0_gateways, no_own};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
@@ -56,6 +56,10 @@ pub struct ZetherAnonRagequit {
     /// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
     pub key: KeyRef,
     pub note: ZetherAnonNoteRef,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    #[serde(default)]
+    pub own_account: Option<String>,
     pub valid_until_block: u64,
 }
 
@@ -103,6 +107,10 @@ pub struct ZetherAnonRagequitSign {
     pub scan: ZetherAnonScanRequest,
     pub key: KeyRef,
     pub handoff: ZetherAnonRagequitHandoff,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    #[serde(default)]
+    pub own_account: Option<String>,
     /// the value the depositor confirmed
     pub value: String,
 }
@@ -410,6 +418,7 @@ impl Cosign {
 }
 
 async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
+    no_own(r.own_account.as_ref(), None)?;
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let by = Depositor::of(&at, &r.key).await?;
@@ -499,6 +508,7 @@ async fn ragequit_sign(
     sdk: &Arc<Sdk>,
     r: ZetherAnonRagequitSign,
 ) -> Result<Arc<Prepared>, SdkError> {
+    no_own(r.own_account.as_ref(), None)?;
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     // a group's signers sign at `submit`, each through its own slot or part

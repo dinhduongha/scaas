@@ -701,6 +701,7 @@ async fn asp_root_is_the_named_tokens() {
     let (r, t1) = (&d.r, d.r.token.to_ascii_lowercase());
     let t2 = format!("0x{}", "7e".repeat(20));
     let refused = |t: &str| ZetherAnonSetAspRoot {
+        own_account: None,
         key: key(&r.seed),
         chain: "local".into(),
         token: t.into(),
@@ -803,6 +804,7 @@ async fn asp_post_rotated_out() {
         "chain_key": "evm:31337", "chain_uid": r.uid, "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
     let sent = |root: u64| {
         let q = ZetherAnonSetAspRoot {
+            own_account: None,
             key: key(&r.seed),
             chain: "local".into(),
             token: t.clone(),

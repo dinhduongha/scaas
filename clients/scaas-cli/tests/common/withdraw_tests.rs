@@ -82,7 +82,7 @@ impl Pool {
     /// `amount` of the note `d`, by the first gateway at `fee`.
     fn ask(&self, hidden: bool, d: &Deposit, amount: &str, fee: &str) -> Value {
         let scan: Value = serde_json::from_str(&scan_req(&self.w, &self.token)).unwrap();
-        let mut r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "recipient": hex(&[0x77; 32]), "amount": amount,
+        let mut r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "position": d.at, "recipient": hex(&[0x77; 32]), "amount": amount,
             "relayers": [{"gateway": 0, "relayer": payee(0), "fee": fee}], "valid_blocks": 128});
         if hidden {
             let k = wallet().zether_key(60, 0, USE_CONF).unwrap();
@@ -509,5 +509,47 @@ fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
         Value::Object(m) => m.get(k).or_else(|| m.values().find_map(|x| found(x, k))),
         Value::Array(a) => a.iter().find_map(|x| found(x, k)),
         _ => None,
+    }
+}
+
+/// ZAP-0059 "The own account": the confirmation of the account that sends is never an input, nor its field where `--path` names it: no
+/// such flag is listed, and one given, alone or in the request's JSON, is `Argument` by its name. `--own-account` is listed where the
+/// request carries the choice.
+#[test]
+fn the_accounts_confirmation_is_no_input() {
+    let w = World::with("own-flag", |_| ());
+    let all = commands();
+    let flags = |cmd: &str| {
+        let all = all["commands"].as_array().unwrap();
+        let c = all.iter().find(|c| c["command"] == cmd).expect(cmd);
+        c["flags"].to_string()
+    };
+    let link = json!({"payer": "0x00"}).to_string();
+    for (cmd, no, yes) in [
+        ("confidential zether-anon-withdraw", "own_link", true),
+        ("confidential zether-anon-withdraw-hidden", "own_link", true),
+        ("confidential zether-anon-deposit-hidden", "own_link", true),
+        ("confidential zether-anon-ragequit", "own_account", false),
+        (
+            "confidential zether-anon-ragequit-sign",
+            "own_account",
+            false,
+        ),
+        ("admin zether-anon-set-asp-root", "own_account", false),
+    ] {
+        assert!(!flags(cmd).contains(no), "{cmd} lists {no}");
+        assert_eq!(flags(cmd).contains("own_account"), yes, "{cmd}");
+        let flag = format!("--{}", no.replace('_', "-"));
+        let mut args: Vec<&str> = cmd.split(' ').collect();
+        args.extend([flag.as_str(), &link]);
+        let o = w.run(&args, "");
+        assert_eq!(code(&o), "Argument", "{cmd}: {}", err(&o));
+        assert!(err(&o).contains(no), "{cmd}: {}", err(&o));
+    }
+    for cmd in ["zether-anon-tax-review", "zether-anon-tax-pay"] {
+        let req = json!({"own_link": {"payer": "0x00"}}).to_string();
+        let o = w.run(&["confidential", cmd, "--req", &req], "");
+        assert_eq!(code(&o), "Argument", "{cmd}: {}", err(&o));
+        assert!(err(&o).contains("own_link"), "{cmd}: {}", err(&o));
     }
 }

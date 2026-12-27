@@ -125,12 +125,13 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async submit_linked / submit_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, link: ConfirmPayerLink) -> String;
                 async bls_multi_part / bls_multi_part_blocking (prepared: Arc<Prepared>, member: KeyRef) -> BlsMultiPart;
                 async submit_bls_multi / submit_bls_multi_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool) -> String;
+                #[cfg(feature = "zether-anon")] async submit_bls_multi_linked / submit_bls_multi_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool, link: ConfirmPayerLink) -> String;
                 async quote_register_bls_multi / quote_register_bls_multi_blocking (chain: String, key_data: String, payer: KeyRef) -> SubmitQuote;
                 async register_bls_multi / register_bls_multi_blocking (chain: String, key_data: String, parts: Vec<BlsMultiPart>, quote: SubmitQuote) -> String;
                 async resume / resume_blocking () -> u32;
                 async resend / resend_blocking (op: String, quote: SubmitQuote) -> ();
                 #[cfg(feature = "zether-anon")] async resend_linked / resend_linked_blocking (op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: Option<ConfirmImportedResign>) -> ();
-                #[cfg(feature = "zether-anon")] async revise / revise_blocking (op: String, change: Option<String>, payout: Option<String>) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async revise / revise_blocking (op: String, change: Option<String>, payout: Option<String>, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 async hand_off / hand_off_blocking (prepared: Arc<Prepared>) -> SignedOpBlob;
                 async import_signed / import_signed_blocking (blob: SignedOpBlob, expect: ImportExpect) -> Arc<Prepared>;
                 // user-profiles plan W4 and review B-2 (bound at W7): an operation marked `imported` by a profile import
@@ -229,7 +230,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async zether_anon_view_scan / zether_anon_view_scan_blocking (view: Arc<ZetherAnonViewKey>) -> ZetherAnonNotes;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw / zether_anon_withdraw_blocking (req: ZetherAnonWithdraw) -> Arc<Prepared>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_hidden / zether_anon_withdraw_hidden_blocking (req: ZetherAnonWithdrawHidden) -> Arc<Prepared>;
-                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_next / zether_anon_withdraw_next_blocking (op: String) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_next / zether_anon_withdraw_next_blocking (op: String, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_relayers / zether_anon_withdraw_relayers_blocking (chain: String, token: String, hidden: bool) -> Vec<ZetherAnonRelayer>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_state / zether_anon_withdraw_state_blocking (op: String) -> ZetherAnonWithdrawState;
             }

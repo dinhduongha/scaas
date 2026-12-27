@@ -644,6 +644,8 @@ pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
     let c = d.r.api();
     let all = c.zether_anon_relayers("local".into(), d.r.token.clone());
     ZetherAnonDepositHidden {
+        own_account: None,
+        own_link: None,
         seed: d.r.seed.clone(),
         account: 0,
         chain: "local".into(),
@@ -653,7 +655,7 @@ pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
         confirmed: None,
         valid_until_block: FAR,
         dummy: false,
-        relayer: all.await.unwrap().remove(0),
+        relayer: Some(all.await.unwrap().remove(0)),
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
@@ -688,7 +690,8 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     zether_account(&d, 1000, 1);
     let api = d.r.api();
     let good = hidden(&d, 100).await;
-    assert_eq!(good.relayer.fee, "5");
+    let door = good.relayer.clone().unwrap();
+    assert_eq!(door.fee, "5");
     for (what, fee, relayer) in [
         ("entry_fee_is_the_confirmed_doors: above", "6", None),
         ("entry_fee_is_the_confirmed_doors: below", "4", None),
@@ -699,8 +702,11 @@ async fn hidden_deposit_pays_the_confirmed_door() {
         ),
     ] {
         let mut q = good.clone();
-        q.relayer.fee = fee.into();
-        q.relayer.relayer = relayer.unwrap_or(q.relayer.relayer);
+        q.relayer = Some(ZetherAnonRelayer {
+            fee: fee.into(),
+            relayer: relayer.unwrap_or(door.relayer.clone()),
+            ..door.clone()
+        });
         let e = api.zether_anon_deposit_hidden(q).await;
         assert_eq!(code(e), "Argument", "{what}");
     }
@@ -710,7 +716,7 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     state::fill(&d.r.s, &d.r.store, None).await;
     let p = api.zether_anon_deposit_hidden(good.clone()).await.unwrap();
     let t = &p.t.message["statement"]["transfer"];
-    assert_eq!(t["beneficiaryUA"], json!(good.relayer.relayer));
+    assert_eq!(t["beneficiaryUA"], json!(door.relayer));
     assert_eq!(line(&p, "fee").as_deref(), Some("5"));
     assert_eq!(line(&p, "auditor").as_deref(), Some("include"));
     assert_eq!(line(&p, "request.amount").as_deref(), Some("100"));
