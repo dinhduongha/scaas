@@ -97,6 +97,15 @@ from the entry (VS-0003), the set from the configured release (VS-0019, VS-0018 
 (VS-0003), and the fee only inside the rebuilt statement (VS-0025). A field the entry does not name is absent in JSON and zero in ABI; a non-zero value there
 is `BAD_REQUEST`.
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-3; BUILT `f956fe126`):
+a JSON name is given once.** A body in which any object gives one name twice is `BAD_REQUEST`, at every depth (the
+request, `op`, `op.args`, a struct within it, a leg of a list), whichever value comes last and however the name is
+spelled (an escaped spelling is the same name), before the named fields are read and before any chain read. Before it
+the last value was read, so two readers of one body could take two meanings. `POST /v1/pqz-verdict` and its probe; the
+lean routes take the rule with their decoding (SPECIFIED). Test (`name_given_twice_is_refused`): a taxed payment's
+request is signed as given; the first name of the request, of `op`, of `op.args` and of a struct within it given
+again, plain and escaped, with the same last value, is refused; so is a leg of op 7 naming two UAs.
+
 <a id="VS-0002"></a>**VS-0002 — The request id** (owner 2026-12-01). `requestId = keccak256(abi.encode(PqzVerifyRequestWire))`
 over VS-0007's canonical form with the authentication field (`pqzAuth`, `poolAuth`, `requestSig`) zeroed; the encoding is no
 field. Every other field is inside, `expiresAt` included: equal content is one request, any changed field a new one. Always

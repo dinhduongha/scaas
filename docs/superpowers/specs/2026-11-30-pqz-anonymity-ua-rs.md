@@ -441,6 +441,12 @@ struct that binds `proofHash` only after the proof exists.
 | a verifier request (`OFFCHAIN`) | `PqzVerifyRequest` | `PURPOSE_PQZ_VERIFY_REQUEST` | by class, PQP-0113 | VS-0002, VS-0003, PQP-0104 |
 | step 2, the withdraws, step A, step B, the link | none: their authority is the proof (ruling 4, PQP-0021; the withdraws and step A the proof of the spend secret) | — | — | — |
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-03; BUILT `ce93dc85a`,
+UNAUDITED): an `msig` that holds `FREEZE` signs an exclusion slot by slot.** One rule with
+[ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of the same day, on this design's struct
+(`UAPqzPoolExclude`): `poolSignExclude` takes the same optional `by`, answers one slot's member signature, and refuses
+the same cases with no key asked. Tests: ZAP-0074's list, through this family's door.
+
 **The custody attestation takes the record, never a digest** (Codex D-2, E-1). A signature over a bare
 `recordDigest` would attest custody of a record the signing handle neither built nor can show. The signing call takes
 the `msig`, the role and the record's own named fields; the facade rebuilds the digest itself, shows the record

@@ -480,6 +480,20 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | custody attestation | `ZetherPoolCustody` (role 1 over `ZetherPoolCustodyDeposit`, controller call 298) | `PURPOSE_ZETHER_POOL` (a native member: the typed digest) | the building member, as itself | ZAP-0053 |
 | withdraws (both entries) | none: their authority is the proof of the spend secret (ruling 5) | — | — | ZAP-0020, ZAP-0062 |
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-03; BUILT `ce93dc85a`,
+UNAUDITED): an `msig` that holds `FREEZE` signs an exclusion slot by slot.** `poolSignExclude` takes an optional `by`.
+Without it the first signer's own signature, as before. With `by` naming an `msig` (its first structure, the
+structures and inner members the path needs, one slot with its signer, and the registry a native member signs in) the
+command answers that slot's member signature over the checked exclusion; the caller combines the slots into the
+`msig`'s signature, which the registry's rule takes under `PURPOSE_METATX` over the exclusion's digest
+([CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the bit takes any holder). The exclusion is checked and shown as
+without `by`. `Argument`, no key asked: an exclusion from another id than the `msig`'s, a disabled slot, a native slot
+with no registry or with one of another chain than the exclusion's, a `by` that names no slot, and, without `by`, a
+single key for an `msig`. Before it only a single-key holder could sign through the command. Tests
+(`tests/support/exclusion_msig.rs`, one list for both pool families): a 2-of-3 `msig` of a native, a `0x0108` and a
+`0x0101` key signs by two commands, each key asked once, and the combined signature passes the registry's rule; each
+refusal above with no key asked.
+
 **Inside the key worker** (no export but ZAP-0087's): `poolSeed` and every derivation of ZAP-0053 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (ZAP-0087), the payment KEM key and its
 decapsulation (ZAP-0054), the delivery's sealing and opening and the creator memo (ZAP-0055), and **a received note's `ρ`**
 (ZAP-0055): the facade opens it, keeps it in `ua-rs`'s vault keyed `(pool, leafIndex)` (where ZAP-0054's import keeps a
