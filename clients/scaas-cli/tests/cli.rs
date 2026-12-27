@@ -241,10 +241,12 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 2] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 3] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
+    // the auditor's read of a balance entry (ABS-0016)
+    "Confidential::zether_audit_read",
 ];
 
 #[test]
@@ -319,9 +321,9 @@ fn pool_commands_follow_the_feature_bit() {
         "the CLI's build has no pool"
     );
     let pool = pool_calls();
-    // the scan by the source finds every pool call the coverage list still holds (all but the auditor list's two), whatever
+    // the scan by the source finds every pool call the coverage list still holds (all but the three of a balance's auditor), whatever
     // its name, and no other Zether call
-    for c in &ZETHER_POOL_UNTIL_L6[2..] {
+    for c in &ZETHER_POOL_UNTIL_L6[3..] {
         assert!(pool.contains(*c), "{c}: not a pool call by its source");
     }
     assert!(!pool.contains("Confidential::zether_balance"), "control");
@@ -4175,7 +4177,7 @@ fn dedications_confirmed_by_repeated_flags() {
     let o = confirm(most, "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
     let versions = lines(&o)[1]["versions"].as_array().unwrap().clone();
-    let own = |v: &&Value| v[1]["Dedicated"].is_object();
+    let own = |v: &&Value| v["used"]["Dedicated"].is_object();
     assert_eq!(versions.iter().filter(own).count(), most);
     assert_eq!(versions.len(), most + 1, "one listed version is shared");
     // one entry above the most is the SDK's refusal; a flag given once is a list of one
@@ -4509,6 +4511,41 @@ fn signed_invoice_asks_first() {
             assert_eq!(v["signed"].is_object(), sign == "true", "{v}");
         }
     }
+}
+
+/// A taxed payment refused for a missing payment key says whose, and what then: the same payment id goes on once the key is there.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_missing_payment_key_names_its_account() {
+    use zether_world::{publish, ua, unpublished, SELLER, TAX};
+    let w = World::with("no-key", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let a = [
+        "confidential",
+        "zether-tax-review",
+        "--payment",
+        &pay,
+        "--stdout",
+    ];
+    let review = || w.run(&a, "");
+    for a in [SELLER, TAX] {
+        unpublished(&w.chain, a);
+    }
+    for a in [SELLER, TAX] {
+        let o = review();
+        let said: Value = serde_json::from_str(err(&o).lines().last().unwrap()).unwrap();
+        assert_eq!(said["error"], "PAY_ENVELOPE_NO_KEY");
+        let detail = said["detail"].as_str().unwrap();
+        assert!(
+            detail.starts_with(&zether_world::hex(&ua(a))),
+            "whose: {detail}"
+        );
+        assert!(detail.contains("no envelope to it") && detail.contains("a new payment id"));
+        publish(&w.chain, a);
+    }
+    assert_eq!(code(&review()), "Ok");
 }
 
 /// Every confirm over a prepared operation shows `review_op`'s rows: a taxed payment's salt is in none of the signers' own (the

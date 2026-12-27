@@ -12,7 +12,7 @@
 use super::pool::{free, on_handle, open_record, open_set, seal_record, spend, Door};
 use super::pool_dedications::{self as dedications, Held, Listed};
 use super::pool_dedications::{
-    ZetherAnonDedication, ZetherAnonPaymentNotice, ZetherAnonVersionUse,
+    ZetherAnonDedication, ZetherAnonPaymentNotice, ZetherAnonVersion, ZetherAnonVersionUse,
 };
 use super::pool_notes::{open, scanned_k, seal};
 use super::pool_read::{registered, Versions};
@@ -967,7 +967,7 @@ pub(super) async fn listed_of(
 /// A UA's versions and what each is for on one chain.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ZetherAnonVersions {
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     pub notice: ZetherAnonPaymentNotice,
     /// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
     /// given its key also reads `payNo` in the envelopes of taxed payments on every other token
@@ -988,16 +988,16 @@ async fn versions(me: &Me<'_>) -> Result<ZetherAnonVersions, SdkError> {
         points: BTreeMap::new(),
     };
     let versions = dedications::held(&me.ua_at, &me.h).await?.uses(&uid, &l);
-    let own = |(_, u): &&(u64, ZetherAnonVersionUse)| {
+    let own = |v: &&ZetherAnonVersion| {
         matches!(
-            u,
+            v.used,
             ZetherAnonVersionUse::Dedicated { .. } | ZetherAnonVersionUse::DedicatedElsewhere
         )
     };
     let last = l.versions.last();
-    let last = versions.iter().find(|(v, _)| Some(v) == last);
+    let last = versions.iter().find(|v| Some(&v.version) == last);
     Ok(ZetherAnonVersions {
-        taxed_envelopes: last.filter(own).map(|(v, _)| *v),
+        taxed_envelopes: last.filter(own).map(|v| v.version),
         versions,
         notice: dedications::payment_notice(f.count, f.latest, &pending),
     })

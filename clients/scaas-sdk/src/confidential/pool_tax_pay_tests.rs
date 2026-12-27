@@ -956,6 +956,63 @@ async fn zpool_tax_read_trace() {
     assert_eq!(s.now().await.1, before.1);
 }
 
+/// The same rule from the pool: a missing payment key is looked for again by a payment with no operation, everything else of its first
+/// read kept, and never beside one.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_missing_payment_key_is_read_again() {
+    for built in [false, true] {
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 5, None));
+        for a in [PAYEE, TAX, FEE] {
+            s.kem(a, 0, |v| v);
+        }
+        let at = s.note(V).await;
+        let mut r = s.ask("a", at);
+        if built {
+            s.t.d.send(&s.both(&r).await.unwrap()).await;
+        }
+        r.reference.seal = ZetherTaxSeal::PayeeAndTaxAccount;
+        let named = |e: Result<ZetherTaxReview, SdkError>, a: u32| match e {
+            Err(SdkError::PayEnvelopeNoKey { ua }) => assert_eq!(ua, hex(&s.ua(a))),
+            e => panic!("{}", code(e)),
+        };
+        named(s.review(&r).await, PAYEE);
+        let mut traces = vec![];
+        for _ in 0..2 {
+            forget(s.c());
+            named(s.review(&r).await, PAYEE);
+            assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+            traces.push(trace(s.c()));
+        }
+        assert_eq!(traces[0], traces[1]);
+        forget(s.c());
+        assert_eq!(code(s.pay(&r, "").await), "TaxReadUnconfirmed");
+        assert_eq!(s.about_seller(), 0, "a build asked");
+        // the payee's key, and beside it other words than the first read had
+        s.kem(PAYEE, 1, |v| v);
+        s.terms(501, class(50_000, 50_000), (0, 0));
+        s.tax_account(FEE);
+        forget(s.c());
+        named(s.review(&r).await, if built { PAYEE } else { TAX });
+        assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+        s.tax_account(TAX);
+        s.kem(TAX, 1, |v| v);
+        forget(s.c());
+        let v = s.review(&r).await;
+        assert_eq!(s.reads(), usize::from(!built), "built: {built}");
+        if built {
+            named(v, PAYEE);
+            continue;
+        }
+        let v = v.unwrap();
+        assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("1".into()));
+        assert_eq!(of(&v, "payment.taxAccount"), Some(hex(&s.ua(TAX))));
+        assert_eq!(of(&v, "payment.taxRateLo"), Some("100000".into()));
+        s.pay(&r, &v.confirm).await.unwrap();
+        assert_eq!(s.reads(), 1, "found once, then kept");
+    }
+}
+
 /// OPL-0007: what is asked by the prepare of a payment and by its quote is what the prepare of a payment asks that its note does not
 /// cover. The review refuses such a one, so it goes by the word of the payment that was shown.
 #[tokio::test(flavor = "multi_thread")]

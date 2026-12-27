@@ -1793,6 +1793,9 @@ fn main() {
     if let Err(f) = rt.block_on(main_inner(args, &mut step)) {
         let detail = match &f {
             Fail::Cli(_, d) => plain(d),
+            Fail::Sdk(SdkError::PayEnvelopeNoKey { ua }) => format!(
+                "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
+            ),
             Fail::Sdk(_) => String::new(),
         };
         if json {

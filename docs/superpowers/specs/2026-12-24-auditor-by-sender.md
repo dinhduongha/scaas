@@ -439,7 +439,11 @@ balance entry an auditor is named for: an ordinary transfer, single or multi-rec
   payment's legs with the tax parts ZTX-0032 names. A copy does not open when it does not decrypt within the
   bound the caller gave. It is reported so at its leg, with the other legs still returned: never as zero, never
   filled from another leg or from a public word, and never tried again with a wider bound by the call itself. No
-  other copy of the entry is opened, and the sender's memo is not read.
+  other copy of the entry is opened. **The sender's memo is never opened** (Change, controller call 2026-12-27, the
+  owner may override; this clause said "not read" before, which the call as built does not hold): the memo's stored
+  words are fetched with the entry's other words, the same request whatever the entry is. For an entry that stands
+  behind a pointer, the check that the words are one entry's needs the memo's length and its salt against the
+  record's. The words are used for that check alone, and nothing of the memo is in the answer.
 - **No oracle.** The requests of the call are decided by the location and by public words read at the block, are
   all made before any secret is used, and are the same whatever opens: a tax record's words are asked for every
   entry. After the reader has run the call makes no request. The result goes to the caller alone, and the SDK

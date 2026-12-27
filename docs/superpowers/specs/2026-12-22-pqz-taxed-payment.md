@@ -1972,11 +1972,22 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     the wallet learns from a refusal of the contract or of the service (`TaxAccountMismatch`, `TaxTermsMismatch`,
     `FeeFloorMismatch`, `ConfTaxClassRetired`, a key rotation, an auditor replacement) or from the landed state,
     or when the record is lost (a changed fee payee: the next point). The person is shown what changed and confirms
-    before the payment is encrypted anew from the new read. A new payment is a new read. What the record and the
-    payment's rows guarantee across retries, calls made at once and a lost record is
-    [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26): the record is kept
-    sealed under the payment's keyed name, the review writes it and a prepare only takes it, and while an attempt
-    may still land no other one is built.
+    before the payment is encrypted anew from the new read. A new payment is a new read. **One case more** (controller
+    call 2026-12-27; owner: no, the owner may override; SPECIFIED, for a later commit; the rule of
+    [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s case 5, the same class): where the read found no payment
+    KEM version for a UA that an envelope is sealed to and the payment has no operation, the next review makes the
+    whole read again, the same batch in the same requests under this read's own rule, and takes from it the missing
+    KEM versions alone, each with its record and what its signature is checked against. Every other word of the record
+    stays, so a tax account reassigned since keeps its first value, and a payment that has an operation never reads
+    for this case. Still no version: the refusal names the UA that has none and, for a tax account, the ways out: a
+    new payment id, or no envelope to it. A version found is a change: it is shown and waits for the person's
+    confirmation as any reread's. A prepare reads nothing: with a needed version missing from the kept record it is
+    `TaxReadUnconfirmed`. As built the review keeps the record before the envelope's key is checked, so the id stays
+    refused after the payee published a key; `pqz_tax_reread` then `pqz_tax_confirm` opens it, which no refusal and no
+    text says. What the record and the payment's rows guarantee across retries, calls made at once and a lost record
+    is [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26): the record is kept
+    sealed under the payment's keyed name, the review writes it and a prepare only takes it, and while an attempt may
+    still land no other one is built.
   - **A retry through a relayer with another hidden-fee UA is a changed input: one read of that UA's keys,
     and the person's confirmation** (the rule of the Zether routes). The fee payee is the caller's input (above)
     and the record holds the keys of the one it was read for. With a fee leg, a relayer whose fee UA is not in
