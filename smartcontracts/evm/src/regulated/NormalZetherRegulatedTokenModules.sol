@@ -893,6 +893,14 @@ contract NormalZetherRegulatedTokenZ is NormalZetherRegulatedTokenCore {
         return _transferEntryBody(entryRef);
     }
 
+    function creditAt(ZetherTypes.UA ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
+        return _creditAtBody(ua, pendingSeq);
+    }
+
+    function entryOrigin(bytes32 entryRef) external view onlyDelegated returns (bytes32 fromUA, uint64 counter) {
+        return _entryOriginBody(entryRef);
+    }
+
     function transferMemo(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {
         return _transferMemoBody(entryRef);
     }
@@ -932,10 +940,6 @@ contract NormalZetherRegulatedTokenZ is NormalZetherRegulatedTokenCore {
         returns (bytes memory envelope, uint64 kemVersion)
     {
         return _payEnvelopeBody(entryRef, role);
-    }
-
-    function taxedCreditAt(bytes32 ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
-        return _taxedCreditAtBody(ua, pendingSeq);
     }
 
     function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {

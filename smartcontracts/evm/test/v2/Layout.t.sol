@@ -197,8 +197,8 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.uaAuditors[U], z.uaGroups[U]) = (bytes32(uint256(0xf9aa)), 0xf9ab);
         (z.groupAuditors[7], z.entryAuditorUA[V]) = (bytes32(uint256(0xf9ac)), bytes32(uint256(0xf9ad)));
         // the taxed payment (ZTX-0023): the record and the credit index, appended
-        z.taxedEntries[V] = ZetherLib.TaxRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
-        z.taxedCredits[ZetherTypes.UA.wrap(U)][3] = V;
+        z.entryRecords[V] = ZetherLib.EntryRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
+        z.creditRefs[ZetherTypes.UA.wrap(U)][3] = V;
     }
 
     /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.

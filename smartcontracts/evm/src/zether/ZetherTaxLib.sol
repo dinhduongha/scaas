@@ -36,7 +36,7 @@ library ZetherTaxLib {
     uint8 internal constant KEM_FAMILY = 1;
     uint256 internal constant ENVELOPE_BYTES = 1680;
 
-    /// @dev `TaxRecord.flags`: the hidden fee leg, the auditor's copies, the envelope of each role.
+    /// @dev `EntryRecord.flags`: the hidden fee leg, the auditor's copies, the envelope of each role.
     uint8 internal constant FLAG_FEE_LEG = 1;
     uint8 internal constant FLAG_AUDITOR = 2;
     uint8 internal constant FLAG_ENVELOPE_PAYEE = 4;
@@ -181,7 +181,7 @@ library ZetherTaxLib {
         s.entryPtrs[entryRef] = SSTORE2.write(r);
         s.memos[entryRef] = bytes.concat(t.salt, t.sealedMemo);
         ZetherLib._auditorEntry(s, entryRef, abi.encode(t.net.cAud), auditorUA, auditorCheck);
-        _record(s.taxedEntries[entryRef], pp, t);
+        _record(s.entryRecords[entryRef], pp, t);
         emit IZetherToken.TransferBundles(entryRef, r);
         _paid(entryRef, pp, t);
     }
@@ -194,14 +194,13 @@ library ZetherTaxLib {
         bytes memory dOut,
         bytes32 entryRef
     ) private returns (bytes memory) {
-        ZetherLib._credit(s, to, abi.encode(l.cOut), dOut);
-        s.taxedCredits[to][s.acct[to].pendingSeq] = entryRef;
+        ZetherLib._creditRef(s, to, abi.encode(l.cOut), dOut, entryRef);
         return bytes.concat(abi.encode(l.yTo, l.cOut), dOut, abi.encode(l.cAud, l.dAud));
     }
 
     /// @dev The tax record; the present envelopes in one SSTORE2 contract, each with its version, told by the two flags.
     function _record(
-        ZetherLib.TaxRecord storage o,
+        ZetherLib.EntryRecord storage o,
         ZetherLib.Prepared memory pp,
         IZetherTaxToken.ZetherTaxPay calldata t
     ) private {
@@ -240,7 +239,7 @@ library ZetherTaxLib {
     // ------------------------------------------------------------------ the readers (ZTX-0023)
 
     function taxedEntry(bytes32 entryRef) public view returns (IZetherTaxToken.TaxedEntry memory e) {
-        ZetherLib.TaxRecord storage o = ZetherLib.$().taxedEntries[entryRef];
+        ZetherLib.EntryRecord storage o = ZetherLib.$().entryRecords[entryRef];
         uint8 f = o.flags;
         (e.fromUA, e.sendCounter, e.taxClass) = (o.fromUA, o.sendCounter, o.taxClass);
         (e.feeLeg, e.auditorOn) = (f & FLAG_FEE_LEG != 0, f & FLAG_AUDITOR != 0);
@@ -249,7 +248,7 @@ library ZetherTaxLib {
     }
 
     function payEnvelope(bytes32 entryRef, uint8 role) public view returns (bytes memory envelope, uint64 kemVersion) {
-        ZetherLib.TaxRecord storage o = ZetherLib.$().taxedEntries[entryRef];
+        ZetherLib.EntryRecord storage o = ZetherLib.$().entryRecords[entryRef];
         uint8 f = o.flags;
         if (role > 1 || f & (role == 0 ? FLAG_ENVELOPE_PAYEE : FLAG_ENVELOPE_TAX) == 0) return ("", 0);
         uint256 at = role == 1 && f & FLAG_ENVELOPE_PAYEE != 0 ? ENVELOPE_BYTES + 8 : 0;

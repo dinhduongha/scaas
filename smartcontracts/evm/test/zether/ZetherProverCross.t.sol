@@ -826,7 +826,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
         internal
         returns (bytes memory)
     {
-        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), seq);
+        bytes32 ref = tok.creditAt(u.ua, seq);
         string memory o = _cli("readTaxedCredit", _entryReq(u.x, ref, ""));
         assertEq(o.readString(".receiver"), who);
         assertEq(o.readString(string.concat(".", field)), vm.toString(v), "the amount of its own leg");
@@ -858,7 +858,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
 
     /// `u`'s envelope of the first payment opened with its KEM seed: the reference that was sealed.
     function _envelope(User memory u, uint8 role, bytes memory sent, uint64 version) internal {
-        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), 1);
+        bytes32 ref = tok.creditAt(u.ua, 1);
         (bytes memory env, uint64 v) = _x().payEnvelope(ref, role);
         assertEq(env, sent, "the envelope sent");
         assertEq(v, version);

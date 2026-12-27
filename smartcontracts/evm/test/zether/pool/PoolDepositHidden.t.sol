@@ -368,6 +368,11 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         );
         IZetherToken.AccountState memory a1 = NormalZetherToken(r.t).accountState(alice.ua);
         assertEq(a1.pendingSeq, NormalZetherToken(r.t).accountState(alice.ua).pendingSeq);
+        // PFS-0002: it credits nobody, so its reference has no origin; its record stands
+        bytes32 ref = _ref(NormalZetherToken(r.t), alice, a1.sendCounter - 1);
+        assertGt(NormalZetherToken(r.t).transferEntry(ref).length, 0, "control: it landed");
+        (bytes32 from,) = NormalZetherToken(r.t).entryOrigin(ref);
+        assertEq(from, 0, "no origin");
     }
 
     /// ZAP-0005's negative vector, second half: the row's `(t, transferProof)` through each plain transfer entry is refused

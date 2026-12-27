@@ -118,8 +118,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
             _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
         );
         assertGt(tok.transferEntry(r2).length, 0, "control: it landed");
-        IZetherTaxToken.TaxedEntry memory none;
-        assertEq(abi.encode(_x().taxedEntry(r2)), abi.encode(none), "a plain transfer");
+        IZetherTaxToken.TaxedEntry memory want;
+        (want.fromUA, want.sendCounter) = (aId, 2);
+        assertEq(abi.encode(_x().taxedEntry(r2)), abi.encode(want), "a plain transfer: its origin alone");
     }
 
     function _envelopeIs(bytes32 ref, uint8 role, bytes memory want, uint64 version) internal view {
@@ -163,20 +164,20 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         for (uint256 i; i < 3; ++i) {
             uint64 seq = tok.accountState(ZetherTypes.UA.wrap(ua[i])).pendingSeq;
             assertEq(seq, i == 0 ? 2 : 1);
-            assertEq(_x().taxedCreditAt(ua[i], seq), ref, "the credit's payment");
-            assertEq(_x().taxedCreditAt(ua[i], seq + 1), 0, "no later credit");
+            assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq), ref, "the credit's payment");
+            assertEq(tok.creditAt(ZetherTypes.UA.wrap(ua[i]), seq + 1), 0, "no later credit");
         }
-        assertEq(_x().taxedCreditAt(bId, 1), 0, "a shield's credit");
+        assertEq(tok.creditAt(bob.ua, 1), 0, "a shield's credit");
         User[] memory to = new User[](1);
         to[0] = bob;
         uint256[] memory v = new uint256[](1);
         v[0] = 10;
         Tx memory x = _proveMulti(tok, alice, to, v, BAL - 1105, _none(), ZetherTypes.TransferMode.HASH);
-        tok.mtxConfidentialTransferCompact(
+        bytes32 plain = tok.mtxConfidentialTransferCompact(
             _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
         );
         assertEq(tok.accountState(bob.ua).pendingSeq, 3, "control: credited");
-        assertEq(_x().taxedCreditAt(bId, 3), 0, "a plain transfer's credit");
+        assertEq(tok.creditAt(bob.ua, 3), plain, "a plain transfer's credit");
     }
 
     function test_supply_unchanged() public {

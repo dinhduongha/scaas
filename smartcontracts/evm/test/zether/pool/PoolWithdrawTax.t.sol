@@ -410,7 +410,7 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         for (uint256 i; i < 3; ++i) {
             uint64 seq = _pending(t10, us[i]).pendingSeq;
             assertGt(seq, 0, "control: credited");
-            assertEq(IZetherTaxToken(t10).taxedCreditAt(_id(us[i]), seq), 0, "no index");
+            assertEq(IZetherToken(t10).creditAt(us[i].ua, seq), 0, "no index");
         }
     }
 

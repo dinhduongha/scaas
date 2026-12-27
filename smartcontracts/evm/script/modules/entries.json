@@ -8447,6 +8447,52 @@
     "group": "K"
    },
    {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "b722039d",
     "sig": "transferMemo(bytes32)",
     "name": "transferMemo",
@@ -13150,6 +13196,52 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
    },
    {
     "sel": "b722039d",
@@ -34693,6 +34785,52 @@
     "group": "K"
    },
    {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "b722039d",
     "sig": "transferMemo(bytes32)",
     "name": "transferMemo",
@@ -35338,30 +35476,6 @@
      "role"
     ],
     "returns": "bytes memory envelope, uint64 kemVersion",
-    "ifaces": [
-     "IZetherTaxToken"
-    ],
-    "vis": "external",
-    "domain": "zether-tax",
-    "group": "Z"
-   },
-   {
-    "sel": "f6bd4704",
-    "sig": "taxedCreditAt(bytes32,uint64)",
-    "name": "taxedCreditAt",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 ua",
-     "uint64 pendingSeq"
-    ],
-    "names": [
-     "ua",
-     "pendingSeq"
-    ],
-    "returns": "bytes32 _p0",
     "ifaces": [
      "IZetherTaxToken"
     ],
@@ -40613,6 +40727,52 @@
     "group": "K"
    },
    {
+    "sel": "d11dd92c",
+    "sig": "creditAt(bytes32,uint64)",
+    "name": "creditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cac235f7",
+    "sig": "entryOrigin(bytes32)",
+    "name": "entryOrigin",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 fromUA, uint64 counter",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "b722039d",
     "sig": "transferMemo(bytes32)",
     "name": "transferMemo",
@@ -41518,30 +41678,6 @@
      "role"
     ],
     "returns": "bytes memory envelope, uint64 kemVersion",
-    "ifaces": [
-     "IZetherTaxToken"
-    ],
-    "vis": "external",
-    "domain": "zether-tax",
-    "group": "Z"
-   },
-   {
-    "sel": "f6bd4704",
-    "sig": "taxedCreditAt(bytes32,uint64)",
-    "name": "taxedCreditAt",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 ua",
-     "uint64 pendingSeq"
-    ],
-    "names": [
-     "ua",
-     "pendingSeq"
-    ],
-    "returns": "bytes32 _p0",
     "ifaces": [
      "IZetherTaxToken"
     ],

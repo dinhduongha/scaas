@@ -225,6 +225,13 @@ interface IZetherToken is IConfidentialToken {
     function transferEntry(bytes32 entryRef) external view returns (bytes memory R);
     /// @notice The sender memo of a commit-reveal entry (`17 + 40·M` bytes, CTR-ZTH-0050), empty otherwise.
     function transferMemo(bytes32 entryRef) external view returns (bytes memory);
+    /// @notice PFS-0001: the `entryRef` of the transfer whose leg was credit number `pendingSeq` of `account`; that leg is the one
+    ///         whose key's UA is `account`. 0 for a shield, a wrap-shield and a `pendingSeq` the account has not reached,
+    ///         and today for a pool payout.
+    function creditAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 entryRef);
+    /// @notice PFS-0002: the sender of the transfer `entryRef` and its `sendCounter` before that transfer, the two the
+    ///         reference is a hash of; both 0 for an unknown one and for a hidden pool deposit, which credits nobody.
+    function entryOrigin(bytes32 entryRef) external view returns (bytes32 fromUA, uint64 counter);
     /// @notice Σ of every `acc` and `pending` exponent (shielded units); `totalSupply()` counts public units only.
     function totalShielded() external view returns (uint256);
     function registered(ZetherTypes.UA account) external view returns (bool);

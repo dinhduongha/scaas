@@ -270,7 +270,7 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
 ///         the prover's). Four payments: direct, audited, both envelopes; direct, no auditor, a hidden fee leg; signed by
 ///         the payer and relayed for fee 0, audited; signed and relayed for `RELAY_FEE`, no auditor, the seller's own
 ///         tax account, a hidden fee leg. Every balance by decryption, the auditor's copies decrypted from the stored
-///         record, `taxedEntry`, `payEnvelope`, `taxedCreditAt` read back. The negatives change one thing each in a fifth payment that
+///         record, `taxedEntry`, `payEnvelope`, `creditAt` read back. The negatives change one thing each in a fifth payment that
 ///         lands in the simulation and is never sent. Writes `deployments/onchain-<net>-zethertaxbalance.json`. **UNAUDITED.**
 contract ZetherTaxBalance is ZetherTaxTokens {
     using stdJson for string;
@@ -545,8 +545,8 @@ contract ZetherTaxBalance is ZetherTaxTokens {
 
     function _creditIndex(uint256 u, bytes32 ref) private {
         uint64 seq = uint64(IZetherToken(t).accountState(ZetherTypes.UA.wrap(uas[u])).pendingSeq);
-        require(IZetherTaxToken(t).taxedCreditAt(uas[u], seq) == ref, "taxedCreditAt");
-        _onChain(t, abi.encodeCall(IZetherTaxToken.taxedCreditAt, (uas[u], seq)), "taxedCreditAt");
+        require(IZetherToken(t).creditAt(ZetherTypes.UA.wrap(uas[u]), seq) == ref, "creditAt");
+        _onChain(t, abi.encodeCall(IZetherToken.creditAt, (ZetherTypes.UA.wrap(uas[u]), seq)), "creditAt");
     }
 
     /// The auditor's copies decrypted from the stored record (`salt ‖ (yTo ‖ C_out ‖ D_out ‖ C_aud ‖ D_aud) per leg`).

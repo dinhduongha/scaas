@@ -1202,6 +1202,16 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function creditAt(ZetherTypes.UA, uint64) external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryOrigin(bytes32) external view returns (bytes32 fromUA, uint64 counter) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function transferMemo(bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }

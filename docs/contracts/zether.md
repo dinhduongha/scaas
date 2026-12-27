@@ -2133,6 +2133,8 @@ interface IZetherToken is IERC20MetaTx {  // target; built (P3): standalone, the
     function disclosure() external view returns (ITransferDisclosure);   // implementation immutable (CTR-ZTH-0043)
     function transferEntry(bytes32 entryRef) external view returns (bytes memory R);   // R from state (inline or SSTORE2), empty if unknown
     function transferMemo(bytes32 entryRef) external view returns (bytes memory);       // commit-reveal sender memo (CTR-ZTH-0050)
+    function creditAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 entryRef); // PFS-0001: the transfer behind a credit; 0 for a shield
+    function entryOrigin(bytes32 entryRef) external view returns (bytes32 fromUA, uint64 counter); // PFS-0002: who paid, at which counter
     function totalShielded() external view returns (uint256);
     function registered(ZetherTypes.UA account) external view returns (bool);
     function accountState(ZetherTypes.UA account) external view returns (AccountState memory);

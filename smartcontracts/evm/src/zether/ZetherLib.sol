@@ -101,10 +101,10 @@ library ZetherLib {
         /// @dev What an audited transfer records of its auditor (ABS-0008; absent: the shared auditor of epoch 0 on a token
         ///      created without bit 32, no reading on one created with it).
         mapping(bytes32 => AuditorMeta) entryAuditorMeta;
-        /// @dev The taxed payment's record (ZTX-0023; written and read by `ZetherTaxLib` on kinds 10 and 11 only).
-        mapping(bytes32 => TaxRecord) taxedEntries;
-        /// @dev `(ua, pendingSeq)` → the `entryRef` of the taxed payment whose leg was that credit; 0 for any other credit.
-        mapping(ZetherTypes.UA => mapping(uint64 => bytes32)) taxedCredits;
+        /// @dev Every transfer's origin (PFS-0002) and a taxed payment's record (ZTX-0023), by `entryRef`.
+        mapping(bytes32 => EntryRecord) entryRecords;
+        /// @dev `(ua, pendingSeq)` → the `entryRef` of the transfer whose leg was that credit (PFS-0001); 0 for a shield's.
+        mapping(ZetherTypes.UA => mapping(uint64 => bytes32)) creditRefs;
         /// @dev The token's auditor list by auditor UA (ABS-0003; `ZetherAuditorLib`). An entry is never removed.
         mapping(bytes32 => ListedAuditor) listedAuditors;
         /// @dev The assignments (ABS-0004): a UA's own auditor, a UA's group, a group's auditor; 0 for none.
@@ -130,10 +130,10 @@ library ZetherLib {
         bool shared;
     }
 
-    /// @notice A landed taxed payment (ZTX-0023), three words: the envelopes' SSTORE2 contract (0 without one), the class
-    ///         (0: not a taxed payment), the flags (`ZetherTaxLib.FLAG_*`) and the counter before the increment; the
-    ///         sender; `payId` (unwritten when 0). Never the words the class had.
-    struct TaxRecord {
+    /// @notice A landed transfer: the counter before the increment and the sender (PFS-0002). A taxed payment's too (ZTX-0023):
+    ///         the envelopes' SSTORE2 contract (0 without one), the class (0: not a taxed payment), the flags
+    ///         (`ZetherTaxLib.FLAG_*`) and `payId` (unwritten when 0). Never the words the class had.
+    struct EntryRecord {
         address envelopes;
         uint8 taxClass;
         uint8 flags;
@@ -536,9 +536,10 @@ library ZetherLib {
         ZetherTypes.UA to = uaOf(t.yTo);
         bytes memory dOut = abi.encode(t.dOut);
         _debit(c, s.acct[pp.from], abi.encode(t.cDeb), dOut, pp.fee);
-        _credit(s, to, abi.encode(t.cOut), dOut);
-        _payFee(s, pp);
         entryRef = _sent(s, c, pp);
+        _origin(s, entryRef, pp);
+        _creditRef(s, to, abi.encode(t.cOut), dOut, entryRef);
+        _payFee(s, pp);
         s.entries[entryRef] = bytes.concat(pp.salt, abi.encode(t.yTo, t.cOut, t.dOut, t.cAud));
         _auditorEntry(s, entryRef, abi.encode(t.cAud), auditorUA, auditorCheck);
         emit IConfidentialToken.ConfidentialTransfer(
@@ -628,9 +629,13 @@ library ZetherLib {
         ZetherStorage storage s = $();
         bytes memory dOut = abi.encode(t.dOut);
         _debit(c, s.acct[pp.from], abi.encode(t.cDeb), dOut, pp.fee);
-        if (!leg.on) _creditLegs(s, pp.to, t.legs, dOut);
-        _payFee(s, pp);
         entryRef = _sent(s, c, pp);
+        // a pool's hidden deposit credits nobody: no origin, no index (PFS-0002)
+        if (!leg.on) {
+            _origin(s, entryRef, pp);
+            _creditLegs(s, pp.to, t.legs, dOut, entryRef);
+        }
+        _payFee(s, pp);
         _storeRecord(s, entryRef, t, pp, dOut, mode);
         _auditorEntry(s, entryRef, abi.encode(t.legs[0].cAud), leg.auditorUA, leg.auditorCheck);
         ZetherTypes.UA[] memory to = pp.to;
@@ -653,10 +658,11 @@ library ZetherLib {
         ZetherStorage storage s,
         ZetherTypes.UA[] memory to,
         IZetherToken.ZetherLeg[] calldata legs,
-        bytes memory dOut
+        bytes memory dOut,
+        bytes32 entryRef
     ) private {
         for (uint256 j; j < to.length; ++j) {
-            _credit(s, to[j], abi.encode(legs[j].cOut), dOut);
+            _creditRef(s, to[j], abi.encode(legs[j].cOut), dOut, entryRef);
         }
     }
 
@@ -1246,6 +1252,20 @@ library ZetherLib {
         a.pendC = v.g1Add(_pt(a.pendC, p), cPt);
         if (dPt.length != 0) a.pendD = v.g1Add(_pt(a.pendD, p), dPt);
         a.pendingSeq += 1;
+    }
+
+    /// @dev `_credit` of a leg of `ref`, which its `pendingSeq` names from now on (PFS-0001).
+    function _creditRef(ZetherStorage storage s, ZetherTypes.UA ua, bytes memory cPt, bytes memory dPt, bytes32 ref)
+        internal
+    {
+        _credit(s, ua, cPt, dPt);
+        s.creditRefs[ua][s.acct[ua].pendingSeq] = ref;
+    }
+
+    /// @dev PFS-0002: the two words `entryRef` is a hash of (`entryRefOf`).
+    function _origin(ZetherStorage storage s, bytes32 entryRef, Prepared memory pp) private {
+        EntryRecord storage o = s.entryRecords[entryRef];
+        (o.fromUA, o.sendCounter) = (ZetherTypes.UA.unwrap(pp.from), pp.sendCounter);
     }
 
     /// @dev `acc += pending; pending = O; accSeq++`, only with a new credit. Never called by a transfer or an unshield.

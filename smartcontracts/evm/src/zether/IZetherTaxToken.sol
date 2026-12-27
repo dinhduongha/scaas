@@ -88,12 +88,11 @@ interface IZetherTaxToken {
         bytes calldata proof
     ) external returns (bytes32 entryRef);
 
-    /// @notice The record of the taxed payment `entryRef` (every field 0 for any other).
+    /// @notice The record of the taxed payment `entryRef`. Any other transfer: `fromUA` and `sendCounter` alone, as
+    ///         `IZetherToken.entryOrigin` gives them.
     function taxedEntry(bytes32 entryRef) external view returns (TaxedEntry memory);
     /// @notice The envelope of `role` (0 the payee's, 1 the tax account's) and its KEM version; empty and 0 without one.
     function payEnvelope(bytes32 entryRef, uint8 role) external view returns (bytes memory envelope, uint64 kemVersion);
-    /// @notice The taxed payment whose leg was credit number `pendingSeq` of `ua`; 0 for any other credit.
-    function taxedCreditAt(bytes32 ua, uint64 pendingSeq) external view returns (bytes32 entryRef);
 
     /// @notice The id of `Z_TX_TAX` (ZTX-0010), from the release's taxed verifier.
     function proofSystemIdTax() external view returns (bytes32);

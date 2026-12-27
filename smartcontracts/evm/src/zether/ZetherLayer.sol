@@ -540,6 +540,15 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherLib.$().memos[entryRef];
     }
 
+    function _creditAtBody(ZetherTypes.UA ua, uint64 pendingSeq) internal view returns (bytes32) {
+        return ZetherLib.$().creditRefs[ua][pendingSeq];
+    }
+
+    function _entryOriginBody(bytes32 entryRef) internal view returns (bytes32, uint64) {
+        ZetherLib.EntryRecord storage o = ZetherLib.$().entryRecords[entryRef];
+        return (o.fromUA, o.sendCounter);
+    }
+
     function _sendCounterBody(ZetherTypes.UA ua) internal view returns (uint256) {
         return ZetherLib.$().acct[ua].sendCounter;
     }
@@ -740,10 +749,6 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     function _payEnvelopeBody(bytes32 entryRef, uint8 role) internal view returns (bytes memory, uint64) {
         return ZetherTaxLib.payEnvelope(entryRef, role);
-    }
-
-    function _taxedCreditAtBody(bytes32 ua, uint64 pendingSeq) internal view returns (bytes32) {
-        return ZetherLib.$().taxedCredits[ZetherTypes.UA.wrap(ua)][pendingSeq];
     }
 
     /// @notice The statement view (ZTX-0011): `ZetherTaxLib`'s builder on this call's own arguments.
