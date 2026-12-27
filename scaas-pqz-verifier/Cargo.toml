@@ -56,6 +56,8 @@ pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
 scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["wallet", "mlock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# the record store (VS-0011, VS-0023): SQLite only, the bundled library, as scaas-node pins it; no migrations, no macros
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1"

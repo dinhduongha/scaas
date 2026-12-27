@@ -13,6 +13,7 @@ mod checks;
 pub mod http;
 mod key;
 pub mod lean;
+pub mod records;
 #[cfg(test)]
 mod wire;
 
