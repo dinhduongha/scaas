@@ -1290,12 +1290,12 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
 
     function _nowMin() private returns (uint64 v) {
         _minAmt(t10, 7);
-        (v,,) = IConfidentialTax(t10).confMinAmt();
+        (v,,,) = IConfidentialTax(t10).confMinAmt();
     }
 
     function _nowFloor() private returns (uint64 v) {
         _floors(t10, 0, 4);
-        (, v,,,) = IConfidentialTax(t10).confFeeFloors();
+        (, v,,,,) = IConfidentialTax(t10).confFeeFloors();
     }
 
     function _nowAccount() private returns (bytes32) {

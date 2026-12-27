@@ -535,6 +535,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -1585,6 +1586,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MP);
     }
 
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
+        _forwardView(_MP);
+    }
+
     function totalShielded() external view returns (uint256 _p0) {
         _forwardView(_MS);
     }
@@ -2002,6 +2007,14 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MR);
     }
 
+    function confTaxClassAt(uint8, uint16)
+        external
+        view
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        _forwardView(_MR);
+    }
+
     function liveTaxClassCount() external view returns (uint256 _p0) {
         _forwardView(_MR);
     }
@@ -2010,7 +2023,11 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forward(_MR);
     }
 
-    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version) {
+        _forwardView(_MR);
+    }
+
+    function confMinAmtAt(uint16) external view returns (uint64 minAmt, uint64 inForceFrom) {
         _forwardView(_MR);
     }
 
@@ -2021,8 +2038,19 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function confFeeFloors()
         external
         view
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
+        _forwardView(_MR);
+    }
+
+    function confFeeFloorsAt(uint16) external view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
         _forwardView(_MR);
     }
 

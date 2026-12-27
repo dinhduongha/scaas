@@ -649,7 +649,7 @@ sol! {
         struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed; }
         /// pay-meta-tax spec §6.2: `taxConfig()`, what the node reads to check a PERCENT tax before simulating.
         struct TaxConfig { bytes32 taxRecipient; bool enabled; uint32 ratePpm; uint32 pendingPpm; uint64 eta; uint32 effectivePpm;
-            uint64 noticePeriod; }
+            uint64 noticePeriod; uint16 rateVersion; }
         event AccountFrozen(bytes32 indexed account, bytes32 indexed ref, bytes32 recordId, uint64 until);
         event AccountUnfrozen(bytes32 indexed account, bytes32 indexed ref);
         event ForcedTransfer(bytes32 indexed recordId, bytes32 indexed from, bytes32 indexed to, uint256 amount);
@@ -718,6 +718,7 @@ sol! {
         function setTaxRate(uint32 ratePpm, bytes32 chainUid_) external;
         function setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_) external;
         function taxConfig() external view returns (TaxConfig);
+        function taxRateAt(uint16 version) external view returns (uint32 ratePpm, uint64 inForceFrom);
         function mtxPayWithTax(UAMetaTransfer t, uint8 taxMode, uint256 tax, UASig auth, PayMeta meta) external returns (bool);
         function payWithTax(bytes32 to, uint256 amount, uint8 taxMode, uint256 tax, bytes32 entryRef, PayMeta meta)
             external returns (bool);
@@ -1434,8 +1435,8 @@ mod tests {
     fn regulated_interface_id_is_the_xor_of_its_functions() {
         // CTR-GOV-0028: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
         // 3zb + 3zc (the twelve regulated entries take the holder's chain word): 0xbf2cb59a -> 0xc28996b2, the forge artifact's
-        // methodIdentifiers XORed
-        assert_eq!(regulated_interface_id(), [0xc2, 0x89, 0x96, 0xb2]);
+        // methodIdentifiers XORed; PFS-0014, + taxRateAt(uint16) (0xeba931ff): 0xc28996b2 -> 0x2920a74d
+        assert_eq!(regulated_interface_id(), [0x29, 0x20, 0xa7, 0x4d]);
     }
 
     /// Group 3g (spec §7.3): the PQZ key-version reverts decode by name and classify; another revert is none of them.

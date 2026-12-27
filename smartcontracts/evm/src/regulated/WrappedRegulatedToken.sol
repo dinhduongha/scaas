@@ -329,6 +329,7 @@ interface IWrappedRegulatedTokenAbi {
     error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
@@ -1057,6 +1058,11 @@ contract WrappedRegulatedToken is WrappedRegulatedTokenCore, IWrappedRegulatedTo
     }
 
     function taxConfig() external view returns (IRegulatedToken.TaxConfig memory c) {
+        _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
         _forwardView(_MP);
         assembly ("memory-safe") { revert(0, 0) }
     }

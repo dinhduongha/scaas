@@ -263,7 +263,8 @@ Storage (namespace `scaas.regulated`, ERC-7201, pinned in `test/v2/layout/namesp
 | +2 | `termsHash` |
 | +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool`, slot b `recordId` (the hot path reads slot a only) |
 | +4 | `mapping(bytes32 recordId ⇒ OrderRecord)`: `subject`, `beneficiary`, `freezeUntil u64 ‖ revoked`, `maxAmount`, `executed`, `orderId`, `documentHash` (written only when one was given), `reasonRef` (written by the revocation) |
-| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta, version}` ([CTR-AS-0019](#CTR-AS-0019)) |
+| +13 to +16 | a row per version: a tax class's words, `minAmt`, the fee floors, the public rate, each with the time from which it is in force ([PFS-0010](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0010)) |
 
 ### 2.3 Interface
 
@@ -644,8 +645,10 @@ once; floor rounding** (owner O10, Q3, Q9, pay-meta-tax PT-5). `setTaxRate(uint3
 `TaxRateInvalid`): a matured pending folds in first; a value at or below the effective rate applies at once and clears the
 pending; a higher one waits `eta = now + noticePeriod` (the factory's `noticePeriod()`, 0 possible on a test chain; shown, never
 promised) and a later decrease cancels it. `setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_)` (bit 23, immediate, Q4): not 0, a pool or the token
-(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the one view.
-Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta}`; `RegulatedParams.taxRecipient ≠ 0` iff
+(`TaxRecipientInvalid`), a derived id registered SIGNING, not frozen and passing `R` at set time. `taxConfig()` is the view of now;
+`taxRateAt(uint16 version)` gives the rate of an earlier version and the time from which it was in force
+([PFS-0014](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0014); BUILT, UNAUDITED), and `taxConfig().rateVersion` the
+version in force. Storage `scaas.regulated` +5 `taxRecipient`, +6 `TaxRate {ratePpm, pendingPpm, eta, version}`; `RegulatedParams.taxRecipient ≠ 0` iff
 bit 23 at creation. Router ops `mtxSetTaxRate`, `mtxSetTaxRecipient` (fee 0). **Accepted limitation (O14):** the router's
 open-mode relay fee stays on kinds 8–13; a frozen relayer can still collect a fee the router forwards, because the fee-leg check
 reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRate_*`, `test_setTaxRecipient_*`),

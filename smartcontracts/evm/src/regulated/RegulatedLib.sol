@@ -12,6 +12,7 @@ import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {SigCheck} from "../common/SigCheck.sol";
+import {Versions} from "../common/Versions.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {IComplianceRegistry} from "./IComplianceRegistry.sol";
@@ -74,8 +75,15 @@ library RegulatedLib {
         uint32 pendingFeeRateLo;
         uint64 pendingFeeFloor;
         uint64 feeFloorsEta;
+        uint16 minAmtVersion;
+        uint16 feeFloorsVersion;
         bytes32 defaultTaxAccount; // +11
         mapping(bytes32 seller => bytes32) taxAccounts; // +12: 0 the default
+        // a row per version of the four words' settings (PFS-0010, PFS-0014), written by the setter, never after it was in force
+        mapping(uint8 taxClass => mapping(uint16 version => ClassRow)) taxClassRows; // +13
+        mapping(uint16 version => MinAmtRow) minAmtRows; // +14
+        mapping(uint16 version => FeeFloorsRow) feeFloorsRows; // +15
+        mapping(uint16 version => TaxRateRow) taxRateRows; // +16
     }
 
     /// @dev PTX-0006: a class's terms, the pending ones with their `eta` (0: none), its retirement time (0: none). Three slots.
@@ -84,6 +92,33 @@ library RegulatedLib {
         IConfidentialTax.TaxTerms pending;
         uint64 eta;
         uint64 retiresAt;
+        uint16 version;
+    }
+
+    /// @dev `TaxTerms` and the time from which they are in force, in one word (a 48-bit time).
+    struct ClassRow {
+        uint8 mode;
+        uint32 taxRateLo;
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        uint64 taxCap;
+        uint48 inForceFrom;
+    }
+
+    struct MinAmtRow {
+        uint64 minAmt;
+        uint64 inForceFrom;
+    }
+
+    struct FeeFloorsRow {
+        uint32 feeRateLo;
+        uint64 feeFloor;
+        uint64 inForceFrom;
+    }
+
+    struct TaxRateRow {
+        uint32 ratePpm;
+        uint64 inForceFrom;
     }
 
     // keccak256(abi.encode(uint256(keccak256("scaas.regulated")) - 1)) & ~bytes32(uint256(0xff))
@@ -287,10 +322,20 @@ library RegulatedLib {
         if (ratePpm > 1_000_000) revert IRegulatedToken.TaxRateInvalid(ratePpm);
         IRegulatedToken.TaxRate storage t = $().taxRate;
         uint32 eff = effectiveRate();
-        uint64 at = uint64(block.timestamp);
-        if (ratePpm <= eff) (t.ratePpm, t.pendingPpm, t.eta) = (ratePpm, 0, 0);
-        else (t.ratePpm, t.pendingPpm, t.eta) = (eff, ratePpm, at += IOpenFactory(factory).noticePeriod());
-        emit IRegulatedToken.TaxRateSet(ratePpm, at);
+        uint64 eta = ratePpm <= eff ? 0 : uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
+        (uint16 version, uint16 row, uint64 from) = Versions.next(t.version, t.eta, eta);
+        (t.ratePpm, t.pendingPpm) = eta == 0 ? (ratePpm, uint32(0)) : (eff, ratePpm);
+        (t.eta, t.version) = (eta, version);
+        $().taxRateRows[row] = TaxRateRow(ratePpm, from);
+        emit IRegulatedToken.TaxRateSet(ratePpm, from);
+    }
+
+    /// @notice PFS-0014: the rate of `version` and its time, 0 and 0 for a version that never was in force.
+    function rateAt(uint16 version) internal view returns (uint32, uint64) {
+        IRegulatedToken.TaxRate storage t = $().taxRate;
+        if (version > Versions.inForce(t.version, t.eta)) return (0, 0);
+        TaxRateRow storage w = $().taxRateRows[version];
+        return (w.ratePpm, w.inForceFrom);
     }
 
     /// @notice Spec §5.3 step 3-4: the mode (1 PERCENT, 2 AMOUNT), `tax <= value`, PERCENT `tax == floor(value x rate /

@@ -25,9 +25,11 @@ interface IRegulatedToken {
         uint32 ratePpm;
         uint32 pendingPpm;
         uint64 eta;
+        uint16 version;
     }
 
-    /// @notice `taxConfig()` (one struct view, B-1).
+    /// @notice `taxConfig()` (one struct view, B-1). `rateVersion` is the version of `effectivePpm` (PFS-0014); a waiting rate is
+    ///         that number plus 1.
     struct TaxConfig {
         bytes32 taxRecipient;
         bool enabled;
@@ -36,6 +38,7 @@ interface IRegulatedToken {
         uint64 eta;
         uint32 effectivePpm;
         uint64 noticePeriod;
+        uint16 rateVersion;
     }
 
     /// @notice One account's freeze (spec §2.3): slot a `until ‖ episodeStart ‖ issuerCooldownUntil ‖ recordBacked`, slot b.
@@ -178,6 +181,8 @@ interface IRegulatedToken {
     /// @notice Bit 23: not 0, a pool or the token; a derived id registered SIGNING; not frozen and eligible (`R`).
     function setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_) external;
     function taxConfig() external view returns (TaxConfig memory);
+    /// @notice PFS-0014: the rate of `version` and the time from which it is in force; both 0 for a version that never was.
+    function taxRateAt(uint16 version) external view returns (uint32 ratePpm, uint64 inForceFrom);
     /// @notice Bits 0 (`PAYABLE`) and 23: a payment with its tax, signed `UAPayWithTax` by `t.from` (spec §5.3).
     function mtxPayWithTax(
         MetaTxLib.UAMetaTransfer calldata t,
@@ -233,13 +238,14 @@ interface IConfidentialTax {
     }
 
     /// @notice A tax class: its terms in force, the pending ones (all 0 when none) with their `eta`, its retirement time (0:
-    ///         none; retired once it passed).
+    ///         none; retired once it passed), the version of the terms in force (PFS-0010; a waiting change is that number plus 1).
     struct ConfTaxClass {
         uint8 taxClass;
         TaxTerms terms;
         TaxTerms pending;
         uint64 eta;
         uint64 retiresAt;
+        uint16 version;
     }
 
     event ConfTaxClassSet(uint8 indexed taxClass, TaxTerms previous, TaxTerms next, uint64 eta);
@@ -287,16 +293,38 @@ interface IConfidentialTax {
     function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external;
     function confTaxClasses() external view returns (ConfTaxClass[] memory);
     function confTaxClass(uint8 taxClass) external view returns (ConfTaxClass memory);
+    /// @notice PFS-0010: the terms of a class's `version` and the time from which they are in force, of a retired class too; all
+    ///         0 for a version that never was in force (a waiting change's, an unknown class's).
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        returns (TaxTerms memory terms, uint64 inForceFrom);
     function liveTaxClassCount() external view returns (uint256);
     /// @notice Bit 23 (PTX-0005): the floor on the net amount of every taxed payment, `≤ maxShielded`; a raise waits.
     function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
-    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta);
+    /// @notice `version` is that of `minAmt`, the value in force; a waiting change is that number plus 1.
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version);
+    /// @notice PFS-0010, as `confTaxClassAt`.
+    function confMinAmtAt(uint16 version) external view returns (uint64 minAmt, uint64 inForceFrom);
     /// @notice Bit 33 `RELAY_FEE_MIN` (PTX-0007): the two floors of a hidden relayer fee, not both non-zero; a raise waits.
     function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
+    /// @notice `version` is that of the pair in force; a waiting change is that number plus 1.
     function confFeeFloors()
         external
         view
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta);
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        );
+    /// @notice PFS-0010, as `confTaxClassAt`.
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom);
     /// @notice Bit 23 (PTX-0008): the tax account of every seller without an entry of its own.
     function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external;
     function confTaxAccount() external view returns (bytes32);

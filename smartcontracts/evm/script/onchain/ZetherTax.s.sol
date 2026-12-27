@@ -90,8 +90,8 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
         require(k[0].terms.taxRateLo == 80_000 && k[0].terms.taxRateHi == 80_000, "class 1: T1");
         require(k[1].terms.taxRateLo == 50_000 && k[1].terms.taxRateHi == 100_000, "class 2: T2");
         require(k[2].terms.taxFloor == 5 && k[2].eta == 0, "class 3: T3");
-        (uint64 m,,) = c.confMinAmt();
-        (uint32 r, uint64 f,,,) = c.confFeeFloors();
+        (uint64 m,,,) = c.confMinAmt();
+        (uint32 r, uint64 f,,,,) = c.confFeeFloors();
         require(m == 10 && r == 0 && f == 2, "confMinAmt, confFeeFloors");
     }
 
@@ -379,8 +379,8 @@ contract ZetherTaxBalance is ZetherTaxTokens {
 
     function _terms(TaxIn memory p) private view returns (string memory r) {
         IConfidentialTax.TaxTerms memory w = IConfidentialTax(t).confTaxClass(p.cls).terms;
-        (uint64 m,,) = IConfidentialTax(t).confMinAmt();
-        (uint32 rate, uint64 floor,,,) = IConfidentialTax(t).confFeeFloors();
+        (uint64 m,,,) = IConfidentialTax(t).confMinAmt();
+        (uint32 rate, uint64 floor,,,,) = IConfidentialTax(t).confFeeFloors();
         if (p.fee == 0) (rate, floor) = (0, 0);
         r = string.concat(',"terms":{', _qn("taxRateLo", w.taxRateLo), ",", _qn("taxFloor", w.taxFloor));
         r = string.concat(r, ",", _qn("taxRateHi", w.taxRateHi), ",", _qn("taxCap", w.taxCap), ",", _qn("minAmt", m));
@@ -423,8 +423,8 @@ contract ZetherTaxBalance is ZetherTaxTokens {
     function _words(IZetherTaxToken.ZetherTaxPay memory x, TaxIn memory p) private view {
         IConfidentialTax.TaxTerms memory w = IConfidentialTax(t).confTaxClass(p.cls).terms;
         (x.taxRateLo, x.taxFloor, x.taxRateHi, x.taxCap) = (w.taxRateLo, w.taxFloor, w.taxRateHi, w.taxCap);
-        (x.minAmt,,) = IConfidentialTax(t).confMinAmt();
-        if (p.fee != 0) (x.feeRateLo, x.feeFloor,,,) = IConfidentialTax(t).confFeeFloors();
+        (x.minAmt,,,) = IConfidentialTax(t).confMinAmt();
+        if (p.fee != 0) (x.feeRateLo, x.feeFloor,,,,) = IConfidentialTax(t).confFeeFloors();
     }
 
     function _points(IZetherTaxToken.ZetherTaxPay memory x, TaxIn memory p, string memory out) private view {
@@ -799,8 +799,8 @@ contract ZetherTaxPool is ZetherTaxTokens {
 
     function _payTerms(PoolTaxIn memory i) private view returns (string memory r) {
         IConfidentialTax.TaxTerms memory w = IConfidentialTax(pt).confTaxClass(i.cls).terms;
-        (uint64 m,,) = IConfidentialTax(pt).confMinAmt();
-        (uint32 rate, uint64 floor,,,) = IConfidentialTax(pt).confFeeFloors();
+        (uint64 m,,,) = IConfidentialTax(pt).confMinAmt();
+        (uint32 rate, uint64 floor,,,,) = IConfidentialTax(pt).confFeeFloors();
         if (i.hiddenFee == 0) (rate, floor) = (0, 0);
         r = string.concat(_fn("taxClass", i.cls), _fn("taxRateLo", w.taxRateLo), _fn("taxFloor", w.taxFloor));
         r = string.concat(r, _fn("taxRateHi", w.taxRateHi), _fn("taxCap", w.taxCap), _fn("minAmt", m));

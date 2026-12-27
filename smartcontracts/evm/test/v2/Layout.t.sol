@@ -112,20 +112,27 @@ contract NamespaceProbe is UAMetaTxBase {
             V, U, 0xca, true, 0xcb, 0xcc, bytes32(uint256(0x38)), bytes32(uint256(0x39)), bytes32(uint256(0x3a))
         );
         // pay-meta-tax T39 (spec §6.2): +5 `taxRecipient`, +6 `TaxRate`
-        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf));
+        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf, 0x3b));
         r.listFlags[U] = 0xce; // round 3s (spec 2026-11-10-token-lists.md §4.1, §8): +7 `listFlags`, appended
         // the taxed confidential payment (PTX-0005 to PTX-0008): +8 .. +12, appended
         r.taxClasses[3] = RegulatedLib.TaxClassState(
             IConfidentialTax.TaxTerms(0x21, 0x22, 0x23, 0x24, 0x25),
             IConfidentialTax.TaxTerms(0x26, 0x27, 0x28, 0x29, 0x2a),
             0x2b,
-            0x2c
+            0x2c,
+            0x3c
         );
         (r.usedTaxClasses, r.minAmt, r.pendingMinAmt, r.minAmtEta) = (0x2d, 0x2e, 0x2f, 0x30);
         (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor, r.feeFloorsEta) =
         (0x31, 0x32, 0x33, 0x34, 0x35);
         r.defaultTaxAccount = bytes32(uint256(0x36));
         r.taxAccounts[U] = bytes32(uint256(0x37));
+        // the versions of the tax words (PFS-0013): the numbers in free bytes, +13 .. +16 appended
+        (r.minAmtVersion, r.feeFloorsVersion) = (0x3d, 0x3e);
+        r.taxClassRows[3][5] = RegulatedLib.ClassRow(0x3f, 0x40, 0x41, 0x42, 0x43, 0x44);
+        r.minAmtRows[5] = RegulatedLib.MinAmtRow(0x45, 0x46);
+        r.feeFloorsRows[5] = RegulatedLib.FeeFloorsRow(0x47, 0x48, 0x49);
+        r.taxRateRows[5] = RegulatedLib.TaxRateRow(0x4a, 0x4b);
         // plan T19c (no-decryption-oracle spec §4.4, §4.7): `scaas.pqz` and `scaas.zether`, read by `ua-rs` from the pin
         PqzCore.PqzStorage storage q = PqzCore.$();
         (q.pqz, q.disclosureMode, q.auditorMode, q.verifier) =

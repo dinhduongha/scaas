@@ -50,17 +50,21 @@ contract GroupsTest is Test {
         "unfreeze",
         "unpause"
     ];
-    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008): R too, on kinds 10 to 13 only.
-    string[13] internal confTaxNames = [
+    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008) and its versions (PFS-0010): R
+    /// too, on kinds 10 to 13 only.
+    string[16] internal confTaxNames = [
         "setConfTaxClass",
         "retireConfTaxClass",
         "confTaxClasses",
         "confTaxClass",
+        "confTaxClassAt",
         "liveTaxClassCount",
         "setConfMinAmt",
         "setConfFeeFloors",
         "confMinAmt",
+        "confMinAmtAt",
         "confFeeFloors",
+        "confFeeFloorsAt",
         "setConfTaxAccount",
         "setTaxAccountOf",
         "confTaxAccount",

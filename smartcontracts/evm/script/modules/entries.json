@@ -26864,6 +26864,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "18160ddd",
     "sig": "totalSupply()",
     "name": "totalSupply",
@@ -30166,6 +30188,28 @@
     "params": [],
     "names": [],
     "returns": "IRegulatedToken.TaxConfig memory c",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
     "ifaces": [
      "IRegulatedToken"
     ],
@@ -34470,6 +34514,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -34914,6 +34980,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -34965,7 +35055,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -35009,7 +35121,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -40282,6 +40416,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -41004,6 +41160,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -41055,7 +41235,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -41099,7 +41301,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -45368,6 +45592,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -46874,6 +47120,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -46925,7 +47195,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -46969,7 +47261,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -51992,6 +52306,28 @@
     "group": "P"
    },
    {
+    "sel": "eba931ff",
+    "sig": "taxRateAt(uint16)",
+    "name": "taxRateAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 ratePpm, uint64 inForceFrom",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "pay",
+    "group": "P"
+   },
+   {
     "sel": "516b9ff0",
     "sig": "totalShielded()",
     "name": "totalShielded",
@@ -53822,6 +54158,30 @@
     "group": "R"
    },
    {
+    "sel": "8a30aba5",
+    "sig": "confTaxClassAt(uint8,uint16)",
+    "name": "confTaxClassAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass",
+     "uint16 version"
+    ],
+    "names": [
+     "taxClass",
+     "version"
+    ],
+    "returns": "IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
     "sel": "6d7af90f",
     "sig": "liveTaxClassCount()",
     "name": "liveTaxClassCount",
@@ -53873,7 +54233,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "21d78573",
+    "sig": "confMinAmtAt(uint16)",
+    "name": "confMinAmtAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint64 minAmt, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],
@@ -53917,7 +54299,29 @@
     "guard": "",
     "params": [],
     "names": [],
-    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta, uint16 version",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "29cce9a7",
+    "sig": "confFeeFloorsAt(uint16)",
+    "name": "confFeeFloorsAt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint16 version"
+    ],
+    "names": [
+     "version"
+    ],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom",
     "ifaces": [
      "IConfidentialTax"
     ],

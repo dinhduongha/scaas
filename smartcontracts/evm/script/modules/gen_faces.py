@@ -211,6 +211,8 @@ W3L_ERRORS = [
 ]
 # Round 3r (spec 2026-11-10-admin-not-owner.md §5.3, Fable P1-1): what `RegulatedLib.init` raises since, on 8-13
 REG3R_ERRORS = ["    error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);"]
+# PFS-0010, PFS-0014 (`Versions`): a tax setter whose change would need version 65,536, on 8-13
+VERSION_ERRORS = ["    error VersionsExhausted();"]
 # Round 3s (spec 2026-11-10-token-lists.md §7, CTR-GOV-0024): the lists' events and errors on 8-13 (`RegulatedLib`, `RegulatedBase`)
 REG3S_EVENTS = [
     "    event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);",
@@ -403,7 +405,7 @@ def abi_iface(k):
     er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS + GOV_LIB_ERRORS + REGISTRY_ERRORS
     ev += LEVEL_EVENTS
     if REG(k):
-        er += REG3R_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
+        er += REG3R_ERRORS + VERSION_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
         ev += REG3S_EVENTS
     if k.startswith("Normal"):
         er += RESCUE_ERRORS

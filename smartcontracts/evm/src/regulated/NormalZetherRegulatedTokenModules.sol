@@ -366,6 +366,10 @@ contract NormalZetherRegulatedTokenP is NormalZetherRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title NormalZetherRegulatedTokenT: the body module T of NormalZetherRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1071,6 +1075,15 @@ contract NormalZetherRegulatedTokenR is NormalZetherRegulatedTokenCore {
         return _confTaxClassBody(taxClass);
     }
 
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        return _confTaxClassAtBody(taxClass, version);
+    }
+
     function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
         return _liveTaxClassCountBody();
     }
@@ -1079,8 +1092,17 @@ contract NormalZetherRegulatedTokenR is NormalZetherRegulatedTokenCore {
         _setConfMinAmtBody(minAmt, chainUid_);
     }
 
-    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+    function confMinAmt()
+        external
+        view
+        onlyDelegated
+        returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version)
+    {
         return _confMinAmtBody();
+    }
+
+    function confMinAmtAt(uint16 version) external view onlyDelegated returns (uint64 minAmt, uint64 inForceFrom) {
+        return _confMinAmtAtBody(version);
     }
 
     function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
@@ -1091,9 +1113,25 @@ contract NormalZetherRegulatedTokenR is NormalZetherRegulatedTokenCore {
         external
         view
         onlyDelegated
-        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
     {
         return _confFeeFloorsBody();
+    }
+
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom)
+    {
+        return _confFeeFloorsAtBody(version);
     }
 
     function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
