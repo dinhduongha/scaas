@@ -327,6 +327,7 @@ interface INormalZetherTokenAbi {
     error PoolSinkKey();
     error BadSigma();
     error PageTooLarge(uint256 n);
+    error NullifierZero();
     error BadProof();
     error PrecompileMissing();
     error PayToZero();

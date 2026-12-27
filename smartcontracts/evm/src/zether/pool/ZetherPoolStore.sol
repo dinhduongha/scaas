@@ -79,7 +79,7 @@ library ZetherPoolStore {
         bytes32[30] roots;
         mapping(uint256 => bytes32) leaves;
         // ZAP-0008
-        mapping(bytes32 => uint256) nullifiers; // kind (8) ‖ changeIndex (32) ‖ w (64) ‖ fee (64), from the low byte
+        mapping(bytes32 => uint256) nullifiers; // kind (8) ‖ changeIndex (32) ‖ w (64) ‖ fee (64) ‖ a ragequit's depositIndex (32), from the low byte
         mapping(bytes32 => bytes32) withdrawMemos;
         mapping(uint256 => bytes32) spends;
         // ZAP-0010, ZAP-0012, ZAP-0018

@@ -656,6 +656,7 @@ library ZetherPoolLib {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         uint256 x = l.nullifiers[nf];
         (r.kind, r.changeIndex, r.amount, r.fee) = (uint8(x), uint32(x >> 8), uint64(x >> 40), uint64(x >> 104));
+        r.depositIndex = uint32(x >> 168);
         r.withdrawMemo = l.withdrawMemos[nf];
     }
 

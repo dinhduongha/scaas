@@ -402,16 +402,25 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         _pay(c);
     }
 
-    /// ZTX-0023: the balance entry's index of a credit answers 0 for a pool payment's: the pool keeps none by receiver.
-    function test_creditIndex_poolPaymentHasNone() public {
+    /// PFS-0007: each leg's credit is indexed by the payment's nullifier (0 before the round), and the record under it holds the
+    /// leg of the receiver's own key with its amount, no log read; no transfer has that word.
+    function test_creditIndex_poolPaymentNamesItsNullifier() public {
         TCall memory c = _ready("t1_c_both");
         _pay(c);
         User[3] memory us = [bob, taxU, dave];
         for (uint256 i; i < 3; ++i) {
             uint64 seq = _pending(t10, us[i]).pendingSeq;
             assertGt(seq, 0, "control: credited");
-            assertEq(IZetherToken(t10).creditAt(us[i].ua, seq), 0, "no index");
+            bytes32 nf = IZetherToken(t10).creditAt(us[i].ua, seq);
+            assertEq(nf, c.p.nullifier, "the payment's nullifier");
+            assertEq(_pool(t10).poolNullifier(nf).kind, ZetherPoolTypes.SPEND_PAY_WITH_TAX, "a spend's record");
+            (bytes32 from,) = IZetherToken(t10).entryOrigin(nf);
+            assertEq(from, 0, "no transfer's");
+            _readsLeg(_tx(t10).poolTaxed(nf).creditRecord, i, us[i], i == 0 ? NET : i == 1 ? 60 : 5);
         }
+        c.p.nullifier = 0;
+        vm.expectRevert(IZetherPool.NullifierZero.selector);
+        _pay(c);
     }
 
     /// ZPX-0012 on circuit 15: the delivery and the auditor link read back equal the call's, the delivery names the change's

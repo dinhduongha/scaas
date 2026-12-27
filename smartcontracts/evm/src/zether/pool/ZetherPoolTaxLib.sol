@@ -137,6 +137,7 @@ library ZetherPoolTaxLib {
         if (uint256(p.nullifier) >= R || uint256(p.changeLeaf) >= R || uint256(p.wMemo) >= R) {
             revert IZetherPool.NotAField();
         }
+        if (p.nullifier == 0) revert IZetherPool.NullifierZero(); // PFS-0007
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         if (l.nextIndex >> ZetherPoolLib.DEPTH != 0) revert IZetherPool.TreeFull();
         if (!ZetherPoolLib._rootKnown(p.root)) revert IZetherPool.UnknownRoot();
@@ -392,18 +393,20 @@ library ZetherPoolTaxLib {
         ZetherPoolTypes.ZetherPoolTaxCredit calldata credit
     ) private {
         bytes memory dW = abi.encode(credit.dW);
-        bytes memory r = bytes.concat(_creditLeg(p.payee, credit.net, dW), _creditLeg(p.taxAccount, credit.tax, dW));
-        if (p.feePayee != 0) r = bytes.concat(r, _creditLeg(p.feePayee, credit.relayFee, dW));
+        bytes memory r = bytes.concat(
+            _creditLeg(p.payee, credit.net, dW, p.nullifier), _creditLeg(p.taxAccount, credit.tax, dW, p.nullifier)
+        );
+        if (p.feePayee != 0) r = bytes.concat(r, _creditLeg(p.feePayee, credit.relayFee, dW, p.nullifier));
         ZetherPoolStore.$().poolTaxCredits[p.nullifier] =
             ZetherPoolStore.TaxCredit(SSTORE2.write(r), ZetherLib.$().auditorEpoch);
     }
 
-    /// @dev One credit: `pending += (c, dW)`; returns the leg's part of the record.
-    function _creditLeg(bytes32 ua, ZetherPoolTypes.ZetherPoolTaxCreditLeg calldata c, bytes memory dW)
+    /// @dev One credit: `pending += (c, dW)`, indexed by the nullifier `nf` (PFS-0007); returns the leg's part of the record.
+    function _creditLeg(bytes32 ua, ZetherPoolTypes.ZetherPoolTaxCreditLeg calldata c, bytes memory dW, bytes32 nf)
         private
         returns (bytes memory)
     {
-        ZetherLib._credit(ZetherLib.$(), ZetherTypes.UA.wrap(ua), abi.encode(c.c), dW);
+        ZetherLib._creditRef(ZetherLib.$(), ZetherTypes.UA.wrap(ua), abi.encode(c.c), dW, nf);
         return bytes.concat(abi.encode(_key(ua), c.c), dW, abi.encode(c.cA, c.dA));
     }
 

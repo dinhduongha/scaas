@@ -427,6 +427,7 @@ interface INormalZetherRegulatedTokenAbi {
     error PoolSinkKey();
     error BadSigma();
     error PageTooLarge(uint256 n);
+    error NullifierZero();
     error BadProof();
     error PrecompileMissing();
     error ConfTaxClassUnknown(uint8 taxClass);

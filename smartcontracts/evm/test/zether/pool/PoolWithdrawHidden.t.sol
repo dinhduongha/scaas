@@ -71,6 +71,9 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
             _send(r);
             ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(r.t).poolNullifier(r.w.nullifier);
             assertEq(n.kind, ZetherPoolTypes.SPEND_WITHDRAW_HIDDEN, "kind 3");
+            assertEq(
+                NormalZetherToken(r.t).creditAt(alice.ua, a0.pendingSeq + 1), r.w.nullifier, "the credit's nullifier"
+            );
             assertEq(n.changeIndex, n0, "changeIndex");
             assertEq(n.amount, 0, "no public amount");
             assertEq(n.fee, 5, "fee");
@@ -280,6 +283,9 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         r = _hrow(0);
         r.w.wMemo = bytes32(R);
         _expect(r, _sel(IZetherPool.NotAField.selector));
+        r = _hrow(0);
+        r.w.nullifier = 0;
+        _expect(r, _sel(IZetherPool.NullifierZero.selector));
         r = _hrow(0);
         r.w.root = bytes32(uint256(0x1234));
         _expect(r, _sel(IZetherPool.UnknownRoot.selector));

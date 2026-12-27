@@ -324,7 +324,8 @@ POOL_PROOF_ERRORS = ["    error BadProof();", "    error PrecompileMissing();"]
 # - the PQZ kinds: `initialize` over a chain without the precompile or a verifier of another set, the two rollover forms with
 #   their skip list (CTR-PQZ-0039, CTR-PQZ-0041), the verifier fee's setter (CTR-PQZ-0036) (`PqzStateLib`); a pool signature of
 #   a UA without a PQZ key (`PqzPoolExitLib`);
-# - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`).
+# - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`),
+#   a pool spend's nullifier 0 (PFS-0007; `ZetherPoolSpendLib`, `ZetherPoolTaxLib`).
 GOV_LIB_ERRORS = ["    error FeatureNotDisableable(uint8 bit);"]
 GOV_LIB_REG_ERRORS = ["    error FeatureNotEnableable(uint8 bit);", "    error FeatureAlreadySet(uint8 bit);"]
 GOV_LIB_PUBLIC_ERRORS = ["    error DelegableRefused(uint8 bit);"]
@@ -346,7 +347,8 @@ PQZ_LIB_ERRORS = [
     ]
 ]
 ZETHER_LIB_ERRORS = [
-    f"    error {e};" for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)"]
+    f"    error {e};"
+    for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)", "NullifierZero()"]
 ]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):

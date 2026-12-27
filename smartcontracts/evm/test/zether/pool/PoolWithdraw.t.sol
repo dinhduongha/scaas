@@ -190,6 +190,8 @@ contract PoolWithdrawTest is PoolWithdrawBase {
         IZetherToken.AccountState memory a1 = NormalZetherToken(z.t).accountState(alice.ua);
         assertEq(_shielded(z.t), s0 - 5, "ZETHER: totalShielded down by fee only");
         assertEq(a1.pendingSeq, a0.pendingSeq + 1, "pendingSeq + 1");
+        assertEq(NormalZetherToken(z.t).creditAt(alice.ua, a1.pendingSeq), z.w.nullifier, "the credit's nullifier");
+        assertEq(NormalZetherToken(z.t).creditAt(ZetherTypes.UA.wrap(r.w.recipient), 1), 0, "PUBLIC: no word");
         assertEq(a1.pendingC, ver.g1MulBase(300), "pending += [amount]G (alice's was empty)");
         assertEq(_bal(z.t, RELAYER), 10 * SCALE, "relayer, twice");
         assertEq(_bal(z.t, RCPT), 600 * SCALE, "no public unit for the ZETHER leg");
@@ -490,6 +492,14 @@ contract PoolWithdrawTest is PoolWithdrawBase {
         r = _row(0);
         r.w.changeLeaf = bytes32(R + 1);
         _expect(r, _sel(IZetherPool.NotAField.selector));
+    }
+
+    /// PFS-0007: the nullifier 0, also before `TreeFull`.
+    function test_nullifierZero_refused() public {
+        Row memory r = _row(0);
+        _treeFull(r.t);
+        r.w.nullifier = 0;
+        _expect(r, _sel(IZetherPool.NullifierZero.selector));
     }
 
     /// `nextIndex = 2^32` (ZAP-0069), the rest of the counters word kept.
