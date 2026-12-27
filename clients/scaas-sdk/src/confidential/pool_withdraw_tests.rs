@@ -854,6 +854,8 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     needs(q.gas_limit * 2);
     let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
     row(&id, "SimRefused").await;
+    // the call goes on beside a dropped caller and may ask again: it then sends, and is held as sent
+    needs(own);
     c.lock().unwrap().stall = true;
     let (op, of) = (s.sdk().op(), id.clone());
     let cut = tokio::spawn(async move { op.resend(of, q).await });
