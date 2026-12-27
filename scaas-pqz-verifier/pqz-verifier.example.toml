@@ -56,6 +56,27 @@ concurrency = 2
 queue = 16
 rate_per_minute = 60
 
+# The request with its subject's authentication, POST /v1/pqz-verify (SPECIFIED, its checks partly built; UNAUDITED).
+# the entries this service answers, any other is OP_NOT_SERVED; the pool's entries are not built
+entries = [
+  "mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompact",
+  "mtxConfidentialTransfer", "mtxConfidentialTransferCompact",
+  "mtxConfidentialPayWithTax",
+  "mtxUnshield", "mtxUnshieldUnwrap",
+  "verifyTransferAmount",
+]
+# a request's expiresAt is at most this far ahead (default 600)
+request_max_secs = 600
+# required, 60 to 3600: a verdict's validUntil, which the request asks for, is at most this far ahead. A client keeps a
+# margin (180 s by default) between a verdict's end and its use, so leave it room
+valid_max_secs = 1200
+# required, at least 7856: the longest single signature a request may carry (a WebAuthn assertion may be longer)
+sig_max = 7856
+# an answer waits this long for the result, then says pending (default 2000)
+sync_wait_ms = 2000
+# a result is kept this long past the later of the request's two expiries (default 86400)
+result_keep_secs = 86400
+
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start
 [releases]

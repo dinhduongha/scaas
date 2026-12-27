@@ -9,6 +9,7 @@
 pub mod abi;
 pub mod auth;
 pub mod chain;
+mod checks;
 pub mod http;
 mod key;
 pub mod lean;
@@ -171,6 +172,21 @@ pub struct Config {
     pub concurrency: usize,
     pub queue: usize,
     pub rate_per_minute: u32,
+    /// the entries of VS-0003's map this service answers; any other is `OP_NOT_SERVED`
+    pub entries: Vec<String>,
+    /// `expiresAt` is at most this far ahead (VS-0004)
+    #[serde(default = "default_request_max_secs")]
+    pub request_max_secs: u64,
+    /// `verdictValidUntil` is at most this far ahead, 60 to 3,600 (VS-0004)
+    pub valid_max_secs: u64,
+    /// the longest leaf signature of a request's `UASig` (VS-0005)
+    pub sig_max: u32,
+    /// how long a request's answer waits for its final record (VS-0020)
+    #[serde(default = "default_sync_wait_ms")]
+    pub sync_wait_ms: u64,
+    /// how long a record is kept past the later of its two expiries (VS-0023)
+    #[serde(default = "default_result_keep_secs")]
+    pub result_keep_secs: u64,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
     /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
@@ -191,6 +207,18 @@ pub enum RpcPolicy {
 
 fn default_key_kind() -> String {
     "mldsa65".into()
+}
+
+fn default_request_max_secs() -> u64 {
+    600
+}
+
+fn default_sync_wait_ms() -> u64 {
+    2_000
+}
+
+fn default_result_keep_secs() -> u64 {
+    86_400
 }
 
 fn default_password_env() -> String {
@@ -322,6 +350,26 @@ impl Config {
             "need 1 <= concurrency <= queue"
         );
         anyhow::ensure!(c.rate_per_minute >= 1, "rate_per_minute: at least 1");
+        anyhow::ensure!(!c.entries.is_empty(), "entries: at least one");
+        for e in &c.entries {
+            anyhow::ensure!(
+                lean::ENTRIES.contains(&e.as_str()) && !e.starts_with("mtxPool"),
+                "entries: {e} is no entry this service answers"
+            );
+        }
+        anyhow::ensure!(
+            c.request_max_secs >= 60,
+            "request_max_secs: at least 60 (expiresAt is a multiple of 60)"
+        );
+        anyhow::ensure!(
+            (60..=3_600).contains(&c.valid_max_secs),
+            "valid_max_secs: 60..=3600"
+        );
+        anyhow::ensure!(
+            c.sig_max as usize >= lean::SIG_MAX_LEAST,
+            "sig_max: at least {} (slhdsa128s)",
+            lean::SIG_MAX_LEAST
+        );
         Ok(c)
     }
 }
@@ -1220,6 +1268,19 @@ pub struct Service {
     keys: Mutex<Keys>,
     /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
+    entries: HashSet<String>,
+    request_max_secs: u64,
+    valid_max_secs: u64,
+    clock: Clock,
+}
+
+/// The one clock of the service, in Unix seconds; a test sets its own ([`Service::with_clock`]).
+pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+fn system_clock() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// One pass of checks at one node and block, by its reads (a method, so its borrows outlive the recorder [`agree`] owns).
@@ -1458,7 +1519,17 @@ impl Service {
             work: Semaphore::new(cfg.concurrency),
             keys: Mutex::default(),
             strict,
+            entries: cfg.entries.iter().cloned().collect(),
+            request_max_secs: cfg.request_max_secs,
+            valid_max_secs: cfg.valid_max_secs,
+            clock: Arc::new(system_clock),
         })
+    }
+
+    /// The service under another clock.
+    pub fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
     }
 
     /// The verifier UA: the signer's address as a native id (`secp256k1`), else `uaOf(kind, pk)`.
@@ -2252,9 +2323,6 @@ impl Service {
         proof_hash: B256,
         epoch: u32,
     ) -> Result<Signed, Refusal> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
         let v = PqzVerdict {
             token: t.at,
             chainId: U256::from(self.chain_id),
@@ -2262,7 +2330,7 @@ impl Service {
             statementHash: statement_hash,
             proofHash: proof_hash,
             pqzVerifierEpoch: epoch,
-            validUntil: now + self.valid_secs,
+            validUntil: (self.clock)() + self.valid_secs,
         };
         let sig = self
             .signer
@@ -2290,7 +2358,7 @@ mod tests {
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
                  registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
-                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)
             )

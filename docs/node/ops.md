@@ -926,7 +926,9 @@ refuse_shield_when_unserved = false                # opt-in
     hash (R-6, deferred with it), and a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for), `chain_id` (required; every endpoint must answer it at start or
     the service does not start), `chain_uid`, `registry` and `registry_generation` (1 to 16, [CTR-UA-0070](../contracts/accounts.md#CTR-UA-0070); at start the registry's
     `chainUid()` and `generation()` on every endpoint must equal them): the one chain and registry it serves, and the only inputs of the `UAAuth` digest it signs (never a hash read from the
-    chain). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
+    chain). Since the lean routes' step 2 ([VS-0019](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0019)) three more
+    keys are required, without a default: `entries` (what the service answers), `valid_max_secs` (60 to 3,600) and `sig_max` (at
+    least 7,856); a configuration without them does not start. New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
     `BODY_TIMEOUT` (408: the body not read within 15 s; read before a queue place is taken), `KEY_RECORD_FULL` (503: the
     in-memory key ownership record holds 2^18 keys; a restart empties it).
     <a id="pqz-verifier-auditor-refusals"></a>**A payment that names its auditor** (ABS-0001, ABS-0007; BUILT, `tests/service.rs`

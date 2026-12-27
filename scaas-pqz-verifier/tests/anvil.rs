@@ -940,6 +940,9 @@ valid_minutes = 5
 concurrency = 2
 queue = 8
 rate_per_minute = 1000
+entries = ["mtxUnshield"]
+valid_max_secs = 1200
+sig_max = 7856
 [releases]
 "{release}" = "{set}"
 "#,
@@ -1485,6 +1488,9 @@ valid_minutes = {}
 concurrency = {}
 queue = {}
 rate_per_minute = {}
+entries = ["mtxUnshield"]
+valid_max_secs = 1200
+sig_max = 7856
 [releases]
 {releases}"#,
         c.bind,

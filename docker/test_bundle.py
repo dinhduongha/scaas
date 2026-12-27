@@ -861,6 +861,7 @@ class VerifierImage(unittest.TestCase):
                         f'chain_uid = "0x{"24" * 32}"\nregistry = "0x5CA5000000000000000000000000000000000001"\n'
                         'registry_generation = 1\nkey_kind = "mldsa65"\nkeystore = "/nonexistent/k.json"\n'
                         'keystore_password_env = "P"\nvalid_minutes = 5\nconcurrency = 2\nqueue = 8\nrate_per_minute = 1\n'
+                        'entries = ["mtxUnshield"]\nvalid_max_secs = 1200\nsig_max = 7856\n'
                         f'[releases]\n"0x5CA5000000000000000000000000000000000002" = "{rel}"\n'
                     )
                     cfg.chmod(0o644)
