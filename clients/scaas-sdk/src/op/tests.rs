@@ -1972,8 +1972,16 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
-/// A resend looks for its own transaction first: known to an endpoint, it is followed, neither simulated over a state that holds it
-/// nor broadcast again. Control: unknown, the simulation refuses it.
+/// The answer of an endpoint that knows `row`'s own transaction, not mined.
+fn known_tx(row: &state::Row) -> Value {
+    json!({"result": {"hash": row.tx_id, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0",
+        "gas": "0x5208", "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": TOKEN,
+        "value": "0x0", "accessList": [], "input": row.calldata, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+        "from": row.payer, "blockHash": null, "blockNumber": null, "transactionIndex": null}})
+}
+
+/// A resend looks for its own transaction first: known to an endpoint, it is not simulated over a state that holds it, and the
+/// same bytes go out again. Control: unknown, the simulation refuses it and nothing goes out.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_known_transaction_is_not_simulated_again() {
     let t = setup(0, |_, _| {}).await;
@@ -1985,10 +1993,7 @@ async fn a_known_transaction_is_not_simulated_again() {
     let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
     t.chain.lock().unwrap().call_revert = true;
     for (known, detail) in [(false, "SimRefused"), (true, "Sent")] {
-        let tx = serde_json::json!({"result": {"hash": row.tx_id, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0",
-            "gas": "0x5208", "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": TOKEN,
-            "value": "0x0", "accessList": [], "input": row.calldata, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
-            "from": row.payer, "blockHash": null, "blockNumber": null, "transactionIndex": null}});
+        let tx = known_tx(&row);
         t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
             (known && r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
         }));
@@ -1996,7 +2001,46 @@ async fn a_known_transaction_is_not_simulated_again() {
         let row = state::row(&t.sdk, &op).await.unwrap();
         assert_eq!(row.detail, detail, "{known}");
     }
-    assert_eq!(sent_txs(&t, 1).await.len(), 1, "not broadcast again");
+    let sent = sent_txs(&t, 2).await;
+    assert_eq!(sent.len(), 2, "the known one alone goes out again");
+    assert_eq!(sent[0], sent[1], "the same bytes");
+}
+
+/// ARCH-POS-0015: a transaction one endpoint knows still goes to every endpoint, one that dropped it included; and whatever they
+/// answer (mined already, so its nonce is too low), the row is `sent` and holds no refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_still_goes_to_every_endpoint() {
+    let other = fake();
+    let url = serve(other.clone()).await;
+    let t = setup(0, |p, _| p.rpc.push(endpoint(&url))).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let raw = std::mem::take(&mut other.lock().unwrap().sent);
+    assert_eq!(raw.len(), 1, "the first send reached both");
+    let tx = known_tx(&row);
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+        (r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+    }));
+    t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+    assert_eq!(other.lock().unwrap().sent, raw, "the one that dropped it");
+    let tx = known_tx(&row);
+    for c in [&t.chain, &other] {
+        let tx = tx.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| match r["method"].as_str() {
+            Some("eth_getTransactionByHash") => Some(tx.clone()),
+            Some("eth_sendRawTransaction") => {
+                Some(json!({"error": {"code": -32000, "message": "nonce too low"}}))
+            }
+            _ => None,
+        }));
+    }
+    t.sdk.op().resend(op.clone(), q).await.unwrap();
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let got = (row.state.as_str(), row.detail.as_str(), &row.refusal);
+    assert_eq!(got, ("sent", "Sent", &None));
 }
 
 /// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has

@@ -443,18 +443,31 @@ TASKS["HOLD"] = [
 ]
 
 _HANDOFF = "clients/scaas-sdk/src/op/handoff.rs"
+_BYTES = "        let raw = unhex(raw)?;\n        // ZAP-0060"
 TASKS["RESEND"] = [
     (
         "a-known-one-simulated",
-        [(SUBMIT, "            if known.value.is_some() {\n", "            if false {\n")],
+        [(SUBMIT, '        if row.kind != "native" && !known {\n', '        if row.kind != "native" {\n')],
         sdk("--lib", "op::tests::a_known_transaction_is_not_simulated_again"),
         "SimRefused",
     ),
     (
-        "an-unknown-one-followed",
-        [(SUBMIT, "            if known.value.is_some() {\n", "            if true {\n")],
+        "an-unknown-one-not-simulated",
+        [(SUBMIT, "known = read.value.is_some();", "known = true;")],
         sdk("--lib", "op::tests::a_known_transaction_is_not_simulated_again"),
         "false",
+    ),
+    (
+        "a-known-one-to-no-other-endpoint",
+        [(SUBMIT, _BYTES, "        if known {\n            return Ok((InFlight::Sent, None));\n        }\n" + _BYTES)],
+        sdk("--lib", "op::tests::a_known_transaction_still_goes_to_every_endpoint"),
+        "the one that dropped it",
+    ),
+    (
+        "a-known-one-refused",
+        [(SUBMIT, "BroadcastOutcome::Rejected { .. } if !known =>", "BroadcastOutcome::Rejected { .. } =>")],
+        sdk("--lib", "op::tests::a_known_transaction_still_goes_to_every_endpoint"),
+        "BroadcastRejected",
     ),
     (
         "a-waiting-one-consumed",

@@ -1492,22 +1492,21 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
     // the row's path decides (review T26 B-5): a self-relayed row `resend` moved to the gateways keeps its old transaction
     if let (Some(raw), false) = (&row.raw, row.path == "gateway") {
         // sent before and known, in the pool or mined: a simulation over that state would refuse it for having landed
+        let mut known = false;
         if let Some(id) = &row.tx_id {
             let id: alloy::primitives::B256 = id.parse().map_err(|_| SdkError::Internal)?;
             let of = &pool;
             let read = |at| async move { of.tx_by_hash_at(&at, id).await };
             use scaas_rpc::pool::BlockChoice;
             use scaas_rpc::Purpose;
-            let known = pool
+            let read = pool
                 .read_at_block(BlockChoice::Latest, Purpose::Plain, read)
                 .await?;
-            if known.value.is_some() {
-                return Ok((InFlight::Sent, None));
-            }
+            known = read.value.is_some();
         }
         // a relayed operation's signed calldata simulated from the payer (ruling 1, after the write ahead: ruling A): a revert,
         // a failed simulation or more gas than the confirmed quote sends nothing
-        if row.kind != "native" {
+        if row.kind != "native" && !known {
             let from: Address = row
                 .payer
                 .as_deref()
@@ -1546,9 +1545,10 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
             }
             row.tried = noted.tried;
         }
+        // to every endpoint, known or not (ARCH-POS-0015: one may have dropped it); a known one is sent whatever they answer
         let sent = match pool.broadcast(&raw, Fanout::All).await? {
-            BroadcastOutcome::Sent { .. } => InFlight::Sent,
-            BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
+            BroadcastOutcome::Rejected { .. } if !known => InFlight::BroadcastRejected,
+            _ => InFlight::Sent,
         };
         return Ok((sent, None));
     }
