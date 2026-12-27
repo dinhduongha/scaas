@@ -91,7 +91,8 @@ any more.
 | 10 | partly: the client's trait in `scaas-rpc` with two of VS-0036's seven operations, test doubles only | the whole interface, `memory`, `dir`, the suite |
 | 11, 12 | not done; the assembly of parts is built in `ua-rs` | as written |
 | 13 | not done in the service; L3's rows exist at the three pool sets (`typed-signer.json`: 9 `verifyRequests`, 11 `verifyIds`, 3 `verifyRefusals`, 17 `verifyWire`) | as written, with op 17 |
-| 14 | not done; the sink key's expansion is in `pqzh-ligero` and reaches `pqz-ffi` only under `test-hooks` (open point 10) | as written, with op 17 |
+| 13b | not done: `sink_seed` and `sink_key` stand in `pqzh-ligero`'s pool fixture module, compiled only under `test-hooks` or `ctgrind`; the expansion they call (`pool::hash::expand`) is in every build | the release export, new (controller, 2026-12-27) |
+| 14 | not done | as written, with op 17, step A's keys and the linked withdraw's |
 | 15 | not done: four local chain tests, none of the pool | as written, with op 17 |
 | 16 | partly: the file's lean section exists (10 request rows: step 2, two withdraws, step A, the hidden withdraw, step B, the link, two disclosures, and the tenth that PR #197 added, which Task 0 names; 4 answers; 37 error bodies; the pending answer; a verdict), in ABI for step 2 only | the debits' and the ragequit's requests, op 17's, the request refusals, the store rows, ABI for every entry, the two auditor codes |
 | 17 | not done | as written |
@@ -175,8 +176,9 @@ plan wait for nothing here.
 
 - **Service only** ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)). No task states or builds what a client, a
   carrier or the node does. No edit under `scaas-node/`, `clients/scaas-sdk/`, `clients/ua-rs/`,
-  `clients/clientkeys/`, `smartcontracts/evm/src/` or `pqz-core/`. The one edit outside the crate is the store
-  interface in `clients/scaas-rpc` (controller call 2). No contract change (the spec's header).
+  `clients/clientkeys/`, `smartcontracts/evm/src/` or `pqz-core/`. The two edits outside the crate are the store
+  interface in `clients/scaas-rpc` (controller call 2) and the sink key's release export in the core (Task 13b). No
+  contract change (the spec's header).
 - **Lean** (owner 2026-12-01). Compute only what is needed. **No pre-check of what the contract enforces:** the
   statement's `validUntilBlock` and `sendCounter`, a pool entry's consumed or missing record, the fee word against
   the configuration, `OFFCHAIN`, the pool switch, whether the token names this verifier, the epoch, the verifier's
@@ -260,9 +262,12 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
 - **G-round:** Task 20.
 
-**The pqz gate is not run by this plan.** No file of its paths (`pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src`,
-`ffi/offchain`, set parameters, the gate scripts and what they read) is edited. A task that finds it needs
-something there (a statement length by op, a proof bound, the sink key's expansion, a second set in one build)
+**The pqz gate: one core edit, Task 13b; no other.** Task 13b adds a release export of the pool's sink key to
+`pqz-ffi` and changes no statement, relation, transcript or vector: it runs the affected gate steps itself, and the
+full gate is CI's post-check after the merge (`pqz-gate.yml`, [ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)),
+which blocks nothing and whose table is recorded as AGENTS.md says. No other file of the gate's paths (`pqzl`,
+`pqzh/ligero/src`, `stmt`, `ffi/src`, `ffi/offchain`, set parameters, the gate scripts and what they read) is edited.
+A task that finds it needs something else there (a statement length by op, a proof bound, a second set in one build)
 stops and reports it: that edit belongs to the core's plan and is pulled forward before its gate (AGENTS.md: gate
 once, on the final core tree). The service's own job in CI and `ci_changes.py`'s row for `pqz-core/ffi/offchain`
 already rerun the service when the core moves.
@@ -367,11 +372,12 @@ Each is the reading this plan builds; the ones a spec leaves open are also open 
 - [ ] **Step 2: Inventory, no decision.** (a) every refusal code today's `src/` answers, its HTTP status, and whether
   VS-0018 or VS-0020 names it (the codes the lean rewrite drops from the verdict path are listed for Task 17's
   backup); (b) where spec and code differ on a status today (S5's header names one: an unknown entry is
-  `UNKNOWN_ENTRY` 400 in code); (c) whether L3 Task 21's rows and `scripts/vector_refusals.py` exist; (d) where a Rust
-  expansion of the pool's sink key from the chain's seed lives that this crate can link (open point 10); (e) how
-  `pqz-ffi` exposes the pool statement lengths and `max_proof_len` per proof system; (f) the open points, each
-  recorded as ruled or open; (g) by name, the built tests of `ST/service.rs` that pin the taxed path (five) and the
-  auditor's refusals and key (three), which Tasks 6 and 7 carry to the lean route, and the tenth lean request row of
+  `UNKNOWN_ENTRY` 400 in code); (c) whether L3 Task 21's rows and `scripts/vector_refusals.py` exist; (d) where the
+  Rust expansion of the pool's sink key from the chain's seed lives and under which features (open point 10; Task 13b
+  exports it), and the steps of `pqz-core/gate.sh` that build and test `pqzh-ligero` and `pqz-ffi`; (e) how `pqz-ffi`
+  exposes the pool statement lengths and `max_proof_len` per proof system; (f) the open points, each recorded as ruled
+  or open; (g) by name, the built tests of `ST/service.rs` that pin the taxed path (five) and the auditor's refusals
+  and key (three), which Tasks 6 and 7 carry to the lean route, and the tenth lean request row of
   `V/verdict_wire.json`.
 - [ ] **Step 3:** the baseline: G-svc over the whole crate, G-old, G-deny, G-fmt green on the base, their counts
   recorded.
@@ -891,6 +897,39 @@ tax account's, the fee payee's, the auditor's). The row stands in VS-0003's tabl
   `withdraw-op-byte-8`, `ragequit-field-is-request-sig`, `op-17-uses-the-pool-psid` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T13: the pool entries of the map, L3's request rows (VS-0003, D-V1, D-V13)`.
 
+### Task 13b: The sink key's release export (`pqz-ffi`; VS-0018 step 7)
+
+**Why here** (controller, 2026-12-27). Without it the service has nothing to compare a sink key with: it would refuse
+the pool's step 1 and step 2 deposits, and no hidden deposit could land on an `OFFCHAIN` token. It is the round's one
+core edit. **Waits for:** nothing. **Hands:** Task 14.
+
+**Files:** Modify `pqz-core/ffi/src/` and, since the two functions stand in a module of `pqzh-ligero` that a release
+build does not compile, `pqz-core/pqzh/ligero/src/pool/` as far as making them reachable needs; a test in
+`pqz-core/ffi/tests/`. No file under `smartcontracts/vectors/`, no generator.
+
+**Interfaces:**
+- Produces: a function of `pqz-ffi`'s release build (default features, no `test-hooks`) that, for a `chainUid`,
+  returns the pool's sink key of the build's set: the seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid,
+  keccak256(set name)))` and its expansion to the key's coefficients
+  ([PQP-0005](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0005)), in the byte form the token stores a key in, so
+  that the service compares bytes. It is the code the vector stage already runs, reached without `test-hooks`: no
+  second implementation. It takes no secret and returns none: seed and key are public. At a set without a pool it
+  refuses by name.
+- Does not change: any statement, relation, transcript, proof, id, price or vector; the fixtures' own use of the two
+  functions; what `test-hooks` and `ctgrind` compile.
+
+- [ ] **Step 1: Write the failing tests** (in a build without `test-hooks`): `sink_key_equals_derive_json` (the `sink`
+  rows of `smartcontracts/vectors/pqz-pool/<set>/derive.json`: `seed`, `keyKeccak`, the first and last coefficients;
+  the row count asserted); `sink_key_moves_with_chain_uid`; `sink_key_at_a_set_without_a_pool_refused`;
+  `release_build_exports_the_sink_key` (the symbol is present with default features).
+- [ ] **Steps 2–4:** red; implement; the affected gate steps, each with its output kept: the steps that build and test
+  `pqzh-ligero` and `pqz-ffi` (`rust`; Task 0 (d) names any other), `pqz-vectors --check`, `pqz_kat.py --check` and
+  the pool vector stage's check, every existing file byte-identical; the `ctgrind` build still compiles; G-fmt.
+- [ ] **Step 5: Mutants** (`VS_TASK=13b`, through `scripts/mutant_guard.py`): `sink-seed-without-the-set-name`,
+  `sink-seed-with-another-label`, `sink-key-not-centred` each killed by `sink_key_equals_derive_json`.
+- [ ] **Step 6: Commit** `pqz-ffi: the pool's sink key in a release build (PQP-0005; VS-0018 step 7)`. After the
+  merge: the full gate on CI as the post-check, its table and URL in `runs/<date>-pqz-gate-<sets>-summary.txt`.
+
 ### Task 14: Pool subjects from state, `poolAuth`, the sink key (VS-0003, VS-0018 steps 4 and 7; D-V2, D-V4)
 
 **Files:** Modify the checks module; Create `ST/lean_pool_checks.rs`.
@@ -906,11 +945,20 @@ tax account's, the fee payee's, the auditor's). The row stands in VS-0003's tabl
   current scoped key, and where the token's `auditorMode()` is not `NONE` the current scoped key of the token's
   `auditorUA()`, the auditor of the epoch step A records. Both go through the built `check_key` at the token's scope,
   their bytes read from the key's record and not from the statement; a failed `R_REG` is `POP_INVALID`, and every
-  other refusal of step 7 keeps its name. So a step A whose step B could get no verdict at that block gets none. A
-  rotation after that block is step B's own wait. New reads in `SS/abi.rs`: `auditorMode()` and `auditorUA()`; the
-  sink key (op 1's sink leg at step 1, op 8) recomputed from the chain's sink seed, never read from a record
-  (`KEY_SINK_MISMATCH`). A consumed or missing pool record, the pool switch and the fee word against the configuration
-  are not checked.
+  other refusal of step 7 keeps its name. So a step A whose step B could get no verdict at that block gets none. **Who
+  finishes after a change past that block.** A rotation of the recipient or of the auditor, or a replacement of the
+  auditor, after the pinned block is not seen by step A's verdict: step A lands, and a step A that lands after a
+  replacement records the new epoch, whose auditor's key nobody checked. Step B then waits, and the withdrawer's
+  wallet proves it again and anyone sends it, once the recipient has rotated to a valid key, or once the auditor of
+  the **recorded** epoch has. Replacing that auditor does not help: step B reads the auditor of the recorded epoch.
+  **The linked withdraw, the same class** (controller, 2026-12-27): `mtxPoolWithdraw` on a token with the auditor link
+  spends the note and pays only when `mtxPoolLink` lands; its op 9 statement names no key and the link's names the
+  auditor's. So for `mtxPoolWithdraw` with a non-zero `linkCommit` (the token holds it non-zero exactly with the link)
+  the current scoped key of `auditorUA()` at the pinned block passes the same `check_key` before the withdraw gets a
+  verdict, `POP_INVALID` by name; no further read. New reads in `SS/abi.rs`: `auditorMode()` and `auditorUA()`; the
+  sink key (op 1's sink leg at step 1, op 8) recomputed from the chain's sink seed by Task 13b's export, never read
+  from a record (`KEY_SINK_MISMATCH`). A consumed or missing pool record, the pool switch and the fee word against the
+  configuration are not checked.
 
 - [ ] **Step 1: Write the failing tests** (VS-0080's "Pool"): `step_2_by_the_recorded_depositor_accepted`,
   `step_2_carrying_pool_auth_refused`; `step_b_and_link_by_the_recorded_recipient_accepted`, `…_by_another_ua`,
@@ -925,12 +973,15 @@ tax account's, the fee payee's, the auditor's). The row stands in VS-0003's tabl
   `step_a_on_a_none_token_reads_no_auditor_key`; `step_a_keys_read_at_the_pinned_block` (a recording chain); the
   rotation rows: a step A signed while the recipient's key was valid, the recipient then rotated to a version whose
   `R_REG` fails: the request for step B at the new version `POP_INVALID`, zero verdicts, the earlier step A's verdict
-  unchanged; after a further rotation to a valid key step B's request is signed.
+  unchanged; after a further rotation to a valid key step B's request is signed. **The linked withdraw:**
+  `linked_withdraw_with_a_failing_auditor_key_is_pop_invalid` (an `OFFCHAIN` token with the link, the auditor's
+  current scoped key stored `CHECKED_NONE` with a proof that fails: zero verdicts) beside
+  `linked_withdraw_with_a_valid_auditor_key_signed`; `withdraw_with_a_zero_link_commit_reads_no_auditor_key`.
 - [ ] **Steps 2–4:** red; implement; G-svc, G-sets.
 - [ ] **Step 5: Mutants** (`VS_TASK=14`): `sink-key-read-from-a-record` (the expansion skipped; VS-0080 names this
   mutant), `note-owner-accepted-as-subject`, `step-b-subject-from-the-request`, `pool-auth-drops-proof-hash`,
   `op-9-checks-only-the-statements-keys` (VS-0080 names this mutant), `step-a-skips-the-auditors-key`,
-  `step-a-key-bytes-from-the-request` each killed by its test.
+  `step-a-key-bytes-from-the-request`, `linked-withdraw-skips-the-auditors-key` each killed by its test.
 - [ ] **Step 6: Commit** `pqz-verifier T14: pool subjects, poolAuth, the sink key (VS-0018 steps 4, 7; D-V2, D-V4)`.
 
 ### Task 15: Every pool entry through its verdict on a local chain (VS-0080 "Pool")
@@ -1121,9 +1172,9 @@ first, then `OFFCHAIN` pool tokens landed through the SDK, the service and the c
 round with the service as it stands: this round can close without it. Its full plan is written from this section when
 its start condition holds; until then this section is its frame, and nothing here is built by Tasks 0 to 21.
 
-**Start condition.** Tasks 8, 10 to 15 and 18 of this plan are in `dev` (the lean routes, the store interface and its
-adapters, the mailbox, a member's part, the pool entries, the service's start). Task 17 is not needed: the pool
-entries use the lean routes.
+**Start condition.** Tasks 8, 10 to 15 (13b among them) and 18 of this plan are in `dev` (the lean routes, the store
+interface and its adapters, the mailbox, a member's part, the pool entries, the service's start). Task 17 is not
+needed: the pool entries use the lean routes.
 
 **What it must contain** (read at `dev` `6044ce0a5`; `pool/` = `clients/scaas-sdk/src/confidential/pqz_pool/`):
 
@@ -1168,8 +1219,8 @@ entries use the lean routes.
 
 - **Order.** Task 0 first. Task 1 alone and early: L4 Task 1 and the node's readers wait for nothing else. Part C: 2 →
   3 → 4 → 5 → 6 → 7 → 8; 9 after 8. Part D: 10 beside Part C (another crate); 11 after 7 and 10. Part E: 12 after 7.
-  Task 16 step 1 after 8. Part F: 13 → 14 → 15, after Task 8; then Task 16 step 2. Task 17 after 12 and 16 step 1.
-  Part H last. Task 21, if built, after 20.
+  Task 16 step 1 after 8. Part F: 13 → 14 → 15, after Task 8, with 13b any time before 14 (it waits for nothing); then
+  Task 16 step 2. Task 17 after 12 and 16 step 1. Part H last. Task 21, if built, after 20.
 - **Two landings.** The round can enter `dev` in two parts, each after its own review and matrix: (1) Tasks 0 … 12, 16
   step 1, 18, with the old route as built; (2) Part F, Task 16 step 2 and Task 17. L4 Part F needs both; the node's
   debit path needs nothing of (2) but Task 17, which it must follow.
@@ -1225,8 +1276,7 @@ entries use the lean routes.
   (VS-0018: step 7, then step 8); it signs the time of its answer plus its configured validity (VS-0004: the request's
   `verdictValidUntil`); its depth bound is 4 and its body bound has no pool term (VS-0005); it keeps the key claims in
   memory, loses them at a restart and refuses new ones at 2^18, `KEY_RECORD_FULL` (VS-0011, VS-0023: durable).
-- The sink key's expansion for a release build comes with the second auditor's round, its core task P5 (open point
-  10).
+- The sink key's expansion reaches no release build today; Task 13b exports it (open point 10).
 - A difference the lean route ends (Tasks 6, 7): for a disclosure of a leg that a taxed record lacks the built code
   answers `UNKNOWN_ENTRY`; VS-0003 says `SUBJECT_MISMATCH` at step 4 for role 2 and `STATEMENT_VIEW_REVERTED` at step
   6 for the other roles.
@@ -1275,10 +1325,10 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
     (a) The service links the one the core or L3 builds (Task 0 (d) names it). (b) The service carries its own, pinned
     to `derive.json`. **2026-12-27:** an expansion exists in `pqzh-ligero`'s pool fixture and reaches `pqz-ffi` only
     under `test-hooks`; a production export is a core edit (reading (a)), with its affected gate steps. **Settled
-    (controller, 2026-12-27):** the export from `pqz-ffi` is a row of the second auditor's round, its core task P5
-    ([plan](2026-12-27-second-auditor.md)), which edits the core and runs the full gate anyway; that row also opens
-    the service's check. Until it is in `dev`, Task 14 builds everything but the sink key and reports
-    `KEY_SINK_MISMATCH` as not built.
+    (controller, 2026-12-27):** (a), as a task of this round, Task 13b: a release function in `pqz-ffi` over the
+    expansion `pqzh-ligero` holds, its known answer `derive.json`'s sink row, no statement, relation or vector
+    changed; the affected gate steps in the task, the full gate as CI's post-check after the merge. Task 14 then
+    builds `KEY_SINK_MISMATCH`.
 11. **VS-0007 and VS-0020 against the code, an unknown entry.** (a) The lean routes answer `BAD_REQUEST` 400 from the
     start and the old route follows at Task 17 (a wire change, with the file). (b) The spec gains `UNKNOWN_ENTRY` and
     the code stays. **Settled (2026-12-27): (b).** One name, `UNKNOWN_ENTRY`, status 400, in VS-0020's list, on the
@@ -1298,7 +1348,7 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
 | VS-0006 | the authentication binds the proof | 3, 6 |
 | VS-0010 | the result; the verdict's sources; the fixed JSON form | 2 (forms), 7 (sources, the 64 KiB rule) |
 | VS-0011 | one record per request; the claims | 5, 7 |
-| VS-0018 | the nine checks; what is not checked | 2 (1), 4 (2), 6 (3, 4), 7 (5 … 9), 14 (pool 4, 7; step A's keys of its step B) |
+| VS-0018 | the nine checks; what is not checked | 2 (1), 4 (2), 6 (3, 4), 7 (5 … 9), 13b (the sink key's export), 14 (pool 4, 7; step A's keys of its step B; the linked withdraw's auditor key) |
 | VS-0019 | the configuration | 4, 11 (`poll_ms`, the stores), 12 |
 | VS-0020 … VS-0022 | routes, fetch, idempotency | 8; the old route 17 |
 | VS-0023 | retention; the pending bound | 5, 8 |
