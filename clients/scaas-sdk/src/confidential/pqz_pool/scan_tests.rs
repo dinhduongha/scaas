@@ -1840,7 +1840,7 @@ async fn raw_store_names_no_note() {
     }
 }
 
-/// PQP-0117, PKR-0002: the followed keys are items of their own, each below the bound of a profile's store, and one round's scan
+/// PQP-0117, PKR-0002: the followed keys are items of their own, each below the bound of a wallet's store, and one round's scan
 /// follows on another's: 512 UAs, 2,000 at the largest key of any set, and 10,000 (the rest of an item's size is the set's). A UA
 /// followed no more takes its items with it.
 #[tokio::test(flavor = "multi_thread")]
