@@ -241,32 +241,22 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 32] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 22] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    "Confidential::zether_anon_audit_scan",
     "Confidential::zether_anon_custody_attest",
-    "Confidential::zether_anon_custody_check",
     "Confidential::zether_anon_deposit_hidden",
     "Confidential::zether_anon_deposit_propose",
     "Confidential::zether_anon_deposit_public",
-    "Confidential::zether_anon_import_opening",
-    "Confidential::zether_anon_load_reference",
-    "Confidential::zether_anon_notes",
     "Confidential::zether_anon_payee_terms",
-    "Confidential::zether_anon_published_request",
     "Confidential::zether_anon_ragequit",
     "Confidential::zether_anon_ragequit_prove",
     "Confidential::zether_anon_ragequit_sign",
-    "Confidential::zether_anon_ready",
     "Confidential::zether_anon_relayers",
-    "Confidential::zether_anon_replay",
     "Confidential::zether_anon_resend_opening",
-    "Confidential::zether_anon_scan",
     "Confidential::zether_anon_tax_pay",
     "Confidential::zether_anon_tax_review",
-    "Confidential::zether_anon_versions",
     "Confidential::zether_anon_withdraw",
     "Confidential::zether_anon_withdraw_hidden",
     "Confidential::zether_anon_withdraw_next",
@@ -3463,7 +3453,9 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 4] = [
+    const ELSEWHERE: [&str; 5] = [
+        // asks only where it approves (`read_tests`)
+        "confidential zether-anon-custody-check",
         "confidential zether-anon-view-key-export",
         "confidential zether-anon-view-key-check-confirm",
         "confidential zether-anon-view-request",
@@ -4419,6 +4411,9 @@ mod issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/read_tests.rs"]
+mod read_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/receive_tests.rs"]
 mod receive_tests;

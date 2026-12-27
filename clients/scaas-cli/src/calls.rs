@@ -9,7 +9,10 @@ use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::zether_anon::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
+use scaas_sdk::confidential::pool_audit::*;
+use scaas_sdk::confidential::pool_custody::*;
 use scaas_sdk::confidential::pool_dedications::*;
+use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_receive::*;
 use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::*;
@@ -562,6 +565,72 @@ fn ok() -> Out {
     named("ok", true)
 }
 
+/// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
+const ASP_LIST_MAX: u64 = 360_000;
+
+/// The ASP leaf lists a scan was given by file (ZAP-0026): the files handed to the SDK, in its order, and those refused here.
+#[derive(Default)]
+struct AspFiles {
+    handed: Vec<String>,
+    refused: Vec<Value>,
+}
+
+impl AspFiles {
+    /// `req` with the lists of `files`. A file that cannot be read or is too large is left out alone.
+    fn read(
+        mut req: ZetherAnonScanRequest,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        let mut out = AspFiles::default();
+        let Some(files) = files else {
+            return Ok((req, out));
+        };
+        if req.asp.is_some() {
+            return Err(Fail::cli(
+                "Argument",
+                "--asp-file: the request names lists of its own",
+            ));
+        }
+        let mut lists = vec![];
+        for f in files {
+            match crate::config::read_bytes(&f, ASP_LIST_MAX) {
+                Ok(b) => {
+                    lists.push(crate::hex(&b));
+                    out.handed.push(f);
+                }
+                Err(e) => out.refused.push(json!({"file": f, "code": e.code()})),
+            }
+        }
+        req.asp = Some(ZetherAnonAspLists {
+            limit: ASP_LIST_MAX,
+            lists,
+        });
+        Ok((req, out))
+    }
+
+    /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
+    fn shown(mut self, notes: &ZetherAnonNotes) -> Value {
+        let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);
+        let dropped = notes
+            .asp_refused
+            .iter()
+            .filter_map(|i| self.handed.get(*i as usize));
+        self.refused
+            .extend(dropped.map(|f| json!({"file": f, "code": "AspListRefused"})));
+        if !self.refused.is_empty() {
+            crate::set(&mut v, "asp_files_refused", self.refused.into());
+        }
+        if notes
+            .notes
+            .iter()
+            .any(|n| n.state == ZetherAnonNoteState::SpendableOlderRoot)
+        {
+            crate::set(&mut v, "older_root", "spendable using an older root, at risk: spend before newer posts of the ASP push that root out".into());
+        }
+        v
+    }
+}
+
 fn key_shown() -> Value {
     json!({"key": "an app key handle (never readable)"})
 }
@@ -954,6 +1023,30 @@ calls! { cx;
     };
     "zether-anon-view-key scope" "ZetherAnonViewKey::scope" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.scope());
     "zether-anon-view-key shown" "ZetherAnonViewKey::shown" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.shown());
+    // reading the pool: what the wallet holds, a payee's published request, the auditor's scan
+    "confidential zether-anon-scan" "Confidential::zether_anon_scan" {req: ZetherAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (req, files) = AspFiles::read(req, asp_file)?;
+        Out::Json(files.shown(&sdk(cx)?.confidential().zether_anon_scan(req).await?))
+    };
+    "confidential zether-anon-replay" "Confidential::zether_anon_replay" {req: ZetherAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (req, files) = AspFiles::read(req, asp_file)?;
+        Out::Json(files.shown(&sdk(cx)?.confidential().zether_anon_replay(req).await?))
+    };
+    "confidential zether-anon-notes" "Confidential::zether_anon_notes" (r: ZetherAnonScanRequest) => Out::Json(AspFiles::default().shown(&sdk(cx)?.confidential().zether_anon_notes(r).await?));
+    "confidential zether-anon-import-opening" "Confidential::zether_anon_import_opening" {req: ZetherAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().zether_anon_import_opening(req, opening).await?);
+    "confidential zether-anon-published-request" "Confidential::zether_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().zether_anon_published_request(chain, payee, token).await?);
+    "confidential zether-anon-versions" "Confidential::zether_anon_versions" (r: ZetherAnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_versions(r).await?);
+    "confidential zether-anon-audit-scan" "Confidential::zether_anon_audit_scan" (r: ZetherAnonAuditRequest) => js(sdk(cx)?.confidential().zether_anon_audit_scan(r).await?);
+    "confidential zether-anon-load-reference" "Confidential::zether_anon_load_reference" {chain: String} => { sdk(cx)?.confidential().zether_anon_load_reference(chain).await?; ok() };
+    "confidential zether-anon-ready" "Confidential::zether_anon_ready" {} => named("ready", sdk(cx)?.confidential().zether_anon_ready());
+    // the check approves nothing: `approve` alone keeps the attestation, and is asked
+    "confidential zether-anon-custody-check" "Confidential::zether_anon_custody_check" {req: ZetherAnonCustodyCheck, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        if req.approve {
+            cx.ask(json!({"msig": req.msig, "member": req.attestation.member, "record": req.record,
+                "approve": "kept if the check holds: a later published request of this payment KEM version is held to it"}), "nothing was approved")?;
+        }
+        js(sdk(cx)?.confidential().zether_anon_custody_check(req, from.map(|f| f.0)).await?)
+    };
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
@@ -1470,4 +1563,38 @@ pub const NO_PROFILE: &[&str] = &[
 /// A JSON text the SDK returned (a node's or a contract's answer), as JSON; text that is not JSON stays a string.
 fn raw_json(s: String) -> Value {
     serde_json::from_str(&s).unwrap_or(Value::String(s))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    /// A note's amounts and a payment's detail are printed under the SDK's words, an absent one as absent, none as a number.
+    #[test]
+    fn what_is_not_known_is_printed_as_no_number() {
+        let note = |a: Value, l: Value, s: &str| {
+            json!({"root": 1, "position": 1, "label": "0x01", "depositor": null, "value": a,
+            "live_value": l, "state": s, "exit": null, "kem_version": 1})
+        };
+        let paid = |detail: Value| json!({"root": 1, "nf": "0x02", "total": {"Value": {"amount": "9"}}, "fee": "0", "detail": detail});
+        let memo = json!({"Unverified": {"amount": "5"}});
+        let detail = json!({"nf": "0x02", "payee": "0x03", "tax_account": "0x04", "fee_payee": null, "tax_class": 1, "pay_id": "0x05",
+            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope"});
+        let v = json!({"block": 1, "paused_until": null, "credits": [], "taxed": [], "asp_refused": [1],
+            "notes": [note(json!("Unknown"), json!("Unknown"), "Waiting"), note(json!("AboveBound"), memo.clone(), "SpendableOlderRoot")],
+            "paid": [paid(Value::Null), paid(detail.clone())]});
+        let notes: ZetherAnonNotes = serde_json::from_value(v.clone()).unwrap();
+        let files = AspFiles {
+            handed: vec!["a".into(), "b".into()],
+            refused: vec![json!({"file": "c", "code": "FileTooLarge"})],
+        };
+        let mut shown = files.shown(&notes);
+        let o = shown.as_object_mut().unwrap();
+        let refused =
+            json!([{"file": "c", "code": "FileTooLarge"}, {"file": "b", "code": "AspListRefused"}]);
+        assert_eq!(o.remove("asp_files_refused"), Some(refused));
+        assert!(o.remove("older_root").is_some());
+        assert_eq!(shown, v, "all else as the SDK gives it");
+    }
 }

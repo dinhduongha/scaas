@@ -24,6 +24,19 @@ pub fn read_bounded(path: &str) -> Result<String, Fail> {
     bounded(f, path)
 }
 
+/// The bytes of the file `path`, at most `max`.
+pub fn read_bytes(path: &str, max: u64) -> Result<Vec<u8>, Fail> {
+    use std::io::Read;
+    let unreadable = |_| Fail::cli("FileUnreadable", path);
+    let f = std::fs::File::open(path).map_err(unreadable)?;
+    let mut b = vec![];
+    f.take(max + 1).read_to_end(&mut b).map_err(unreadable)?;
+    match b.len() as u64 > max {
+        true => Err(Fail::cli("FileTooLarge", path)),
+        false => Ok(b),
+    }
+}
+
 /// What `r` still holds, at most [`FILE_MAX`] bytes, as text; `name` for its refusals.
 pub fn bounded(r: impl std::io::Read, name: &str) -> Result<String, Fail> {
     use std::io::Read;

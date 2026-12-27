@@ -68,7 +68,7 @@ impl Fail {
     pub fn cli(code: &'static str, detail: impl Into<String>) -> Fail {
         Fail::Cli(code, flex::short(&detail.into()))
     }
-    fn code(&self) -> &'static str {
+    pub fn code(&self) -> &'static str {
         match self {
             Fail::Sdk(e) => e.code(),
             Fail::Cli(c, _) => c,
@@ -735,8 +735,18 @@ pub fn named<T: serde::Serialize>(name: &str, v: T) -> Out {
 
 /// Bytes as `0x` hex under a name.
 pub fn hexed(name: &str, b: &[u8]) -> Out {
-    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
-    Out::Json(json!({ name: format!("0x{h}") }))
+    Out::Json(json!({ name: hex(b) }))
+}
+
+/// `0x` hex.
+pub fn hex(b: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut s = String::with_capacity(2 + 2 * b.len());
+    s.push_str("0x");
+    for x in b {
+        let _ = write!(s, "{x:02x}");
+    }
+    s
 }
 
 fn out_json(o: Out) -> Value {
