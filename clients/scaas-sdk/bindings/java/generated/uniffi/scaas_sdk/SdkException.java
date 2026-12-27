@@ -1055,9 +1055,9 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
-     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
-     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
      */
     public static class KemKeyNotOwn extends SdkException {
       public KemKeyNotOwn(java.lang.String message) {
@@ -1192,100 +1192,21 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
-     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
-     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     * The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+     * took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
      */
-    public static class KemKeyNotOwn extends SdkException {
-      public KemKeyNotOwn(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemVersionDedicated extends SdkException {
-      public KemVersionDedicated(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemDedicationsUnconfirmed extends SdkException {
-      public KemDedicationsUnconfirmed(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestForeign extends SdkException {
-      public AnonRequestForeign(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestNone extends SdkException {
-      public AnonRequestNone(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestUnverified extends SdkException {
-      public AnonRequestUnverified(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemHashMismatch extends SdkException {
-      public KemHashMismatch(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AspListRefused extends SdkException {
-      public AspListRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class OpeningRefused extends SdkException {
-      public OpeningRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class CustodyAttestationRefused extends SdkException {
-      public CustodyAttestationRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonTierRefused extends SdkException {
-      public AnonTierRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class RegistryReleaseUnsupported extends SdkException {
-      public RegistryReleaseUnsupported(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class ViewKeyCheckUnconfirmed extends SdkException {
-      public ViewKeyCheckUnconfirmed(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRecipientKeyMismatch extends SdkException {
-      public AnonRecipientKeyMismatch(java.lang.String message) {
+    public static class PaymentNonceSpent extends SdkException {
+      public PaymentNonceSpent(java.lang.String message) {
         super(message);
       }
     }
     
     /**
-     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+     * `limits.state_retention_secs`.
      */
-    public static class NoFreeRelayer extends SdkException {
-      public NoFreeRelayer(java.lang.String message) {
+    public static class StateFull extends SdkException {
+      public StateFull(java.lang.String message) {
         super(message);
       }
     }
@@ -1319,11 +1240,11 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
-     * `limits.state_retention_secs`.
+     * PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
+     * verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
      */
-    public static class StateFull extends SdkException {
-      public StateFull(java.lang.String message) {
+    public static class SignerPathUnconfigured extends SdkException {
+      public SignerPathUnconfigured(java.lang.String message) {
         super(message);
       }
     }
