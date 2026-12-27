@@ -593,8 +593,9 @@ no replicated message and does not count toward "at least one". **Matrix is opti
 available, P28). The client sends every message to **every listed store** (replication), as the same envelope of P15;
 readers read any listed store and dedupe by `messageId` (P19). The list may change only at a rekey: the new epoch's
 `sealedInfo` carries the new list, and messages of that epoch follow it. A store is a client choice, not a contract rule;
-another kind of store or transport can be added later as a new `kind` in the list. **A test-chain store** (for example Sepolia) can be retired and its data lost: fine for tests, not for durable history; the client says so when the user
-lists one.
+another kind of store or transport can be added later as a new `kind` in the list. **A test-chain store** (for example Sepolia) can be retired and its data lost. That is the user's choice: the client
+neither warns of it nor asks (owner 2026-12-26, [CLI-PQC-0033](../../decisions/CLI-PQC-0033.md); was "fine for tests, not
+for durable history; the client says so when the user lists one").
 
 **P28 — Without Matrix** (D15, D16). **Attachments**: the file is encrypted as today (a random AES-256-GCM key) and put in a
 content-addressed blob store (IPFS or any HTTP store), or in the Matrix media repository when Matrix is listed; the `file`

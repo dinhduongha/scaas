@@ -10,8 +10,9 @@
 //!            commitment; v the denomination, or the step-1 credit's by re-encryption (spend handle), else unknown; the leaf
 //! outgoing   another owner's deposit under LINEAGE (its nk is not here) or with β = 0: named, not followed, no entry
 //! spend      nf at the note's leaf, looked up by keccak256(abi.encode(nf)); a ragequit ends the line
-//! w          the record's; a merged hidden payout's by re-encryption; a step A's from wMemo, held to cw on the spend handle,
-//!            on a full handle by the change leaf, else unverified
+//! w          the record's; a merged hidden payout's by re-encryption, unverified where v is not known, and waited for where its
+//!            words are not given; a step A's from wMemo, held to cw on the spend handle, on a full handle by the change leaf,
+//!            else unverified
 //! change     v′ = v − w − fee − feeB − feeL, or vMemo − pad where v or w is not known (CREATOR); its leaf rebuilt = the word:
 //!              kept      owner a, β′ 0, ρ′ the own-change line's
 //!              β = 1     owner as it was, β′ 1, ρ′ = H_8(ρ; π)
@@ -106,7 +107,7 @@ pub struct PqzPoolSpendWords<'a> {
     pub w_memo: [u8; 8],
     /// A withdraw's `outBlob` is set: `w` is hidden.
     pub hidden: bool,
-    /// That payout's words; without them a line that needs `w` waits.
+    /// That payout's words; without them the line of this UA's own note waits.
     pub paid: Option<PqzPoolPaidWords<'a>>,
 }
 
@@ -157,9 +158,10 @@ pub struct PqzPoolRecoverRead<'a> {
 pub struct PqzPoolSpentNote {
     pub nullifier: Elem,
     pub kind: u8,
-    /// `None`: another owner's hidden amount, or one not given.
+    /// `None`: another owner's hidden amount, a ragequit's, or a spend that dropped its line.
     pub w: Option<u64>,
-    /// `false`: a step A's amount nothing here checks (a full handle, a note of unknown value).
+    /// `false`: an amount on a note of unknown value, whose change leaf checks nothing: a merged hidden payout's, or a step A's on
+    /// a full handle.
     pub w_verified: bool,
 }
 
@@ -454,8 +456,10 @@ enum Step {
 /// A spend's amount.
 enum Paid {
     Is(u64, bool),
-    /// not readable here: another owner's, or not given
+    /// not readable here: another owner's
     No,
+    /// this UA's own payout, its words not given
+    Wait,
     /// the record is not this note's spend
     Bad,
 }
@@ -746,6 +750,7 @@ impl Leased<'_> {
         let paid = self.paid(r, n, nf, s)?;
         let (w, w_verified) = match paid {
             Paid::Is(w, v) => (Some(w), v),
+            Paid::Wait => return Ok(Step::Wait(PqzPoolWaits::Payout)),
             Paid::No | Paid::Bad => (None, false),
         };
         let spent = PqzPoolSpentNote {
@@ -796,11 +801,10 @@ impl Leased<'_> {
             at: Some(s.change_index),
         };
         if exact.is_none() && !r.p.creator {
-            return Ok(if n.known {
-                Step::Wait(PqzPoolWaits::Payout)
-            } else {
-                Step::Next(next(0, false, None, own_change()?, false), spent)
-            });
+            return Ok(Step::Next(
+                next(0, false, None, own_change()?, false),
+                spent,
+            ));
         }
         let label = self.label(r, e)?;
         let salt = salt_words(h.set, &s.salt);
@@ -875,10 +879,10 @@ impl Leased<'_> {
         }
         if s.kind == 1 {
             let Some(b) = &s.paid else {
-                return Ok(Paid::No);
+                return Ok(Paid::Wait);
             };
             let w = self.payout_amount(t, (nf, s.salt), b.keys, (b.u, b.v_recipient))?;
-            return Ok(w.map_or(Paid::Bad, |w| Paid::Is(w, true)));
+            return Ok(w.map_or(Paid::Bad, |w| Paid::Is(w, n.known)));
         }
         if self.held() == Branch::Pool {
             let a = PqzPoolStepARecord {

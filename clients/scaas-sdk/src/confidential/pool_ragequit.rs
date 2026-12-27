@@ -48,6 +48,7 @@ crate::text::name_only!(
 
 /// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequit {
     /// the pool, the UA whose note it is and how it is scanned
@@ -60,6 +61,7 @@ pub struct ZetherAnonRagequit {
 
 /// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitTerms {
     /// the label's depositor, `0x` + 64 hex
@@ -69,6 +71,7 @@ pub struct ZetherAnonRagequitTerms {
 
 /// `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitProve {
     pub scan: ZetherAnonScanRequest,
@@ -79,6 +82,7 @@ pub struct ZetherAnonRagequitProve {
 
 /// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonRagequitHandoff {
     pub label: String,
@@ -92,6 +96,7 @@ pub struct ZetherAnonRagequitHandoff {
 
 /// `zether_anon_ragequit_sign`: the depositor's half.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitSign {
     /// the pool and the depositor's UA
@@ -120,7 +125,7 @@ pub(crate) async fn front(
     let (chain_profile, _, _) = evm(sdk, chain)?;
     // the zero UA: a depositor's own counter is not this entry's
     let t = terms(sdk, chain, at.token, &[0; 32], final_block(&chain_profile)).await?;
-    let to = fee0_gateways(sdk, chain, &at.token, entry).await?;
+    let to = fee0_gateways(sdk, chain, &at.token, "zether", entry).await?;
     let reads = Op::reads(sdk, chain, "zether", key, None).await?;
     let reads = reads.with_quote(sdk, chain, key, at.token).await?;
     Ok((t, reads.with_listing(to)))
@@ -427,6 +432,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     let depositor = now.depositor(&label).filter(|d| *d == by.ua);
     let depositor = depositor.ok_or(SdkError::Argument)?;
     let record = record(&at, &now, depositor, label)?;
+    super::pool::room(sdk, &r.scan.seed).await?;
     let f = prove(
         &at,
         front.0.creator,

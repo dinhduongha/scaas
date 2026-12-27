@@ -3,26 +3,30 @@
 //! times and its life across a restart; what each answer makes the client do; the verdict it expects, rebuilt from its own request and
 //! never taken from the answer; the parts of an `msig` assembled by `scaas-ua` and checked by the chain before use. A refusal never makes
 //! the client prove again. The operations and the sealed store that keeps a [`Life`] call these. UNAUDITED.
-use super::price::{lists, Admission, Cost, Reach, Signer, Verifier};
+use super::price::{lists, Admission, Cost, Encoding, Reach, Signer, Verifier};
 use crate::confidential::verdict::{holds, slot_of};
 use crate::confidential::words::word;
-use crate::line::{call_at, read_line, Line};
+use crate::line::{call_at, read_line, At, Line};
 use crate::op::{addr20, final_block, hex};
 use crate::records::MSIG;
 use crate::records::{records, Recs};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use alloy::sol_types::SolCall;
+use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
 use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAnswer};
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
-use scaas_ua::facade::pqz_pool::{assemble_verdict, pqz_request_id, PqzPoolDomain};
+use scaas_ua::facade::pqz_pool::{
+    assemble_verdict, pqz_request_abi, pqz_request_id, pqz_request_row_abi, PqzPoolDomain,
+    PqzPoolVerifiedProof,
+};
 use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 type W = [u8; 32];
 
@@ -41,6 +45,9 @@ pub(crate) struct Side {
     /// `proofSystemId()` and `poolPsid()`
     pub psid: W,
     pub pool_psid: W,
+    /// `proofSystemIdTax()` and `poolTaxPsid()`, where the token has them
+    pub tax_psid: Option<W>,
+    pub pool_tax_psid: Option<W>,
     pub verifier: Verifier,
     pub recs: Recs,
 }
@@ -50,68 +57,8 @@ pub(crate) struct Side {
 pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, Line), SdkError> {
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let (chain_profile, ..) = crate::op::evm(sdk, chain)?;
-    let side = |pool: Arc<scaas_rpc::evm::EvmPool>, at, line: Line| async move {
-        let bad = |why| crate::line::malformed(&at, why);
-        let ua = word(&pool, &at, t, &slot_of("pqzVerifierUA").0).await?;
-        let (slot, b, w) = slot_of("pqzVerifierEpoch");
-        let epoch = word(&pool, &at, t, &slot).await?;
-        let epoch = epoch.get(32 - b - w..32 - b).unwrap_or_default();
-        let epoch = epoch.iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
-        let psid = word(&pool, &at, t, &slot_of("psid").0).await?;
-        let pool_psid = call_at(&pool, &at, t, "poolPsid()", &[]).await?;
-        let pool_psid = pool_psid
-            .try_into()
-            .map_err(|_| bad("a poolPsid that is no word"))?;
-        let recs = records(&pool, &at, &line, ua).await?;
-        let one = |kind| {
-            let (index, weight) = (0, 1);
-            Verifier::Single(Signer {
-                index,
-                ua,
-                kind,
-                weight,
-            })
-        };
-        let verifier = match recs.members(ua) {
-            None if ua != [0; 32] && scaas_ua::in_native_space(&ua) => one(0),
-            None => return Err(ReadError::Failure(no_verifier(&at))),
-            Some((MSIG, first)) => {
-                let now = recs.msig_at(ua, None);
-                let (now, enabled, version) = now.unwrap_or((first, [0xff; 32], 0));
-                let s = MsigStructure::from_key_data(&now)
-                    .map_err(|_| bad("an msig that does not parse"))?;
-                let on = |i: u16| {
-                    let byte = enabled.get(31 - usize::from(i) / 8);
-                    byte.is_some_and(|b| b >> (i % 8) & 1 == 1) && recs.accepted(ua, i)
-                };
-                let slots = s
-                    .members
-                    .iter()
-                    .zip(0u16..)
-                    .filter(|(_, i)| *i < 256 && on(*i));
-                let slots = slots.map(|(m, index)| Signer {
-                    index,
-                    ua: m.id,
-                    kind: m.kind,
-                    weight: u64::from(m.weight),
-                });
-                Verifier::Msig {
-                    version,
-                    threshold: u64::from(s.threshold),
-                    slots: slots.collect(),
-                }
-            }
-            Some((kind, _)) => one(kind),
-        };
-        Ok(Side {
-            ua,
-            epoch,
-            psid,
-            pool_psid,
-            verifier,
-            recs,
-        })
-    };
+    let side =
+        |pool: Arc<EvmPool>, at: At, line: Line| async move { side_at(&pool, &at, t, &line).await };
     let read = read_line(
         sdk,
         chain,
@@ -123,19 +70,136 @@ pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, L
     read.map_err(|_| SdkError::RecipientUnverified)
 }
 
-fn no_verifier(at: &crate::line::At) -> scaas_rpc::EndpointFailure {
+/// [`Side`] of the token `t` at `at`'s block.
+pub(super) async fn side_at(
+    pool: &EvmPool,
+    at: &At,
+    t: Address,
+    line: &Line,
+) -> Result<Side, ReadError> {
+    let bad = |why| crate::line::malformed(at, why);
+    let ua = word(pool, at, t, &slot_of("pqzVerifierUA").0).await?;
+    let (slot, b, w) = slot_of("pqzVerifierEpoch");
+    let epoch = word(pool, at, t, &slot).await?;
+    let epoch = epoch.get(32 - b - w..32 - b).unwrap_or_default();
+    let epoch = epoch.iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
+    let psid = word(pool, at, t, &slot_of("psid").0).await?;
+    let pool_psid = call_at(pool, at, t, "poolPsid()", &[]).await?;
+    let pool_psid = pool_psid
+        .try_into()
+        .map_err(|_| bad("a poolPsid that is no word"))?;
+    // the kinds without the tax round have no such view, a pool-less token no pool's: no id, so no taxed entry is asked for
+    let tax = |view| {
+        let (pool, at) = (pool, &at);
+        async move {
+            match call_at(pool, at, t, view, &[]).await {
+                Ok(w) => Ok(W::try_from(w).ok().filter(|w| *w != [0; 32])),
+                Err(ReadError::Revert { .. }) => Ok(None),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    let tax_psid = tax("proofSystemIdTax()").await?;
+    let pool_tax_psid = tax("poolTaxPsid()").await?;
+    let recs = records(pool, at, line, ua).await?;
+    let one = |kind| {
+        let (index, weight) = (0, 1);
+        Verifier::Single(Signer {
+            index,
+            ua,
+            kind,
+            weight,
+        })
+    };
+    let verifier = match recs.members(ua) {
+        None if ua != [0; 32] && scaas_ua::in_native_space(&ua) => one(0),
+        None => return Err(ReadError::Failure(no_verifier(at))),
+        Some((MSIG, first)) => {
+            let now = recs.msig_at(ua, None);
+            let (now, enabled, version) = now.unwrap_or((first, [0xff; 32], 0));
+            let s = MsigStructure::from_key_data(&now)
+                .map_err(|_| bad("an msig that does not parse"))?;
+            let on = |i: u16| {
+                let byte = enabled.get(31 - usize::from(i) / 8);
+                byte.is_some_and(|b| b >> (i % 8) & 1 == 1) && recs.accepted(ua, i)
+            };
+            let slots = s
+                .members
+                .iter()
+                .zip(0u16..)
+                .filter(|(_, i)| *i < 256 && on(*i));
+            let slots = slots.map(|(m, index)| Signer {
+                index,
+                ua: m.id,
+                kind: m.kind,
+                weight: u64::from(m.weight),
+            });
+            Verifier::Msig {
+                version,
+                threshold: u64::from(s.threshold),
+                slots: slots.collect(),
+            }
+        }
+        Some((kind, _)) => one(kind),
+    };
+    Ok(Side {
+        ua,
+        epoch,
+        psid,
+        pool_psid,
+        tax_psid,
+        pool_tax_psid,
+        verifier,
+        recs,
+    })
+}
+
+fn no_verifier(at: &At) -> scaas_rpc::EndpointFailure {
     let kind = scaas_rpc::FailureKind::AnswerMalformed;
     scaas_rpc::EndpointFailure::new(at.endpoint, kind, "the token names no registered verifier")
 }
 
-/// The entries a pool proof is in, whose verdict carries `poolPsid()`; every other one's here, step 1 included, the value id (D-V13). A
-/// taxed payment's verdict names the token's tax id, so [`renewal`] admits none yet.
+impl Side {
+    /// The proof system id a verdict on `entry` names (PQP-0101, D-V13): `poolPsid()` for an entry a pool proof is in, the token's tax id
+    /// for a taxed payment, the pool's for the pool's (PPX-0063), the value id for every other one, step 1 included. `None`: a taxed
+    /// entry of a token that has no such id.
+    fn psid_of(&self, entry: &str) -> Option<W> {
+        match entry {
+            "mtxConfidentialPayWithTax" => self.tax_psid,
+            "mtxPoolPayWithTax" => self.pool_tax_psid,
+            e if POOL_PROOFS.contains(&e) => Some(self.pool_psid),
+            _ => Some(self.psid),
+        }
+    }
+}
+
+/// The entries a pool proof is in, the taxed payment's apart.
 const POOL_PROOFS: [&str; 7] = [
     "mtxPoolDepositComplete",
     "mtxPoolWithdraw",
     "mtxPoolWithdrawStepA",
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawStepB",
+    "mtxPoolRagequit",
+    "mtxPoolLink",
+];
+
+/// The entries of VS-0003's map a verifier is asked about here, a disclosure apart.
+pub(super) const ENTRIES: [&str; 16] = [
+    "mtxConfidentialTransferSingle",
+    "mtxConfidentialTransferSingleCompact",
+    "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact",
+    "mtxUnshield",
+    "mtxUnshieldUnwrap",
+    "mtxConfidentialPayWithTax",
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositComplete",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawStepB",
+    "mtxPoolPayWithTax",
     "mtxPoolRagequit",
     "mtxPoolLink",
 ];
@@ -187,10 +251,11 @@ pub(crate) fn times(
     }
     // used for a minute at least, the margin kept (OPL-0003)
     let least = head
-        .saturating_add(margin)
-        .saturating_add(60)
-        .next_multiple_of(60);
-    let (from, to) = (least.max(expires_at + 60), latest.min(expires_at + 600));
+        .checked_add(margin)?
+        .checked_add(60)?
+        .checked_next_multiple_of(60)?;
+    let (next, last) = (expires_at.checked_add(60)?, expires_at.checked_add(600)?);
+    let (from, to) = (least.max(next), latest.min(last));
     let valid_until = if from <= to {
         from + 60 * pick((to - from) / 60 + 1)
     } else {
@@ -209,6 +274,8 @@ pub(crate) fn times(
 pub(crate) struct AskedOf {
     pub ua: W,
     pub index: u16,
+    /// what it is asked in: ABI where its result fits no JSON answer (PQP-0098), at an endpoint or in a store row
+    pub encoding: Encoding,
     /// the endpoint in turn
     endpoint: usize,
     /// the endpoints that answered that they do not serve the request. By their places in this session's list, so not kept across a
@@ -307,13 +374,16 @@ const LIST_MAX: usize = 16;
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Life {
-    request: Value,
+    pub(super) request: Value,
     entry: String,
-    id: W,
+    pub(super) id: W,
+    /// `{envelope, auth}` beside the request on a store, for a carrier (VS-0032; [`super::carrier::signed_form`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) signed_form: Option<Value>,
     /// the verifier asked, its epoch in the verdict expected
     verifier: W,
-    expected: Verdict,
-    expires_at: u64,
+    pub(super) expected: Verdict,
+    pub(super) expires_at: u64,
     asked: Vec<AskedOf>,
     /// `(slot, signature)`, verified
     parts: Vec<(u16, Vec<u8>)>,
@@ -341,17 +411,17 @@ pub(crate) struct Verdict {
 }
 
 impl Verdict {
-    fn expected(a: &About, side: &Side, valid_until: u64) -> Self {
-        let pool = POOL_PROOFS.contains(&a.entry);
-        Verdict {
+    /// `Argument`: a taxed entry of a token without that tax id.
+    fn expected(a: &About, side: &Side, valid_until: u64) -> Result<Self, SdkError> {
+        Ok(Verdict {
             token: a.token,
             chain_id: a.chain_id,
-            psid: if pool { side.pool_psid } else { side.psid },
+            psid: side.psid_of(a.entry).ok_or(SdkError::Argument)?,
             statement_hash: scaas_ua::keccak256(&a.statement),
             proof_hash: scaas_ua::keccak256(&a.proof),
             epoch: side.epoch,
             valid_until,
-        }
+        })
     }
 
     fn is(&self, v: &PqzVerdictFields) -> bool {
@@ -405,6 +475,8 @@ pub(crate) enum Phase {
 impl Life {
     /// `auth`: the `UASig` over the request ([`request`] of the same three), under the field VS-0003 names. `admitted`: the signers
     /// that are counted; no other is ever asked. `Argument`: an entry outside VS-0003's map, or `named` that is not the fields it names.
+    // no caller yet: a step 2's verdict of an `OFFCHAIN` token
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn new(
         a: &About,
         side: &Side,
@@ -412,29 +484,42 @@ impl Life {
         auth: (&str, &UASig),
         admitted: &Admission,
     ) -> Result<Self, SdkError> {
+        Self::with_auth(a, side, t, (auth.0, sig_json(auth.1)), admitted)
+    }
+
+    /// [`Life::new`] with the `UASig` in its named form, as an operation holds its own.
+    pub(crate) fn with_auth(
+        a: &About,
+        side: &Side,
+        t: Times,
+        auth: (&str, Value),
+        admitted: &Admission,
+    ) -> Result<Self, SdkError> {
         let mut request = request(a, side, t);
         let id = pqz_request_id(&request)?;
         let fields = request.as_object_mut().ok_or(SdkError::Internal)?;
-        fields.insert(auth.0.into(), sig_json(auth.1));
-        let counted = |s: &&Signer| admitted.signers.iter().any(|(i, _)| *i == s.index);
-        let signers = side.verifier.signers().iter().filter(counted);
+        fields.insert(auth.0.into(), auth.1);
+        let counted = |s: &Signer| {
+            let of = admitted.signers.iter().find(|(i, _)| *i == s.index)?;
+            Some(AskedOf {
+                ua: s.ua,
+                index: s.index,
+                encoding: of.1,
+                endpoint: 0,
+                not_served: BTreeSet::new(),
+                posted: false,
+                state: State::Due,
+                put_at: None,
+            })
+        };
         Ok(Life {
             entry: a.entry.into(),
             id,
+            signed_form: None,
             verifier: side.ua,
-            expected: Verdict::expected(a, side, t.valid_until),
+            expected: Verdict::expected(a, side, t.valid_until)?,
             expires_at: t.expires_at,
-            asked: signers
-                .map(|s| AskedOf {
-                    ua: s.ua,
-                    index: s.index,
-                    endpoint: 0,
-                    not_served: BTreeSet::new(),
-                    posted: false,
-                    state: State::Due,
-                    put_at: None,
-                })
-                .collect(),
+            asked: side.verifier.signers().iter().filter_map(counted).collect(),
             parts: vec![],
             verdicts: vec![],
             request,
@@ -508,12 +593,41 @@ impl Life {
         true
     }
 
-    fn row(&self) -> Vec<u8> {
+    /// Its store row, in the encoding its signer answers in.
+    fn row(&self, e: Encoding) -> Result<(Vec<u8>, verify::Encoding), SdkError> {
         // VS-0032: the verifier and the expiry copied beside the request, so that a store can list and expire it
         let r = &self.request;
-        json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r})
-            .to_string()
-            .into_bytes()
+        let mut row =
+            json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r});
+        if let (Some(f), Some(o)) = (&self.signed_form, row.as_object_mut()) {
+            o.insert("signedForm".into(), f.clone());
+        }
+        Ok(match e {
+            Encoding::Json => (row.to_string().into_bytes(), verify::Encoding::Json),
+            Encoding::Abi => (pqz_request_row_abi(&row)?, verify::Encoding::Abi),
+        })
+    }
+
+    /// Reads on as a carrier does: the request is on its way already, so nothing is put or posted before a signer says that it does not
+    /// hold it.
+    // no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(super) fn sent(mut self) -> Self {
+        for a in &mut self.asked {
+            (a.state, a.put_at) = (State::Taken, Some(0));
+        }
+        self
+    }
+
+    /// Whether some signer may still answer this request.
+    pub(super) fn goes_on(&self) -> bool {
+        let ended = |a: &AskedOf| matches!(a.state, State::Held | State::Ended);
+        !self.asked.iter().all(ended)
+    }
+
+    /// What the signer `ua` was asked in.
+    pub(super) fn encoding(&self, ua: &W) -> Option<Encoding> {
+        self.asked.iter().find(|a| a.ua == *ua).map(|a| a.encoding)
     }
 
     /// One round with every signer that has not answered: the request sent where it is due and the head's time `head` allows, a taken one's
@@ -538,11 +652,12 @@ impl Life {
             let open = head < self.expires_at;
             let stores = paths.stores.get(&a.ua).map_or(&[][..], Vec::as_slice);
             if a.put_at.is_none() && open && a.state != State::Ended {
-                let row = self.row();
                 let mut put = false;
-                for s in stores {
-                    let e = verify::Encoding::Json;
-                    put |= verify::put(s.as_ref(), &self.entry, &row, e).await.is_ok();
+                // a request the encoder refuses is refused below, at the endpoint
+                if let Ok((row, e)) = self.row(a.encoding) {
+                    for s in stores {
+                        put |= verify::put(s.as_ref(), &self.entry, &row, e).await.is_ok();
+                    }
                 }
                 if put {
                     self.set(i, |a| a.put_at = Some(head));
@@ -578,8 +693,19 @@ impl Life {
             let answer = match a.state {
                 State::Taken => c.fetch(n, &self.id).await,
                 _ if open => {
+                    let sent = match a.encoding {
+                        Encoding::Json => Ok((body.clone(), verify::Encoding::Json)),
+                        Encoding::Abi => {
+                            pqz_request_abi(&self.request).map(|b| (b, verify::Encoding::Abi))
+                        }
+                    };
+                    let Ok((body, encoding)) = sent else {
+                        self.set(i, |a| a.state = State::Ended);
+                        out.push((a.ua, Action::FixRequest));
+                        continue;
+                    };
                     self.set(i, |a| a.posted = true);
-                    c.post(n, &body, verify::Encoding::Json).await
+                    c.post(n, &body, encoding).await
                 }
                 _ if a.posted => c.fetch(n, &self.id).await,
                 _ => continue,
@@ -807,6 +933,22 @@ impl On<'_> {
         Ok(None)
     }
 
+    /// The verdict `lives` hold, once the chain takes it: `{pqzVerdict, sig}`, as an entry takes it last. `None`: none yet.
+    pub(crate) async fn usable(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        lives: &[Life],
+    ) -> Result<Option<Value>, SdkError> {
+        let Some((v, sig)) = self.verdict(lives, None, |_| true)? else {
+            return Ok(None);
+        };
+        let of = lives.iter().find(|l| l.expected.json() == v);
+        let of = of.ok_or(SdkError::Internal)?;
+        let ok = self.authorized(sdk, chain, of, &sig).await?;
+        Ok(ok.then(|| signed(v, &sig)))
+    }
+
     /// Whether the chain itself takes `sig` over the expected verdict of `life`: `requireAuthorized(verifier, pqz-verdict, digest, sig)` on
     /// the bound registry at the latest block. Asked of every verdict before its use, whoever it came from.
     pub(crate) async fn authorized(
@@ -862,15 +1004,22 @@ pub(crate) enum Renewal {
     Depositor,
 }
 
-/// The renewal of `entry`'s request; `Argument`: an entry no verifier is asked for here. The taxed ones are asked for once [`Side`]
-/// holds the token's tax ids, which their verdict names (PQP-0101).
-pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
+/// The renewal of `entry`'s request to `side`'s verifier; `Argument`: an entry no verifier is asked for here, or a taxed one of a token
+/// whose tax id, which its verdict names (PQP-0101), `side` does not hold.
+pub(crate) fn renewal(entry: &str, side: &Side) -> Result<Renewal, SdkError> {
+    side.psid_of(entry).ok_or(SdkError::Argument)?;
+    class(entry)
+}
+
+/// [`renewal`]'s table: VS-0003's class of `entry`, whatever the token.
+pub(super) fn class(entry: &str) -> Result<Renewal, SdkError> {
     Ok(match entry {
         "mtxPoolDepositComplete" => Renewal::Depositor,
         "mtxPoolWithdraw"
         | "mtxPoolWithdrawStepA"
         | "mtxPoolWithdrawHidden"
         | "mtxPoolWithdrawStepB"
+        | "mtxPoolPayWithTax"
         | "mtxPoolLink" => Renewal::RelayerOrRecipient,
         "mtxPoolRagequit" => Renewal::Own("poolAuth"),
         "mtxPoolDepositHidden"
@@ -878,28 +1027,46 @@ pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
         | "mtxConfidentialTransferCompact"
         | "mtxConfidentialTransferSingle"
         | "mtxConfidentialTransferSingleCompact"
+        | "mtxConfidentialPayWithTax"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap" => Renewal::Own("pqzAuth"),
         _ => return Err(SdkError::Argument),
     })
 }
 
+/// The field of a request of `entry` its authentication is under (VS-0003).
+// no caller yet: the custody and carrier calls (L6 Tasks 20 and 21)
+#[cfg_attr(not(test), allow(dead_code))]
+pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
+    Ok(match class(entry)? {
+        Renewal::Own(f) => f,
+        Renewal::RelayerOrRecipient | Renewal::Depositor => "requestSig",
+    })
+}
+
+/// The outcomes kept at once.
+const OUTCOMES: usize = 4_096;
+
+/// What `scaas-ua` says of a proof it verified, taken back by it alone.
+pub(crate) type Verified = OnceLock<PqzPoolVerifiedProof>;
+
 /// The verification of proofs this wallet did not make, each outcome kept: a proof is checked once, by what was checked (its system, its
-/// op, its statement, itself), whatever is sent again.
+/// op, its statement, itself), whatever is sent again. `None`: it failed.
 #[derive(Default)]
-pub(crate) struct Proofs(BTreeMap<(W, u8, W, W), bool>);
+pub(crate) struct Proofs(BTreeMap<(W, u8, W, W), Option<Verified>>);
 
 impl Proofs {
-    /// `max`: the longest proof of the entry's own relation ([`super::price::max_proof`]); a longer one is refused before `verify` runs.
+    /// `max`: the longest proof of the entry's own relation ([`super::price::max_proof`]); a longer one is refused before `sign` runs.
+    /// `sign` is given what an earlier call verified of this proof, or an empty cell to fill, and its `ProofNotValid` is kept as the proof's.
     /// `ProofNotValid`: nothing is signed over it.
-    pub(crate) fn check(
+    pub(crate) fn check<T>(
         &mut self,
         (psid, op): (&W, u8),
         statement: &[u8],
         proof: &[u8],
         max: Option<usize>,
-        verify: impl FnOnce() -> Result<bool, SdkError>,
-    ) -> Result<(), SdkError> {
+        sign: impl FnOnce(&Verified) -> Result<T, SdkError>,
+    ) -> Result<T, SdkError> {
         if proof.is_empty() || max.is_none_or(|m| proof.len() > m) {
             return Err(SdkError::ProofNotValid);
         }
@@ -909,31 +1076,29 @@ impl Proofs {
             scaas_ua::keccak256(statement),
             scaas_ua::keccak256(proof),
         );
-        let ok = match self.0.get(&key) {
-            Some(ok) => *ok,
-            None => {
-                // a verifier that could not run says nothing of the proof: not kept
-                let ok = verify()?;
-                self.0.insert(key, ok);
-                ok
-            }
+        let held = match self.0.get(&key) {
+            Some(None) => return Err(SdkError::ProofNotValid),
+            Some(Some(v)) => v.clone(),
+            None => Verified::new(),
         };
-        ok.then_some(()).ok_or(SdkError::ProofNotValid)
+        let r = sign(&held);
+        // a verifier that could not run, and a refusal before it ran, say nothing of the proof: not kept
+        let failed = matches!(r, Err(SdkError::ProofNotValid));
+        if failed || held.get().is_some() {
+            // one submitter's junk never fills the memory: what is forgotten is verified once more
+            if self.0.len() >= OUTCOMES {
+                self.0.clear();
+            }
+            self.0.insert(key, (!failed).then_some(held));
+        }
+        r
     }
-}
-
-/// What a handed-over step 2 names against this wallet's own record of the deposit: `(depositNo, leaf, statement)`.
-pub(crate) fn handed(
-    theirs: (u64, &Value, &[u8]),
-    own: (u64, &Value, &[u8]),
-) -> Result<(), SdkError> {
-    (theirs == own)
-        .then_some(())
-        .ok_or(SdkError::HandoffMismatch)
 }
 
 /// The members of a request's own signature: the first list counted at admission (PQP-0098) whose every member has signed; a contribution
 /// of a member outside it is not used. `None`: none is whole yet.
+// no caller yet: an msig that signs a request
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn signing_list(counted: &[Vec<u16>], signed: &[u16]) -> Option<Vec<u16>> {
     counted
         .iter()

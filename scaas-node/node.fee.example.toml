@@ -33,6 +33,8 @@
 #   hidden_fee_ua  (EVM, Hedera) the operator's UA, "0x" and 64 hex digits, that a taxed confidential payment's hidden
 #               fee is paid to. A taxed job whose fee leg pays another UA is RELAY_FEE_REFUSED. With convert = true
 #               the fee's public floor counts towards the gas quote; without this key only the envelope's fee does. BUILT
+#               A UA is of one family: a PQZ UA in default refuses every Zether fee leg, and the reverse. Set it per
+#               token, or per family in the function's entry.
 # Three states: no fee (charge = false), a fixed minimum (charge = true, convert = false, min_amount or amount),
 # converted (charge = true, convert = true, rate).
 #

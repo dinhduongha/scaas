@@ -250,7 +250,7 @@ impl Account {
                 let tx = TransactionRequest::default()
                     .with_to(registry)
                     .with_input(Bytes::from(d));
-                let out = pool.call_tx(tx).await.map_err(sim)?;
+                let out = pool.call_tx(tx, alloy::eips::BlockNumberOrTag::Pending).await.map_err(sim)?;
                 if out.len() != 32 || U256::from_be_slice(&out) != U256::from(1) {
                     return Err(SdkError::RegistrationKindDisabled);
                 }

@@ -11,16 +11,14 @@
 //! and the change the person chose, is sealed at each `submit` beside the attempt it was confirmed with ([`keep`]); the latest
 //! attempt's is the operation's. No row holds the chosen change, a hidden payout or the wallet's UA. UNAUDITED.
 use super::pool::{free, json_bytes, open_set, spend, Door as _};
-use super::pool_deposit::{
-    confirmed, strip, text, units, At, ZetherAnonPayee, ZetherAnonPayeeTerms, ZetherAnonRelayer,
-    NAMED_ASP,
-};
+use super::pool_deposit::{confirmed, strip, text, units, At, ZetherAnonRelayer, NAMED_ASP};
 use super::pool_gas::PoolEntry;
 use super::pool_notes::{
     keep_paid, open, scanned_with_head, seal, Now, Paid, ZetherAnonNoteRef, ZetherAnonScanRequest,
 };
 use super::pool_read::{audited, terms, Audited, HeadRoots, HIDDEN};
 use super::pool_store::{get, put, Name, Scope, Shelf};
+use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::zether_tax_read::Building;
@@ -49,6 +47,7 @@ crate::text::name_only!(ZetherAnonWithdraw, ZetherAnonWithdrawHidden, Choice);
 
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonLeg {
     /// public units to the recipient's public balance
     Public,
@@ -58,11 +57,15 @@ pub enum ZetherAnonLeg {
 
 /// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
     pub scan: ZetherAnonScanRequest,
     pub note: ZetherAnonNoteRef,
+    /// the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+    /// a second payment from its change (ZAP-0060)
+    pub position: u64,
     pub leg: ZetherAnonLeg,
     /// `0x` + 64 hex
     pub recipient: String,
@@ -72,9 +75,9 @@ pub struct ZetherAnonWithdraw {
     pub relayers: Vec<ZetherAnonRelayer>,
     /// under `CREATOR`: whom the change pays; none: the wallet itself
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayee>,
+    pub payee: Option<AnonPayee>,
     #[serde(default)]
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     /// the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
     #[serde(default)]
     pub change: Option<String>,
@@ -84,10 +87,13 @@ pub struct ZetherAnonWithdraw {
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
     pub note: ZetherAnonNoteRef,
+    /// as [`ZetherAnonWithdraw::position`]
+    pub position: u64,
     /// the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
     pub recipient: String,
     /// `Y_rcpt`, `0x` + 256 hex
@@ -98,9 +104,9 @@ pub struct ZetherAnonWithdrawHidden {
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayee>,
+    pub payee: Option<AnonPayee>,
     #[serde(default)]
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     #[serde(default)]
     pub change: Option<String>,
     pub valid_blocks: u64,
@@ -108,6 +114,7 @@ pub struct ZetherAnonWithdrawHidden {
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAttempt {
     /// the operation id its `submit` answered
@@ -142,6 +149,7 @@ impl core::fmt::Debug for ZetherAnonAttempt {
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawState {
     pub group: String,
@@ -188,7 +196,7 @@ pub(super) struct Choice {
     pub relayers: Vec<ZetherAnonRelayer>,
     /// the change payee's request as confirmed
     pub request: Option<Value>,
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     /// the chosen change
     pub change: Option<u64>,
     pub valid_blocks: u64,
@@ -611,6 +619,7 @@ async fn build(
     let copy = auditor_copy(&c, &aud)?;
     let until = head.block.checked_add(c.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
+    super::pool::room(sdk, &c.scan.seed).await?;
     let out = prove(
         &at,
         h,
@@ -959,7 +968,7 @@ async fn earlier(sdk: &Arc<Sdk>, group: &str, p: &Prepared) -> Result<(), SdkErr
 }
 
 /// The next attempt of the withdraw `op` is one of, from its latest choice, `revise`d by the person: its change, its payout.
-async fn again(
+pub(crate) async fn again(
     sdk: &Arc<Sdk>,
     op: &str,
     revise: Option<(Option<String>, Option<String>)>,
@@ -1054,12 +1063,13 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<ZetherAnonWithdrawState, 
 struct First {
     scan: ZetherAnonScanRequest,
     note: ZetherAnonNoteRef,
+    position: u64,
     payout: Payout,
     recipient: String,
     amount: String,
     relayers: Vec<ZetherAnonRelayer>,
-    payee: Option<ZetherAnonPayee>,
-    confirmed: Option<ZetherAnonPayeeTerms>,
+    payee: Option<AnonPayee>,
+    confirmed: Option<AnonPayeeTerms>,
     change: Option<String>,
     valid_blocks: u64,
 }
@@ -1078,7 +1088,7 @@ async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
     let c = Choice {
         op: String::new(),
         note: r.note,
-        position: None,
+        position: Some(r.position),
         payout: r.payout,
         recipient,
         amount,
@@ -1139,6 +1149,7 @@ impl super::Confidential {
         let r = First {
             scan: req.scan,
             note: req.note,
+            position: req.position,
             payout: Payout::Public(req.leg),
             recipient: req.recipient,
             amount: req.amount,
@@ -1169,6 +1180,7 @@ impl super::Confidential {
                 let r = First {
                     scan: req.scan,
                     note: req.note,
+                    position: req.position,
                     payout: Payout::Hidden {
                         y_rcpt: hex(&y),
                         auditor: req.auditor,
@@ -1209,25 +1221,6 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { operation(&sdk, &op).await })
-            .await
-    }
-}
-
-impl Op {
-    /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059): its next attempt with another
-    /// `change`, another `payout` or both, prepared as [`super::Confidential::zether_anon_withdraw_next`] prepares one. Only
-    /// its `submit` replaces what the operation keeps. That call's refusals; `Argument` also for an operation without a chosen
-    /// change and for a revision the note, the fee and the two amounts do not add up for.
-    pub async fn revise(
-        &self,
-        op: String,
-        change: Option<String>,
-        payout: Option<String>,
-    ) -> Result<Arc<Prepared>, SdkError> {
-        self.sdk.preview.start();
-        let sdk = self.sdk.clone();
-        self.sdk
-            .spawn(async move { again(&sdk, &op, Some((change, payout))).await })
             .await
     }
 }

@@ -6,6 +6,8 @@ no-epoch-in-the-fee-blobs-record | killed | smartcontracts/evm/script/pqz/at-set
 a-pool-fee-leg-looked-for-in-the-main-blob | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_everyForm_opening'
 ua-pool-as-the-fee-payee | killed (timeout 600 s) | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_parties_refused'
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# Correction 2026-12-27: `ua-pool-as-the-fee-payee` was ended by its 600 s deadline alone in this batch: 5 kills here, the sixth by its
+# test in the batch below, under a longer deadline.
 # PC6c mutants at commit 8997fbe39 (name | outcome | test)
 ua-pool-as-the-fee-payee | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_parties_refused'
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

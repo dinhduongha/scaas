@@ -272,7 +272,7 @@ func TestPqzPoolTypedRows(t *testing.T) {
 	for _, r := range rows(s["verifyWire"]) {
 		eq(t, r["name"], f.freeOk("poolRequestId", pick(r, "request"))["requestId"], r["requestId"])
 	}
-	count(t, "verifyWire", s["verifyWire"], 17)
+	count(t, "verifyWire", s["verifyWire"], 18)
 }
 
 func TestPqzPoolTypedOpsAndPaymentRows(t *testing.T) {

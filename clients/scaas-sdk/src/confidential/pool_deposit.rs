@@ -24,6 +24,7 @@ use super::pool_notes::{keep_paid, Paid};
 use super::pool_read::{terms, Terms};
 use super::pool_receive::{published, request_check};
 use super::pool_store::{put, Name, Scope, Shelf};
+use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::{read, ZETHER_KIND};
@@ -60,34 +61,10 @@ const BLS_MULTI: u16 = scaas_ua::bls_multi::KIND;
 
 // CLI-SDK-0002: a log line never holds a hidden amount nor a payee's request
 crate::text::name_only!(ZetherAnonDepositHidden, ZetherAnonGroupDeposit);
-crate::text::variant_only!(ZetherAnonPayee {
-    Request { .. },
-    Published { .. },
-});
-
-/// Whom a deposit pays.
-#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum ZetherAnonPayee {
-    /// a payment request got off chain: ZAP-0055's named fields as JSON text
-    Request { request: String },
-    /// the latest request the UA published for the token (ZAP-0056 "Paying by UA alone"), `0x` + 64 hex
-    Published { ua: String },
-}
-
-/// A payee's terms as the person confirms them (ZAP-0075).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct ZetherAnonPayeeTerms {
-    /// the recipient UA
-    pub recipient: String,
-    pub kem_version: u64,
-    pub kem_pk_hash: String,
-    pub k: u32,
-    pub a_k: String,
-}
 
 /// A gateway a relayer-bound pool entry may go through, as it announces itself now.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRelayer {
     /// its index in the chain profile's list
@@ -99,6 +76,7 @@ pub struct ZetherAnonRelayer {
 
 /// A deposit's delivery record (ZAP-0055), its named fields; every one empty and `kem_scheme` 0: none is written.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonDelivery {
     pub kem_scheme: u8,
@@ -114,6 +92,7 @@ pub struct ZetherAnonDelivery {
 /// public deposits, and `builder` names a person or a device. It holds no opening and no secret, and it is not the
 /// attestation: it proves nothing of who built it or whom it pays.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonGroupDeposit {
     /// the depositor's `poolNonce` it was built at
@@ -133,6 +112,7 @@ pub struct ZetherAnonGroupDeposit {
 
 /// `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDepositPublic {
     /// the open set whose pool keys the note is of
@@ -144,10 +124,10 @@ pub struct ZetherAnonDepositPublic {
     pub denomination: String,
     /// none: a deposit for oneself
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayee>,
+    pub payee: Option<AnonPayee>,
     /// the payee's terms the person confirmed; with a payee alone
     #[serde(default)]
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     pub valid_until_block: u64,
     /// writes a dummy delivery record, so a deposit for oneself looks like a payment
     #[serde(default)]
@@ -162,6 +142,7 @@ pub struct ZetherAnonDepositPublic {
 
 /// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDepositHidden {
     pub seed: String,
@@ -170,9 +151,9 @@ pub struct ZetherAnonDepositHidden {
     pub token: String,
     pub amount: String,
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayee>,
+    pub payee: Option<AnonPayee>,
     #[serde(default)]
-    pub confirmed: Option<ZetherAnonPayeeTerms>,
+    pub confirmed: Option<AnonPayeeTerms>,
     pub valid_until_block: u64,
     #[serde(default)]
     pub dummy: bool,
@@ -216,14 +197,14 @@ impl<'a> At<'a> {
     }
 
     /// The payee's request, checked for this pool. An off-chain one asks nothing.
-    async fn request(&self, p: &ZetherAnonPayee) -> Result<Value, SdkError> {
+    async fn request(&self, p: &AnonPayee) -> Result<Value, SdkError> {
         match p {
-            ZetherAnonPayee::Request { request } => {
+            AnonPayee::Request { request } => {
                 let v = serde_json::from_str(request).map_err(|_| SdkError::Argument)?;
                 request_check(&v, &self.chain_uid, &self.token)?;
                 Ok(v)
             }
-            ZetherAnonPayee::Published { ua } => {
+            AnonPayee::Published { ua } => {
                 let ua = unhex(&ua.to_ascii_lowercase())?
                     .try_into()
                     .map_err(|_| SdkError::Argument)?;
@@ -232,7 +213,7 @@ impl<'a> At<'a> {
         }
     }
 
-    pub(crate) fn terms_of(&self, request: &Value) -> Result<ZetherAnonPayeeTerms, SdkError> {
+    pub(crate) fn terms_of(&self, request: &Value) -> Result<AnonPayeeTerms, SdkError> {
         let v = request_check(request, &self.chain_uid, &self.token)?;
         serde_json::from_value(v).map_err(|_| SdkError::Internal)
     }
@@ -241,8 +222,8 @@ impl<'a> At<'a> {
     /// without a payee, other terms (a request replaced since), a dummy record beside a payee.
     pub(crate) async fn paying(
         &self,
-        payee: Option<&ZetherAnonPayee>,
-        confirmed: Option<&ZetherAnonPayeeTerms>,
+        payee: Option<&AnonPayee>,
+        confirmed: Option<&AnonPayeeTerms>,
         dummy: bool,
     ) -> Result<Option<Value>, SdkError> {
         let Some(p) = payee else {
@@ -405,12 +386,7 @@ impl Own {
 }
 
 /// The review's lines of ZAP-0075 and §12 beside the signed fields.
-fn shown(
-    t: &Terms,
-    payee: Option<&ZetherAnonPayeeTerms>,
-    hidden: bool,
-    dummy: bool,
-) -> Vec<ReviewField> {
+fn shown(t: &Terms, payee: Option<&AnonPayeeTerms>, hidden: bool, dummy: bool) -> Vec<ReviewField> {
     let line = |n: &str, v: &str| field(n, v, v, Source::Derived);
     let mut out = vec![line(
         "reveals",
@@ -1215,6 +1191,7 @@ async fn deposit_hidden(
             Source::Derived,
         ),
     ]);
+    super::pool::room(sdk, &r.seed).await?;
     // the proof off the runtime's own threads
     let out = {
         let mut body = strip(body);
@@ -1306,8 +1283,8 @@ impl super::Confidential {
         &self,
         chain: String,
         token: String,
-        payee: ZetherAnonPayee,
-    ) -> Result<ZetherAnonPayeeTerms, SdkError> {
+        payee: AnonPayee,
+    ) -> Result<AnonPayeeTerms, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {

@@ -21,11 +21,11 @@ mod tests;
 
 pub use crate::events::{InFlight, OpState};
 pub use bls_multi::BlsMultiPart;
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) use gas::NATIVE_EVM;
 pub use gas::{GasFrom, GasSources};
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub use pool_door::ConfirmPayerLink;
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
@@ -377,7 +377,10 @@ pub(crate) async fn lane_nonce(
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(contract)
         .with_input(nonce_call(kind, from, batch, target));
-    let w = pool.call_tx(tx).await.map_err(sim)?;
+    let w = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     if w.len() != 32 {
         return Err(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
             last: None,

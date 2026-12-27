@@ -183,6 +183,8 @@ async fn e2e_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -399,6 +401,8 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -580,6 +584,8 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -724,6 +730,8 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -866,6 +874,8 @@ fn account_profile(rpc: &str) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -1751,6 +1761,8 @@ async fn e2e_dex_cancel_order_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -1917,6 +1929,8 @@ async fn e2e_bls_multi_on_anvil() {
         gas_opt_in: vec!["reference".into()],
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2170,6 +2184,8 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         gas_opt_in: vec!["reference".into()],
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2516,6 +2532,7 @@ async fn e2e_pqz_debit_on_a_node() {
             amount: "30".into(),
             valid_until_block: block + 200,
             envelope: envelope(),
+            rebuilds: None,
         })
         .await
         .unwrap();
@@ -2854,6 +2871,8 @@ async fn e2e_hand_off_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -3100,7 +3119,10 @@ fn pool_calldata(op: &serde_json::Value, token: &str) -> String {
         .collect();
     let to: [u8; 20] = to.try_into().unwrap();
     let args = op["args"].as_object().unwrap();
-    if let Some(r) = unsigned_rows().iter().find(|r| r.entry == name) {
+    if let Some(r) = unsigned_rows()
+        .iter()
+        .find(|r| (r.kind, r.entry) == ("zether", name))
+    {
         return hex32(&unsigned_entry(r.name, &to, &op["args"]).unwrap().calldata);
     }
     let rows = entry_rows();
@@ -3125,15 +3147,14 @@ fn pool_calldata(op: &serde_json::Value, token: &str) -> String {
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     use scaas_sdk::account::{PaymentKemAttrs, RegisterAttrs};
-    use scaas_sdk::confidential::pool_deposit::{
-        ZetherAnonDepositHidden, ZetherAnonDepositPublic, ZetherAnonPayee,
-    };
+    use scaas_sdk::confidential::pool_deposit::{ZetherAnonDepositHidden, ZetherAnonDepositPublic};
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
-    use scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest;
     use scaas_sdk::confidential::pool_withdraw::{
         ZetherAnonLeg, ZetherAnonWithdraw, ZetherAnonWithdrawHidden,
     };
+    use scaas_sdk::confidential::receive::AnonReceiveRequest;
+    use scaas_sdk::confidential::AnonPayee;
     use scaas_sdk::confidential::{
         ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest, ZetherBalanceRequest,
         ZetherRollOver, ZetherShield,
@@ -3172,7 +3193,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         },
     };
     let payee = register_attrs(&sdk, &seed, ED25519, 20, kem).await;
-    let receive = ZetherAnonReceiveRequest {
+    let receive = AnonReceiveRequest {
         seed: seed.clone(),
         key: KeyRef::Ua {
             seed: seed.clone(),
@@ -3187,6 +3208,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         dedicate: None,
         unnamed_key: false,
         no_republication: false,
+        hidden_payout: false,
         payer: Some(key0(&seed)),
     };
     // the registry lists the payee's version 1: its dedications, none, are confirmed once before a publication (ZAP-0078)
@@ -3230,7 +3252,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         let p = conf.zether_anon_deposit_public(public()).await.unwrap();
         gate.lands(&sdk, "mtxPoolDepositPublic", p).await;
     }
-    let to = ZetherAnonPayee::Published { ua: payee.clone() };
+    let to = AnonPayee::Published { ua: payee.clone() };
     let shown = conf.zether_anon_payee_terms("anvil".into(), token.clone(), to.clone());
     let paid = ZetherAnonDepositPublic {
         confirmed: Some(shown.await.unwrap()),
@@ -3325,6 +3347,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     let spend = |ua: &str, root, leg, to: &str, v: &str| ZetherAnonWithdraw {
         scan: scan_of(ua, None),
         note: ZetherAnonNoteRef::Root { root },
+        position: root,
         leg,
         recipient: to.to_owned(),
         amount: v.into(),
@@ -3367,6 +3390,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         note: ZetherAnonNoteRef::Root {
             root: hidden[0].root,
         },
+        position: hidden[0].position.unwrap(),
         recipient: ua1.clone(),
         y_rcpt: conf.zether_key(seed.clone(), 1).await.unwrap().y,
         amount: "250".into(),
@@ -3436,7 +3460,7 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     use scaas_sdk::account::{msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister};
-    use scaas_sdk::admin::zether_anon::{ZetherAnonExclude, ZetherAnonExclusion};
+    use scaas_sdk::admin::{exclusion::AnonExclusion, zether_anon::ZetherAnonExclude};
     use scaas_sdk::confidential::pool_deposit::ZetherAnonDepositPublic;
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
@@ -3566,7 +3590,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
             fee_recipient: None,
         },
     });
-    let ZetherAnonExclusion::Router(p) = got.await.unwrap() else {
+    let AnonExclusion::Router(p) = got.await.unwrap() else {
         panic!("a UA has no transaction of its own")
     };
     // two ed25519 members, each verified in software, over the path's 32 hashes: 5.9 M gas measured

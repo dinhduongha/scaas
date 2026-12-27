@@ -30,7 +30,10 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256, Sha512_256};
 use tracing::info;
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus, OP_EXPIRED,
+};
 use crate::adapters::evm::{building, BUILDING};
 use crate::addresses::{algorand_address, b32decode, b32encode};
 use crate::chain::SimError;
@@ -125,6 +128,12 @@ fn hex0x(b: &[u8]) -> String {
 
 fn b64(b: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(b)
+}
+
+/// The payer's lane box on the token.
+fn lane_box(op: &MetaOp) -> Vec<u8> {
+    let id = sha256(&[&op.from.bytes()[..], &op.lane].concat());
+    [&b"l"[..], &id].concat()
 }
 
 fn b64d(s: &str) -> Result<Vec<u8>> {
@@ -1760,6 +1769,8 @@ pub struct Unnamed {
 
 #[derive(Debug, Default)]
 pub struct SimOut {
+    /// The round it ran on.
+    pub round: Option<u64>,
     pub failure: Option<String>,
     /// Inner transactions in the whole group (each needs one min fee of credit).
     pub inner: u64,
@@ -1821,6 +1832,7 @@ pub fn parse_sim(v: &Value) -> Result<SimOut> {
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     let mut out = SimOut {
+        round: v["last-round"].as_u64(),
         failure,
         unnamed: unnamed_of(&g["unnamed-resources-accessed"])?,
         ..Default::default()
@@ -2535,6 +2547,22 @@ impl AlgorandAdapter {
         }
     }
 
+    /// [`Self::sim_failed`] of the job's group simulated on `round`. algod names a failed assert by its program counter alone, so the
+    /// clock the contracts saw, that round's block time, says whether it is the op's deadline.
+    async fn refused(&self, m: &str, round: Option<u64>, until: u64) -> SimError {
+        let (SimError::Revert(r), true) = (self.sim_failed(m), m.contains("assert failed")) else {
+            return self.sim_failed(m);
+        };
+        let t = match round {
+            Some(round) => self.block_time(round).await.ok(),
+            None => None,
+        };
+        SimError::Revert(match t {
+            Some(t) if t <= until => r,
+            _ => format!("{OP_EXPIRED}: {r}"),
+        })
+    }
+
     fn exec(&self) -> Option<Executor> {
         self.exec.lock().ok().and_then(|e| e.clone())
     }
@@ -2604,6 +2632,17 @@ impl AlgorandAdapter {
         app: u64,
         args: Vec<Vec<u8>>,
     ) -> std::result::Result<Vec<u8>, SimError> {
+        Ok(self.query_at(p, lane, app, args).await?.0)
+    }
+
+    /// [`Self::query`] and the round it ran on.
+    async fn query_at(
+        &self,
+        p: &Params,
+        lane: &[u8; 32],
+        app: u64,
+        args: Vec<Vec<u8>>,
+    ) -> std::result::Result<(Vec<u8>, Option<u64>), SimError> {
         let g = Group {
             txs: vec![Tx::call(app, args)],
             main: 0,
@@ -2618,7 +2657,7 @@ impl AlgorandAdapter {
             .first()
             .and_then(|l| l.last())
             .and_then(|l| l.strip_prefix(&ABI_RETURN[..]))
-            .map(<[u8]>::to_vec)
+            .map(|b| (b.to_vec(), s.round))
             .ok_or_else(|| SimError::Transport(format!("app {app}: no ABI return")))
     }
 
@@ -2918,30 +2957,27 @@ impl AlgorandAdapter {
 
     /// Two block timestamps `ROUND_SAMPLE` rounds apart, ending at `last`: (ts of `last`, rounds, seconds).
     async fn round_time(&self, last: u64) -> Result<(u64, u64, u64)> {
-        let ts = |b: Vec<u8>| -> Result<u64> {
-            mp_decode(&b)?
-                .get("block")
-                .and_then(|b| b.get("ts"))
-                .and_then(Mp::u64)
-                .ok_or_else(|| anyhow!("block without ts"))
-        };
-        let t1 = ts(self
-            .get_raw(
-                &format!("/v2/blocks/{last}"),
-                &[("format", "msgpack".into())],
-            )
-            .await?)?;
+        let t1 = self.block_time(last).await?;
         let first = last.saturating_sub(ROUND_SAMPLE).max(1);
         if first >= last {
             return Ok((t1, 0, 0));
         }
-        let t0 = ts(self
+        let t0 = self.block_time(first).await?;
+        Ok((t1, last - first, t1.saturating_sub(t0)))
+    }
+
+    async fn block_time(&self, round: u64) -> Result<u64> {
+        let b = self
             .get_raw(
-                &format!("/v2/blocks/{first}"),
+                &format!("/v2/blocks/{round}"),
                 &[("format", "msgpack".into())],
             )
-            .await?)?;
-        Ok((t1, last - first, t1.saturating_sub(t0)))
+            .await?;
+        mp_decode(&b)?
+            .get("block")
+            .and_then(|b| b.get("ts"))
+            .and_then(Mp::u64)
+            .ok_or_else(|| anyhow!("block without ts"))
     }
 
     async fn block_hash_at(&self, i: usize, h: u64) -> Result<String> {
@@ -2983,9 +3019,6 @@ impl AlgorandAdapter {
             .work(job, exec.as_ref())
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
         let now = now();
-        if w.op.valid_until <= now {
-            return Err(SimError::Revert("payload expired".into()));
-        }
         margin(w.op.valid_until, now, "the payment").map_err(revert)?;
         let lane_pk = *self
             .pks
@@ -3199,7 +3232,7 @@ impl AlgorandAdapter {
         let room = (MAX_GROUP.saturating_sub(g.txs.len()) as u64).saturating_mul(BUDGET_PER_CALL);
         let d = self.simulate(&p, &g, &lane_pk, ex, true, room).await?;
         if let Some(f) = &d.failure {
-            return Err(self.sim_failed(f));
+            return Err(self.refused(f, d.round, w.op.valid_until).await);
         }
         for (t, u) in g.txs.iter_mut().zip(&d.per_txn) {
             add_own(t, u).map_err(revert)?;
@@ -3241,7 +3274,7 @@ impl AlgorandAdapter {
                     g.txs.push(t);
                     continue;
                 }
-                return Err(self.sim_failed(f));
+                return Err(self.refused(f, s.round, w.op.valid_until).await);
             }
             passes += 1;
             if s.inner == inner {
@@ -3317,19 +3350,63 @@ impl ChainAdapter for AlgorandAdapter {
     /// R80: the payer's lane box on the token has passed the op's nonce. Every job kind is one atomic group (no escrow,
     /// no refund), so a consumed payment lane means the job's group landed (lesson 1).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job, self.exec().as_ref()) else {
-            return Ok(None);
-        };
-        let name = [
-            &b"l"[..],
-            &sha256(&[&w.op.from.bytes()[..], &w.op.lane].concat()),
-        ]
-        .concat();
-        let next = match self.box_value(w.token, &name).await? {
-            Some(v) => be_u64(&v)?,
+        // the payload names its token by the app's address, the job alone by its id
+        let token = |o: &Value| app_id_str(o["contract"].as_str().unwrap_or_default()).ok();
+        let op = signed_op(job, MetaOp::decode, |op, o| {
+            let here = token(o).is_some_and(|t| app_address(t) == op.contract);
+            (op.op != OP_PAY || op.network != self.network || !here)
+                .then_some("its payload is no pay of this chain on the job's contract")
+        })?;
+        let app = job.op.as_ref().and_then(token).unwrap_or_default();
+        let next = match self.box_value(app, &lane_box(&op)).await? {
+            Some(v) => be_u64(&v).map_err(|e| NoReading::new(format!("the lane's box: {e:#}")))?,
             None => 0,
         };
-        Ok(Some(next > w.op.nonce))
+        Ok(Some(next > op.nonce))
+    }
+
+    /// In rounds: LastValid is at most [`MAX_TXN_LIFE`] after the round it was signed at.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        Ok((self.sequence(0).await?, MAX_TXN_LIFE))
+    }
+
+    /// NODE-LANE-0009: the token's own `lane_nonce` by simulate, whose answer names the round it ran on (0 for an absent box too), then
+    /// that round's block time (the contracts compare the block before theirs, NET-ALG-0022). No entry of the token deletes a lane.
+    async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
+        let w = self.work(job, self.exec().as_ref())?;
+        let p = self.params().await?;
+        let op = &w.op;
+        let args = vec![
+            selector("lane_nonce(uint8,byte[32],byte[32])uint64").to_vec(),
+            vec![op.from.kind],
+            op.from.id.to_vec(),
+            op.lane.to_vec(),
+        ];
+        let pk = self.pks.get(lane);
+        let pk = pk.ok_or_else(|| anyhow!("no lane {lane}"))?;
+        let (next, round) = self
+            .query_at(&p, pk, w.token, args)
+            .await
+            .map_err(|e| anyhow!("lane_nonce: {e:?}"))?;
+        let round = round.ok_or_else(|| anyhow!("the lane was read at no named round"))?;
+        let t = self.block_time(round).await?;
+        Ok(Expiry::at(
+            be_u64(&next)? > op.nonce,
+            op.valid_until,
+            None,
+            t,
+        ))
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = self.work(job, self.exec().as_ref());
+        w.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job, self.exec().as_ref())
+            .map_or(0, |w| w.op.valid_until)
     }
 
     /// [`AlgorandAdapter::build_on`], its reads failed over (scaas-rpc T18b, R4: a refusal read while a failover endpoint
@@ -3680,8 +3757,9 @@ impl ChainAdapter for AlgorandAdapter {
     }
 }
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use crate::typed::Bound;
     use std::sync::{Arc, Mutex as M};
 
     const VECTORS: &str =
@@ -3872,6 +3950,8 @@ mod tests {
         sims: Vec<Mp>,
         submitted: Vec<Vec<u8>>,
         submit_err: Option<String>,
+        /// The round a query's answer names; `None`: the last.
+        answers_at: Option<Value>,
         pending: HashMap<String, Value>,
         /// T20: the bare (budget) calls a group's apps need: below them real algod answers "dynamic cost budget exceeded",
         /// unless the simulate grants extra opcode budget
@@ -3933,18 +4013,22 @@ mod tests {
             selector("verify_mbr(uint8,byte[32],byte[32],byte[])uint64"),
             76_100u64.to_be_bytes().to_vec(),
         );
-        let ts = ts_of;
         for r in [4_900u64, 5_000] {
-            let b = Mp::Map(vec![(
-                Mp::str("block"),
-                Mp::Map(vec![
-                    (Mp::str("rnd"), Mp::Int(r as i128)),
-                    (Mp::str("ts"), Mp::Int(ts(r) as i128)),
-                ]),
-            )]);
-            w.blocks.insert(r, (mp_encode(&b), [r as u8; 32]));
+            w.blocks.insert(r, block_at(r));
         }
         w
+    }
+
+    /// Round `r`'s block, its time [`ts_of`], and its hash.
+    fn block_at(r: u64) -> (Vec<u8>, [u8; 32]) {
+        let b = Mp::Map(vec![(
+            Mp::str("block"),
+            Mp::Map(vec![
+                (Mp::str("rnd"), Mp::Int(r as i128)),
+                (Mp::str("ts"), Mp::Int(ts_of(r) as i128)),
+            ]),
+        )]);
+        (mp_encode(&b), [r as u8; 32])
     }
 
     /// The mocked blocks' timestamps: 3 s per round, round 5,000 = the tests' start (fix 1 (b) reads them in build).
@@ -3974,11 +4058,12 @@ mod tests {
             {
                 let log = base64::engine::general_purpose::STANDARD
                     .encode([&[0x15, 0x1f, 0x7c, 0x75][..], &ret].concat());
-                return json!({"txn-groups": [{"txn-results": [{"txn-result": {"logs": [log]}}]}]});
+                let round = w.answers_at.clone().unwrap_or(json!(w.last_round));
+                return json!({"last-round": round, "txn-groups": [{"txn-results": [{"txn-result": {"logs": [log]}}]}]});
             }
         }
         if let Some(f) = &w.fail {
-            return json!({"txn-groups": [{"failure-message": f, "failed-at": [0], "txn-results": []}]});
+            return json!({"last-round": w.last_round, "txn-groups": [{"failure-message": f, "failed-at": [0], "txn-results": []}]});
         }
         let bare = txns
             .iter()
@@ -6437,6 +6522,14 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(a.lane_balance(0).await.unwrap(), Some(10_000_000));
     }
 
+    /// Rounds, not seconds: LastValid is 1,000 after the round signed at.
+    #[tokio::test]
+    async fn the_unread_clock_counts_rounds() {
+        let (a, w) = adapter(world()).await;
+        w.lock().unwrap().last_round = 5_001;
+        assert_eq!(a.unread_clock().await.unwrap(), (5_001, 1_000));
+    }
+
     /// R80: the payer's lane box on the token has passed the op's nonce; a router job too (one atomic group, no refund).
     #[tokio::test]
     async fn op_consumed_reads_the_lane_box() {
@@ -6457,12 +6550,14 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             .boxes
             .insert((TOKEN, name), 1u64.to_be_bytes().to_vec());
         assert_eq!(a.op_consumed(&j).await.unwrap(), Some(true));
-        assert_eq!(
-            a.op_consumed(&job(json!({"payload": "0x00"})))
-                .await
-                .unwrap(),
-            None
-        );
+        for other in ["0x00", "no hex"] {
+            let e = a.op_consumed(&job(json!({"payload": other}))).await;
+            assert!(e.unwrap_err().is::<NoReading>());
+        }
+        for none in [json!({}), json!({"payload": "0x"})] {
+            let e = a.op_consumed(&job(none)).await.unwrap_err();
+            assert!(e.is::<crate::adapter::NoOperation>(), "{e:#}");
+        }
     }
 
     proptest::proptest! {
@@ -6565,6 +6660,85 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         let mut c = cfg(&url, FEE_CFG);
         c.rpc_urls = first.iter().map(|u| u.to_string()).chain([url]).collect();
         (AlgorandAdapter::new(&c, &[lane0()]).unwrap(), w)
+    }
+
+    /// The vectors' pay with this op on this app, as the pull path hands it.
+    fn pay_of(app: u64, op: MetaOp) -> Value {
+        let mut o = o_op(&op, &auth_of("pay"), json!({}));
+        o["contract"] = json!(app.to_string());
+        json!({"id": 5, "kind": "signed_op", "op": o})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (a, _) = adapter_after(world(), &[]).await;
+        let pay = |network: [u8; 32]| MetaOp {
+            nonce: 0,
+            contract: app_address(TOKEN),
+            network,
+            ..pay_op()
+        };
+        let mut job = pay_of(TOKEN, pay(pay_op().network));
+        job["op"]["kind"] = json!("of a later release");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
+        let elsewhere = pay_of(TOKEN, pay([9; 32]));
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or whose job names an app
+    /// that is not the payload's, is unknown; a token this node is not configured for is read all the same has no reading here.
+    #[tokio::test]
+    async fn a_refused_algorand_job_ends_by_its_nonce() {
+        const OTHER: u64 = 7_700_001;
+        let base = pay_op();
+        let mut w = world();
+        let name = [
+            &b"l"[..],
+            &sha256(&[&base.from.bytes()[..], &base.lane].concat()),
+        ]
+        .concat();
+        for app in [TOKEN, OTHER] {
+            w.boxes
+                .insert((app, name.clone()), 1u64.to_be_bytes().to_vec());
+        }
+        let (a, _) = adapter_after(w, &[]).await;
+        let (down, _) = adapter_after(world(), &[DOWN]).await;
+        let on = |app: u64, nonce| {
+            let contract = app_address(app);
+            pay_of(
+                app,
+                MetaOp {
+                    nonce,
+                    contract,
+                    ..pay_op()
+                },
+            )
+        };
+        let job = |n| {
+            let mut job = on(TOKEN, n);
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = |n| on(OTHER, n);
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &other, "not a configured token").await;
+        let elsewhere = MetaOp {
+            nonce: 0,
+            network: [9; 32],
+            ..pay_op()
+        };
+        for job in [
+            pay_of(TOKEN, elsewhere),
+            pay_of(
+                OTHER,
+                MetaOp {
+                    nonce: 0,
+                    ..pay_op()
+                },
+            ),
+        ] {
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
     }
 
     /// The plain pay of the vectors, valid long enough.
@@ -6931,6 +7105,132 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         }
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
+        }
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2: `lane_nonce` by simulate and the block time of the round its answer names,
+    /// not the newest one's; no named round, or one whose block is unread: unread.
+    #[tokio::test]
+    async fn the_lane_is_read_by_simulation_with_its_round() {
+        let read = |until: u64, next: u64, at: Option<Value>| async move {
+            let op = MetaOp {
+                valid_until: until,
+                ..op_of("pay")
+            };
+            let mut w = world();
+            w.answers_at = at;
+            let lane_nonce = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+            w.views.insert(lane_nonce, next.to_be_bytes().to_vec());
+            let (a, w) = adapter(w).await;
+            let mut o = o_op(&op, &auth_of("pay"), json!({}));
+            o["valid_until"] = json!(5);
+            let j = job(o);
+            assert_eq!(a.job_valid_until(&j), until);
+            let r = a.expiry(&j, 0).await;
+            let sim = txns_of(w.lock().unwrap().sims.last().unwrap()).remove(0);
+            let args = sim.get("txn").and_then(|t| t.get("apaa")).unwrap().arr();
+            let args: Vec<_> = args.iter().map(|a| a.bytes().unwrap().to_vec()).collect();
+            let from = (vec![op.from.kind], op.from.id.to_vec());
+            assert_eq!(
+                args,
+                [lane_nonce.to_vec(), from.0, from.1, op.lane.to_vec()]
+            );
+            r
+        };
+        let (t, n) = (ts_of(5_000), op_of("pay").nonce);
+        for (until, next, at, want) in [
+            (t - 1, n, None, Expiry::Unspent(Bound::Time(t - 1), true)),
+            (t, n, None, Expiry::Unspent(Bound::Time(t), false)),
+            (t - 1, n + 1, None, Expiry::Spent),
+            (
+                t - 1,
+                n,
+                Some(json!(4_900)),
+                Expiry::Unspent(Bound::Time(t - 1), false),
+            ),
+        ] {
+            assert_eq!(read(until, next, at).await.unwrap(), want, "{until} {next}");
+        }
+        for at in [json!(4_950), json!(null)] {
+            assert!(read(t - 1, n, Some(at.clone())).await.is_err(), "{at}");
+        }
+    }
+
+    /// submit-lanes.md#sent-before-refused-build: the margin before the deadline refuses the build by the node's clock while a transaction
+    /// sent before can still land: such a job is held until the chain is past the deadline, and the lane ends it then. Control: never
+    /// sent, `dead` at once.
+    #[tokio::test]
+    async fn a_sent_job_inside_the_margin_is_not_dead() {
+        use crate::guard::EXPIRY_NOT_PAST;
+        let until = now() + RELAY_EXPIRY_MARGIN_S / 2;
+        let last = (until - ts_of(0)) / 3; // the last round not past it
+        let op = MetaOp {
+            valid_until: until,
+            ..op_of("pay")
+        };
+        for (sent, round, next, state, why) in [
+            (true, last, op.nonce, "queued", EXPIRY_NOT_PAST),
+            (
+                true,
+                last + 1,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+            (true, last + 1, op.nonce + 1, "consumed", "unknown"),
+            (
+                false,
+                last,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+        ] {
+            let mut w = world();
+            w.last_round = round;
+            w.blocks.insert(round, block_at(round));
+            let lane_nonce = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+            w.views.insert(lane_nonce, next.to_be_bytes().to_vec());
+            let (a, _) = adapter(w).await;
+            let o = o_op(&op, &auth_of("pay"), json!({}));
+            let job = json!({"id": 5, "kind": "signed_op", "op": o, "sent": sent});
+            let (states, e) = crate::adapter::tests::claimed(&a, job, false).await;
+            assert_eq!(states, [state], "{sent} {round} {next}: {e}");
+            assert!(e.starts_with(why), "{sent} {round} {next}: {e}");
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: algod names a failed assert by its program counter alone: the time of the round it was
+    /// simulated on tells whether it is the op's deadline.
+    #[tokio::test]
+    async fn a_failed_assert_is_the_deadlines_by_the_time_of_the_simulated_round() {
+        let t = ts_of(5_000);
+        for (last_round, until, own) in [
+            (5_000, t - 1, true),
+            (5_000, t, false),
+            (5_050, t - 1, true), // its time unread: the finalised read decides
+        ] {
+            let op = MetaOp {
+                valid_until: until,
+                ..op_of("pay")
+            };
+            let mut w = world();
+            w.last_round = last_round;
+            w.fail = Some("transaction X: logic eval error: assert failed pc=812".into());
+            let a =
+                AlgorandAdapter::new(&cfg(&serve(Arc::new(M::new(w))).await, FEE_CFG), &[lane0()])
+                    .unwrap();
+            let r = a
+                .refused(
+                    "logic eval error: assert failed pc=812",
+                    Some(last_round),
+                    op.valid_until,
+                )
+                .await;
+            assert!(
+                matches!(&r, SimError::Revert(r) if a.says_expired(r) == own),
+                "{last_round} {until}: {r:?}"
+            );
         }
     }
 }

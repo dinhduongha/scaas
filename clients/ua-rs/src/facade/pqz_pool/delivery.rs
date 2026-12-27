@@ -112,8 +112,9 @@ impl Note {
         )
     }
 
-    /// The 117 opened bytes: `Argument` for a `β` other than 0 or 1 and for a sealed `k = 0` (`d_0` is the own-note
-    /// address, a receiving address has `k ≥ 1`; P-10).
+    /// The 117 opened bytes: `Argument` for a `β` other than 0 or 1, for a sealed `k = 0` (`d_0` is the own-note
+    /// address, a receiving address has `k ≥ 1`; P-10) and for a word of `ρ` that is `≥ q`: anyone can seal one to a
+    /// request, no leaf is of it, and past this line the hash would refuse the whole call, not this record.
     fn of(p: &[u8]) -> Result<Note> {
         if p.len() != PLAIN {
             return Err(Error::Argument);
@@ -128,6 +129,7 @@ impl Note {
         if beta > 1 || k == 0 {
             return Err(Error::Argument);
         }
+        canonical(&rho)?;
         Ok(Note {
             v,
             beta: beta == 1,
@@ -456,19 +458,37 @@ mod vectors {
             self.0.leased(|l| l.seal(req, t, note.note(), anchor, id))
         }
 
-        /// The product's `seal` for a request of another `k`, 0 included (which no request read here names).
+        /// The product's `seal` for a request of another `k`, 0 included (which no request read here names), and with any byte in `β`'s
+        /// place, which anyone may seal and no note has.
         #[allow(clippy::too_many_arguments)]
         pub fn vectors_seal_k(
             &self,
             req: &PqzPoolRequest,
             t: &PqzPoolToken,
             note: &PqzPoolNote,
-            k: u32,
+            (k, beta): (u32, u8),
             anchor: &Elem,
             id: &MemoId,
         ) -> Result<PqzPoolDelivery> {
             let req = PqzPoolRequest { k, ..req.clone() };
-            self.0.leased(|l| l.seal(&req, t, note.note(), anchor, id))
+            self.0.leased(|l| {
+                let mut d = l.seal(&req, t, note.note(), anchor, id)?;
+                if beta != u8::from(note.beta) {
+                    let mut plain = Note { k, ..note.note() }.plain();
+                    plain[8] = beta;
+                    (d.kem_ct, d.sealed_note) = kdf::seal(
+                        FAMILY,
+                        &req.kem_pk,
+                        &[3; 32],
+                        &[5; 32],
+                        &t.chain_uid,
+                        &t.token,
+                        &be(anchor),
+                        &plain,
+                    )?;
+                }
+                Ok(d)
+            })
         }
 
         /// The product's `seal` at the given `m`, `e`.

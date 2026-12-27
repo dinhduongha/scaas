@@ -25,10 +25,12 @@
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
 use super::pool_gas::PoolFacts;
+use super::receive::{kem_list, Versions};
 use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use crate::line::{each, malformed, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
@@ -40,7 +42,7 @@ use scaas_ua::facade::zether_pool::tree::{
     RUN_MAX_PAGES,
 };
 use scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use zether_prover::state::{
     LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, POOL_TAX_LAYOUT, ROOT as ZETHER_ROOT,
 };
@@ -88,31 +90,6 @@ const RAGEQUIT_CREATOR: u64 = 1;
 /// requests (a public deposit) to about 60 (a hidden one, its entry in words), so a run is at most about 2^15 of them, in
 /// about 2^10 round trips at [`AHEAD`]: a count of leaves and never a time, so that every node ends a run at one leaf.
 pub(crate) const RUN: u64 = 1 << 9;
-/// The records a read asks for at once.
-const AHEAD: usize = 32;
-
-/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
-/// answers changes nothing that is asked.
-async fn each<X, T, F>(
-    items: impl IntoIterator<Item = X>,
-    f: impl Fn(X) -> F,
-) -> Result<Vec<T>, ReadError>
-where
-    F: std::future::Future<Output = Result<T, ReadError>>,
-{
-    let mut items = items.into_iter();
-    let mut out = vec![];
-    loop {
-        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
-        if group.is_empty() {
-            return Ok(out);
-        }
-        for one in scaas_rpc::join_all(group).await {
-            out.push(one?);
-        }
-    }
-}
-
 /// The positions from `at` that a read asks for together, below `end`.
 fn group(at: u64, end: u64) -> std::ops::Range<u64> {
     at..end.min(at.saturating_add(AHEAD as u64))
@@ -120,15 +97,12 @@ fn group(at: u64, end: u64) -> std::ops::Range<u64> {
 /// The pins in a row under which what is left to read did not shrink, after which a source counts as failed (ZAP-0056's
 /// Change of 2026-12-23 (6)).
 const PINS: u32 = 3;
-/// The payment KEM records of the pool's family in the UA registry's words (`UAStore.Layout`, `namespaces.json`'s
-/// `uaStore`): `payKemHash[ua][family][version]`, `payKemList[ua][family]`.
-const FAMILY: u64 = 1;
+/// The pool's payment KEM family.
+const FAMILY: u8 = 1;
 /// The registration record (`records[ua]`), its `kind` the low 16 bits; the kinds of several holders: MuSig2 and FROST
 /// keys, `msig`, `bls12381-multi` (CTR-UA-0011).
 const RECORDS: u64 = 0;
 const GROUP_KINDS: [u16; 6] = [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121];
-const PAY_KEM_HASH: u64 = 28;
-const PAY_KEM_LIST: u64 = 29;
 /// A delivery record's code (ZAP-0011, ZAP-0055): SSTORE2's STOP, the scheme byte, `kemCt` and `sealedNote`; under `CREATOR`
 /// the creator memo after them. Any other length is no record the contract wrote.
 const DELIVERY_LEN: usize = 2 + 1_600 + 93;
@@ -351,7 +325,7 @@ async fn kem_at(
 ) -> Result<Option<Vec<u8>>, ReadError> {
     let c = abi::paymentKemAtCall {
         ua: ua.into(),
-        family: FAMILY as u8,
+        family: FAMILY,
         version,
     };
     match crate::line::view_at(pool, at, reg, c).await {
@@ -600,9 +574,6 @@ type SpendWords = (
     Option<LinkWords>,
 );
 
-/// A UA's payment KEM versions of family 1, each with its key's hash.
-pub(crate) type Versions = BTreeMap<u64, W>;
-
 /// What the registry holds of a scanned UA.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Registered {
@@ -679,15 +650,6 @@ pub(crate) fn change_index(record: &W) -> u64 {
         .map_or(0, |b| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
 }
 
-/// An answer of the endpoint `at` the read cannot take.
-pub(super) fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
-    ReadError::Failure(EndpointFailure::new(
-        at.endpoint,
-        FailureKind::AnswerMalformed,
-        text,
-    ))
-}
-
 /// The payment KEM versions of family 1 `ua` published, as the registry on `reg`'s line that holds it lists them, each with
 /// its `payKemHash` (ZAP-0056's Change of 2026-12-22), and the UA's kind: keyed by the reader's own UA. `None`: more than
 /// [`POOL_KNOWN_VERSIONS_MAX`], nothing read past the length.
@@ -698,28 +660,14 @@ pub(super) async fn registered(
     ua: &W,
 ) -> Result<Option<Registered>, ReadError> {
     let (held, _) = held_at(pool, at, reg, ua).await?;
-    let of = |slot: u64| map_slot(&be(FAMILY), &map_slot(ua, &be(slot)));
-    let int = |w: W| u64::try_from(alloy::primitives::U256::from_be_bytes(w)).unwrap_or(u64::MAX);
-    let list = of(PAY_KEM_LIST);
-    let n = int(word(pool, at, held, &list).await?);
-    if n > POOL_KNOWN_VERSIONS_MAX as u64 {
+    let max = POOL_KNOWN_VERSIONS_MAX as u64;
+    let Some((versions, order)) = kem_list(pool, at, held, (ua, FAMILY), max).await? else {
         return Ok(None);
-    }
-    let data = scaas_ua::keccak256(&list);
-    let (mut out, mut order) = (Versions::new(), vec![]);
-    for i in 0..n {
-        let version = word(pool, at, held, &add(&data, i)).await?;
-        let hash = word(pool, at, held, &map_slot(&version, &of(PAY_KEM_HASH))).await?;
-        // a version is a u64, listed once, its key's hash written with it
-        if version[..24] != [0; 24] || hash == [0; 32] || out.insert(int(version), hash).is_some() {
-            return Err(malformed(at, "a version list that does not hold together"));
-        }
-        order.push(int(version));
-    }
+    };
     let record = word(pool, at, held, &map_slot(ua, &be(RECORDS))).await?;
     Ok(Some(Registered {
         group: GROUP_KINDS.contains(&u16::from_be_bytes([record[30], record[31]])),
-        versions: out,
+        versions,
         order,
     }))
 }

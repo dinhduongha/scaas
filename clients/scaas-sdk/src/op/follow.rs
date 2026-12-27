@@ -25,6 +25,7 @@ fn detail_of(s: &str) -> InFlight {
         "TxReplaced" => InFlight::TxReplaced,
         "SimRefused" => InFlight::SimRefused,
         "VerdictPending" => InFlight::VerdictPending,
+        "VerdictCommitted" => InFlight::VerdictCommitted,
         _ => InFlight::Signed,
     }
 }
@@ -94,7 +95,7 @@ impl Op {
     /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
     /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
     /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
-    /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+    /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
     /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
     /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
     /// import). `Argument`: no such operation.
@@ -250,6 +251,13 @@ async fn seen(
         let (now, at) = pool_state(&pool, &mut row, choice).await?;
         read_at = at;
         now
+    } else if row
+        .pqz_pool
+        .as_ref()
+        .is_some_and(|p| p.ends != super::row::pqz::Ends::Shared)
+    {
+        // step 1 of a hidden deposit is a debit: its executed event and its lane's nonce end it, below
+        pqz_pool_state(&pool, &mut row, choice).await?
     } else {
         let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
         let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
@@ -395,6 +403,74 @@ async fn seen(
         }
     }
     Ok((now, row, read_at))
+}
+
+#[cfg(not(feature = "pqz"))]
+async fn pqz_pool_state(
+    _: &scaas_rpc::evm::EvmPool,
+    _: &mut Row,
+    _: BlockChoice,
+) -> Result<OpState, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
+/// [`OpState`] of the PQZ pool's row `row` (PQP-0116 "When an operation ends"): every record since its prepare before any is
+/// matched, a run at a time, as [`pool_state`]; the reason a consumed one went by is the row's `refusal`.
+#[cfg(feature = "pqz")]
+async fn pqz_pool_state(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &mut Row,
+    choice: BlockChoice,
+) -> Result<OpState, SdkError> {
+    use crate::confidential::pqz_pool::{facts, ops};
+    let p = row.pqz_pool.clone().ok_or(SdkError::Internal)?;
+    let token = Address::from(super::addr20(&row.contract)?);
+    let lanes = p.ends.lane();
+    let lanes = &lanes;
+    let strict = pool.pool().policy() == Policy::StrictMajority;
+    let (mut now, mut from, mut seen) = (choice, p.from, None::<ops::Final>);
+    let (end, block, hash) = loop {
+        let a = pool
+            .read_at_block(now, Purpose::Plain, move |at| async move {
+                let (f, next) = facts::since(pool, &at, token, from, lanes.as_slice()).await?;
+                Ok::<_, ReadError>((f, next, format!("{:#x}", at.hash)))
+            })
+            .await?;
+        if !decisive(pool, &a.members) {
+            return Ok(OpState::InFlight {
+                detail: tx_detail(pool, row, choice).await,
+            });
+        }
+        let (f, next, hash) = a.value;
+        let all = match seen.take() {
+            Some(s) => s.and(f),
+            None => f,
+        };
+        if let Some(next) = next {
+            (from, seen) = (next, Some(all));
+            continue;
+        }
+        let end = p.at(&all)?;
+        // CLI-RPC-0009, as [`pool_state`]
+        let failed = matches!(end, ops::End::Consumed(_) | ops::End::Expired);
+        if strict && failed && now != BlockChoice::Finalized {
+            (now, from, seen) = (BlockChoice::Finalized, p.from, None);
+            continue;
+        }
+        break (end, all.block, hash);
+    };
+    let basis = crate::events::Basis::of(strict);
+    Ok(match end {
+        ops::End::Landed | ops::End::LandedByAnAttempt => OpState::Landed { block, hash },
+        ops::End::Consumed(why) => {
+            row.refusal = Some(why.said().into());
+            OpState::Consumed { basis }
+        }
+        ops::End::Expired => OpState::Expired { basis },
+        ops::End::Live => OpState::InFlight {
+            detail: tx_detail(pool, row, choice).await,
+        },
+    })
 }
 
 #[cfg(not(feature = "zether-anon"))]

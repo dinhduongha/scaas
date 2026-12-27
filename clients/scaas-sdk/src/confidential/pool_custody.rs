@@ -6,10 +6,11 @@
 //! a version. The public calls (L6 Task 24) take the record by its named fields and read the `msig`, its structures and its
 //! members' keys themselves, at one final block ([`Read`]): no caller hands a member set. UNAUDITED.
 use super::pool::{free, json_bytes, open_record, seal_record, spend, Door};
-use super::pool_deposit::{stated, At, ZetherAnonGroupDeposit, ZetherAnonPayeeTerms};
+use super::pool_deposit::{stated, At, ZetherAnonGroupDeposit};
 use super::pool_read::terms;
 use super::pool_store::{put, stored, Name, Scope, Shelf};
 use super::pool_view::ZetherAnonViewKey;
+use super::receive::AnonPayeeTerms;
 use super::words::W;
 use crate::op::{addr20, evm, final_block, unhex, Key, KeyRef};
 use crate::text::hex;
@@ -35,6 +36,8 @@ crate::text::variant_only!(ZetherAnonCustodyRecord {
 /// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version,
 /// 3 a published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[allow(clippy::large_enum_variant)] // one per call, never kept in a list
 pub enum ZetherAnonCustodyRecord {
     Deposit {
@@ -57,12 +60,13 @@ pub enum ZetherAnonCustodyRecord {
 
 /// A public deposit of the `msig` as its cosigners are asked to sign it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCustodyDeposit {
     pub denomination: String,
     /// the payee's five terms, as this device shows them; none: the `msig` itself
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayeeTerms>,
+    pub payee: Option<AnonPayeeTerms>,
     pub valid_until_block: u64,
     /// what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
     pub built: ZetherAnonGroupDeposit,
@@ -70,6 +74,7 @@ pub struct ZetherAnonCustodyDeposit {
 
 /// `ZetherPoolCustody` and the member's signature (ZAP-0053): off-chain evidence of who built a record.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonCustodyAttestation {
     pub msig: String,
@@ -81,6 +86,7 @@ pub struct ZetherAnonCustodyAttestation {
 
 /// `zether_anon_custody_attest`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCustodyAttest {
     /// the open set that built the record
@@ -98,6 +104,7 @@ pub struct ZetherAnonCustodyAttest {
 
 /// What [`super::Confidential::zether_anon_custody_attest`] answers.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCustodyAttested {
     /// JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
@@ -108,6 +115,7 @@ pub struct ZetherAnonCustodyAttested {
 
 /// `zether_anon_custody_check`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCustodyCheck {
     pub seed: String,
@@ -209,6 +217,7 @@ pub(crate) enum Asked {
 
 /// Who a verified role lets do what, as its display states it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonCustodian {
     /// the attested member alone, with its own seed
     Member,
@@ -222,6 +231,7 @@ pub enum ZetherAnonCustodian {
 
 /// What a cosigner is shown before it approves.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonCustody {
     pub role: u8,
     /// the attested member's id. None: the version's member is not verified, and nothing may be approved

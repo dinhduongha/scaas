@@ -135,7 +135,9 @@ metaop$_ domain:bits120 network:int32 op:uint8 amount:uint128 nonce:uint64 valid
   `network` in the cell.
 - Pruning: `lanes` has two generations rotated every `LANE_TTL` (highload-wallet style): an entry written at t lives
   until ≥ t + LANE_TTL, and an op that ran at t is expired after t + LANE_TTL, so a dropped entry can never replay
-  ([NET-ALL-0001](README.md#NET-ALL-0001)). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
+  ([NET-ALL-0001](README.md#NET-ALL-0001)). When a zero or lower lane read after the deadline still says "not spent" is
+  decided from the wallet's `rotatedAt` and the account's own shard block time
+  ([NODE-LANE-0009](../node/submit-lanes.md#expiry-gram-window); SPECIFIED). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
   sandbox ≈ 0.00015 GRAM per entry per year), so a heavy, long-lived wallet is never frozen.
 
 <a id="NET-TON-0006"></a>**NET-TON-0006** — **The GRAM network domain is the `global_id` read on chain from config parameter
@@ -254,7 +256,9 @@ available on mainnet/testnet and in MyLocalTon (profile `indexer`). BUILT. The c
 Center's `/api/v2/` paths of the same endpoints, since v3's `runGetMethod` and `walletInformation` take no seqno: `scaas-rpc`
 `Ton::run_get_at` (`runGetMethod` with `seqno`) and `Ton::account_at` (`getAddressInformation` with `seqno`), each answer
 required to name that masterchain block, the stack's cells read by `scaas_rpc::boc` (at most 4096 cells, depth 1024, no hash);
-BUILT (SDK plan rpc T24.ton-seqno). The node adapter still uses v3 alone.
+BUILT (SDK plan rpc T24.ton-seqno). The node adapter still uses v3 alone. The node's expiry read (PLANNED,
+[NODE-LANE-0009](../node/submit-lanes.md#expiry-family-read)) uses `/api/v2/getAddressInformation` and `/api/v2/runGetMethod`
+of the same endpoint; until it is built, and later without them, GRAM jobs past their deadline are held (`EXPIRY_UNREAD`).
 
 Endpoints (BUILT, scaas-rpc T22): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request; `api_key_env` names the key's env var: a name, the first endpoint's key only, or a list of names, one per

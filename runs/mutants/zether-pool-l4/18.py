@@ -88,7 +88,7 @@ TASKS["18"] = [
     (
         # a fee-0 entry posted to a gateway that does not list it
         "door-fee0-to-an-unlisting-gateway",
-        [(_D, "t.fee0_entries.iter().any(|x| x == entry)", "!t.fee0_entries.is_empty() || entry.is_empty()")],
+        [(_D, "Some(all.iter().any(|x| x == entry))", "Some(!all.is_empty() || entry.is_empty())")],
         sdk_test(f"{_DT}::fee0_entry_fans_out_to_the_gateways_that_list_it", POOL),
         "the gateways that list it",
     ),

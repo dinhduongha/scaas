@@ -1080,6 +1080,7 @@ fn transfer(seed: &str, to: &W, amount: &str) -> scaas_sdk::confidential::PqzTra
         amount: amount.into(),
         valid_until_block: 1000,
         envelope: env(),
+        rebuilds: None,
     }
 }
 
@@ -1199,6 +1200,7 @@ async fn pqz_transfer_multi_pairs() {
         decoy_fee: "0".into(),
         valid_until_block: 1000,
         envelope: env(),
+        rebuilds: None,
     };
     for (n, compact) in [false, true].into_iter().enumerate() {
         let p = if compact {
@@ -1265,6 +1267,7 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
         decoy_fee: "0".into(),
         valid_until_block: 1000,
         envelope: env(),
+        rebuilds: None,
     };
     let cf = s.confidential();
     assert!(
@@ -2042,6 +2045,7 @@ async fn debit(
                 decoy_fee: "0".into(),
                 valid_until_block: 1000,
                 envelope: env(),
+                rebuilds: None,
             };
             match op {
                 7 => cf.prepare_pqz_transfer_multi(t).await,
@@ -2211,6 +2215,13 @@ async fn offchain_verdict_asked_at_submit() {
             .any(|f| f.name == "commitment" && f.value == "at-send"),
         "the commitment reviewed"
     );
+    // PQP-0097: and why, as the refusal of a pool call names it
+    assert!(
+        p.review()
+            .iter()
+            .any(|f| f.name == "commitment.reason" && f.value == "signer-path-unconfigured"),
+        "no `pqz_signers`: the reason reviewed"
+    );
     let (_, op) = relay(&s, &c, &store, p).await;
     assert_eq!(
         c.lock().unwrap().verdict_bodies.len(),
@@ -2353,6 +2364,178 @@ async fn row_of(store: &Arc<MemoryStore>, op: &str) -> Option<Value> {
 fn verdict_pending() -> scaas_sdk::op::OpState {
     scaas_sdk::op::OpState::InFlight {
         detail: scaas_sdk::op::InFlight::VerdictPending,
+    }
+}
+
+/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
+fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
+    use alloy::sol_types::SolValue;
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+    let key = alloy::primitives::Bytes::from(k.key_data());
+    let ua = k.ua().unwrap();
+    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
+    let mut c = c.lock().unwrap();
+    c.answers
+        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
+    let rec = (0x0108u16, key).abi_encode_params();
+    c.answers.push((REGISTRY.into(), call, hx(&rec)));
+}
+
+/// PQP-0097, PQP-0098 of a plain debit, by the chain profile's own `pqz_signers`: a verifier whose signer is named but cannot be asked in
+/// time is `NoFittingPath` in `prepare`, nothing proved, asked or written; with 300 s it is `at-request`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_below_the_threshold_is_refused_in_prepare() {
+    let (_w, k) = verifier_key(7);
+    for (secs, want) in [(240, "NoFittingPath"), (300, "ok")] {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.pqz_signers = vec![scaas_sdk::config::PqzSignerConfig {
+            ua: hx(&k.ua().unwrap()),
+            endpoints: pr.verifiers.clone(),
+            sig_max: None,
+            request_max_secs: None,
+            valid_max_secs: Some(secs),
+        }];
+        let (s, seed, c, a, _, store) = debit_on(c, pr, true).await;
+        verifier_read(&c, &k);
+        let got = debit(&s, &seed, &a, 1, "100").await;
+        match got {
+            Ok(p) => {
+                assert_eq!(want, "ok");
+                let r = p.review();
+                let f = r.iter().find(|f| f.name == "commitment").unwrap();
+                assert_eq!(f.value, "at-request");
+            }
+            Err(e) => assert_eq!(e.code(), want),
+        }
+        assert!(c.lock().unwrap().requests.iter().all(|b| {
+            let b: Value = serde_json::from_str(b).unwrap_or_default();
+            b.get("pqzAuth").is_none()
+        }));
+        assert!(rows(&store).await.is_empty(), "{secs}");
+    }
+}
+
+/// The paths changed between `prepare` and `submit`: the row says which case it is, nothing was asked, and it goes on once the chain profile
+/// names the path again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_committed_debit_names_its_missing_path() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let (_w, k) = verifier_key(7);
+    let ua = k.ua().unwrap();
+    let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    s.verify_at("local", ua, &url).unwrap();
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    s.verify_at("local", [0x5e; 32], &url).unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    assert_eq!(r["refusal"], "SignerPathUnconfigured");
+    let asked = |c: &Fake| {
+        let r = c.lock().unwrap().requests.clone();
+        let of = r.iter().filter(|b| b.contains("\"pqzAuth\""));
+        of.count()
+    };
+    assert_eq!(asked(&c), 0);
+    s.verify_at("local", ua, &url).unwrap();
+    let _ = s.op().resume().await;
+    for _ in 0..100 {
+        if asked(&c) > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(asked(&c) > 0, "asked once its path is named");
+}
+
+/// OPL-0005 (b) (PQZ pool L4 Task 25): where the verifier takes authenticated requests, a burn and a payment review `at-request`, ask
+/// nothing in `prepare`, and their request is the one `scaas-ua` names from the operation's own fields, a payment's auditor among them
+/// (VS-0001), with its `pqzAuth`; the row is Committed and not dropped.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_with_an_authenticated_request_is_committed() {
+    use scaas_sdk::confidential::PqzUnshield;
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let (_w, k) = verifier_key(7);
+    let ua = k.ua().unwrap();
+    let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    // the path of a signer that is not this token's verifier commits nothing at the request
+    s.verify_at("local", [0x5e; 32], &url).unwrap();
+    let other = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let r = other.review();
+    let said = |n: &str| r.iter().find(|f| f.name == n).map(|f| f.value.as_str());
+    assert_eq!(said("commitment"), Some("at-send"));
+    assert_eq!(said("commitment.reason"), Some("signer-path-unconfigured"));
+    s.verify_at("local", ua, &url).unwrap();
+    let commitment = |p: &scaas_sdk::op::Prepared| {
+        let r = p.review();
+        r.iter()
+            .find(|f| f.name == "commitment")
+            .unwrap()
+            .value
+            .clone()
+    };
+    let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    assert_eq!(commitment(&pay), "at-request");
+    let why = |p: &scaas_sdk::op::Prepared| {
+        let r = p.review();
+        r.into_iter()
+            .find(|f| f.name == "commitment.reason")
+            .map(|f| f.value)
+    };
+    assert_eq!(why(&pay), None, "a path is named");
+    let p = s
+        .confidential()
+        .prepare_pqz_unshield(PqzUnshield {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            recipient: hx(&[3u8; 32]),
+            amount: "7".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(commitment(&p), "at-request");
+    let asked = |c: &Fake| -> Vec<Value> {
+        let r = c.lock().unwrap().requests.clone();
+        let of = r.iter().filter_map(|b| serde_json::from_str(b).ok());
+        of.filter(|b: &Value| b["op"]["entry"].is_string() && b.get("pqzAuth").is_some())
+            .collect()
+    };
+    assert!(asked(&c).is_empty(), "none in prepare");
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let op = s.op().submit(p.clone(), q).await.unwrap();
+    let sent = asked(&c);
+    assert_eq!(sent.len(), 1);
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    assert_eq!(sent[0]["pqzAuth"], r["verdict"]["extra"]["pqzAuth"]);
+    assert_eq!(sent[0]["op"]["amount"], "7");
+    assert_eq!(
+        sent[0]["op"]["args"], r["message"]["args"],
+        "the operation's own fields"
+    );
+    assert_eq!(sent[0]["proof"], r["message"]["proof"]);
+    assert!(
+        c.lock().unwrap().verdict_bodies.is_empty(),
+        "not the other route"
+    );
+    assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
+    let op = s.op().submit(pay, q).await.unwrap();
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    let sent = asked(&c);
+    assert_eq!(sent.len(), 2);
+    let (o, m) = (&sent[1]["op"], &r["message"]);
+    for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
+        assert!(!m[k].is_null());
+        assert_eq!(o[k], m[k], "{k}");
     }
 }
 
@@ -2874,26 +3057,211 @@ async fn pqz_auditor_never_a_decoy() {
         }
     }
     let cf = s.confidential();
+    let one = |rebuilds: Option<&str>, decoys| {
+        cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![PqzLeg {
+                to_ua: hx(&a),
+                amount: "10".into(),
+            }],
+            decoys,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: rebuilds.map(Into::into),
+        })
+    };
     for i in 0..20 {
-        let r = cf
-            .prepare_pqz_transfer_multi(PqzTransferMulti {
-                signer: signer(&seed, 1),
-                chain: "local".into(),
-                token: TOKEN.into(),
-                batch: "0".into(),
-                key_version: 0,
-                legs: vec![PqzLeg {
-                    to_ua: hx(&a),
-                    amount: "10".into(),
-                }],
-                decoys: 1,
-                decoy_fee: "0".into(),
-                valid_until_block: 1000,
-                envelope: env(),
-            })
-            .await;
-        assert_eq!(code(r), "Ok", "run {i}");
+        assert_eq!(code(one(None, 1).await), "Ok", "run {i}");
     }
+}
+
+/// ABS-0007 with CTR-UA-0029 (review F-1): who saw two attempts of a payment reads no payee from what both have. A rebuild has the
+/// earlier attempt's legs in their order, whatever else the list holds; a decoy the token would refuse now is drawn again alone, in its
+/// place; another count of decoys is another payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_keeps_its_legs_and_their_order() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    // the auditor, then six holders, each with a key of its own: "A v0"'s with another lane's low bit cleared
+    let r0 = row("A v0");
+    let rec = w(&r0["request"]["keyRecord"]);
+    let ptr = |r: &W| format!("0x{}", hex_tail(r));
+    let mut all = vec![];
+    for i in 2..9 {
+        all.push(ua_of(&s, &seed, i).await);
+    }
+    pqz_state(&c, &all[0], &r0);
+    let key = unhex(&c.lock().unwrap().code[&ptr(&rec)]);
+    let lanes = (0..(key.len() - 1) / 8).map(|j| 1 + 8 * j + 7);
+    let mut odd = lanes.filter(|b| key[*b] & 1 == 1);
+    let sel = |sig: &str| fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+    let n = |v: u64| format!("{v:064x}");
+    let word = |u: &W| hx(u)[2..].to_string();
+    for (i, ua) in all.iter().enumerate() {
+        let mut own = rec;
+        if i > 0 {
+            own[12..].copy_from_slice(&[0xc0 + i as u8; 20]);
+            let mut k = key.clone();
+            k[odd.next().unwrap()] &= 0xfe;
+            c.lock().unwrap().code.insert(ptr(&own), hx(&k));
+        }
+        for v in 0..4 {
+            put(&c, REGISTRY, &map(&be(v), &map(ua, &be(2))), &own);
+        }
+        let versions = w(&r0["request"]["keyVersions"]);
+        put(&c, REGISTRY, &map(ua, &be(17)), &versions);
+        c.lock().unwrap().answers.push((
+            REGISTRY.into(),
+            format!("{}{}", sel("pqzKeyOf(bytes32)"), word(ua)),
+            format!("0x{}{}{}{}", n(1), word(&own), n(0), n(1)),
+        ));
+    }
+    let auditor = |ua: &W| put(&c, TOKEN, &add(&root(), 7), ua);
+    auditor(&all[0]);
+    let listed: String = all.iter().map(word).collect();
+    let count = all.len() as u64;
+    for (f, v) in [
+        ("predecessor()", n(0)),
+        ("kindEnabled(uint16)", n(1)),
+        ("uaCount(uint16)", n(count)),
+        (
+            "uaPage(uint16,uint256,uint256)",
+            format!("{}{}{listed}", n(32), n(count)),
+        ),
+    ] {
+        let mut c = c.lock().unwrap();
+        c.answers.push((REGISTRY.into(), sel(f), format!("0x{v}")));
+    }
+    let cf = s.confidential();
+    let build = |rebuilds: Option<&str>, decoys| {
+        cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![PqzLeg {
+                to_ua: hx(&a),
+                amount: "10".into(),
+            }],
+            decoys,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: rebuilds.map(Into::into),
+        })
+    };
+    refuse(&c, "AuditorNotListed(bytes32)");
+    // builds, sends and is refused: its id and the UAs of its legs, as signed
+    let attempt = async |rebuilds: Option<&str>| {
+        let p = build(rebuilds, 3).await.unwrap();
+        let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+        let op = s.op().submit(p, q).await.unwrap();
+        refused(&s, &op, "AuditorNotListed").await;
+        let row = row_of(&store, &op).await.unwrap();
+        let legs = row["message"]["args"]["legs"].as_array().unwrap().clone();
+        let ua = |l: &Value| w(&l["ua"]);
+        (op, legs.iter().map(ua).collect::<Vec<W>>())
+    };
+    let (mut op, legs) = attempt(None).await;
+    assert!(legs.len() == 4 && legs.contains(&a) && !legs.contains(&all[0]));
+    for i in 0..4 {
+        let (next, got) = attempt(Some(&op)).await;
+        assert_eq!(got, legs, "rebuild {i}");
+        op = next;
+    }
+    for decoys in [0, 1, 7] {
+        let r = build(Some(&op), decoys).await;
+        assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
+    }
+    // C3-1: a node that answers otherwise about one leg after another learns nothing of which it is: the same rebuild and the same
+    // requests with a leg left out of its list, the payee's or a decoy's, and one refusal for the leg that is the auditor
+    let page = |uas: &[W]| {
+        let list: String = uas.iter().map(word).collect();
+        let n = n(uas.len() as u64);
+        let mut c = c.lock().unwrap();
+        for (f, v) in [
+            ("uaCount(uint16)", n.clone()),
+            (
+                "uaPage(uint16,uint256,uint256)",
+                format!("{:064x}{n}{list}", 32),
+            ),
+        ] {
+            let f = sel(f);
+            let a = c.answers.iter_mut().find(|a| a.1 == f).unwrap();
+            a.2 = format!("0x{v}");
+        }
+    };
+    // what was asked of the chain since the last look, in no order: a block's reads go out together
+    let asked = || {
+        let all = std::mem::take(&mut c.lock().unwrap().requests);
+        let calls = |r: &String| match serde_json::from_str(r).unwrap() {
+            Value::Array(a) => a,
+            v => vec![v],
+        };
+        let one = |v: Value| format!("{}{}", v["method"], v["params"]);
+        let mut all: Vec<String> = all.iter().flat_map(calls).map(one).collect();
+        all.sort();
+        all
+    };
+    let mut seen = vec![];
+    for (i, gone) in legs.iter().enumerate() {
+        let short: Vec<W> = all.iter().filter(|u| *u != gone).copied().collect();
+        page(&short);
+        asked();
+        let p = build(Some(&op), 3)
+            .await
+            .unwrap_or_else(|e| panic!("leg {i}: {e:?}"));
+        seen.push(asked());
+        drop(p);
+    }
+    assert!(!seen[0].is_empty() && seen.iter().all(|s| *s == seen[0]));
+    page(&all);
+    let (next, got) = attempt(Some(&op)).await;
+    assert_eq!(got, legs, "the control");
+    op = next;
+    let mut seen = vec![];
+    for (i, leg) in legs.iter().enumerate() {
+        auditor(leg);
+        asked();
+        let r = build(Some(&op), 3).await;
+        assert_eq!(code(r), "PreparedStale", "the auditor is leg {i}");
+        seen.push(asked().len());
+    }
+    assert!(
+        seen[0] > 0 && seen.iter().all(|n| *n == seen[0]),
+        "{seen:?}"
+    );
+    auditor(&all[0]);
+    assert_eq!(attempt(Some(&op)).await.1, legs, "the auditor of before");
+}
+
+/// The token's auditor `aud`, a third UA: registered with row "A v0"'s key (another key than the recipient's) at versions 0 to 3,
+/// `current` the one its versions word names, a version other than 0 where a client that drops it is to be seen.
+fn audited(c: &Fake, aud: &W, current: u64) {
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(c, TOKEN, &root(), &slot0);
+    let r0 = row("A v0");
+    pqz_state(c, aud, &r0);
+    for v in 0..4 {
+        let at = map(&be(v), &map(aud, &be(2)));
+        put(c, REGISTRY, &at, &w(&r0["request"]["keyRecord"]));
+    }
+    put(c, TOKEN, &add(&root(), 7), aud);
+    // `latest(64) ‖ current(64) ‖ listed(8)`
+    let mut versions = w(&r0["request"]["keyVersions"]);
+    versions[16..24].copy_from_slice(&current.to_be_bytes());
+    versions[24..].copy_from_slice(&current.to_be_bytes());
+    put(c, REGISTRY, &map(aud, &be(17)), &versions);
 }
 
 /// core-l0 T5b (CZT-7's PQZ twin, `pkA` on ops 1 and 7 only): an audited token (`auditorMode` 1, `auditorUA` a third
@@ -2904,28 +3272,8 @@ async fn pqz_auditor_never_a_decoy() {
 async fn pqz_audited_token_every_form() {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
     let (s, seed, c, a, _, store) = debit_setup(false).await;
-    let mut slot0 = [0u8; 32];
-    slot0[32 - 21 - 1] = 1;
-    put(&c, TOKEN, &root(), &slot0);
-    // the auditor: a third UA, registered with row "A v0"'s key (another key than the recipient's)
     let aud = ua_of(&s, &seed, 2).await;
-    let r0 = row("A v0");
-    pqz_state(&c, &aud, &r0);
-    // the same record at versions 0 to 3, whichever one its versions word names current
-    for v in 0..4 {
-        put(
-            &c,
-            REGISTRY,
-            &map(&be(v), &map(&aud, &be(2))),
-            &w(&r0["request"]["keyRecord"]),
-        );
-    }
-    put(&c, TOKEN, &add(&root(), 7), &aud);
-    // `latest(64) ‖ current(64) ‖ listed(8)`: a version other than 0, so a client that drops it is seen
-    let mut versions = w(&r0["request"]["keyVersions"]);
-    versions[16..24].copy_from_slice(&3u64.to_be_bytes());
-    versions[24..].copy_from_slice(&3u64.to_be_bytes());
-    put(&c, REGISTRY, &map(&aud, &be(17)), &versions);
+    audited(&c, &aud, 3);
     let cf = s.confidential();
     for compact in [false, true] {
         let r = transfer(&seed, &a, "10");
@@ -2958,6 +3306,7 @@ async fn pqz_audited_token_every_form() {
             decoy_fee: "0".into(),
             valid_until_block: 1000,
             envelope: env(),
+            rebuilds: None,
         };
         let p = if compact {
             cf.prepare_pqz_transfer_multi_compact(m).await
@@ -3691,4 +4040,312 @@ async fn pqz_multi_without_a_row_goes_on_to_its_quote() {
             "{what}"
         );
     }
+}
+
+// --- OPL-0005's Change with ABS-0007: a payment built again on its nonce after a refusal the token names ---
+
+/// Every gateway refuses with the token's error `name`.
+fn refuse(c: &Fake, name: &str) {
+    let mut c = c.lock().unwrap();
+    c.gw = fake_chain::Gw::Refuse;
+    let detail = format!("execution reverted: {name}");
+    c.gw_refusal = (
+        422,
+        serde_json::json!({"code": "SIMULATION_REVERT", "detail": detail}),
+    );
+}
+
+/// Waits until the operation's kept refusal names `why`.
+async fn refused(s: &Arc<Sdk>, op: &str, why: &str) {
+    for _ in 0..200 {
+        let r = s.op().refusal(op.into()).await.unwrap();
+        if r.is_some_and(|r| r.contains(why)) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no refusal {why}");
+}
+
+/// The value of the review field `name`.
+fn shown(p: &scaas_sdk::op::Prepared, name: &str) -> Option<String> {
+    let r = p.review();
+    r.iter().find(|f| f.name == name).map(|f| f.value.clone())
+}
+
+/// The nonce a payment holds opens to its rebuild alone, and only once its last send was refused by a name that spends nothing: on a
+/// `PRECOMPILE` and an `OFFCHAIN` token. Another amount, payee or lane is another payment; the form, the deadlines and the fee
+/// may change.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_is_the_refused_payment_only() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    for offchain in [false, true] {
+        let (s, seed, c, a, b, store) = debit_setup(offchain).await;
+        let (cf, ops) = (s.confidential(), s.op());
+        let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+        row_at(&store, &first, "sent", "Queued").await;
+        let again = |edit: &dyn Fn(&mut scaas_sdk::confidential::PqzTransfer)| {
+            let mut t = transfer(&seed, &a, "100");
+            t.rebuilds = Some(first.clone());
+            edit(&mut t);
+            cf.prepare_pqz_transfer(t)
+        };
+        assert_eq!(code(again(&|_| {}).await), "LaneCommitted", "queued");
+        let q = ops_quote(&s, &seed, &a).await;
+        for (name, want) in [
+            ("Paused()", "LaneCommitted"),
+            ("ProofRejected()", "LaneCommitted"),
+            ("AuditorNotListed(bytes32)", "Ok"),
+            ("AuditorNotAssigned(bytes32,bytes32)", "Ok"),
+            ("AuditorKeyMoved(bytes32,uint64,uint64)", "Ok"),
+        ] {
+            refuse(&c, name);
+            ops.resend(first.clone(), q.clone()).await.unwrap();
+            refused(&s, &first, name).await;
+            assert_eq!(code(again(&|_| {}).await), want, "{name}");
+        }
+        assert_eq!(code(again(&|t| t.rebuilds = None).await), "LaneCommitted");
+        type Edit<'a> = &'a dyn Fn(&mut scaas_sdk::confidential::PqzTransfer);
+        let edits: [(Edit<'_>, &str); 6] = [
+            (&|t| t.amount = "99".into(), "LaneCommitted"),
+            (&|t| t.to_ua = hx(&b), "LaneCommitted"),
+            (&|t| t.batch = "1".into(), "Argument"),
+            (&|t| t.rebuilds = Some("none".into()), "Argument"),
+            (&|t| t.valid_until_block += 7, "Ok"),
+            (&|t| t.envelope.valid_until += 7, "Ok"),
+        ];
+        for (i, (edit, want)) in edits.into_iter().enumerate() {
+            // to oneself is refused before the lane is read, whatever holds it
+            let r = again(edit).await;
+            assert!(r.is_err() == (want != "Ok"), "edit {i}");
+            if i != 1 {
+                assert_eq!(code(r), want, "edit {i}");
+            }
+        }
+        // as one leg of an op 7, of the same amount and of another
+        for (amount, want) in [("100", "Ok"), ("99", "LaneCommitted")] {
+            let leg = PqzLeg {
+                to_ua: hx(&a),
+                amount: amount.into(),
+            };
+            let m = PqzTransferMulti {
+                signer: signer(&seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                legs: vec![leg],
+                decoys: 0,
+                decoy_fee: "0".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+                rebuilds: Some(first.clone()),
+            };
+            let r = cf.prepare_pqz_transfer_multi(m).await;
+            assert_eq!(code(r), want, "op 7 of {amount}");
+        }
+    }
+}
+
+/// OPL-0005: what opens the nonce is asked again as the rebuild is submitted, by the same rule: a payment resent since and refused for its
+/// proof holds its nonce, and nothing is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_is_held_by_a_proof_refused_since() {
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let q = ops_quote(&s, &seed, &a).await;
+    let again = async |name: &str| {
+        refuse(&c, name);
+        s.op().resend(first.clone(), q.clone()).await.unwrap();
+        refused(&s, &first, name).await;
+    };
+    again("AuditorNotListed(bytes32)").await;
+    let mut t = transfer(&seed, &a, "100");
+    t.rebuilds = Some(first.clone());
+    let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+    let of = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    again("ProofRejected()").await;
+    let sent = c.lock().unwrap().bodies.len();
+    let submit = async || s.op().submit(p.clone(), of.clone()).await;
+    assert_eq!(code(submit().await), "LaneCommitted");
+    assert_eq!(c.lock().unwrap().bodies.len(), sent, "nothing sent");
+    again("AuditorNotAssigned(bytes32,bytes32)").await;
+    assert_eq!(code(submit().await), "Ok", "the control");
+}
+
+/// CTR-PQZ-0019: both attempts of a payment prove at the lane holder's one send counter; a debit that landed on another batch in between
+/// moves it, and the rebuild proves at the counter of now.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_proves_at_the_counter_of_now() {
+    for between in [0, 1] {
+        let (s, seed, c, a, _, store) = debit_setup(true).await;
+        let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+        row_at(&store, &first, "sent", "Queued").await;
+        refuse(&c, "AuditorNotListed(bytes32)");
+        let q = ops_quote(&s, &seed, &a).await;
+        s.op().resend(first.clone(), q).await.unwrap();
+        refused(&s, &first, "AuditorNotListed").await;
+        let from = row_of(&store, &first).await.unwrap()["from"].clone();
+        let slot = map(&w(&from), &add(&root(), 12));
+        let debits = {
+            let mut c = c.lock().unwrap();
+            let word = c.storage.get_mut(&(TOKEN.into(), hx(&slot))).unwrap();
+            let was = u64::from_str_radix(&word[50..], 16).unwrap();
+            *word = hx(&be(was + between));
+            was
+        };
+        let mut t = transfer(&seed, &a, "100");
+        t.rebuilds = Some(first.clone());
+        let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+        c.lock().unwrap().gw = fake_chain::Gw::Queue;
+        let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+        let second = s.op().submit(p, q).await.unwrap();
+        row_at(&store, &second, "sent", "Queued").await;
+        let bodies = c.lock().unwrap().verdict_bodies.clone();
+        let counter = |b: &String| {
+            let b: Value = serde_json::from_str(b).unwrap();
+            unhex(b["statement"].as_str().unwrap())[11 * 32..12 * 32].to_vec()
+        };
+        let (one, two) = (bodies.first().unwrap(), bodies.last().unwrap());
+        assert!(bodies.len() >= 2);
+        assert_eq!(counter(one), be(debits));
+        assert_eq!(counter(two), be(debits + between), "{between} between");
+    }
+}
+
+/// The token's auditor rotated its key, then was replaced, between the signing and the landing: the payment is built again on the
+/// same nonce with the auditor and the version read then, a changed auditor shown beside the old one, nothing sent in between. Both
+/// attempts are followed; which one landed is what the chain says, and a nonce another operation took is no landing.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
+    use scaas_sdk::op::OpState;
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let (old, new) = (ua_of(&s, &seed, 2).await, ua_of(&s, &seed, 3).await);
+    audited(&c, &old, 2);
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let cf = s.confidential();
+    let again = |op: &str| {
+        let mut t = transfer(&seed, &a, "100");
+        t.rebuilds = Some(op.into());
+        cf.prepare_pqz_transfer(t)
+    };
+    refuse(&c, "AuditorKeyMoved(bytes32,uint64,uint64)");
+    let q = ops_quote(&s, &seed, &a).await;
+    s.op().resend(first.clone(), q).await.unwrap();
+    refused(&s, &first, "AuditorKeyMoved").await;
+    let sent = c.lock().unwrap().bodies.len();
+    audited(&c, &old, 3);
+    let p = again(&first).await.unwrap();
+    let (auth, _) = auth_of(&p);
+    named_auditor(&auth, &auth, &old, 3);
+    assert_eq!(shown(&p, "auditor.was"), None, "the same auditor");
+    audited(&c, &new, 1);
+    let p = again(&first).await.unwrap();
+    let (auth, _) = auth_of(&p);
+    named_auditor(&auth, &auth, &new, 1);
+    assert_eq!(shown(&p, "auditor.was"), Some(hx(&old)));
+    assert_eq!(shown(&p, "nonce"), Some("0".into()), "the same nonce");
+    let other = again(&first).await.unwrap();
+    assert_eq!(c.lock().unwrap().bodies.len(), sent, "nothing sent");
+    // two rows of one group, two tags with no tie
+    c.lock().unwrap().gw = fake_chain::Gw::Queue;
+    let (id, q) = (p.id(), s.op().quote(p.clone(), GATEWAY).await.unwrap());
+    let second = s.op().submit(p, q).await.unwrap();
+    row_at(&store, &second, "sent", "Queued").await;
+    let (r1, r2) = (
+        row_of(&store, &first).await.unwrap(),
+        row_of(&store, &second).await.unwrap(),
+    );
+    assert_eq!(r1["attempt"]["group"], r2["attempt"]["group"]);
+    assert_ne!(r1["attempt"]["tag"], r2["attempt"]["tag"]);
+    // CTR-PQZ-0019: the two attempts share the counter, so only a salt of its own keeps the second's randomness apart
+    let args = |i: usize| -> Value {
+        let b: Value = serde_json::from_str(&c.lock().unwrap().bodies[i]).unwrap();
+        b["op"]["args"]["args"].clone()
+    };
+    let (one, two) = (args(0), args(sent));
+    for k in ["salt", "u", "vTo"] {
+        assert!(one[k].as_str().unwrap().len() > 2, "{k}");
+        assert_ne!(one[k], two[k], "{k}");
+    }
+    // one open at a time
+    let q = s.op().quote(other.clone(), GATEWAY).await.unwrap();
+    assert_eq!(code(s.op().submit(other, q).await), "LaneCommitted");
+    {
+        let mut c = c.lock().unwrap();
+        let n = c.finalized;
+        c.logs.push(fake_chain::executed_log(TOKEN, &id, n, false));
+        c.nonces.insert(TOKEN.into(), 1);
+    }
+    for op in [&first, &second] {
+        assert_eq!(code(again(op).await), "PaymentLanded");
+        let landed = matches!(
+            s.op().state(op.clone()).await.unwrap(),
+            OpState::Landed { .. }
+        );
+        assert_eq!(landed, *op == second);
+    }
+    // the next payment, its nonce taken by a cancel
+    let third = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &third, "sent", "Queued").await;
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 2);
+    assert_eq!(code(again(&third).await), "PaymentNonceSpent");
+}
+
+/// OPL-0005 with CLI-SDK-0042: the rebuild of a refused payment that no block takes any more is refused before the decryption and the
+/// proof. A balance that fell below the amount since gets the same answer, where the facade says `Argument`.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, store) = capped_setup(|_| {}).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let q = ops_quote(&s, &seed, &a).await;
+    refuse(&c, "AuditorNotListed(bytes32)");
+    s.op().resend(first.clone(), q).await.unwrap();
+    refused(&s, &first, "AuditorNotListed").await;
+    let again = async |block: u64| {
+        c.lock().unwrap().block_gas_limit = block;
+        let leg = PqzLeg {
+            to_ua: hx(&a),
+            amount: "100".into(),
+        };
+        let m = PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![leg],
+            decoys: 0,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: Some(first.clone()),
+        };
+        code(s.confidential().prepare_pqz_transfer_multi(m).await)
+    };
+    assert_eq!(again(GAS).await, "Ok", "control: the nonce is open to it");
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap");
+    // the credit of 250 is one of 7 now, beside the other of 7
+    let r = row("B:");
+    let (q, b) = (&r["request"], ua_of(&s, &seed, 1).await);
+    let v = q["keyVersion"].as_u64().unwrap();
+    let pending = add(&map(&be(v), &map(&b, &add(&root(), 8))), 4);
+    put(
+        &c,
+        TOKEN,
+        &map(&be(0), &pending),
+        &w(&q["pending"][1]["word"]),
+    );
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap", "nothing decrypted");
+    assert_eq!(again(GAS).await, "Argument", "control: the facade is asked");
+}
+
+/// A gateway quote of a debit of 100 on another lane: what [`scaas_sdk::op::Op::resend`] is asked with.
+async fn ops_quote(s: &Arc<Sdk>, seed: &str, to: &W) -> scaas_sdk::op::SubmitQuote {
+    let p = on_lane(s, seed, to, "1").await.unwrap();
+    s.op().quote(p, GATEWAY).await.unwrap()
 }

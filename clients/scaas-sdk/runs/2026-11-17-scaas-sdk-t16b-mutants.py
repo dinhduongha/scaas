@@ -34,7 +34,7 @@ MUTANTS = [
      T + "verdict_verifiers_strict_majority"),
     ("a PQZ row accepted on a Zether token", [(P, "        if p.t.kind != \"pqz\" {\n            return Err(SdkError::Argument);\n        }\n        Ok(p)", "        Ok(p)")],
      T + "pqz_plain_pairs"),
-    ("UAPqzRollOver signed as its row name", [(O, "let primary = if d.name == \"UAPqzRollOver\" {\n            \"UARollOver\"\n        } else {\n            d.name\n        };", "let primary = d.name;")],
+    ("UAPqzRollOver signed as its row name", [(O, "            \"UAPqzRollOver\" => \"UARollOver\",\n", "")],
      T + "pqz_plain_pairs"),
 ]
 

@@ -134,6 +134,10 @@ async fn public_deposit_exits_by_its_label() {
     let n = note_at(&d.r.s, &r, at).await;
     let mut q = d.exit(r, 0x0101, at);
     q.note = ZetherAnonNoteRef::Label { label: n.label };
+    crate::op::state::fill(&d.r.s, &d.r.store, Some(10_000)).await;
+    let full = d.r.api().zether_anon_ragequit(q.clone()).await;
+    assert_eq!(code(full), "StateFull", "no room for its row");
+    crate::op::state::fill(&d.r.s, &d.r.store, None).await;
     let p = d.r.api().zether_anon_ragequit(q.clone()).await.unwrap();
     assert_eq!(*statement(&p, "leafIndex"), json!(at));
     assert!(line(&p, "payout").contains("public units"));

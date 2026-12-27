@@ -360,309 +360,18 @@ mod lines {
     use scaas_ua::wallet::Result;
     use PqzPoolLineEnd::{Dropped, Live, Outgoing, Pending, Ragequit, Waiting};
 
-    const PAYEE: &str =
-        "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
-    const PAYEE_UA: [u8; 32] = [0x52; 32];
-
-    /// A note as its owner holds it.
-    #[derive(Clone, Copy)]
-    struct N {
-        no: u32,
-        at: u32,
-        v: u64,
-        beta: bool,
-        a: Elem,
-        rho: Elem,
-    }
-    /// What a spend's change is.
-    #[derive(Clone, Copy, PartialEq)]
-    enum Change {
-        Kept,
-        /// to the payee, its delivery appended
-        Passed,
-        /// to the payee, the empty delivery
-        PassedBare,
-    }
-    #[derive(Clone, Copy, PartialEq)]
-    enum How {
-        Public,
-        StepA,
-    }
-
-    struct Sim {
-        _w: (Wallet, Wallet),
-        me: PqzPoolSpend,
-        payee: PqzPoolSpend,
-        full: PqzPoolFull,
-        hist: History,
-        creator: bool,
-        own: Vec<PqzPoolOwnDeposit<'static>>,
-        spends: Vec<PqzPoolSpendWords<'static>>,
-        salts: u8,
-    }
-
-    fn el(h: &PqzPoolSpend, t: &PqzPoolToken, l: Line) -> Elem {
-        match h.vectors_derive(t.set, &l).unwrap() {
-            Out::W(w) => w,
-            Out::Bytes(_) => panic!("an element"),
-        }
-    }
+    include!("support/pool_lines.rs");
 
     fn sim(creator: bool) -> Sim {
-        let (a, b) = (wallet(OWNER), wallet(PAYEE));
-        let me = a.pqz_pool_spend(OWNER_UA).unwrap();
-        Sim {
-            full: me.full_view().unwrap(),
-            me,
-            payee: b.pqz_pool_spend(PAYEE_UA).unwrap(),
-            _w: (a, b),
-            hist: History::empty(History::entries(VARIANT).token),
-            creator,
-            own: vec![],
-            spends: vec![],
-            salts: 0,
-        }
+        sim_of(History::entries(VARIANT).token, creator)
     }
-
     impl Sim {
-        fn t(&self) -> PqzPoolToken {
-            self.hist.token
-        }
-        fn salt(&mut self) -> [u8; 16] {
-            self.salts += 1;
-            [self.salts; 16]
-        }
         fn read(&self) -> Read {
             let mut r = Read::of(&self.hist, self.creator);
             r.own.clone_from(&self.own);
             r.spends.clone_from(&self.spends);
             r
         }
-        fn rho(&self, salt: [u8; 16]) -> Elem {
-            let t = self.t();
-            let l = Line::Rho {
-                chain_uid: t.chain_uid,
-                token: t.token,
-                salt,
-            };
-            el(&self.me, &t, l)
-        }
-        /// This UA's public deposit for itself.
-        fn public(&mut self, v: u64) -> N {
-            let salt = self.salt();
-            let (t, rho) = (self.t(), self.rho(salt));
-            let a = self.me.address(t.set, t.matrix, 0, 0).unwrap();
-            let p = self.hist.hash().pre(&a, &rho);
-            let (no, at) = self.hist.public_deposit(p, v, false, None);
-            self.own.push(PqzPoolOwnDeposit {
-                deposit_no: no,
-                salt,
-                denomination: v,
-                credit: None,
-                creator_memo: None,
-            });
-            let no = no as u32;
-            N {
-                no,
-                at,
-                v,
-                beta: false,
-                a,
-                rho,
-            }
-        }
-        /// This UA's hidden deposit for itself, completed; its amount in no word of the read.
-        fn hidden(&mut self, v: u64) -> N {
-            let salt = self.salt();
-            let (t, rho, h) = (self.t(), self.rho(salt), self.hist.hash());
-            let a = self.me.address(t.set, t.matrix, 0, 0).unwrap();
-            let p = h.pre(&a, &rho);
-            let no = self.hist.deposit_count as u32;
-            let at = self.hist.push_leaf(h.leaf(v, false, no, &p));
-            self.hist.deposit(h.commit(&p, false), at, 1);
-            self.own.push(PqzPoolOwnDeposit {
-                deposit_no: no.into(),
-                salt,
-                denomination: 0,
-                credit: None,
-                creator_memo: None,
-            });
-            N {
-                no,
-                at,
-                v,
-                beta: false,
-                a,
-                rho,
-            }
-        }
-        /// Another's leaf: an insert this UA has no part in.
-        fn other_leaf(&mut self) -> u32 {
-            self.hist.push_leaf([3; 8])
-        }
-        fn nf(&self, by: &PqzPoolSpend, n: &N) -> Elem {
-            let h = self.hist.hash();
-            if self.creator {
-                h.sponge(2, &[n.at.into()], &n.rho)
-            } else {
-                h.two(10, &[n.at.into()], &n.rho, &el(by, &self.t(), Line::Nk))
-            }
-        }
-        fn request(&self) -> PqzPoolRequest {
-            let read = PqzPoolIssueRead {
-                kem_pk_hash: self.payee.payment_kem_key(1).unwrap().kem_pk_hash(),
-                record: None,
-                reads_agreed: true,
-            };
-            let f = self
-                .payee
-                .issue_request(&self.t(), 1, 5, &read, None)
-                .unwrap();
-            PqzPoolRequest::read(&f, PqzPoolRequestOrigin::OffChain).unwrap()
-        }
-        /// `by` (the owner of `n`) spends it, `w` to anyone at a fee of 11: the change lands, its record with it.
-        fn spend(&mut self, by: &PqzPoolSpend, n: &N, w: u64, how: How, change: Change) -> N {
-            let salt = self.salt();
-            self.spend_with(by, n, w, how, change, salt, None)
-        }
-        #[allow(clippy::too_many_arguments)]
-        fn spend_with(
-            &mut self,
-            by: &PqzPoolSpend,
-            n: &N,
-            w: u64,
-            how: How,
-            change: Change,
-            salt: [u8; 16],
-            memo_of: Option<MemoId>,
-        ) -> N {
-            let (t, h, nf) = (self.t(), self.hist.hash(), self.nf(by, n));
-            let id = Spent {
-                chain_uid: t.chain_uid,
-                token: t.token,
-                nf,
-                salt,
-            };
-            let words = [
-                u64::from_be_bytes(salt[..8].try_into().unwrap()),
-                u64::from_be_bytes(salt[8..].try_into().unwrap()),
-            ];
-            let fee_b = if how == How::StepA { 3 } else { 0 };
-            let v = n.v - w - 11 - fee_b;
-            let passed = change != Change::Kept;
-            let beta = n.beta || passed;
-            assert!(!passed || (self.creator && !n.beta));
-            let rho = match (n.beta, passed) {
-                (true, _) => h.sponge(8, &[], &n.rho),
-                (_, true) => h.sponge(8, &words, &n.rho),
-                _ => el(by, &t, Line::RhoChange(id.clone())),
-            };
-            let q = self.request();
-            let a = if passed {
-                self.payee.address(t.set, t.matrix, 1, 5).unwrap()
-            } else {
-                n.a
-            };
-            let leaf = h.leaf(v, beta, n.no, &h.pre(&a, &rho));
-            let at = if change == Change::Passed {
-                let note = PqzPoolNote {
-                    v,
-                    beta: true,
-                    rho,
-                    deposit_no: n.no.into(),
-                    seed_leg: [0; 32],
-                };
-                let memo = memo_of.unwrap_or(MemoId::Passed { nf, salt });
-                let d = by.vectors_seal_os(&q, &t, &note, &leaf, &memo).unwrap();
-                self.hist
-                    .change(leaf, (d.kem_ct, d.sealed_note, d.creator_memo))
-            } else {
-                self.hist.push_leaf(leaf)
-            };
-            let pad = h.two(9, &words, &rho, &nf);
-            let low = |x: u64| x & 0xFFFF_FFFF;
-            let hide = |i: usize, x: u64| (x + pad[i]) % h.q();
-            let rho_w = el(by, &t, Line::RhoW(id.clone()));
-            let Out::Bytes(w_pad) = by.vectors_derive(t.set, &Line::WMemoPad(id)).unwrap() else {
-                panic!("bytes")
-            };
-            let a_step = how == How::StepA;
-            self.spends.push(PqzPoolSpendWords {
-                key: key_of(&nf),
-                kind: if a_step { 3 } else { 1 },
-                change_index: at,
-                w: if a_step { 0 } else { w },
-                fee: 11,
-                fee_b,
-                fee_l: 0,
-                salt,
-                v_memo: if self.creator {
-                    [hide(0, low(v)), hide(1, v >> 32)]
-                } else {
-                    [0; 2]
-                },
-                cw: if a_step {
-                    h.sponge(4, &[], &[&[low(w), w >> 32], &rho_w[..]].concat())
-                } else {
-                    [0; 8]
-                },
-                w_memo: if a_step {
-                    core::array::from_fn(|i| w.to_be_bytes()[i] ^ w_pad[i])
-                } else {
-                    [0; 8]
-                },
-                hidden: false,
-                paid: None,
-            });
-            N {
-                no: n.no,
-                at,
-                v,
-                beta,
-                a,
-                rho,
-            }
-        }
-        fn mine(&mut self, n: &N, w: u64, how: How, change: Change) -> N {
-            let kept = wallet(OWNER);
-            let me = kept.pqz_pool_spend(OWNER_UA).unwrap();
-            self.spend(&me, n, w, how, change)
-        }
-        fn theirs(&mut self, n: &N, w: u64) -> N {
-            let kept = wallet(PAYEE);
-            let p = kept.pqz_pool_spend(PAYEE_UA).unwrap();
-            self.spend(&p, n, w, How::StepA, Change::Kept)
-        }
-        fn ragequit(&mut self, n: &N) {
-            let nf = self.nf(&self.me, n);
-            self.spends.push(PqzPoolSpendWords {
-                key: key_of(&nf),
-                kind: 2,
-                change_index: 0,
-                w: 0,
-                fee: 0,
-                ..BARE
-            });
-        }
-    }
-    const BARE: PqzPoolSpendWords<'static> = PqzPoolSpendWords {
-        key: [0; 32],
-        kind: 2,
-        change_index: 0,
-        w: 0,
-        fee: 0,
-        fee_b: 0,
-        fee_l: 0,
-        salt: [0; 16],
-        v_memo: [0; 2],
-        cw: [0; 8],
-        w_memo: [0; 8],
-        hidden: false,
-        paid: None,
-    };
-    fn key_of(nf: &Elem) -> [u8; 32] {
-        let b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
-        scaas_ua::keccak256(&b)
     }
 
     type Call<'a> = &'a dyn Fn(&PqzPoolRecoverRead) -> Result<PqzPoolRecovered>;
@@ -803,7 +512,7 @@ mod lines {
     #[test]
     fn restored_payee_finds_7_of_10_after_3() {
         let mut s = sim(false);
-        let (t, q) = (s.t(), s.request());
+        let (t, q) = (s.t(), s.request(1, 5));
         let rho = [21; 8];
         let a = s.payee.address(t.set, t.matrix, 1, 5).unwrap();
         let p = s.hist.hash().pre(&a, &rho);
@@ -874,7 +583,7 @@ mod lines {
     fn deposit_for_another_owner() {
         for creator in [false, true] {
             let mut s = sim(creator);
-            let (t, q, salt) = (s.t(), s.request(), s.salt());
+            let (t, q, salt) = (s.t(), s.request(1, 5), s.salt());
             let rho = s.rho(salt);
             let a = s.payee.address(t.set, t.matrix, 1, 5).unwrap();
             let p = s.hist.hash().pre(&a, &rho);
@@ -926,6 +635,28 @@ mod lines {
                 assert_eq!((l.end, l.notes.len()), (Outgoing, 1));
                 assert!(l.nullifier.is_none() && l.entry.is_none());
             }
+        }
+    }
+
+    /// The payee's merged hidden spend of a note passed to it holds up no line of the creator's: its amount is not the creator's to
+    /// read, so its payout words are not waited for.
+    #[test]
+    fn another_owners_hidden_payout_not_waited_for() {
+        let mut s = sim(true);
+        let a = s.public(V);
+        let b = s.mine(&a, 100, How::Public, Change::Passed);
+        let c = s.theirs(&b, 30);
+        let x = s.spends.last_mut().unwrap();
+        (x.kind, x.w, x.hidden) = (1, 0, true);
+        let r = s.read();
+        for l in [
+            s.me.pool_recover(&r.all()).unwrap(),
+            s.full.pool_recover(&r.all()).unwrap(),
+        ] {
+            let l = &l.lines[0];
+            assert_eq!(l.end, Live, "goes on");
+            assert_eq!(values(l), [Some(V), Some(b.v), Some(c.v)]);
+            assert_eq!(spent(l), [(Some(100), true), (None, false)]);
         }
     }
 

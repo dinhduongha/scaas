@@ -132,7 +132,10 @@ impl Account {
                             let tx = TransactionRequest::default()
                                 .with_to(registry)
                                 .with_input(Bytes::from(data));
-                            let out = pool.call_tx(tx).await.map_err(rpc_error)?;
+                            let out = pool
+                                .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+                                .await
+                                .map_err(rpc_error)?;
                             // one ABI `bool` word, exactly 1 (closing review P3: never a longer or shorter answer's last byte)
                             let registered = out.len() == 32
                                 && out.get(..31).is_some_and(|h| h.iter().all(|b| *b == 0))
