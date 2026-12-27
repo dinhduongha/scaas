@@ -741,7 +741,10 @@ standing rulings is the owner's.
   was shown: with another word, or when a new read is due, it is `TaxReadUnconfirmed` and nothing is proven. A
   retry is the same two calls under the same payment id and joins the attempts that may still land. The built
   payment is sent by `submit` to its gateway, or from the user's own account by the linked submit on the
-  confirmation that names it. **It is a withdraw of the pool SDK and takes
+  confirmation that names it. As built it is made for a gateway's relayer alone; one made for the own account,
+  with no relayer, no public fee and no hidden fee leg, is ZAP-0059's rule
+  ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account) (SPECIFIED). **It is a withdraw of the pool SDK
+  and takes
   that SDK's rules whole** (ZAP-0052, ZAP-0059, ZAP-0075): submission through a relayer by default, a direct
   send only as the user's named choice, the newest root, the expiry rule, and the confirmation gate before any
   proof, which is the review's word.
