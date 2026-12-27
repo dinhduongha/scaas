@@ -316,6 +316,16 @@ endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redi
 trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
 request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).
 
+**A signer's side of a store** (`verify::Mailbox`; **BUILT** on branch `verifier-lean`, UNAUDITED, `tests/verify_store.rs`).
+`Mailbox` is `VerifyStore` and the five calls a signer needs beside it: list the request rows of a verifier, read one, delete one,
+put a result row, delete one. `verify::listed` and `verify::request_row` read a listing and a row within their bounds, whatever the
+store sends: an element of a listing is at most 160 B, a reply at most `list_max` elements and 1 KiB, a row whose bytes are not its
+id's is `AnswerMalformed`. A credential belongs to a handle: a delete or a result row on a handle without it is `NoCredential`;
+listing, reading and putting a request take none. A row past its `expiresAt`, or a request row further ahead than the store's
+window, is `RowExpiry`. Two adapters stand in `verify_store`: `Memory`, one process's own rows, for tests, with or without
+credentials; `Dir` (feature `verify-dir`, not on wasm32), rows as files in a directory that processes of one machine share, which
+has no credentials but the directory's permissions and deletes what has expired. A later adapter passes the same suite.
+
 ## 8. Errors
 
 Named, stable codes; the names shared with the app's endpoint lists are the same names.
@@ -334,6 +344,8 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
 | `NodeApiVersion` | a node's `api` this client does not speak |
 | `BodyTooLarge` | a request above the route's body cap, refused before sending |
+| `RowExpiry` | a store's row past its `expiresAt`, or a request row further ahead than the store's window ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)) |
+| `NoCredential` | a delete, or a result row, on a store's handle without the credential it takes (VS-0036) |
 | `Argument` | a malformed input or configuration (a duplicate endpoint, `strict_majority` with one endpoint or without a pinned `chain_uid`, a list-wide credential, a blob transaction in network form, an operation that is not a JSON object) |
 
 `BroadcastRejected` is the code of a send's `Rejected` outcome ([CLI-RPC-0008](#CLI-RPC-0008)), not an error. The failure of one
