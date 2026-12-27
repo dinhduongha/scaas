@@ -186,12 +186,14 @@ pub use zether_tax_sent::*;
 #[cfg(feature = "zether")]
 use crate::vault::OpenSeed;
 use crate::Sdk;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::SdkError;
 #[cfg(feature = "zether")]
 use scaas_ua::facade::zether::{ZetherKey, USE_CONF};
 #[cfg(feature = "zether")]
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use serde_json::Value;
 use std::sync::Arc;
 
 /// The UA kind `zether-bls12381`.
@@ -283,7 +285,7 @@ pub(crate) fn at<'a>(v: &'a Value, path: &[&str]) -> Result<&'a Value, SdkError>
         .try_fold(v, |v, k| v.get(*k).ok_or(SdkError::Internal))
 }
 
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 /// `v`'s field `k` set to `x` (`Internal`: not an object).
 pub(crate) fn set(v: &mut Value, k: &str, x: Value) -> Result<(), SdkError> {
     v.as_object_mut()

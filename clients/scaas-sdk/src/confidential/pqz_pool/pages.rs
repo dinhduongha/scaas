@@ -729,6 +729,7 @@ impl Reader<'_> {
     /// against its newest association root: 32 siblings where the leaf goes in at step 1, none where at step 2. The number is in
     /// no request of its own. `None`: a pool that is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded.
     // ponytail: the whole list at one head block, in one read; a cursor over kept pages when a pool outgrows a node's head window
+    #[cfg_attr(not(feature = "admin"), allow(dead_code))]
     pub(crate) async fn exclusion_path(
         &self,
         no: u64,

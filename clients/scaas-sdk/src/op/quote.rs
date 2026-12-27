@@ -528,6 +528,7 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
 #[derive(Clone, Debug)]
 pub(crate) struct QuoteInputs {
     /// the kind of the key they were read for
+    #[cfg_attr(not(any(feature = "zether", feature = "pqz")), allow(dead_code))]
     pub(super) signer: u16,
     block_limit: u64,
     base_fee: bool,
