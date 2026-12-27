@@ -24,6 +24,7 @@ use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
+use crate::line::{receiver_accepted, Receiver};
 use crate::op::follow;
 use crate::op::pool_door::{intent_id, relayers, status, Door, Job, Priced};
 use crate::op::row::{Ends, PoolAttempt, PoolRow};
@@ -510,6 +511,14 @@ async fn build(
         }
     }
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note, its value or the proof ---
+    // a public payout's recipient by its registry record (ZAP-0077); a hidden one's is not looked up (ZAP-0056)
+    if let Payout::Public(leg) = &c.payout {
+        let of = match leg {
+            ZetherAnonLeg::Public => Receiver::Payee,
+            ZetherAnonLeg::Zether => Receiver::ZetherAccount,
+        };
+        receiver_accepted(sdk, at.chain, &word(&c.recipient)?, of).await?;
+    }
     let (chain_profile, _, _) = evm(sdk, at.chain)?;
     let t = terms(
         sdk,

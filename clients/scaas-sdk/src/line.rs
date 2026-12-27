@@ -560,6 +560,9 @@ pub(crate) async fn decoy_lists(
 pub(crate) enum Receiver {
     /// a payee in public units: a native id, or a UA of a kind that signs, a Zether UA among them (CTR-UA-0027)
     Payee,
+    /// the credit of a Zether account: a record of the token's Zether kind (ZAP-0020), which no native id has
+    #[cfg(feature = "zether-anon")]
+    ZetherAccount,
 }
 
 /// The receiver check of a payment and of a pool's public payout (spec §7.1, owner 2026-11-19 R3; T26 B2-9; PQP-0116, ZAP-0077),
@@ -576,6 +579,8 @@ pub(crate) async fn receiver_accepted(
     if scaas_ua::in_native_space(to) {
         return match of {
             Receiver::Payee => Ok(()),
+            #[cfg(feature = "zether-anon")]
+            Receiver::ZetherAccount => Err(SdkError::ReceiverUnregistered),
         };
     }
     let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
@@ -594,6 +599,8 @@ pub(crate) async fn receiver_accepted(
     let (_, kind, _) = held.ok_or(SdkError::ReceiverUnregistered)?;
     let takes = match of {
         Receiver::Payee => scaas_ua::is_signing(kind),
+        #[cfg(feature = "zether-anon")]
+        Receiver::ZetherAccount => scaas_ua::is_zether(kind),
     };
     takes.then_some(()).ok_or(SdkError::ReceiverKindNotAccepted)
 }

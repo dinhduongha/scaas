@@ -305,3 +305,71 @@ async fn an_inner_figure_too_low_ends_at_the_simulation() {
         }
     }
 }
+
+/// Task 34a, ZAP-0077: the Zether pool's withdraw on both legs, hidden-amount withdraw and both ragequits hold the same figure: at the
+/// caps quoted, one gas over either `GasAboveTxCap`, and the limit the whole figure and its half, cut to the total cap.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_zether_pools_entries_hold_the_figure() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let f = PoolFacts {
+        association: 1,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let withdraw = |zether| PoolEntry::Withdraw {
+        zether,
+        delivery: false,
+        link: false,
+    };
+    let entries = [
+        withdraw(false),
+        withdraw(true),
+        PoolEntry::WithdrawHidden {
+            delivery: false,
+            link: false,
+        },
+        PoolEntry::Ragequit { hidden: false },
+        PoolEntry::Ragequit { hidden: true },
+    ];
+    // bound by the floor, and by the standard side
+    for execution in [(1_000, 700_000), (3_000_000, 5_000_000)] {
+        for e in entries {
+            let quoted = async |cap: Option<u64>, block: u64| {
+                let (t, _, path) = at(execution, |p, _| {
+                    p.gas.base.retain(|b| b.entry.starts_with(gas::TX_ENTRY));
+                    let (g, r) = (execution.0 + execution.1, execution.0);
+                    let named = e.variants(&f).unwrap();
+                    let of: Vec<_> = named.iter().map(|v| (v.as_str(), g, r)).collect();
+                    p.gas.base.extend(
+                        variant_rows(&of)
+                            .base
+                            .into_iter()
+                            .filter(|b| b.entry != gas::TX_ENTRY),
+                    );
+                    p.tx_gas_cap = cap;
+                })
+                .await;
+                t.chain.lock().unwrap().block_gas_limit = block;
+                let p = prepare_variant(&t, e, &f).await;
+                let q = t.sdk.op().quote(p.clone(), path).await;
+                untouched(&t, &p).await;
+                (q, unsigned_len(&p))
+            };
+            let (q, n) = quoted(None, 60_000_000).await;
+            let (regular, whole) = chain_count(n, execution);
+            let q = q.unwrap();
+            let want = (regular, gas::with_margin(whole));
+            assert_eq!((q.regular_gas, q.gas_limit), want, "{e:?}");
+            let (q, _) = quoted(Some(regular), whole).await;
+            assert_eq!(q.unwrap().gas_limit, whole, "{e:?}: cut, never below");
+            for (cap, block) in [(regular - 1, 60_000_000), (regular, whole - 1)] {
+                let (q, _) = quoted(Some(cap), block).await;
+                assert_eq!(code(q), "GasAboveTxCap", "{e:?}");
+            }
+        }
+    }
+}
