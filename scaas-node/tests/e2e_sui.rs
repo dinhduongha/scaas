@@ -7,7 +7,7 @@
 //!    `lane_step`: dry-run → ký → `signed` trước khi gửi → mined;
 //! 3. ANTI-LOCK đồng thời (review L3): alice ký X (account SUI) và Y (account DEMO); X đã `signed` trên lane 0
 //!    nhưng bị GIỮ chưa gửi; trong lúc đó Y đi hết tới `mined` trên lane 1; rồi X được thả và qua;
-//!    phát lại X ⇒ dry-run từ chối ⇒ `dead`;
+//!    phát lại X ⇒ dry-run từ chối ⇒ `consumed`;
 //! 4. khởi động lại (review M3): lane 0 ký W rồi "chết" trước khi gửi; tiến trình mới gửi lại đúng bytes W trước
 //!    khi dựng V — W và V đều vào sổ, không equivocation;
 //! 5. `index_step` báo `PaymentSettled` + `MetaTransactionExecuted` (digest = digest đã ký) vùng final, lọc theo

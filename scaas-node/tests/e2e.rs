@@ -752,6 +752,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         json!(format!("{:#x}", payer.address())),
         json!(format!("{shop:#x}")),
     );
+    old["nonce"] = json!("1"); // the first is used
     jobs.push(json!({"id": 44, "token": format!("{token:#x}"), "digest": "0x", "struct": kind, "metatx": old,
         "signature": format!("0x{}", "11".repeat(65))}));
     state.lock().unwrap().jobs.extend(jobs);
@@ -770,29 +771,10 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
             .unwrap()
             .clone()
     };
-    assert_eq!(of(3)["chain_state"], "dead");
-    assert!(
-        of(3)["error"]
-            .as_str()
-            .unwrap()
-            .contains("HEX_DATA_REFUSED"),
-        "{}",
-        of(3)
-    );
-    assert!(
-        of(33)["error"].as_str().unwrap().contains("UNKNOWN_ENTRY"),
-        "{}",
-        of(33)
-    );
-    assert_eq!(of(4)["chain_state"], "dead");
-    assert!(
-        of(4)["error"]
-            .as_str()
-            .unwrap()
-            .starts_with("TOKEN_NOT_SERVED"),
-        "{}",
-        of(4)
-    );
+    unreadable(&of(3), "HEX_DATA_REFUSED");
+    unreadable(&of(33), "UNKNOWN_ENTRY");
+    // no contract there to read the nonce
+    unreadable(&of(4), "TOKEN_NOT_SERVED");
     assert_eq!(of(44)["chain_state"], "dead");
     assert!(
         of(44)["error"]
@@ -2594,6 +2576,14 @@ async fn tx_fees(rpc: &str, hash: &str) -> (u64, u128) {
         .unwrap()
         .expect("a signed tx");
     (tx.gas_limit(), tx.max_fee_per_gas())
+}
+
+/// `r` ends a job that the node cannot read, or whose nonce it cannot (NODE-LANE-0009): never `dead`, for it may have landed elsewhere.
+fn unreadable(r: &Value, code: &str) {
+    let e = r["error"].as_str().unwrap_or_default();
+    assert_eq!(r["chain_state"], "consumed", "{r}");
+    assert!(e.starts_with("unknown: ") && e.contains(code), "{r}");
+    assert!(e.ends_with("; not sent by this node"), "{r}");
 }
 
 /// One outbox poll, then track until every sent job settles.
@@ -4609,10 +4599,7 @@ async fn mandate_payment_relayed_by_an_eoa_delegate() {
         .push(json!({"id": 4, "kind": "metatx", "op": flat}));
     run_outbox(&mut s).await;
     let r4 = report(&state, 4);
-    assert!(
-        r4["chain_state"] == "dead" && r4["error"].as_str().unwrap().contains("UNKNOWN_ENTRY"),
-        "{r4}"
-    );
+    unreadable(&r4, "UNKNOWN_ENTRY");
     assert_eq!(
         p.get_transaction_count(key(RELAYER).address())
             .await
@@ -8489,7 +8476,7 @@ impl VaultMember {
 /// signatures, never decrypts) create a chain-bound vault (mode 1: `DS_B(instance)`, `requireAuthorized` under `P_V`), write an
 /// item, edit it, write a batch of two, each a `call` job of named fields relayed at fee 0; then every byte is read back from
 /// the views alone (`vaultsOf`, `latestEpoch`, `itemsOf`, `latestRange`, `versionAt`). A job naming a record as hex is
-/// `HEX_ARGS_REFUSED`, `dead` with nothing sent. Fable code review F11: the same in mode 0 (`DS_V`, `requirePortableApp`
+/// `HEX_ARGS_REFUSED`, `consumed` as unknown with nothing sent. Fable code review F11: the same in mode 0 (`DS_V`, `requirePortableApp`
 /// under PqVault's app id), the default of every client.
 #[tokio::test]
 #[ignore]
@@ -8698,15 +8685,7 @@ async fn pqvault_flow(mode: u8, chain_id: u64) {
     hexed["v"] = json!(format!("0x{}", "00".repeat(64)));
     let bad = job("createVault", hexed);
     run_outbox(&mut s).await;
-    assert_eq!(last(bad)["chain_state"], "dead", "{}", last(bad));
-    assert!(
-        last(bad)["error"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("HEX_ARGS_REFUSED"),
-        "{}",
-        last(bad)
-    );
+    unreadable(&last(bad), "HEX_ARGS_REFUSED");
     for (entry, args) in [
         ("createVault", v_args),
         ("createItem", item_args),

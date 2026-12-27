@@ -3,6 +3,7 @@
 //! The chain reads go through `scaas_rpc::evm::EvmPool` (CLI-RPC-0001, plan T5): the endpoint list, failover, identity, the
 //! bounded transport; this file keeps the lane key, signing and sending, and the reads over the node's own types.
 use alloy::eips::eip2718::Encodable2718;
+use alloy::eips::BlockNumberOrTag;
 use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
 use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::{DynProvider, Provider};
@@ -267,9 +268,14 @@ impl Chain {
         self.pool.seen_head()
     }
 
-    /// [`Chain::read`] of one `eth_call` from `from` (with `gas` when given), classified by [`classify`].
-    pub async fn call_tx(&self, tx: TransactionRequest) -> std::result::Result<Bytes, SimError> {
-        self.pool.call_tx(tx).await
+    /// [`Chain::read`] of one `eth_call` from `from` (with `gas` when given), classified by [`classify`]. A simulation of what may be sent
+    /// runs at `pending`, behind what waits in the pool; what is read as a fact is read at `latest`.
+    pub async fn call_tx(
+        &self,
+        tx: TransactionRequest,
+        at: BlockNumberOrTag,
+    ) -> std::result::Result<Bytes, SimError> {
+        self.pool.call_tx(tx, at).await
     }
 
     /// `eth_call` + `eth_estimateGas` từ địa chỉ relayer.
@@ -329,12 +335,14 @@ impl Chain {
     }
 
     /// One read of a contract that a job may have chosen, at most `gas`: a revert, or a halt within that gas ([`halted`]), is the
-    /// contract's answer (`SimError::Revert`), the answering endpoint's; anything else the transport's.
+    /// contract's answer (`SimError::Revert`), the answering endpoint's; anything else the transport's. `at` is always named: alloy
+    /// asks at `pending` when no block is, a state that holds what waits in the pool, the lane's own transactions too.
     async fn bounded(
         &self,
         to: Address,
         data: Bytes,
         gas: u64,
+        at: BlockNumberOrTag,
     ) -> std::result::Result<Bytes, SimError> {
         let tx = TransactionRequest::default()
             .with_to(to)
@@ -343,7 +351,7 @@ impl Chain {
         let out = self.pool.raw_read(|p| {
             let tx = tx.clone();
             async move {
-                match p.call(tx).await.map_err(|e| classify(&e)) {
+                match p.call(tx).block(at.into()).await.map_err(|e| classify(&e)) {
                     // an answer: the next endpoint is not asked, and no other's failure hides it
                     Err(SimError::Transport(r)) if halted(&r) => Ok(Err(r)),
                     out => out.map(Ok),
@@ -353,13 +361,20 @@ impl Chain {
         out.await?.map_err(SimError::Revert)
     }
 
-    /// A view call within [`VIEW_GAS`], as [`Chain::bounded`] answers.
+    /// A view call at the latest block within [`VIEW_GAS`], as [`Chain::bounded`] answers.
     pub async fn call_view<C: SolCall>(
         &self,
         to: Address,
         call: C,
     ) -> std::result::Result<C::Return, SimError> {
-        let out = self.bounded(to, call.abi_encode().into(), VIEW_GAS).await?;
+        let out = self
+            .bounded(
+                to,
+                call.abi_encode().into(),
+                VIEW_GAS,
+                BlockNumberOrTag::Latest,
+            )
+            .await?;
         C::abi_decode_returns(&out).map_err(|e| SimError::Revert(format!("decode: {e}")))
     }
 
@@ -433,10 +448,10 @@ impl Chain {
         Ok(a.value)
     }
 
-    /// `eth_call` of calldata built by ABI type (group 3f: a PQZ token's statement views, `crate::pqz`).
+    /// `eth_call`, at the latest block, of calldata built by ABI type (group 3f: a PQZ token's statement views, `crate::pqz`).
     pub async fn call_raw(&self, to: Address, data: Bytes) -> std::result::Result<Bytes, SimError> {
-        self.call_tx(TransactionRequest::default().with_to(to).with_input(data))
-            .await
+        let tx = TransactionRequest::default().with_to(to).with_input(data);
+        self.call_tx(tx, BlockNumberOrTag::Latest).await
     }
 
     /// `eth_call` from the lane with exactly `gas` (sizing `mtxSettle`, `guard::settle_gas`).
@@ -452,6 +467,7 @@ impl Chain {
                 .with_to(to)
                 .with_input(data)
                 .with_gas_limit(gas),
+            BlockNumberOrTag::Pending,
         )
         .await
     }
@@ -511,9 +527,12 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// One bounded read of a contract that the job names: `Err` of the inner result when the contract gives none.
+    /// One bounded read, at the latest block, of a contract that the job names: `Err` of the inner result when the contract gives none.
     async fn record_read(&self, to: Address, data: Bytes) -> Result<Result<Bytes, String>> {
-        match self.bounded(to, data, NONCE_GAS).await {
+        match self
+            .bounded(to, data, NONCE_GAS, BlockNumberOrTag::Latest)
+            .await
+        {
             Ok(out) => Ok(Ok(out)),
             Err(SimError::Revert(r)) => Ok(Err(r)),
             Err(e) => Err(anyhow!("{e}")),
@@ -542,7 +561,7 @@ impl Chain {
         })
     }
 
-    /// R80: `m` is used ([`crate::mark`]). A contract that refuses the view, answers something else, needs more than [`NONCE_GAS`], or
+    /// R80: `m` is used at the latest block ([`crate::mark`]). A contract that refuses the view, answers something else, needs more than [`NONCE_GAS`], or
     /// an address without code gives no reading ([`NoReading`]). Fable recheck 7 R7-1: a "not used" read while a failover endpoint
     /// answered is no verdict (it may be a block behind another relayer's landing): `Err`, which every caller treats as unread;
     /// a "used" stands (a mark is never taken back). No reading there is no verdict either.
@@ -559,6 +578,17 @@ impl Chain {
             return Err(failover_read(m.view));
         }
         used
+    }
+
+    /// `m` is used in the pending state: by a transaction that waits in the network, when [`Chain::mark_used`] reads it unused. No
+    /// answer is no "unused", a revert among them: the latest block's state gave one.
+    pub async fn mark_pending(&self, m: &Mark) -> Result<bool> {
+        let data = self.mark_call(m).await?;
+        let out = self
+            .bounded(m.at, data, NONCE_GAS, BlockNumberOrTag::Pending)
+            .await
+            .map_err(|e| anyhow!("{}: {e}", m.view))?;
+        m.used(&out).map_err(|e| anyhow!("{}: {e}", m.view))
     }
 
     /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
@@ -1353,6 +1383,47 @@ pub(crate) mod tests {
                 assert_eq!(!e.is::<NoReading>(), read, "{e:#}");
             }
         }
+    }
+
+    /// alloy asks at `pending` when no block is named. A mark and a view are read at the latest block, so a transaction in the pool uses
+    /// nothing; [`Chain::mark_pending`] and a simulation ask the pending state.
+    #[tokio::test]
+    async fn a_mark_and_a_view_are_read_at_the_latest_block() {
+        let (url, _) = fake_rpc(|r| {
+            if r["method"] != "eth_call" {
+                return json!({"result": "0x10"});
+            }
+            let at = if r["params"][1] == "latest" { 3 } else { 4 };
+            if at == 4 && r["params"][0]["to"] == format!("{:#x}", Address::repeat_byte(1)) {
+                return json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}});
+            }
+            json!({"result": format!("0x{at:064x}")})
+        })
+        .await;
+        let c = chain_of(&[&url]);
+        let mut m = Mark::nonce(&MetaRef {
+            token: Address::ZERO,
+            from: B256::ZERO,
+            batch: U256::ZERO,
+            nonce: U256::from(3),
+            digest: None,
+            ua: true,
+            addr_nonce: false,
+            gov_target: None,
+        });
+        assert!(!c.mark_used(&m).await.unwrap());
+        assert!(c.mark_pending(&m).await.unwrap());
+        // a pending state that gives no reading is not "unused"
+        m.at = Address::repeat_byte(1);
+        assert!(!c.mark_used(&m).await.unwrap());
+        assert!(c.mark_pending(&m).await.is_err());
+        let view = c.call_view(Address::ZERO, IToken::chainUidCall {}).await;
+        assert_eq!(view.unwrap(), B256::from(U256::from(3)));
+        let raw = c.call_raw(Address::ZERO, Bytes::new()).await.unwrap();
+        assert_eq!(raw[31], 3);
+        // what may be sent is simulated behind the pool
+        let gas = c.call_with_gas(Address::ZERO, Bytes::new(), 1).await;
+        assert_eq!(gas.unwrap()[31], 4);
     }
 
     /// Every view names its gas, and a halt within it is the contract's answer, of the endpoint that gave it: the next one is not asked. An

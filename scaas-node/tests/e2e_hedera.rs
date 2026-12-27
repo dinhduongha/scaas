@@ -14,7 +14,7 @@
 //! 3. finality via `index_step`: `PaymentSettled` rows (the client's name for both events) + `MetaTransactionExecuted` with the
 //!    signed digest;
 //! 4. ANTI-LOCK: the subject signs X on token 1 and Y on token 2; X is withheld; Y lands; then X lands;
-//! 5. replaying X is refused by simulation (contract nonce) → dead.
+//! 5. replaying X is refused by simulation (contract nonce) → `consumed`.
 use std::net::SocketAddr;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
