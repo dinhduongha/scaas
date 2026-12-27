@@ -5437,6 +5437,8 @@ async fn refused_cells_write_and_request_nothing() {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
         state::force(&t.sdk, &r).await.unwrap();
+        // as it is kept: a decided one without its bytes
+        let r = state::row(&t.sdk, "row").await.unwrap();
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {

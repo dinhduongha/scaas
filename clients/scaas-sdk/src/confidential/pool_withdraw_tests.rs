@@ -833,10 +833,21 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     needs(q.gas_limit * 2);
     let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
     row(&id, "SimRefused").await;
-    c.lock().unwrap().stall = true;
+    let asked = {
+        let mut c = c.lock().unwrap();
+        c.stall = true;
+        c.requests.len()
+    };
     let (op, of) = (s.sdk().op(), id.clone());
     let cut = tokio::spawn(async move { op.resend(of, q).await });
     row(&id, "Signed").await;
+    // its send has asked, and is not answered
+    for _ in 0..3_000 {
+        if c.lock().unwrap().requests.len() > asked {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
     cut.abort();
     c.lock().unwrap().stall = false;
     assert_eq!(next(&id).await, "NoFreeRelayer", "it may still be sent");
