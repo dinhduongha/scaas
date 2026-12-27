@@ -61,81 +61,87 @@ pub(crate) struct Publishes<'a> {
     pub v1_missing: bool,
 }
 
-/// What a pool's receiving calls do their own way.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
-pub(crate) trait Receives:
-    Family<Name: Send + Sync, Key: Send + Sync> + Send + Sync + Sized
-{
-    /// the payment KEM family (ZAP-0054, PQP-0080)
-    const FAMILY: u8;
-    /// the record types of a signed request that did not land yet and of an owed step, and the record of the dedication list
-    const PENDING: u8;
-    const OWED: u8;
-    const LIST: (u8, &'static str);
-    /// whether an index is taken over every request the UA published for the token, not the last one's version alone
-    const EVERY_REQUEST: bool;
-    /// the spend handle
-    type Handle: Send + Sync;
-    /// which versions are dedicated, and which this store knows
-    type List: Clone + Default + serde::Serialize + serde::de::DeserializeOwned + Send + Sync;
-    /// what an issuance reads of the token
-    type Token: Send + Sync;
+/// In a private module: the FRB scan of this crate (spec §16.1) reads every trait of a public one, a mark on it or not, and would
+/// put the types its functions name on the Dart surface.
+mod way {
+    use super::*;
 
-    fn handle(set: &OpenSeed, ua: &W, pair: &Pair) -> Result<Self::Handle, SdkError>;
-    fn record(kind: u8, key: String) -> Self::Name;
-    /// the key of `n` where it is a record of type `kind`
-    fn record_key(n: &Self::Name, kind: u8) -> Option<&str>;
-    /// `plain` sealed as a record of type `kind`, under the scope that type has beside `pair`'s
-    fn seal_record(
-        h: &Self::Handle,
-        pair: &Pair,
-        kind: u8,
-        plain: &[u8],
-    ) -> Result<String, SdkError>;
-    fn open_record(
-        h: &Self::Handle,
-        pair: &Pair,
-        kind: u8,
-        sealed: &str,
-    ) -> Result<Zeroizing<Vec<u8>>, SdkError>;
-    /// `list` once the versions of `p` are published. `KemDedicationsUnconfirmed`, `KemVersionDedicated`.
-    fn publishes(list: Self::List, p: &Publishes<'_>) -> Result<Self::List, SdkError>;
-    /// Whether the spend handle may issue a request for `pair` under `version`. `KemDedicationsUnconfirmed`, `KemVersionDedicated`.
-    fn may_issue(list: &Self::List, pair: &Pair, version: u64) -> Result<(), SdkError>;
-    /// The token as an issuance names it, and the UA's payout keys where a request `offers` them.
-    fn token(
-        sdk: &Sdk,
-        chain: &str,
-        ua: W,
-        pair: Pair,
-        offers: bool,
-    ) -> impl Future<Output = Result<Self::Token, SdkError>> + MaybeSend;
-    /// The index of the next request under `version`: the caller's `k`, or the next one no request used, `published` the
-    /// `(version, k)` of the UA's requests on the registry. `Argument`: a `k` the pool refuses. With `take` it is kept as issued
-    /// before it is returned.
-    fn index(
-        h: &Self::Handle,
-        at: &Shelf<'_, Self>,
-        published: &[(u64, u32)],
-        of: (u64, Option<u32>),
-        take: bool,
-    ) -> impl Future<Output = Result<u32, SdkError>> + MaybeSend;
-    /// The request form of `(version, k)` under the registry's `kemPkHash`. `KemKeyNotOwn`: that hash is not this seed's.
-    fn issue(
-        h: &Self::Handle,
-        t: &Self::Token,
-        of: (u64, u32),
-        registered: &W,
-    ) -> Result<Value, SdkError>;
-    /// `key`'s signature of the request record `r` of a version whose registered hash is `registered`.
-    fn sign_request(
-        h: &Self::Handle,
-        t: &Self::Token,
-        key: &UaKey,
-        r: &PaymentRequestRecord,
-        registered: &W,
-    ) -> Result<Vec<u8>, SdkError>;
+    /// What a pool's receiving calls do their own way.
+    pub(crate) trait Receives:
+        Family<Name: Send + Sync, Key: Send + Sync> + Send + Sync + Sized
+    {
+        /// the payment KEM family (ZAP-0054, PQP-0080)
+        const FAMILY: u8;
+        /// the record types of a signed request that did not land yet and of an owed step, and the record of the dedication list
+        const PENDING: u8;
+        const OWED: u8;
+        const LIST: (u8, &'static str);
+        /// whether an index is taken over every request the UA published for the token, not the last one's version alone
+        const EVERY_REQUEST: bool;
+        /// the spend handle
+        type Handle: Send + Sync;
+        /// which versions are dedicated, and which this store knows
+        type List: Clone + Default + serde::Serialize + serde::de::DeserializeOwned + Send + Sync;
+        /// what an issuance reads of the token
+        type Token: Send + Sync;
+
+        fn handle(set: &OpenSeed, ua: &W, pair: &Pair) -> Result<Self::Handle, SdkError>;
+        fn record(kind: u8, key: String) -> Self::Name;
+        /// the key of `n` where it is a record of type `kind`
+        fn record_key(n: &Self::Name, kind: u8) -> Option<&str>;
+        /// `plain` sealed as a record of type `kind`, under the scope that type has beside `pair`'s
+        fn seal_record(
+            h: &Self::Handle,
+            pair: &Pair,
+            kind: u8,
+            plain: &[u8],
+        ) -> Result<String, SdkError>;
+        fn open_record(
+            h: &Self::Handle,
+            pair: &Pair,
+            kind: u8,
+            sealed: &str,
+        ) -> Result<Zeroizing<Vec<u8>>, SdkError>;
+        /// `list` once the versions of `p` are published. `KemDedicationsUnconfirmed`, `KemVersionDedicated`.
+        fn publishes(list: Self::List, p: &Publishes<'_>) -> Result<Self::List, SdkError>;
+        /// Whether the spend handle may issue a request for `pair` under `version`. `KemDedicationsUnconfirmed`, `KemVersionDedicated`.
+        fn may_issue(list: &Self::List, pair: &Pair, version: u64) -> Result<(), SdkError>;
+        /// The token as an issuance names it, and the UA's payout keys where a request `offers` them.
+        fn token(
+            sdk: &Sdk,
+            chain: &str,
+            ua: W,
+            pair: Pair,
+            offers: bool,
+        ) -> impl Future<Output = Result<Self::Token, SdkError>> + MaybeSend;
+        /// The index of the next request under `version`: the caller's `k`, or the next one no request used, `published` the
+        /// `(version, k)` of the UA's requests on the registry. `Argument`: a `k` the pool refuses. With `take` it is kept as issued
+        /// before it is returned.
+        fn index(
+            h: &Self::Handle,
+            at: &Shelf<'_, Self>,
+            published: &[(u64, u32)],
+            of: (u64, Option<u32>),
+            take: bool,
+        ) -> impl Future<Output = Result<u32, SdkError>> + MaybeSend;
+        /// The request form of `(version, k)` under the registry's `kemPkHash`. `KemKeyNotOwn`: that hash is not this seed's.
+        fn issue(
+            h: &Self::Handle,
+            t: &Self::Token,
+            of: (u64, u32),
+            registered: &W,
+        ) -> Result<Value, SdkError>;
+        /// `key`'s signature of the request record `r` of a version whose registered hash is `registered`.
+        fn sign_request(
+            h: &Self::Handle,
+            t: &Self::Token,
+            key: &UaKey,
+            r: &PaymentRequestRecord,
+            registered: &W,
+        ) -> Result<Vec<u8>, SdkError>;
+    }
 }
+pub(crate) use way::Receives;
 
 /// A version of the UA dedicated to a pool: `token` of the chain `chain_uid` receives under `version` alone (ZAP-0087, PQP-0126).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -23,6 +23,8 @@ use scaas_rpc::node::{
     pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
 };
 use serde_json::Value;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+use std::sync::Arc;
 
 /// A pool entry door A takes, by what its post is bound to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -790,7 +792,7 @@ impl super::Op {
         payout: Option<String>,
         own_account: Option<String>,
         own_link: Option<ConfirmPayerLink>,
-    ) -> Result<std::sync::Arc<Prepared>, SdkError> {
+    ) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
