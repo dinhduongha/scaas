@@ -539,7 +539,9 @@ C.
   - The state's auditor's link (`mtxPoolLink`), which must land before step B where the token has the link, is the
     one built consumer that serves a payout with C, unchanged: step A with C writes the link record as built
     (`linkCommit`, `feeL`, the epoch) and writes the payout's recipient into the nullifier record's own `recipient`
-    field, which the built link reads for every kind but 3. Its `PoolLinkPending` test before step B is repeated by
+    field, which the built link reads for every kind but 3. The nullifier record's other fields are written as
+    the built step A writes them, `feeRecipient` with the link included, so the link pays the fee where the
+    spender said. Its `PoolLinkPending` test before step B is repeated by
     step B with C.
   - The spend log: event **7** a step A with C, **8** a step B with C landed, **9** a merged payout with C; the
     built link's event 4 as built. Events 1 to 6 keep their meaning.
@@ -548,10 +550,12 @@ C.
     second-auditor words of the payout's reference as the required input. The ciphertext is in state on both paths.
   - **Other readers of `kind` and of the spend event.** The view `poolSpends` returns both as numbers and takes
     any value. Two built clients do not: `ua-rs`'s pool recovery refuses a page that holds a kind outside 1 to 3,
-    and the SDK's scan stops at an event it does not know (`PoolSpendEventUnknown`). So **a wallet of before the
-    release cannot scan a pool past its first payout with C**: it fails closed, loses nothing, and scans again
-    after an update. This is not worked round (a value the old scan accepts would make it misread the payout); it
-    is the cost of one nullifier set, stated to operators in the release note, and every chain is test-only today.
+    and the SDK's scan stops at an event it does not know (`PoolSpendEventUnknown`). So a build of before the release cannot scan a pool past its first payout
+    with C: it fails closed and loses nothing. Nothing is live, and the clients learn the kinds and events in the
+    same release. A value the old scan accepts is not used: it would make that scan misread the payout.
+  - **Zether.** The nullifier word of a hidden withdraw with C carries kind **4**, unused today (1 withdraw, 2
+    ragequit, 3 hidden-amount withdraw), for the same reason; no contract path reads the kind or a credit after
+    the landing, and the clients learn it in the same release.
 - The Zether link's transcript absorbs the statement digest (SAU-0013).
 
 <a id="SAU-0034"></a>**SAU-0034 — Every ciphertext stays in contract state; two words record C.**
@@ -581,7 +585,8 @@ C.
 - **Views** (state only, named fields): `secondAuditorOf(ref)` (the UA, the meta word's named fields `index`, `stateCopy`,
   `pool`, `legs`, `form`, and on PQZ the key version; all zero for an entry without C);
   `secondAuditorEntryCount(secondAuditorUA)`, `secondAuditorEntryAt(secondAuditorUA, index)`, and the paged
-  `secondAuditorEntries(secondAuditorUA, offset, limit)` (at most 100 a call); the stored entry and its named fields, C's copy and opening among them, through the views of
+  `secondAuditorEntries(secondAuditorUA, offset, limit)` (at most 100 a call); `poolStepASecondAuditor(nullifier)`
+  on PQZ (SAU-0038); the stored entry and its named fields, C's copy and opening among them, through the views of
   [SAU-0038](#SAU-0038), never through a built view; `secondAuditorPsid()`,
   `poolSecondAuditorPsid()` on PQZ; one statement view per entry.
 - **C finds its payments without an index:** read the count at a final block, read the new indexes, and for each
@@ -641,7 +646,10 @@ reader, which would apply its secret to a ciphertext made for another key
 - **The views of an entry with C:** `secondAuditorEntry(ref)` returns what the built `transferEntry` returns for a
   built entry, of the new record: `R2` in the full record, `keccak256(R2) ‖ memo` in commit-reveal;
   `secondAuditorCiphertextHash(ref)` is `keccak256(R2)`; `secondAuditorEntryBlob(ref)` the PQZ op blob whole;
-  `secondAuditorLeg(ref, leg)`, `secondAuditorTaxedEntry(ref)` and `poolCreditSecondAuditor(ref)` the named fields.
+  `secondAuditorLeg(ref, leg)`, `secondAuditorTaxedEntry(ref)` and `poolCreditSecondAuditor(ref)` the named fields;
+  `poolStepASecondAuditor(nullifier)` the step-A record made with C (the built record's fields and
+  `secondAuditorUA`), declared in the ABI, since the built spend-log view returns the built mapping's record,
+  empty for kind 4. A wallet's pool recovery reads it to rebuild the spend line and prove step B.
   The disclosure of this spec ([SAU-0050](#SAU-0050)) reads `R2` by its layout.
 - **A wallet that does not know the form** (a payee's wallet of before the release) cannot parse a credit paid with
   C. The built holder check answers a blob it cannot parse with an input error before the check, never with a
@@ -790,7 +798,8 @@ pins of `ZetherTaxGas.t.sol` and `test/vectors/sdk_gas/ZetherToken.json` for the
 | PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.9 M | about 53.3 M: fits |
 | PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | does not fit 60 M; the proof nears `MAX_PROOF` 98,304 B (80,289 B today, about 15,266 B more per group) |
 | PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.45 M state | to measure; 2.7 M regular left |
-| PQZ pool, step A with C, `PRECOMPILE`, link on | 8,575,240 execution + 1,664,640 state (`test/vectors/pqz-pool-gas/`; its calldata-floor figure is not in the table) | one more record word (one slot, about 0.1 M state) and 96 B of calldata | to measure against 2^24 with the floor |
+| PQZ pool, step A with C, `PRECOMPILE`, link on | 8,575,240 execution + 1,664,640 state (`test/vectors/pqz-pool-gas/`; its calldata-floor figure is not in the table) | two more words (`secondAuditorUA` and the nullifier record's `recipient`: two slots, about 0.2 M state; with the
+link the built step A writes its fee recipient there already) and 96 B of calldata | to measure against 2^24 with the floor |
 | PQZ pool, merged hidden payout | 16,325,528 regular: 451,688 under 2^24 | the same; the room is about 7,000 B of calldata in all | **to measure; may not fit 2^24** |
 | PQZ `n2560-kmax16384`, `n2816-kmax65536`, opening token | 63.40 M and 73.32 M today | the same bytes | over 60 M today; those sets are for larger blocks |
 
@@ -982,8 +991,9 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
 19. **Two steps.** Step B after C's key moved, and after the payee's: refused, nothing consumed, landed when proved
     again for the current versions; `KeyReused` at step B over the three keys; the built step B and the built taxed
     step B on a record with C, and step B with C on a record without: `PoolStepAUnknown`, the built entries' gas pins equal; the built link on a
-    step A with C lands and pays the recorded recipient, and step B with C waits for it (`PoolLinkPending`); kinds
-    4 and 5 and events 7 to 9 in the spend log; a wallet of before the release refuses the page, never misreads
+    step A with C lands and pays the recorded recipient, and step B with C waits for it (`PoolLinkPending`); kinds 4 and 5 and events 7 to 9 in the spend log; the link pays the fee to the recorded
+    `feeRecipient`; a wallet restored from its seed between the two steps finds the step-A record with C through
+    its view, rebuilds the spend line and proves step B; the Zether nullifier word's kind 4; a wallet of before the release refuses the page, never misreads
     it;
     C's opening swapped in a pending payout on an opening token (merged and step B): refused, `openingsHash`; no second-auditor word,
     list entry or event after step A alone, all three after step B.
@@ -1031,8 +1041,7 @@ Accepted risks, named: C's UA is public on every payment that names it; on the e
 verifier recovers C's key of that token if C acts without verifying the proof itself; a role holder's forced transfer
 is outside C's view; a shared Zether key set at `initialize` has no proof of possession, so a token's creator can
 relate it to an arbiter's key and read the payments naming both, which gains it nothing over holding the shared
-key's secret (SAU-0011); a wallet of before the release cannot scan a PQZ pool past its first payout with C
-(SAU-0033).
+key's secret (SAU-0011); a build of before the release cannot scan a pool past its first payout with C (SAU-0033).
 
 ## 13. What is ruled and what is a controller call — SPECIFIED
 
@@ -1068,7 +1077,7 @@ and not one of its parties (SAU-0004 step 4, SAU-0006).
   7. On Zether C's key is taken from the registry, else from the token's list entry of that UA, else from the
      shared line (SAU-0004 step 2), so that a listed auditor can be C.
   8. A payment to one payee takes no decoy fee (SAU-0003).
-    9. On a token whose proof store is `NONE` a payment with C on the excepted key class still lands; C needs the
+  9. On a token whose proof store is `NONE` a payment with C on the excepted key class still lands; C needs the
      proof from the payer (SAU-0040).
   10. The shared Zether key set at `initialize` is taken as a source of a key without a proof of possession: an
       accepted limit, no change of the built `initialize` and no second `D` (SAU-0011).

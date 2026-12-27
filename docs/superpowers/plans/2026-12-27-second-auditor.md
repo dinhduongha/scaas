@@ -34,7 +34,7 @@ changes one thing. A finding is verified before it is fixed. Cryptographic code 
 flowchart TD
   T0[0 measurements] --> OW{owner: size and fit}
   ZC[Z1-Z3 Zether core] --> ZR[ZR core review] --> ZV[Z4 verifiers] --> ZL[Z5-Z9 contracts]
-  T0 --> PC[P1-P5 PQZ core] --> PR[PR core review] --> PG[P6 full gate, once]
+  T0 --> PQC[P1-P5 PQZ core] --> PR[PR core review] --> PG[P6 full gate, once]
   PR --> CAL[PC calibration] --> PV[P7 L1] --> PL[P8-P12 contracts]
   OW --> ZL
   OW --> PL
@@ -228,7 +228,8 @@ routing; every entry declared in the ABI.
   SAU-0021's table; `e2_c` drawn last in the group; the equal-key guard before any ciphertext leaves; the claim of
   equal bytes without C only where the grouping is the built one.
 - Tests: rows 2, 3, 4 (PQZ). Mutants: C's copy at window 0 for every leg; group size `S_AUD` with `A = 1`; the
-  equal-key guard off; digits of C's row untied from the payee's. Proof vectors and negatives of both relations at
+  equal-key guard off; digits of C's row untied from the payee's. Reports the measured proof and statement bytes of
+  every form against task 0's figures and the two limits; a form past a limit returns to the owner. Proof vectors and negatives of both relations at
   the four sets generated here, into the directories the gate's `vectors` and `ffi` steps read. **Same class everywhere:** each mutant in Rust,
   C, wasm32, generic and specialised verifiers.
 
@@ -242,7 +243,7 @@ routing; every entry declared in the ABI.
 
 - [ ] The note-out form with `pk_c`, `v_c`, in both pool hashes; ops 20 and 21; step A's op unchanged. Properties:
   every built pool id refuses it; 48 hints. Tests: rows 2, 7 (core half). Mutant: the row tying `v_c` to the digits
-  dropped. The pool vectors with C generated here.
+  dropped. The pool vectors with C generated here; the measured proof and input bytes reported as in P2.
 
 ### P5 — `pqz-ffi`: encryption, openings, guards, verify (SAU-0023, SAU-0024, SAU-0026, SAU-0050)
 
@@ -310,9 +311,10 @@ routing; every entry declared in the ABI.
   nullifier record's kinds 4 and 5 and the spend events 7 to 9 of SAU-0033; the built step B and taxed step B
   answer `PoolStepAUnknown` on kind 4 with their code and gas pins equal; step A with C writes the payout's
   recipient into the nullifier record so the built link pays it unchanged, and step B with C waits for the link;
-  `outBlob` and its epoch written as built; the merged form only if task 0 and the owner allow it.
+  the nullifier record's other fields as the built step A's, `feeRecipient` included; a declared view of the
+  step-A record with C by nullifier; `outBlob` and its epoch written as built; the merged form only if task 0 and the owner allow it.
 - Tests: rows 7, 19, 23. Mutants: `openingsHash` over two openings; step A writing C's list; step A with C writing
-  kind 3; the recipient not written to the nullifier record; step B with C not waiting for the link.
+  kind 3; the recipient, and the fee recipient, not written to the nullifier record, one at a time; step B with C not waiting for the link.
 
 ### P12 — L2: the disclosure kind (SAU-0050)
 
@@ -325,7 +327,8 @@ routing; every entry declared in the ABI.
   excepted class it returns `ProofUnavailable` without a proof that verifies against the header that came with the
   proof and the body and keys from state; an unparsable credit stays unrolled and unmarked; every `ua-*` that reads
   a tail refuses the new count byte until it knows the form; the pool recovery and the SDK's scan take kinds 4 and
-  5 and events 7 to 9, and a build that does not know them refuses the page (row 19).
+  5 and events 7 to 9 and read the step-A record with C through its view (a wallet restored from its seed between
+  the steps proves step B), and a build that does not know them refuses the page (row 19).
 - Tests: rows 10, 15, 20. Mutants: secret used before the record check; the excepted class acting without the
   proof; skip-marking an unparsable credit.
 
@@ -355,7 +358,7 @@ routing; every entry declared in the ABI.
   gate reads that is written after P6 restarts it. X1 holds what the contracts fix, in two parts (Zether, PQZ),
   after the contract tasks and before Z10 and P13: typed structs with a non-zero unbound `relayer` and
   `feeRecipient`, stored layouts with the built readers' refusal, disclosure rows as stored, the pool's kinds and
-  events. Read by every language; editing one reproducer alone is a defect. Test: every generator's `--check` on
+  events (PQZ 4, 5 and 7 to 9; Zether's nullifier kind 4). Read by every language; editing one reproducer alone is a defect. Test: every generator's `--check` on
   old and new files (row 1); no file under the gate's vector directories changes.
 
 ### X2 — Deploy, catalogue, gas rows, on-chain run (SAU-0074, SAU-0061)
@@ -397,6 +400,4 @@ Numbers in brackets are the questions of the spec's §14.
 5. The taxed payment on an opening token with both auditors if measured over 60 M: built and refused by name where
    the block is too small [spec 1].
 6. Any form past `MAX_PROOF` or `MAX_INPUT` in task 0, with its numbers.
-7. A wallet of before the release cannot scan a PQZ pool past its first payout with C (SAU-0033): accepted as the
-   cost of one nullifier set?
-8. The spec's other open questions [spec 4, 6 and after] stand as written there.
+7. The spec's other open questions [spec 4, 6 and after] stand as written there.
