@@ -94,7 +94,7 @@ pub(crate) struct Row {
     #[serde(default)]
     pub fact: Option<(String, String, String)>,
     /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-0081, CLI-SDK-0010): `{request, sig, extra, quote}`, the
-    /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
+    /// verdict request, the holder's signatures and the quote of the row's path, kept until the chain decided the row (core-l0 E-1: a
     /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
     /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -334,16 +334,16 @@ pub(crate) enum End {
 }
 
 impl State {
-    /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
-    /// leaves how it ended, and the reference it was made under unless it spent nothing; until then a decided one is kept without
-    /// what only a resend needs (OPL-0010).
+    /// Drops the terminal rows ended `keep` seconds before `now`; until then one the chain decided is kept without what only a
+    /// resend needs: its proof, ciphertexts, calldata and verdict (CLI-SDK-0030, Change of 2026-12-27). One of a taxed payment
+    /// goes only once the chain decided it, and leaves how it ended, and the reference it was made under unless it spent nothing
+    /// (OPL-0010).
     fn prune(&mut self, now: u64, keep: u64) {
-        for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
-            if r.end().is_some() {
-                r.calldata = String::new();
-                (r.raw, r.op_json, r.extra) = (None, Value::Null, Value::Null);
-                words_only(&mut r.message);
-            }
+        for r in self.ops.iter_mut().filter(|r| r.end().is_some()) {
+            r.calldata = String::new();
+            (r.raw, r.op_json, r.verdict) = (None, Value::Null, None);
+            words_only(&mut r.message);
+            words_only(&mut r.extra);
         }
         let (payments, references) = (&mut self.payments, &mut self.references);
         self.ops.retain(|r| {
@@ -1058,6 +1058,49 @@ mod tests {
         let left = told(&[base], "q", Some("r3"));
         let both = ["b", "p"].map(|of| ("p".into(), of.into()));
         assert_eq!(left, both.into(), "a kept one and a pruned one");
+    }
+
+    /// A row the chain decided keeps nothing longer than a word, whatever its operation, a verdict's request included; one that
+    /// may still land, or that reverted or was imported, keeps every byte a resend reads.
+    #[test]
+    fn a_decided_row_keeps_no_proof() {
+        let mut st: State = serde_json::from_str(STORED).expect("a stored item is read");
+        let mut base = st.ops.pop().expect("a payment");
+        let hex = |n: usize| "0x".to_owned() + &"ab".repeat(n);
+        let (long, word) = (hex(100), hex(32));
+        let holds = serde_json::json!({"proof": long, "ua": word, "n": 7});
+        let short = serde_json::json!({"ua": word, "n": 7});
+        base.calldata.clone_from(&long);
+        base.raw = Some(long.clone());
+        base.op_json = holds.clone();
+        base.verdict = Some(serde_json::json!({"request": holds, "extra": holds, "attached": {}}));
+        (base.message, base.extra) = (holds.clone(), holds);
+        for payment in [None, Some("p".to_owned())] {
+            base.payment = payment;
+            for state in ["signed", "sent", "reverted", "imported"] {
+                base.state = state.into();
+                st.ops = vec![base.clone()];
+                let before = serde_json::to_string(&st).unwrap();
+                st.prune(0, 10);
+                assert_eq!(serde_json::to_string(&st).unwrap(), before, "{state}");
+            }
+            for state in ["landed", "consumed", "expired"] {
+                base.state = state.into();
+                st.ops = vec![base.clone()];
+                st.prune(0, 10);
+                assert!(
+                    !serde_json::to_string(&st).unwrap().contains(&long),
+                    "{state}"
+                );
+                let r = st.ops.pop().expect("it is kept");
+                assert_eq!((&r.message, &r.extra), (&short, &short), "{state}");
+                assert_eq!(
+                    (&r.digest, &r.nonce),
+                    (&base.digest, &base.nonce),
+                    "{state}"
+                );
+            }
+        }
     }
 
     /// A row is read whole or not at all, so every build reads what another one wrote and writes it back byte for byte, one without

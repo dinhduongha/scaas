@@ -299,22 +299,53 @@ CONF_TAX_ERRORS = [
 # The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`) and from the pool
 # (ZPX-0010 to ZPX-0012; `ZetherPoolTaxLib`, `IZetherPoolTax`): what they raise and emit
 ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
-ZETHER_TAX_ERRORS = [
-    f"    error {e};"
-    for e in [
-        "BadTaxSigma()",
-        "PageTooLarge(uint256 n)",
-    ]
-]
+ZETHER_TAX_ERRORS = ["    error BadTaxSigma();"]
 ZETHER_TAX_EVENTS = [
     "    event PoolPaidWithTax(bytes32 indexed nullifier, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, bytes32 relayer, uint64 fee, uint32 changeIndex, bytes32 payId, uint8 taxClass);",
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
 ]
 
-# Review S3-02: what every confidential kind's libraries raise when a data contract fails (`SSTORE2`), and the PQZ kinds' when a
-# signature check is short of gas (`UAKinds`)
+# Review S3-02: what every confidential kind's libraries raise when a data contract fails (`SSTORE2`)
 STORE_ERRORS = ["    error SSTORE2WriteFailed();"]
-STARVED_ERRORS = ["    error UAVerifyGas();"]
+# What a contract the token calls raises and the token passes on (`CALLED` of `face_errors.py`): the registry's check of a
+# derived id's signature, on every kind; the pool's proof, on the Zether kinds
+REGISTRY_ERRORS = [
+    f"    error {e};" for e in ["UAUnauthorized(bytes32 ua)", "UAKeyNotCached(bytes32 ua)", "UAVerifyGas()"]
+]
+POOL_PROOF_ERRORS = ["    error BadProof();", "    error PrecompileMissing();"]
+
+# What the linked libraries raise on a call of a face's entry and the face did not name (what is left out, and why:
+# `face_errors.py`, which compares the two over the build):
+# - every kind: `disableFeature(8 | 9)`; the regulated kinds: `enableFeature` (`GovernanceLib`);
+# - the four public kinds: `setGrant(32, …)` with a delegable grant, the first check for every bit (`GovernanceLib`);
+# - the normal kinds: `rescue`, a refused native or ERC-20 transfer (`RescueLib` in `GovernanceLib`);
+# - the PQZ kinds: `initialize` over a chain without the precompile or a verifier of another set, the two rollover forms with
+#   their skip list (CTR-PQZ-0039, CTR-PQZ-0041), the verifier fee's setter (CTR-PQZ-0036) (`PqzStateLib`); a pool signature of
+#   a UA without a PQZ key (`PqzPoolExitLib`);
+# - the Zether kinds: a pool deposit's one leg, its key and its link, the pool's paged views (`ZetherLib`, `ZetherPoolLib`).
+GOV_LIB_ERRORS = ["    error FeatureNotDisableable(uint8 bit);"]
+GOV_LIB_REG_ERRORS = ["    error FeatureNotEnableable(uint8 bit);", "    error FeatureAlreadySet(uint8 bit);"]
+GOV_LIB_PUBLIC_ERRORS = ["    error DelegableRefused(uint8 bit);"]
+RESCUE_ERRORS = ["    error FailedCall();", "    error SafeERC20FailedOperation(address token);"]
+PQZ_LIB_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "SelfTestFailed(address pqz)",
+        "NotPqz(address pqz, bytes32 psid)",
+        "UAPqzHolder(bytes32 ua)",
+        "OpUnsupported()",
+        "RollOverSignedOnly()",
+        "SkipRange(uint256 index)",
+        "SkipTrivial(uint256 index)",
+        "VerifierFeeAboveMax(uint64 fee, uint64 max)",
+        "VerifierFeePending(uint64 pending)",
+        "VerifierFeeSame()",
+        "VerifierFeeNotReady(uint64 eta)",
+    ]
+]
+ZETHER_LIB_ERRORS = [
+    f"    error {e};" for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)"]
+]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
@@ -369,15 +400,21 @@ def abi_iface(k):
     if k.startswith("Wrapped"):  # group 3l (wrap limits spec §7): what `WrappedLib` raises and emits since the split
         ev += W3L_EVENTS + W3ZC_EVENTS
         er += W3L_ERRORS + W3ZC_ERRORS
-    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS
+    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS + GOV_LIB_ERRORS + REGISTRY_ERRORS
     ev += LEVEL_EVENTS
     if REG(k):
-        er += REG3R_ERRORS + REG3S_ERRORS
+        er += REG3R_ERRORS + REG3S_ERRORS + GOV_LIB_REG_ERRORS
         ev += REG3S_EVENTS
+    if k.startswith("Normal"):
+        er += RESCUE_ERRORS
     if "Zether" in k or "Pqz" in k:
         er += STORE_ERRORS
+    else:
+        er += GOV_LIB_PUBLIC_ERRORS
     if "Pqz" in k:
-        er += STARVED_ERRORS
+        er += PQZ_LIB_ERRORS
+    if "Zether" in k:
+        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS

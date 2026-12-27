@@ -387,6 +387,14 @@ impl super::Confidential {
                 let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
                     .with_quote(&sdk, &d.chain, &d.signer, t)
                     .await?;
+                // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
+                let mut shape = json!({"mode": e.mode, "fee": e.fee});
+                match &d.form {
+                    Form::Multi { legs, .. } => super::set(&mut shape, "args", json!({"legs": vec![(); legs.len()]}))?,
+                    Form::Burn { amount, .. } => super::set(&mut shape, "amount", json!(amount))?,
+                    _ => {}
+                }
+                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 let word = |x: U256| x.to_be_bytes::<32>();
                 let binding = envelope_binding(

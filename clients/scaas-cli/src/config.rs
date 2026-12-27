@@ -20,16 +20,72 @@ const FILE_MAX: u64 = 64 * 1024;
 
 /// A file of at most [`FILE_MAX`] bytes, as text.
 pub fn read_bounded(path: &str) -> Result<String, Fail> {
-    use std::io::Read;
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    bounded(f, path)
+}
+
+/// What `r` still holds, at most [`FILE_MAX`] bytes, as text; `name` for its refusals.
+pub fn bounded(r: impl std::io::Read, name: &str) -> Result<String, Fail> {
+    use std::io::Read;
     let mut s = String::new();
-    f.take(FILE_MAX + 1)
+    r.take(FILE_MAX + 1)
         .read_to_string(&mut s)
-        .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        .map_err(|_| Fail::cli("FileUnreadable", name))?;
     if s.len() as u64 > FILE_MAX {
-        return Err(Fail::cli("FileTooLarge", path));
+        return Err(Fail::cli("FileTooLarge", name));
     }
     Ok(s)
+}
+
+/// [`read_bounded`] of a file that holds a `salt`, held to the owner as [`private`] says.
+pub fn read_private(path: &str) -> Result<String, Fail> {
+    bounded(private(path)?, path)
+}
+
+/// The file `path` opened: one that group or others can open is refused before a byte is read, on the opened file.
+pub fn private(path: &str) -> Result<std::fs::File, Fail> {
+    let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let m = f
+            .metadata()
+            .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        if m.permissions().mode() & 0o077 != 0 {
+            return Err(Fail::cli(
+                "FileUnreadable",
+                format!("open to group or others (chmod 600): {path}"),
+            ));
+        }
+    }
+    Ok(f)
+}
+
+/// Whether something is at `path`, a symlink to nothing included: [`write_new`] would refuse it.
+pub fn taken(path: &str) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// `bytes` to a new file `path`, created in one step (`O_CREAT | O_EXCL`, mode `0600`): an existing file or a symlink there is
+/// `Argument`, left as it is; the file removed on a failure.
+pub fn write_new(path: &str, bytes: &[u8]) -> Result<(), Fail> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            Fail::cli("Argument", format!("a new file is asked for: {path}"))
+        }
+        _ => Fail::cli("FileUnwritable", path),
+    })?;
+    if f.write_all(bytes).and_then(|()| f.sync_all()).is_err() {
+        drop(f);
+        let _ = std::fs::remove_file(path);
+        return Err(Fail::cli("FileUnwritable", path));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -108,6 +164,17 @@ struct ChainProfileRow {
     /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
+    /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain
+    zether_pool: Option<PoolRow>,
+}
+
+/// [`scaas_sdk::config::ZetherPoolRelease`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PoolRow {
+    transcript: Vec<Ep>,
+    transcript_sha256: String,
+    valid_blocks: Option<Vec<u64>>,
 }
 
 fn yes() -> bool {
@@ -274,6 +341,11 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
             l1_fee: p.l1_fee,
             disabled_kinds: p.disabled_kinds,
             pinned_reads: p.pinned_reads,
+            zether_pool: p.zether_pool.map(|z| scaas_sdk::config::ZetherPoolRelease {
+                transcript: eps(z.transcript),
+                transcript_sha256: z.transcript_sha256,
+                valid_blocks: z.valid_blocks,
+            }),
             family_params: p.family_params.map(fam),
         })
         .collect())
@@ -418,6 +490,27 @@ mod tests {
                 "ChainProfilesRefused",
                 "{bad}"
             );
+        }
+    }
+
+    /// The pool's release row by its named fields; absent: none; an unknown field, or a row without its hash, is refused.
+    #[test]
+    fn the_pools_release_row_is_read_by_name() {
+        let with =
+            |row: &str| P.replacen("{\"key\"", &format!("{{\"zether_pool\":{row},\"key\""), 1);
+        let row = r#"{"transcript":[{"url":"http://127.0.0.1:1"}],"transcript_sha256":"0xab","valid_blocks":[64,128]}"#;
+        let p = parse_chain_profiles(&with(row)).unwrap();
+        let z = p[0].zether_pool.as_ref().unwrap();
+        assert_eq!(z.transcript[0].url, "http://127.0.0.1:1");
+        assert_eq!(z.transcript_sha256, "0xab");
+        assert_eq!(z.valid_blocks, Some(vec![64, 128]));
+        assert!(parse_chain_profiles(P).unwrap()[0].zether_pool.is_none());
+        for bad in [
+            row.replace("valid_blocks", "blocks"),
+            row.replace(r#","transcript_sha256":"0xab""#, ""),
+        ] {
+            let r = parse_chain_profiles(&with(&bad));
+            assert_eq!(code(r), "ChainProfilesRefused", "{bad}");
         }
     }
 

@@ -135,7 +135,8 @@ impl<'a> RecoverInput<'a> {
 
     /// The words named by index and the spend records' change indexes held to the read (ZAP-0074's Change of 2026-12-22
     /// (3), (4)): the count first, before any word; then `Argument` for a word `≥ r`, an index named twice, one the
-    /// pages cover, one at or above the leaf count, and a change at or above the leaf count.
+    /// pages cover, one at or above the leaf count, a spend record of no kind the contract writes, and a change at or above
+    /// the leaf count.
     fn words_ok(&self) -> Result<()> {
         if self.words.len() > self.entries.len() + self.spends.len() {
             return Err(Error::Argument);
@@ -149,11 +150,11 @@ impl<'a> RecoverInput<'a> {
                 return Err(Error::Argument);
             }
         }
-        let beyond = |r: &PoolSpendRecord| {
+        let refused = |r: &PoolSpendRecord| {
             let (kind, ci, ..) = unpack(&r.record);
-            kind != 2 && ci >= self.pages.next_index
+            !(1..=4).contains(&kind) || (kind != 2 && ci >= self.pages.next_index)
         };
-        if self.spends.iter().any(beyond) {
+        if self.spends.iter().any(refused) {
             return Err(Error::Argument);
         }
         Ok(())
@@ -210,7 +211,8 @@ pub enum LineEnd {
     Untraversed,
     /// Deferred (R6-1, R7-3): the spend at the line's head is not followed until a run is handed the evidence that
     /// settles its change at this position (the change's leaf word, the delivery records closed around it); the head is
-    /// returned as it was. Neither `NotFollowed` nor a fault.
+    /// returned as it was. Neither `NotFollowed` nor a fault. A record whose words are refused after its nullifier
+    /// matched ends its line here too, under no name of its own (ZAP-0078's Change of 2026-12-27).
     Waiting(u64),
 }
 
@@ -856,8 +858,11 @@ pub(super) trait Recover: Reader {
                 v,
                 passed: e.note.passed,
                 k: e.note.k,
-                outcome: LineRoot::Received {
-                    kem_version: self.version_of(&e.owner, e.note.k, input.versions)?,
+                // a version the caller's list leaves out refuses no run: it would tell that the box holds this entry
+                outcome: match self.version_of(&e.owner, e.note.k, input.versions) {
+                    Ok(kem_version) => LineRoot::Received { kem_version },
+                    Err(Error::Argument) => LineRoot::Continued,
+                    Err(e) => return Err(e),
                 },
                 spends: Vec::new(),
                 end: LineEnd::Untraversed,
@@ -1256,13 +1261,13 @@ pub(super) trait Recover: Reader {
                 line.end = LineEnd::Ragequit;
                 return Ok(());
             }
-            if kind != 1 && kind != 3 && kind != 4 {
-                return Err(Error::Argument);
-            }
             // review A-1 (ZAP-0053 (2)): the contract appends the change after the spent leaf; a record naming a change
-            // at or below the spent index is a node's lie, and on a line followed by its nullifiers alone it would loop
-            if ci <= n.at {
-                return Err(Error::Argument);
+            // at or below the spent index is a node's lie, and on a line followed by its nullifiers alone it would loop.
+            // From here a refusal is the line's own state, never the run's: a caller that kept nothing would ask again, and
+            // the node would see that the spend is this wallet's (ZAP-0078's Change of 2026-12-27)
+            if !matches!(kind, 1 | 3 | 4) || ci <= n.at {
+                line.end = LineEnd::Waiting(ci);
+                return self.stop(line, out, rest, &n, input);
             }
             // the change's leaf word not given: deferred, the spend not followed (R7-3, R8-3)
             let Some(cl) = input.word(ci) else {
@@ -1318,7 +1323,8 @@ pub(super) trait Recover: Reader {
                 }
             }
         }
-        Err(Error::Argument)
+        line.end = LineEnd::Waiting(n.at);
+        self.stop(line, out, rest, &n, input)
     }
 
     /// The taxed payment `s` of a note whose nullifier's secret is `nsec` and whose change `cl` is at `ci`; `None` when its record

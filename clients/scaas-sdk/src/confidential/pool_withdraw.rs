@@ -15,7 +15,7 @@ use super::pool_deposit::{
     confirmed, strip, text, units, At, ZetherAnonPayee, ZetherAnonPayeeTerms, ZetherAnonRelayer,
     NAMED_ASP,
 };
-use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_gas::PoolEntry;
 use super::pool_notes::{
     keep_paid, open, scanned_with_head, seal, Now, Paid, ZetherAnonNoteRef, ZetherAnonScanRequest,
 };
@@ -538,6 +538,27 @@ async fn build(
         .await?
         .with_quote(sdk, at.chain, &signer, at.token)
         .await?;
+    // CLI-SDK-0042: an entry no block takes is refused before the scan opens anything
+    let (delivery, link) = (c.request.is_some(), aud.link);
+    let (name, entry) = match &c.payout {
+        Payout::Hidden { .. } => (
+            "ZetherPoolWithdrawHiddenCtx",
+            PoolEntry::WithdrawHidden { delivery, link },
+        ),
+        Payout::Public(leg) => {
+            let zether = *leg == ZetherAnonLeg::Zether;
+            let entry = PoolEntry::Withdraw {
+                zether,
+                delivery,
+                link,
+            };
+            ("ZetherPoolWithdrawCtx", entry)
+        }
+        Payout::Taxed => return Err(SdkError::Argument),
+    };
+    let variants = entry.variants(&t.facts())?;
+    let op = (name, "zether");
+    reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;
     let (h, mut now) = scanned_with_head(sdk, &scan).await?;
     // --- and nothing asked from here: the head was read before the scan matched anything, whatever the note ---
     let mut head = now.head.take().ok_or(SdkError::Internal)?;
@@ -621,14 +642,7 @@ async fn build(
         link: aud.link,
         copy,
         others,
-        facts: PoolFacts {
-            association: t.association,
-            creator: t.creator,
-            proof_system: t.proof_system,
-            compact: t.compact,
-            next_index: t.next_index,
-            deposit_count: t.deposit_count,
-        },
+        variants,
         group,
     })
 }
@@ -715,7 +729,7 @@ struct Built<'a> {
     copy: Option<bool>,
     /// the rows of other operations over this note that may still land
     others: Vec<Row>,
-    facts: PoolFacts,
+    variants: Vec<String>,
     group: Option<Group>,
 }
 
@@ -768,19 +782,6 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
     if p.id() != id || text(v("/out")?, "digest")? != id {
         return Err(SdkError::Internal);
     }
-    let entry = match &b.c.payout {
-        Payout::Hidden { .. } => PoolEntry::WithdrawHidden {
-            delivery,
-            link: b.link,
-        },
-        Payout::Public(leg) => PoolEntry::Withdraw {
-            zether: *leg == ZetherAnonLeg::Zether,
-            delivery,
-            link: b.link,
-        },
-        Payout::Taxed => return Err(SdkError::Internal),
-    };
-    let variants = entry.variants(&b.facts)?;
     let of = |k: &str| Ok::<_, SdkError>(text(v("/out")?, k)?.to_owned());
     let (nf, leaf) = (of("nf")?, of("changeLeaf")?);
     let credit = match &b.c.payout {
@@ -817,7 +818,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
             n: u32::try_from(n).map_err(|_| SdkError::Internal)?,
             deliveries: b.now.cursor.delivery,
             roots: (of("root")?, of("aspRoot")?),
-            variants: variants.clone(),
+            variants: b.variants.clone(),
             dead: false,
         }),
     };
@@ -844,7 +845,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         paid,
         tax: None,
     };
-    let set = p.t.gas_variants.set(variants).is_ok()
+    let set = p.t.gas_variants.set(b.variants).is_ok()
         && p.t.pool.set(row).is_ok()
         && p.t.choice.set(kept).is_ok();
     set.then_some(p).ok_or(SdkError::Internal)

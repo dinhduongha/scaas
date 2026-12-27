@@ -526,6 +526,8 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
 /// `Linea` chain profile's fees raised for the calldata are that price's only).
 #[derive(Clone, Debug)]
 pub(crate) struct QuoteInputs {
+    /// the kind of the key they were read for
+    pub(super) signer: u16,
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
@@ -576,6 +578,7 @@ pub(crate) async fn quote_inputs(
         _ => None,
     };
     Ok(QuoteInputs {
+        signer,
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
@@ -1049,6 +1052,7 @@ mod quote_inputs_tests {
     #[test]
     fn l1_of_bounds_by_the_probes() {
         let o = |l1| QuoteInputs {
+            signer: 0,
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),
