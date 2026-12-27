@@ -951,6 +951,13 @@ done_at_head() { # log ends rc=0, first line names HEAD, tree clean apart from t
 }
 
 only=
+case "$#:${1:-}" in
+    0: | 2:--only) ;;
+    *)
+        echo "[G] refused, nothing touched: unknown argument $*; known: --only <step>" >&2
+        exit 2
+        ;;
+esac
 [ "$1" = "--only" ] && only=$2
 [ -z "$only" ] || case " $STEPS " in *" $only "*) ;; *)
     echo "unknown step $only" >&2

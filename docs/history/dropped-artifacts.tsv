@@ -1336,3 +1336,4 @@ now ≤ valid_until + clock_skew	superseded	the same limit in the earlier wordin
 mpsc	superseded	the gateway's in-memory channel to the EVM lane, replaced by rows of the node store (NODE-GW-0011): node/gateway.md
 gateway.rs:139-150	superseded	a source line of the same channel (NODE-GW-0011): node/gateway.md
 main.rs:139-153	superseded	a source line of the same channel (NODE-GW-0011): node/gateway.md
+checkOrder	obsolete	a view of SCaaSDexV1, out of the build since P5; the DEX has none (CTR-DEX-0016), the node makes its own chain reads at the intake: node/dex-venue.md#intake

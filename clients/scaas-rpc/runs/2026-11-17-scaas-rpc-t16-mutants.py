@@ -21,7 +21,7 @@ MUTANTS = [
     ("b: tx_status through failover", [(N, "        let v = self.rpc(\"getSignatureStatuses\", json!([[sig], {\"searchTransactionHistory\": true}])).await?;",
         "        let v = self.read(\"getSignatureStatuses\", json!([[sig], {\"searchTransactionHistory\": true}])).await?;")],
      NT + "solana_tx_status_op_consumed_and_the_lane_sequence_never_fail_over"),
-    ("b: op_consumed through failover", [(N, "        let next = match self.account_data(&pda, \"confirmed\").await? {", "        let next = match self.read_account(&pda, \"confirmed\").await? {")],
+    ("b: op_consumed through failover", [(N, "        let lane = self.account_data(&pda, \"confirmed\").await?;", "        let lane = self.read_account(&pda, \"confirmed\").await?;")],
      NT + "solana_tx_status_op_consumed_and_the_lane_sequence_never_fail_over"),
     ("b: the lane sequence through failover", [(N, "        Ok(nonce_sequence(&self.nonce(lane).await?))", "        Ok(nonce_sequence(&self.read_nonce(lane).await?))")],
      NT + "solana_tx_status_op_consumed_and_the_lane_sequence_never_fail_over"),

@@ -125,6 +125,7 @@ def test(log):
 
 
 def main():
+    guard.takes()
     guard.refuse_dirty([LIB, LOADER, HANDLE], HERE)
     os.makedirs(M, exist_ok=True)
     for s in SETS:

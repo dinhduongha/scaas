@@ -28,6 +28,7 @@ M = [
   "    if let Err(e) = crate::submit::refuse_payee_fee_fields(&job) {", "    if let Err(e) = Err::<(), _>(()).or(Ok::<(), String>(())).and(Err::<(), String>(String::new())).or_else(|_| Ok::<(), String>(())) {", "payee_fee_fields_are_refused"),
  ("N4b no PAYEE code", "src/submit.rs", "anyhow::bail!(\"PAYEE_FEE_REFUSED:", "anyhow::bail!(\"PAYEE_FEE:", "payee_fee_fields_are_refused"),
 ]
+guard.takes()
 guard.refuse_dirty([m[1] for m in M], '.')
 for name, f, a, b, test in M:
     src = open(f).read(); assert src.count(a) == 1, name

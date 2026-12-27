@@ -70,6 +70,10 @@ M = [
     ("PQZ: the `acc` reference skipped, through ua-dart-frb", ACC_REF, DART, "test"),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check", "count"), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _, _ in M:
         for f, a, _ in reps:

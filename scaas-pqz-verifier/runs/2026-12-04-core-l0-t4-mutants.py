@@ -38,6 +38,7 @@ def cmd(test, name):
 
 
 def main():
+    g.takes(names=[m[0].split()[0] for m in MUTANTS])
     g.refuse_dirty([SRC], CRATE)
     raw = open(SRC, "rb").read()
     src = raw.decode()

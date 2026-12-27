@@ -1872,6 +1872,26 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
     }
 }
 
+/// OPL-0010, 8: a reference that another account of the seed paid is warned of, while that payment's row is kept and once its stub is
+/// all that is left.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_warns_reference_paid_from_another_account() {
+    let t = T::one().await;
+    t.all(|c| fund(c, RELAYER2, 0, 1_000));
+    let first = ZetherTaxPayment {
+        account: RELAYER2,
+        ..t.invoiced("a", 7)
+    };
+    let second = t.invoiced("b", 7);
+    let warned = async || of(&t.review(&second).await.unwrap(), "warning.paid");
+    assert_eq!(warned().await, None, "nothing is paid yet");
+    let op = t.submit(t.both(&first).await.unwrap()).await;
+    let said = warned().await.expect("another account's row");
+    assert!(said.ends_with(&format!(": {op}")), "{said}");
+    t.ended_long_ago(&op, "landed").await;
+    warned().await.expect("another account's stub");
+}
+
 /// OPL-0010, 8: the name of a reference is of its chain, its token and its `payId`, under the seed: no payment's name, and none
 /// without a reference.
 #[tokio::test(flavor = "multi_thread")]

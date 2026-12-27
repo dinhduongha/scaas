@@ -13,6 +13,7 @@
 # given to the guard) its process group is killed, and the row reads `killed (timeout N s)`; the mutated file is restored on
 # every exit (SIGINT / SIGTERM too); a target file that differs from HEAD refuses the run.
 set -u
+python3 -I "$(dirname "$0")/../../../scripts/mutant_guard.py" takes check '' -- "$@" || exit 2
 cd "$(dirname "$0")/.."
 OUT=runs/2026-11-23-pqchat-treekem-t2-mutants.txt
 LOG=runs/2026-11-23-pqchat-treekem-t2-mutants.log

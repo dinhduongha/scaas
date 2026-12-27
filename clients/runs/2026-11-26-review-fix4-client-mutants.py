@@ -114,6 +114,7 @@ M = [
     ("rsr", "R note 1 twin: auth_ok's inner msig at its current version", [(RU, "            let Ok((sd, sen)) = cx.tagged(&m.id, &keys[i], &s.sig) else {", "            let Ok((sd, sen)) = cx.at(&m.id, &keys[i], None).map(|(s, e, _)| (s, e)) else {")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for _, name, reps in M:
         for f, a, _ in reps:
