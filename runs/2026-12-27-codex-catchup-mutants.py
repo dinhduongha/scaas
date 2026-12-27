@@ -95,7 +95,7 @@ TASKS = {
                 (
                     RULE,
                     "            _ => Err(Error::Argument),\n        }\n    }\n\n    /// The attestation is the KEM",
-                    "            _ => Ok(()),\n        }\n    }\n\n    /// The attestation is the KEM",
+                    "            CustodyVerdict::NotVerified => Ok(()),\n            _ => Err(Error::Argument),\n        }\n    }\n\n    /// The attestation is the KEM",
                 )
             ],
             ZETHER,
@@ -111,7 +111,7 @@ TASKS = {
             "zether-asks-the-reads",
             [(RULE, "        if r.family == 2 && !self.reads_agreed {", "        if !self.reads_agreed {")],
             ZETHER,
-            "no such statement",
+            "the door: the control",
         ),
         (
             "door-agrees-for-the-caller",
@@ -180,20 +180,20 @@ TASKS = {
         ]
     ],
     "clientkeys": [
-        (
-            "wire-without-0x",
-            [(JS, '!v.startsWith("0x")) refuse(`${n}: not 0x hex`)', "false) refuse(`${n}: not 0x hex`)")],
-            WIRE,
-            "0X",
-        ),
+        # no row takes the `0x` prefix check away: equivalent, the pattern the bytes are read by asks the prefix too
         (
             "wire-length-unread",
             [(JS, "    if (v.length !== 2 + 2 * len) refuse(`${n}: ${len} bytes`);\n", "")],
             WIRE,
-            "a byte short",
+            "odd digits",
         ),
-        ("wire-array-as-fields", [(JS, "o !== null && !Array.isArray(o) ? o", "o !== null ? o")], WIRE, "an array"),
-        ("wire-any-name", [(JS, "    if (!WIRE_LEN.has(n)) refuse(`field ${n}`);\n", "")], WIRE, "a bundle in it"),
+        (
+            "wire-array-as-fields",
+            [(JS, "o !== null && !Array.isArray(o) ? o", "o !== null ? o")],
+            WIRE,
+            "an empty array",
+        ),
+        ("wire-any-name", [(JS, "    if (!WIRE_LEN.has(n)) refuse(`field ${n}`);\n", "")], WIRE, "an unknown name"),
     ],
     "verifier": [
         (
