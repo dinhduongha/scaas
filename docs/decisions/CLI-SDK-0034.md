@@ -14,7 +14,7 @@ contract entry asks and no more (`ReceiverUnregistered`, `ReceiverKindNotAccepte
 normative text). SPECIFIED: the signer and the role holders; the refusal's naming of the UA, the generation and the
 way out; **and the registry asked**: the built check reads the chain profile's bound registry and its line, not the
 registry in the target's env, so a UA held only in a generation later than the target's passes it and is refused by
-the contract.
+the contract (plan Task 36c).
 **Why.** [CTR-UA-0073](../contracts/accounts.md#CTR-UA-0073): the contract refuses such a call anyway. The SDK says why before the user signs.
 **Cost if wrong.** A refused transaction after signing, and a user who does not know why.
 **Source.** Owner 2026-11-24: record it.

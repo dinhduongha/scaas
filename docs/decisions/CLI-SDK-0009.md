@@ -106,12 +106,12 @@ entry fixes, and is measured inside those rows, so the quote adds no part for it
 - **Rows.** Five of the eight entries have a row: `mtxPoolDepositHidden`, the two single transfers and the two
   unshields. `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact` and `mtxConfidentialPayWithTax` have none and
   stay `GasUnquoted` on a self-relay until their forge fixtures exist; they are measured after the payment-from-state
-  round is in `dev`, which moves the PQZ op blob and with it these figures: a gap to close, not a limit. The pool's
-  entries with one signature (`mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolPostAspRoot`) held the same check
-  inside their base row, with the signer's row on top: taken off there too.
+  round is in `dev`, which moves the PQZ op blob and with it these figures (plan Task 36b): a gap to close, not a
+  limit. The pool's entries with one signature (`mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolPostAspRoot`) held
+  the same check inside their base row, with the signer's row on top: taken off there too.
 - **A base row whose measured check has no pinned delta keeps its figure** (controller's default, 2026-12-28; owner:
-  no; SPECIFIED: no row's source says it yet). The quote then counts that check once too often and never too little,
-  and the row's source says so.
+  no; SPECIFIED: no row's source says it yet, plan Task 36b Step 0). The quote then counts that check once too often
+  and never too little, and the row's source says so.
 - **A hidden deposit, before its proof:** both checks are held to the caps (`GasAboveTxCap`), and a holder kind with
   no verify row on the chain's path is `GasUnquoted` there, on a gateway path too. The landing checks an `fndsa512`
   and an `mldsa65` holder; a transaction that counts above its quote's regular figure puts its row back to the

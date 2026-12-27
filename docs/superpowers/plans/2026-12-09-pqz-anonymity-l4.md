@@ -2219,8 +2219,9 @@ with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its 
   total cap the same way. The gas limit is the whole figure plus half of it, cut to the total cap where it is over
   and never below the whole figure: every gas limit an existing test pins moves, old → new in the commit.
 - Every signature an entry has checked is a verify part by the kind of its key on the chain's verify path; the base
-  rows of the eight entries the second Change names are measured with the native reference for the statement, the
-  PQZ precompile's stand-in staying, each row old → new in the commit.
+  rows of the second Change's entries that have a row are the pinned measurement less the pinned verify delta of the
+  kind they were measured with (a PQZ holder is a derived UA: no native reference signs its statement), each row old →
+  new in the commit. The three entries without a row are Task 36b's.
 - A public destination without a record, a receiver whose kind the entry does not accept (every payment prepare and
   the pool's public payout; the SDK spec's §7.1) and a PQZ key held by another UA are refused by their names before
   any proof and any send.
@@ -2252,7 +2253,68 @@ with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its 
 - [ ] **Step 8:** G-sdk, G-op, G-gas, G-bind, G-fmt, G-docs. The spec's "as built" sentences on the old figure and
   the status of the five texts move with the code (Task 37). **Commit** `pqz-pool L4 T36a: the landing's findings`.
 
+### Task 36b: The three PQZ entries without a row (CLI-SDK-0009's second Change, "Rows")
+
+**Waits for** the payment-from-state round in `dev`: it moves the PQZ op blob, and these figures with it. A row
+measured before it would be pinned twice.
+
+**The entries:** `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialPayWithTax` on a PQZ
+token. Until this task a self-relay of each is `GasUnquoted`; nothing else of them is missing.
+
+**Files:** Modify `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol` and its generated pins, `gas/inputs.json`,
+`gas/generate.py`, `gas/test_generate.py`, `gas/reference/`, `src/op/prepared.rs` (the coverage lists), the SDK's
+quote tests.
+
+**Required properties:**
+- Each entry has a forge fixture with an `mldsa65` holder, the kind the built rows were measured with, at every
+  variant the SDK quotes: the multi transfers as a counted row over their legs, at or above every measured point; the
+  taxed payment one row a form.
+- Each row is the pinned measurement less the pinned verify delta (`verify_0x0131_delta`), both named in its
+  source, the figure and the delta rounded up apart: the row with a kind's verify row added back is never under the
+  measurement.
+- A self-relay of each entry is quoted: both checks of the holder's key priced on the chain's path, the statement's
+  bytes counted, the figures held to the two caps as every quote. The coverage test's list of unmeasured entries
+  loses the three, and no entry is in both lists.
+
+- [ ] **Step 0: The source note of a row that keeps its check** (CLI-SDK-0009's second Change, "A base row whose
+  measured check has no pinned delta keeps its figure"). The generator writes into such a row's source that its
+  figure holds a check the quote counts again. Test: a row measured with a check whose kind has no pinned delta
+  keeps its figure and carries the note; a row of the holder-check list never carries it. Mutants: the note left
+  out; the delta of another kind taken off.
+- [ ] **Step 1: The fixtures and the pins.** The three fixtures, isolated, at the repository's gas limit; each pin
+  new in the commit, none of a built row moving.
+- [ ] **Step 2: The rows.** The three entries join the generator's holder-check list; G-gas. Test: the generator
+  refuses a listed entry with no row, and a measurement that holds no check of the delta's size.
+- [ ] **Step 3: The quote.** Tests, red first: a self-relay of each entry is quoted and is no longer `GasUnquoted`;
+  on two chain profiles that differ only in the kind's verify path the two figures differ by twice the two verify
+  rows' difference; a holder kind with no verify row on the chain's path stays `GasUnquoted`. Mutants: one check
+  counted; the statement's bytes left out; the entry left on the unmeasured list.
+- [ ] **Step 4:** G-sdk, G-op, G-gas, G-fmt, G-docs. CLI-SDK-0009's "Rows" and the SDK spec's §13.3 lose their
+  sentence on the three entries. **Commit** `pqz-pool L4 T36b: rows of the three PQZ entries`.
+
+### Task 36c: The receiver check asks the target's registry (CLI-SDK-0034, CTR-UA-0073)
+
+**The gap.** The built receiver check asks the chain profile's bound registry over its whole line. A contract
+serves its env's registry generation and the ones before it, never a later one: a UA held only in a later
+generation passes the SDK and is refused by the contract. No value is at risk; the signature and the gas are.
+
+**Files:** Modify `src/line.rs`, the callers of the receiver check, `src/op/receiver_tests.rs`.
+
+**Required properties:**
+- The check asks the registry the target contract's env names: that generation and those before it. Every caller
+  of the built check does so, the proof-carrying ones before the proof.
+- What is asked of a receiver, entry by entry, does not change.
+
+- [ ] **Step 1:** Tests, red first: a UA held only in a generation later than the target's is refused before the
+  signature, with nothing proved, signed or sent; the same UA held in the target's generation, and in an earlier
+  one, passes; a target on the newest generation answers as today. Mutants: the bound registry asked; the walk
+  taken forward.
+- [ ] **Step 2:** Implement; G-sdk, G-op, G-fmt, G-docs. CLI-SDK-0034's status loses "the registry asked". The
+  refusal's naming of the UA, the generation and the way out, and the check of the signer and the role holders, stay
+  that rule's open part. **Commit** `pqz-pool L4 T36c: the receiver check on the target's registry`.
+
 ### Task 37: Docs
+
 
 Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
@@ -2428,3 +2490,5 @@ stops.
 | PQP-0116 | a public destination checked before the proof | 36a |
 | SDK spec §7.1 | a receiver whose kind the entry does not accept: `ReceiverKindNotAccepted` | 36a; the Zether pool's legs: the Zether L4 plan's 34a |
 | SDK spec §7 | one PQZ key, one UA: `RegistrationPqzKeyInUse` | 36a |
+| CLI-SDK-0009, second Change, "Rows" | rows of the three PQZ entries without one; the source note of a row that keeps its check | 36b |
+| CLI-SDK-0034 | the receiver check on the registry of the target's env | 36c |
