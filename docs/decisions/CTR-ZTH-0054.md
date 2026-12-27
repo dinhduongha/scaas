@@ -21,3 +21,16 @@ Change (2026-12-22, the second Codex closing check of the spec, run Z7, each fin
 Change (2026-12-22, the third Codex closing check of the spec, run Z8, each finding verified first, ARCH-POS-0037; controller's call, owner: no, the owner may override; status: SPECIFIED, nothing built). (1) The fee decision is PTX-0040's with its counting: `pub = envFee + benFee`, the entry's public fee word as `txFee`, and a converting rule that names no `hidden_fee_ua` counts neither `benFee` nor the floor (ZTX-0031). (2) A fee payee added at a retry has no recorded occupancy and its one credit is priced at the dearest row (ZTX-0005, ZTX-0030). (3) `AuditorKeyAsParty` is a refusal of the refresh rule; a read that differs from the record only in its block ends the retries; the tax account and the auditor key are never read alone (ZTX-0005).
 
 Change (2026-12-25; controller's call, owner: no, the owner may override; status: BUILT in the SDK, UNAUDITED). The wallet's part of ZTX-0003 to ZTX-0005 and ZTX-0030 is built ([scaas-sdk.md](../clients/scaas-sdk.md)): the person's confirmation is one word over everything the review shows, and a payment is built only for the word of what it would build; a payment built before is built again on its own nonce ([CTR-GOV-0037](CTR-GOV-0037.md), ABS-0007). The node's fee decision (ZTX-0031) waits for the node round.
+
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a payment is found from contract state
+([ARCH-POS-0049](ARCH-POS-0049.md), [spec](../superpowers/specs/2026-12-27-payment-from-state.md)). (1) **The ruling
+of 2026-12-22 that the terms of an earlier payment are not kept in state after its class changed (the spec's Z-R13) is
+reversed:** every word a tax setter can change (a class's terms, `minAmt`, the fee floors) keeps its versions in
+state, written by the setter; a taxed payment records the versions it was proven against in a word it already writes,
+from the balance and from the pool; the readers, the seller's match and the rebuild of a past statement take the terms
+from state (PFS-0010 to PFS-0013). (2) The credit index and the tax record serve every Zether transfer entry on every
+Zether kind, under general names, so a payee of an ordinary transfer reaches its reference, sender and counter from
+its credit (PFS-0001, PFS-0002); a pool payout that credits a Zether account writes the same index, its word the
+spend's nullifier, so a receiver has one walk (PFS-0007). (3) The tax record's flags say whether the public fee was
+charged, so the fee word of a landing follows from state (PFS-0017; a controller call the owner may override). No
+ciphertext, statement, proof or typehash changes.
