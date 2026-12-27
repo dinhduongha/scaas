@@ -180,12 +180,16 @@ test("the wire form is `0x` hex of each field's length, an object at bundle alon
     ["a string", "0x00"],
     ["null", null],
     ["an array", [good.bundle]],
+    ["an empty array", []],
     ["a bundle in it", { ...good.bundle, bundle: good.bundle }],
     ["0X in it", { ...good.bundle, scope: "0X01" }],
     ["an odd key", { ...good.bundle, pqzKey: good.bundle.pqzKey.slice(0, -1) }],
   ])
     refused(`bundle: ${what}`, { ...good, bundle: b });
-  for (const x of [null, "0x00", [good], undefined]) refused("the form", x);
+  for (const x of [null, "0x00", [good], [], undefined]) refused("the form", x);
+  // each field well formed, one of them no name of the form
+  refused("an unknown name", { ...good, x: "0x00" });
+  refused("an unknown name in the bundle", { ...good, bundle: { ...good.bundle, x: "0x00" } });
   // lengths before bytes: a wrong length is told ahead of another field's digits, whichever comes first
   assert.throws(() => poolWireFields({ aK: "0x" + "zz".repeat(64), k: "0x" }), /k: 4 bytes/);
 });
