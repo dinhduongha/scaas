@@ -17,7 +17,7 @@
 use super::ZetherPoolSpend;
 use crate::ua_portable::{purpose_payment_kem, PaymentRequestRecord};
 use crate::wallet::eip712::to_hex;
-use crate::wallet::{Error, Result, UaKey};
+use crate::wallet::{Error, RecordCustody, Result, UaKey};
 use serde_json::{json, Value};
 
 type Word = [u8; 32];
@@ -220,12 +220,14 @@ impl UaKey {
     /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
     /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). `count`: the token's current
     /// `paymentRequestCount` as this cosigner read it, the record's `seq` (ZAP-0054, `Argument`): a record signed for a later
-    /// position is one anybody lands later. Either family.
+    /// position is one anybody lands later. `custody`: the `msig` as this cosigner read it and the building member's
+    /// attestation of `r` (role 3), verified here (`Argument`; ZAP-0053, PQP-0090). Either family.
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        custody: &RecordCustody<'_>,
         count: u32,
     ) -> Result<Vec<u8>> {
         if r.seq != count {
@@ -236,6 +238,7 @@ impl UaKey {
             return Err(Error::KemHashMismatch);
         }
         request_shown(shown, r)?;
+        custody.of_request(r, registered)?;
         self.sign_member(&r.ua, &r.message(0x0120).map_err(|_| Error::Argument)?)
     }
 }

@@ -154,7 +154,7 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 #[cfg(all(feature = "app-core", feature = "fam-arweave"))]
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
-pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember, RecordCustody};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::encode_atom;
 #[cfg(feature = "zether")]

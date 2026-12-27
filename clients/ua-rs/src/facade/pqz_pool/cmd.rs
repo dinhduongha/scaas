@@ -26,8 +26,9 @@ use super::tree::{
 use super::*;
 use crate::facade::pool_door::{
     arrv, at_of, attestation, attestation_json, custody_member, deposit_sig_json, hexv, hx,
-    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
-    structures, u64v, with_record_signer, F, MEMBERS_MAX,
+    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown,
+    sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
+    KEM_CUSTODY, MEMBERS_MAX,
 };
 use crate::facade::pqz::{Mode, PqzKey, Verification, CMD_DEPTH, CMD_MAX};
 use crate::json::{members_json, sig_json};
@@ -233,7 +234,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolSignExclude",
         FREE,
         SIGNERS,
-        &["router", "chainId", "chainUid", "message", "shown"],
+        &["router", "chainId", "chainUid", "message", "shown", "by"],
     ),
     c(
         "poolSignEnvelope",
@@ -265,7 +266,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolCosignPaymentRequest",
         FREE,
         UA_KEY,
-        &["record", "registered", "shown", "count"],
+        &["record", "registered", "shown", "msig", "count"],
     ),
     c(
         "poolSignPaymentKemRecord",
@@ -1028,6 +1029,9 @@ fn with_deposit<T>(v: &Value, f: impl FnOnce(PqzPoolDepositRecord<'_>) -> Result
         }),
     }
 }
+
+/// `custody` of a published request, as this pool's `custody_check` asks it.
+const REQUEST_CUSTODY: &[&str] = &["attestation", "members", "member", "kept", "readsAgreed"];
 
 /// The cosigner's check over the fields of [`CUSTODY`]: `asked` is exactly one of `{deposit: {domain, record, payee}}`,
 /// `{kemRecord}`, `{request: {record, registered, readsAgreed, kept}}`.
@@ -1963,21 +1967,22 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
         "poolSignAspRoot" => signature_json(&with_by(h, f.v("by")?, |by| {
             sign_asp_root(&domain(&f)?, f.v("root")?, &asp_shown(&f)?, by)
         })?),
-        "poolSignExclude" => sig_json(&sign_exclude(
-            *h.signers.first().ok_or(Error::Argument)?,
-            &f.arr("router")?,
-            f.u64("chainId")?,
-            &f.word("chainUid")?,
-            f.v("message")?,
-            &op_shown(&f)?,
-        )?),
+        "poolSignExclude" => {
+            let uid = f.word("chainUid")?;
+            let (router, chain) = (f.arr("router")?, f.u64("chainId")?);
+            let x = check_exclude(&router, chain, &uid, f.v("message")?, &op_shown(&f)?)?;
+            sign_exclusion(h.signers, f.opt("by"), &x, &uid)?
+        }
         "poolSignEnvelope" => sign_step1_envelope(&f, h)?,
         "poolSignVerifyRequest" => sign_verify(&f, h, None)?,
         "poolSignGroupKemRecord" => {
             let (record, shown) = (kem_record(f.v("record")?)?, kem_shown(f.v("shown")?)?);
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_kem_record(&record, &shown, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                KEM_CUSTODY,
+                |by| sign_group_kem_record(&record, &shown, by),
+            )?)
         }
         "poolSignGroupRequest" => {
             let (record, shown) = (
@@ -1985,18 +1990,23 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
                 request_shown(f.v("shown")?)?,
             );
             let (registered, count) = (f.word("registered")?, f.u32("count")?);
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, count, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                REQUEST_CUSTODY,
+                |by| sign_group_request(&record, &registered, &shown, count, by),
+            )?)
         }
-        "poolCosignPaymentRequest" => {
-            json!({"signature": hx(&h.ua.ok_or(Error::Argument)?.cosign_payment_request(
+        "poolCosignPaymentRequest" => with_request_custody(f.v("msig")?, REQUEST_CUSTODY, |c| {
+            let key = h.ua.ok_or(Error::Argument)?;
+            Ok(json!({"signature": hx(&key.cosign_payment_request(
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
+                c,
                 f.u32("count")?,
-            )?)})
-        }
+            )?)}))
+        })?,
         "poolSignPaymentKemRecord" => {
             let (key, kem) = (
                 h.ua.ok_or(Error::Argument)?,

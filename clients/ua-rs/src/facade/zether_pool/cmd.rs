@@ -25,8 +25,9 @@ use super::typed::{self, PayeeTerms, PoolDomain, PoolTyped};
 use super::wire::{self, PaymentRequest};
 use crate::facade::pool_door::{
     arrv, at_of, attestation, attestation_json, custody_member, deposit_sig_json, hexv, hx,
-    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
-    structures, u64v, with_record_signer, F, MEMBERS_MAX,
+    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown,
+    sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
+    KEM_CUSTODY, MEMBERS_MAX,
 };
 use crate::facade::tax_read::{KemCache, TaxPayment};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
@@ -34,7 +35,7 @@ use crate::facade::zether_tax::{SentReference, ZetherBuildRead, ZetherTaxError};
 use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
-    bounded, custody_check, pool_custody, sign_asp_root, sign_exclude, sign_group_kem_record,
+    bounded, check_exclude, custody_check, pool_custody, sign_asp_root, sign_group_kem_record,
     sign_group_request, sign_ragequit, zether_pool_view_import, AspRootShown, CustodyAsked,
     CustodyAttestation, CustodyRecord, CustodyShown, CustodyVerdict, Dedication, DeliveryRecord,
     DepositShown, DepositSigner, Error, ExcludeShown, KemRecordPair, KeptRead, LabelRecord,
@@ -167,7 +168,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolSignExclude",
         FREE,
-        &["router", "chainId", "chainUid", "message", "shown"],
+        &["router", "chainId", "chainUid", "message", "shown", "by"],
     ),
     c("poolSignGroupKemRecord", FREE, &["record", "shown", "by"]),
     c(
@@ -178,7 +179,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolCosignPaymentRequest",
         FREE,
-        &["record", "registered", "shown", "count"],
+        &["record", "registered", "shown", "msig", "count"],
     ),
     c("poolSignPaymentKemRecord", FREE, &["shown"]),
     c("zetherPoolLinkRead", FREE, &["words", "labels"]),
@@ -856,6 +857,9 @@ fn dedications(f: &F<'_>) -> Result<Vec<Dedication>> {
         .collect()
 }
 
+/// `custody` of a published request, as this pool's `custody_check` asks it.
+const REQUEST_CUSTODY: &[&str] = &["attestation", "members", "member", "kept"];
+
 /// A command of the free door (no pool handle): the builders, the tree calls, the checks, the verifier, the signing
 /// calls on the key handles `h` names. `poolViewKeyImport` returns its handle beside the JSON: use
 /// [`pool_view_import`].
@@ -1110,40 +1114,42 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 reference: s.word("reference")?,
                 chain_uid: s.word("chainUid")?,
             };
-            let key = *h.signers.first().ok_or(Error::Argument)?;
-            sig_json(&sign_exclude(
-                key,
-                &f.arr("router")?,
-                f.u64("chainId")?,
-                &f.word("chainUid")?,
-                f.v("message")?,
-                &shown,
-            )?)
+            let uid = f.word("chainUid")?;
+            let (router, chain) = (f.arr("router")?, f.u64("chainId")?);
+            let x = check_exclude(&router, chain, &uid, f.v("message")?, &shown)?;
+            sign_exclusion(h.signers, f.opt("by"), &x, &uid)?
         }
         "poolSignGroupKemRecord" => {
             let record = kem_record(f.v("record")?)?;
             let shown = kem_shown(f.v("shown")?)?;
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_kem_record(&record, &shown, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                KEM_CUSTODY,
+                |by| sign_group_kem_record(&record, &shown, by),
+            )?)
         }
         "poolSignGroupRequest" => {
             let record = request_record(f.v("record")?)?;
             let shown = request_shown(f.v("shown")?)?;
             let (registered, count) = (f.word("registered")?, f.u32("count")?);
-            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, count, by)
-            })?)
+            deposit_sig_json(&with_record_signer(
+                h.signers,
+                f.v("by")?,
+                REQUEST_CUSTODY,
+                |by| sign_group_request(&record, &registered, &shown, count, by),
+            )?)
         }
-        "poolCosignPaymentRequest" => {
+        "poolCosignPaymentRequest" => with_request_custody(f.v("msig")?, REQUEST_CUSTODY, |c| {
             let key = h.ua.ok_or(Error::Argument)?;
-            json!({"signature": hx(&key.cosign_payment_request(
+            Ok(json!({"signature": hx(&key.cosign_payment_request(
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
+                c,
                 f.u32("count")?,
-            )?)})
-        }
+            )?)}))
+        })?,
         "poolSignPaymentKemRecord" => {
             let kem = h.payment_kem.ok_or(Error::Argument)?;
             let shown = kem_shown(f.v("shown")?)?;
