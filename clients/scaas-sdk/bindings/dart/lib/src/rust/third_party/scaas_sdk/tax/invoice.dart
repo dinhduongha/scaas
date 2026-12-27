@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'invoice.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Read`, `Stated`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// What `invoice` offers against `token` at `now` (unix seconds): refused by name where it can be paid in no way.
 Future<InvoiceOffer> invoiceOffer({
@@ -347,4 +347,17 @@ class TaxInvoice {
           taxAmount == other.taxAmount &&
           reference == other.reference &&
           validUntil == other.validUntil;
+}
+
+@freezed
+sealed class TaxSentReference with _$TaxSentReference {
+  const TaxSentReference._();
+
+  /// the payment carries none
+  const factory TaxSentReference.noEnvelope() = TaxSentReference_NoEnvelope;
+
+  /// it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
+  const factory TaxSentReference.unavailable() = TaxSentReference_Unavailable;
+  const factory TaxSentReference.opened({required InvoiceReference reference}) =
+      TaxSentReference_Opened;
 }

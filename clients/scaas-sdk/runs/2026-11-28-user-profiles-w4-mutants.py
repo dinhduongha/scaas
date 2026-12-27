@@ -20,7 +20,7 @@ CAP = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j
 LIB = "cd clients/scaas-sdk && " + CAP + "--lib op::tests::"
 TS = "cd clients/scaas-sdk && " + CAP + "--features user-profile,test-hooks --test user_profile "
 SOR = "cd clients/scaas-sdk && " + CAP + "--features soroban --test soroban_ops "
-STATE_READS = [(FO, 'if was.is_terminal() || row.state == "imported" {', "if was.is_terminal() {")]
+STATE_READS = [(FO, 'if (was.is_terminal() && !reverted) || row.state == "imported" {', "if was.is_terminal() && !reverted {")]
 MUTANTS = [
     ("Op::state reading an imported row", STATE_READS, LIB + "w4_imported_not_read_without_the_word"),
     ("Op::state reading an imported row (an attacker's import)", STATE_READS,
@@ -36,7 +36,7 @@ MUTANTS = [
      [(FO, 'if row.state != "imported" {', 'if row.state == "signed" || row.state == "sent" {')],
      LIB + "w4_follow_refuses_other_states"),
     ("follow_imported sending instead of following",
-     [(FO, '                row.state = "sent".into();\n                row.imported = true;\n                state::put(&sdk, &row).await\n',
+     [(FO, '                row.state = "sent".into();\n                row.imported = true;\n                state::put(&sdk, &row).await.map(drop)\n',
        "                super::submit::send(&sdk, row).await;\n                Ok(())\n")],
      LIB + "w4_follow_then_state_reads"),
     ("resume sending an imported row",
@@ -44,8 +44,8 @@ MUTANTS = [
        '                    if (row.state == "signed" || row.state == "imported")\n')],
      LIB + "w4_resume_skips_imported"),
     ("resend accepting an imported row",
-     [(SU, 'if row.state != "signed" && row.state != "sent" {',
-       'if row.state != "signed" && row.state != "sent" && row.state != "imported" {')],
+     [(SU, 'if (row.state != "signed" && row.state != "sent") ||',
+       'if (row.state != "signed" && row.state != "sent" && row.state != "imported") ||')],
      LIB + "w4_resend_after_follow"),
     ("soroban_follow reading an imported row",
      [(SO, 'if r.terminal() || r.state == "imported" {', "if r.terminal() {")],

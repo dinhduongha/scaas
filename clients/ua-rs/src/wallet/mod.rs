@@ -69,6 +69,10 @@ pub(crate) mod issue;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/group_record.rs"]
 pub(crate) mod group_record;
+// an exclusion whose checks are done and who signs it, one for both pool families (CTR-GOV-0034)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/exclusion.rs"]
+pub(crate) mod exclusion;
 // the custody attestation's rule, one for both pool families (pqz-pool L3 controller call 6, Task 9)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/custody_rule.rs"]
@@ -151,14 +155,14 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) use eip712::encode_atom;
 #[cfg(feature = "zether")]
 pub use eip712::pool_statement_typed_data;
 #[cfg(feature = "zether")]
 pub(crate) use eip712::pool_type_string;
 #[cfg(feature = "pqz")]
 pub(crate) use eip712::pqz_verify_request_typed_data;
-#[cfg(feature = "pqz")]
-pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
 #[cfg(feature = "wallet")]
@@ -168,6 +172,10 @@ pub use eip712::{
 };
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
+#[cfg(feature = "pqz")]
+pub(crate) use eip712::{pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use exclusion::CheckedExclusion;
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -210,6 +218,8 @@ pub use pool::vectors_deposit_hidden_row;
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_ragequit_row;
 #[cfg(feature = "zether")]
+pub use pool::{check_exclude, sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+#[cfg(feature = "zether")]
 pub use pool::{
     cosign_deposit_public, Delivery, DepositShown, DepositSigner, KeptNote, KeptRead, Opened,
     OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery, ZetherPoolSpend,
@@ -219,8 +229,6 @@ pub use pool::{
 };
 #[cfg(feature = "zether")]
 pub use pool::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
-#[cfg(feature = "zether")]
-pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
@@ -1478,7 +1486,20 @@ impl Wallet {
         chain_uid: [u8; 32],
         read: &crate::facade::pqz_pool::PqzPoolKemRead<'_>,
     ) -> Result<crate::facade::pqz_pool::PqzPoolViewImported> {
-        crate::facade::pqz_pool::view_import(&self.store, bytes, ua, chain_uid, read)
+        self.pqz_pool_view_import_if(bytes, ua, chain_uid, read, |_, _, _| true)?
+            .ok_or(Error::InternalFault)
+    }
+
+    /// [`Self::pqz_pool_view_import`], the secret kept only where `fits` takes the answer; else `None`.
+    pub(crate) fn pqz_pool_view_import_if(
+        &self,
+        bytes: &[u8],
+        ua: [u8; 32],
+        chain_uid: [u8; 32],
+        read: &crate::facade::pqz_pool::PqzPoolKemRead<'_>,
+        fits: impl FnOnce(&crate::facade::pqz_pool::Parsed, &[u64], &[u64]) -> bool,
+    ) -> Result<Option<crate::facade::pqz_pool::PqzPoolViewImported>> {
+        crate::facade::pqz_pool::view_import(&self.store, bytes, ua, chain_uid, read, fits)
     }
 
     /// The PQZ key of `account` / `index` at key version `version` (group 3g C8, ua-rs-sign T15o): version 0 is

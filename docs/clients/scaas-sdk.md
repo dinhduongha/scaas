@@ -294,7 +294,7 @@ same lane too, a named input the coordinator gives every member, [CTR-MTX-0010](
 checks each partial on receipt and names a bad one (`bls_multi_part_ok`), then `submit_bls_multi(prepared, quote, parts,
 surplus)` aggregates (invalid partials dropped, a minimal set unless `surplus`; below the threshold `BlsMultiBelowThreshold`,
 nothing written) and submits as `submit` does, the job's `UASig` by name `{signature, signers}` ([job-api](../node/job-api.md#bls-multi-sig-shape)).
-Plain `submit` refuses a group signer, and so do the calls that sign with one key: a DEX order, `cancel_all`, an auditor's consent and an `msig` slot refuse a group at prepare (`Argument`; merged-tree review M16, 2026-11-20); an aggregate never carries an owner statement (`ownerSig`, `pqzAuth`: `Argument`, M15). PLANNED: a group as an order's signer, as an auditor and as an `msig` slot. The quote reads the group's n as the `members` count of signer 289's verify row (`gas +
+Plain `submit` refuses a group signer, and so do the calls that sign with one key: a DEX order, `cancel_all`, an auditor's consent and an `msig` slot refuse a group at prepare (`Argument`; merged-tree review M16, 2026-11-20), and an order, a liquidity order and `cancel_all` refuse an `msig` the same way, before anything is read or shown; an aggregate never carries an owner statement (`ownerSig`, `pqzAuth`: `Argument`, M15). PLANNED: a group as an order's signer, as an auditor and as an `msig` slot. The quote reads the group's n as the `members` count of signer 289's verify row (`gas +
 per_item × n`). Registration: every member's PoP part (`bls_multi_pop_part`, checked by `bls_multi_pop_part_ok`); the cost by n
 before the parts exist (`quote_register_bls_multi`: the reference table's `registerBlsMulti` row, `gas + per_item × n`,
 regular and state gas, no verify part); `register_bls_multi` aggregates the PoP (`RegistrationPopInvalid` for a bad or missing
@@ -503,9 +503,12 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
   route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
   since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
-  review of a reference that another payment of this wallet was sent under carries `warning.paid`, also once that one's row is gone,
-  as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
-  review from a balance looks at those of the balance's own UA). A
+  review of a reference that another payment of this wallet was sent under carries `warning.paid`, which names that one's operations,
+  so that `confirm` is another word once there is one more; an earlier payment warns unless it is known to have spent nothing. Such
+  a payment sent between the prepare and the `submit` makes the `submit` `PreparedStale`, a hidden set's payment beside a main one
+  too, and what is confirmed is never asked again there. It warns also once that one's row is gone, then by the payment's own name,
+  and for good: the reference's keyed name stays in `sdk.state` beside how the payment ended, whatever became of its record (the
+  records are of at most 64 payments, fewer past 2 MiB; a note's is kept with the notes of its UA). A
   review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
   which that review writes over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes
   over the record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with
@@ -532,7 +535,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
   written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
   the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
-  counts as a first one.
+  counts as a first one. The reference gas table has every form of a payment from the balance (78).
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
@@ -542,6 +545,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
   (ZTX-0004).
+- **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
+  its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
+  the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
+  together is in `refused`; a fault ends the call. The call after `next` starts on the app's own clock, not when the last one
+  returns. It writes nothing.
 - **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
   chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
 
@@ -582,7 +590,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
 - **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)). A payment that landed, and
-  another one under the same reference that landed or may still, is `PayIdPaid` until the person confirms. A PQZ payment with an
+  another one under the same reference that landed, may still land or whose nonce was spent, is `PayIdPaid` until the person confirms:
+  the review's `paid` names the operations that say so (a payment of which none is left by its own name), the caller hands back in
+  `paid_confirmed` those the person was shown, and the prepare is refused as long as one is missing. Another payment of the
+  reference sent between the prepare and the `submit` makes the `submit` `PreparedStale`. A PQZ payment with an
   operation that may still land, one whose simulation was refused included, waits for that operation's deadline, or its nonce is
   cancelled and the payment is made under a new id: until then every prepare of it is `LaneCommitted`, confirmed or not, and the
   review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen
@@ -598,6 +609,12 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
   whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
   base units. Without the landed call the terms are not read and nothing matches.
+- **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
+  same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
+  the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own
+  key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
+  the acceptance yet. The
+  amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
@@ -717,8 +734,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
     the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read. While an attempt may
     land no other note pays the same id, whether the record is lost or not.
-  - The reference gas table has five of its forms (the cheapest circuit and the dearest, two and three legs, the dearest form with
-    both envelopes); a form without a row has no figure, and nothing of it is refused for a limit.
+  - The reference gas table has 78 of its forms: on two routes, the cheapest circuit (`all.lineage.no-link.no-delivery.bundle`) and
+    the dearest (`derived.creator.link.delivery-memo.bundle`), each pair of legs and bounds (13) with 0, 1 and 2 envelopes, the
+    auditor's copies on; a form without a row (another route, no copies) has no figure, and nothing of it is refused for a limit.
   - Not built: its command and binding rows (PLANNED with the pool's others).
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
@@ -733,8 +751,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
   `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
-  confirmed choice kept sealed (an attempt sent from an own account holds its gateway until that transaction was refused before
-  it was sent, failed or was replaced; a further attempt through a gateway, after one that was sent, carries the same nullifier,
+  confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
+  past at a final block, or the attempt's last block is; one refused before it was sent holds nothing; a further attempt through a gateway, after one that was sent, carries the same nullifier,
   so that gateway can tie its client to the own account and to the payment); `Op::revise` the same with another chosen change or
   payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
@@ -747,7 +765,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
 A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
-ASP root, are refused (`Argument`); an `msig` excludes, the one UA kind the contract gives `FREEZE` to. A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
+ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
+[CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): its members sign the exclusion `ua-rs` has checked against the review, on one device or by `Op::member_sign` on several. A deposit that lands between the devices' preparations changes the path and so the digest: the set is `PreparedStale` until every member prepares and signs again (ZAP-0025; an issuer that needs the time excludes under `PAUSE`). A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
 signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new
 `zether_anon_deposit_hidden` call, an operation of its own at the same `sendCounter`, so at most one of the two lands and the other reads `consumed`. The recipient warning compares the depositor's UA alone. A hidden set's
 withdraws stay in the session, its other pool entries are refused (`WalletLocked`) ([CLI-SDK-0004](#CLI-SDK-0004)). A cooperative exit, a ragequit and an ASP root are signed at `submit`, a deposit by its build; either signature leaves the process at `submit` alone.

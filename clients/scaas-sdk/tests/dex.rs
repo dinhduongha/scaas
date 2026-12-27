@@ -746,8 +746,8 @@ fn liquidity(t: &T, dex: &str) -> LiquidityOrder {
     }
 }
 
-/// M16 (review 2026-11-20): a `bls12381-multi` group signs by its members' aggregate only: as an order's or a lane's signer
-/// it is refused at prepare (`Argument`), before any read; the same requests by the EVM key are the controls.
+/// M16 (review 2026-11-20): a `bls12381-multi` group signs by its members' aggregate only, an `msig` by its members' slots: as an
+/// order's or a lane's signer each is refused (`Argument`) before any read; the same requests by the EVM key are the controls.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_group_is_no_order_signer() {
     let t = setup(1, 0).await;
@@ -761,14 +761,31 @@ async fn a_group_is_no_order_signer() {
         key_data: "0x00".into(),
     };
     let dex = t.sdk.dex();
-    let n = t.chain.lock().unwrap().requests.len();
-    let mut o = order(&t, TOKEN, DEX);
-    o.signer = group.clone();
-    assert_eq!(code(dex.prepare_trade_order(o).await), "Argument");
-    let mut l = liquidity(&t, DEX);
-    l.signer = group.clone();
-    assert_eq!(code(dex.prepare_liquidity_order(l).await), "Argument");
-    assert_eq!(t.chain.lock().unwrap().requests.len(), n, "nothing read");
+    let msig = KeyRef::Msig {
+        ua: format!("0x{}", "77".repeat(32)),
+        slots: vec![],
+    };
+    let n = requests(&t);
+    for (who, signer) in [("group", group), ("msig", msig)] {
+        let mut l = liquidity(&t, DEX);
+        l.signer = signer.clone();
+        let l = dex.prepare_liquidity_order(l).await;
+        assert_eq!(code(l), "Argument", "{who}: liquidity");
+        let mut o = order(&t, TOKEN, DEX);
+        o.signer = signer.clone();
+        let o = dex.prepare_trade_order(o).await;
+        assert_eq!(code(o), "Argument", "{who}: trade");
+        let c = CancelAll {
+            signer,
+            chain: "local".into(),
+            sell_token: TOKEN.into(),
+            dex: DEX.into(),
+            batch: "7".into(),
+            min_nonce: None,
+        };
+        assert_eq!(code(dex.cancel_all(c).await), "Argument", "{who}: cancel");
+        assert_eq!(requests(&t), n, "{who}: nothing read");
+    }
     assert_eq!(
         code(dex.prepare_trade_order(order(&t, TOKEN, DEX)).await),
         "Ok"

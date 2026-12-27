@@ -8,3 +8,5 @@
 **Source.** SDK spec §8.5, §13.3; [spec](../superpowers/specs/2026-11-17-scaas-tui.md) §16 Q-T5; owner 2026-11-24: Q-T5 correct (spec §1 O8).
 
 Change (owner 2026-11-24, the answer to spec §16 Q-T5, on the Source line; owner: yes; status: SPECIFIED): old, a proposal awaiting the owner. New: agreed as recommended (Q-T5 (b)): the EVM payer key, its balance and the SDK's EVM native send, no other native network. The native send stays out of the build until the SDK reports its ends in `OpState` (spec §15 D8); that condition no longer waits on the owner. Nothing built. UNAUDITED.
+
+Change (owner direction 2026-12-26, [CLI-TUI-0033](CLI-TUI-0033.md); owner: yes; status: SPECIFIED): "the one native key" names a kind, not a count. The EVM payer keys may be several, named and ordered by the user's gas-fee lists ([CLI-TUI-0034](CLI-TUI-0034.md)); with no list the payer is chosen as before. No other native network is added, and the native send's rule is unchanged.

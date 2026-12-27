@@ -95,8 +95,9 @@ MUTANTS = [
     ("M5, F24: a bytes record's offsets added unchecked",
      [(REG, "let end = off.checked_add(32)?.checked_add(len)?;", "let end = off + 32 + len;")],
      f"{SDK} --lib account::register::tests::record_offsets_added_checked"),
-    ("M5, F24: a KEM record's offset added unchecked",
-     [(REG, "Some(!out.get(off..off.checked_add(32)?)?.iter().all(|b| *b == 0))", "Some(!out.get(off..off + 32)?.iter().all(|b| *b == 0))")],
+    # the KEM record is decoded and encoded again since the pool rounds: no offset of it is added here any more
+    ("M5, F24: a KEM record not compared with its own encoding",
+     [(REG, "(kemKeyAtCall::abi_encode_returns(&r) == out).then_some(r.kem.scheme != 0)", "Some(r.kem.scheme != 0)")],
      f"{SDK} --lib account::register::tests::record_offsets_added_checked"),
     ("M5, F24: a record word's index multiplied unchecked",
      [(REG, "    let at = i.checked_mul(32)?;", "    let at = i * 32;")],

@@ -12,6 +12,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<java.util.List<TaxReceived>> pqzTaxReceived(PqzTaxReceivedRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
     public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
+    public java.util.concurrent.CompletableFuture<PqzTaxSent> pqzTaxSent(PqzTaxSentRequest r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzPrepareAcc(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzRollOver(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzShield(PqzShield r) ;
@@ -45,6 +46,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, IssuedInvoice i) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxMatch> zetherTaxMatch(ZetherTaxReceived credit, ZetherTaxMeant meant) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxReview> zetherTaxReview(ZetherTaxPayment r, java.lang.String reported) ;
+    public java.util.concurrent.CompletableFuture<ZetherTaxSent> zetherTaxSent(ZetherTaxSentRequest r) ;
     
 }
 

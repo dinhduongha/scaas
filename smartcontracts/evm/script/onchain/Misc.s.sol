@@ -133,7 +133,26 @@ contract Misc is OnchainBase {
             IUARegistry.UAKemVersion.selector,
             "registry: setPaymentKemKey of a version already published"
         );
+        _payKemRefused(kem);
         _payRequest(keccak256(pk));
+    }
+
+    /// @dev CTR-UA-0079: version 2 with the key just accepted but its first coefficient 0xfff (not below 3329), signed by the
+    ///      UA: the public key check refuses it. The accepted version 1 is the positive control.
+    function _payKemRefused(IUARegistry.KemKey memory kem) internal {
+        IUARegistry.KemKey memory bad = IUARegistry.KemKey(kem.scheme, bytes.concat(kem.mlkemEk), kem.x25519);
+        bad.mlkemEk[0] = 0xff;
+        bad.mlkemEk[1] |= 0x0f;
+        bytes32 d = UAKinds.paymentKemRecordDigest(u1, 1, 2, UAKinds.kemPk(bad));
+        IUARegistry.UASig memory ks;
+        ks.signature = _ecdsa(s1, UAKinds.uaMessage(UAKinds.SECP256K1, UAKinds.PURPOSE_PAYMENT_KEM, d));
+        _neg(
+            a1,
+            address(reg),
+            abi.encodeCall(IUARegistry.setPaymentKemKey, (u1, 1, 2, bad, ks)),
+            IUARegistry.UAKemCheck.selector,
+            "registry: setPaymentKemKey with a coefficient not below q (UAKemCheck)"
+        );
     }
 
     /// @dev Request 0 of family 1 naming payment KEM version 1 by its hash `kh` (a function of its own: the stack).

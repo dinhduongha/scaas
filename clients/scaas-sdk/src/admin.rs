@@ -640,7 +640,8 @@ impl Admin {
                         // an `msig` auditor: its `UASig{"", "", members}` by the slots named (`account::msig`)
                         #[cfg(feature = "account")]
                         if let KeyRef::Msig { ua, slots } = &req.signer {
-                            let s = crate::account::msig::sign_typed(&sdk, &req.chain, ua, slots, &td, &ex)
+                            let check = crate::account::msig::Check::Entry(&td, &ex);
+                            let s = crate::account::msig::sign_typed(&sdk, &req.chain, ua, slots, &check)
                                 .await?;
                             return Ok(scaas_ua::json::uasig_json(&s));
                         }

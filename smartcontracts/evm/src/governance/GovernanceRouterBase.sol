@@ -358,6 +358,15 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     error ShieldPoolNotPayable();
     error TransferToSelf();
     error UAPoolNotPayable();
+    // raised by `MtxPipelineLib.preNamedUA` for this router: a gas-starved ERC-1271 check, a derived id where no registry is
+    // set, the id 0 (`script/modules/face_errors.py` holds this list against the linked libraries)
+    error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
+    error UALedgerOff();
+    error UANotRegistered(bytes32 ua);
+    // passed on from the registry's `requireAuthorized`
+    error UAKeyNotCached(bytes32 ua);
+    error UAUnauthorized(bytes32 ua);
+    error UAVerifyGas();
 
     /// @notice `mtxCancelNonceFor` bumped `ua`'s lane `batch` in `registry`'s keyed map (CTR-GOV-0033): `newNonce` its next nonce.
     event UANonceCancelledAt(bytes32 indexed ua, address indexed registry, uint256 indexed batch, uint256 newNonce);

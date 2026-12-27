@@ -58,4 +58,17 @@ TASKS["23"] = [
         " --plain-name refusals_at_the_door",
         "a version outside u64",
     ),
+    (
+        "uac-view-import-keeps-a-slot-without-room",
+        [("clients/ua-c/src/lib.rs", "                str_room(out_json, out_len)?,\n", "                str_room(out_json, out_len)?.max(usize::MAX),\n")],
+        f"{_L23}python3 -m unittest tests.test_vectors.PqzPool.test_view_import_without_room_keeps_nothing",
+        "a size query keeps no slot",
+    ),
+    (
+        "uadart-error-echoes-the-set",
+        [("clients/ua-dart/lib/src/pqz_pool.dart", "(throw _arg('set'))", "(throw _arg('set $set'))")],
+        "cd clients/ua-dart && ../../scripts/capped dart test test/pqz_pool_test.dart --reporter expanded"
+        " --plain-name errors_hold_no_caller_text",
+        "UAArgument: set caller-text",
+    ),
 ]

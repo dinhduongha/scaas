@@ -128,13 +128,24 @@ impl Net for Seam {
     }
     async fn quote(
         &self,
-        _: &str,
-        _: Addr,
-        _: &str,
+        chain: &str,
+        at: Addr,
+        sig: &str,
         args: Value,
-        _: KeyRef,
-        _: KeyRef,
+        payer: KeyRef,
+        signer: KeyRef,
     ) -> Result<AppQuote, SdkError> {
+        // the SDK's own check of the entry and its arguments, which comes before it looks for the chain: this world has none
+        let (entry, text) = (pqvault_core::entry(sig)?, args.to_string());
+        let real = self
+            .core
+            .quote_app_call(chain.into(), hex(&at.0), entry, text, payer, signer)
+            .await;
+        match real {
+            Err(SdkError::ChainUnknown) => {}
+            Err(e) => return Err(e),
+            Ok(_) => panic!("a quote without a chain"),
+        }
         *self.quotes.lock().unwrap() += 1;
         self.quoted.lock().unwrap().push(args);
         Ok(AppQuote {
@@ -677,6 +688,38 @@ async fn nothing_is_signed_before_the_confirm() {
         "C-2-open: a signed record called again names none"
     );
     assert_eq!(signs(&w), n + 1, "no second signature");
+}
+
+/// A chain whose gas bounds nothing: the batches of an import are still sized so that the SDK takes each one's call
+/// (`quote_app_call` holds the arguments to 128 KiB), with room for its signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_batch_is_a_call_the_sdk_takes() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let (off, vi, here) = (Passphrase::Off, info(), at());
+    let members = [key(w.a, 1)];
+    let pay = || w.payer.clone();
+    let mk =
+        w.pv.create_vault(&w.me, &vi, &members, &here, Mode::Portable, &off, pay());
+    let st = state(&w, &mk.await.unwrap());
+    let st = w.pv.verify(st).await.unwrap();
+    let u = w.pv.unlock(&w.me, st, &off).await.unwrap();
+    let mut note = Item::new("note");
+    note.set("title", Field::Plain(json!("n")))
+        .set("mediaType", Field::Plain(json!("text/plain")))
+        .set("body", Field::Plain(json!("x".repeat(3_000))));
+    let items = vec![note; 24];
+    let none = pqvault_core::ChainLimits {
+        max_gas: u64::MAX,
+        base_gas: 1,
+        item_gas: 1,
+        byte_gas: 1,
+    };
+    let all = w.pv.create_items(&u, &items, &none, pay()).await.unwrap();
+    let of = |b: &Prepared<BatchRecord>| b.record().items.len();
+    assert_eq!(all.iter().map(of).sum::<usize>(), items.len());
+    // more than one batch's worth, or nothing was sized here
+    assert!(all.len() > 1 && all.iter().any(|b| of(b) > 1));
 }
 
 /// CLI-PQV-0018 (owner 2026-11-27): after the confirm, the call is sent on that confirm only when the fresh quote's payer is

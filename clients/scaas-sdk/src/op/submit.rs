@@ -171,7 +171,7 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     Ok((sig_json(p, &s.key_data, &s.signature)?, extra))
 }
 
-/// An `msig` signer (`KeyRef::Msig`): its `UASig{"", "", members}` by `account::msig` under the entry's check, for a `UA*` entry
+/// An `msig` signer (`KeyRef::Msig`): its `UASig{"", "", members}` by `account::msig` under the operation's check, for a `UA*` entry
 /// only (an `msig` has no native or account form, no owner statement).
 #[cfg(feature = "account")]
 async fn sign_msig(
@@ -190,10 +190,10 @@ async fn sign_msig(
     if !ua_form || plan.contains("@bytes") || p.t.owner.is_some() {
         return Err(SdkError::Argument);
     }
+    let check = crate::account::msig::Check::of(sdk, p)?;
     #[cfg(test)]
     sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let s =
-        crate::account::msig::sign_typed(sdk, &p.chain(), ua, slots, &p.t.td, &p.t.expect).await?;
+    let s = crate::account::msig::sign_typed(sdk, &p.chain(), ua, slots, &check).await?;
     serde_json::from_str(&scaas_ua::json::uasig_json(&s)).map_err(|_| SdkError::Internal)
 }
 
@@ -733,7 +733,13 @@ impl Op {
                     pool: prepared.t.pool.get().cloned(),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
+                    reference: prepared
+                        .t
+                        .paying
+                        .get()
+                        .and_then(|p| p.told.reference.clone()),
                     read_at: prepared.t.paying.get().and_then(|p| p.read_at),
+                    tried: prepared.t.pool.get().map(|_| Default::default()),
                 };
                 #[cfg(feature = "zether-anon")]
                 let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {
@@ -756,7 +762,8 @@ impl Op {
                     put_back(&sdk, &prepared);
                     return Err(e);
                 }
-                // the write ahead: nothing signed has left the SDK yet (ruling A); a Pending row of this lane and nonce ends
+                // the write ahead: nothing signed has left the SDK yet (ruling A), but to a `Linea` chain profile's endpoint for its
+                // fees ([`signed_quote`]); a Pending row of this lane and nonce ends
                 // in the same write (OPL-0005 (a))
                 let opened = prepared.t.attempt.get();
                 let beside = opened.and_then(|o| o.beside.as_deref());
@@ -1494,7 +1501,22 @@ async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>
                 Err(e) => return Err(super::sim(e)),
             }
         }
-        let sent = match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
+        let raw = unhex(raw)?;
+        // ZAP-0060: the account and its nonce kept before anything leaves; nothing goes out where that is not written
+        if row.tried.is_some() {
+            let who = row.payer.as_ref().ok_or(SdkError::Internal)?;
+            let (who, nonce) = (
+                who.to_ascii_lowercase(),
+                row.tx_nonce.ok_or(SdkError::Internal)?,
+            );
+            let mut noted = row.clone();
+            noted.sent_by(who, nonce);
+            if !state::put(sdk, &noted).await? {
+                return Ok((InFlight::Signed, None));
+            }
+            row.tried = noted.tried;
+        }
+        let sent = match pool.broadcast(&raw, Fanout::All).await? {
             BroadcastOutcome::Sent { .. } => InFlight::Sent,
             BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
         };

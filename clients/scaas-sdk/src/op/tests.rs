@@ -41,18 +41,30 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
 }
 
-/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`.
+/// A store whose `sdk.state` writes fail on demand: all of them, or those that mark a row `sent`; and one that another process writes
+/// just after its next read, `late` its bytes.
 #[derive(Default)]
 struct Flaky {
     inner: MemoryStore,
     fail_state: AtomicBool,
     fail_sent: AtomicBool,
+    late: std::sync::Mutex<Option<Vec<u8>>>,
 }
 
 #[async_trait::async_trait]
 impl SecureStore for Flaky {
     async fn get(&self, n: String, r: String) -> Result<Option<StoredItem>, StoreError> {
-        self.inner.get(n, r).await
+        let read = self.inner.get(n.clone(), r).await?;
+        let late = match n == "sdk.state" {
+            true => self.late.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(b) = late {
+            let rev = read.as_ref().map(|i| i.rev);
+            let put = self.inner.put_if(n, rev, b, StorePolicy::default());
+            put.await?;
+        }
+        Ok(read)
     }
     async fn put_if(
         &self,
@@ -1407,6 +1419,44 @@ async fn quote_makes_no_signature() {
             .any(|b| b.contains("eth_estimateGas") && b.contains(&sig)),
         "submit simulates the signed calldata"
     );
+}
+
+/// A self-relay's L1 cost is asked again at the submit, before the row is written: over as many bytes as the signed calldata has,
+/// and never over the signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_signature_leaves_for_the_l1_fee() {
+    let call = "0x00000000000000000000000000000000000000c8";
+    let oracle = "0x420000000000000000000000000000000000000f";
+    let words = format!("0x{:064x}{:064x}{:064x}", 7_000, 1, 1);
+    for (model, to, selector, answer) in [
+        (crate::L1Fee::InEstimate, call, "0x77d488a2", &words[..]),
+        (crate::L1Fee::OpStack, oracle, "0x49948e0e", &words[..66]),
+    ] {
+        let what = format!("{model:?}");
+        let t = setup(0, |pr, _| pr.l1_fee = Some(model)).await;
+        let answer = (to.into(), selector.into(), answer.into());
+        t.chain.lock().unwrap().answers.push(answer);
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+        let sig = signature_of(&p);
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+        t.chain.lock().unwrap().requests.clear();
+        let op = t.sdk.op().submit(p, q).await.unwrap();
+        sent_txs(&t, 1).await;
+        let wire = t.chain.lock().unwrap().requests.clone();
+        let asked: Vec<_> = wire.iter().filter(|b| b.contains(selector)).collect();
+        assert!(!asked.is_empty(), "{what}: asked at the submit");
+        assert!(!asked.iter().any(|b| b.contains(&sig)), "{what}: unsigned");
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        let size = format!("{:064x}", unhex(&row.calldata).unwrap().len());
+        if what == "InEstimate" {
+            assert!(asked.iter().all(|b| b.contains(&size)), "of its length");
+        }
+        // control: the simulation after the write carries it
+        assert!(wire
+            .iter()
+            .any(|b| b.contains("eth_estimateGas") && b.contains(&sig)));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -4944,12 +4994,164 @@ async fn taxpay_one_pending_row() {
         read_at: None,
         name: "zether:1".into(),
         seen: state::Past::default(),
+        told: state::Told::default(),
         record: None,
     };
     let put = state::put_new(&t.sdk, &new, None, Some(&paying));
     put.await.unwrap();
     assert!(state::row(&t.sdk, "own").await.is_err());
     assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
+/// OPL-0010, 8: a taxed payment's row is written only if every other payment of its reference was there at its prepare, by name and in
+/// whatever state since; one that spent nothing counts for nothing, nor does one of another reference, token or chain. The compare is
+/// on the state the write is made on: another process that writes such a payment after the first read is seen.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_compared_in_the_write() {
+    const STALE: &str = "PreparedStale";
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    let of = |op: String, name: String, batch: usize, id: usize| {
+        let mut r = base.clone();
+        (r.op, r.payment, r.batch) = (op, Some(name), batch.to_string());
+        (r.state, r.message["args"]) = ("signed".into(), json!({"payId": format!("0x{id:064x}")}));
+        r
+    };
+    // each case has a reference and two payments of its own
+    let pair = |i: usize, id: usize| {
+        (
+            of(format!("new{i}"), format!("zether:new{i}"), 2 * i, id),
+            of(
+                format!("other{i}"),
+                format!("zether:other{i}"),
+                2 * i + 1,
+                id,
+            ),
+        )
+    };
+    let put = async |new: &state::Row, told: &str| {
+        let name = new.payment.clone().unwrap();
+        let paying = state::Paying {
+            read_at: None,
+            seen: state::rows_and_past(&t.sdk, &name, None).await.unwrap().1,
+            name,
+            told: state::Told {
+                reference: Some("this reference".into()),
+                others: [(told.to_owned(), "of the review".to_owned())].into(),
+            },
+            record: None,
+        };
+        let done = code(state::put_new(&t.sdk, new, None, Some(&paying)).await);
+        let held = state::row(&t.sdk, &new.op).await.is_ok();
+        assert_eq!(held, done == "Ok", "{}: written", new.op);
+        done
+    };
+    type Edit = fn(&mut state::Row);
+    let cases: [(&str, Edit, bool, &str); 16] = [
+        ("signed", |_| {}, false, STALE),
+        ("sent", |r| r.state = "sent".into(), false, STALE),
+        ("landed", |r| r.state = "landed".into(), false, STALE),
+        ("spent", |r| r.state = "consumed".into(), false, STALE),
+        ("reverted", |r| r.state = "reverted".into(), false, STALE),
+        ("waits", |r| *r = pending(r, &r.op), false, STALE),
+        (
+            "of another account",
+            |r| r.from = OTHER.into(),
+            false,
+            STALE,
+        ),
+        ("of no payment", |r| r.payment = None, false, STALE),
+        ("told", |r| r.state = "sent".into(), true, "Ok"),
+        ("told, landed", |r| r.state = "landed".into(), true, "Ok"),
+        ("told, expired", |r| r.state = "expired".into(), true, "Ok"),
+        ("expired", |r| r.state = "expired".into(), false, "Ok"),
+        ("another token", |r| r.contract = OTHER.into(), false, "Ok"),
+        ("another chain", |r| r.chain = "far".into(), false, "Ok"),
+        (
+            "another reference",
+            |r| r.message["args"]["payId"] = json!(format!("0x{:064x}", 99)),
+            false,
+            "Ok",
+        ),
+        (
+            "of the same payment",
+            |r| r.payment = r.payment.take().map(|n| n.replace("other", "new")),
+            false,
+            "Ok",
+        ),
+    ];
+    for (i, (what, edit, told, want)) in cases.into_iter().enumerate() {
+        let (new, mut other) = pair(i, i + 1);
+        edit(&mut other);
+        state::force(&t.sdk, &other).await.unwrap();
+        let told = if told {
+            format!("zether:other{i}")
+        } else {
+            String::new()
+        };
+        assert_eq!(put(&new, &told).await, want, "{what}");
+    }
+    // no reference is no two payments' own
+    let (new, other) = pair(20, 0);
+    state::force(&t.sdk, &other).await.unwrap();
+    assert_eq!(put(&new, "").await, "Ok");
+    // one whose row the pruning took since: its stub has the reference's name, and none where it spent nothing
+    for (i, (end, told, want)) in [
+        ("landed", false, STALE),
+        ("consumed", false, STALE),
+        ("landed", true, "Ok"),
+        ("expired", false, "Ok"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (new, mut other) = pair(30 + i, 30 + i);
+        (other.state, other.ended_at) = (end.into(), Some(1));
+        other.reference = Some("this reference".into());
+        state::force(&t.sdk, &other).await.unwrap();
+        assert!(
+            state::row(&t.sdk, &other.op).await.is_err(),
+            "{end}: pruned"
+        );
+        let earlier = format!("zether:other{}", 30 + i);
+        let named = if told { earlier.as_str() } else { "" };
+        assert_eq!(put(&new, named).await, want, "{end}, told {told}");
+        // the next case has a store without this stub
+        let get = t.store.inner.get("sdk.state".into(), String::new());
+        let i = get.await.unwrap().unwrap();
+        let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+        (v["references"], v["rev"]) = (json!({}), json!(i.rev + 1));
+        let b = serde_json::to_vec(&v).unwrap();
+        let policy = crate::vault::StorePolicy::default();
+        let done = t
+            .store
+            .inner
+            .put_if("sdk.state".into(), Some(i.rev), b, policy);
+        done.await.unwrap();
+    }
+    // the write's own read is the one that looks
+    let (new, other) = pair(21, 21);
+    let name = new.payment.clone().unwrap();
+    let get = t.store.inner.get("sdk.state".into(), String::new());
+    let i = get.await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    let ops = v["ops"].as_array_mut().unwrap();
+    ops.push(serde_json::to_value(&other).unwrap());
+    v["rev"] = json!(i.rev + 1);
+    let paying = state::Paying {
+        read_at: None,
+        name,
+        seen: state::Past::default(),
+        told: state::Told::default(),
+        record: None,
+    };
+    *t.store.late.lock().unwrap() = Some(serde_json::to_vec(&v).unwrap());
+    let done = state::put_new(&t.sdk, &new, None, Some(&paying)).await;
+    assert_eq!(code(done), STALE);
+    assert!(state::row(&t.sdk, &other.op).await.is_ok());
+    assert!(state::row(&t.sdk, &new.op).await.is_err());
 }
 
 /// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another
@@ -5130,6 +5332,41 @@ async fn a_paid_payments_salts_outlive_the_unused_reads() {
     assert!(state::kept_tax(&t.sdk, "a").await.unwrap().is_some());
     assert!(state::kept_tax(&t.sdk, "b00").await.unwrap().is_none());
     assert!(state::kept_tax(&t.sdk, "b69").await.unwrap().is_some());
+}
+
+/// OPL-0010, 4: kept records are bounded by their bytes too: those of no row give way, never one of an operation that may land, and one
+/// written over is counted once.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_records_are_bounded_by_their_bytes() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let mut r = state::row(&t.sdk, &op).await.unwrap();
+    r.payment = Some("a".into());
+    state::put(&t.sdk, &r).await.unwrap();
+    let big = json!("x".repeat(500_000));
+    let put = async |name: &str, was: Option<&str>| {
+        state::keep_tax(&t.sdk, name, was, &big).await.unwrap();
+    };
+    let kept = async || {
+        let mut held = vec![];
+        for name in ["a", "b", "c", "d", "e", "f"] {
+            if state::kept_tax(&t.sdk, name).await.unwrap().is_some() {
+                held.push(name);
+            }
+        }
+        held
+    };
+    for name in ["a", "b", "c", "d"] {
+        put(name, None).await;
+    }
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "2,000,000 bytes fit");
+    put("d", Some(&big.to_string())).await;
+    assert_eq!(kept().await, ["a", "b", "c", "d"], "written over");
+    put("e", None).await;
+    assert_eq!(kept().await, ["a", "c", "d", "e"]);
+    put("f", None).await;
+    assert_eq!(kept().await, ["a", "d", "e", "f"]);
 }
 
 /// OPL-0010, 4: where every kept record has a row, one whose operations are decided gives way, and none of an operation that may still

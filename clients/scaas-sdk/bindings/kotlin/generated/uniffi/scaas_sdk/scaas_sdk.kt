@@ -1087,6 +1087,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over(
@@ -1152,6 +1154,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_ch
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_cancel_all(
 ): Int
@@ -1788,6 +1792,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(`ptr`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(`ptr`: Long,`received`: RustBuffer.ByValue,`invoice`: RustBuffer.ByValue,`opened`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_roll_over(`ptr`: Long,`r`: RustBuffer.ByValue,
@@ -1853,6 +1859,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(`p
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(`ptr`: Long,`credit`: RustBuffer.ByValue,`meant`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(`ptr`: Long,`r`: RustBuffer.ByValue,`reported`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_clone_dex(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
@@ -2908,6 +2916,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match() != 5346) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3005,6 +3016,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review() != 64749) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent() != 54375) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {
@@ -7218,6 +7232,8 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzTaxSellerMatch`(`received`: TaxReceived, `invoice`: TaxInvoice, `opened`: TaxOpened?): TaxSellerMatch
     
+    suspend fun `pqzTaxSent`(`r`: PqzTaxSentRequest): PqzTaxSent
+    
     suspend fun `preparePqzPrepareAcc`(`r`: PqzAccountOp): Prepared
     
     suspend fun `preparePqzRollOver`(`r`: PqzAccountOp): Prepared
@@ -7283,6 +7299,8 @@ public interface ConfidentialInterface {
     suspend fun `zetherTaxMatch`(`credit`: ZetherTaxReceived, `meant`: ZetherTaxMeant): ZetherTaxMatch
     
     suspend fun `zetherTaxReview`(`r`: ZetherTaxPayment, `reported`: kotlin.String?): ZetherTaxReview
+    
+    suspend fun `zetherTaxSent`(`r`: ZetherTaxSentRequest): ZetherTaxSent
     
     companion object
 }
@@ -7550,6 +7568,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeTaxSellerMatch.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzTaxSent`(`r`: PqzTaxSentRequest) : PqzTaxSent {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(
+                uniffiHandle,
+                FfiConverterTypePqzTaxSentRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzTaxSent.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -8243,6 +8282,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeZetherTaxReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxSent`(`r`: ZetherTaxSentRequest) : ZetherTaxSent {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxSentRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherTaxSent.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -23796,9 +23856,10 @@ data class PqzTaxPayment (
     var `readAgreed`: kotlin.Boolean
     , 
     /**
-     * the person saw that this reference, or this payment, is already paid and goes on
+     * the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+     * goes on
      */
-    var `paidConfirmed`: kotlin.Boolean
+    var `paidConfirmed`: List<kotlin.String>
     
 ){
     
@@ -23829,7 +23890,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
@@ -23848,7 +23909,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterSequenceString.allocationSize(value.`readWith`) +
             FfiConverterBoolean.allocationSize(value.`readAgreed`) +
-            FfiConverterBoolean.allocationSize(value.`paidConfirmed`)
+            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`)
     )
 
     override fun write(value: PqzTaxPayment, buf: ByteBuffer) {
@@ -23866,7 +23927,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterSequenceString.write(value.`readWith`, buf)
             FfiConverterBoolean.write(value.`readAgreed`, buf)
-            FfiConverterBoolean.write(value.`paidConfirmed`, buf)
+            FfiConverterSequenceString.write(value.`paidConfirmed`, buf)
     }
 }
 
@@ -24045,9 +24106,18 @@ data class PqzTaxReview (
     , 
     /**
      * what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-     * seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+     * seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+     * `warning.paid`, what was handed back of `paid`
      */
     var `warnings`: List<ReviewField>
+    , 
+    /**
+     * the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+     * back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+     * operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+     * payment's own name
+     */
+    var `paid`: List<kotlin.String>
     
 ){
     
@@ -24066,17 +24136,289 @@ public object FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview>
         return PqzTaxReview(
             FfiConverterOptionalTypeTaxFit.read(buf),
             FfiConverterSequenceTypeReviewField.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
     override fun allocationSize(value: PqzTaxReview) = (
             FfiConverterOptionalTypeTaxFit.allocationSize(value.`fit`) +
-            FfiConverterSequenceTypeReviewField.allocationSize(value.`warnings`)
+            FfiConverterSequenceTypeReviewField.allocationSize(value.`warnings`) +
+            FfiConverterSequenceString.allocationSize(value.`paid`)
     )
 
     override fun write(value: PqzTaxReview, buf: ByteBuffer) {
             FfiConverterOptionalTypeTaxFit.write(value.`fit`, buf)
             FfiConverterSequenceTypeReviewField.write(value.`warnings`, buf)
+            FfiConverterSequenceString.write(value.`paid`, buf)
+    }
+}
+
+
+
+/**
+ * The taxed payments between `from` and `next`, a payment from the pool not among them.
+ */
+data class PqzTaxSent (
+    var `payments`: List<PqzTaxSentPayment>
+    , 
+    /**
+     * counters whose words do not hold together, or that this holder's key did not make: named, never a value
+     */
+    var `refused`: List<kotlin.ULong>
+    , 
+    /**
+     * what the next call takes as `from`
+     */
+    var `next`: kotlin.ULong
+    , 
+    /**
+     * the holder's last counter is read
+     */
+    var `complete`: kotlin.Boolean
+    , 
+    /**
+     * the final block all of it was read at
+     */
+    var `block`: kotlin.ULong
+    , 
+    var `blockHash`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzTaxSent: FfiConverterRustBuffer<PqzTaxSent> {
+    override fun read(buf: ByteBuffer): PqzTaxSent {
+        return PqzTaxSent(
+            FfiConverterSequenceTypePqzTaxSentPayment.read(buf),
+            FfiConverterSequenceULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzTaxSent) = (
+            FfiConverterSequenceTypePqzTaxSentPayment.allocationSize(value.`payments`) +
+            FfiConverterSequenceULong.allocationSize(value.`refused`) +
+            FfiConverterULong.allocationSize(value.`next`) +
+            FfiConverterBoolean.allocationSize(value.`complete`) +
+            FfiConverterULong.allocationSize(value.`block`) +
+            FfiConverterString.allocationSize(value.`blockHash`)
+    )
+
+    override fun write(value: PqzTaxSent, buf: ByteBuffer) {
+            FfiConverterSequenceTypePqzTaxSentPayment.write(value.`payments`, buf)
+            FfiConverterSequenceULong.write(value.`refused`, buf)
+            FfiConverterULong.write(value.`next`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+            FfiConverterULong.write(value.`block`, buf)
+            FfiConverterString.write(value.`blockHash`, buf)
+    }
+}
+
+
+
+/**
+ * What a payment's memo says it moved: decimal, in shielded units.
+ */
+data class PqzTaxSentAmounts (
+    var `net`: kotlin.String
+    , 
+    var `tax`: kotlin.String
+    , 
+    var `hiddenFee`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzTaxSentAmounts: FfiConverterRustBuffer<PqzTaxSentAmounts> {
+    override fun read(buf: ByteBuffer): PqzTaxSentAmounts {
+        return PqzTaxSentAmounts(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzTaxSentAmounts) = (
+            FfiConverterString.allocationSize(value.`net`) +
+            FfiConverterString.allocationSize(value.`tax`) +
+            FfiConverterString.allocationSize(value.`hiddenFee`)
+    )
+
+    override fun write(value: PqzTaxSentAmounts, buf: ByteBuffer) {
+            FfiConverterString.write(value.`net`, buf)
+            FfiConverterString.write(value.`tax`, buf)
+            FfiConverterString.write(value.`hiddenFee`, buf)
+    }
+}
+
+
+
+/**
+ * One taxed payment the holder made, as its record and its key say. The holder's key vouches for `send_counter` and
+ * `balance_left` alone. The parties, `tax_class`, `pay_id` and `amounts` are as good as the nodes that answered: the memo has no
+ * tag of its own, so a node that lies can show others. Where they decide something, read by the agreement of nodes (the chain
+ * profile's majority option).
+ */
+data class PqzTaxSentPayment (
+    var `sendCounter`: kotlin.ULong
+    , 
+    var `entryRef`: kotlin.String
+    , 
+    var `taxClass`: kotlin.UByte
+    , 
+    var `payee`: kotlin.String
+    , 
+    var `taxAccount`: kotlin.String
+    , 
+    /**
+     * `None`: no hidden fee
+     */
+    var `feePayee`: kotlin.String?
+    , 
+    var `payId`: kotlin.String
+    , 
+    /**
+     * the balance the payment left, decimal, in shielded units
+     */
+    var `balanceLeft`: kotlin.String
+    , 
+    /**
+     * `None`: the token keeps no memo, or this one does not name the payment's parties
+     */
+    var `amounts`: PqzTaxSentAmounts?
+    , 
+    var `reference`: TaxSentReference
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzTaxSentPayment: FfiConverterRustBuffer<PqzTaxSentPayment> {
+    override fun read(buf: ByteBuffer): PqzTaxSentPayment {
+        return PqzTaxSentPayment(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypePqzTaxSentAmounts.read(buf),
+            FfiConverterTypeTaxSentReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzTaxSentPayment) = (
+            FfiConverterULong.allocationSize(value.`sendCounter`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterUByte.allocationSize(value.`taxClass`) +
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`taxAccount`) +
+            FfiConverterOptionalString.allocationSize(value.`feePayee`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterString.allocationSize(value.`balanceLeft`) +
+            FfiConverterOptionalTypePqzTaxSentAmounts.allocationSize(value.`amounts`) +
+            FfiConverterTypeTaxSentReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: PqzTaxSentPayment, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`sendCounter`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterUByte.write(value.`taxClass`, buf)
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`taxAccount`, buf)
+            FfiConverterOptionalString.write(value.`feePayee`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterString.write(value.`balanceLeft`, buf)
+            FfiConverterOptionalTypePqzTaxSentAmounts.write(value.`amounts`, buf)
+            FfiConverterTypeTaxSentReference.write(value.`reference`, buf)
+    }
+}
+
+
+
+/**
+ * The taxed payments of one PQZ holder to list, by its own send counter.
+ */
+data class PqzTaxSentRequest (
+    /**
+     * the holder's UA key
+     */
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the first counter to read: 0 after a restore, then the last answer's `next`
+     */
+    var `from`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzTaxSentRequest: FfiConverterRustBuffer<PqzTaxSentRequest> {
+    override fun read(buf: ByteBuffer): PqzTaxSentRequest {
+        return PqzTaxSentRequest(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzTaxSentRequest) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`from`)
+    )
+
+    override fun write(value: PqzTaxSentRequest, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`from`, buf)
     }
 }
 
@@ -35834,6 +36176,248 @@ public object FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxR
 
 
 /**
+ * The taxed payments between `from` and `next`, a payment from the pool not among them.
+ */
+data class ZetherTaxSent (
+    var `payments`: List<ZetherTaxSentPayment>
+    , 
+    /**
+     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+     */
+    var `refused`: List<kotlin.ULong>
+    , 
+    /**
+     * what the next call takes as `from`
+     */
+    var `next`: kotlin.ULong
+    , 
+    /**
+     * the account's last counter is read
+     */
+    var `complete`: kotlin.Boolean
+    , 
+    /**
+     * the final block all of it was read at
+     */
+    var `block`: kotlin.ULong
+    , 
+    var `blockHash`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxSent: FfiConverterRustBuffer<ZetherTaxSent> {
+    override fun read(buf: ByteBuffer): ZetherTaxSent {
+        return ZetherTaxSent(
+            FfiConverterSequenceTypeZetherTaxSentPayment.read(buf),
+            FfiConverterSequenceULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxSent) = (
+            FfiConverterSequenceTypeZetherTaxSentPayment.allocationSize(value.`payments`) +
+            FfiConverterSequenceULong.allocationSize(value.`refused`) +
+            FfiConverterULong.allocationSize(value.`next`) +
+            FfiConverterBoolean.allocationSize(value.`complete`) +
+            FfiConverterULong.allocationSize(value.`block`) +
+            FfiConverterString.allocationSize(value.`blockHash`)
+    )
+
+    override fun write(value: ZetherTaxSent, buf: ByteBuffer) {
+            FfiConverterSequenceTypeZetherTaxSentPayment.write(value.`payments`, buf)
+            FfiConverterSequenceULong.write(value.`refused`, buf)
+            FfiConverterULong.write(value.`next`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+            FfiConverterULong.write(value.`block`, buf)
+            FfiConverterString.write(value.`blockHash`, buf)
+    }
+}
+
+
+
+/**
+ * One taxed payment the account made, as its record and its key say. Amounts are decimal, in shielded units.
+ */
+data class ZetherTaxSentPayment (
+    var `sendCounter`: kotlin.ULong
+    , 
+    var `entryRef`: kotlin.String
+    , 
+    var `taxClass`: kotlin.UByte
+    , 
+    var `payee`: kotlin.String
+    , 
+    var `taxAccount`: kotlin.String
+    , 
+    /**
+     * `None`: no hidden fee
+     */
+    var `feePayee`: kotlin.String?
+    , 
+    var `payId`: kotlin.String
+    , 
+    var `net`: kotlin.String
+    , 
+    var `tax`: kotlin.String
+    , 
+    var `hiddenFee`: kotlin.String
+    , 
+    /**
+     * what the envelopes to the payee and to the tax account hold
+     */
+    var `payeeReference`: TaxSentReference
+    , 
+    var `taxReference`: TaxSentReference
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSentPayment> {
+    override fun read(buf: ByteBuffer): ZetherTaxSentPayment {
+        return ZetherTaxSentPayment(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeTaxSentReference.read(buf),
+            FfiConverterTypeTaxSentReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxSentPayment) = (
+            FfiConverterULong.allocationSize(value.`sendCounter`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterUByte.allocationSize(value.`taxClass`) +
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`taxAccount`) +
+            FfiConverterOptionalString.allocationSize(value.`feePayee`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterString.allocationSize(value.`net`) +
+            FfiConverterString.allocationSize(value.`tax`) +
+            FfiConverterString.allocationSize(value.`hiddenFee`) +
+            FfiConverterTypeTaxSentReference.allocationSize(value.`payeeReference`) +
+            FfiConverterTypeTaxSentReference.allocationSize(value.`taxReference`)
+    )
+
+    override fun write(value: ZetherTaxSentPayment, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`sendCounter`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterUByte.write(value.`taxClass`, buf)
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`taxAccount`, buf)
+            FfiConverterOptionalString.write(value.`feePayee`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterString.write(value.`net`, buf)
+            FfiConverterString.write(value.`tax`, buf)
+            FfiConverterString.write(value.`hiddenFee`, buf)
+            FfiConverterTypeTaxSentReference.write(value.`payeeReference`, buf)
+            FfiConverterTypeTaxSentReference.write(value.`taxReference`, buf)
+    }
+}
+
+
+
+/**
+ * The taxed payments of one Zether account to list, by its own send counter.
+ */
+data class ZetherTaxSentRequest (
+    var `seed`: kotlin.String
+    , 
+    var `account`: kotlin.UInt
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the first counter to read: 0 after a restore, then the last answer's `next`
+     */
+    var `from`: kotlin.ULong
+    , 
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    var `tableBits`: kotlin.UInt?
+    , 
+    var `boundBits`: kotlin.UInt?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxSentRequest: FfiConverterRustBuffer<ZetherTaxSentRequest> {
+    override fun read(buf: ByteBuffer): ZetherTaxSentRequest {
+        return ZetherTaxSentRequest(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxSentRequest) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`from`) +
+            FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+    )
+
+    override fun write(value: ZetherTaxSentRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`account`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`from`, buf)
+            FfiConverterOptionalUInt.write(value.`tableBits`, buf)
+            FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+    }
+}
+
+
+
+/**
  * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
  * UA), the proof valid until block `valid_until_block`.
  */
@@ -40384,7 +40968,8 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
     /**
      * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
-     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
+     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19). A taxed payment, and the list of those made, answers
+     * it too for a token with its own key and no opening: no call takes the holder's acceptance of that key yet.
      */
         class PqzOpeningUnsupported(message: String) : SdkException(message)
         
@@ -40683,11 +41268,6 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class InvoiceUnsigned(message: String) : SdkException(message)
         
     /**
-     * a payment under a reference this wallet has already paid: built only once the person has confirmed it
-     */
-        class PayIdPaid(message: String) : SdkException(message)
-        
-    /**
      * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
      */
         class TaxReadUnconfirmed(message: String) : SdkException(message)
@@ -40843,6 +41423,12 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class TxExceedsChainLimit(message: String) : SdkException(message)
         
     /**
+     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
+     * it. The operations that say so, all of which are handed back (OPL-0010, 8).
+     */
+        class PayIdPaid(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -40985,44 +41571,44 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             118 -> SdkException.QrAmountNotAllowed(FfiConverterString.read(buf))
             119 -> SdkException.QrAmountNotScaled(FfiConverterString.read(buf))
             120 -> SdkException.InvoiceUnsigned(FfiConverterString.read(buf))
-            121 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
-            122 -> SdkException.TaxReadUnconfirmed(FfiConverterString.read(buf))
-            123 -> SdkException.PoolSpendEventUnknown(FfiConverterString.read(buf))
-            124 -> SdkException.AnonDepositUnavailable(FfiConverterString.read(buf))
-            125 -> SdkException.AnonPayeeDepositUnfit(FfiConverterString.read(buf))
-            126 -> SdkException.AnonBlockTooSmall(FfiConverterString.read(buf))
-            127 -> SdkException.AnonContinuationUnfit(FfiConverterString.read(buf))
-            128 -> SdkException.AnonExitUnfit(FfiConverterString.read(buf))
-            129 -> SdkException.NoFittingPath(FfiConverterString.read(buf))
-            130 -> SdkException.RecipientUnverified(FfiConverterString.read(buf))
-            131 -> SdkException.ProofNotValid(FfiConverterString.read(buf))
-            132 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
-            133 -> SdkException.AuditorNotListed(FfiConverterString.read(buf))
-            134 -> SdkException.AuditorNotAssigned(FfiConverterString.read(buf))
-            135 -> SdkException.PaymentLanded(FfiConverterString.read(buf))
-            136 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
-            137 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
-            138 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
-            139 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
-            140 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
-            141 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
-            142 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
-            143 -> SdkException.AspListRefused(FfiConverterString.read(buf))
-            144 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
-            145 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
-            146 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
-            147 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
-            148 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
-            149 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
-            150 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
-            151 -> SdkException.TaxRefusalStands(FfiConverterString.read(buf))
-            152 -> SdkException.RollOverNeeded(FfiConverterString.read(buf))
-            153 -> SdkException.PoolReleaseUnsupported(FfiConverterString.read(buf))
-            154 -> SdkException.PoolIndexRefused(FfiConverterString.read(buf))
-            155 -> SdkException.PaymentNonceSpent(FfiConverterString.read(buf))
-            156 -> SdkException.StateFull(FfiConverterString.read(buf))
-            157 -> SdkException.Tax(FfiConverterString.read(buf))
-            158 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            121 -> SdkException.TaxReadUnconfirmed(FfiConverterString.read(buf))
+            122 -> SdkException.PoolSpendEventUnknown(FfiConverterString.read(buf))
+            123 -> SdkException.AnonDepositUnavailable(FfiConverterString.read(buf))
+            124 -> SdkException.AnonPayeeDepositUnfit(FfiConverterString.read(buf))
+            125 -> SdkException.AnonBlockTooSmall(FfiConverterString.read(buf))
+            126 -> SdkException.AnonContinuationUnfit(FfiConverterString.read(buf))
+            127 -> SdkException.AnonExitUnfit(FfiConverterString.read(buf))
+            128 -> SdkException.NoFittingPath(FfiConverterString.read(buf))
+            129 -> SdkException.RecipientUnverified(FfiConverterString.read(buf))
+            130 -> SdkException.ProofNotValid(FfiConverterString.read(buf))
+            131 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
+            132 -> SdkException.AuditorNotListed(FfiConverterString.read(buf))
+            133 -> SdkException.AuditorNotAssigned(FfiConverterString.read(buf))
+            134 -> SdkException.PaymentLanded(FfiConverterString.read(buf))
+            135 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
+            136 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
+            137 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
+            138 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
+            139 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
+            140 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
+            141 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
+            142 -> SdkException.AspListRefused(FfiConverterString.read(buf))
+            143 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
+            144 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
+            145 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
+            146 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
+            147 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
+            148 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
+            149 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
+            150 -> SdkException.TaxRefusalStands(FfiConverterString.read(buf))
+            151 -> SdkException.RollOverNeeded(FfiConverterString.read(buf))
+            152 -> SdkException.PoolReleaseUnsupported(FfiConverterString.read(buf))
+            153 -> SdkException.PoolIndexRefused(FfiConverterString.read(buf))
+            154 -> SdkException.PaymentNonceSpent(FfiConverterString.read(buf))
+            155 -> SdkException.StateFull(FfiConverterString.read(buf))
+            156 -> SdkException.Tax(FfiConverterString.read(buf))
+            157 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            158 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
             159 -> SdkException.Ua(FfiConverterString.read(buf))
             160 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -41516,155 +42102,155 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(120)
                 Unit
             }
-            is SdkException.PayIdPaid -> {
+            is SdkException.TaxReadUnconfirmed -> {
                 buf.putInt(121)
                 Unit
             }
-            is SdkException.TaxReadUnconfirmed -> {
+            is SdkException.PoolSpendEventUnknown -> {
                 buf.putInt(122)
                 Unit
             }
-            is SdkException.PoolSpendEventUnknown -> {
+            is SdkException.AnonDepositUnavailable -> {
                 buf.putInt(123)
                 Unit
             }
-            is SdkException.AnonDepositUnavailable -> {
+            is SdkException.AnonPayeeDepositUnfit -> {
                 buf.putInt(124)
                 Unit
             }
-            is SdkException.AnonPayeeDepositUnfit -> {
+            is SdkException.AnonBlockTooSmall -> {
                 buf.putInt(125)
                 Unit
             }
-            is SdkException.AnonBlockTooSmall -> {
+            is SdkException.AnonContinuationUnfit -> {
                 buf.putInt(126)
                 Unit
             }
-            is SdkException.AnonContinuationUnfit -> {
+            is SdkException.AnonExitUnfit -> {
                 buf.putInt(127)
                 Unit
             }
-            is SdkException.AnonExitUnfit -> {
+            is SdkException.NoFittingPath -> {
                 buf.putInt(128)
                 Unit
             }
-            is SdkException.NoFittingPath -> {
+            is SdkException.RecipientUnverified -> {
                 buf.putInt(129)
                 Unit
             }
-            is SdkException.RecipientUnverified -> {
+            is SdkException.ProofNotValid -> {
                 buf.putInt(130)
                 Unit
             }
-            is SdkException.ProofNotValid -> {
+            is SdkException.HandoffMismatch -> {
                 buf.putInt(131)
                 Unit
             }
-            is SdkException.HandoffMismatch -> {
+            is SdkException.AuditorNotListed -> {
                 buf.putInt(132)
                 Unit
             }
-            is SdkException.AuditorNotListed -> {
+            is SdkException.AuditorNotAssigned -> {
                 buf.putInt(133)
                 Unit
             }
-            is SdkException.AuditorNotAssigned -> {
+            is SdkException.PaymentLanded -> {
                 buf.putInt(134)
                 Unit
             }
-            is SdkException.PaymentLanded -> {
+            is SdkException.KemKeyNotOwn -> {
                 buf.putInt(135)
                 Unit
             }
-            is SdkException.KemKeyNotOwn -> {
+            is SdkException.KemVersionDedicated -> {
                 buf.putInt(136)
                 Unit
             }
-            is SdkException.KemVersionDedicated -> {
+            is SdkException.KemDedicationsUnconfirmed -> {
                 buf.putInt(137)
                 Unit
             }
-            is SdkException.KemDedicationsUnconfirmed -> {
+            is SdkException.AnonRequestForeign -> {
                 buf.putInt(138)
                 Unit
             }
-            is SdkException.AnonRequestForeign -> {
+            is SdkException.AnonRequestNone -> {
                 buf.putInt(139)
                 Unit
             }
-            is SdkException.AnonRequestNone -> {
+            is SdkException.AnonRequestUnverified -> {
                 buf.putInt(140)
                 Unit
             }
-            is SdkException.AnonRequestUnverified -> {
+            is SdkException.KemHashMismatch -> {
                 buf.putInt(141)
                 Unit
             }
-            is SdkException.KemHashMismatch -> {
+            is SdkException.AspListRefused -> {
                 buf.putInt(142)
                 Unit
             }
-            is SdkException.AspListRefused -> {
+            is SdkException.OpeningRefused -> {
                 buf.putInt(143)
                 Unit
             }
-            is SdkException.OpeningRefused -> {
+            is SdkException.CustodyAttestationRefused -> {
                 buf.putInt(144)
                 Unit
             }
-            is SdkException.CustodyAttestationRefused -> {
+            is SdkException.AnonTierRefused -> {
                 buf.putInt(145)
                 Unit
             }
-            is SdkException.AnonTierRefused -> {
+            is SdkException.RegistryReleaseUnsupported -> {
                 buf.putInt(146)
                 Unit
             }
-            is SdkException.RegistryReleaseUnsupported -> {
+            is SdkException.ViewKeyCheckUnconfirmed -> {
                 buf.putInt(147)
                 Unit
             }
-            is SdkException.ViewKeyCheckUnconfirmed -> {
+            is SdkException.AnonRecipientKeyMismatch -> {
                 buf.putInt(148)
                 Unit
             }
-            is SdkException.AnonRecipientKeyMismatch -> {
+            is SdkException.NoFreeRelayer -> {
                 buf.putInt(149)
                 Unit
             }
-            is SdkException.NoFreeRelayer -> {
+            is SdkException.TaxRefusalStands -> {
                 buf.putInt(150)
                 Unit
             }
-            is SdkException.TaxRefusalStands -> {
+            is SdkException.RollOverNeeded -> {
                 buf.putInt(151)
                 Unit
             }
-            is SdkException.RollOverNeeded -> {
+            is SdkException.PoolReleaseUnsupported -> {
                 buf.putInt(152)
                 Unit
             }
-            is SdkException.PoolReleaseUnsupported -> {
+            is SdkException.PoolIndexRefused -> {
                 buf.putInt(153)
                 Unit
             }
-            is SdkException.PoolIndexRefused -> {
+            is SdkException.PaymentNonceSpent -> {
                 buf.putInt(154)
                 Unit
             }
-            is SdkException.PaymentNonceSpent -> {
+            is SdkException.StateFull -> {
                 buf.putInt(155)
                 Unit
             }
-            is SdkException.StateFull -> {
+            is SdkException.Tax -> {
                 buf.putInt(156)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(157)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.PayIdPaid -> {
                 buf.putInt(158)
                 Unit
             }
@@ -43004,6 +43590,102 @@ public object FfiConverterTypeTaxKnown : FfiConverterRustBuffer<TaxKnown>{
 
 
 /**
+ * The reference of a payment its payer lists again, as its envelope or sealed form still holds it.
+ */
+sealed class TaxSentReference {
+    
+    /**
+     * the payment carries none
+     */
+    object NoEnvelope : TaxSentReference()
+    
+    
+    /**
+     * it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
+     */
+    object Unavailable : TaxSentReference()
+    
+    
+    data class Opened(
+        val `reference`: uniffi.scaas_sdk.InvoiceReference) : TaxSentReference()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxSentReference : FfiConverterRustBuffer<TaxSentReference>{
+    override fun read(buf: ByteBuffer): TaxSentReference {
+        return when(buf.getInt()) {
+            1 -> TaxSentReference.NoEnvelope
+            2 -> TaxSentReference.Unavailable
+            3 -> TaxSentReference.Opened(
+                FfiConverterTypeInvoiceReference.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: TaxSentReference) = when(value) {
+        is TaxSentReference.NoEnvelope -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is TaxSentReference.Unavailable -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is TaxSentReference.Opened -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeInvoiceReference.allocationSize(value.`reference`)
+            )
+        }
+    }
+
+    override fun write(value: TaxSentReference, buf: ByteBuffer) {
+        when(value) {
+            is TaxSentReference.NoEnvelope -> {
+                buf.putInt(1)
+                Unit
+            }
+            is TaxSentReference.Unavailable -> {
+                buf.putInt(2)
+                Unit
+            }
+            is TaxSentReference.Opened -> {
+                buf.putInt(3)
+                FfiConverterTypeInvoiceReference.write(value.`reference`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
  */
 sealed class Unlock: Disposable  {
@@ -44276,6 +44958,38 @@ public object FfiConverterOptionalTypePqzHiddenFee: FfiConverterRustBuffer<PqzHi
         } else {
             buf.put(1)
             FfiConverterTypePqzHiddenFee.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzTaxSentAmounts: FfiConverterRustBuffer<PqzTaxSentAmounts?> {
+    override fun read(buf: ByteBuffer): PqzTaxSentAmounts? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzTaxSentAmounts.read(buf)
+    }
+
+    override fun allocationSize(value: PqzTaxSentAmounts?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzTaxSentAmounts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzTaxSentAmounts?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzTaxSentAmounts.write(value, buf)
         }
     }
 }
@@ -45738,6 +46452,34 @@ public object FfiConverterSequenceTypePqzTaxChange: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypePqzTaxSentPayment: FfiConverterRustBuffer<List<PqzTaxSentPayment>> {
+    override fun read(buf: ByteBuffer): List<PqzTaxSentPayment> {
+        val len = buf.getInt()
+        return List<PqzTaxSentPayment>(len) {
+            FfiConverterTypePqzTaxSentPayment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzTaxSentPayment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzTaxSentPayment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzTaxSentPayment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzTaxSentPayment.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePublicWrapFacts: FfiConverterRustBuffer<List<PublicWrapFacts>> {
     override fun read(buf: ByteBuffer): List<PublicWrapFacts> {
         val len = buf.getInt()
@@ -46120,6 +46862,34 @@ public object FfiConverterSequenceTypeZetherTaxReceived: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeZetherTaxReceived.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeZetherTaxSentPayment: FfiConverterRustBuffer<List<ZetherTaxSentPayment>> {
+    override fun read(buf: ByteBuffer): List<ZetherTaxSentPayment> {
+        val len = buf.getInt()
+        return List<ZetherTaxSentPayment>(len) {
+            FfiConverterTypeZetherTaxSentPayment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ZetherTaxSentPayment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeZetherTaxSentPayment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ZetherTaxSentPayment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeZetherTaxSentPayment.write(it, buf)
         }
     }
 }

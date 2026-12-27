@@ -70,7 +70,7 @@ contract PoolWithdrawTaxGasTest is PoolTaxEntryBase {
     }
 
     /// P18: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the
-    /// dearest circuit and tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN`.
+    /// dearest circuit and tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN` (CI: contract-evm-pins).
     function test_localChain_publicFee() public {
         _localChain("pool_public_fee", "c15_t2_bounds");
     }
@@ -92,12 +92,51 @@ contract PoolWithdrawTaxGasTest is PoolTaxEntryBase {
     /// The SDK's rows (`sdk_gas/ZetherToken.json`): two and three legs on each circuit, and the dearest form with both envelopes.
     function test_sdkGas_payWithTax() public {
         string[5] memory names = ["c8_t1", "c8_t1_c", "c15_t1", "c15_t1_c", "c15_t2_bounds_d_env2"];
-        uint256 snap = vm.snapshotState();
         for (uint256 i; i < 5; ++i) {
-            TCall memory c = _ready(names[i]);
-            _pay(c);
-            poolGasRow(string.concat("zether_mtxPoolPayWithTax_fresh_", names[i]), _data(c));
-            vm.revertToState(snap);
+            _sdkRow(names[i]);
         }
+    }
+
+    /// The SDK's rows of every form a payment takes on each circuit (`_sdkForms`), 39 each after the 30 above, 13 a number of
+    /// envelopes.
+    function test_sdkGas_payWithTax_c8_env0() public {
+        _sdkRows(0, "c8_t3_ref0");
+    }
+
+    function test_sdkGas_payWithTax_c8_env1() public {
+        _sdkRows(1, "c8_t3_ref1");
+    }
+
+    function test_sdkGas_payWithTax_c8_env2() public {
+        _sdkRows(2, "c8_t3_ref2");
+    }
+
+    function test_sdkGas_payWithTax_c15_env0() public {
+        _sdkRows(3, "c15_t3_ref0");
+    }
+
+    function test_sdkGas_payWithTax_c15_env1() public {
+        _sdkRows(4, "c15_t3_ref1");
+    }
+
+    function test_sdkGas_payWithTax_c15_env2() public {
+        _sdkRows(5, "c15_t3_ref2");
+    }
+
+    function _sdkRows(uint256 group, string memory first) internal {
+        assertEq(trows.length, 30 + 6 * 13, "the scenario's rows");
+        uint256 from = 30 + group * 13;
+        assertEq(trows[from].name, first, "the group's rows");
+        for (uint256 i = from; i < from + 13; ++i) {
+            _sdkRow(trows[i].name);
+        }
+    }
+
+    function _sdkRow(string memory name) internal {
+        uint256 snap = vm.snapshotState();
+        TCall memory c = _ready(name);
+        _pay(c);
+        poolGasRow(string.concat("zether_mtxPoolPayWithTax_fresh_", name), _data(c));
+        vm.revertToState(snap);
     }
 }

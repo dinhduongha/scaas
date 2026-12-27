@@ -356,7 +356,8 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
-     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
+     * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19). A taxed payment, and the list of those made, answers
+     * it too for a token with its own key and no opening: no call takes the holder's acceptance of that key yet.
      */
     public static class PqzOpeningUnsupported extends SdkException {
       public PqzOpeningUnsupported(java.lang.String message) {
@@ -927,15 +928,6 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * a payment under a reference this wallet has already paid: built only once the person has confirmed it
-     */
-    public static class PayIdPaid extends SdkException {
-      public PayIdPaid(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
      * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
      */
     public static class TaxReadUnconfirmed extends SdkException {
@@ -1234,6 +1226,16 @@ public class SdkException extends java.lang.Exception {
      */
     public static class TxExceedsChainLimit extends SdkException {
       public TxExceedsChainLimit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
+     * it. The operations that say so, all of which are handed back (OPL-0010, 8).
+     */
+    public static class PayIdPaid extends SdkException {
+      public PayIdPaid(java.lang.String message) {
         super(message);
       }
     }

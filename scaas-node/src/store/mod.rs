@@ -981,10 +981,7 @@ pub trait Backend: Send + Sync {
 }
 
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    crate::submit::since_epoch().as_millis() as i64
 }
 
 /// Janitor: `check_owner` mỗi `check_every` (A1.1, 2 s ở `main.rs`), purge mỗi `purge_every` (60 s). Mất quyền

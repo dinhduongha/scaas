@@ -809,7 +809,7 @@ fn ours(m: &MetaRef, to: Address, relayer: Address, lane: Address) -> bool {
 
 #[cfg(test)]
 thread_local! {
-    /// A test's pinned clock for [`now`] (a deadline boundary, cx B-2); `None`: the system clock.
+    /// A test's pinned clock for [`now`] (a deadline boundary, cx B-2); `None`: [`since_epoch`].
     pub(crate) static CLOCK: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
@@ -818,10 +818,23 @@ pub fn now() -> u64 {
     if let Some(t) = CLOCK.with(|c| c.get()) {
         return t;
     }
+    since_epoch().as_secs()
+}
+
+/// The machine's clock, as the time since the epoch; 0 before it.
+#[cfg(not(test))]
+pub(crate) fn since_epoch() -> Duration {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .unwrap_or_default()
+}
+
+/// The unit tests' clock: it runs from a fixed day before 1800000300 (2027-01-15), the deadline that the signed vectors carry,
+/// so that no test turns red by the day it runs on.
+#[cfg(test)]
+pub(crate) fn since_epoch() -> Duration {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    Duration::from_secs(1_799_000_000) + START.get_or_init(std::time::Instant::now).elapsed()
 }
 
 pub struct Submitter {
