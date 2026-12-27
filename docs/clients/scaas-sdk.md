@@ -846,7 +846,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. The request names the note's position
   as the note list showed it (`position`), compared at the first call too, before any proof: another one is refused as a spent
   note is, so the same request sent twice is never a second payment. One built for a gateway and sent by an own account goes by
-  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account, its fee still that gateway's.
+  `Op::submit_linked` or `Op::resend_linked`, on the confirmation that names the paying account, its fee still that gateway's; the
+  account that already sent it may resend it by the plain `Op::resend` too, asked nothing a second time.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
   confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
   past at a final block, or the attempt's last block is; one refused before it was sent holds nothing; a further attempt through a gateway, after one that was sent, carries the same nullifier,
@@ -903,7 +904,7 @@ known then, so it is refused only where both of its rows are above a cap. The ow
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
   profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
-  `GasAboveTxCap`; an operation that a rule holds to the block share is held to it here too, `GasAboveBlockShare`.
+  `GasAboveTxCap`, the one name this check gives: the block share is held at the quote of the operation whose rule names it.
   Nothing is decrypted, proved, kept or sent.
 - **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
   the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
