@@ -2743,7 +2743,9 @@ impl Submitter {
     async fn fail(&self, w: &Work, reason: String) {
         let v = match guard::consumed(&self.chain, w).await {
             Ok(Some(used)) => guard::landed(w, used),
-            Ok(None) => guard::Verdict::Dead(reason),
+            Ok(None) => guard::waits(&self.chain, w, &reason, Some(&self.sent_before(w)))
+                .await
+                .unwrap_or(guard::Verdict::Dead(reason)),
             Err(e) if e.is::<NoReading>() => self.unread(w, format!("{reason}; {e:#}")),
             Err(e) => guard::Verdict::Hold(
                 format!("{}: {e:#}; {reason}", w.mark_view()),
@@ -3556,7 +3558,9 @@ pub(crate) mod tests {
         mtx_nonce: Option<u64>,
         /// The contract has no `mtxNonce`.
         no_nonce: bool,
-        /// `mtxNonce` asked, answered or not.
+        /// The pending state's `mtxNonce` is used: a transaction in the pool holds it.
+        pool_used: bool,
+        /// `mtxNonce` asked at a block, answered or not.
         nonce_reads: usize,
         /// From this read on (the first is 1; 0: never) the nonce is used: another relayer landed the op.
         used_from_read: usize,
@@ -4177,10 +4181,14 @@ pub(crate) mod tests {
                 "eth_call" => {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
                     let sel = alloy::hex::decode(&input[2..10]).unwrap();
-                    e.nonce_reads += usize::from(sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR);
+                    let nonce = sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR;
+                    let pending = nonce && p[1] == "pending";
+                    e.nonce_reads += usize::from(nonce && !pending);
                     let to = p[0]["to"].as_str().and_then(|t| t.parse::<Address>().ok());
                     let at = to.and_then(|a| e.nonce_at.get(&a).copied());
-                    if e.no_pinned_reads && p[1].is_object() {
+                    if pending && e.pool_used {
+                        Ok(word(U256::from(1)))
+                    } else if e.no_pinned_reads && p[1].is_object() {
                         Err(json!({"code": -32602, "message": "Unknown parameter 'requireCanonical'"}))
                     } else if let Some((_, how)) = e.view_err.filter(|(v, _)| sel == *v) {
                         match how {
@@ -11478,6 +11486,79 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             "unpriced: bumped past 2x: {fees:?}"
         );
         assert_eq!(s.inflight.get(&0).unwrap().ceiling, None);
+    }
+
+    /// Where the pending state holds the pool, a stuck transaction of the lane uses its own mark there. That is no landing: the job keeps its
+    /// bytes, and each replacement's hash is reported.
+    #[tokio::test]
+    async fn a_stuck_transaction_is_not_taken_for_a_landing() {
+        let relay = call_job(9, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000));
+        for j in [job(7), relay] {
+            let (url, rpc) = fake_evm(Evm {
+                pool_used: true,
+                ..unused()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![j],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let price = priced(u128::MAX / 1_000);
+            let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), price)
+                .await
+                .unwrap();
+            s.poll_outbox().await;
+            for _ in 0..3 {
+                s.track().await;
+            }
+            assert!(s.inflight[&0].work.is_some());
+            let sent = rpc.lock().unwrap().sent.len();
+            let reports = o.lock().unwrap().reports.clone();
+            assert!(reports
+                .iter()
+                .all(|r| r["chain_state"] == "signed" || r["chain_state"] == "broadcast"));
+            let hashes: std::collections::HashSet<_> = reports
+                .iter()
+                .filter_map(|r| r["tx_hash"].as_str().map(str::to_string))
+                .collect();
+            assert!(sent >= 3, "replaced while stuck: {sent}");
+            assert_eq!(hashes.len(), sent, "{reports:?}");
+        }
+    }
+
+    /// A simulation reads the pending state too, so a transaction in the pool that uses the job's mark refuses it. It may land or be dropped:
+    /// the job is held until its deadline, whoever refuses it, never `dead`. Control: no such transaction.
+    #[tokio::test]
+    async fn a_refused_job_whose_mark_is_used_in_the_pool_is_held() {
+        for (uid, sim, why) in [
+            (UID, Some("revert"), "MetaTxBadNonce("),
+            (UID + 1, None, "CHAIN_UID_MISMATCH"),
+        ] {
+            for (pool_used, until) in [(true, 600), (false, 600), (true, -10)] {
+                let e = Evm {
+                    uid: Some(uid),
+                    sim,
+                    pool_used,
+                    ..unused()
+                };
+                let (r, rpc) = outcomes(
+                    e,
+                    vec![transfer(1, now().saturating_add_signed(until))],
+                    |_| {},
+                )
+                .await;
+                let (state, starts, why) = match (pool_used, until > 0) {
+                    (true, true) => ("queued", guard::SEND_PENDING, why),
+                    (false, _) => ("dead", why, why),
+                    (true, false) => ("dead", guard::EXPIRED, guard::EXPIRED),
+                };
+                assert_eq!(states_of(&r), [state], "{r:?}");
+                assert!(r[0].1.starts_with(starts) && r[0].1.contains(why), "{r:?}");
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
+        }
     }
 
     /// I1 after a restart: a tracked priced relay-fee job is re-checked before it is ever re-signed: its ceiling is

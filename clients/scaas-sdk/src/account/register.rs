@@ -467,7 +467,10 @@ pub(super) async fn pqz_pop_hash(
     let tx = TransactionRequest::default()
         .with_to(registry)
         .with_input(Bytes::from(d));
-    let out = pool.call_tx(tx).await.map_err(sim)?;
+    let out = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     // `(address ptr, bytes32 pqzPopHash, bool proven)`
     out.get(32..64)
         .and_then(|w| w.try_into().ok())
@@ -488,7 +491,10 @@ async fn kem_pk_hash(
     let tx = TransactionRequest::default()
         .with_to(registry)
         .with_input(Bytes::from(d));
-    let out = pool.call_tx(tx).await.map_err(sim)?;
+    let out = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     kem_hash_of(&out).ok_or(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
         last: None,
         failover_revert: None,

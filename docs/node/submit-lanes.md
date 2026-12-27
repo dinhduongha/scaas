@@ -616,7 +616,37 @@ bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on E
 gap-filler ([NODE-LANE-0004](#NODE-LANE-0004)). A pool job's read is its wire row's, chosen by that row before any bump
 decision whatever `meta` holds, and the job changes state only at its nonce's settlement
 ([NODE-JOB-0030](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
-round. <a id="expiry-read"></a>**The read that ends a job by time** (controller calls 2026-12-26; **BUILT**, UNAUDITED, on
+round.
+
+<a id="mark-at-latest"></a>**A mark is read at the latest block, never in the pending state** (2026-12-27, after a
+defect that CI's anvil run found; **BUILT** on branch `node-sui-epoch`, UNAUDITED: `Chain::mark_used`,
+`Chain::mark_pending`, `guard::waits`). A client library that names no block asks the pending state, which holds what
+waits in the pool, the lane's own transactions among it. A lane's stuck transaction then made its own job's mark read
+"used": the job ended `consumed` with `unknown:`, its bytes were dropped and its nonce was gap-filled over a
+transaction that could still land. So on the EVM lane every consumption read, and every view of a contract that a job
+names, names its block: `latest`; the expiry read keeps its latest block named by hash. **A mark used only in the
+pending state is not a use:** it makes no job `consumed` and stops no bump.
+
+**The simulation stays at `pending`,** since it must run behind what waits in the pool. A transaction there that uses
+the same mark, another sender's or an earlier one of this node, can therefore refuse a job whose mark is unused at
+`latest`. Such a job is never `dead`: that transaction may land or be dropped. When a refusal, the simulation's or the
+node's own, finds the job's marks unused at `latest`, the lane asks the pending state once for each mark. Used there,
+or the pending state not read: the job is held `queued` under `SEND_PENDING`, looked at again after 10 s, no attempt
+counted. Unused in both: `dead`, as before. A job past its deadline ends by [the expiry read](#expiry-read) as before,
+with no pending read. The hold ends when the transaction lands (the mark reads used at `latest`: `consumed`), when it
+leaves the pool (`dead`), or at the job's deadline. A job with no deadline whose pending state stays unread is held as
+any job whose mark cannot be read: with the pause, taking none of the lane's places, logged, until a read answers;
+nothing counts the holds. **What this does not give:** the pending state is one node's own pool, so a node that does
+not hold the transaction answers "unused" and the job ends `dead` on that answer; whoever holds the same signed
+operation can keep a transaction in the pool that never lands, and delay the job to its deadline, never past it; a
+bump that loses to another sender's transaction fails on chain at the lane's cost and is read as any failed receipt.
+*As built:* the Hedera lane shares these reads; a node's own refusal past the deadline asks the pending state once
+more before the expiry read; the one job with no deadline is a refused transfer whose `validUntil` does not parse.
+Tests `chain::tests::a_mark_and_a_view_are_read_at_the_latest_block`,
+`submit::tests::{a_stuck_transaction_is_not_taken_for_a_landing,
+a_refused_job_whose_mark_is_used_in_the_pool_is_held}`; mutants `runs/2026-12-27-node-pool-state-mutants.py`.
+
+<a id="expiry-read"></a>**The read that ends a job by time** (controller calls 2026-12-26; **BUILT**, UNAUDITED, on
 the EVM and Hedera lanes: `Chain::spent_past`, one read on one endpoint, its latest block named by hash, that block's own
 timestamp and number and the nonce in its state; **SPECIFIED** for door rows, with [NODE-GW-0011](gateway.md#door-lease), and for the
 other families ([their read](#expiry-family-read); as built their lanes compare the deadline with the node's own clock and read at the latest state): a job is called
@@ -1154,10 +1184,12 @@ get-method at a seqno returns `now()` equal to `sync_utime`; `soroban_nonce_entr
 `send-window-closed-after-a-send`, `sui-unrecognised-abort-dead`; the two of GRAM with its read, the others in
 `runs/2026-12-26-node-generic-lane-mutants.py`.
 
-<a id="expiry-hold"></a>**The holds: `EXPIRY_UNREAD`, and on the families `EXPIRY_NOT_PAST` and `SEND_PENDING`**
+<a id="expiry-hold"></a>**The holds: `EXPIRY_UNREAD`, on the families `EXPIRY_NOT_PAST`, and on the families and the EVM lane
+`SEND_PENDING`**
 (`EXPIRY_UNREAD` is **BUILT** on branch `node-pool-round` for the EVM and Hedera lanes, UNAUDITED; the other two on
 branch `node-sui-epoch`, UNAUDITED: `EXPIRY_NOT_PAST`, below, a job sent, or perhaps sent, whose read answered unspent at a state not past
-its deadline; `SEND_PENDING`, [the gate](#settle-sent), a job one of whose transactions waits in the network).
+its deadline; `SEND_PENDING`, [the gate](#settle-sent), a job one of whose transactions waits in the network, and on the
+EVM lane a refused job whose mark a transaction in the pool uses ([its read](#mark-at-latest))).
 A job past its own `validUntil` whose read could not be made (the
 endpoint refuses a state read by block hash, or the read fails) stays `queued` under `EXPIRY_UNREAD` **with the time of
 its next check**, a fixed 60 s ahead, and the lane's poll skips it until then. That is the chain not read, never the
@@ -1230,7 +1262,8 @@ Tests: `soroban::tests::an_expired_job_that_does_not_parse_is_not_held`,
 
 <a id="family-end-names"></a>**The names of these ends, on the families** (the same calls; BUILT on branch `node-sui-epoch`, UNAUDITED). Holds:
 `EXPIRY_UNREAD` (the read was not made), `EXPIRY_NOT_PAST` (a sent job, unspent, at a state not past its
-deadline) and `SEND_PENDING` (a transaction of the job sent before waits in the network).
+deadline) and `SEND_PENDING` (a transaction of the job sent before waits in the network; the EVM lane has the name too,
+for a refused job whose mark is used only in the pending state, [its read](#mark-at-latest)).
 `dead`: `expired before submit`, `SEND_WINDOW_CLOSED`, the contract's own expiry error (a sent job
 whose refusal the read confirmed past its deadline, point 5), `simulation: <reason>`, `bad payload: <reason>`,
 the node's own refusal by its name ([its read](#own-refusal)).

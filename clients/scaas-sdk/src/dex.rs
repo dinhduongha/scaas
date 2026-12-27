@@ -301,7 +301,11 @@ async fn call(pool: &EvmPool, to: [u8; 20], data: Vec<u8>) -> Result<Vec<u8>, Sd
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(Address::from(to))
         .with_input(Bytes::from(data));
-    Ok(pool.call_tx(tx).await.map_err(sim)?.to_vec())
+    Ok(pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?
+        .to_vec())
 }
 
 fn padded(b: &[u8]) -> [u8; 32] {

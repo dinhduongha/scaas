@@ -435,6 +435,32 @@ async fn inner_used(chain: &Chain, marks: &[Mark]) -> anyhow::Result<Option<Stri
     }))
 }
 
+/// A refused job whose marks are unused at the latest block: held while one is used in the pending state, which a simulation reads
+/// too. The transaction there, another sender's or an earlier one of this node, may land or be dropped, so `dead` is not known. The
+/// hold ends when that transaction lands (the mark is used) or leaves the pool (the refusal stands), and at the job's own deadline.
+pub(crate) async fn waits(
+    chain: &Chain,
+    w: &Work,
+    reason: &str,
+    sent: Option<&Sent>,
+) -> Option<Verdict> {
+    for m in w.marks() {
+        let why = match chain.mark_pending(&m).await {
+            Ok(false) => continue,
+            Ok(true) => format!("{} says that a transaction in the pool uses it", m.view),
+            Err(e) => format!("the pending state is unread: {e:#}"),
+        };
+        if w.envelope_until < crate::submit::now() {
+            return Some(Box::pin(revert_verdict(chain, w, EXPIRED.into(), sent)).await);
+        }
+        return Some(Verdict::Hold(
+            format!("{SEND_PENDING}: {why}; {reason}"),
+            crate::submit::now() + NOT_PAST_WAIT,
+        ));
+    }
+    None
+}
+
 /// The end of a job whose mark is used: its event names who used a lane's nonce, `used` says it for any other mark.
 pub(crate) fn landed(w: &Work, used: String) -> Verdict {
     Verdict::Consumed(w.meta.is_none().then_some(used))
@@ -472,8 +498,8 @@ pub const UNREAD_WAIT: u64 = 60;
 /// deadline, [`NOT_PAST_WAIT`] at least and [`UNREAD_WAIT`] at most.
 pub const EXPIRY_NOT_PAST: &str = "EXPIRY_NOT_PAST";
 pub const NOT_PAST_WAIT: u64 = 10;
-/// A transaction of a claimed job sent before waits in the network: nothing is built, the job is looked at again after
-/// [`NOT_PAST_WAIT`] seconds, no attempt counted.
+/// A transaction of a claimed job sent before waits in the network, or, on an EVM lane, any that uses its mark ([`waits`]): nothing is
+/// built, the job is looked at again after [`NOT_PAST_WAIT`] seconds, no attempt counted.
 pub const SEND_PENDING: &str = "SEND_PENDING";
 /// The network did not take a sent transaction, for a cause that may pass (NEAR: the lane is short of balance, a shard is congested):
 /// the job stays `broadcast` under this name and the cause, and the same bytes go out again until its deadline.
@@ -597,6 +623,9 @@ pub(crate) async fn revert_verdict(
         Ok(None) => {}
         Err(e) if e.is::<NoReading>() => return unanswered(e),
         Err(e) => return Verdict::Requeue(format!("{}: {e:#}", w.mark_view())),
+    }
+    if let Some(v) = waits(chain, w, &reason, sent).await {
+        return v;
     }
     // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes. After the
     // nonce, as any refusal: the key may have signed under another generation

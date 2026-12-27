@@ -186,8 +186,8 @@ MUTANTS = [
     m(
         "policy-refusal-dead-on-a-used-nonce",
         "submit.rs",
-        "            Ok(Some(used)) => guard::landed(w, used),\n            Ok(None) => guard::Verdict::Dead(reason),\n",
-        "            Ok(_) => guard::Verdict::Dead(reason),\n",
+        "            Ok(Some(used)) => guard::landed(w, used),\n            Ok(None) => guard::waits(",
+        "            Ok(_) => guard::waits(",
         LN + "a_policy_refusal_reads_the_nonce_first",
     ),
     m(
@@ -261,15 +261,15 @@ MUTANTS = [
     m(
         "nonce-read-without-a-gas-limit",
         "chain.rs",
-        "self.bounded(to, data, NONCE_GAS)",
-        "self.bounded(to, data, NONCE_GAS * 100)",
+        "data, NONCE_GAS, BlockNumberOrTag::Latest",
+        "data, NONCE_GAS * 100, BlockNumberOrTag::Latest",
         "chain::tests::a_nonce_view_that_runs_out_of_its_gas_gives_no_reading",
     ),
     m(
         "view-read-without-a-gas-limit",
         "chain.rs",
-        "call.abi_encode().into(), VIEW_GAS)",
-        "call.abi_encode().into(), VIEW_GAS * 100)",
+        "                VIEW_GAS,\n                BlockNumberOrTag::Latest,",
+        "                VIEW_GAS * 100,\n                BlockNumberOrTag::Latest,",
         "chain::tests::a_view_that_halts_is_the_contracts_answer",
     ),
     m(

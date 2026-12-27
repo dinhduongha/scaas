@@ -12,7 +12,7 @@
 //! 2. `initialize` với genesis hash thật; mint SPL Token + mint Token-2022; ExternalPull giả trả mint thật và TỪ CHỐI event
 //!    của mint chưa đăng ký;
 //! 3. ANTI-LOCK đồng thời: X `signed` trên lane 0 nhưng bị GIỮ; Y (Token-2022) đi hết tới `mined` trên lane 1; rồi X
-//!    qua; phát lại X ⇒ mô phỏng từ chối ⇒ `dead`; chữ ký tự tính = chữ ký RPC; phí = 2 chữ ký;
+//!    qua; phát lại X ⇒ mô phỏng từ chối ⇒ `consumed`; chữ ký tự tính = chữ ký RPC; phí = 2 chữ ký;
 //! 4. `Rejected`: bytes ký với giá trị nonce đã advance bị preflight từ chối;
 //! 5. khởi động lại: job `broadcast` trước crash ⇒ `recover_lane` chốt `mined`; job `signed` chưa gửi ⇒ nonce lane
 //!    được advance ⇒ `queued` ngay (không giữ lane tới hạn payload);

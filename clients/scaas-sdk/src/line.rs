@@ -95,7 +95,10 @@ async fn view<C: SolCall>(
     let tx = TransactionRequest::default()
         .with_to(to)
         .with_input(c.abi_encode());
-    let out = pool.call_tx(tx).await.map_err(sim)?;
+    let out = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
 }
 
