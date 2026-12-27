@@ -131,8 +131,9 @@ JOBS = {
         # plan 2026-12-13-fndsa-multi-l01 Task 20 (spec §9 item 21): copy.sh init's genesis step and the on-chain copy's
         # genesis writer, whose --check (the placeholder refusal) runs in the same step
         "pqz-core/nethermind/chain/copy-genesis.py",
-        # that --check runs test_local_chain.py too, which reads the two others
+        # that --check runs test_local_chain.py too, which runs the three others
         "pqz-core/nethermind/chain/test_local_chain.py",
+        "smartcontracts/evm/script/onchain/matrix.sh",
         "pqz-core/nethermind/chain/local-chain.sh",
         "pqz-core/nethermind/chain/copy.sh",
         # the rows it compares with the local chains' genesis, and the reset genesis both come from
@@ -777,6 +778,7 @@ if __name__ == "__main__":
         assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
     for p in ("copy-genesis.py", "test_local_chain.py", "local-chain.sh", "copy.sh", "scaas-testnet/genesis.json"):
         assert needed([f"pqz-core/nethermind/chain/{p}"])["pqz"], p
+    assert needed(["smartcontracts/evm/script/onchain/matrix.sh"])["pqz"]
     # the chain-uid vectors start their four readers; a crate's own test file its job and test-features, no binding cell;
     # the shared test support and a source file (the control) keep the wide rule
     uid = {j for j, r in needed(["smartcontracts/vectors/chainuid/chain_uid.json"]).items() if r}

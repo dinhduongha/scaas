@@ -40,22 +40,28 @@ case $NAME in
     *) die "CHAIN_UNKNOWN $NAME: scaas-testnet-pre or scaas-testnet-noprecompile only" ;;
 esac
 CHAINS=${SCAAS_CHAINS_DIR:-$HOME/scaas-chains}
+case $CHAINS in
+    /*) ;;
+    *) die "CHAIN_DIR_RELATIVE $CHAINS" ;;
+esac
+CHAINS=$(realpath -m "$CHAINS") # as Docker reports a mount: no double or trailing slash
+case $CHAINS in *[[:space:]]*) die "CHAIN_DIR_SPACE $CHAINS" ;; esac
 COPY=$CHAINS/$NAME COPY_PROJECT=$NAME
 export COPY COPY_PROJECT COPY_PORT COPY_SUBNET
 URL=http://$COPY_SUBNET.10:8545
 GENESIS=genesis.chain.json
 copy() { sh "$HERE/copy.sh" "$@"; }
 
-case $CHAINS in /*) ;; *) die "CHAIN_DIR_RELATIVE $CHAINS" ;; esac
 p=$CHAINS
 while [ ! -d "$p" ]; do p=$(dirname "$p"); done
 ! git -C "$p" rev-parse --git-dir >/dev/null 2>&1 || die "CHAIN_DIR_IN_REPO $CHAINS: outside every git work tree"
 
-# ours: every container of the project, or under one of its three names, or mounting its data, is the chain's own
+# ours: every container of the project, or under one of its three names, or mounting its data, is the chain's own; its
+# image's anonymous volumes (Nethermind's keystore, logs, nethermind_db) are no bind mount and not judged
 ours() {
     for c in $(docker ps -aq --filter "label=com.docker.compose.project=$NAME") "$NAME-signer" "$NAME-follower" "$NAME-rpc" \
         $(docker ps -aq --filter "volume=$COPY/data-signer") $(docker ps -aq --filter "volume=$COPY/data-follower"); do
-        x=$(docker container inspect -f '{{.Name}} {{index .Config.Labels "com.docker.compose.project"}} {{range .Mounts}}{{.Source}} {{end}}' \
+        x=$(docker container inspect -f '{{.Name}} {{index .Config.Labels "com.docker.compose.project"}} {{range .Mounts}}{{if eq .Type "bind"}}{{.Source}} {{end}}{{end}}' \
             "$c" 2>/dev/null) || continue
         set -- $x
         case $1 in "/$NAME-signer" | "/$NAME-follower" | "/$NAME-rpc") ;; *) die "CHAIN_CONTAINER_FOREIGN ${1#/}: not $NAME's" ;; esac
@@ -106,6 +112,14 @@ r = json.load(sys.stdin)["result"]
 print(r["hash"] if isinstance(r, dict) else int(r, 16))' 2>/dev/null
 }
 case $cmd in backup | restore) case $label in '' | *[!a-z0-9-]*) die "CHAIN_LABEL a label is [a-z0-9-]" ;; esac ;; esac
+# one owner at a time: a command that changes the chain, or matrix.sh for its whole run, holds this lock
+case $cmd in
+    init | up | stop | backup | restore)
+        mkdir -p "$CHAINS"
+        exec 9>>"$COPY.lock"
+        flock -n 9 || die "CHAIN_BUSY $NAME: a run (matrix.sh) or another command holds $COPY.lock"
+        ;;
+esac
 
 case $cmd in
     init)
@@ -132,6 +146,7 @@ PY
         ;;
     up)
         made
+        [ -d "$COPY/data-signer" ] && [ -d "$COPY/data-follower" ] || die "CHAIN_DATA_MISSING $COPY: a restore was cut; restore again"
         ours
         free
         docker image inspect "$IMAGE" >/dev/null 2>&1 || die "CHAIN_IMAGE_MISSING $IMAGE"
@@ -155,7 +170,7 @@ PY
         ;;
     status)
         docker ps -a --filter "label=com.docker.compose.project=$NAME" --format '{{.Names}} {{.Image}} {{.Status}}'
-        echo "[local-chain] $NAME: head $(rpc eth_blockNumber '[]' || echo 'no answer')"
+        echo "[local-chain] $NAME: head $(rpc eth_blockNumber '[]' || echo 'no answer'), last restored $(cat "$COPY/restored" 2>/dev/null || echo none)"
         ;;
     backup)
         made
@@ -170,6 +185,7 @@ PY
         stopped
         [ -d "$COPY/bak-$label/data-signer" ] || die "CHAIN_BACKUP_MISSING $label"
         copy restore "$label"
+        echo "$label" >"$COPY/restored"
         ;;
     url) echo "$URL" ;;
     port) echo "$COPY_PORT" ;;

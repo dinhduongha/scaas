@@ -136,7 +136,8 @@ whose number is the chain id: never expose these chains. A new genesis is a new 
 
 The data is under `$HOME/scaas-chains/<name>` (`SCAAS_CHAINS_DIR`), never in a work tree. `local-chain.sh <name>` takes `init`,
 `up`, `stop`, `status`, `backup <label>`, `restore <label>`. It has no command that wipes a chain. It refuses, by name and before any
-change, a container, network, port or data directory that is not the chain's own (`test_local_chain.py`). A run ends with
+change, a container, network, port or data directory that is not the chain's own (`test_local_chain.py`), and any change
+while a run or another command holds the chain (`CHAIN_BUSY`). A `restore` needs room for the data twice. A run ends with
 `stop`. Memory: 3.5 GB a chain (its containers' limits), so one at a time beside builds.
 
 ## Live roll-out on the SCaaS testnet (Task 10, executed 2026-10-16)

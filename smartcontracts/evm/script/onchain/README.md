@@ -128,10 +128,14 @@ sh $C $N up && sh script/onchain/matrix.sh $N; sh $C $N stop
   is the set `mldsa-off`: forge simulates without the ML-DSA precompiles.
 - **`scaas-testnet-noprecompile`** has no PQZ precompile (`ONCHAIN_PQZ=offchain`; `precompile` is refused): `pqoff` and
   `pqzpool` run their `OFFCHAIN` tokens, `pq`, `pqzpublicwraps` and `pqzwallet` are listed as not run.
-- **The book belongs to the chain's state.** It is git-ignored in the work tree that deployed. Keep a copy beside the
-  chain's data (`local-chain.sh <name> dir`) with the backup of the same moment. After a `restore` to before the deploy,
-  remove `deployments/<name>*.json`; from another work tree, copy the book there first, or `matrix.sh` deploys the same
-  salt again.
+- **The book belongs to the chain's state.** It is three files, git-ignored in the work tree that deployed:
+  `deployments/<name>.json`, `deployments/<name>-releases.json` and the deploy's plan
+  `broadcast/Deploy.s.sol/<chain id>/dry-run/run-latest.json`. Keep a copy of the three beside the chain's data
+  (`local-chain.sh <name> dir`) with the backup of the same moment. After a `restore` to before the deploy, remove
+  `deployments/<name>*.json`; from another work tree, copy the three there first: without the book `matrix.sh` deploys
+  the same salt again, without the plan it stops (`basebook.py`).
+- **One run at a time.** `matrix.sh` holds the chain until it ends: a second run, and `stop`, `up`, `backup` or `restore`
+  meanwhile, is refused `CHAIN_BUSY`. The run's first lines name the head and the last restored label.
 - **Memory.** Each step runs in a 3 GB scope outside `capped` (`MATRIX_REMOTE_MEM`; any other remote target keeps 1 GB):
   leave one build slot empty meanwhile. The run prints each step's peak (page cache included).
 - `rescue` passes once per state (it leaves seq 3); `restore` gives it back.

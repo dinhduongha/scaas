@@ -94,10 +94,18 @@ PY
         python3 -I "$HERE/patch-chainspec.py" "$COPY/genesis.faithful.json" "$1" 0 "$COPY/genesis.pqz0.json" --testnet-reset
         ;;
     backup)
-        $A sh -c "rm -rf /c/bak-$1 && mkdir /c/bak-$1 && cp -a /c/data-signer /c/data-follower /c/genesis.*.json /c/config.*.json /c/bak-$1/ && du -s /c/data-signer /c/bak-$1/data-signer"
+        # under the label only when complete
+        $A sh -c "rm -rf /c/bak-$1.partial && mkdir /c/bak-$1.partial &&
+            cp -a /c/data-signer /c/data-follower /c/genesis.*.json /c/config.*.json /c/bak-$1.partial/ &&
+            rm -rf /c/bak-$1 && mv /c/bak-$1.partial /c/bak-$1 && du -s /c/data-signer /c/bak-$1/data-signer"
         ;;
     restore)
-        $A sh -c "test -d /c/bak-$1 && rm -rf /c/data-signer /c/data-follower && cp -a /c/bak-$1/data-signer /c/bak-$1/data-follower /c/ && du -s /c/data-signer"
+        # the current data stays until the copy is complete (room for both); both directories go before one comes in, so a
+        # cut between the renames leaves one missing, never a mix
+        $A sh -c "test -d /c/bak-$1 && rm -rf /c/new.partial /c/old.partial && mkdir /c/new.partial /c/old.partial &&
+            cp -a /c/bak-$1/data-signer /c/bak-$1/data-follower /c/new.partial/ &&
+            for d in data-signer data-follower; do [ ! -e /c/\$d ] || mv /c/\$d /c/old.partial/ || exit 1; done &&
+            mv /c/new.partial/data-signer /c/new.partial/data-follower /c/ && rm -rf /c/new.partial /c/old.partial && du -s /c/data-signer"
         ;;
     wipe)
         $A sh -c 'rm -rf /c/data-signer/* /c/data-follower/*'

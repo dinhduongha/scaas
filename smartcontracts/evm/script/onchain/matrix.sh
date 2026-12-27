@@ -243,12 +243,17 @@ case $tgt in
         PQ_RPC=$RPC
         ;;
     scaas-testnet-pre | scaas-testnet-noprecompile) # owner 2026-12-17: the two long-lived local chains
+        # the chain is this run's until it ends: local-chain.sh changes nothing meanwhile
+        exec 9>>"$(sh "$CS/local-chain.sh" "$tgt" dir).lock"
+        flock -n 9 || fail "CHAIN_BUSY: another run or local-chain.sh command holds $tgt"
+        say "" "state: $(sh "$CS/local-chain.sh" "$tgt" status | tail -1)"
         RPC=$(sh "$CS/local-chain.sh" "$tgt" url)
         ONCHAIN_K1=$(printf '0x%064x' 1) ONCHAIN_K2=$(printf '0x%064x' 2) ONCHAIN_K3=$(printf '0x%064x' 3)
         # DEPLOY_NAME: a chain that is not this name's row in chain-uids.json stops at its book (DEPLOY_NAME_MISMATCH)
         export ONCHAIN_K1 ONCHAIN_K2 ONCHAIN_K3 PRIVATE_KEY=$ONCHAIN_K1 DEPLOY_NAME=$tgt
         MATRIX_REMOTE_MEM=${MATRIX_REMOTE_MEM:-3G} # the pool's provers run in the scope; keep the build slot empty meanwhile
-        PQ_RPC=$RPC MATRIX_DEPLOY=1 MATRIX_PARALLEL=0 VERIFY=none VERIFY_REASON="a local chain, no explorer"
+        PQ_RPC=$RPC MATRIX_DEPLOY=1 MATRIX_PARALLEL=0
+        export VERIFY=none VERIFY_REASON="a local chain, no explorer" # deploy.sh's verify step reads them too
         if [ "$tgt" = scaas-testnet-pre ]; then
             PQZ=${ONCHAIN_PQZ:-precompile} NEWSET=mldsa-off
         else
@@ -349,6 +354,7 @@ if [ "${MATRIX_DEPLOY:-0}" = 1 ] && { [ "$tgt" = local ] || [ ! -f "$DEPLOY_JSON
         DEPLOY_SALT="$(cast keccak "scaas.deploy.onchain.$tgt")" COMPLIANCE_ADMIN=0x0000000000000000000000004e59b44847b379578588920ca78fbf26c0b4956c \
         ../scripts/deploy.sh evm "$RPC" || fail "deploy.sh: $(grep -E 'Error|refus' "$LOG" | tail -1 | cut -c1-140)"
     say "" "deploy ok $NTX txs (${SECS}s): $DEPLOY_JSON"
+    [ -z "$NEWSET" ] || export DEPLOY_SET=$NEWSET # the new book's one set, as a run that finds the book exports it (mldsaalt.sh)
 fi
 # the SCaaS testnet's base book: its deploy's own plan (deploy.sh's dry-run file) when this checkout made the deploy (a
 # reset), else the Step 5 deploy rows of its runs note
