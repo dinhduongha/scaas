@@ -2287,17 +2287,19 @@ quote's regular figure in `src/op/` for every entry; this task holds the Zether 
 
 **Required properties** (SPECIFIED, controller calls 2026-12-27):
 - ZAP-0077 "A public destination is checked before the proof": on each leg of `zether_anon_withdraw` a recipient
-  without its registry record is `ReceiverUnregistered` before any proof and any send; the hidden-amount withdraw
-  makes no such read.
+  without its registry record is `ReceiverUnregistered`, and one whose record is of a kind the leg does not accept
+  `ReceiverKindNotAccepted` (the SDK spec's §7.1), before any proof and any send; the hidden-amount withdraw makes no
+  such read.
 - The pool's entries hold [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md)'s regular figure: a withdraw, a
   hidden-amount withdraw and a ragequit quoted on a chain profile that names the cap pass where their
-  `max(floor, standard)` is under it and are `GasAboveTxCap` one gas over; the taxed fits (ZTX-0030, ZPX-0014)
-  decide on the same figure as the quote of the same payment.
+  `max(floor, standard)` is under it and are `GasAboveTxCap` one gas over; their gas limit is the whole figure plus
+  half of it, cut to the total cap and never below the whole figure; the taxed fits (ZTX-0030, ZPX-0014) decide on
+  the same figures as the quote of the same payment.
 
-- [ ] **Step 1:** the tests of ZAP-0077's paragraph and the two of the figure, red; implement the check before
-  the proof; green.
-- [ ] **Step 2: Mutants** (`ZPL4_TASK=34a`): the three of ZAP-0077's paragraph; the taxed fit keeping a figure of
-  its own.
+- [ ] **Step 1:** the tests of ZAP-0077's paragraph, both names on both legs, and those of the figures, red; implement
+  the check before the proof; green.
+- [ ] **Step 2: Mutants** (`ZPL4_TASK=34a`): the three of ZAP-0077's paragraph; a record of another kind passing on
+  leg `ZETHER`; the taxed fit keeping a figure of its own; a limit cut below the whole figure.
 - [ ] **Step 3:** G-sdk with `zether-anon`, G-fmt, G-docs. **Commit** `zether-pool L4 T34a: a public destination`.
 
 ### Task 35: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))

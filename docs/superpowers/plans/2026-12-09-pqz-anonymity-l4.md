@@ -2217,14 +2217,17 @@ with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its 
 **Required properties:**
 - One figure is held to the regular cap wherever the SDK holds one: for one transaction the operation's quote, its
   signed re-quote, a `resend`, the fit decision before a proof (PTX-0041) and the continuation's fit (PQP-0098) give
-  the same `max(floor, standard)`, with no half margin. No gas limit moves: every gas limit an existing test pins is
-  the same before and after.
+  the same `max(floor, standard)`, with no half margin; the whole figure, that plus the state gas, is held to the
+  total cap the same way. The gas limit is the whole figure plus half of it, cut to the total cap where it is over
+  and never below the whole figure: every gas limit an existing test pins moves, old → new in the commit.
 - Every signature an entry has checked is a verify part by the kind of its key on the chain's verify path; the base
   rows of the eight entries the second Change names are measured with the native reference for the statement, the
   PQZ precompile's stand-in staying, each row old → new in the commit.
-- A public destination and a PQZ key held by another UA are refused by their names before any proof and any send.
+- A public destination without a record, a receiver whose kind the entry does not accept (every payment prepare and
+  the pool's public payout; the SDK spec's §7.1) and a PQZ key held by another UA are refused by their names before
+  any proof and any send.
 
-- [ ] **Step 1: The regular figure.** Write tests (1), (3), (4) and (5) of the first Change, red; implement; the
+- [ ] **Step 1: The two figures and the limit.** Write tests (1) and (3) to (8) of the first Change, red; implement; the
   agreement of the sites as one test over a pool withdraw, a taxed payment and a hidden deposit's step 2.
 - [ ] **Step 2: Each signature's check.** Measure the eight base rows again and regenerate (G-gas); tests (1) and
   (3) of the second Change, red, then green.
@@ -2233,8 +2236,10 @@ with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its 
   `SubmitPathNone` before step 1 with nothing sent and the payer's nonce unchanged; at 2^24 the hidden deposit runs
   and its step 2 lands, self-relayed. Task 36 Step 4's `19,799,808` and Task 27's "including the margin" describe
   the built figure and go with it.
-- [ ] **Step 4: A public destination.** PQP-0116's test, red; the check in the withdraw's `prepare`, before the
-  proof; green.
+- [ ] **Step 4: A public destination; the receiver's kind.** PQP-0116's test and §7.1's
+  (`ReceiverKindNotAccepted`, over every payment prepare and the pool's public payout), red; the check in each
+  `prepare`, in the withdraw's before the proof; the new name in the error list and the refusal tables (G-bind);
+  green.
 - [ ] **Step 5: One PQZ key, one UA.** §7's test, red; the read before the proof and the first write; the new name
   in the error list and in the refusal tables the readers check (CLI-SDK-0013; G-bind); green.
 - [ ] **Step 6: The landing again,** both configurations, on the profile that names the cap: test (2) of both
@@ -2245,7 +2250,7 @@ with its generated pins, `T/pqz_pool_landing.rs`, the runner of Task 36 and its 
   the record's workarounds (a native recipient, two accounts), which stay as positives. The record states each
   asserted figure beside the old one; a figure under the chain's count: stop and report, no margin added.
 - [ ] **Step 7: Mutants** (`POOL_TASK=36a`, through `scripts/mutant_guard.py`): the lists of the two Changes, of
-  PQP-0116's paragraph and of §7's; no survivor.
+  PQP-0116's paragraph, of §7.1's bullet and of §7's; no survivor.
 - [ ] **Step 8:** G-sdk, G-op, G-gas, G-bind, G-fmt, G-docs. The spec's "as built" sentences on the old figure and
   the status of the five texts move with the code (Task 37). **Commit** `pqz-pool L4 T36a: the landing's findings`.
 
@@ -2423,4 +2428,5 @@ stops.
 | CLI-SDK-0009, Changes of 2026-12-27 | the regular figure; each signature at its own check | 36a |
 | PQP-0091 | the step-2 path at the regular figure | 36a |
 | PQP-0116 | a public destination checked before the proof | 36a |
+| SDK spec §7.1 | a receiver whose kind the entry does not accept: `ReceiverKindNotAccepted` | 36a; the Zether pool's legs: the Zether L4 plan's 34a |
 | SDK spec §7 | one PQZ key, one UA: `RegistrationPqzKeyInUse` | 36a |

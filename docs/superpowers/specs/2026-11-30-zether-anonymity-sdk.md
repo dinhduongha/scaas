@@ -495,8 +495,10 @@ override). For `zether_anon_withdraw`, whose recipient is public in the entry, t
 proof: on leg `PUBLIC` a derived id by the receiver check every payment prepare makes
 ([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19, R3); on leg `ZETHER` the registry record of the token's
 Zether kind for that UA. One that the registry line does not hold, or any derived id on a chain profile naming no
-registry, is `ReceiverUnregistered`, with no proof made and nothing sent. The token reverts for it, `UANotRegistered`
-on leg `PUBLIC` and `AccountNotRegistered` on leg `ZETHER` (ZAP-0020 (2)), today after the proof. It is the one
+registry, is `ReceiverUnregistered`, and a record of a kind the leg does not accept (one that does not sign on leg
+`PUBLIC`, any but the token's Zether kind on leg `ZETHER`) `ReceiverKindNotAccepted` (§7.1 of that spec), with no
+proof made and nothing sent. The token reverts for it, `UANotRegistered` or `UAKindNotAccepted` on leg `PUBLIC` and
+`AccountNotRegistered` on leg `ZETHER` (ZAP-0020 (2)), today after the proof. It is the one
 condition of the contract the SDK checks first, because the proof is the cost. The read is of a registry record,
 public data keyed by the payee, which ZAP-0056 allows ("Nothing secret of the destination"); it is never made for
 `zether_anon_withdraw_hidden`, whose recipient is not looked up (ZAP-0056). The token's revert stays the guard.

@@ -298,12 +298,12 @@ with the statement (PQP-0094's handoff check) and sends it on a path NODE-JOB-00
 payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
 that it takes step 2 for this token, review R2-X-2); a self-relay counts only when the budgeted step-2 transaction
 passes both caps as CLI-SDK-0009 holds them (SPECIFIED, [its Change of 2026-12-27](../../decisions/CLI-SDK-0009.md)):
-its regular figure, the chain's own `max(floor, standard)` with no margin, against the regular cap, and its gas limit,
-the margin included, against the total cap. At `n2304-kmax4096` the generated maximum proof, 206,248 B, is 13,199,872
-gas at 64 gas a byte, and the step 2 landed on the local copy, 204,292 B of calldata, counted 13,089,688: under 2^24,
-so there a native payer is a path. As built the figure carries the half margin (19,799,808 for that proof alone, over
-2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]: `GasAboveTxCap`), so that payer is no
-path until the Change is built. With no path it refuses the whole
+its regular figure, the chain's own `max(floor, standard)` with no margin, against the regular cap, and its whole
+figure, that plus the state gas, against the total cap. At `n2304-kmax4096` the generated maximum proof, 206,248 B, is
+13,199,872 gas at 64 gas a byte, and the step 2 landed on the local copy, 204,292 B of calldata, counted 13,089,688:
+under 2^24, so there a native payer is a path. As built the figure carries the half margin (19,799,808 for that proof
+alone, over 2^24 before any other calldata byte [computed, Codex B-2; round-2 review P-16]: `GasAboveTxCap`), so that
+payer is no path until the Change is built. With no path it refuses the whole
 operation `SubmitPathNone` ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) with zero sends (review X-2: a funded
 step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-0094; an expired verdict is renewed over the same proof,
@@ -1244,7 +1244,8 @@ does not match), and the one pre-check below the table (a public destination):
 override). The receiver check every payment prepare makes ([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19,
 R3) is made for each derived id a pool spend pays in public units, the recipient of a public payout and a fee
 recipient: one that no generation of the registry line holds, or any on a chain profile naming no registry, is
-`ReceiverUnregistered`, with no proof made and nothing sent. The token reverts `UANotRegistered` for it
+`ReceiverUnregistered`, and one whose kind does not sign `ReceiverKindNotAccepted` (§7.1 of that spec), with no proof
+made and nothing sent. The token reverts `UANotRegistered` or `UAKindNotAccepted` for it
 ([contract file](2026-11-30-pqz-anonymity-contract.md), "Public payout destination"), today after the proof. It is the
 one condition of the contract the SDK checks first, because the proof is the cost. The read is of a registry record,
 public data keyed by the payee, which PQP-0092 allows ("Nothing secret of the payee"); it is never made for a hidden

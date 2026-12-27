@@ -12,7 +12,7 @@ Change (owner 2026-11-17, on the `scaas-tui` spec review's ask D9 (a); owner: ye
 Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED, the built quote holds the
 old figure): **the figure held to the regular cap is the chain's own count.** Old: the quote's regular figure was the
 rows' regular execution plus the intrinsic cost and every calldata byte at the floor's price, with the half margin on
-the sum, and that was held to the regular cap. New, two figures of one quote:
+the sum, and that was held to the regular cap. New, the two figures a quote holds to the two caps, and its limit:
 - **The regular figure**, held to the regular cap (`GasAboveTxCap`): what the chain counts as the transaction's regular
   gas, `max(floor, standard)`. `floor` is the intrinsic cost plus the calldata bytes at the floor's byte price (the
   `transaction` row); `standard` is the intrinsic cost plus the same bytes at the standard side's byte price (the
@@ -24,17 +24,26 @@ the sum, and that was held to the regular cap. New, two figures of one quote:
   measured worst case rounded up to 1,000, a data-dependent check with its row's own `margin`, a counted row's line at
   or above every measured point. The figure is not sent to the chain, which holds what a transaction uses and not
   what it asks, so a margin on it protects nothing and refuses what fits.
-- **The gas limit** is unchanged: the rows' regular and state gas, the intrinsic cost and the calldata, then the half
-  margin on all of it, held to the total cap and to `FeeAboveCap`. It keeps the margin because it is what the
-  transaction may draw: a forge-measured state figure is below what a node charges
-  ([ARCH-POS-0033](ARCH-POS-0033.md), owner 2026-12-01); the state at landing is not the state at the quote (a slot
-  another transaction wrote or cleared, a fresh lane); and a limit asked too low loses the transaction and its gas,
-  where one asked too high is charged only for what was used and stays under the confirmed maximum cost.
-- **A transaction whose real need is over the cap is still refused.** The regular figure is at or above the chain's
+- **The whole figure**, held to the total cap (the block gas limit, or a lower `Limits::max_gas`; `GasAboveTxCap`): the
+  regular figure plus the rows' state gas, with no half margin on it either. The chain charges
+  `max(floor, standard + state)`, which it is at or above: the record's hidden ragequit used 34,710,848, its standard
+  side 13,251,068 plus 21,459,780 of state, with a floor of 14,158,744.
+- **The gas limit** is the whole figure plus half of it, the half on every part; where that is over the total cap it
+  is the total cap. So it is never below the whole figure, and no quote is refused for the margin alone. Old: the
+  floor and the execution added, then the half, and the quote refused when that was over the cap (the same ragequit
+  asked 68,144,616, over a block of 60 M; it now asks about 53.4 M). The maximum cost and `FeeAboveCap` are of the
+  limit as asked. The limit keeps the margin because it is what the transaction may draw: a forge-measured state
+  figure is below what a node charges ([ARCH-POS-0033](ARCH-POS-0033.md), owner 2026-12-01); the state at landing is
+  not the state at the quote (a slot another transaction wrote or cleared, a fresh lane); and a limit asked too low
+  loses the transaction and its gas, where one asked too high is charged only for what was used. The block share of
+  a registration step (66 %, owner 2026-12-02) keeps its own rule.
+- **A transaction whose real need is over a cap is still refused.** The regular figure is at or above the chain's
   count for every transaction its rows describe, and a row found under it is a defect of the row, fixed in the table
-  and never by a margin. A figure with no split (a native send's estimate, an app's figure, a write without its row)
-  is held to the cap whole, as before. The simulation of the signed calldata stays a second guard where the node
-  enforces the cap (`SimRefused`, never broadcast); a passing simulation is never the reason a figure passes.
+  and never by a margin. The whole figure is no such bound in its state part, which forge under-measures: a
+  transaction that draws more than the total cap leaves it is refused by the simulation of the signed calldata
+  (`SimRefused`, never broadcast), the one case the cut gives up the margin for, and only at the cap. A figure with no
+  split (a native send's estimate, an app's figure, a write without its row) is its own whole figure and is held to
+  the regular cap whole, as before. A passing simulation is never the reason a figure passes.
 - **Why.** The local landing (`clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.txt`): every landed transaction
   with a proof counted 6.2 to 14.2 M regular at the chain and was quoted 18.2 to 36.0 M, so a chain profile that names
   the cap 2^24 refused the self-relay of each.
@@ -51,8 +60,14 @@ the sum, and that was held to the regular cap. New, two figures of one quote:
   whose cap is one gas under the figure the quote is `GasAboveTxCap` with nothing signed or sent and the payer's nonce
   unchanged; at the figure it passes and lands. (4) After signing: a signature longer than the quote counted, enough
   to lift the floor over the cap, is `GasAboveTxCap` with nothing written. (5) A figure with no split is held whole.
-  Mutants: the sum for the larger side; the half left on the regular figure; the half taken off the gas limit; the
-  floor's byte price on the standard side; the signed re-quote keeping the quote's figure.
+  (6) The total cap between the whole figure and the figure with its half: the quote is not refused, its gas limit is
+  the cap exactly, its maximum cost is of that limit, and the transaction lands; the record's hidden ragequit on a
+  block of 60 M is the case with the whole half. (7) The total cap one gas under the whole figure: `GasAboveTxCap`,
+  nothing signed or sent. (8) For every quote the gas limit is at or above the whole figure and at most the total
+  cap, and for every landed transaction the gas used is at most the whole figure. Mutants: the sum for the larger
+  side; the half left on a figure held to a cap; the half taken off the gas limit; the floor's byte price on the
+  standard side; the signed re-quote keeping the quote's figure; the floor and the execution added in the limit; a
+  limit cut below the whole figure; the refusal decided on the limit; the maximum cost of the limit before its cut.
 
 Change (controller call 2026-12-27; owner: no, the owner may override; status: SPECIFIED): **every signature a
 transaction has checked is priced at this chain's own check for its key kind.** Old: the envelope's signature and an
