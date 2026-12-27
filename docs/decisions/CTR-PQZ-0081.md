@@ -74,5 +74,7 @@ entry outside the map is `UNKNOWN_ENTRY`, status 400, on every route, as the bui
 said `BAD_REQUEST`. Two controller calls (owner: no, the owner may override): `verify_request.json` has one writer,
 `clientkeys`' vector script, and the service reads and checks it (VS-0080); reading and listing a store's rows take no
 credential, since a limit on who lists would rest on the store's word, and credentials restrict writes and deletes
-only (VS-0036; it settles the difference with VS-0030 that the core audit left open). The service's own signers are
-VS-0014's kinds, `mldsa65` the default, as built (VS-0010).
+only (VS-0036; it settles the difference with VS-0030 that the core audit left open); of the writes, putting a request
+is the one exception by name: a stranger writes the mailbox with no credential, bounded by the row's size, the window
+on its expiry and the number of rows a listing returns; a signer reads a store in passes, `poll_ms` apart, default
+2,000 (VS-0019). The service's own signers are VS-0014's kinds, `mldsa65` the default, as built (VS-0010).

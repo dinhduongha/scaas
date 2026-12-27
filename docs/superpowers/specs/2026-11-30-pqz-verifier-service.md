@@ -372,16 +372,17 @@ A field the outcome does not name is absent in JSON and zero or empty in ABI (a 
 `UASig` or `MemberSig`, an empty `Refusal`), so each outcome has one ABI form and one size; a non-zero value there is not
 canonical and a reader refuses the result.
 
-**The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the pinned
-values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()` outside the pool
-and for step 1, `poolPsid()` for ops 8–12 and 14, and for op 16 the token's tax id of its opening flag from its tax-id view,
-VS-0003's Change of 2026-12-22; a disclosure of a leg of a taxed entry stays under `proofSystemId()`); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
-keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the request's.
-`writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent fields omitted,
-separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index` as JSON numbers (no
-sign, no leading zero, no fraction), `uint64` values as decimal strings, bytes as lowercase `0x` hex (`"0x"` when empty),
-strings in UTF-8 with only RFC 8259's required escapes (`\u00xx` lowercase). A writer emits exactly this form; a reader
-accepts any JSON with the same fields.
+**The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the
+pinned values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()`
+outside the pool and for step 1, `poolPsid()` for ops 8–12 and 14, `poolTaxPsid()` for op 17, and for op 16 the
+token's tax id of its opening flag from its tax-id view, VS-0003's Change of 2026-12-22; a disclosure of a leg of a
+taxed entry stays under `proofSystemId()`); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash
+= keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the
+request's. `writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent
+fields omitted, separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index`
+as JSON numbers (no sign, no leading zero, no fraction), `uint64` values as decimal strings, bytes as lowercase `0x`
+hex (`"0x"` when empty), strings in UTF-8 with only RFC 8259's required escapes (`\u00xx` lowercase). A writer emits
+exactly this form; a reader accepts any JSON with the same fields.
 
 <a id="VS-0011"></a>**VS-0011 — One record per request** (owner 2026-12-01; C18, D-V11). A signer keeps one record per
 `requestId` (an `msig` member: per `(requestId, member)`) and is its only writer. It is created `pending` only after the
@@ -511,7 +512,7 @@ stores are configuration.
 
 | # | Check | Refusal |
 |---|---|---|
-| 1 | the body within `body_limit`, JSON depth on the raw bytes, then a strict decode (VS-0005, VS-0007); a mailbox row's `verifier` and `expiresAt` equal the request's | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST` (a mailbox row: skipped) |
+| 1 | the body within `body_limit`, JSON depth on the raw bytes, then a strict decode (VS-0005, VS-0007); a mailbox row's `verifier` and `expiresAt` equal the request's | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `UNKNOWN_ENTRY` (an entry outside the map, VS-0020) (a mailbox row: skipped) |
 | 2 | `v`; `chainId` served; `verifier` is this signer or the `msig` it is a configured member of; `op.entry` served; exactly the field VS-0003 names; statement length and proof size against every served set (VS-0005); the expiries (VS-0004) | `BAD_REQUEST`, `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `STATEMENT_LENGTH`, `STATEMENT_PROOF_SYSTEM` (op 16: VS-0003's Change of 2026-12-22), `PROOF_TOO_LARGE`, `REQUEST_EXPIRED`, `VALID_UNTIL_RANGE` |
 | 3 | pin one block (ARCH-POS-0015, `rpc_policy`); every later read is at it; the token is an EIP-1167 proxy of a configured release whose `ChainEnv` names the pinned registry and `chainUid` (as today: the code whose views the next steps trust); the statement length and proof size against the release's set and the entry's proof system (VS-0005) | `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` (today's codes), `STATEMENT_LENGTH`, `PROOF_SYSTEM` (op 16: VS-0003's Change of 2026-12-22), `PROOF_TOO_LARGE`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY` |
 | 4 | the subject is the entry's party (VS-0003), read at the pinned block where it comes from state (D-V4), then authenticated (VS-0003) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
@@ -529,14 +530,20 @@ re-enters step 5 as a repeat, so the creator finishes its own record and the hoo
 `OFFCHAIN`, the pool switch, whether the token names this verifier, the epoch and the verifier's shape. A verdict over such a
 request is signed and useless.
 
-<a id="VS-0019"></a>**VS-0019 — The configuration is a filter.** One served chain per process: `chain_id`, `chain_uid`,
-`registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
-`request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
-today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
-member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle; the
-key's kind and its other sources: VS-0014), the
-record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
-or 3. Nothing in it is a secret.
+<a id="VS-0019"></a>**VS-0019 — The configuration is a filter.** One served chain per process: `chain_id`,
+`chain_uid`, `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release
+or later), `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`,
+`result_keep_secs`, the quota hook, today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and
+`rpc_policy`, the `msig` this signer is a member of, the signing key by reference (a keystore path and the name of its
+password variable, or an HSM handle; the key's kind and its other sources: VS-0014), the record store and the mailbox
+adapters with the names (never the values) of their credentials, and `poll_ms`. A request outside it is refused at
+step 2 or 3. Nothing in it is a secret. **`poll_ms`** (controller call 2026-12-27; owner: no, the owner may override)
+is the pause between two passes of a signer over one store, default 2,000: a pass lists the store's request rows once
+and processes them (VS-0036), and the next pass of that store starts `poll_ms` after the last one ended. Each store
+has its own loop, so a store that does not answer delays only its own rows, and nothing lists between two passes. A
+direct request cannot be the trigger, since a client that uses only the mailbox makes none. The records' own work (the
+outbox's outstanding destinations of VS-0034, the `pending` bound and the retention of VS-0023) runs in a pass of its
+own at the same pause, with or without a mailbox.
 
 ## 6. Transport 1: direct
 
@@ -586,19 +593,19 @@ checks it (D-V3).
 
 ## 7. Transport 2: a mailbox
 
-<a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they expire and
-lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose stores, or none.
-Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-0036.
-**A store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
+<a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they
+expire and lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose
+stores, or none. Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-0036. **A
+store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
 `getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
-and recomputes the id from the row); credentials on a public store restrict writes and deletes only (VS-0036).
-Nothing in a row is secret; a request row holds an operation's authentication, and what that exposes is stated once,
-in [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md)'s Change of 2026-12-03. The service's duties do not change with a
-store's visibility: it verifies and signs exactly as for a direct request (VS-0018), and trusts nothing a store says.
-**No disclosure in a mailbox** (owner 2026-12-03): a signer skips a request row whose `op.entry` is
-`verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row; a single verifier may delete
-it (VS-0036). A disclosure is served on the direct transport only, and its record's only destination is the direct
-answer (VS-0031).
+and recomputes the id from the row); credentials on a public store restrict deletes and the writes of results only;
+putting a request takes none (VS-0036). Nothing in a row is secret; a request row holds an operation's authentication,
+and what that exposes is stated once, in [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md)'s Change of 2026-12-03. The
+service's duties do not change with a store's visibility: it verifies and signs exactly as for a direct request
+(VS-0018), and trusts nothing a store says. **No disclosure in a mailbox** (owner 2026-12-03): a signer skips a
+request row whose `op.entry` is `verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row;
+a single verifier may delete it (VS-0036). A disclosure is served on the direct transport only, and its record's only
+destination is the direct answer (VS-0031).
 
 <a id="VS-0031"></a>**VS-0031 — Where a writer publishes.** Each admitted copy of a request (the first, or a repeat) names one
 destination: the direct answer, or the store it was read from. The destination is added to the
@@ -654,7 +661,10 @@ configuration); where it has credentials, only a signer of the verifier deletes 
 puts and deletes its result rows (create-if-absent); **reading and listing take no credential** (controller call
 2026-12-27; owner: no, the owner may override): nothing in a row is secret (VS-0030), and a rule that only some may
 list would rest on the store's word, which no client and no signer can check, so every party treats every row as
-public on every store; an operator may keep its store off the public network, and nobody relies on that; a backend
+public on every store; an operator may keep its store off the public network, and nobody relies on that;
+**`putRequest` is the one write without a credential, by name:** a client the store's operator never met must be able
+to leave a request, so what bounds a stranger's writes is the row's byte bound, the window on its `expiresAt` and
+`list_max` rows a listing, never an identity; a credential belongs to an adapter's handle, not to a call; a backend
 that cannot authenticate writers keeps every row put under a key and `getResult` returns them as a collection reply
 (below), so junk rows under a key can hide the writer's row until it expires, as a withholding store can; the direct
 fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and
@@ -720,9 +730,10 @@ transfers.
 
 ## 9. Security
 
-<a id="VS-0060"></a>**9.1 Custody.** The verdict signing key of every signer lives in its own infrastructure (an HSM where
-possible), never in a store, a store function, a Worker or an edge function. A store holds no key; its credentials only admit
-writes, lists and deletes. A relayer never signs a verdict; its one request signature is a `poolNoteOut`'s `requestSig`.
+<a id="VS-0060"></a>**9.1 Custody.** The verdict signing key of every signer lives in its own infrastructure (an HSM
+where possible), never in a store, a store function, a Worker or an edge function. A store holds no key; its
+credentials only admit the deletes and the result writes of VS-0036: reading and listing need none, and neither does
+putting a request. A relayer never signs a verdict; its one request signature is a `poolNoteOut`'s `requestSig`.
 
 <a id="VS-0061"></a>**9.2 Denial of service.** Before any RPC a verifier spends one bounded body read and the field checks;
 then one pinned block, the token check, the subject reads and one `requireAuthorized`. A record needs a valid
@@ -779,6 +790,14 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
   script writes `verify_request.json`. The service writes no row of it: it reads the file, recomputes every
   `requestId` and digest of its rows and refuses a row that differs, as `ua-rs` does. A row this rule lists and the
   file lacks is added by that writer.
+- **The known answers, by file** (as built, 2026-12-27). `verify_request.json` holds three payment rows (ops 1, 7,
+  16): the request, `requestId` and the ABI form, with the three auditor fields; it holds no digest. The ids and ABI
+  bytes of all 17 entries, the burns and the disclosure included, are `verifyWire` of
+  `vectors/pqz-pool/<set>/typed-signer.json`, and `requestDigest` of a withdraw and of a disclosure its
+  `verifyRequests`. `PqzAuth` for ops 1, 2 and 7, the auditor's words included, is `auth_digest` of
+  `vectors/pqz/<set>/statement_transfer.json`, `statement_burn.json` and `statement_transfer_multi.json`. `PqzTaxAuth`
+  is `ops.PqzTaxAuth` of `vectors/typed/typed_ops.json`. So every digest below has a known answer in a file that
+  exists, and the rows named below as "in the file" are these, wherever they stand.
 - `requestId`: equal in JSON and ABI and for copies differing only in the authentication field; different for a change of
   `expiresAt`, `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` or a field of `op`; an ABI form that does not re-encode to
   itself, `BAD_REQUEST`, and an unknown `op.entry`, `UNKNOWN_ENTRY`; a known entry the configuration does not serve `OP_NOT_SERVED`.
