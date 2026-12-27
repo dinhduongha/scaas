@@ -151,3 +151,6 @@ fn a_taxed_payment_of_ones_own_account_names_its_payer() {
     let o = once(&p.w, "tax-review", &json!({"req": pay(&p, &d, "p-2")}), "");
     assert_eq!(code(&o), "SubmitPathNone", "{}", err(&o));
 }
+
+#[path = "pool_tax_restart_tests.rs"]
+mod restart;

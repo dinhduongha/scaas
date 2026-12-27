@@ -731,7 +731,7 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   signing route); the pool links no I/O and runs in wasm32 (T24 `b3c67785e`); every wrapper offers every command (T25: ua-c
   `e55975936`, ua-py, ua-go, ua-cs, ua-cxx, ua-qt, ua-dart-frb). ua-qt's QML door is the free door (controller call 25n); the
   spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, and ua-qt's own build runs ua-cxx's
-  readers of the four lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
+  readers of the pool lists the QML door does not reach (`tst_pool_cxx`, review D-2), so no pool list answers "no entry
   point" for it. ua-dart the builders, digests and display check only (T25b `972118fee`), the one wrapper whose pool lists
   name another reader (ua-dart-frb's). The display check exists twice and compares different inputs, so no one shared
   list feeds both (review C-5): ua-dart compares each shown term with the struct's decoded named field, as ZAP-0076's
