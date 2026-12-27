@@ -417,7 +417,7 @@ roll-over rolls; `batch` does not divide it.
 
 | In flight | keeps back a debit | the owner's signed roll-over | a roll-over that signs nothing of the account |
 |---|---|---|---|
-| a debit: a transfer, a taxed payment, an unshield, the Zether pool's hidden deposit | yes | on another lane; on PQZ on its own too | on another lane |
+| a debit: a transfer, a taxed payment, an unshield, a pool's hidden deposit | yes | on another lane; on PQZ on its own too | on another lane |
 | the owner's signed roll-over | yes | yes | on another lane |
 | another roll-over | yes | yes | no |
 
@@ -425,7 +425,9 @@ A shield, a wrap into the token, `prepareAcc` and the pool's public deposit neit
 comes before the account's words are read, so before anything is decrypted or proved. `submit` asks the store once more, before the
 signature: one of the account committed since the prepare makes it `PreparedStale`, nothing signed, written or sent (prepare again
 once that one ended). Two submitted at the same moment, and what another wallet of the same key sent, are the contract's to refuse:
-gas is lost, never funds. An `imported` operation holds until the final block has passed its nonce or its deadline, or until
+gas is lost, never funds. A hidden deposit is ended by what its own signature names: the PQZ pool's is on a lane of its UA, so by that
+nonce (`tests/confidential_pqz_pool.rs` `a_hidden_deposit_holds_and_is_held`), the Zether pool's has none, so by the UA's `sendCounter`.
+An `imported` operation holds until the final block has passed its nonce or its deadline, or until
 `Op::follow_imported` and then `Op::state` read its end. The owner's roll-over sent directly has no lane: it holds until its own
 transaction is final or replaced, or its last block passed; where the row keeps no transaction, until `accSeq` moved. Any other
 operation without a lane, none of which the SDK prepares today, holds until one of the first two; one that names no last block, until its

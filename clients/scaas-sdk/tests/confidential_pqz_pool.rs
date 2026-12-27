@@ -478,8 +478,8 @@ async fn a_step_one_needs_room_for_both_rows() {
     // its nonce passed: the row is there and holds the account no more (OPL-0005)
     w.c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
     let name = || "sdk.state".to_owned();
-    // a row at its bound: eight times 160 KiB of calldata, and 64 KiB
-    let row = 8 * 160 * 1024 + 65_536;
+    // a row at its bound: twelve times 160 KiB of calldata, and 64 KiB
+    let row = 12 * 160 * 1024 + 65_536;
     for (left, want) in [
         (row, "StateFull"),
         (2 * row - 1, "StateFull"),
