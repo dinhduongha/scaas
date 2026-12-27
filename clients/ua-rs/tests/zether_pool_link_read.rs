@@ -16,6 +16,9 @@ use std::collections::HashMap;
 use zether_prover::curve::{decode_point, encode_point, Bls12381, Fr};
 use zether_prover::elgamal::encrypt;
 
+#[path = "support/pool_body.rs"]
+mod pool_body;
+
 type Word = [u8; 32];
 
 fn read(path: &str) -> Value {
@@ -597,4 +600,50 @@ fn device_fault_is_no_refusal() {
     zether_prover::elgamal::set_mem_available(None);
     let fault = Some(Error::InternalFault);
     assert_eq!(got, (fault, fault));
+}
+
+/// The auditor's two reads by name (`zetherPoolLinkRead`, `zetherPoolDepositRead`), as the typed calls: a link with its
+/// copy, a label the caller does not hold, no link, no copy, a copy above the bound; a deposit's copy and none.
+#[test]
+fn auditor_reads_by_name() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    let a = auditor(X_AUD);
+    let h = PoolHandles {
+        zether: Some(&a),
+        ..PoolHandles::default()
+    };
+    let ask = |cmd: &str, body: Value| {
+        pool_body::decoded(cmd, &body, &[""], &[], |b| pool_call(cmd, b, &h))
+    };
+    let link = |s: &Set, i: u64, labels: &[Word]| {
+        let words = s.req(&a, i, 0);
+        let want = a.pool_link_read(&words, labels).unwrap();
+        let hex: Vec<String> = labels.iter().map(|l| h32(l)).collect();
+        let got = ask("zetherPoolLinkRead", json!({"words": words, "labels": hex}));
+        assert_eq!(got["nf"], h32(&want.nf), "spend {i}");
+        (got["link"].clone(), got["credit"].clone())
+    };
+    let s = set("link_lineage");
+    let labels = s.labels();
+    let at = |i: usize| json!({"present": h32(&labels[i])});
+    assert_eq!(link(&s, 0, &labels), (at(0), json!({"value": 250})));
+    assert_eq!(link(&s, 0, &labels[1..]).0, json!({"present": null}));
+    assert_eq!(link(&s, 3, &labels), (at(3), json!("absent")));
+    let s = set("bound_bundle");
+    let above = (0..s.spends().len() as u64)
+        .filter(|i| s.spends()[*i as usize].1 == 3)
+        .nth(1)
+        .unwrap();
+    assert_eq!(link(&s, above, &s.labels()).1, json!("aboveBound"));
+
+    let s = set("lineage_bundle");
+    let i = s.hidden()[0];
+    let bare = s.deposit_req(&a, i, 0);
+    let copy = with_copy(&s, &bare, &copy_for(&a, 250), 2);
+    for (words, amount) in [(bare, json!("absent")), (copy, json!({"value": 250}))] {
+        let label = a.pool_deposit_read(&words).unwrap().0;
+        assert_eq!(label, s.labels()[i as usize]);
+        let got = ask("zetherPoolDepositRead", json!({"words": words}));
+        assert_eq!(got, json!({"label": h32(&label), "amount": amount}));
+    }
 }

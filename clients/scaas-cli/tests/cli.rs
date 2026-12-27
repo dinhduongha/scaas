@@ -239,17 +239,8 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
     (out, pool)
 }
 
-/// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
-/// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 3] = [
-    // the auditor list (ABS-0012): its command and binding rows are PLANNED
-    "Admin::sign_zether_auditor_list_consent",
-    "Confidential::zether_payment_auditors",
-    // the auditor's read of a balance entry (ABS-0016)
-    "Confidential::zether_audit_read",
-];
-
-/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+/// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
+/// each by its name; one bound since, or naming no call, fails.
 const PQZ_POOL_UNTIL_L6: [&str; 46] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
@@ -335,12 +326,10 @@ fn one_command_per_sdk_call_both_ways() {
     let missing: Vec<_> = sdk
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
-        .filter(|s| !ZETHER_POOL_UNTIL_L6.contains(&s.as_str()))
         .filter(|s| !PQZ_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
-    let stale: Vec<_> = ZETHER_POOL_UNTIL_L6
+    let stale: Vec<_> = PQZ_POOL_UNTIL_L6
         .iter()
-        .chain(&PQZ_POOL_UNTIL_L6)
         .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
         .collect();
     assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
@@ -373,10 +362,13 @@ fn pool_commands_follow_the_feature_bit() {
         "the CLI's build has no pool"
     );
     let pool = pool_calls();
-    // the scan by the source finds every pool call the coverage list still holds (all but the three of a balance's auditor), whatever
-    // its name, and no other Zether call
-    for c in &ZETHER_POOL_UNTIL_L6[3..] {
-        assert!(pool.contains(*c), "{c}: not a pool call by its source");
+    // the scan by the source finds a pool call of each kind, whatever its name, and no other Zether call
+    for c in [
+        "Confidential::zether_anon_scan",
+        "Admin::zether_anon_exclude",
+        "Op::revise",
+    ] {
+        assert!(pool.contains(c), "{c}: not a pool call by its source");
     }
     assert!(!pool.contains("Confidential::zether_balance"), "control");
     assert!(sdk_calls().contains("Confidential::zether_balance"));
@@ -3740,6 +3732,7 @@ fn every_signing_command_asks_first() {
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
+                "admin sign-zether-auditor-list-consent" => zf(&["admin", "sign-zether-auditor-list-consent"], zero::<scaas_sdk::admin::AuditorListConsent>()),
                 "confidential zether-anon-receive-submit" => {
                     let plan = json!(["--as", "r", "confidential", "zether-anon-publish-kem", "--seed", seed, "--key", ua, "--chain", "local",
                         "--token", token, "--version", "1", "--payer", nk]);
@@ -4466,6 +4459,9 @@ fn amount_flags_name_the_process_list() {
     assert_eq!(noted, 10);
 }
 
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/audit_tests.rs"]
+mod audit_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/deposit_tests.rs"]
 mod deposit_tests;

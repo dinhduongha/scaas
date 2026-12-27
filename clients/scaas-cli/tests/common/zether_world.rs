@@ -77,7 +77,7 @@ fn wallet() -> Wallet {
     Wallet::from_mnemonic(crate::WORDS, "").unwrap()
 }
 
-fn who(a: u32) -> (W, Vec<u8>) {
+pub fn who(a: u32) -> (W, Vec<u8>) {
     let k = wallet().zether_key(60, a, USE_CONF).unwrap();
     (k.ua(), k.y())
 }
@@ -278,6 +278,76 @@ pub fn taxed(c: &Fake, token: &str) {
     for a in [SELLER, TAX] {
         publish(c, a);
     }
+}
+
+/// The token has an auditor list with `listed` on it, enabled.
+pub fn auditor_list(c: &Fake, listed: &[u32]) {
+    let mut w = get(c, TOKEN, &ROOT);
+    w[31 - 26] = 1;
+    put(c, TOKEN, &ROOT, &w);
+    for a in listed {
+        let e = map_slot(&ua(*a), &add(&ROOT, 20));
+        put(c, TOKEN, &e, &be(1));
+        put_bytes(c, TOKEN, &add(&e, 1), &who(*a).1);
+    }
+}
+
+/// `a` is the own auditor of `party`.
+pub fn assign_auditor(c: &Fake, party: u32, a: u32) {
+    put(c, TOKEN, &map_slot(&ua(party), &add(&ROOT, 21)), &ua(a));
+}
+
+/// The pool of `token` has an auditor, the account [`AUDITOR`] (epoch 0).
+pub fn pool_auditor(c: &Fake, token: &str) {
+    let mut w = get(c, token, &ROOT);
+    w[31 - 21] = 1;
+    w[6..10].fill(0);
+    put(c, token, &ROOT, &w);
+    put_bytes(c, token, &add(&ROOT, 5), &who(AUDITOR).1);
+}
+
+/// `amount` encrypted to the account `a`: `C`, `D`.
+pub fn cipher(a: u32, amount: u64) -> [Vec<u8>; 2] {
+    let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
+    let ct = zether_prover::api::call("encrypt", &q).unwrap();
+    let ct: Value = serde_json::from_str(&ct).unwrap();
+    ["C", "D"].map(|k| unhex(ct[k].as_str().unwrap()))
+}
+
+/// The buyer's entry at its counter `n` as the token stores it (`clients/scaas-sdk/src/confidential/zether_audit_tests.rs`): `kind`
+/// `Single`, `Multi` (inline) or `Taxed`, its legs' copies to the shared auditor of epoch 0.
+pub fn entry(c: &Fake, n: u64, kind: &str, legs: &[(u32, u64)]) {
+    let id = unhex(&uid()).try_into().unwrap();
+    let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &id, &addr(TOKEN), &ua(BUYER), n);
+    let slot = |field: u64| map_slot(&r, &add(&ROOT, field));
+    let mut record = vec![7u8; 16];
+    for (a, amount) in legs {
+        let ([c, d], [ca, da]) = (cipher(*a, *amount), cipher(AUDITOR, *amount));
+        let parts = match kind {
+            // the single format has one `D`
+            "Single" => vec![who(*a).1, c, da, ca],
+            _ => vec![who(*a).1, c, d, ca, da],
+        };
+        record.extend(parts.concat());
+    }
+    if kind != "Taxed" {
+        return put_bytes(c, TOKEN, &slot(9), &record);
+    }
+    let mut ptr = [0xe5; 20];
+    ptr[12..].copy_from_slice(&n.to_be_bytes());
+    put(c, TOKEN, &slot(10), &pad(&ptr));
+    let code = [&[0u8][..], &record].concat();
+    c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+    let mut memo = vec![3; zether_prover::zether::memo_len(legs.len())];
+    memo[..16].copy_from_slice(&record[..16]);
+    put_bytes(c, TOKEN, &slot(11), &memo);
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    (w[10], w[11]) = (2 | u8::from(legs.len() == 3), 1);
+    let at = slot(18);
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), &ua(BUYER));
+    put(c, TOKEN, &add(&at, 2), &[7; 32]);
 }
 
 /// The rows of a chain profile a taxed payment is quoted from.

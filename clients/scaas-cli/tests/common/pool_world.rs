@@ -282,7 +282,11 @@ pub fn withdrawn(w: &World, token: &str, nf: &W, leaf: &W, (amount, fee): (u64, 
     let counters = row("nextIndex").0;
     to(
         &counters,
-        &with(get(w, token, &counters), "nextIndex", at + 1),
+        &with(
+            with(get(w, token, &counters), "nextIndex", at + 1),
+            "rootCount",
+            1,
+        ),
     );
     spent(w, token, nf, 1, at as u32, amount);
     let slot = entry("nullifiers[V]", nf);
@@ -424,6 +428,43 @@ pub fn spent(w: &World, token: &str, nf: &W, kind: u8, change: u32, amount: u64)
     r[27..31].copy_from_slice(&change.to_be_bytes());
     r[19..27].copy_from_slice(&amount.to_be_bytes());
     put(&w.chain, token, &entry("nullifiers[V]", nf), &r);
+}
+
+/// A taxed payment of class 1 written as the contract writes it (`clients/scaas-sdk/src/confidential/pool_tax_tests.rs`), its legs'
+/// copies to the account `AUDITOR`: the nullifier `nf` spent, its credit and its record.
+pub fn taxed_spend(w: &World, token: &str, nf: &W, legs: &[(u32, u64)]) {
+    use super::zether_world::{cipher, ua, who, AUDITOR};
+    withdrawn(w, token, nf, &be(0x7a4), (0, 0));
+    let at = entry("nullifiers[V]", nf);
+    let mut kind = get(w, token, &at);
+    kind[31] = 4;
+    put(&w.chain, token, &at, &kind);
+    let mut record = vec![0u8];
+    for (a, amount) in legs {
+        record.extend(who(*a).1);
+        record.extend(
+            [cipher(*a, *amount), cipher(AUDITOR, *amount)]
+                .concat()
+                .concat(),
+        );
+    }
+    let at = [0xe7; 20];
+    w.chain.lock().unwrap().code.insert(hex(&at), hex(&record));
+    let mut ptr = [0; 32];
+    ptr[12..].copy_from_slice(&at);
+    let mut class = [0; 32];
+    (class[31], class[30]) = (1, 2);
+    let to = |i: usize| legs.get(i).map_or([0; 32], |(a, _)| ua(*a));
+    for (name, x) in [
+        ("poolTaxCredits[V].pointer", ptr),
+        ("poolTaxRecords[V].taxClass", class),
+        ("poolTaxRecords[V].payee", to(0)),
+        ("poolTaxRecords[V].taxAccount", to(1)),
+        ("poolTaxRecords[V].feePayee", to(2)),
+        ("poolTaxRecords[V].payId", [7; 32]),
+    ] {
+        put(&w.chain, token, &entry(name, nf), &x);
+    }
 }
 
 /// An ASP's whole leaf list as it publishes one, and its root.

@@ -40,7 +40,7 @@ fn line(v: &Value, root: u64) -> Value {
 }
 
 /// What the chain was asked since the last call, each request without its id, in one order.
-fn requests(w: &World) -> Vec<String> {
+pub fn requests(w: &World) -> Vec<String> {
     let sent = std::mem::take(&mut w.chain.lock().unwrap().requests);
     let mut all = vec![];
     for r in sent {
@@ -445,6 +445,15 @@ pub fn native(i: u32) -> [u8; 32] {
     let mut id = [0; 32];
     id[12..].copy_from_slice(&super::zether_world::unhex(&a.to_lowercase()));
     id
+}
+
+/// The slot of the seed's native key `i` in the `msig` of [`msig`]: its place there, and the key.
+pub fn slot(w: &World, i: u32) -> (usize, Value) {
+    let mut ids = [native(0), native(1)];
+    ids.sort();
+    let at = ids.iter().position(|x| *x == native(i)).unwrap();
+    let key = json!({"Native": {"seed": w.seed, "network": "evm", "index": i}});
+    (at, json!({"Member": {"index": at, "key": key}}))
 }
 
 /// Member 0's attestation of `record`, as `ua-rs` signs it once shown.

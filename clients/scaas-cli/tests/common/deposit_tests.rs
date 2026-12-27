@@ -176,7 +176,7 @@ pub fn prepared(line: Value, more: &[Value]) -> Vec<Value> {
     [&[json!(l)], more].concat()
 }
 
-fn quoted() -> Value {
+pub fn quoted() -> Value {
     json!([
         "--as",
         "q",
@@ -205,15 +205,7 @@ fn propose(w: &World, r: &Value, builder: Option<&str>, answer: &str) -> Output 
 fn an_msigs_deposit_goes_from_its_builder_to_its_signers() {
     let (w, token) = world("dep-msig");
     let me = msig(&w);
-    let mut ids = [native(0), native(1)];
-    ids.sort();
-    let slot = |i: u32| {
-        let at = ids.iter().position(|x| *x == native(i)).unwrap();
-        (
-            at,
-            json!({"Member": {"index": at, "key": {"Native": {"seed": w.seed, "network": "evm", "index": i}}}}),
-        )
-    };
+    let slot = |i: u32| slot(&w, i);
     let of = |slots: Value| json!({"Msig": {"ua": hex(&me), "slots": slots}});
     let ask = request(&w, &token, 3);
     let mut r = public(&w, &token, of(json!([])));

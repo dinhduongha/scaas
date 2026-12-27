@@ -9,10 +9,10 @@ use super::zether_world::{be, hex, map_slot, put};
 use super::*;
 use serde_json::json;
 
-const ROUTER: &str = "0x5ca00000000000000000000000000000000000a7";
+pub const ROUTER: &str = "0x5ca00000000000000000000000000000000000a7";
 
 /// A `CHAIN_DERIVED` pool on a chain with a router (where `router`), the seed's UA registered: its token.
-fn issuer(tag: &str, router: bool) -> (World, String) {
+pub fn issuer(tag: &str, router: bool) -> (World, String) {
     let w = World::with(tag, |p| {
         p["gas_opt_in"] = json!(["reference"]);
         if router {
@@ -37,7 +37,7 @@ fn issuer(tag: &str, router: bool) -> (World, String) {
     (w, token)
 }
 
-fn native(w: &World) -> Value {
+pub fn native(w: &World) -> Value {
     json!({"Native": {"seed": w.seed, "network": "evm", "index": 0}})
 }
 
@@ -55,7 +55,7 @@ fn exclusion(w: &World, key: Value, token: &str, label: &str) -> Value {
         "envelope": {"valid_until": until, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null}})
 }
 
-fn words(call: &str, r: &Value) -> Vec<String> {
+pub fn words(call: &str, r: &Value) -> Vec<String> {
     let mut a = vec!["admin".to_string(), call.into()];
     a.extend(as_flags(r));
     a
@@ -66,7 +66,7 @@ fn relay(w: &World) -> String {
 }
 
 /// `call` of `r` by the path `path`, answered `answer`.
-fn run_on(w: &World, path: &str, call: &str, r: &Value, answer: &str) -> Output {
+pub fn run_on(w: &World, path: &str, call: &str, r: &Value, answer: &str) -> Output {
     let a = words(call, r);
     let options = ["--unlock", &w.seed, "--passphrase-fd", "4", "--path", path];
     w.by(
