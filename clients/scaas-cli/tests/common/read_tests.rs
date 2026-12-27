@@ -15,7 +15,7 @@ use serde_json::json;
 pub const V: u64 = 1000;
 
 /// What a wallet would have to be told to read again.
-const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
+pub const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
 
 pub fn scan_req(w: &World, token: &str) -> String {
     json!({"seed": w.seed, "ua": hex(&ua(P256)), "chain": "local", "token": token}).to_string()

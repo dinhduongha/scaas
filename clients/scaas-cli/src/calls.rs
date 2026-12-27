@@ -1396,6 +1396,17 @@ calls! { cx;
     };
     "pqz-anon-view-key scope" "PqzAnonViewKey::scope" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.scope());
     "pqz-anon-view-key shown" "PqzAnonViewKey::shown" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.shown());
+    // reading the PQZ pool: what a deposit meets, what the wallet holds, a payee's published request (PQP-0116, PQP-0117)
+    "confidential pqz-anon-availability" "Confidential::pqz_anon_availability" {chain: String, token: String} => js(sdk(cx)?.confidential().pqz_anon_availability(chain, token).await?);
+    "confidential pqz-anon-scan" "Confidential::pqz_anon_scan" {req: PqzAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (asp, files) = AspFiles::pqz(req.asp, asp_file)?;
+        let req = PqzAnonScanRequest { asp, ..req };
+        Out::Json(files.shown_pqz(&sdk(cx)?.confidential().pqz_anon_scan(req).await?))
+    };
+    "confidential pqz-anon-notes" "Confidential::pqz_anon_notes" (r: PqzAnonScanRequest) => Out::Json(AspFiles::default().shown_pqz(&sdk(cx)?.confidential().pqz_anon_notes(r).await?));
+    "confidential pqz-anon-import-opening" "Confidential::pqz_anon_import_opening" {req: PqzAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().pqz_anon_import_opening(req, opening).await?);
+    "confidential pqz-anon-published-request" "Confidential::pqz_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().pqz_anon_published_request(chain, payee, token).await?);
+    "confidential pqz-anon-versions" "Confidential::pqz_anon_versions" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().pqz_anon_versions(r).await?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
