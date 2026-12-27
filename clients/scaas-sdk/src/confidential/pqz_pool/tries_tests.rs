@@ -95,15 +95,14 @@ impl Ops {
         state::force(&self.w.sdk, &r).await.unwrap();
     }
     async fn owed(&self, p: &Prepared) -> Result<PqzAnonOwed, SdkError> {
-        let nf = &p.t.message["nullifier"];
-        let nf = ["w0", "w1"].map(|k| nf[k].as_str().unwrap()[2..].to_owned());
+        let nf = super::super::withdraw::field(&p.t.message, "nullifier").unwrap();
         let by = PqzAnonOwedBy::Own {
             account: hex(&LANE),
             linked: true,
             fee_recipient: None,
         };
         let c = self.w.sdk.confidential();
-        c.pqz_anon_withdraw_owed(self.w.r.clone(), format!("0x{}", nf.concat()), by, 100)
+        c.pqz_anon_withdraw_owed(self.w.r.clone(), hex(&nf), by, 100)
             .await
     }
     fn answers(&self, i: usize, g: Gw) {

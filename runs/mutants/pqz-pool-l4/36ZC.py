@@ -147,6 +147,13 @@ TASKS["36ZC"] = [
         "step_two_has_a_price_and_a_path_before_step_one",
     ),
     _lib(
+        "S4-02-a-canonical-messages-words-do-not-read",
+        f"{_P}/withdraw.rs",
+        'match v.as_str().is_some_and(|s| s.starts_with("0x")) {',
+        "match v.is_string() {",
+        "a_first_spend_ends_by_the_struct_it_proved",
+    ),
+    _lib(
         "S1-06-a-step-two-in-a-group-of-its-own",
         f"{_P}/complete.rs",
         "        place: place(&rows, &on, no, &commitment),\n",

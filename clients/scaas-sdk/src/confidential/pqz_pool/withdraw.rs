@@ -108,13 +108,20 @@ pub(crate) fn nullifier_key(nf: &[u8]) -> W {
     scaas_ua::keccak256(nf)
 }
 
-/// A field of a built struct as its bytes; a pool element `{w0, w1}` as its 64.
+/// A field of a built struct as its bytes; a pool element `{w0, w1}` as its 64: its words are `0x` hex as built and decimal in a
+/// message, which is canonical.
 pub(crate) fn field(op: &Value, k: &str) -> Result<Vec<u8>, SdkError> {
     let v = op.get(k).ok_or(SdkError::Internal)?;
     let one = |v: &Value| unhex(v.as_str().ok_or(SdkError::Internal)?);
     match v {
         Value::Object(o) => {
-            let w = |k: &str| one(o.get(k).ok_or(SdkError::Internal)?);
+            let w = |k: &str| {
+                let v = o.get(k).ok_or(SdkError::Internal)?;
+                match v.as_str().is_some_and(|s| s.starts_with("0x")) {
+                    true => one(v),
+                    false => Ok(crate::op::dec(v)?.to_be_bytes::<32>().to_vec()),
+                }
+            };
             Ok([w("w0")?, w("w1")?].concat())
         }
         v => one(v),

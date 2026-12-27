@@ -79,6 +79,13 @@ fn a_first_spend_ends_by_the_struct_it_proved() {
         let nf = [&op["nullifier"]["w0"], &op["nullifier"]["w1"]];
         let nf = nf.map(arr::<32>).concat();
         let got = ends(form, &op).unwrap();
+        // as a message holds it, its words decimal
+        let mut said = op.clone();
+        for w in ["w0", "w1"] {
+            let n = alloy::primitives::U256::from_be_bytes(arr::<32>(&op["nullifier"][w]));
+            said["nullifier"][w] = n.to_string().into();
+        }
+        assert_eq!(field(&said, "nullifier").unwrap(), nf, "{name}");
         let Ends::FirstSpend {
             key,
             event,

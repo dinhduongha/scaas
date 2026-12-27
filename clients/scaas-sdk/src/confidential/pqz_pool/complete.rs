@@ -19,7 +19,7 @@ use crate::op::pool_door::listing;
 use crate::op::state::Row;
 use crate::op::{evm, final_block, hex, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
 use crate::{Sdk, SdkError};
-use alloy::primitives::{Address, U256};
+use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
@@ -61,10 +61,10 @@ fn out(rows: &[Row], on: &On<'_>, no: u64, block: u64) -> Option<String> {
 /// The operation the step 2 of the deposit `no` belongs to, by its step 1 of this install, whose message names `commitment`, or by an
 /// earlier step 2, and how many it has (OPL-0001).
 fn place(rows: &[Row], on: &On<'_>, no: u64, commitment: &PqzPoolDigest) -> Place {
-    let word = |w: &U256| hex(&w.to_be_bytes::<32>());
-    let named = json!({"w0": word(&commitment.w0), "w1": word(&commitment.w1)});
+    let named = [commitment.w0, commitment.w1].map(|w| w.to_be_bytes::<32>());
     let first = |p: &PoolRow, x: &Row| {
-        p.class == Class::StepOne && x.message.get("commitment") == Some(&named)
+        let of = || super::withdraw::field(&x.message, "commitment");
+        p.class == Class::StepOne && of().is_ok_and(|c| c == named.concat())
     };
     let group = own(rows, on).find(|(x, p)| first(p, x) || step_two_of(p, no));
     let n = own(rows, on).filter(|(_, p)| step_two_of(p, no)).count();

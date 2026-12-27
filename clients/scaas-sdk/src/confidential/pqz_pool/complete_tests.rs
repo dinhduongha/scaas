@@ -135,7 +135,9 @@ async fn a_step_two_joins_its_step_ones_operation() {
     let c = w.node.s.lock().unwrap().deposits[0].commitment.clone();
     let c = [c.w0, c.w1].map(|w| w.to_be_bytes::<32>()).concat();
     let row = |op: &str, pool: &PoolRow, commitment: &[u8]| -> state::Row {
-        let (w0, w1) = (hex(&commitment[..32]), hex(&commitment[32..]));
+        // a message is canonical: its words are decimal
+        let word = |at: usize| U256::from_be_slice(&commitment[at..at + 32]).to_string();
+        let (w0, w1) = (word(0), word(32));
         serde_json::from_value(json!({"op": op, "chain": "local", "entry": p.entry(), "struct": "PqzAuth",
             "kind": "pqz", "contract": low(TOKEN), "from": w.r.ua, "batch": "0", "nonce": "0", "valid_until": u64::MAX,
             "digest": op, "op_json": null, "calldata": "0x", "raw": null, "tx_id": null, "tx_nonce": null,
