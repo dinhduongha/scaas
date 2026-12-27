@@ -1,0 +1,14 @@
+{
+  "name": "scaas-sdk-js",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The JS / TS binding of scaas-sdk for browsers. UNAUDITED.",
+  "license": "SEE LICENSE IN ../../../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  }
+}

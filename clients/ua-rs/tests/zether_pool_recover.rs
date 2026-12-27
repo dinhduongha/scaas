@@ -2171,13 +2171,14 @@ fn runs_of_one_page_equal_the_whole_run() {
     assert_eq!(by_root(&got), by_root(&whole));
 }
 
-/// Review A-1 (ZAP-0053 (2); AGENTS "bound every untrusted decode"): a spend record whose `changeIndex` is not above the
-/// spent note's index (a node's lie: the contract appends the change after the spent leaf) is refused, `Argument`: on a
-/// line of unknown value, followed by its nullifiers alone, where nothing else stops it (before the fix the run never
-/// returned: it is watched from another thread), and on a line of known value (before, "not followed"). The honest
-/// records of both histories run (the control).
+/// ZAP-0078's Change of 2026-12-27 over review A-1 (ZAP-0053 (2); AGENTS "bound every untrusted decode"): a spend record whose
+/// `changeIndex` is not above the spent note's index (a node's lie: the contract appends the change after the spent leaf)
+/// leaves its line waiting, under no name of its own, and the run ends with every other line as it was: an `Argument` here
+/// told a node, by the scan that kept nothing, whose spend it is. On a line of unknown value, followed by its nullifiers alone,
+/// nothing else stops it (before A-1 the run never returned: it is watched from another thread), and on a line of known value
+/// too. The honest records of both histories run (the control).
 #[test]
-fn change_index_not_above_the_spent_one_refused() {
+fn change_index_not_above_the_spent_one_waits() {
     for (name, unknown) in [("bound_bundle", true), ("lineage_bundle", false)] {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -2194,27 +2195,61 @@ fn change_index_not_above_the_spent_one_refused() {
                         && (l.v == PoolAmount::AboveBound) == unknown
                         && (unknown || matches!(l.v, PoolAmount::Value(_)))
                 })
-                .expect("a spent line");
+                .expect("a spent line")
+                .clone();
+            let at = l.root.unwrap();
             let mut spends = s.records().spends;
             let x = spends
                 .iter_mut()
                 .find(|x| x.nf == l.spends[0].nf)
                 .expect("its first spend's record");
-            x.record[27..31]
-                .copy_from_slice(&u32::try_from(l.root.unwrap()).unwrap().to_be_bytes());
+            x.record[27..31].copy_from_slice(&u32::try_from(at).unwrap().to_be_bytes());
             let o = Opt {
                 spends: Some(spends),
                 ..Opt::default()
             };
-            let _ = tx.send(try_run_over(a, &sp, &h, &s, false, false, true, &[], &o).err());
+            let got = try_run_over(a, &sp, &h, &s, false, false, true, &[], &o);
+            let _ = tx.send((at, l.spends[0].nf, honest, got));
         });
         let r = rx.recv_timeout(std::time::Duration::from_secs(300));
-        assert_eq!(
-            r,
-            Ok(Some(scaas_ua::wallet::Error::Argument)),
-            "{name}: a change at the spent index refused"
-        );
+        let (at, nf, honest, got) = r.expect("the run ends");
+        let got = got.unwrap_or_else(|e| panic!("{name}: the run refused: {e:?}"));
+        let l = line_at(&got, at);
+        assert_eq!((l.end, l.spends.len()), (LineEnd::Waiting(at), 0), "{name}");
+        assert_eq!(l.nullifier, Some(nf), "{name}: compared again from there");
+        assert_eq!(kept_of(&got, at).len(), 1, "{name}: its opening kept");
+        let others = |o: &RecoverOut| {
+            let all = o.lines.iter().filter(|l| l.root != Some(at));
+            all.cloned().collect::<Vec<_>>()
+        };
+        assert_eq!(others(&got), others(&honest), "{name}: the other lines");
     }
+}
+
+/// ZAP-0078's Change of 2026-12-27: a root entry of the box whose payment KEM version the caller's list leaves out (a node's
+/// registry answer) refuses no run: its line is followed, how it was found not said. The control: the version listed.
+#[test]
+fn root_entry_of_an_unlisted_version_refuses_no_run() {
+    let (b, h) = (wallet(B), history("import_lines"));
+    let (s, sp) = (set(&h, "unspent"), spend(b, &h));
+    let box_ = box_of(&recover(b, &sp, &h, &s, false, false, false, &[]));
+    assert_eq!(box_.len(), 2, "the received notes' reopenable openings");
+    let outcomes_of = |versions: Vec<u64>| {
+        let o = Opt {
+            versions: Some(versions),
+            delivery: Some((Some(0), Some(0), vec![])),
+            ..Opt::default()
+        };
+        let out = try_run_over(b, &sp, &h, &s, false, false, false, &box_, &o);
+        let out = out.unwrap_or_else(|e| panic!("the run refused: {e:?}"));
+        assert!(out.lines.iter().all(|l| matches!(l.end, LineEnd::Live(_))));
+        outcomes(&out)
+    };
+    assert_eq!(
+        outcomes_of(vec![1]),
+        vec![LineRoot::Received { kem_version: 1 }; box_.len()]
+    );
+    assert_eq!(outcomes_of(vec![2]), vec![LineRoot::Continued; box_.len()]);
 }
 
 /// Review A-2 (ZAP-0076: counts before elements; plan call 12): the public nonce window is bounded like every other list
@@ -2883,6 +2918,8 @@ fn recover_named_words_bounds() {
     assert_eq!(good.len(), 2, "one per entry and one per spend record");
     let mut beyond = x.clone();
     beyond[0].record[27..31].copy_from_slice(&u32::try_from(s.next).unwrap().to_be_bytes());
+    let mut kind = x.clone();
+    kind[0].record[31] = 5;
     let entry = good
         .iter()
         .find(|(i, _)| *i == k.position)
@@ -2932,6 +2969,12 @@ fn recover_named_words_bounds() {
             None,
         ),
         ("a change at the leaf count", vec![entry], &beyond, None),
+        (
+            "a kind the contract writes none of",
+            good.clone(),
+            &kind,
+            None,
+        ),
         ("more words than entries and records", over, &x, None),
     ] {
         #[cfg(feature = "vectors")]

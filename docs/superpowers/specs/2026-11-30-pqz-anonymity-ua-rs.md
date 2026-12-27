@@ -157,7 +157,11 @@ published request (role 3) they also refuse an attestation whose member is not t
 version: the member named by the role-2 attestation the cosigner kept in its sealed store when it approved that
 version (PQP-0117), never one handed with the request, since any member can sign a role-2 attestation naming itself for
 any registered version; a cosigner that kept none for that version (one that joined later, or a restored device)
-shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2). A
+shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2).
+**A stated limit: the building member attests as itself, with one key** (ZAP-0053's, one rule for both pools). A
+member that cannot sign the custody record alone (a nested `msig`, a group-key member, a native member of a kind
+other than `evm-eoa`) cannot be the builder of a deposit, a payment KEM record or a published request; such a group
+builds through another member. A
 group-key UA (MuSig2, FROST, `bls12381-multi`) has no registered member slot, so no `PqzPoolCustody` exists for it: its
 participants are shown PQP-0114's custody terms before any of them signs, and that display is its custody confirmation.
 Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not stolen (review

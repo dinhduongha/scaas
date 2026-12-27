@@ -12,7 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'wallet.dart';
 part 'events.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `next`
 
 /// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
@@ -53,6 +53,17 @@ sealed class Event with _$Event {
     required String chain,
     required List<HistoryItem> items,
   }) = Event_HistoryAdded;
+
+  /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+  /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+  /// scan that reads the pool again from its first record repeats the events of what it finds.
+  const factory Event.zetherAnonNoteChanged({
+    required String account,
+    required String chain,
+    required String token,
+    required BigInt root,
+    required ZetherAnonNoteChange change,
+  }) = Event_ZetherAnonNoteChanged;
 
   /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
   /// Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
@@ -154,6 +165,18 @@ sealed class OpState with _$OpState {
 
 /// What happened to a received note of a PQZ pool.
 enum PqzAnonNoteChange {
+  /// a delivery opened to a note of this account
+  received,
+
+  /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+  revoked,
+
+  /// its label left the association set, or every held list of the window
+  excluded,
+}
+
+/// What happened to a received note of a Zether pool.
+enum ZetherAnonNoteChange {
   /// a delivery opened to a note of this account
   received,
 

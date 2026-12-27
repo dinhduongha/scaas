@@ -66,3 +66,23 @@ Change (2026-12-22; fifth Codex review of the taxed payment's spec, verified fir
 Change (2026-12-25; auditor by sender, ABS-0010 and ABS-0012; from the review of the verifier service's named auditor; owner: no; status: SPECIFIED, the lean routes are not served, UNAUDITED): the lean request names a payment's auditor in three fields of `op`, `auditorUA`, `auditorKeyVersion` and `auditorCheck`, required for op 1, op 7 and op 16; `PqzAuth` and `PqzTaxAuth` end with the same three words, which the verifier takes from `op` when it rebuilds the digest; the key checked is the named auditor's at the named version ([VS-0001, VS-0003, VS-0007](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)).
 
 Change (2026-12-26, controller call; owner: no, the owner may override; status: SPECIFIED, the lean routes are not served): in the binary form a payment's `<Args>` is its statement view's argument tuple without `binding`, `(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck)` and the same with `PqzMultiArgs` and `PqzPayWithTaxArgs`; `Op` does not change. The three are so inside `requestId`: two payments that differ only in the auditor are two requests. In JSON they stay fields of `op` beside `args`, as the kept route takes them ([VS-0007](../superpowers/specs/2026-11-30-pqz-verifier-service.md#vs-payment-auditor)).
+
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a signer has an option, off by default, to
+keep the public item (named arguments and proof) of each pool link it answered valid and to serve it by the link's
+state key and the hash of its proof, which the link's record holds (VS-0027 of the
+[spec](../superpowers/specs/2026-11-30-pqz-verifier-service.md)). It is [ARCH-POS-0049](ARCH-POS-0049.md)'s exception,
+for a proof only, never a ciphertext. The option promises nothing: whether it is on, what is kept and whether it is
+lost is the operator's own matter, none is a normal answer, and the reader trusts no store and verifies against state
+before its key is used. The retention of records (VS-0023) does not change.
+
+Change (2026-12-27; status: SPECIFIED; the spec brought to the built code, no behaviour of a contract changes): the
+map of [VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003) holds the row of `mtxPoolPayWithTax`
+(op 17, `poolPayWithTaxStatement`, `poolTaxPsid()`) and names op 16's views (`taxStatement`, `proofSystemIdTax()`). An
+entry outside the map is `UNKNOWN_ENTRY`, status 400, on every route, as the built route answers it; before, the spec
+said `BAD_REQUEST`. Two controller calls (owner: no, the owner may override): `verify_request.json` has one writer,
+`clientkeys`' vector script, and the service reads and checks it (VS-0080); reading and listing a store's rows take no
+credential, since a limit on who lists would rest on the store's word, and credentials restrict writes and deletes
+only (VS-0036; it settles the difference with VS-0030 that the core audit left open); of the writes, putting a request
+is the one exception by name: a stranger writes the mailbox with no credential, bounded by the row's size, the window
+on its expiry and the number of rows a listing returns; a signer reads a store in passes, `poll_ms` apart, default
+2,000 (VS-0019). The service's own signers are VS-0014's kinds, `mldsa65` the default, as built (VS-0010).

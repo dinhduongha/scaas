@@ -290,7 +290,8 @@ over the admissible lists (the two maxima may come from different lists) and che
 
 <a id="PQP-0091"></a>**PQP-0091 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations at
 the verifier's maximum proof length, Codex R2-1, R3-1: a step 2 that would not fit refuses the operation with zero
-sends, and the wallet has shown the token's deposit availability before funding), then sends step 1, waits for its
+sends, and the wallet has shown the token's deposit availability before funding; every other proving `prepare`:
+[CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042)), then sends step 1, waits for its
 receipt, reads `depositNo` from the `poolDepositAt(ua, i)` whose record's `commitment` and salt equal the ones it built
 (review P-7: two wallets of one UA may each send a step 1 in the same block), proves step 2, records its `proofHash`
 with the statement (PQP-0094's handoff check) and sends it on a path NODE-JOB-0030 names for step 2 (a gateway's door,

@@ -8,7 +8,7 @@
 //! - the module accessors, which return `Arc<Module>` in Rust (the UniFFI convention) and the module itself here, so its
 //!   methods are callable (FRB gives an `Arc<T>` no method of `T`);
 //! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`,
-//!   `UnsignedRegistration`, `SeedBackup`, `Subscription`, `SecretBytes`);
+//!   `UnsignedRegistration`, `AnonReceive`, `ZetherAnonViewKey`, `SeedBackup`, `Subscription`, `SecretBytes`);
 //! - the error's code (`SdkError::code` returns a `&'static str`), the two `scaas-rpc` enums and the one `scaas-ua` record a
 //!   chain profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
 //!
@@ -26,6 +26,12 @@ pub use scaas_sdk::account::{
     Account, RegistrationGas, RegistryWrite, UnsignedRegistration, UnsignedWrite,
 };
 pub use scaas_sdk::admin::Admin;
+pub use scaas_sdk::confidential::pool_view::{
+    ZetherAnonViewImport, ZetherAnonViewKey, ZetherAnonViewScope,
+};
+pub use scaas_sdk::confidential::receive::{
+    AnonReceive, AnonReceiveCall, AnonReceiveStep, AnonReceiveTerm,
+};
 pub use scaas_sdk::confidential::Confidential;
 pub use scaas_sdk::dex::{Dex, PreparedOrder};
 use scaas_sdk::frb::{ClosureAuthenticator, ClosureStore};
@@ -477,6 +483,44 @@ pub fn unsigned_registration_view(r: &Arc<UnsignedRegistration>) -> UnsignedRegi
         ua: r.ua(),
         writes: r.writes(),
         families_left_out: r.families_left_out(),
+    }
+}
+
+/// A pool receive call as the user reviews it before anything is signed (ZAP-0075).
+pub struct AnonReceiveView {
+    /// the id its steps' owed record is kept under
+    pub group: String,
+    pub call: AnonReceiveCall,
+    /// the steps left, the first the one a submit signs
+    pub steps: Vec<AnonReceiveStep>,
+    pub terms: Vec<AnonReceiveTerm>,
+    /// the rows of the registry write the first step sends
+    pub review: Vec<ReviewField>,
+}
+
+#[frb(sync)]
+pub fn anon_receive_view(p: &Arc<AnonReceive>) -> AnonReceiveView {
+    AnonReceiveView {
+        group: p.group(),
+        call: p.call(),
+        steps: p.steps(),
+        terms: p.terms(),
+        review: p.review(),
+    }
+}
+
+/// An imported view key: the pool and the key it was imported as, and what the import shows (ZAP-0087).
+pub struct ZetherAnonViewKeyView {
+    pub scope: ZetherAnonViewScope,
+    /// the `check` to compare with the exporting device's among it
+    pub shown: ZetherAnonViewImport,
+}
+
+#[frb(sync)]
+pub fn zether_anon_view_key_view(v: &Arc<ZetherAnonViewKey>) -> ZetherAnonViewKeyView {
+    ZetherAnonViewKeyView {
+        scope: v.scope(),
+        shown: v.shown(),
     }
 }
 

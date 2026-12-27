@@ -189,6 +189,8 @@ crate::text::name_only!(Paid);
 /// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
 /// payment's total, [`ZetherAnonTaxDetail`]).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonAmount {
     Value { amount: String },
     Unknown,
@@ -198,6 +200,7 @@ pub enum ZetherAnonAmount {
 
 /// A note's state (ZAP-0078 "Note states", the scanning row of ZAP-0077), each shown under its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteState {
     /// live, its label's exit open
     Spendable,
@@ -226,7 +229,8 @@ pub enum ZetherAnonNoteState {
     /// under `CREATOR`, the successor of a spend whose change took another seed's `ρ′_free` (ZAP-0053 (2))
     NotFollowed,
     /// its nullifier not yet compared with every spend record from its floor, or the change of the line's last spend not
-    /// yet settled (ZAP-0078's Change of 2026-12-22; L3 Task 22's `waiting`)
+    /// yet settled (ZAP-0078's Change of 2026-12-22; L3 Task 22's `waiting`), or the record of its spend does not read (the
+    /// Change of 2026-12-27: one name for each); no live value is shown
     Waiting,
     /// under `CREATOR`, a delivered note whose leaf carries `passed = 0` (ZAP-0033)
     Unpassed,
@@ -234,6 +238,7 @@ pub enum ZetherAnonNoteState {
 
 /// The exit a note's state names (ZAP-0078).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonExit {
     Ragequit,
     Cooperative,
@@ -241,6 +246,7 @@ pub enum ZetherAnonExit {
 
 /// One line of the pool: its root, its live note (if any) and its state.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNote {
     /// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
@@ -263,6 +269,7 @@ pub struct ZetherAnonNote {
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNotes {
     /// the final block of the last scan (none before the first)
@@ -284,6 +291,7 @@ pub struct ZetherAnonNotes {
 
 /// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAspLists {
     /// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
@@ -295,6 +303,7 @@ pub struct ZetherAnonAspLists {
 /// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
 /// `poolCredits[nf]` with the Zether account's key.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
@@ -313,6 +322,7 @@ crate::text::name_only!(
 
 /// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxCredit {
     /// the payment's nullifier, `0x` + 64 hex
@@ -331,6 +341,7 @@ pub struct ZetherAnonTaxCredit {
 
 /// A taxed payment made from a note of these lines.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPayment {
     /// the line it was paid from
@@ -346,6 +357,7 @@ pub struct ZetherAnonTaxPayment {
 
 /// What its payer recovers of a taxed payment from the pool's pages and its seed.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxDetail {
     pub nf: String,
@@ -365,6 +377,8 @@ pub struct ZetherAnonTaxDetail {
 
 /// A sent envelope, opened again by its payer.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonTaxReference {
     /// the payment has none
     NoEnvelope,
@@ -377,6 +391,7 @@ pub enum ZetherAnonTaxReference {
 
 /// A scan or a notes read of one pool on a spend handle.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonScanRequest {
     /// the open set (a seed's main set or a hidden set of this session)
@@ -594,6 +609,9 @@ fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
     let creator = l.creator;
     let line = &l.line;
     let received = fld(line, "outcome").get("received").and_then(Value::as_u64);
+    // a note of a payment address whose version the list read leaves out is received too, its version unknown
+    let paid = received.is_some()
+        || (*fld(line, "outcome") == json!("continued") && *fld(line, "k") != json!(0));
     let live = fld(line, "end").get("live").and_then(Value::as_u64);
     let (state, exit) = match (&fld(line, "outcome"), &fld(line, "end")) {
         (Value::String(o), _) if o == "outgoing" => (S::Outgoing, None),
@@ -601,12 +619,10 @@ fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
         (Value::String(o), _) if o == "undetermined" => (S::Undetermined, None),
         (_, Value::String(e)) if e == "notFollowed" => (S::NotFollowed, None),
         (_, e) if l.at.is_some() || e.get("waiting").is_some() => (S::Waiting, None),
-        _ if creator && received.is_some() && *fld(line, "passed") == json!(false) => {
-            (S::Unpassed, None)
-        }
+        _ if creator && paid && *fld(line, "passed") == json!(false) => (S::Unpassed, None),
         _ if matches!(l.label, LabelState::Excluded | LabelState::NoWitness) => {
             // ZAP-0046: a received `LINEAGE` note's ragequit pays the depositor's line
-            let locked = received.is_some() && !creator;
+            let locked = paid && !creator;
             let exit = if locked {
                 ZetherAnonExit::Cooperative
             } else {
@@ -619,16 +635,16 @@ fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
             };
             (state, Some(exit))
         }
-        _ if creator && received.is_some() => (S::Revocable, None),
+        _ if creator && paid => (S::Revocable, None),
         _ => {
             let full = leaves >= CAPACITY;
-            let exit = full.then_some(match received {
-                Some(_) => ZetherAnonExit::Cooperative,
-                None => ZetherAnonExit::Ragequit,
+            let exit = full.then_some(match paid {
+                true => ZetherAnonExit::Cooperative,
+                false => ZetherAnonExit::Ragequit,
             });
             let state = match tier {
                 Tier::Incoming => S::Received,
-                _ if full && received.is_some() => S::LockedForAnotherOwner,
+                _ if full && paid => S::LockedForAnotherOwner,
                 Tier::Spend if l.label == LabelState::OlderRoot => S::SpendableOlderRoot,
                 Tier::Spend => S::Spendable,
                 Tier::Full => S::Watched,
@@ -642,7 +658,11 @@ fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
         label: fld(line, "label").as_str().unwrap_or_default().to_owned(),
         depositor: l.depositor.clone(),
         value: amount(fld(line, "v")),
-        live_value: amount(fld(line, "liveV")),
+        // no balance while it waits: what spends the note, or its change, is not read
+        live_value: match state {
+            S::Waiting => ZetherAnonAmount::Unknown,
+            _ => amount(fld(line, "liveV")),
+        },
         state,
         exit,
         kem_version: received,
@@ -1209,6 +1229,14 @@ impl State {
         }
     }
 
+    /// The line at `root` waits at the spend record `ordinal`, its entry as it was: a later scan compares it from there, in the
+    /// kept pages, and asks for nothing on its account.
+    fn waits(&mut self, root: u64, ordinal: u64) {
+        if let Some(l) = self.lines.get_mut(&root) {
+            l.at = Some(ordinal);
+        }
+    }
+
     fn end_line(&mut self, root: u64) {
         self.move_to(root, None);
         self.open.retain(|_, (r, _)| *r != root);
@@ -1438,9 +1466,11 @@ pub(crate) async fn resend_opening(
     // a change paid in the pool is kept under its leaf: its position is the chain's to say
     let leaf = {
         let items = stored(&on.at).await?;
-        let c = checkpoint(&on, &items)?.ok_or(SdkError::VaultFormat)?;
-        let names = items.names()?;
-        let pages = kept_pages(&items, &names, [c.next, c.spend, c.deposit]).await?;
+        // none before the first scan: a payment kept by its position is found without it
+        let pages = match checkpoint(&on, &items)? {
+            Some(c) => kept_pages(&items, &items.names()?, [c.next, c.spend, c.deposit]).await?,
+            None => None,
+        };
         let i = usize::try_from(at).map_err(|_| SdkError::Argument)?;
         pages.and_then(|p| p.leaves.get(i).map(|w| crate::text::hex(w)))
     };
@@ -1466,6 +1496,8 @@ pub(crate) async fn resend_opening(
 
 /// Which live note a call means.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteRef {
     /// [`ZetherAnonNote::root`]
     Root { root: u64 },
@@ -1828,7 +1860,7 @@ async fn read<H: Door>(
         match one.await? {
             Pass::Done(got) => return Ok(*got),
             Pass::Again => {}
-            // a head found in this very read is not contradicted by it
+            // a pass from position 0 takes nothing of the store that could be distrusted
             Pass::Fresh if fresh => return Err(node_fault()),
             Pass::Fresh => fresh = true,
         }
@@ -1840,7 +1872,8 @@ enum Pass {
     Done(Box<(ZetherAnonNotes, Got)>),
     /// its reads do not stand together: the next pass starts as [`Sources`] says, with nothing of this one
     Again,
-    /// what the store derived is not trusted: every list from position 0
+    /// the store's own condition (its digest, its kept pages' counts, ZAP-0078 (a)), never a word of the read held to a line:
+    /// every list from position 0
     Fresh,
 }
 
@@ -1887,7 +1920,8 @@ fn roots_on<H: Door>(
 }
 
 /// One read and its matching ([`scan`]); with `fresh`, every list from position 0 whatever the store holds.
-/// [`Pass::Fresh`]: a kept head's position holds another leaf (ZAP-0078: a digest mismatch).
+/// Nothing after the first trial returns but the notes or a fault of the device or the store (ZAP-0078's Change of 2026-12-27):
+/// what does not read is its line's own state, `waiting`, and the checkpoint advances as for any reader.
 async fn attempt<H: Door>(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
@@ -2078,6 +2112,18 @@ async fn attempt<H: Door>(
                 boxed.push((n.clone(), t));
             }
         }
+        // a group's deposit names no builder: the records of those this seed built, by their leaf (ZAP-0053)
+        let mut outgoing = vec![];
+        for d in p.deposits.iter().filter(|d| group && d.depositor == *ua) {
+            let at = d.leaf_index.checked_sub(first).map(|i| i as usize);
+            let Some(leaf) = at.and_then(|i| p.leaves.get(i)) else {
+                continue;
+            };
+            let n = Name::Outgoing(crate::text::hex(leaf).trim_start_matches("0x").to_owned());
+            if stored.contains(&n) {
+                outgoing.extend(of.get(&n).await?.map(|t| (d.leaf_index, t)));
+            }
+        }
         // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
         let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
         let bits = (r.table_bits, r.bound_bits);
@@ -2095,6 +2141,7 @@ async fn attempt<H: Door>(
             public: &public,
             transfers: &transfers,
             y: y.as_deref(),
+            outgoing: &outgoing,
         };
         let old = p.deliveries.partition_point(|(at, _)| *at < first);
         let got = roots_on(
@@ -2156,21 +2203,14 @@ async fn attempt<H: Door>(
             }
         }
         if start.is_some() {
-            // --- the entries to check with no record of a spend: a root entry of no line, a head past the checkpoint ---
-            let mut check: Vec<(Name, String)> = boxed
+            // --- the entries to check with no record of a spend: the root entries of no line ---
+            let check: Vec<(Name, String)> = boxed
                 .iter()
                 .filter(|(n, _)| {
                     position(n).is_some_and(|at| at < first && !st.lines.contains_key(&at))
                 })
                 .cloned()
                 .collect();
-            for (root, l) in &before {
-                if let Some(n) = l.entry_name(*root).filter(is_head) {
-                    if position(&n).is_some_and(|at| (first..p.next_index).contains(&at)) {
-                        check.extend(st.texts.get(&n).map(|t| (n.clone(), t.clone())));
-                    }
-                }
-            }
             for (n, t) in check {
                 let at = position(&n).ok_or(SdkError::Internal)?;
                 if *tier == Tier::Incoming {
@@ -2191,9 +2231,7 @@ async fn attempt<H: Door>(
                 }
                 let word = leaf(&kept, &p, at).ok_or(SdkError::Internal)?;
                 match advance(*h, &p, &versions, last, &[(at, word)], None, &t)? {
-                    None if is_head(&n) => return Ok(Pass::Fresh),
                     None => st.stale(&n),
-                    Some(_) if is_head(&n) => {}
                     Some(mut m) => {
                         let v = fld(&m.line, "liveV").clone();
                         super::set(&mut m.line, "root", json!(at))?;
@@ -2269,18 +2307,25 @@ async fn attempt<H: Door>(
             // a taxed payment's records are the pages' alone: below the checkpoint only its three words are kept, and none is read
             // for a note found late (ZPX-0012)
             let of = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
-            let of = of.map(|s| paid_words(s, location)).transpose()?.flatten();
-            let spend = Some((&rec, of.as_ref()));
-            match advance(*h, &p, &versions, last, &words, spend, &text)? {
-                Some(m) => {
+            let of = of.map(|s| paid_words(s, location)).transpose();
+            let moved = of.map(Option::flatten).and_then(|of| {
+                let spend = Some((&rec, of.as_ref()));
+                advance(*h, &p, &versions, last, &words, spend, &text)
+            });
+            match moved {
+                Ok(Some(m)) => {
                     if let Some(d) = m.paid.as_ref().map(detail).transpose()? {
                         st.write(nf_name(TAX_OUT, &d.nf), seal(*h, LINE_RECORD, &d)?);
                         made.insert(d.nf.clone(), d);
                     }
                     st.moved(root, &rec[0], i, m)?
                 }
-                None if is_head(&n) => return Ok(Pass::Fresh),
-                None => st.stale(&n),
+                // the record's words refused, or a kept head another leaf than the read's stands at: the line's own state, and
+                // the scan goes on (a scan that ended here, or began again, would tell the node whose spend it is)
+                Err(SdkError::Ua(scaas_ua::wallet::Error::Argument)) => st.waits(root, i),
+                Ok(None) if is_head(&n) => st.waits(root, i),
+                Ok(None) => st.stale(&n),
+                Err(e) => return Err(e),
             }
         }
         // compared with every record so far
@@ -2348,8 +2393,27 @@ async fn attempt<H: Door>(
     if matches!(asked, Some(Ask::Resend { .. })) {
         return Err(SdkError::Argument);
     }
-    // compared with every record of the read: live
+    // compared with every record of the read: live. A head this read did not write, held waiting or past the checkpoint, only
+    // where the leaf at its position is its own; else it waits, and nothing is read for it
+    let versions: Vec<u64> = own.keys().copied().collect();
     for (root, _) in std::mem::take(&mut st.open).into_values() {
+        let held = before.get(&root).zip(start.as_ref()).filter(|(l, c)| {
+            st.lines.get(&root).is_some_and(|now| now.entry == l.entry)
+                && (l.at.is_some() || l.entry.is_some_and(|(at, _)| at >= c.next))
+        });
+        let head = held.and_then(|(l, c)| {
+            let n = l.entry_name(root).filter(is_head)?;
+            Some((n, l.at.unwrap_or(c.spend)))
+        });
+        if let Some((n, floor)) = head {
+            let at = position(&n).ok_or(SdkError::Internal)?;
+            let word = leaf(&kept, &p, at).ok_or(SdkError::Internal)?;
+            let text = st.texts.get(&n).cloned().ok_or(SdkError::Internal)?;
+            if advance(*h, &p, &versions, last, &[(at, word)], None, &text)?.is_none() {
+                st.waits(root, floor);
+                continue;
+            }
+        }
         if let Some(l) = st.lines.get_mut(&root) {
             l.at = None;
         }

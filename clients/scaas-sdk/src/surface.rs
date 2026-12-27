@@ -24,19 +24,12 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's role-holder level (CTR-GOV-0038) for its plan
-/// (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to ABS-0006) six ops and the Zether consent are calls of
-/// [`crate::admin`], their command and binding rows PLANNED; `UAEnrolAuditorUA` and the PQZ consent wait for the PQZ list's calls.
+/// (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to ABS-0006) `UAEnrolAuditorUA` and the PQZ consent wait for
+/// the PQZ list's calls.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "pqz"),
-    ("AuditorListConsent", "zether"),
     ("UAEnrolAuditorUA", "gov_router"),
-    ("UAEnrolAuditorKey", "gov_router"),
-    ("UAEnableAuditor", "gov_router"),
-    ("UADisableAuditor", "gov_router"),
-    ("UASetUaAuditor", "gov_router"),
-    ("UASetUaAuditorGroup", "gov_router"),
-    ("UASetGroupAuditor", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
 ];
 
@@ -661,6 +654,42 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         pairs: &[("UASetAuditorUA", "gov_router")],
     },
     EntryPoint {
+        function: "admin_ua_enrol_auditor_key",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UAEnrolAuditorKey", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_enable_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UAEnableAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_disable_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UADisableAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_ua_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetUaAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_ua_auditor_group",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetUaAuditorGroup", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_group_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetGroupAuditor", "gov_router")],
+    },
+    EntryPoint {
         function: "admin_ua_set_verifier_fee",
         module: "admin",
         feature: "admin",
@@ -833,6 +862,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "admin",
         pairs: &[("AuditorConsent", "zether")],
+    },
+    EntryPoint {
+        function: "sign_zether_auditor_list_consent",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("AuditorListConsent", "zether")],
     },
     EntryPoint {
         function: "sign_pqz_auditor_consent",

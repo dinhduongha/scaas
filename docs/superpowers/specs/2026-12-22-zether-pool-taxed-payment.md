@@ -1,8 +1,12 @@
 # Zether taxed confidential payment, part 2: `Z_POOL_OUT_TAX`, from the anonymity pool
 
-**Status:** SPECIFIED; nothing is built and nothing is measured. Every relation, derivation and format here is
-**UNAUDITED** design. Date 2026-12-22. Zether only (Zether ≠ PQZ): the PQZ pool route `R_NOTE_OUT_TAX` is a
-follow-up of the PQZ spec and shares nothing with this one but the rule set.
+**Status:** SPECIFIED as a text: each section keeps its tag until the code's writers bring it to the code. Code for it
+is in the tree, with tests: `clients/zether-prover/pool` (the taxed link and range proofs),
+`smartcontracts/evm/src/zether/pool` (`ZetherPoolTaxLib`, `ZetherPoolTaxVerifier`; `PoolWithdrawTax.t.sol` and
+`PoolWithdrawTaxGas.t.sol`), `clients/ua-rs` (the builder and the reader) and `clients/scaas-sdk` (`pool_tax.rs`). The
+figures of §7 are estimates, not that code's measured rows. Every relation, derivation and format here, and that code,
+is **UNAUDITED**. Date 2026-12-22. Zether only (Zether ≠ PQZ): the PQZ pool route `R_NOTE_OUT_TAX` is a follow-up of
+the PQZ spec and shares nothing with this one but the rule set.
 
 **Goal.** A buyer who holds a note of a token's `zetherPool` pays a seller and the tax in one transaction, hidden
 among the pool's admitted deposits: the note's value leaves as confidential credits to the seller, to the tax
@@ -64,7 +68,7 @@ side is the pool's.**
 | Public fee, mode (b) | the token's constant `confidentialFee` | the pool's `fee` word, named by the payer, paid from the note to `relayer` |
 | The receivers' keys | in the call, hashed to the UA | read from the registry by `keyOf`, as the pool reads a recipient's (ZAP-0062) |
 | Relay | direct, or through the envelope | a direct call by anyone, as every pool entry (ZAP-0084) |
-| How a receiver finds its payment | the credit index of its own UA | the pool's ordered pages of spends ([ZPX-0012](#ZPX-0012)); a receiver runs both walks |
+| How a receiver finds its payment | the credit index of its own UA | the pool's ordered pages of spends ([ZPX-0012](#ZPX-0012)); a receiver runs both walks. **Changed (owner 2026-12-27, SPECIFIED):** the credit index of its own UA here too, one walk ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007)) |
 
 ## 3. `Z_POOL_OUT_TAX` (SPECIFIED)
 
@@ -574,6 +578,12 @@ envelope and memo in state; every reader from state.**
   public in a job (a relayer's check) and never a wallet's recovery** (ZAP-0066): a read keyed by a wallet's own
   nullifier tells the node which taxed purchases, each with a public seller, are that client's (ZAP-0099), which
   is the buyer this route hides.
+  **Changed (owner 2026-12-27; SPECIFIED, nothing built):** each credited leg writes the receiver's credit index with
+  the nullifier, so a receiver finds a pool payment from its own credits and "no index keyed by a receiver's UA" no
+  longer holds ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007),
+  [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). The word shows nothing this record does not: the record names
+  the three receivers under the nullifier. A receiver's read by a nullifier found in its own UA's index shows a node
+  only that the reader follows that UA; the buyer's wallet still reads pages only, as above.
 - **The read rule of a scan** is the pool SDK's "what a scan may read", unchanged and applied to the new page: a
   wallet reads `poolTaxedSpends` for the same positions and in the same call as `poolSpends` and `poolLeaves`,
   whatever it holds. **What a reader fetches beyond the pages is a function of the pages' public content,
@@ -733,17 +743,32 @@ standing rulings is the owner's.
   under ZTX-0005 before any draw, checks every leg's key against its UA (ZPX-0004) and a KEM record before it
   seals to it; its readers have the kind-4 branches of ZPX-0012. `clientkeys`:
   the `ctx` digest, the rule evaluation, the envelope. The other `ua-*` bindings: PLANNED with their rounds.
-- **L4 SDK (SPECIFIED):** one call: note in, payee and amounts in. **It is a withdraw of the pool SDK and takes
+- **L4 SDK (SPECIFIED; the two calls and `zpool_tax_confirmation_gate` are built at `0cafbfc68`,
+  `clients/scaas-sdk/src/confidential/pool_tax.rs`, UNAUDITED):** two calls make one payment, as from a balance
+  ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)). `zether_anon_tax_review` takes the note, the payee and
+  the amounts or the invoice; it reads, proves nothing, and returns what the payment will do, what changed since
+  the last review, and a word. `zether_anon_tax_pay` takes the same request and that word and builds only what
+  was shown: with another word, or when a new read is due, it is `TaxReadUnconfirmed` and nothing is proven. A
+  retry is the same two calls under the same payment id and joins the attempts that may still land. The built
+  payment is sent by `submit` to its gateway, or from the user's own account by the linked submit on the
+  confirmation that names it. One made for the own account,
+  with no relayer, no public fee and no hidden fee leg, is ZAP-0059's rule
+  ["The own account"](2026-11-30-zether-anonymity-sdk.md#own-account) (BUILT). **It is a withdraw of the pool SDK
+  and takes
   that SDK's rules whole** (ZAP-0052, ZAP-0059, ZAP-0075): submission through a relayer by default, a direct
   send only as the user's named choice, the newest root, the expiry rule, and the confirmation gate before any
-  proof. It reads the terms under ZTX-0005 and takes the live class the seller's invoice maps to, or the one the caller names (ZPX-0008). **Before it proves it shows, and the user approves:** `N`, `T`, `F`, the public fee and its
+  proof, which is the review's word.
+  It reads the terms under ZTX-0005 and takes the live class the seller's invoice maps to, or the one the caller
+  names (ZPX-0008). **Before anything is proven the review shows, and the user approves by its word:** `N`, `T`,
+  `F`, the public fee and its
   relayer; the class, its mode and bounds; the seller and the tax account it resolved; the change: its amount
   and, under `CREATOR` or with an in-pool delivery, who receives it; whether the auditor copies and the auditor
   link are carried and what each gives the auditor (§6.1); each envelope's recipient and version; whether the
   invoice was signed and its signature verified; for a direct send, that the sending account is
   publicly linked to this purchase from this seller; what §6.2 says the payment makes public, with its warning
   when few deposits can have funded it. **A change of any of these on a rebuild** (a new fee quote, a changed
-  class or account, another root that moves the change) **is approved again**; the rebuild takes the seller's
+  class or account, another root that moves the change) **has another word and is approved
+  again**; the rebuild takes the seller's
   side from the pending record and reads it again only under part 1's refresh rule
   ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005): the one list of refusals, this route's verifier
   refusal on a replaced auditor key among them; §6.2), the deposit warning is computed again from the kept
@@ -756,7 +781,7 @@ standing rulings is the owner's.
   and with it the change: a second approval is asked for; a direct send without the named choice: refused; a
   `CREATOR` note: the change's recipient and amount are in what was shown; a mutant that proves before the gate
   turns the first red).
-- **L5 to L7 (PLANNED):** screens with their own rounds; they depend on the SDK call only.
+- **L5 to L7 (PLANNED):** screens with their own rounds; they depend on the two SDK calls only.
 - **Node (SPECIFIED):** [ZPX-0015](#ZPX-0015).
 - **Vectors (SPECIFIED):** `smartcontracts/vectors/zether-pool/tax_proofs.json` (per form `(F, A)`, per row of
   ZTX-0013's mode table and for one circuit of each ragequit mode: arguments, `ctx`, credit, link, range proofs,
@@ -1235,7 +1260,9 @@ seller, and the uniform page-driven reads stay for the scan and the recovery of 
 live class and the invoice is off chain (Z-R17 of part 1; it replaces what P1 ruled); the legs share one `s`, equal accounts and equal keys refused (was P3); **the split
 memo is readable by every holder of the note's `nsec`**, under `CREATOR` also by whoever holds that note's `ρ`,
 the same readers as `w`, and the envelope is not (was P2); the credit seats (R22 of the PQZ spec) and the words of
-an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1); the
+an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1; Z-R13 reversed
+by the owner on 2026-12-27: the pool's tax record names the versions,
+[PFS-0011](2026-12-27-payment-from-state.md#PFS-0011), SPECIFIED); the
 mapping's bit 34, `minAmt` under bit 23 and the two member routes of `ua-rs` (Z-R10, Z-R11, Z-R14 of part 1); no
 form removed for a chain's gas limit.
 

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! View keys (Zether anonymity L4 Task 16; ZAP-0087, ZAP-0077's view-key row): an export from the spend handle or a wider
 //! imported one, its bytes given out only for the `check` the user confirmed; an import as a handle that scans and, once
-//! the user compared its `check`, issues payment requests. A handle proves, signs and seals for nobody: no other pool call
-//! takes one, so the refusal is its type's. A handle lives in this process; its notes are kept in the store of the set it
-//! was imported beside. UNAUDITED.
+//! the user compared its `check`, issues payment requests. A handle proves, signs and seals for nobody: the group calls that
+//! would are refused on one (`AnonTierRefused`), and no other pool call takes one, so the refusal is its type's. A handle
+//! lives in this process; its notes are kept in the store of the set it was imported beside. UNAUDITED.
 use super::pool::{on_handle, open_set, spend, view_import, Door};
-use super::pool_dedications::ZetherAnonVersionUse;
-use super::pool_dedications::{self as dedications, Held, Listed};
+use super::pool_dedications::{self as dedications, Held, Listed, ZetherAnonVersion};
 use super::pool_notes::{
     import_view, notes_view, scan_view, view_shelf, ZetherAnonNote, ZetherAnonNotes,
     ZetherAnonScanRequest,
@@ -26,6 +25,7 @@ use std::sync::Arc;
 
 /// A view key's tier (ZAP-0087).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonTier {
     /// every note and spend, watched
     Full,
@@ -44,6 +44,7 @@ impl ZetherAnonTier {
 
 /// The pool and the key a view-key call names.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonViewScope {
     /// the open set: whose pool keys are exported, or beside which an import is kept
@@ -60,6 +61,7 @@ pub struct ZetherAnonViewScope {
 
 /// What the user is shown of an export before its bytes are given out (ZAP-0075's view-key row).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonViewExport {
     pub scope: ZetherAnonViewScope,
     /// all 32 bytes, which the importing device shows too
@@ -67,7 +69,7 @@ pub struct ZetherAnonViewExport {
     /// the importing device may issue payment requests; false: it watches alone
     pub issues: bool,
     /// what each registered version is for, a shared or a full key's (none for one version's)
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     /// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
     /// this UA on every other token, until another version is published after it
     pub taxed_envelopes: bool,
@@ -75,12 +77,13 @@ pub struct ZetherAnonViewExport {
 
 /// What the user is shown of an import.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonViewImport {
     /// the value to compare with the exporting device's
     pub check: String,
     pub issues: bool,
     /// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     /// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
     /// envelope sent under it opens here
     pub outside: Vec<u64>,
@@ -89,6 +92,7 @@ pub struct ZetherAnonViewImport {
 }
 
 /// An imported view handle (opaque, of this process).
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct ZetherAnonViewKey {
     h: ZetherPoolViewHandle,
     scope: ZetherAnonViewScope,
@@ -112,6 +116,7 @@ impl std::fmt::Debug for ZetherAnonViewKey {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ZetherAnonViewKey {
     pub fn scope(&self) -> ZetherAnonViewScope {
         self.scope.clone()
@@ -124,6 +129,11 @@ impl ZetherAnonViewKey {
         let (uid, token) = (hex(&self.chain_uid), hex(&self.token));
         let mut e = self.entries.iter();
         e.any(|e| e.version == v && e.chain_uid == uid && e.token == token)
+    }
+    /// Whether it is a key of `ua` in this pool, imported beside `seed`.
+    pub(super) fn is_of(&self, seed: &str, ua: &W, chain_uid: &W, token: &[u8; 20]) -> bool {
+        (&self.ua, &self.chain_uid, &self.token) == (ua, chain_uid, token)
+            && self.scope.seed == seed
     }
     fn held(&self) -> Result<Held, SdkError> {
         Held::carried(&self.entries, self.known.as_deref())
@@ -154,16 +164,27 @@ fn named(sdk: &Sdk, s: &ZetherAnonViewScope) -> Result<(W, W, [u8; 20]), SdkErro
     Ok((w(&s.ua)?, w(&chain_profile.chain_uid)?, token))
 }
 
+/// The registry's slot of the UA's `kemPkHash` of `version` in the Zether family.
+pub(crate) fn kem_slot(ua: &W, version: u64) -> W {
+    let of = map_slot(&be(1), &map_slot(ua, &be(28)));
+    map_slot(&be(version), &of)
+}
+
 /// The registry's `kemPkHash` of the UA's `version` at the final block, and whether it is the last published: what a
 /// per-version export needs, no list read.
-async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<(W, bool), SdkError> {
+pub(super) async fn version_hash(
+    sdk: &Sdk,
+    chain: &str,
+    ua: W,
+    version: u64,
+) -> Result<(W, bool), SdkError> {
     let (chain_profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
     let read = pool.read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
         let (held, _) = held_at(p, &at, reg, &ua).await?;
         let of = |slot| map_slot(&be(1), &map_slot(&ua, &be(slot)));
-        let hash = word(p, &at, held, &map_slot(&be(version), &of(28))).await?;
+        let hash = word(p, &at, held, &kem_slot(&ua, version)).await?;
         // the version list's length, then its last element, a word each
         let n = alloy::primitives::U256::from_be_bytes(word(p, &at, held, &of(29)).await?);
         let last = u64::try_from(n).unwrap_or(0).saturating_sub(1);
@@ -198,7 +219,7 @@ async fn zether_y(sdk: &Sdk, chain: &str, ua: W) -> Result<Option<Vec<u8>>, SdkE
 /// What an export is made with: the handle's door, the command's body, the statuses shown.
 struct Export {
     body: Value,
-    versions: Vec<(u64, ZetherAnonVersionUse)>,
+    versions: Vec<ZetherAnonVersion>,
     /// the one version exported is the last published
     taxed: bool,
 }
@@ -318,11 +339,18 @@ async fn export(
     finish(&v.h, s, e, confirmed)
 }
 
-/// A handle's export door: its terms as JSON, its bytes by `ua-rs`'s secret route.
-trait Exports {
-    fn terms(&self, body: &Value) -> Result<Value, SdkError>;
-    fn bytes(&self, body: &Value) -> Result<SecretBytes, SdkError>;
+/// In a private module: the FRB scan of this crate (spec §16.1) reads every trait of a public one, a mark on it or not, and would
+/// put the types its functions name on the Dart surface.
+mod door {
+    use super::*;
+
+    /// A handle's export door: its terms as JSON, its bytes by `ua-rs`'s secret route.
+    pub(crate) trait Exports {
+        fn terms(&self, body: &Value) -> Result<Value, SdkError>;
+        fn bytes(&self, body: &Value) -> Result<SecretBytes, SdkError>;
+    }
 }
+use door::Exports;
 
 macro_rules! exports {
     ($t:ty) => {

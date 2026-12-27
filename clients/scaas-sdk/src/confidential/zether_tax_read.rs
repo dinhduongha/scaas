@@ -538,8 +538,23 @@ impl Kept {
         self.parties.iter().find(|p| p.ua == *ua)?.occupied
     }
 
-    /// Whether the read holds everything `ask` needs but its fee payees: a read of another shape is made whole again.
+    /// The accounts that `ask` seals an envelope to.
+    fn sealed_to(&self, ask: &Ask) -> impl Iterator<Item = &W> {
+        let to = [&self.payee, &self.tax_account].into_iter();
+        let to = to.zip(ask.envelopes);
+        to.filter(|(ua, on)| *on && **ua != [0; 32])
+            .map(|(ua, _)| ua)
+    }
+
+    /// Whether the read holds everything `ask` needs but its fee payees, a payment key version for each envelope among it.
     fn covers(&self, ask: &Ask) -> bool {
+        let mut to = self.sealed_to(ask);
+        self.asked(ask) && to.all(|ua| self.kem_version(ua).is_some())
+    }
+
+    /// Whether everything `ask` needs but its fee payees was asked about, a payment key that was not there among it: a read of
+    /// another shape is made whole again.
+    fn asked(&self, ask: &Ask) -> bool {
         let kem = |ua: &W| self.kems.iter().any(|k| k.ua == *ua);
         let listed = match &ask.auditor_of {
             ZetherAuditorOf::Listed { ua } => self
@@ -547,9 +562,28 @@ impl Kept {
                 .is_some_and(|w| ua.eq_ignore_ascii_case(&hex(&w))),
             _ => true,
         };
-        listed
-            && (!ask.envelopes[0] || kem(&self.payee))
-            && (!ask.envelopes[1] || self.tax_account == [0; 32] || kem(&self.tax_account))
+        listed && self.sealed_to(ask).all(kem)
+    }
+
+    /// Of the later read `now`, the payment keys this one has no version of; the rest of it stays as it was.
+    fn take_keys(&mut self, now: &Kept) -> Result<(), SdkError> {
+        self.no_less(now.served)?;
+        for k in self.kems.iter_mut().filter(|k| k.version.is_none()) {
+            if let Some(n) = now.kems.iter().find(|n| n.ua == k.ua) {
+                *k = n.clone();
+            }
+        }
+        Ok(())
+    }
+
+    /// The record says how it was served as one: a part of it never rests on less.
+    fn no_less(&self, part: ServedBy) -> Result<(), SdkError> {
+        match (self.served, part) {
+            (ServedBy::Agreed { .. }, ServedBy::NamedOrDefault) => {
+                Err(TaxRefusal::ReadUnverified.into())
+            }
+            _ => Ok(()),
+        }
     }
 
     fn has_party(&self, ua: &W) -> bool {
@@ -1043,7 +1077,7 @@ pub(crate) async fn refresh(
     };
     let refused = r.refused(rows);
     let live = rows.iter().any(|x| x.pays(&slot.name) && x.may_land());
-    if refused.is_some() || (r.stands() && !live) || !r.read.covers(ask) {
+    if refused.is_some() || (r.stands() && !live) || !r.read.asked(ask) {
         // every account the record held is asked again, so a former relayer's stays with it
         let mut fee_payees = r.read.fee_payees.clone();
         fee_payees.extend(&ask.fee_payees);
@@ -1063,6 +1097,15 @@ pub(crate) async fn refresh(
         replace(&mut r, now);
         slot.keep(&r).await?;
         return Ok(r);
+    }
+    // a payment key that was missing is looked for again while the payment has no operation: by the same read as the first, whole, so
+    // the requests say no more of who is paid (one of a batch among them), and of its answer the missing versions alone are taken
+    let unbuilt = r.built.is_empty() && !rows.iter().any(|x| x.pays(&slot.name));
+    if unbuilt && !r.read.covers(ask) {
+        let mut now = r.read.clone();
+        now.take_keys(&build_read(sdk, chain, token, ask).await?)?;
+        replace(&mut r, now);
+        slot.keep(&r).await?;
     }
     let missing: Vec<W> = ask
         .fee_payees
@@ -1108,13 +1151,8 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     let (p, reg) = (&pool, Address::from(held.registry));
     let read = |at: At| async move { key_of(p, &at, reg, &ua).await };
     let (key, served) = serve(p, false, read).await?;
-    // the record says how it was served as one: a part of it never rests on less
-    if key.is_empty()
-        || matches!(
-            (held.served, served),
-            (ServedBy::Agreed { .. }, ServedBy::NamedOrDefault)
-        )
-    {
+    held.no_less(served)?;
+    if key.is_empty() {
         return Err(TaxRefusal::ReadUnverified.into());
     }
     let p = PartyKept {

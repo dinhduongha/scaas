@@ -3,7 +3,8 @@
 //! payment-request, published-request and first-receive rows; ZAP-0078's owed-step record): the calls are
 //! [`crate::confidential::receive`]'s, for both pools; here is how this one names, seals, numbers and issues. UNAUDITED.
 use super::pool::{free, on_handle, Door};
-use super::pool_dedications::{self as dedications, Held, Listed, ZetherAnonVersionUse};
+use super::pool_dedications::{self as dedications, Held, Listed};
+use super::pool_dedications::{ZetherAnonVersion, ZetherAnonVersionUse};
 use super::pool_notes::{open, scanned_k, seal};
 use super::pool_store::{get, replace, Name, Shelf, Zether};
 use super::receive::{
@@ -30,6 +31,7 @@ const ISSUED: u8 = 3;
 /// The spend handle's tier, by its line records' type.
 const SPEND: u8 = 8;
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Receives for Zether {
     const FAMILY: u8 = 1;
     const PENDING: u8 = 5;
@@ -226,8 +228,9 @@ pub(super) async fn listed_of(
 
 /// A UA's versions and what each is for on one chain.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonVersions {
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     pub notice: AnonPaymentNotice,
     /// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
     /// given its key also reads `payNo` in the envelopes of taxed payments on every other token
@@ -243,16 +246,16 @@ async fn versions(me: &Me<'_, Zether>) -> Result<ZetherAnonVersions, SdkError> {
         points: BTreeMap::new(),
     };
     let versions = me.list().await?.uses(&uid, &l);
-    let own = |(_, u): &&(u64, ZetherAnonVersionUse)| {
+    let own = |v: &&ZetherAnonVersion| {
         matches!(
-            u,
+            v.used,
             ZetherAnonVersionUse::Dedicated { .. } | ZetherAnonVersionUse::DedicatedElsewhere
         )
     };
     let last = l.versions.last();
-    let last = versions.iter().find(|(v, _)| Some(v) == last);
+    let last = versions.iter().find(|v| Some(&v.version) == last);
     Ok(ZetherAnonVersions {
-        taxed_envelopes: last.filter(own).map(|(v, _)| *v),
+        taxed_envelopes: last.filter(own).map(|v| v.version),
         versions,
         notice,
     })

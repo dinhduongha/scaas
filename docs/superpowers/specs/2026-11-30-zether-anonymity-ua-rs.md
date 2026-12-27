@@ -65,7 +65,12 @@ rebuilds it from the deposit it is asked to sign and the payee it is about to sh
 so a request replaced in the proposal alone is refused (`CustodyAttestationRefused`, ZAP-0077), and the payee a cosigner
 shows is the attesting member's signed statement, never the proposal's text. A stated limit: it is that member's
 statement and no more, since no cosigner can open `rightPair`; a building member that attests one payee and builds for
-another is not caught by the check, and its attestation names it. A cosigner's wallet approves the `msig` deposit, KEM record or published
+another is not caught by the check, and its attestation names it. **A second stated limit: the building member
+attests as itself, with one key.** A member that cannot sign the custody record alone (a nested `msig`, a group-key
+member, a native member of a kind other than `evm-eoa`) therefore cannot be the builder of a deposit, a payment KEM
+record or a published request: the attesting call takes one signer and refuses a key with no member id, and a
+cosigner's check verifies under one key only. Such a group builds through another member.
+A cosigner's wallet approves the `msig` deposit, KEM record or published
 request only with an attestation that verifies under that member's key (a UA member: its registered key; a native
 member, which has no registry record, CTR-UA-0006: its own address, over the typed digest; Codex full read A-4), names a member of that `msig`, and
 carries the `recordDigest` of the record it is asked to approve (role 1: rebuilt with the payee it shows, above; roles

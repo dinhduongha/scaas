@@ -396,7 +396,7 @@ fn pool_absent_without_pqz() {
     assert!(calls.is_empty(), "pool calls without pqz: {calls:?}");
 }
 
-/// The `fn <plain><pool>*` of `src/` not gated by `feature` (on the item, or on the `mod` line
+/// The `fn <plain><pool>*` of `src/` not gated by `feature` (on the item, on the `impl` block it stands in, or on the `mod` line
 /// of its file in the parent), and the count of the other `fn <plain>*` found (the scan's control).
 fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize) {
     let (plain, gate) = (format!("fn {plain}"), format!("feature = \"{feature}\""));
@@ -410,7 +410,12 @@ fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize)
                 control += usize::from(l.contains(&plain));
                 continue;
             }
-            if !attributed(&lines, i, &gate) && !module_gated(&root, &p, &gate) {
+            let block = (0..i)
+                .rev()
+                .find(|&j| lines[j].starts_with(|c: char| !c.is_whitespace()));
+            let of_block = block
+                .is_some_and(|j| lines[j].starts_with("impl ") && attributed(&lines, j, &gate));
+            if !attributed(&lines, i, &gate) && !of_block && !module_gated(&root, &p, &gate) {
                 bad.push(format!("{}:{}", p.display(), i + 1));
             }
         }

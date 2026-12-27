@@ -22,6 +22,7 @@ use zether_prover::state::{device_bits, POOL_LAYOUT, POOL_ROOT};
 
 /// The auditor's scan of one pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAuditRequest {
     /// the open set and its Zether account whose key is the auditor's
@@ -55,6 +56,8 @@ crate::text::variant_only!(ZetherAnonAuditLink {
 
 /// An amount as the auditor sees it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonAuditAmount {
     /// public on chain: a public deposit's denomination, a public payout or ragequit
     Public { amount: String },
@@ -81,6 +84,8 @@ pub struct ZetherAnonAuditLeg {
 
 /// A spend's auditor link.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonAuditLink {
     /// the spend's deposit, `0x` + 64 hex
     Label { label: String },
@@ -94,6 +99,7 @@ pub enum ZetherAnonAuditLink {
 
 /// A deposit at its position in `poolDeposits`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAuditDeposit {
     pub position: u64,
@@ -106,6 +112,7 @@ pub struct ZetherAnonAuditDeposit {
 
 /// A spend at its position in `poolSpends`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAuditSpend {
     pub position: u64,
@@ -120,6 +127,7 @@ pub struct ZetherAnonAuditSpend {
 
 /// What [`Confidential::zether_anon_audit_scan`] returns, in the pool's order.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAudit {
     /// the final block the scan's last pages were read at

@@ -120,6 +120,12 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c("poolAspTree", FREE, &["list", "label"]),
     c("poolAssociationLeaf", FREE, &["label"]),
     c("poolPathRoot", FREE, &["leaf", "index", "siblings"]),
+    // a public deposit's label and leaf, for a cosigner that did not build it
+    c(
+        "poolDepositLeaf",
+        FREE,
+        &["domain", "depositor", "denomination", "rightPair", "nonce"],
+    ),
     // the payer's checks and the published-request check
     c("poolRequestCheck", FREE, &["request", "chainUid", "token"]),
     c("poolResendCheck", FREE, &["resend"]),
@@ -983,6 +989,14 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
             let s = f.words("siblings", DEPTH)?;
             json!({"root": hx(&tree::path_root(&f.word("leaf")?, f.u32("index")?,
                 &s.try_into().map_err(|_| Error::Argument)?)?)})
+        }
+        "poolDepositLeaf" => {
+            let d = pool_domain(f.v("domain")?)?;
+            let (ua, nonce) = (f.word("depositor")?, f.u64("nonce")?);
+            let source = zether_prover::pool::DepositSource::Public;
+            let label = zether_prover::pool::label(&d.chain_uid, &d.contract, &ua, source, nonce);
+            let leaf = tree::note_leaf(&label, f.u64("denomination")?, &f.word("rightPair")?)?;
+            json!({"label": hx(&label), "leaf": hx(&leaf)})
         }
         "poolRequestCheck" => request_json(&wire::request_check(
             f.v("request")?,

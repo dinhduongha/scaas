@@ -526,6 +526,14 @@ impl super::Confidential {
                     _ => (reads, vec![]),
                 };
                 let reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
+                // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
+                let mut shape = json!({"mode": e.mode, "fee": e.fee});
+                match &d.form {
+                    Form::Multi { legs, .. } => super::set(&mut shape, "args", json!({"legs": vec![(); legs.len()]}))?,
+                    Form::Burn { amount, .. } => super::set(&mut shape, "amount", json!(amount))?,
+                    _ => {}
+                }
+                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;
                 let binding = binding_of((chain_id, &uid, &t), ua, (batch, nonce), e)?;
                 let verification = if offchain {
                     Verification::Offchain {

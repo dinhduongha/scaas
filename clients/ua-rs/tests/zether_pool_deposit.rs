@@ -909,3 +909,76 @@ fn attest_confirmed(
     let confirmed = h.custody_decode(r).unwrap_or_default();
     h.custody_attest(key, r, t, &confirmed)
 }
+
+/// The label and the leaf of a public deposit from its public fields alone, for a cosigner that did not build it: the
+/// builder's own, self and for a payee, under both ragequit modes; `rightPair`, the denomination, the depositor and the
+/// counter each move the leaf; `Argument` for a `rightPair` at or above `r`. The leaf's own vectors: `notes.json`.
+#[test]
+fn deposit_leaf_from_the_public_fields() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    use serde_json::json;
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let free = |b: &Value| {
+        pool_call(
+            "poolDepositLeaf",
+            &serde_json::to_vec(b).unwrap(),
+            &PoolHandles::default(),
+        )
+    };
+    let w = wallet();
+    let ua = ua_of(&w.ua_key(0x0108, 0, 0).unwrap());
+    let h = spend(&w, ua);
+    let d = domain();
+    let req = checked(&payee_json(&w, 1));
+    for (payee, creator) in [
+        (None, false),
+        (None, true),
+        (Some(&req), false),
+        (Some(&req), true),
+    ] {
+        let a = PublicDepositArgs {
+            creator,
+            ..args(&d, payee, 4)
+        };
+        let p = h
+            .deposit_public(&a, &shown(payee.map(terms)), None)
+            .unwrap();
+        let body = json!({"domain": {"contract": hx(&TOKEN), "chainId": 22779, "chainUid": hx(&CHAIN_UID)},
+            "depositor": p.fields["depositor"], "denomination": p.fields["denomination"],
+            "rightPair": p.fields["rightPair"], "nonce": p.fields["nonce"]});
+        let got: Value = serde_json::from_str(&free(&body).unwrap()).unwrap();
+        assert_eq!(got, json!({"label": hx(&p.label), "leaf": hx(&p.leaf)}));
+        for (k, v) in [
+            ("rightPair", json!(hx(&[7; 32]))),
+            ("denomination", json!(DENOMINATION + 1)),
+            ("depositor", json!(hx(&[7; 32]))),
+            ("nonce", json!(5)),
+        ] {
+            let mut other = body.clone();
+            other[k] = v;
+            let got: Value = serde_json::from_str(&free(&other).unwrap()).unwrap();
+            assert_ne!(got["leaf"], json!(hx(&p.leaf)), "{k}");
+            let label = !matches!(k, "rightPair" | "denomination");
+            assert_eq!(got["label"] != json!(hx(&p.label)), label, "{k}: the label");
+        }
+        let mut above = body.clone();
+        above["rightPair"] = json!(hx(&[0xff; 32]));
+        assert_eq!(free(&above).unwrap_err(), Error::Argument);
+    }
+    let notes = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool/notes.json"
+    );
+    let notes: Value = serde_json::from_slice(&std::fs::read(notes).unwrap()).unwrap();
+    let rows = notes["leaves"].as_array().unwrap();
+    assert!(!rows.is_empty());
+    for r in rows {
+        let (label, right) = (hexw(&r["label"]), hexw(&r["right"]));
+        let leaf = scaas_ua::facade::zether_pool::tree::note_leaf(
+            &label,
+            r["v"].as_u64().unwrap(),
+            &right,
+        );
+        assert_eq!(leaf.unwrap(), hexw(&r["leaf"]));
+    }
+}
