@@ -3146,7 +3146,7 @@ impl Submitter {
             Some((s.orphan?, s.hashes[..own].contains(&h)))
         });
         let own = self.inflight.get(&n).and_then(|s| s.own);
-        let tracked = |s: &Sent| Some((format!("{:#x}", s.hashes.first()?), n));
+        let tracked = |s: &Sent| Some((format!("{:#x}", s.hashes.first()?), (0, n)));
         let tracked = SentBefore::Yes(
             self.inflight
                 .get(&n)
@@ -14878,6 +14878,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             op["envelope"]["batch"] = json!("7");
             json!({"id": 7, "kind": "ua_metatx", "op": op})
         };
+        // inside a record that says the nonce
+        let nested = {
+            let v = crate::typed::testkit::vectors();
+            let mut op = crate::typed::testkit::op_of("UAPayeeFee", "token", &v).unwrap();
+            op["args"]["payment"]["validUntil"] = json!((now() + 600).to_string());
+            op["args"]["payment"]["further"] = json!("1");
+            json!({"id": 7, "kind": "ua_metatx", "op": op})
+        };
         other_kind["kind"] = json!("metatx");
         for (j, why) in [
             (with("payee_fee"), "PAYEE_FEE_REFUSED"),
@@ -14903,6 +14911,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (pay("/op", "data", json!("0x01")), "HEX_DATA_REFUSED"),
             (unnamed, "ENTRY_AMBIGUOUS"),
             (mandate, "MANDATE_LANE"),
+            (nested, "payment.further: unknown"),
             (fee_further, "op.further: unknown"),
             (call_further, "op.further: unknown"),
             (further, "unknown field"),

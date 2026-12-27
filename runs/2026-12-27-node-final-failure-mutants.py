@@ -26,6 +26,8 @@ PAST = "an_unsettled_job_is_not_built_past_its_deadline"
 MARKLESS = "an_unsettled_job_without_a_mark_is_built_at_its_slot_only"
 RESTART = "a_restart_keeps_an_unsettled_job"
 AT_SLOT = "an_unsettled_job_without_a_mark_lands_at_its_slot"
+OWN_LANE = "a_hash_is_judged_by_its_own_lanes_slot"
+REST = "a_restart_waits_for_no_unseen_transaction_at_a_standing_slot"
 NO_OTHER = "a_job_without_a_mark_is_signed_at_no_other_slot"
 UNSAID = "a_restart_builds_no_job_without_a_mark_whose_sends_are_not_said"
 
@@ -114,7 +116,7 @@ MUTANTS = [
         LATER,
     ),
     m("digest-let-go", "open.add(external_pull, job, sent, failed, guard).await;", "open.add(external_pull, job, sent, failed, None).await;", LANE),
-    m("digest-let-go-at-the-restart", "(&tx, nonce), failed, held)", "(&tx, nonce), failed, None)", RESTART),
+    m("digest-let-go-at-the-restart", "(&tx, (lane, nonce)), failed, held)", "(&tx, (lane, nonce)), failed, None)", RESTART),
     m(
         "restart-forgets-an-unsettled-job",
         "        if let Some(failed) = rejoin(adapter, external_pull, lane, &j).await {",
@@ -132,8 +134,8 @@ MUTANTS = [
     ),
     m("job-built-a-third-time", "Cause::Job => same.next().is_some(),", "Cause::Job => same.nth(1).is_some(),", TWICE, P),
     m("job-refused-at-its-first", "Cause::Job => same.next().is_some(),", "Cause::Job => true,", TWICE, P),
-    m("chain-refused-at-a-standing-slot", "same.any(|f| f.1 != slot)", "same.next().is_some()", TWICE, P),
-    m("chain-never-refused", "same.any(|f| f.1 != slot)", "false", TWICE, P),
+    m("chain-refused-at-a-standing-slot", "same.any(|f| f.1 .0 == slot.0 && f.1 != slot)", "same.next().is_some()", TWICE, P),
+    m("chain-never-refused", "same.any(|f| f.1 .0 == slot.0 && f.1 != slot)", "false", TWICE, P),
     m(
         "slot-refused",
         "Cause::Slot | Cause::Balance(_) => false,",
@@ -151,7 +153,9 @@ MUTANTS = [
     m("dead-while-its-bytes-may-land", "(Ok(Some(false)), Ok(true)) if o.again", "(Ok(Some(false)), Ok(_)) if o.again", TWICE),
     m("dear-job-takes-a-place", "filter(|o| !o.waits()).count()", "count()", DEAR),
     m("dear-job-built-while-short", "self.balance.is_none_or(|b| b < cost),", "self.balance.is_none() && cost == 0,", DEAR),
-    m("every-dear-job-looked-at", "if looks > WAIT_LOOKS {", "if looks > usize::MAX - 1 {", MANY),
+    m("every-dear-job-looked-at", "looks > WAIT_LOOKS) {", "looks > usize::MAX - 1) {", MANY),
+    m("dear-jobs-looked-at-every-round", "now() >= self.looked + WAIT_PAUSE", "now() >= self.looked", MANY),
+    m("balance-read-every-round", "any(|o| o.dear() && o.due())", "any(Open::dear)", MANY),
     m("the-same-dear-jobs-looked-at", "        self.jobs.append(&mut seen);", "        self.jobs.splice(0..0, seen);", MANY),
     m("deadline-not-looked-at", "    if past_deadline(adapter, job) {\n        return match", "    if false {\n        return match", PAST),
     m("built-past-its-deadline", "|| past_deadline(adapter, &o.job)", "", PAST),
@@ -160,11 +164,18 @@ MUTANTS = [
     m("markless-built-at-any-slot", "Sent::Yes(known) => !matches!(at_its_slot(adapter, lane, &known).await, Ok(true)),", "Sent::Yes(_) => false,", MARKLESS),
     m("markless-gate-ends-it", "            Some(last) if !external_pull.forgot(job.id) => {", "            Some(last) if false && !external_pull.forgot(job.id) => {", AT_SLOT),
     m("no-reading-ends-it", "    let v = match no_reading(read) {", "    let v = match read {", AT_SLOT),
-    m("unfailed-job-built-again", "s.failed.iter().rfind(|f| f.0 == *tx).cloned()", "Some(s.failed.last().cloned().unwrap_or((tx.clone(), 3, Unused { height: 0, reason: String::new(), cause: Cause::Slot })))", AT_SLOT, P),
-    m("signed-at-the-next-slot", "        if slot.is_some_and(|s| s != seq) {", "        if false && slot.is_some_and(|s| s != seq) {", NO_OTHER),
+    m("unfailed-job-built-again", "s.failed.iter().rfind(|f| f.0 == *tx).cloned()", "Some(s.failed.last().cloned().unwrap_or((tx.clone(), (0, 3), Unused { height: 0, reason: String::new(), cause: Cause::Slot })))", AT_SLOT, P),
+    m("signed-at-the-next-slot", "        if slot.is_some_and(|s| s != (lane, seq)) {", "        if false && slot.is_some_and(|s| s != (lane, seq)) {", NO_OTHER),
     m("built-at-the-next-slot", "                return match at_its_slot(adapter, lane, known).await {", "                return match anyhow::Ok(true) {", NO_OTHER),
     m("taken-back-as-a-second-failure", "f.0 != tx || f.2.height != failed.height;", "f.0 != tx || f.2.height <= failed.height;", NO_OTHER, P),
-    m("taken-back-without-its-hash", "                tx_hash: Some(tx.clone()),\n                outer_nonce: Some(slot),", "                tx_hash: Some(String::new()),\n                outer_nonce: Some(slot),", NO_OTHER),
+    m("taken-back-without-its-hash", "                tx_hash: Some(tx.clone()),\n                outer_nonce: Some(slot.1),", "                tx_hash: Some(String::new()),\n                outer_nonce: Some(slot.1),", NO_OTHER),
+    m("hash-judged-by-this-lanes-slot", "adapter.over(*at, tx, *nonce, height, marked)", "adapter.over((*at).min(lane), tx, *nonce, height, marked)", OWN_LANE),
+    m("another-lanes-job-ended-here", "        Gate::Wait(at) if at != lane => {", "        Gate::Wait(at) if false && at != lane => {", OWN_LANE),
+    m("another-lanes-slot-says-the-lane-went-on", "f.1 .0 == slot.0 && f.1 != slot", "f.1 != slot", OWN_LANE, P),
+    m("start-waits-for-an-unseen-job", "                if f.signed.is_none() && !unread && !expired {", "                if false && f.signed.is_none() && !unread && !expired {", REST),
+    m("start-asks-for-no-slot", "    if !slotted(adapter) || f.nonce != Some(next) {", "    if !slotted(adapter) || next == 0 {", REST),
+    m("unseen-life-from-no-height", "        Family::Near => adapter.unread_clock().await.ok()?.0,\n", "", REST),
+    m("a-slot-that-no-failure-leaves", "matches!(adapter.family(), Near | Cosmos | Solana | Aptos)", "adapter.family() != Family::Algorand", REST),
     m("unsaid-sends-forgotten", "s.earlier || s.unsaid", "s.earlier", UNSAID, P),
     m("unsaid-job-ends-at-once", "if (over || passed) && external_pull.forgot(job.id) =>", "if external_pull.forgot(job.id) =>", UNSAID),
     m("forgotten-hash-goes-on", "            .is_none_or(|s| s.earlier || s.unsaid)", "            .is_none_or(|s| s.unsaid)", MARKLESS, P),

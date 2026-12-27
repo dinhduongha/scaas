@@ -2440,7 +2440,12 @@ async fn near_transaction_of_an_emptied_account_uses_no_nonce() {
     let forced = status
         .as_ref()
         .is_ok_and(|s| !s["status"]["Failure"]["InvalidTxError"].is_null());
-    if !forced {
+    if forced {
+        // the look names a lane as the sender, which only picks the shard: this node tracks them all
+        let id = format!("0x{}", hex(&bs58::decode(&hash).into_vec().unwrap()));
+        let ours = w.adapter(0).await.tx_status(&id).await.unwrap();
+        assert!(matches!(ours, TxStatus::Unused(_)), "{ours:?}");
+    } else {
         println!("GATE no proof: no chunk held the transaction as InvalidTxError, only the unit tests cover that");
     }
     if let Ok(s) = status {

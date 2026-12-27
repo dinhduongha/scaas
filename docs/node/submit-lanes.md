@@ -1409,7 +1409,10 @@ at least 1. While it waits a job says `SLOT_UNUSED: <the failure>` and stays `br
 - Of two unsettled jobs the one built longest ago is built next.
 - The count of a job's failures is in memory: a restart allows one more rebuild, and the mark and the slot keep that from
   paying twice.
-- An unsettled job is found again at a start by the hash its row holds, and the start does not wait for it.
+- An unsettled job is found again at a start by the hash its row holds, and the start does not wait for it. So is a job
+  whose transaction the endpoint does not know while its slot stands (a refused send, of which only the ended process
+  knew): it is built again after the pause, and its last end is its deadline. On NEAR the life of its bytes counts from
+  the final block of that start. On Soroban, GRAM and Hedera the start waits for such a job as before.
 - The node keeps 16 hashes of a job. A kind with no mark, one of whose hashes is no longer kept, ends `consumed` with
   `unknown:`; one with a mark goes on, for the mark refuses a second landing.
 - A kind with no mark whose slot has passed waits on NEAR for the expiry of its bytes, about a day; on Cosmos until the
@@ -1418,13 +1421,15 @@ at least 1. While it waits a job says `SLOT_UNUSED: <the failure>` and stays `br
 - How many jobs wait so, or for the lane's own balance, has no bound in the lane. A pull hands out at most 50 rows
   ([NODE-JOB-0010](job-api.md#NODE-JOB-0010)), but a job that waits has left the queue, so the next pull hands out others:
   the source bounds their number, and the node's own queue has to bound it itself. What a round costs is bounded: one read
-  of the lane's balance for all, and a look at eight of them in turn.
+  of the lane's balance for all, and a look at eight of them in turn, each at most once in 10 seconds.
 - A rebuild adds one to the store's `attempt_count`, which counts signatures
   ([job-api.md](job-api.md#unreadable-in-flight)'s table), and is not counted against an attempt cap: a store that comes to enforce
   `max_attempts` has to tell the two apart.
 - A kind with no mark is built again only while every kept hash was signed at the standing slot, so never on Algorand, and
   it is signed at that slot alone: where the slot is used while the job is built, or before it is claimed again, it is an
   unsettled job as before. Its contract's answer of no reading counts as no mark (NEAR's router).
+- A hash is kept with the lane that signed it and judged by that lane's slot, whichever lane has the job now. A job with no
+  mark that another lane signed last is left to that lane.
 - After a start, a row that does not say whether an earlier transaction of its job went out (`sent` absent) counts, for a
   kind with no mark, as one with a hash that is no longer kept: it is not built again, and ends after the pause.
 

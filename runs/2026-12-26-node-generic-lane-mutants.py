@@ -493,7 +493,7 @@ MUTANTS = [
         "adapter.rs",
         "            Ok(Some(true)) => Verdict::Consumed(None),\n            Ok(_) if self.unread_refusal",
         "            Ok(Some(true)) if false => Verdict::Consumed(None),\n            Ok(_) if self.unread_refusal",
-        LANE + "an_answer_that_reads_no_nonce_holds_nothing",
+        LANE + "the_default_verdict_of_a_refused_build_reads_the_nonce",
     ),
     m(
         "content-not-asked",
@@ -576,7 +576,7 @@ MUTANTS = [
     m(
         "send-not-remembered",
         "adapter.rs",
-        "    external_pull.sent_before(&job, &signed.tx_id, seq);\n",
+        "    external_pull.sent_before(&job, &signed.tx_id, (lane, seq));\n",
         "",
         LANE + "a_sent_job_is_not_dead_before_the_chain_is_past_its_deadline",
     ),
@@ -715,8 +715,8 @@ MUTANTS = [
     m(
         "job-of-another-lane-not-passed-over",
         "adapter.rs",
-        "external_pull.pass_over(job.id, worker, now() + UNREAD_WAIT);",
-        "",
+        "external_pull.pass_over(job.id, worker, now() + UNREAD_WAIT);\n                end(external_pull, job.id, Verdict::Requeue(r))",
+        "end(external_pull, job.id, Verdict::Requeue(r))",
         LANE + "a_job_of_another_lane_does_not_stall_this_one",
     ),
     m(

@@ -475,13 +475,8 @@ MUTANTS = [
         "                    drop(p);\n",
         "submit::tests::a_refused_evm_job_ends_by_its_nonce",
     ),
-    m(
-        "evm-hex-meta-reads-no-nonce",
-        "submit.rs",
-        'never a hex meta";\n        return Err(PolicyRefused::new(why, w).into());',
-        'never a hex meta";\n        anyhow::bail!(why);',
-        "submit::tests::a_refused_evm_job_ends_by_its_nonce",
-    ),
+    # no row for a hex `meta` or an unknown kind alone: `unbuilt_struct` reads the same nonce behind both guards, so neither changes an
+    # answer by itself; `evm-refused-struct-reads-no-nonce` takes `unbuilt_struct` back
     m(
         "evm-other-kind-reads-no-nonce",
         "submit.rs",
@@ -523,13 +518,6 @@ MUTANTS = [
         "_ if sent != Sent::No => {",
         "_ if false && sent != Sent::No => {",
         "adapter::tests::an_expired_own_row_that_was_sent_is_not_dead_without_a_record",
-    ),
-    m(
-        "evm-unknown-kind-reads-no-nonce",
-        "submit.rs",
-        'job.kind.as_deref() == Some("ua_metatx") || !known_kind(job) {',
-        'job.kind.as_deref() == Some("ua_metatx") {',
-        "submit::tests::a_refused_evm_job_ends_by_its_nonce",
     ),
     m(
         "evm-job-of-many-orders-dead",

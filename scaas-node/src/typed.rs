@@ -5787,6 +5787,23 @@ mod tests {
         }
     }
 
+    fn liquidity_kat() -> Value {
+        let path = format!(
+            "{}/../smartcontracts/vectors/ua/liquidity_kat.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// A row of `liquidity_kat.json` as a named-field `mtxLiquidity` op.
+    fn liquidity_op(k: &Value, r: &Value) -> Value {
+        json!({"entry": "mtxLiquidity", "contract": "dex", "token": k["dex"],
+            "args": {"p": {"ref": r["plan"]["ref"], "order": r["order"], "auth": r["auth"], "pull": r["plan"]["pull"],
+                           "positionId": r["plan"]["positionId"], "extraTokens": r["plan"]["extraTokens"]},
+                     "interactions": r["interactions"]},
+            "validUntil": r["order"]["validUntil"]})
+    }
+
     /// NODE-LANE-0009: an op with a field of another release is refused with the mark it still names; one that names two marks, or whose
     /// mark hashes what this build does not know, is no reading. Neither says that there is no operation.
     #[test]
@@ -5817,8 +5834,12 @@ mod tests {
         let mut nested = fee.clone();
         nested["call"] = fee.clone();
         let cancel = of("UACancelNonceFor", "gov_router");
-        let liquidity = json!({"entry": "mtxLiquidity", "contract": "dex",
-            "token": format!("{:#x}", Address::repeat_byte(4)), "args": {"p": {}, "interactions": []}});
+        // a whole order: its hash without the further field would be a mark that reads unused
+        let k = liquidity_kat();
+        let liquidity = liquidity_op(&k, &k["rows"][0]);
+        assert_eq!(Op::parse(&liquidity, FEE).unwrap().marks.len(), 1);
+        let mut in_order = liquidity.clone();
+        in_order["args"]["p"]["order"]["further"] = json!("1");
         for (op, marks) in [
             (further(of("UABurn", "token")), 1),
             (further(both), 1),
@@ -5829,7 +5850,8 @@ mod tests {
             (nested, 0),
             (without(further(cancel), "/args", "target"), 0),
             (further(of("UAWrapOrder", "token")), 0),
-            (liquidity, 0),
+            (further(liquidity), 0),
+            (in_order, 0),
         ] {
             let e = Op::parse(&op, FEE).unwrap_err();
             match e.downcast_ref::<OpRefused>() {
@@ -6086,20 +6108,10 @@ mod tests {
     /// liquidity lists are bounded by type (nine inputs, nine extra tokens, a `pull` short of the inputs).
     #[test]
     fn liquidity_rows_match_the_vectors() {
-        let path = format!(
-            "{}/../smartcontracts/vectors/ua/liquidity_kat.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let k: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let k = liquidity_kat();
         let rows_ = k["rows"].as_array().unwrap();
         assert_eq!(rows_.len(), 7);
-        let job = |r: &Value| {
-            json!({"entry": "mtxLiquidity", "contract": "dex", "token": k["dex"],
-            "args": {"p": {"ref": r["plan"]["ref"], "order": r["order"], "auth": r["auth"], "pull": r["plan"]["pull"],
-                           "positionId": r["plan"]["positionId"], "extraTokens": r["plan"]["extraTokens"]},
-                     "interactions": r["interactions"]},
-            "validUntil": r["order"]["validUntil"]})
-        };
+        let job = |r: &Value| liquidity_op(&k, r);
         for r in rows_ {
             let p = Op::parse(&job(r), FEE).unwrap();
             assert_eq!(
