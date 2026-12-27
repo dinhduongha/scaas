@@ -3886,3 +3886,80 @@ async fn pqz_multi_without_a_row_goes_on_to_its_quote() {
         );
     }
 }
+
+/// The operations' item with its rows and cursors edited by `f`.
+async fn edit(store: &Arc<MemoryStore>, f: impl FnOnce(&mut Value)) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let name = || "sdk.state".to_owned();
+    // no write of the SDK's own between the read and this one
+    let _held = store.lock(name()).await.unwrap();
+    let i = store.get(name(), "test".into()).await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    f(&mut v);
+    v["rev"] = serde_json::json!(i.rev + 1);
+    let b = serde_json::to_vec(&v).unwrap();
+    let put = store.put_if(name(), Some(i.rev), b, StorePolicy::default());
+    put.await.unwrap();
+}
+
+/// CLI-SDK-0030: as many debits as fill the operations' item keep nothing back once the chain decided them; those it did not keep
+/// every byte, and the next debit is `StateFull` before its proof: an amount the holder has not (258 of 257) gets the same
+/// answer, after the requests of a debit that proves.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_full_store_refuses_a_debit_before_its_proof() {
+    const ITEM: usize = 16 << 20;
+    for offchain in [false, true] {
+        let (s, seed, c, a, _, store) = debit_setup(offchain).await;
+        for op in [1, 7] {
+            let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+            relay(&s, &c, &store, p).await;
+        }
+        let all = rows(&store).await;
+        let len = |r: &Value| r.to_string().len();
+        for r in &all {
+            // the room asked is at least what a row takes for its calldata
+            let calldata = r["calldata"].as_str().unwrap().len() / 2;
+            assert!(len(r) <= 12 * calldata + 65_536, "{} {calldata}", len(r));
+        }
+        let one = all[0].clone();
+        let fill = async |state: &str| {
+            let of = |i: usize| {
+                let mut r = one.clone();
+                (r["op"], r["state"]) = (format!("{i}").into(), state.into());
+                // another token's: it holds nothing of this one's back
+                r["contract"] = format!("0x{}", "0b".repeat(20)).into();
+                if state == "landed" {
+                    r["ended_at"] = now().into();
+                }
+                r
+            };
+            let n = (ITEM - 200_000) / len(&one);
+            assert!(n > 12, "{n}");
+            edit(&store, |v| v["ops"] = (0..n).map(of).collect()).await;
+            n
+        };
+        let n = fill("landed").await;
+        let (e, made, _) = traced(&c, debit(&s, &seed, &a, 1, "100")).await;
+        assert_eq!(e, "Ok", "decided ones hold no room");
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        relay(&s, &c, &store, p).await;
+        let kept = rows(&store).await;
+        assert_eq!(kept.len(), n + 1);
+        assert!(kept[..n].iter().all(|r| len(r) < 8_192), "their proofs");
+        let live = kept[n]["calldata"].as_str().unwrap().len();
+        assert!(live > 100_000, "what may still land keeps its own: {live}");
+        for state in ["sent", "reverted"] {
+            fill(state).await;
+            let before = rows(&store).await;
+            for amount in ["100", "258"] {
+                let (e, asked, _) = traced(&c, debit(&s, &seed, &a, 1, amount)).await;
+                assert_eq!(e, "StateFull", "{state}, {amount}, {offchain}");
+                assert_eq!(asked, made, "the same requests");
+            }
+            assert_eq!(rows(&store).await, before, "{state}: every byte");
+        }
+        // control: with room the facade is asked
+        edit(&store, |v| v["ops"] = serde_json::json!([])).await;
+        assert_eq!(code(debit(&s, &seed, &a, 1, "258").await), "Argument");
+    }
+}

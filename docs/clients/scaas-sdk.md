@@ -554,8 +554,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   landed and to be past its deadline.
 - **Its limits.** With the whole of `sdk.state` lost, a payment from the balance has nothing left and its id is a new payment (one from
   the pool still has its record in the pool's store). The same id under another seed is another payment. A hidden set writes nothing
-  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, and
-  nothing is dropped to make room.
+  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, as
+  any debit of a balance is, and nothing is dropped to make room.
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has

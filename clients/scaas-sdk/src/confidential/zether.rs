@@ -10,7 +10,8 @@
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
 use crate::op::{
-    addr20, dec, evm, field, hex, rebuild, row, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
+    addr20, dec, evm, field, hex, rebuild, row, state, unhex, Draft, KeyRef, Op, Prepared, Reads,
+    Source,
 };
 use crate::wallet::Envelope;
 use crate::{Sdk, SdkError};
@@ -1351,6 +1352,9 @@ impl super::Confidential {
                     set(&mut shape, "amount", a.clone())?;
                 }
                 reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
+                // nor is one whose row could not be written: above the calldata of so many legs
+                let calldata = 32 * 1024 + 8 * 1024 * r.ys.len();
+                state::room(&sdk, state::row_room(calldata)).await?;
                 let at_token = (
                     chain_id,
                     chain_profile.chain_uid.to_ascii_lowercase(),
