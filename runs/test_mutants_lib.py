@@ -10,7 +10,8 @@ one baseline per distinct command, not per mutant; inside a capped scope a comma
 inside CI's pass-through scope (review CX-3, the workflow's own env read). A control marked "survives" is scored apart and
 `--prepare` runs a runner's PREPARE[task] before the sweep's run (review CX-4). A deadline under a session reaps the test
 inside the container (review CX-5, fake docker and dotnet). Every list's rows load, but for those of finished rounds that
-runs/mutants-not-loading.txt names (EveryListLoads).
+runs/mutants-not-loading.txt names (EveryListLoads). Beside the runner: the path of the C core's archive in two pqz-core
+scripts (ArchivePath).
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import contextlib
@@ -1075,6 +1076,59 @@ class LanesControls(unittest.TestCase):
         # the controls: a text, no text named, and a control row's
         for row in [("kill", [], "true", "x"), ("kill", [], "true"), ("ctl", [], "true", "", "survives")]:
             self.assertNotEqual(self.route([row]), (False, False))
+
+
+class ArchivePath(unittest.TestCase):
+    """The C core's archive for the symbol scan (feature pqzl-c) in pqz-core/ffi/run.sh and pqz-core/artifact/reproduce.sh:
+    each script's own case arm, run on a made-up target/. cargo 1.100.1 moved a build script's output from
+    build/<crate>-<hash>/out to build/<crate>/<hash>/out. The newest archive is scanned; with none the real scan refuses."""
+
+    OLD, NEW = "pqz-ffi-0a", "pqz-ffi/0b"
+    SCRIPTS = ("ffi/run.sh", "artifact/reproduce.sh")
+
+    def scan(self, script, dirs, stub=True):
+        """the arm's exit status and output with an archive in each of `dirs`, oldest first; `stub`: a scan that prints its path"""
+        text = (ROOT / "pqz-core" / script).read_text()
+        if script == "artifact/reproduce.sh":  # the arm stands inside sh -c "...": undo that quoting
+            text = re.sub(r'\\([$"])', r"\1", text)
+        arms = re.findall(r"""\*'pqz-ffi feature "pqzl-c"'\*\)(.*?);;""", text, re.S)
+        self.assertEqual(len(arms), 1, script)
+        with tempfile.TemporaryDirectory() as tmp:
+            ffi, check = Path(tmp).resolve() / "ffi", Path(tmp) / "pqzl" / "check_symbols.sh"
+            ffi.mkdir()
+            check.parent.mkdir()
+            check.write_text("#!/bin/sh\necho \"$1\"\n")
+            check.chmod(0o755)
+            if not stub:
+                shutil.copy(ROOT / "pqz-core" / "pqzl" / "check_symbols.sh", check)
+            for i, d in enumerate(dirs):
+                a = ffi / "target" / "release" / "build" / d / "out" / "libpqz.a"
+                a.parent.mkdir(parents=True)
+                a.touch()
+                os.utime(a, (1000 + i, 1000 + i))
+            sh = f'set -u; f=0; TD=$(pwd)/target; OUT() {{ "$@"; }}\n{arms[0]}\n[ $? = 0 ] && [ $f = 0 ]'
+            p = subprocess.run(["sh", "-c", sh], cwd=ffi, capture_output=True, text=True)
+            return p.returncode, (p.stdout + p.stderr).replace(f"{ffi}/target/release/build/", "").strip()
+
+    def test_the_newest_archive_of_either_layout(self):
+        for script in self.SCRIPTS:
+            for dirs in (
+                [self.OLD],
+                [self.NEW],
+                [self.OLD, self.NEW],
+                [self.NEW, self.OLD],
+                [self.OLD, "pqz-ffi-0c"],
+                [self.NEW, "pqz-ffi/0a"],
+            ):
+                with self.subTest(script=script, dirs=dirs):
+                    self.assertEqual(self.scan(script, dirs), (0, f"{dirs[-1]}/out/libpqz.a"))
+
+    def test_no_archive_is_refused(self):
+        for script in self.SCRIPTS:
+            with self.subTest(script=script):
+                rc, out = self.scan(script, [], stub=False)
+                self.assertNotEqual(rc, 0)
+                self.assertIn("check_symbols: no such file:", out)
 
 
 if __name__ == "__main__":
