@@ -13,16 +13,21 @@ fn word(v: &Value) -> W {
     unhex(v.as_str().unwrap()).try_into().unwrap()
 }
 
-/// The slot of `label`'s entry for `key`, by the pool's pinned layout.
-fn entry(label: &str, key: &W) -> W {
+/// The slot of `label` in the pool's pinned layout, and what a mapping's entry adds to its own.
+fn pinned(label: &str) -> (W, u64) {
     let f = "/../../smartcontracts/evm/test/v2/layout/namespaces.json";
     let f = std::fs::read(format!("{}{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let pin = serde_json::from_slice::<Value>(&f).unwrap()["zetherPool"].clone();
     let i = pin["labels"].as_array().unwrap().iter();
     let i = i.clone().position(|l| l == label).unwrap();
     let at = |k: &str| pin[k][i].as_u64().unwrap();
-    let slot = add(&word(&pin["root"]), at("slots"));
-    add(&map_slot(key, &slot), at("inner"))
+    (add(&word(&pin["root"]), at("slots")), at("inner"))
+}
+
+/// The slot of `label`'s entry for `key`.
+fn entry(label: &str, key: &W) -> W {
+    let (slot, inner) = pinned(label);
+    add(&map_slot(key, &slot), inner)
 }
 
 /// The object with the key `k` in `v`.
@@ -367,3 +372,6 @@ fn a_payment_landed_is_replayed_after_a_restore() {
     }
     assert_eq!(detail(read("replay"))["payee_reference"], "Unavailable");
 }
+
+#[path = "pool_op_tests.rs"]
+mod op;
