@@ -2522,13 +2522,22 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
         "not the other route"
     );
     assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    // a second debit of the account waits while the burn is Committed (OPL-0005), so the payment is another wallet's
+    let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
+    assert_eq!(code(s.op().submit(pay, q).await), "PreparedStale");
+    assert_eq!(asked(&c).len(), 1, "nothing asked of the verifier");
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    s.verify_at("local", ua, &url).unwrap();
+    let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
     let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
     let op = s.op().submit(pay, q).await.unwrap();
     let r = row_of(&store, &op).await.unwrap();
     assert_eq!(r["detail"], "VerdictCommitted");
     let sent = asked(&c);
-    assert_eq!(sent.len(), 2);
-    let (o, m) = (&sent[1]["op"], &r["message"]);
+    assert_eq!(sent.len(), 1);
+    let (o, m) = (&sent[0]["op"], &r["message"]);
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
         assert!(!m[k].is_null());
         assert_eq!(o[k], m[k], "{k}");
