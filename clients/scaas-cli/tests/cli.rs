@@ -194,13 +194,10 @@ fn sdk_calls() -> BTreeSet<String> {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 58] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    // an `msig`'s order (CLI-SDK-0041): the rows come with the next regeneration of the bindings
-    "Dex::member_sign_cancel_all",
-    "Dex::member_sign_order",
     "Admin::zether_anon_exclude",
     "Admin::zether_anon_set_asp_root",
     "Confidential::zether_anon_audit_scan",
@@ -2930,6 +2927,9 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
         || f.starts_with("pqchat_prepare_")
         || [
             "member_sign",
+            // CLI-SDK-0041: an `msig` member's signature of an order and of a lane's cancel
+            "member_sign_order",
+            "member_sign_cancel_all",
             "hand_off",
             "place",
             "cancel_all",
@@ -3479,8 +3479,10 @@ fn every_signing_command_asks_first() {
                 "wallet soroban-submit-native-send" => zf(&["wallet", "soroban-submit-native-send"], zero::<scaas_sdk::wallet::SorobanNativeQuote>()),
                 "wallet create-public-wraps" => zf(&["wallet", "create-public-wraps"], zero::<scaas_sdk::wallet::CreatePublicWraps>()),
                 "dex sign-order" => Run::Session(vec![order.clone()], json!(["dex", "sign-order", "--order", "o"])),
+                "dex member-sign-order" => Run::Session(vec![order.clone()], json!(["dex", "member-sign-order", "--order", "o"])),
                 "dex place" => Run::Session(vec![order.clone()], json!(["dex", "place", "--order", "o"])),
                 "dex cancel-all" => zf(&["dex", "cancel-all"], zero::<scaas_sdk::dex::CancelAll>()),
+                "dex member-sign-cancel-all" => zf(&["dex", "member-sign-cancel-all"], zero::<scaas_sdk::dex::CancelAll>()),
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),

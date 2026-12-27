@@ -864,11 +864,19 @@ calls! { cx;
         cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain()}))?;
         js(sdk(cx)?.dex().sign_order(order.0).await?)
     };
+    "dex member-sign-order" "Dex::member_sign_order" {order: H<Arc<PreparedOrder>>} @sign => {
+        cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain(), "sign": "as an msig member"}))?;
+        named("signature", sdk(cx)?.dex().member_sign_order(order.0).await?)
+    };
     "dex place" "Dex::place" {order: H<Arc<PreparedOrder>>} @sign => {
         cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain()}))?;
         named("placed", raw_json(sdk(cx)?.dex().place(order.0).await?))
     };
     "dex cancel-all" "Dex::cancel_all" (r: CancelAll) @sign => { cx.confirm(json!({"cancel_all": r}))?; named("cancelled", raw_json(sdk(cx)?.dex().cancel_all(r).await?)) };
+    "dex member-sign-cancel-all" "Dex::member_sign_cancel_all" (r: CancelAll) @sign => {
+        cx.confirm(json!({"cancel_all": r, "sign": "as an msig member"}))?;
+        named("signature", sdk(cx)?.dex().member_sign_cancel_all(r).await?)
+    };
     "dex prepare-cancel-order" "Dex::prepare_cancel_order" (r: CancelOrder) @op => sdk(cx)?.dex().prepare_cancel_order(r).await?;
     "dex prepare-cancel-wrap-order" "Dex::prepare_cancel_wrap_order" (r: CancelWrapOrder) @op => sdk(cx)?.dex().prepare_cancel_wrap_order(r).await?;
     "dex prepare-wrap-order" "Dex::prepare_wrap_order" (r: WrapOrder) @op => sdk(cx)?.dex().prepare_wrap_order(r).await?;
