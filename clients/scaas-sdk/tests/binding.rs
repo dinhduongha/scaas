@@ -255,6 +255,22 @@ fn every_async_call_has_a_blocking_twin() {
     );
 }
 
+/// The L4 plan's "Coverage until L6": a call that waits for its row is not generated for Dart either (its `impl` block or the call
+/// carries `frb_hint!(ignore)`).
+#[test]
+fn no_waiting_call_is_generated_for_dart() {
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/ffi/src/frb_generated.rs");
+    let made = std::fs::read_to_string(p).unwrap();
+    let has = |o: &str, f: &str| made.contains(&format!("__{o}_{f}_impl("));
+    assert!(has("Op", "submit"), "control: the generated names are read");
+    let early: Vec<_> = PQZ_POOL_UNTIL_L6
+        .iter()
+        .chain(&[("Op", "revise"), ("Op", "submit_linked")])
+        .filter(|(o, f)| has(o, f))
+        .collect();
+    assert!(early.is_empty(), "generated before L6: {early:?}");
+}
+
 /// Review B7: every typed entry point of the SDK (`ENTRY_POINTS`, the macro-made calls among them) is a call of the list.
 #[test]
 fn every_typed_entry_point_is_listed() {

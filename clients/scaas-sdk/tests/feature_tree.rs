@@ -436,7 +436,7 @@ fn sources(dir: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
 }
 
 /// A confidential read stands at the chain profile's final block (`op::final_block`), never at the `finalized` tag itself: a chain
-/// whose profile says `Finality::Depth` may serve none (found on the PQZ pool's own chain copies).
+/// whose chain profile says `Finality::Depth` may serve none (found on the PQZ pool's own chain copies).
 #[test]
 fn no_confidential_read_names_the_finalized_tag() {
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

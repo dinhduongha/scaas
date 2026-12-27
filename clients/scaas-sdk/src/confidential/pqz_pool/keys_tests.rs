@@ -710,6 +710,7 @@ async fn creation_code_runs_on_an_evm() {
 }
 
 /// The keys of a read that follows the UAs `0..n`, each word confirmed and both parts of `len` bytes held, all read `by`.
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 pub(crate) fn filled(n: u64, len: usize, by: &ReadBy) -> Keys {
     let by = Evidence {
         number: 1,
