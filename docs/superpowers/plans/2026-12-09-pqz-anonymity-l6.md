@@ -1590,13 +1590,15 @@ plan's text and the SDK as merged is a row for the controller, not a change made
   with the test that reads `N`, `T` and a hidden `F`.
 - The taxed payout takes the own account as Task 27 built the rule: its step A is a first spend, its taxed step B goes
   with no fee leg, the choice is in the request and confirmed before the scan. The spec's test (1) for a taxed payout
-  and the mutant `own-account-pays-a-fee` on its step B run here, and the gas check before the pages for its step A
-  and its taxed step B, each with its test and its mutant.
+  and the mutant `own-account-pays-a-fee` on its step B run here. Its step A is a first spend under the gas check
+  before the pages; its taxed step B keeps the taxed plan's own fit rule (PTX-0041) and is not checked twice.
 
 **Waits for:** Task 27 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
-round's base. Where they are not there this task waits, and with it Task 26's `T26-2` and lane B's Task 13, which
-starts from the join that carries lane S's last task of the round. Task 28 goes ahead of it in the lane, and no other
-command of the round waits for the taxed payout (Task 29's `T29-0` does not).
+round's base. Where they are not there this task does not run in the round, as Task 28 has it for its own wait: no
+call of it enters the public surface or `PQZ_POOL_UNTIL_L6`, Task 26's `T26-2` and Task 13's rows for it are not
+written, and the task after that merge adds the calls, the command and the rows together. Nothing else waits for it:
+Task 28 goes ahead of it in the lane, Task 13 starts from the join of lane S's last task that runs, and Task 29's
+`T29-0` does not wait for the taxed payout.
 
 **Steps:** Part E's steps, a commit a task of the taxed plan under that plan's commit names. **Closes:** PPX-0060 at
 the SDK, with that plan's list for its three tasks.
@@ -1655,10 +1657,17 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   where it does not, the reason is in the task's record.
 - **The gas check before the pages,** as the spec's paragraph has it, for a first spend, the ragequit, both halves of
   a cooperative exit, what a spend owes and step 2, on a gateway's path and on the own account's: `GasAboveTxCap`,
-  zero proofs, nothing opened. The row's shape from the request, the key and the token's words read before the pages;
-  the owed step from the public record in the committed pages or the wallet's own row; never a note, never a read
-  keyed by a nullifier or a deposit number. An owed link, step B or step 2 refused so stays owed and the refusal says
-  it. This is the one thing that moves on a gateway's path.
+  zero proofs, nothing opened. The figure on a gateway's path is the row without its margin, as `Fit` computes it; on
+  the own account's path the quote's. On an `OFFCHAIN` token the entry's built `Fit` check moves before the pages
+  under its own name and nothing is asked twice; step 2 takes the figure step 1's look ahead priced. The row's shape
+  from the request, the key and the token's words read before the pages; the owed step from the public record in the
+  committed pages or the wallet's own row; never a note, never a read keyed by a nullifier or a deposit number. The
+  check stands after the "landed" and "waits" answers. An owed link, step B or step 2 refused so stays owed and the
+  refusal says it. This is the one thing that moves on a gateway's path.
+- **The Zether pool's resend takes the PQZ form:** a ragequit or an ASP root given to a gateway is resent by the own
+  account through the linked resend, asked (one arm of `pool_door::resent_by`, `Argument` today; its test old → new).
+  Where Step 0 finds that more than that arm moves, the difference is stated in both specs and is a row for the
+  controller. The linked resend's review, in both pools, says that the gateway may still land the entry first.
 - **What is built does not move for a first spend** (`relayer` the account, `fee = 0`) nor for what it owes. Step 1
   goes at an envelope fee of 0 with nothing bound; the taxed payout is Task 25's, which follows this task.
 - **An own-account entry on another path** is `Argument` at the quote and at the submit alike; for every pool entry
@@ -1686,7 +1695,8 @@ moves, their tests and mutants are this task's, at the SDK. Read at
   `proof-before-path-none`, `own-account-resend-not-asked`, `own-account-next-review-silent`,
   `own-account-review-without-the-tie`; the gas paragraph's, one a kind: `gas-after-scan-first-spend`,
   `gas-after-scan-ragequit`, `gas-after-scan-ragequit-sign`, `gas-after-scan-ragequit-prove`, `gas-after-notes-owed`,
-  `gas-after-credit-step-two`, `owed-dropped-on-gas`; each killed by its test.
+  `gas-after-credit-step-two`, `owed-dropped-on-gas`, `gas-margin-on-gateway`, `gas-before-landed`; each killed by its
+  test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T27: the own account sends every pool entry`.
 
 **Closes:** the spec's paragraph at the SDK, the taxed payout's part with Task 25; its commands are Task 29's. **Waits
@@ -1743,13 +1753,14 @@ over the record's own words.
   words` (the test under `pqzh/ligero/tests/`), then `T28: a landed link proved again`. The two tests pin built code
   and do not wait for Tasks E1 to E3: they go first, also where the call does not run in the round.
 
-**Waits for:** Task 27 (one lane; not Task 25, which it passes where that one waits). And, whole, for the
+**Waits for:** Task 27 (one lane; not Task 25, which it passes where that one does not run). The two tests (`T28-0`,
+`T28-1`) wait for nothing else. The call (`T28`) waits for the
 [payment-from-state plan](2026-12-27-payment-from-state.md)'s Tasks E1, E2 and E3 in the round's base: the record's
-proof hash, the item's form and the reader that imports a replacement. Where they are not there this task does not run
-in the round: no call enters the public surface or `PQZ_POOL_UNTIL_L6`, Task 29's `T29-1` and Task 13's row for it are
-not written, and the task after that merge adds the call, its command and its list row together, under this task's
-properties. **Closes:** PFS-0030's replacement on the withdrawer's side; its command is Task 29's, its list row Task
-13's.
+proof hash, the item's form and the reader that imports a replacement. Where they are not there the call does not run
+in the round: nothing of it enters the public surface or `PQZ_POOL_UNTIL_L6`, Task 29's `T29-1` and Task 13's row for
+it are not written, and the task after that merge adds the call, its command and its list row together, under this
+task's properties. **Closes:** PFS-0030's replacement on the withdrawer's side; its command is Task 29's, its list row
+Task 13's.
 
 ## Part F — the tax commands (lane C)
 
@@ -2019,7 +2030,7 @@ not write it. No two tasks of one lane run at once.
 |---|---|---|
 | **C**, the CLI | `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; the runner `runs/2026-12-09-pqz-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 5, 9; 4, 6, 7, 8, 10; 11, 12; 16; 26; 29; 15; 18 |
 | **B**, the bindings and the wrappers' record | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `ffi/`, `bindings/`; `tests/binding.rs` once lane S has ended; `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | 14; 13 |
-| **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 27, 25, 28 |
+| **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; Task 28's two test files (one under `smartcontracts/evm/test/pqz/pool/`, one under `pqz-core/pqzh/ligero/tests/`); until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 27, 25, 28 |
 
 Every task owns its own `runs/mutants/pqz-pool-l6/<n>.py` and its record. Task 1 writes in two lanes' files
 (`tests/cli.rs` and `tests/binding.rs`): it is joined before lane S's first commit that names a call in
@@ -2059,8 +2070,8 @@ where Task 28 does not run, Task 27 where neither does).
 | 20 | S | nothing of this plan to start; its commit and its Step 5 after Task 1 is joined (`tests/binding.rs`, the runner) | lanes C and B |
 | 21, 22, 23, 24 | S | the task before it (one lane) | lanes C and B |
 | 27 | S | 24 | lanes C and B |
-| 25 | S | 27; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base | lanes C and B |
-| 28 | S | 27; whole: the payment-from-state plan's Tasks E1, E2 and E3 in the round's base, else it does not run in the round | lanes C and B |
+| 25 | S | 27; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base, else it does not run in the round | lanes C and B |
+| 28 | S | `T28-0`, `T28-1` (the two tests): 27; the call (`T28`): 27 and the payment-from-state plan's Tasks E1, E2 and E3 in the round's base, else the call does not run in the round | lanes C and B |
 
 Every task waits for L4 in `dev` (PQP-0107; owner 2026-12-09, Q1), which on 2026-12-26 it is not: the draft is a
 branch, and on 2026-12-27 it still is. Task 26's commits `T26-0` and `T26-1` read only what `41467b71c` holds (the
@@ -2190,6 +2201,6 @@ points the plan found.
 | PQP-0116's replacement opening on the payer's side (PQP-0039) | 21, 8, 13 | controller call 2026-12-26 |
 | PQP-0038 "The list's bytes" as a vector row | 22 | controller call 2026-12-26 |
 | PQP-0093 "The own account": every pool entry by the user's own account, chosen and confirmed | 27, 29, 13 | controller call 13 |
-| PFS-0030's replacement on the withdrawer's side: a landed link proved again | 28, 29, 13 | controller call 14; waits whole for the payment-from-state plan's Tasks E1 to E3 |
+| PFS-0030's replacement on the withdrawer's side: a landed link proved again | 28, 29, 13 | controller call 14; the call waits for the payment-from-state plan's Tasks E1 to E3, its two tests do not |
 | ABS-0017 an auditor's read of a balance entry | 23, 10, 13 | controller call 2026-12-26; a list auditor's cells with the auditor-by-sender plan's Task 4 |
 | PQP-0035 the pool's scan: a hidden payout on an opening token; an `msig` auditor; an own-key token's auditor; a taxed payout's amounts | 23 (the payout), 24, 10 | controller calls 2026-12-26; the refusals until then are the L4 plan's Task 33 |

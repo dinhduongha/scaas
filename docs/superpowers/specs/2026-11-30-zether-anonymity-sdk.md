@@ -442,6 +442,14 @@ to do, and the rule below ends it for every entry.
   account is never posted to a gateway (`Argument`, as every entry built for no gateway): a gateway's attempt is a
   rebuild. The three fee-0 entries keep CLI-SDK-0009's `resend` to a gateway that lists them. A withdraw built for a
   gateway and sent by the own account stays as built; its review says that the fee still goes to that relayer.
+- **A ragequit or an ASP root given to a gateway, resent by the own account** (SPECIFIED; controller call 2026-12-28;
+  owner: no, the owner may override; the PQZ pool's L6 plan, Task 27, one form for both pools). It goes through the
+  linked resend on the confirmation that names the account (none where the entry's signer is that account's native
+  id, as above), a new choice and never a fallback; as built at `2977dd645` it is `Argument`
+  (`pool_door::resent_by`: a fee-0 entry with no payer). The review of that resend, and of a withdraw
+  built for a gateway that the own account sends, says that the gateway may still land the entry first: the account's
+  transaction then fails, costs its gas and still shows the account beside the call. A hidden deposit built for a
+  gateway stays `Argument`: its bytes pay that gateway.
 - **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds as on the gateway path, on the row of the entry's
   shape at a fee of 0, before the scan opens anything; a taxed payment keeps ZPX-0014. Without a row the proof is made
   and the own account's quote decides as for every self-relay (CLI-SDK-0009): the two caps with the margin,
