@@ -163,7 +163,7 @@ fn register(c: &Fake, a: u32) {
 }
 
 /// Account `a` published version 1 of its payment KEM key: in the views a build reads and in the storage the payer's list reads.
-fn publish(c: &Fake, a: u32) {
+pub fn publish(c: &Fake, a: u32) {
     let w = wallet();
     let own = w.payment_kem_key(ua(a), 1, 1).unwrap();
     let pk = own.kem_pk();
@@ -200,6 +200,13 @@ fn publish(c: &Fake, a: u32) {
     put(c, REGISTRY, &scaas_ua::keccak256(&pieces), &pad(&ptr));
     let code = [&[0u8][..], &pk, &sig].concat();
     c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+}
+
+/// Account `a` has published no payment key.
+pub fn unpublished(c: &Fake, a: u32) {
+    let ua = B256::from(ua(a));
+    let n = U256::ZERO.abi_encode();
+    answer(c, REGISTRY, paymentKemCountCall { ua, family: 1 }, n);
 }
 
 /// The whole state on `c`: class 1 exactly 10 %, a scale of 1, a shared auditor, the buyer holding 1,000, the seller and its tax

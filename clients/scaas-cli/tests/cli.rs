@@ -4513,6 +4513,41 @@ fn signed_invoice_asks_first() {
     }
 }
 
+/// A taxed payment refused for a missing payment key says whose, and what then: the same payment id goes on once the key is there.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_missing_payment_key_names_its_account() {
+    use zether_world::{publish, ua, unpublished, SELLER, TAX};
+    let w = World::with("no-key", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let a = [
+        "confidential",
+        "zether-tax-review",
+        "--payment",
+        &pay,
+        "--stdout",
+    ];
+    let review = || w.run(&a, "");
+    for a in [SELLER, TAX] {
+        unpublished(&w.chain, a);
+    }
+    for a in [SELLER, TAX] {
+        let o = review();
+        let said: Value = serde_json::from_str(err(&o).lines().last().unwrap()).unwrap();
+        assert_eq!(said["error"], "PAY_ENVELOPE_NO_KEY");
+        let detail = said["detail"].as_str().unwrap();
+        assert!(
+            detail.starts_with(&zether_world::hex(&ua(a))),
+            "whose: {detail}"
+        );
+        assert!(detail.contains("no envelope to it") && detail.contains("a new payment id"));
+        publish(&w.chain, a);
+    }
+    assert_eq!(code(&review()), "Ok");
+}
+
 /// Every confirm over a prepared operation shows `review_op`'s rows: a taxed payment's salt is in none of the signers' own (the
 /// hand-off, an `msig` member's, a BLS group's part), and no command that takes a prepared operation prints another review of it.
 #[cfg(feature = "dev-chain-profiles")]

@@ -378,13 +378,14 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      of it, and the person confirms; nothing is built without it, and the payment's id is not closed for it
      (review row S3-2 (b); as built).
   5. **A missing KEM version, on a record that has no operation** (controller call 2026-12-27; owner: no, the
-     owner may override; SPECIFIED: the code follows on branch `zether-pool-l6-c`). Where the first read found no
-     payment KEM version for a UA that an envelope of the payment is sealed to, and the payment has no operation,
-     the next review makes the whole first read again, on both routes: the same batch with its other sellers, in
+     owner may override; BUILT, UNAUDITED: `ztax_missing_payment_key_is_read_again`,
+     `zpool_tax_missing_payment_key_is_read_again`, and in the CLI `a_missing_payment_key_names_its_account`, which
+     prints the ways out). Where the first read found no payment KEM version for a UA that an envelope of the
+     payment is sealed to, and the payment has no operation, the next review makes the whole first read again, on both routes: the same batch with its other sellers, in
      the same requests, under the first read's own rule. **Only the missing KEM versions are taken from it;**
      every other word of the first read stays. A request for the payee's key alone would tell the node which
      seller of the batch is paid. A payment that has an operation never reads for this case. Still no version:
-     the refusal (`PayEnvelopeNoKey` as built) names the UA that has none. A version found is a changed term: the
+     the refusal (`PAY_ENVELOPE_NO_KEY`) names the UA that has none. A version found is a changed term: the
      review shows it and its word changes, so a confirmation given before does not pass. **Only the review
      reads.** A build asks a node nothing about the seller, as above: with a needed version missing from the kept
      read it answers `TaxReadUnconfirmed`. **A tax account reassigned before anything was built keeps its first

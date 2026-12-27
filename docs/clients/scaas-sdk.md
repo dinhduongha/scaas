@@ -501,8 +501,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
   seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
   relayer), where the record is lost, and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers'
-  accounts in the first read, and `read_with` other sellers, each asked the same in one order. What changed is in `changes` until it
-  is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
+  accounts in the first read, and `read_with` other sellers, each asked the same in one order. A payee, or its tax account, that an
+  envelope is for and that has published no payment key is `PAY_ENVELOPE_NO_KEY`, which carries that UA (`PayEnvelopeNoKey { ua }`).
+  While the payment has no operation, each later review makes the first read's requests again and takes from the answer the missing
+  key versions alone; beside an operation of it none is made, and a build, which asks nothing, is `TaxReadUnconfirmed` until then.
+  What changed is in `changes` until it is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
 - **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)): its operations' rows say
   what became of it, for both routes and every account of the seed, and the record never does. One landed is `PaymentLanded`. While
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other

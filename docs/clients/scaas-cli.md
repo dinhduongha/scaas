@@ -159,7 +159,9 @@ lists it and with no argument; a line that names no command has no such field (t
 `set-settings --file`, `--app`, `--chain-profiles`, a record's `--<name>-file` or a view key), `FileUnwritable`, `WriteNotLanded`, `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
 `ProfileInUse`, `ProfileOpen`, `ProfileRootUnsafe`, …; plan W6). The detail of a CLI code names a flag, a file or a count, at
 most 64 characters, escaped as table output; an SDK refusal prints no detail, so no secret or remote text reaches the
-terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime cannot start.
+terminal, but one: `PAY_ENVELOPE_NO_KEY` says which UA has published no payment key and what then (test
+`a_missing_payment_key_names_its_account`). Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime
+cannot start.
 
 ## 4. Secrets
 
