@@ -79,8 +79,9 @@ The Global Constraints and the gate recipes (**R-forge**, **R-size**, **R-node**
 5. A zero `documentHash` shown as a hash, or its word written (PFS-0021).
 6. A key used before the last node read, or a failed opening reported as an amount (PFS-0005, PFS-0030).
 7. A fee word of a landing taken from the fee in force now, or a reader that still admits `proofStore` 2 (PFS-0015).
-8. A proof verified, kept or used without the comparison with the record's hash; the hash taken for the verification;
-   a hash written on a `PRECOMPILE` token or by another operation (PFS-0031).
+8. An asked item with another hash verified; an imported replacement refused, or taken without verification, or
+   written over landed evidence; the hash taken for the verification; a hash written on a `PRECOMPILE` token or by
+   another operation; a verifier's row missing for an epoch (PFS-0031).
 
 ## File Structure
 
@@ -254,21 +255,22 @@ Zether match checks the invoice's rate.
 
 ### Task B4: The verifier fee's versions; `NONE_FEE` removed (L2, then L3 and L4)
 
-**Closes** PFS-0015. **Depends on** B1 (the rows' form) and B2 (the pointer word).
+**Closes** PFS-0015 and PFS-0016. **Depends on** B1 (the rows' form) and B2 (the pointer word).
 
 **Required properties.** `setVerifierFee` and a creation with a fee write the fee's version and row; op 16's pointer
 word holds the fee's version and the flag beside B2's three numbers; `taxedEntry` returns the two fee words of the
 landing; `proofStore` 2 is refused at creation and in the setter; `taxedFees`, `taxedFeeOf` and the constant leave the
 contract, and their code and tests move to `legacy/`, not deleted. Every reader of PFS-0015's list refuses 2 again in
-this task, and the rebuild's fee comes from state under every mode. **Checked first:** no typehash and no vector row
-of any op moves (`UASetProofStore`, the creation config, `state.json`, `create_config.json`); if one does, the task
-stops and the controller is told.
+this task, and the rebuild's fee comes from state under every mode. The fee's row holds the block of its setter's
+call, and the rebuild of a transfer or a bundle places its fee by the credit's block, a row of the same block decided
+by the proof (PFS-0016). **Checked first:** no typehash and no vector row of any op moves (`UASetProofStore`, the
+creation config, `state.json`, `create_config.json`); if one does, the task stops and the controller is told.
 
-**Tests:** the spec's for PFS-0015.
+**Tests:** the spec's for PFS-0015 and PFS-0016.
 
 - [ ] **Red / Green:** R-forge on `ConfTaxVersions.t.sol`, `PqzProofStore.t.sol`, `GovProofBit.t.sol`, `PqzTax.t.sol`,
   `test/modules/`, the layout test; R-size; R-ua, R-sdk; R-node-eq.
-- [ ] **Mutants:** the spec's four of PFS-0015.
+- [ ] **Mutants:** the spec's four of PFS-0015 and three of PFS-0016.
 - [ ] **Commit** `payment-from-state B4: the verifier fee by version, NONE_FEE removed`.
 
 ## Part C — the order record
@@ -343,21 +345,24 @@ reported unread, as built.
 
 ## Part E — the hash of a pool link's proof in state
 
-### Task E1: The link's record keeps the hash of its proof (L2, the pool)
+### Task E1: The link's record keeps the hash of its proof; the verifier of every epoch (L2)
 
 **Closes** PFS-0031 in the contract. **Depends on** the pool's L4 round in `dev`.
 
 **Required properties.** On an `OFFCHAIN` token `mtxPoolLink` writes into its record the proof hash its verdict was
 required for, and the verifier's epoch in the word the link writes already; one new word a link and no other new slot;
 on a `PRECOMPILE` token nothing is written and both read 0; no other operation writes either; `poolLink` returns both;
-the record's built fields do not move (the new ones are appended).
+the record's built fields do not move (the new ones are appended). The token writes the verifier's row at the creation
+of an `OFFCHAIN` token and at each change of verifier, never elsewhere, and `verifierAt` returns it; a revocation
+writes none.
 
 **Tests:** the spec's contract tests of PFS-0031, in `PoolLinkProofHash.t.sol`.
 
-- [ ] **Red / Green:** R-forge on `test/pqz/pool/` and the layout test; R-size. The pins: Task M, or here when M has
-  run (old → new).
+- [ ] **Red / Green:** R-forge on `test/pqz/pool/`, `test/pqz/` and the layout test; R-size. The pins: Task M, or here
+  when M has run (old → new).
 - [ ] **Mutants:** the hash written on `PRECOMPILE`; the statement's hash stored for the proof's; the hash written by
-  another pool operation; the view returning 0 for a stored hash.
+  another pool operation; the view returning 0 for a stored hash; no row written at a transfer of the verifier; the
+  row of the epoch in force returned for an earlier one.
 - [ ] **Commit** `payment-from-state E1: a pool link's record keeps the hash of its proof`.
 
 ### Task E2: The readers of the link's record (L3, L4)
@@ -366,18 +371,22 @@ the record's built fields do not move (the new ones are appended).
 
 **Required properties.** Every decoder of `poolLink`'s record takes the two new fields (`ua-rs`, `clientkeys`, the
 SDK's pool pages, the node and the verifier service where one reads the record: found by search on the merged tree and
-recorded, as Task 0 does). On an `OFFCHAIN` token the auditor's reader compares a proof from any source (the link's
-transaction, its store, an import) with the record's hash before it verifies it, discards one that differs without
-running the verification, and refuses a landed link whose hash reads 0; on a `PRECOMPILE` token it compares nothing.
-The verification before the key is used does not change; a misconduct report takes its proof hash from state.
+recorded, as Task 0 does). On an `OFFCHAIN` token the auditor's reader tells PFS-0031's three cases: the hash equal,
+the landed proof, verified, then the key; the hash different in an item asked for by the hash or offered as the
+landing transaction's, discarded with no verification run; the hash different in an item the caller imports on
+purpose, a replacement, fully verified before the key, kept marked as not the landed one, never reported as misconduct
+and never written over kept landed evidence. A landed link whose hash reads 0 is refused; on a `PRECOMPILE` token
+nothing is compared. The verification before the key is used does not change; a misconduct report takes its proof hash
+from state; a report names the verifier of the link's epoch by `verifierAt`.
 
 **Tests:** the spec's reader tests of PFS-0031, and its prover test: the shipped link prover called twice on one
 statement and witness gives two proof hashes (a `ua-rs` test; nothing of `pqz-core` is edited).
 
 - [ ] **Red / Green:** R-ua, R-ck, R-sdk with the pool's feature.
-- [ ] **Mutants:** the comparison made after the verification; the comparison skipped when the hash reads 0; an
-  imported item kept without the comparison.
-- [ ] **Commit** `payment-from-state E2: a link's proof is compared with the record's hash before it is verified`.
+- [ ] **Mutants:** an asked item with another hash verified; an imported replacement refused by its hash; one taken
+  without verification; one reported as misconduct; one written over landed evidence; the comparison skipped when the
+  hash reads 0.
+- [ ] **Commit** `payment-from-state E2: the landed proof of a link is recognised by the record's hash`.
 
 ## After the code
 
