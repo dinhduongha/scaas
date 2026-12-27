@@ -2,10 +2,13 @@
 # The pool's public calls without a command and without a binding row when L6 begins: the round ends with both lists empty.
 #
 # Sizes: the release binary scaas of clients/scaas-cli (cargo build --release --locked), native x86_64. The reference
-# library's pair is Task 13's, with the feature on its manifest line.
+# library's pair is Task 13's, with the feature on its manifest line: the release cdylib of clients/scaas-sdk/ffi, symbols
+# included, each with the Dart surface generated for its own features.
 step | commit | rc | counts
 size scaas, before the feature | 2f363b0fb | 0 | 60,401,256 B
 size scaas, scaas-sdk/zether-anon on | 52c816345 + T1 | 0 | 65,007,632 B (+4,606,376 B)
+size libscaas_sdk_ffi.so, before the feature | 62a8c6978 + T13 | 0 | 72,998,024 B
+size libscaas_sdk_ffi.so, zether-anon on | 62a8c6978 + T13 | 0 | 88,415,976 B (+15,417,952 B)
 cargo test --locked --features dev-chain-profiles | 52c816345 + T1 | 0 | unit 10 passed; cli 41 passed; e2e 1 ignored
 cargo test --locked | 52c816345 + T1 | 0 | unit 10 passed; cli 38 passed
 cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings | 52c816345 + T1 | 0 |

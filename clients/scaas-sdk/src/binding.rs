@@ -2,7 +2,7 @@
 //! The UniFFI surface (spec §16.1; plan T20b-T20h; feature `uniffi`), the one list every UniFFI generator reads: Python, Kotlin,
 //! Swift (official UniFFI), Java, C#, Go (third-party generators) over the async API, and with feature `sync-api` the sync
 //! surface (C++, `uniffi-bindgen-cpp`). Records, enums and the SDK's objects (`Prepared`, `PreparedOrder`, `RegistryWrite`,
-//! `SeedBackup`) derive UniFFI's traits where the SDK declares them; this module holds what the generators cannot take from
+//! `SeedBackup`, the pool's `AnonReceive` and `ZetherAnonViewKey`) derive UniFFI's traits where the SDK declares them; this module holds what the generators cannot take from
 //! the SDK directly:
 //! - the module objects (`Sdk`, `Vault`, `Account`, `Wallet`, `Op`, `Confidential`, `Dex`, `Admin`): binding objects of the
 //!   same names over the SDK's, their calls declared once in [`surface!`]: without `sync-api` each is the async call, spawned on
@@ -26,8 +26,15 @@
 use crate::account::{msig::*, smart::*, *};
 #[cfg(feature = "admin")]
 use crate::admin::{delay::*, *};
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+use crate::admin::{exclusion::*, zether_anon::*};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::confidential::*;
+#[cfg(feature = "zether-anon")]
+use crate::confidential::{
+    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*,
+    pool_tax::*, pool_view::*, pool_withdraw::*,
+};
 #[cfg(feature = "dex")]
 use crate::dex::*;
 #[cfg(feature = "evm")]
@@ -299,6 +306,88 @@ impl From<SlotKey> for KeyRef {
     }
 }
 
+/// A view key's bytes, the pool's one secret value: `SecretBytes`'s object here (wasm keeps them behind a handle of its own).
+#[cfg(feature = "zether-anon")]
+pub type PoolKeyBytes = Arc<SecretBytes>;
+
+// UniFFI carries no `Box`: the exclusion crosses as the same enum with its quote unboxed
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+uniffi::custom_type!(AnonExclusion, AnonExclusionValue, {
+    lower: |e| match e {
+        AnonExclusion::Direct { review, quote } => AnonExclusionValue::Direct { review, quote: *quote },
+        AnonExclusion::Router(p) => AnonExclusionValue::Router(p),
+    },
+    try_lift: |v| Ok(match v {
+        AnonExclusionValue::Direct { review, quote } => AnonExclusion::Direct { review, quote: Box::new(quote) },
+        AnonExclusionValue::Router(p) => AnonExclusion::Router(p),
+    }),
+});
+
+/// An exclusion as the holder confirms it, as `AnonExclusion`.
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+#[derive(uniffi::Enum)]
+#[allow(clippy::large_enum_variant)] // UniFFI lifts no `Box`; one value, made once per exclusion
+pub enum AnonExclusionValue {
+    /// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
+    Direct {
+        review: Vec<ReviewField>,
+        quote: NativeQuote,
+    },
+    /// the router's entry: `Op::quote` and `Op::submit`
+    Router(Arc<Prepared>),
+}
+
+// `ZetherAnonAuditAmount` and `ZetherAnonAuditLeg` hold each other, a cycle uniffi-bindgen-cpp refuses (as `MsigSlot`): a leg
+// crosses with an amount that has no legs of its own. A leg never has any; one that did would be `Refused`, never a wrong amount.
+#[cfg(feature = "zether-anon")]
+uniffi::custom_type!(ZetherAnonAuditLeg, ZetherAnonAuditLegValue, {
+    lower: |l| ZetherAnonAuditLegValue {
+        to: l.to,
+        amount: match l.amount {
+            ZetherAnonAuditAmount::Public { amount } => ZetherAnonAuditLegAmount::Public { amount },
+            ZetherAnonAuditAmount::Value { amount } => ZetherAnonAuditLegAmount::Value { amount },
+            ZetherAnonAuditAmount::Absent => ZetherAnonAuditLegAmount::Absent,
+            ZetherAnonAuditAmount::AboveBound => ZetherAnonAuditLegAmount::AboveBound,
+            ZetherAnonAuditAmount::Refused | ZetherAnonAuditAmount::Taxed { .. } => ZetherAnonAuditLegAmount::Refused,
+        },
+    },
+    try_lift: |v| Ok(ZetherAnonAuditLeg {
+        to: v.to,
+        amount: match v.amount {
+            ZetherAnonAuditLegAmount::Public { amount } => ZetherAnonAuditAmount::Public { amount },
+            ZetherAnonAuditLegAmount::Value { amount } => ZetherAnonAuditAmount::Value { amount },
+            ZetherAnonAuditLegAmount::Absent => ZetherAnonAuditAmount::Absent,
+            ZetherAnonAuditLegAmount::AboveBound => ZetherAnonAuditAmount::AboveBound,
+            ZetherAnonAuditLegAmount::Refused => ZetherAnonAuditAmount::Refused,
+        },
+    }),
+});
+
+/// One leg of a taxed payment as the auditor sees it, as `ZetherAnonAuditLeg`.
+#[cfg(feature = "zether-anon")]
+#[derive(uniffi::Record)]
+pub struct ZetherAnonAuditLegValue {
+    /// the account it is paid to, `0x` + 64 hex
+    pub to: String,
+    pub amount: ZetherAnonAuditLegAmount,
+}
+
+/// A leg's amount, as `ZetherAnonAuditAmount` without the legs.
+#[cfg(feature = "zether-anon")]
+#[derive(uniffi::Enum)]
+pub enum ZetherAnonAuditLegAmount {
+    /// public on chain
+    Public { amount: String },
+    /// the auditor's copy, a genuine 0 too
+    Value { amount: String },
+    /// the record has no copy for an auditor (never a 0)
+    Absent,
+    /// a copy above the device's bound
+    AboveBound,
+    /// not this auditor's record, or one whose words do not hold together: the reason is not told
+    Refused,
+}
+
 /// A seed's memory protection (`scaas-ua`'s, its counts as `u64`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct MemoryProtection {
@@ -348,7 +437,8 @@ impl std::fmt::Display for AuthError {
 /// The module objects and their calls, declared once (spec §16.1): `async <call> / <call>_blocking (args) -> T;` is, without
 /// `sync-api`, `async fn <call>(args) -> Result<T, SdkError>` spawned on the SDK's runtime (spec §14), and with `sync-api` the
 /// twin `fn <call>_blocking(args, cancel: Option<Arc<CancelToken>>) -> Result<T, SdkError>` on the same body
-/// (`crate::sync_cpp::block`). `tests/binding.rs` holds this list equal to the SDK's exported async calls both ways.
+/// (`crate::sync_cpp::block`), one exported block per call: UniFFI exports every method of a block whatever the method's own
+/// `cfg`, so a row's feature stands on its block. `tests/binding.rs` holds this list equal to the SDK's exported async calls both ways.
 macro_rules! surface {
     ($(
         $(#[doc = $doc:literal])*
@@ -367,24 +457,27 @@ macro_rules! surface {
             }
 
             $(#[cfg($oc)])?
-            #[cfg(not(feature = "sync-api"))]
-            #[uniffi::export]
-            impl $obj {
-                $(
-                    $(#[$fm])*
+            const _: () = {
+            $(
+                $(#[$fm])*
+                #[cfg(not(feature = "sync-api"))]
+                #[uniffi::export]
+                impl $obj {
                     pub async fn $f(&self, $($a: $t),*) -> Result<$r, SdkError> {
                         let m = self.m.clone();
                         self.sdk.spawn(async move { m.$f($($a),*).await }).await
                     }
-                )*
-            }
+                }
+            )*
+            };
 
             $(#[cfg($oc)])?
-            #[cfg(feature = "sync-api")]
-            #[uniffi::export]
-            impl $obj {
-                $(
-                    $(#[$fm])*
+            const _: () = {
+            $(
+                $(#[$fm])*
+                #[cfg(feature = "sync-api")]
+                #[uniffi::export]
+                impl $obj {
                     pub fn $fb(
                         &self,
                         $($a: $t,)*
@@ -393,8 +486,9 @@ macro_rules! surface {
                         let m = self.m.clone();
                         crate::sync_cpp::block(&self.sdk, cancel, async move { m.$f($($a),*).await })
                     }
-                )*
-            }
+                }
+            )*
+            };
         )*
         /// Every call of the SDK's list in this build as `(object, call, twin)`.
         fn sdk_surface() -> Vec<(&'static str, &'static str, &'static str)> {
@@ -624,6 +718,28 @@ impl Op {
     }
 }
 
+// the pool's plain calls (ZAP-0077)
+#[cfg(feature = "zether-anon")]
+#[uniffi::export]
+impl Confidential {
+    pub fn zether_anon_ready(&self) -> bool {
+        self.m.zether_anon_ready()
+    }
+}
+
+/// The user's word that both devices show the same `check`.
+#[cfg(feature = "zether-anon")]
+#[uniffi::export]
+impl Confidential {
+    pub fn zether_anon_view_key_check_confirm(
+        &self,
+        view: Arc<ZetherAnonViewKey>,
+        check: String,
+    ) -> Result<(), SdkError> {
+        self.m.zether_anon_view_key_check_confirm(view, check)
+    }
+}
+
 #[cfg(feature = "admin")]
 #[uniffi::export]
 impl Admin {
@@ -757,6 +873,48 @@ impl RegistryWrite {
     #[uniffi::method(name = "registration_gas")]
     pub fn binding_registration_gas(&self) -> Option<RegistrationGas> {
         self.registration_gas()
+    }
+}
+
+#[cfg(feature = "zether-anon")]
+#[uniffi::export]
+impl AnonReceive {
+    /// The id its steps' owed record is kept under.
+    #[uniffi::method(name = "group")]
+    pub fn binding_group(&self) -> String {
+        self.group()
+    }
+    #[uniffi::method(name = "call")]
+    pub fn binding_call(&self) -> AnonReceiveCall {
+        self.call()
+    }
+    /// The steps left, the first the one a submit signs.
+    #[uniffi::method(name = "steps")]
+    pub fn binding_steps(&self) -> Vec<AnonReceiveStep> {
+        self.steps()
+    }
+    #[uniffi::method(name = "terms")]
+    pub fn binding_terms(&self) -> Vec<AnonReceiveTerm> {
+        self.terms()
+    }
+    /// The rows of the registry write the first step sends.
+    #[uniffi::method(name = "review")]
+    pub fn binding_review(&self) -> Vec<ReviewField> {
+        self.review()
+    }
+}
+
+#[cfg(feature = "zether-anon")]
+#[uniffi::export]
+impl ZetherAnonViewKey {
+    #[uniffi::method(name = "scope")]
+    pub fn binding_scope(&self) -> ZetherAnonViewScope {
+        self.scope()
+    }
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    #[uniffi::method(name = "shown")]
+    pub fn binding_shown(&self) -> ZetherAnonViewImport {
+        self.shown()
     }
 }
 

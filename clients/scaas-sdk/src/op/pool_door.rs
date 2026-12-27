@@ -23,6 +23,8 @@ use scaas_rpc::node::{
     pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
 };
 use serde_json::Value;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+use std::sync::Arc;
 
 /// A pool entry door A takes, by what its post is bound to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -776,7 +778,6 @@ pub(crate) async fn standalone_write(
     crate::account::keep(sdk, chain, entry, ua, args, payer, landed).await
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl super::Op {
     /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059, PQP-0093): its next attempt with another
     /// `change`, another `payout` or both, prepared as `zether_anon_withdraw_next` or `pqz_anon_withdraw_next` prepares one. Only its
@@ -791,7 +792,7 @@ impl super::Op {
         payout: Option<String>,
         own_account: Option<String>,
         own_link: Option<ConfirmPayerLink>,
-    ) -> Result<std::sync::Arc<Prepared>, SdkError> {
+    ) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk

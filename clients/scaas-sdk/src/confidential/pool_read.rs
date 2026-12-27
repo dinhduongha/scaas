@@ -512,6 +512,8 @@ impl Cursor {
     }
 }
 
+// the FRB scan would give it to the public `wallet::Cursor`, which it knows by the same name
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Default for Cursor {
     fn default() -> Self {
         Cursor {

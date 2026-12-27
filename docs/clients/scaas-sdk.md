@@ -65,7 +65,8 @@ No error, event, log line or `Debug` output carries a secret, an input, a URL, a
 `ua-rs` vault, or an address of a hidden set; a request record prints only what its caller put in it that is public (ids, UAs,
 chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
-<a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
+<a id="pool-web-custody"></a>**Pool secrets in the browser** (the Zether pool BUILT, UNAUDITED: `src/wasm/custody.rs` and the
+package entry `bindings/js/web/index.js`; the PQZ pool SPECIFIED; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
 through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
 its issuing wasm instance, pool family and use. A table index alone cannot identify it.
@@ -75,7 +76,8 @@ import, and both `secret_read` and `secret_write` on pool handles, fail with `Ar
 expose the same secret. The production binding must pass an automated check for memory aliases, including
 through initialization results, and a transfer test between two fresh instances before enablement.
 
-**Transfer to a watching device** (SPECIFIED, 2026-12-15). The SDK uses the following procedure inside wasm.
+**Transfer to a watching device** (2026-12-15; the Zether pool BUILT: `pool_receive_start`, `pool_export_approve`,
+`pool_seal`, `pool_receive_open`, `pool_receive_end`; the PQZ pool SPECIFIED). The SDK uses the following procedure inside wasm.
 
 1. The watching device starts a single-use receive session for the chosen pool family. `ua-rs` generates a
    fresh ephemeral KEM pair and keeps the secret behind the session handle. The exporter obtains the public
@@ -1274,7 +1276,8 @@ whose API version or feature bits differ from what it was generated against, or 
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
 
-The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (SPECIFIED).
+The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (the Zether pool BUILT, the PQZ pool
+SPECIFIED): the browser package's one public entry is `bindings/js/web/index.js`, over wasm-bindgen's glue, which it does not expose.
 
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the

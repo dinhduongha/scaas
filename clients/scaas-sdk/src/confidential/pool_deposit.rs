@@ -177,13 +177,14 @@ pub struct ZetherAnonDepositHidden {
     pub bound_bits: Option<u32>,
 }
 
-/// Where a pool entry goes: the chain profile's own words of the token.
+/// Where a pool entry goes: the chain profile's own words of the token. Its fields are `pub(crate)`: the FRB scan makes accessors of
+/// `pub` ones, on the type `crate::line::At` names.
 pub(crate) struct At<'a> {
-    pub sdk: &'a Arc<Sdk>,
-    pub chain: &'a str,
-    pub token: [u8; 20],
-    pub chain_id: u64,
-    pub chain_uid: W,
+    pub(crate) sdk: &'a Arc<Sdk>,
+    pub(crate) chain: &'a str,
+    pub(crate) token: [u8; 20],
+    pub(crate) chain_id: u64,
+    pub(crate) chain_uid: W,
 }
 
 impl<'a> At<'a> {

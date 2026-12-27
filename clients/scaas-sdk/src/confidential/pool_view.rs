@@ -339,11 +339,18 @@ async fn export(
     finish(&v.h, s, e, confirmed)
 }
 
-/// A handle's export door: its terms as JSON, its bytes by `ua-rs`'s secret route.
-trait Exports {
-    fn terms(&self, body: &Value) -> Result<Value, SdkError>;
-    fn bytes(&self, body: &Value) -> Result<SecretBytes, SdkError>;
+/// In a private module: the FRB scan of this crate (spec §16.1) reads every trait of a public one, a mark on it or not, and would
+/// put the types its functions name on the Dart surface.
+mod door {
+    use super::*;
+
+    /// A handle's export door: its terms as JSON, its bytes by `ua-rs`'s secret route.
+    pub(crate) trait Exports {
+        fn terms(&self, body: &Value) -> Result<Value, SdkError>;
+        fn bytes(&self, body: &Value) -> Result<SecretBytes, SdkError>;
+    }
 }
+use door::Exports;
 
 macro_rules! exports {
     ($t:ty) => {

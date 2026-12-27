@@ -103,68 +103,8 @@ fn exported_async() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
-/// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [(&str, &str); 54] = [
-    // an auditor's read of a balance entry (ABS-0016)
-    ("Confidential", "zether_audit_read"),
-    // the auditor list (ABS-0012): its command and binding rows are PLANNED
-    ("Admin", "sign_zether_auditor_list_consent"),
-    ("Confidential", "zether_payment_auditors"),
-    ("Admin", "zether_anon_exclude"),
-    ("Admin", "zether_anon_set_asp_root"),
-    ("Confidential", "zether_anon_audit_scan"),
-    ("Confidential", "zether_anon_custody_attest"),
-    ("Confidential", "zether_anon_custody_check"),
-    ("Confidential", "zether_anon_dedications_confirm"),
-    ("Confidential", "zether_anon_deposit_hidden"),
-    ("Confidential", "zether_anon_deposit_propose"),
-    ("Confidential", "zether_anon_deposit_public"),
-    ("Confidential", "zether_anon_import_opening"),
-    ("Confidential", "zether_anon_load_reference"),
-    ("Confidential", "zether_anon_notes"),
-    ("Confidential", "zether_anon_payee_terms"),
-    ("Confidential", "zether_anon_publish_kem"),
-    ("Confidential", "zether_anon_publish_request"),
-    ("Confidential", "zether_anon_published_request"),
-    ("Confidential", "zether_anon_ragequit"),
-    ("Confidential", "zether_anon_ragequit_prove"),
-    ("Confidential", "zether_anon_ragequit_sign"),
-    ("Confidential", "zether_anon_ready"),
-    ("Confidential", "zether_anon_receive_next"),
-    ("Confidential", "zether_anon_receive_owed"),
-    ("Confidential", "zether_anon_receive_quote"),
-    ("Confidential", "zether_anon_receive_resume"),
-    ("Confidential", "zether_anon_receive_submit"),
-    ("Confidential", "zether_anon_relayers"),
-    ("Confidential", "zether_anon_replay"),
-    ("Confidential", "zether_anon_request"),
-    ("Confidential", "zether_anon_resend_opening"),
-    ("Confidential", "zether_anon_scan"),
-    ("Confidential", "zether_anon_tax_pay"),
-    ("Confidential", "zether_anon_tax_review"),
-    ("Confidential", "zether_anon_versions"),
-    ("Confidential", "zether_anon_view_dedications_confirm"),
-    ("Confidential", "zether_anon_view_import_opening"),
-    ("Confidential", "zether_anon_view_key_check_confirm"),
-    ("Confidential", "zether_anon_view_key_export"),
-    ("Confidential", "zether_anon_view_key_import"),
-    ("Confidential", "zether_anon_view_key_terms"),
-    ("Confidential", "zether_anon_view_notes"),
-    ("Confidential", "zether_anon_view_request"),
-    ("Confidential", "zether_anon_view_scan"),
-    ("Confidential", "zether_anon_withdraw"),
-    ("Confidential", "zether_anon_withdraw_hidden"),
-    ("Confidential", "zether_anon_withdraw_next"),
-    ("Confidential", "zether_anon_withdraw_relayers"),
-    ("Confidential", "zether_anon_withdraw_state"),
-    ("Op", "resend_linked"),
-    ("Op", "revise"),
-    ("Op", "submit_bls_multi_linked"),
-    ("Op", "submit_linked"),
-];
-
-/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+/// The PQZ pool's public calls awaiting their binding, until its own L6 (PQP-0116): left out of the missing-row check alone,
+/// each by its name; one bound since, or naming no call, fails.
 const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
     ("Admin", "pqz_anon_exclude"),
     ("Admin", "pqz_anon_post_asp_root"),
@@ -212,11 +152,6 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
     ("Confidential", "pqz_anon_withdraw_state"),
 ];
 
-/// Whether `f` of `o` waits for its binding.
-fn until_l6(o: &str, f: &str) -> bool {
-    ZETHER_POOL_UNTIL_L6.contains(&(o, f)) || PQZ_POOL_UNTIL_L6.contains(&(o, f))
-}
-
 #[test]
 fn every_async_call_has_a_blocking_twin() {
     let list = scaas_sdk::binding::surface();
@@ -231,9 +166,8 @@ fn every_async_call_has_a_blocking_twin() {
     // the macro-made rows (`$f`) are read from the list's side only: the source names them by the macro's variable
     let src_named: BTreeSet<_> = src.iter().filter(|(_, f)| f != "$f").cloned().collect();
     assert!(src_named.len() > 100, "control: the source is read");
-    let later: BTreeSet<_> = ZETHER_POOL_UNTIL_L6
+    let later: BTreeSet<_> = PQZ_POOL_UNTIL_L6
         .iter()
-        .chain(&PQZ_POOL_UNTIL_L6)
         .map(|(o, f)| (o.to_string(), f.to_string()))
         .collect();
     let stale: Vec<_> = later
@@ -286,20 +220,7 @@ fn every_typed_entry_point_is_listed() {
         .collect();
     let eps = entry_points();
     assert!(eps.len() > 60, "control: the table is read ({})", eps.len());
-    // the auditor list's six macro-made calls (ABS-0012): their binding rows are L6 Task 13's
-    let list = [
-        "admin_ua_enrol_auditor_key",
-        "admin_ua_enable_auditor",
-        "admin_ua_disable_auditor",
-        "admin_ua_set_ua_auditor",
-        "admin_ua_set_ua_auditor_group",
-        "admin_ua_set_group_auditor",
-    ];
-    assert!(list
-        .iter()
-        .all(|f| eps.contains(*f) && !listed.contains(*f)));
-    let l6 = ZETHER_POOL_UNTIL_L6.iter().chain(&PQZ_POOL_UNTIL_L6);
-    let later = |f: &str| list.contains(&f) || l6.clone().any(|(_, l)| *l == f);
+    let later = |f: &str| PQZ_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
     let missing: Vec<_> = eps.difference(&listed).filter(|f| !later(f)).collect();
     assert!(
         missing.is_empty(),
@@ -364,7 +285,7 @@ fn every_sync_call_is_exported() {
         .filter(|(o, f)| {
             !exported_here.contains(&(o.clone(), f.clone()))
                 && !rust_only.contains(&(o.as_str(), f.as_str()))
-                && !until_l6(o, f)
+                && !PQZ_POOL_UNTIL_L6.contains(&(o.as_str(), f.as_str()))
         })
         .collect();
     assert!(
@@ -384,6 +305,8 @@ fn wasm_exports_every_binding_call() {
         "RegistryWrite",
         "SeedBackup",
         "UnsignedRegistration",
+        "AnonReceive",
+        "ZetherAnonViewKey",
     ];
     let snake = |s: &str| {
         let mut o = String::new();
@@ -500,6 +423,181 @@ fn wasm_exports_every_binding_call() {
         missing.is_empty(),
         "binding.rs exports without a JS export: {missing:?}"
     );
+}
+
+/// The calls and objects L6 Task 13 asserts by name beside the pool's own rows (ZAP-0077): the account review and its unsigned
+/// registration, the taxed balance calls, the auditor list, the two linked sends and the re-made withdraw.
+const NAMED: [(&str, &str); 15] = [
+    ("Account", "review_register"),
+    ("Admin", "sign_zether_auditor_list_consent"),
+    ("Confidential", "prepare_zether_tax_payment"),
+    ("Confidential", "zether_audit_read"),
+    ("Confidential", "zether_payment_auditors"),
+    ("Confidential", "zether_tax_credits"),
+    ("Confidential", "zether_tax_invoice"),
+    ("Confidential", "zether_tax_invoice_check"),
+    ("Confidential", "zether_tax_match"),
+    ("Confidential", "zether_tax_review"),
+    ("Confidential", "zether_tax_sent"),
+    ("Op", "resend_linked"),
+    ("Op", "revise"),
+    ("Op", "submit_bls_multi_linked"),
+    ("Op", "submit_linked"),
+];
+
+/// L6 Task 13: each of [`NAMED`] is a row with its twin, the pool's calls are the list's (ZAP-0086).
+#[test]
+fn the_named_calls_are_rows() {
+    let list = scaas_sdk::binding::surface();
+    for (o, f) in NAMED {
+        let twin = format!("{f}_blocking");
+        assert!(
+            list.contains(&(o, f, twin.as_str())),
+            "{o}::{f} and its twin"
+        );
+    }
+    let pool = list.iter().filter(|r| r.1.starts_with("zether_anon_"));
+    assert_eq!(pool.count(), 45, "the pool's rows");
+}
+
+/// The lines of `src/binding_list.rs`: the rows, one per line.
+fn rows() -> Vec<String> {
+    let text = std::fs::read_to_string("src/binding_list.rs").unwrap();
+    let rows = text.lines().filter(|l| l.contains("async "));
+    rows.map(str::to_owned).collect()
+}
+
+/// §23.10: a view key's bytes are the pool's one secret value, typed as a secret handle in every binding: UniFFI's is
+/// `SecretBytes`'s object, wasm's a pool handle no copy call takes. No other pool row and no pool record names one.
+#[test]
+fn a_view_keys_bytes_are_a_secret_handle() {
+    let secret = |l: &String| l.contains("PoolKeyBytes") || l.contains("SecretBytes");
+    let pool = |l: &String| l.contains("async zether_anon_");
+    let got: Vec<String> = (rows().into_iter().filter(pool))
+        .filter(secret)
+        .map(|l| l.trim().to_owned())
+        .collect();
+    let row = |name: &str, types: &str| {
+        format!("#[cfg(feature = \"zether-anon\")] async {name} / {name}_blocking {types};")
+    };
+    assert_eq!(
+        got,
+        [
+            row(
+                "zether_anon_view_key_export",
+                "(scope: ZetherAnonViewScope, from: Option<Arc<ZetherAnonViewKey>>, check: String) -> PoolKeyBytes"
+            ),
+            row(
+                "zether_anon_view_key_import",
+                "(bytes: PoolKeyBytes, scope: ZetherAnonViewScope, told: bool) -> Arc<ZetherAnonViewKey>"
+            ),
+        ]
+    );
+    let native = std::fs::read_to_string("src/binding.rs").unwrap();
+    assert!(native.contains("pub type PoolKeyBytes = Arc<SecretBytes>;"));
+    let mut read = 0;
+    for e in std::fs::read_dir("src/confidential").unwrap() {
+        let p = e.unwrap().path();
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        if !name.starts_with("pool_") || !name.ends_with(".rs") || name.ends_with("tests.rs") {
+            continue;
+        }
+        read += 1;
+        for l in std::fs::read_to_string(&p).unwrap().lines() {
+            let field = l.trim_start().starts_with("pub ") && !l.contains(" fn ");
+            assert!(!(field && l.contains("SecretBytes")), "{name}: {l}");
+        }
+    }
+    assert!(read > 10, "control: the pool's files are read ({read})");
+}
+
+/// Every file under `dir`, as one text in lower case without `_`: the generators spell a call `zether_anon_scan`,
+/// `zetherAnonScan` or `ZetherAnonScan`.
+fn spelt(dir: &str) -> String {
+    let mut out = String::new();
+    let mut stack = vec![std::path::PathBuf::from(dir)];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if let Ok(t) = std::fs::read_to_string(&p) {
+                out.push_str(&t.to_lowercase().replace('_', ""));
+            }
+        }
+    }
+    out
+}
+
+/// The committed surface of every language names every row of the list, the objects with their methods and the call that ends a
+/// preview (ZAP-0086, §23.8): a row without its regenerated languages fails here, before their generators' drift checks.
+#[test]
+fn every_language_names_the_lists_calls() {
+    let langs = [
+        ("dart", "bindings/dart/lib/src/rust"),
+        ("cpp", "bindings/cpp/generated"),
+        ("cs", "bindings/cs/generated"),
+        ("python", "bindings/python/generated"),
+        ("kotlin", "bindings/kotlin/generated"),
+        ("swift", "bindings/swift/generated"),
+        ("java", "bindings/java/generated"),
+        ("go", "bindings/go/generated"),
+    ];
+    let mut want: BTreeSet<String> = scaas_sdk::binding::surface()
+        .iter()
+        .map(|(_, f, _)| f.replace('_', ""))
+        .collect();
+    for name in [
+        "end_preview",
+        "zether_anon_ready",
+        "zether_anon_view_key_check_confirm",
+        "UnsignedRegistration",
+        "AnonReceive",
+        "ZetherAnonViewKey",
+    ] {
+        want.insert(name.to_lowercase().replace('_', ""));
+    }
+    for (lang, dir) in langs {
+        let text = spelt(dir);
+        assert!(text.len() > 100_000, "control: {lang} is read");
+        // the profile objects are another module's surface in Dart (`ffi/src/api/user_profile.rs`), under their own names
+        let missing: Vec<_> = (want.iter())
+            .filter(|f| !text.contains(f.as_str()))
+            .filter(|f| lang != "dart" || !profile_call(f))
+            .collect();
+        assert!(missing.is_empty(), "{lang} does not name {missing:?}");
+    }
+    let js = std::fs::read_to_string("src/wasm/js.rs").unwrap();
+    assert!(js.contains("pub fn end_preview(&self)"), "wasm");
+}
+
+/// Whether `f` (its `_` removed) is a call of the profile objects alone.
+fn profile_call(f: &str) -> bool {
+    let list = scaas_sdk::binding::surface();
+    let mut of = list.iter().filter(|r| r.1.replace('_', "") == f).peekable();
+    of.peek().is_some() && of.all(|r| r.0.starts_with("UserProfile"))
+}
+
+/// The load check of the Dart binding, whose surface is generated with the pool, asks the library for the pool's bit: one built
+/// without it is `AbiMismatch`, never a missing symbol at a call.
+#[test]
+fn the_load_check_asks_the_pools_bit() {
+    let dart = std::fs::read_to_string("bindings/dart/lib/scaas_sdk.dart").unwrap();
+    let (_, rest) = dart.split_once("const int requiredFeatures =").unwrap();
+    let asked: u64 = (rest.split_once(';').unwrap().0.split('|'))
+        .map(|b| {
+            1u64 << b
+                .trim()
+                .strip_prefix("1 << ")
+                .unwrap()
+                .parse::<u32>()
+                .unwrap()
+        })
+        .fold(0, |a, b| a | b);
+    let vault = 1;
+    assert_eq!(asked & vault, vault, "control: the bits are read");
+    let pool = scaas_sdk::bits::ZETHER_ANON;
+    assert_eq!(asked & pool, pool, "zether-anon");
 }
 
 /// The sync surface (spec §16.1 (a′)) from Rust, as a foreign caller sees it: `open_blocking` over a sync store and

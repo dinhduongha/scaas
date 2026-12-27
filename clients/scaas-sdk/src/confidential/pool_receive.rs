@@ -31,6 +31,7 @@ const ISSUED: u8 = 3;
 /// The spend handle's tier, by its line records' type.
 const SPEND: u8 = 8;
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Receives for Zether {
     const FAMILY: u8 = 1;
     const PENDING: u8 = 5;
