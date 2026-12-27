@@ -278,7 +278,7 @@ pqz_pool_mtxPoolWithdrawStepA | 13 | +44 .. +45 | pqz_pool_mtxPoolWithdrawStepA_
 pqz_pool_mtxPoolWithdrawStepB | 9 | +87,660 .. +94,466 | pqz_pool_mtxPoolWithdrawStepB_k4_offchain_mds_all_A0C0L0U0: 22,483,674 -> 22,578,140
 pqz_pool_poolExclude | 2 | +110,098 .. +110,098 | pqz_pool_poolExclude_k12_precompile_mds_chain_A1C1L0U1: 919,052 -> 1,029,150
 
-## test/vectors/sdk_gas/GovernanceRouter.json: 318 of 1201 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
+## test/vectors/sdk_gas/GovernanceRouter.json: 366 of 1201 values moved (sum, regular and state counted apart); per entry: rows, least and largest change of regular + state, the largest row old -> new
 gov_router_mtxCancelGrant | 3 | -22 .. -22 | gov_router_mtxCancelGrant_fresh_regulated: 197,365 -> 197,343
 gov_router_mtxCreateToken | 15 | +1 .. +17,151 | gov_router_mtxCreateToken_n8_fresh_wrapped: 8,488,359 -> 8,505,510
 gov_router_mtxDisableAuditor | 3 | +22 .. +22 | gov_router_mtxDisableAuditor_fresh_zether: 169,236 -> 169,258
@@ -298,14 +298,20 @@ gov_router_mtxPqzSetVerifier | 3 | +110,110 .. +110,110 | gov_router_mtxPqzSetVe
 gov_router_mtxRecordOrder | 3 | +220,047 .. +220,047 | gov_router_mtxRecordOrder_fresh_regulated: 607,530 -> 827,577
 gov_router_mtxRenounceAdmin | 3 | -22 .. -22 | gov_router_mtxRenounceAdmin_fresh_regulated: 188,454 -> 188,432
 gov_router_mtxRenounceRole | 3 | -22 .. -22 | gov_router_mtxRenounceRole_fresh_regulated: 303,882 -> 303,860
+gov_router_mtxRetireConfTaxClass | 3 | -97,937 .. -97,937 | gov_router_mtxRetireConfTaxClass_fresh_pqz_reg: 281,466 -> 183,529
 gov_router_mtxRevokeOrder | 3 | +122,252 .. +122,252 | gov_router_mtxRevokeOrder_fresh_regulated: 207,527 -> 329,779
 gov_router_mtxSetAllowed | 15 | -44 .. -44 | gov_router_mtxSetAllowed_fresh_regulated: 160,225 -> 160,181
 gov_router_mtxSetAuditorKey | 3 | -22 .. -22 | gov_router_mtxSetAuditorKey_fresh_zether: 892,652 -> 892,630
 gov_router_mtxSetAuditorUA | 3 | -45 .. -45 | gov_router_mtxSetAuditorUA_fresh_pqz: 483,560 -> 483,515
+gov_router_mtxSetConfFeeFloors | 3 | +112,108 .. +112,108 | gov_router_mtxSetConfFeeFloors_fresh_pqz_reg: 285,962 -> 398,070
+gov_router_mtxSetConfMinAmt | 3 | +113,592 .. +113,592 | gov_router_mtxSetConfMinAmt_fresh_pqz_reg: 281,584 -> 395,176
+gov_router_mtxSetConfTaxAccount | 3 | +23 .. +23 | gov_router_mtxSetConfTaxAccount_fresh_pqz_reg: 294,306 -> 294,329
+gov_router_mtxSetConfTaxClass | 3 | +220,699 .. +220,699 | gov_router_mtxSetConfTaxClass_fresh_pqz_reg: 397,272 -> 617,971
 gov_router_mtxSetDenied | 15 | +89 .. +89 | gov_router_mtxSetDenied_fresh_regulated: 160,153 -> 160,242
 gov_router_mtxSetGrant | 3 | +63 .. +63 | gov_router_mtxSetGrant_fresh_regulated: 422,790 -> 422,853
 gov_router_mtxSetGroupAuditor | 3 | -22 .. -22 | gov_router_mtxSetGroupAuditor_fresh_zether: 270,227 -> 270,205
 gov_router_mtxSetProofStore | 3 | -44 .. -44 | gov_router_mtxSetProofStore_fresh_pqz: 174,344 -> 174,300
+gov_router_mtxSetTaxAccountOf | 3 | +61 .. +61 | gov_router_mtxSetTaxAccountOf_fresh_pqz_reg: 296,601 -> 296,662
 gov_router_mtxSetTaxRate | 3 | +111,093 .. +111,093 | gov_router_mtxSetTaxRate_fresh_regulated: 276,543 -> 387,636
 gov_router_mtxSetTaxRecipient | 3 | -44 .. -44 | gov_router_mtxSetTaxRecipient_fresh_regulated: 179,454 -> 179,410
 gov_router_mtxSetUaAuditor | 3 | +67 .. +67 | gov_router_mtxSetUaAuditor_fresh_zether: 270,058 -> 270,125
