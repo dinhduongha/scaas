@@ -1797,3 +1797,134 @@ async fn msig_quote_counts_its_signing_slots() {
         assert!(row.gas_limit.unwrap() >= q.gas_limit, "{row:?}");
     }
 }
+
+/// A-6: a signature an `msig` signed that an operation attaches (an auditor's consent, `mtxSetAuditorUA`) is priced by the slots
+/// it carries, by their kinds in the current structures, at the quote and at a gateway row's `resend` from an own account; one of
+/// an `msig` the registry does not hold is refused by name.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attached_msig_signature_counts_the_slots_it_carries() {
+    use crate::op::{gas, state, Draft, Op, SubmitPath, SubmitQuote};
+    let n = load("nested.json");
+    let kd = |name: &str| {
+        let r = n["registrations"].as_array().unwrap();
+        b(&r.iter().find(|r| r["name"] == name).unwrap()["keyData"])
+    };
+    let t = setup(REGISTRY, None).await;
+    let (inner, heavy, outer) = (
+        kd("msig-inner-pq"),
+        kd("msig-inner-heavy"),
+        kd("msig-nested-heavy-outer"),
+    );
+    for kd in [&inner, &heavy, &outer] {
+        record(&t, REGISTRY, kd, kd, 0, 0b11, 0b11);
+    }
+    // one mldsa65 slot, whose row answers only where its verifier names a precompile
+    let mut lattice = vec![0, 1, 0, 1];
+    lattice.extend(MLDSA65.to_be_bytes());
+    lattice.extend([0x31; 32]);
+    lattice.extend([0, 1]);
+    record(&t, REGISTRY, &lattice, &lattice, 0, 1, 1);
+    let verifier = format!("0x{}", "c1".repeat(20));
+    let of = format!("{}{}", sel("verifierOf(uint16)"), w(u64::from(MLDSA65)));
+    answer(&t, REGISTRY, of, format!("0x{:0>64}", &verifier[2..]));
+    answer(&t, &verifier, sel("PRECOMPILE()"), format!("0x{}", w(0x13)));
+    let until = t.sdk.now() + 3600;
+    t.chain.lock().unwrap().timestamp = t.sdk.now();
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let c = t.sdk.chain("local").unwrap().chain_profile.clone();
+    let from = crate::wallet::ops::from_of(&t.sdk, &payer, "UASetAuditorUA");
+    let from = from.await.unwrap();
+    let draft = |auditor: [u8; 32], members: Value| {
+        let (zero, target) = (hex(&[0; 20]), crate::op::addr20(TOKEN).unwrap());
+        Draft {
+            chain: "local".into(),
+            name: "UASetAuditorUA",
+            kind: "gov_router",
+            contract: [0x9a; 20],
+            message: json!({"from": from, "target": TOKEN, "newAuditor": hex(&auditor), "epoch": "1", "chainUid": c.chain_uid,
+                "batch": "7", "validUntil": until.to_string(), "mode": 0, "relayer": zero, "fee": "0", "feeRecipient": zero}),
+            extra: json!({"consent": {"keyData": "0x", "signature": "0x", "members": members}}),
+            signer: payer.clone(),
+            expect: None,
+            review: vec![],
+            touched: vec![],
+            opaque: false,
+            ids: false,
+            relay_call: None,
+            owner: None,
+            key_index: U256::ZERO,
+            target: Some(target),
+        }
+    };
+    let low = |q: &SubmitQuote| SubmitQuote {
+        gas_limit: 100_000,
+        regular_gas: 100_000,
+        gas: Some(100_000),
+        ..q.clone()
+    };
+    let slot = |i: u16, inner: Value| json!({"index": i, "sig": "0x01", "members": inner});
+    let one = json!([slot(1, json!([]))]);
+    let nested = json!([slot(
+        0,
+        json!([{"index": 0, "sig": "0x01"}, {"index": 1, "sig": "0x01"}])
+    )]);
+    let op = t.sdk.op();
+    for (kd, members, kinds) in [
+        (&heavy, one.clone(), vec![FNDSA512]),
+        (&outer, nested, vec![MSIG, FNDSA512, FNDSA512]),
+        (&lattice, json!([slot(0, json!([]))]), vec![MLDSA65]),
+    ] {
+        let ua = scaas_ua::derive_ua(MSIG, kd, false).unwrap();
+        let p = Op::prepare(&t.sdk, draft(ua, members)).await.unwrap();
+        let by = SubmitPath::SelfRelay {
+            payer: payer.clone(),
+        };
+        let q = op.quote(p.clone(), by).await.unwrap();
+        let null = Value::Null;
+        let pre = gas::precompiled_for(&t.sdk, &c, MSIG, &kinds, &null, &null);
+        let pre = pre.await.unwrap();
+        let of = gas::OpGas {
+            attached: Some(Some(MSIG)),
+            attached_slots: &kinds,
+            registry: c.registry.as_deref(),
+            precompiled: &pre,
+            ..gas::OpGas::PLAIN
+        };
+        let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+        let key = ("mtxSetAuditorUA", "gov_router", gas::NATIVE_EVM, true);
+        let tables = &t.sdk.gas_tables;
+        let own = gas::quoted_over(&c.gas, &c.gas_opt_in, tables, None, key, &[], len, &of);
+        assert_eq!(q.gas, Some(own.unwrap().unwrap().gas), "{kinds:x?}");
+        // a gateway row that carries one, sent from an own account: a token's entry, which is what a gateway takes
+        let mut cancel = draft(ua, json!([]));
+        cancel.extra = json!({});
+        (cancel.name, cancel.kind) = ("UACancelNonce", "token");
+        (cancel.contract, cancel.target) = (crate::op::addr20(TOKEN).unwrap(), None);
+        cancel.message = json!({"from": from, "lane": "5", "batch": kinds[0].to_string(), "validUntil": until.to_string(),
+            "mode": 0, "relayer": hex(&[0; 20]), "fee": "0", "feeRecipient": hex(&[0; 20])});
+        let p2 = Op::prepare(&t.sdk, cancel).await.unwrap();
+        let g = op.quote(p2.clone(), SubmitPath::Gateway).await.unwrap();
+        let id = op.submit(p2, g).await.unwrap();
+        let mut row = state::when(&t.sdk, &id, |r| r.state == "sent").await;
+        (row.extra, row.message["newAuditor"]) = (p.t.extra.clone(), json!(hex(&ua)));
+        assert!(state::put(&t.sdk, &row).await.unwrap());
+        let key = ("mtxCancelNonce", "token", gas::NATIVE_EVM, true);
+        let len = row.unsigned_len.unwrap().try_into().unwrap();
+        let own = gas::quoted_over(&c.gas, &c.gas_opt_in, tables, None, key, &[], len, &of);
+        op.resend(id.clone(), low(&q)).await.unwrap();
+        let row = state::row(&t.sdk, &id).await.unwrap();
+        let own = own.unwrap().unwrap().gas;
+        assert!(row.gas_limit.unwrap() >= own, "{own} {row:?}");
+    }
+    // the registry's own answer for an id it does not hold
+    let of = format!("{}{}", sel("registrationOf(bytes32)"), "77".repeat(32));
+    let empty = format!("0x{}{}{}", w(0), w(0x40), w(0));
+    answer(&t, REGISTRY, of, empty);
+    let p = Op::prepare(&t.sdk, draft([0x77; 32], one)).await.unwrap();
+    let none = op.quote(p, SubmitPath::Gateway).await;
+    assert_eq!(code(none), "Argument");
+}

@@ -5,6 +5,7 @@ DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kep
 NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request), DECOYS (ARCH-POS-0015: the decoy list is
 one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back), RESEND (an own transaction the
 chain knows, and a nonce that is not final, are no refusals), QUOTE (what an `msig`'s quote counts),
+ATTACHED (what an attached `msig` signature counts),
 RESTORE (a registration that waits is none).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
@@ -566,6 +567,40 @@ TASKS["QUOTE"] = [
         sdk("--lib", "op::gas::tests::msig_quote_counts_its_slots_bytes"),
         "left",
     ),
+]
+
+_ATTACHED = sdk("--lib", "account::msig::tests::an_attached_msig_signature_counts_the_slots_it_carries")
+_Q = "clients/scaas-sdk/src/op/quote.rs"
+_READ = "None => attached_slots(&sdk, &prepared.chain(), extra, message).await?,"
+_RESENT = "attached_slots(sdk, &row.chain, &row.extra, &row.message).await?"
+_SLOTS = "op.attached_slots,\n            op.registry,\n            op.precompiled,\n            "
+TASKS["ATTACHED"] = [
+    (
+        "an-msig-of-unknown-kind",
+        [(_GAS, "            return Some(MSIG);\n", "            return None;\n")],
+        sdk("--lib", "op::gas::tests::attached_signature_kind"),
+        "members",
+    ),
+    (
+        "by-the-signers-slots",
+        [(_GAS, "            op.attached_slots,\n", "            op.slots,\n")],
+        _ROW,
+        "GasCountUnknown",
+    ),
+    (
+        "its-bytes-counted-twice",
+        [(_GAS, _SLOTS + "false,", _SLOTS + "true,")],
+        _ROW,
+        "left",
+    ),
+    ("not-read-at-the-quote", [(_Q, _READ, "None => vec![],")], _ATTACHED, "GasCountUnknown"),
+    (
+        "its-verifiers-not-asked",
+        [(_Q, "&[slots.as_slice(), &attached].concat()", "&slots")],
+        _ATTACHED,
+        "GasUnquoted",
+    ),
+    ("not-read-at-the-resend", [(SUBMIT, _RESENT, "Vec::<u16>::new()")], _ATTACHED, "GasCountUnknown"),
 ]
 
 TASKS["RESTORE"] = [

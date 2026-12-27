@@ -738,6 +738,23 @@ pub(crate) async fn msig_slots(sdk: &Sdk, p: &Prepared) -> Result<Vec<u16>, SdkE
     }
 }
 
+/// The kind of every slot that an attached `msig` signature carries ([`super::gas::attached_msig`]), as [`msig_slots`] gives a
+/// signer's; empty: none is attached, or a build without the module that reads an `msig` (the quote is then `GasCountUnknown`).
+pub(crate) async fn attached_slots(
+    sdk: &Sdk,
+    chain: &str,
+    extra: &serde_json::Value,
+    message: &serde_json::Value,
+) -> Result<Vec<u16>, SdkError> {
+    #[cfg(feature = "account")]
+    if let Some((sig, ua)) = super::gas::attached_msig(extra, message) {
+        return crate::account::msig::carried_kinds(sdk, chain, ua, sig).await;
+    }
+    #[cfg(not(feature = "account"))]
+    let _ = (sdk, chain, extra, message);
+    Ok(vec![])
+}
+
 /// The amount an operation's relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4); "0" without an envelope.
 pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, SdkError> {
     Ok(match envelope(message) {
@@ -748,7 +765,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// unsigned calldata `unsigned` bytes, a group signer's `members` and an `msig`'s `slots` ([`msig_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
+/// unsigned calldata `unsigned` bytes, a group signer's `members`, an `msig`'s `slots` ([`msig_slots`]) and an attached one's ([`attached_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -762,6 +779,7 @@ pub(crate) fn figure(
     unsigned: usize,
     members: Option<u64>,
     slots: &[u16],
+    attached_slots: &[u16],
     precompiled: &[u16],
     variants: &[String],
 ) -> Result<Option<Figure>, SdkError> {
@@ -781,6 +799,7 @@ pub(crate) fn figure(
         fee: fee.bytes().any(|b| b != b'0'),
         // ruling 4: the second signature attached
         attached: super::gas::attached_kind(extra, message),
+        attached_slots,
         // PR A review, finding 4: a third party's derived holder debited
         holder: super::gas::holder_derived(key.0, message),
         // CTR-UA-0065: the verify rows of the registry the operation's contract binds (the chain profile's)
@@ -977,6 +996,11 @@ impl Op {
                     Some(_) => vec![],
                     None => msig_slots(&sdk, &prepared).await?,
                 };
+                let (extra, message) = (&prepared.t.extra, &prepared.t.message);
+                let attached = match offline {
+                    Some(_) => vec![],
+                    None => attached_slots(&sdk, &prepared.chain(), extra, message).await?,
+                };
                 // review X-1, KP-13: the chain's verify path of the signer's (and an attached signature's) PQ kind
                 let precompiled = match offline {
                     Some(o) => o.precompiled.clone(),
@@ -985,9 +1009,9 @@ impl Op {
                             &sdk,
                             &chain.chain_profile,
                             signer,
-                            &slots,
-                            &prepared.t.extra,
-                            &prepared.t.message,
+                            &[slots.as_slice(), &attached].concat(),
+                            extra,
+                            message,
                         )
                         .await?
                     }
@@ -996,13 +1020,14 @@ impl Op {
                     &sdk,
                     &chain.chain_profile,
                     (&entry, prepared.t.kind, signer, fresh),
-                    &prepared.t.extra,
-                    &prepared.t.message,
+                    extra,
+                    message,
                     &fee,
                     app,
                     unsigned.calldata.len(),
                     members,
                     &slots,
+                    &attached,
                     &precompiled,
                     variants.map_or(&[], Vec::as_slice),
                 )?;

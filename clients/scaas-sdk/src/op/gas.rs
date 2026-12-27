@@ -331,6 +331,8 @@ pub(crate) struct OpGas<'a> {
     /// a second signature the operation carries besides its signer's (ruling 4: `mtxPayWithPayeeFee`): `Some(kind)`, or
     /// `Some(None)` when its kind cannot be determined
     pub attached: Option<Option<u16>>,
+    /// the kind of every slot an attached `msig` signature carries, as `slots` gives a signer's; empty: another kind's
+    pub attached_slots: &'a [u16],
     /// a third party the entry debits besides its signer and the attached signature's owner (PR A review, finding 4:
     /// [`holder_derived`]) is, or may be, a derived UA
     pub holder: bool,
@@ -357,6 +359,7 @@ impl OpGas<'_> {
         saves: false,
         fee: false,
         attached: None,
+        attached_slots: &[],
         holder: false,
         registry: None,
         precompiled: &crate::line::PQ_VERIFY,
@@ -364,7 +367,7 @@ impl OpGas<'_> {
     };
 }
 
-/// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too) and carrying the attached signature that
+/// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too, and by those of an attached `msig` signature) and carrying the attached signature that
 /// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind read).
 pub(crate) async fn precompiled_for(
     sdk: &crate::Sdk,
@@ -545,7 +548,7 @@ pub(crate) fn slot_signer(kind: u16) -> u16 {
 /// own slots, which `slots` names beside it); their signatures' bytes at the calldata's price, and squared over
 /// [`MSIG_MEMORY_DIVISOR`] for the memory the check holds them in. A row that counts nothing is a chain's own whole figure
 /// and stands alone. `None`: no row for the `msig` or for a slot's kind (a contract wallet, a group); `uncounted`: the slots
-/// are not known, or more than the row was measured at.
+/// are not known, or more than the row was measured at. `bytes`: as [`verify_part`]'s, the memory term either way.
 #[allow(clippy::too_many_arguments)]
 fn msig_part(
     chain: &GasRows,
@@ -554,6 +557,7 @@ fn msig_part(
     slots: &[u16],
     registry: Option<&str>,
     precompiled: &[u16],
+    with_bytes: bool,
     uncounted: &std::cell::Cell<bool>,
 ) -> Option<(u64, GasFrom)> {
     let all = u64::try_from(slots.len()).unwrap_or(u64::MAX);
@@ -566,7 +570,7 @@ fn msig_part(
             kind,
             registry,
             precompiled,
-            true,
+            with_bytes,
             items,
         )
     };
@@ -601,9 +605,12 @@ fn msig_part(
         from = coarser(from, &f);
     }
     let bytes = msig_bytes(chain, opt_in, tables, slots, registry, precompiled)?;
-    let heads = tx_gas(chain, opt_in, tables)?
-        .per_byte
-        .saturating_mul(MSIG_MEMBER_BYTES);
+    let heads = match with_bytes {
+        true => tx_gas(chain, opt_in, tables)?
+            .per_byte
+            .saturating_mul(MSIG_MEMBER_BYTES),
+        false => 0,
+    };
     let memory = bytes.saturating_mul(bytes) / MSIG_MEMORY_DIVISOR;
     let gas = gas
         .saturating_add(heads.saturating_mul(all))
@@ -726,6 +733,7 @@ fn lookup_in(
             op.slots,
             op.registry,
             op.precompiled,
+            true,
             &uncounted,
         ),
         _ => verify_part(
@@ -741,6 +749,18 @@ fn lookup_in(
     };
     let second = match op.attached {
         None => Some(0),
+        // an `msig`'s: by the slots it carries, as a signer's (review A-6)
+        Some(Some(MSIG)) => msig_part(
+            chain,
+            opt_in,
+            tables,
+            op.attached_slots,
+            op.registry,
+            op.precompiled,
+            false,
+            &uncounted,
+        )
+        .map(|v| v.0),
         Some(Some(k)) => verify_part(
             chain,
             opt_in,
@@ -1266,23 +1286,16 @@ pub(crate) fn item_count(
 /// The kind of the second signature an operation attaches (owner 2026-11-19, ruling 4): `mtxPayWithPayeeFee`'s payer
 /// `UASig` (`extra.payerSig`) over the payment (`message.payment`, whose `from` it signs for), or (I3) `mtxSetAuditorUA`'s
 /// new auditor's consent (`extra.consent`, signed by `message.newAuditor`; the row is measured without its verify);
-/// `None`: the operation attaches none. Within: the native key for an empty key data on a native id; else the accepted kind whose id of the key data is
-/// the payment's `from`; `None` when it cannot be determined (members, a stored kind's empty key data, no kind matches).
+/// `None`: the operation attaches none. Within: [`MSIG`] for one that carries slots ([`attached_msig`]); the native key for an empty key data on a native id; else the accepted kind whose id of the key data is
+/// the payment's `from`; `None` when it cannot be determined (a stored kind's empty key data, no kind matches).
 pub(crate) fn attached_kind(
     extra: &serde_json::Value,
     message: &serde_json::Value,
 ) -> Option<Option<u16>> {
-    let (sig, owner) = match (extra.get("payerSig"), extra.get("consent")) {
-        (Some(s), _) => (
-            s,
-            super::prepared::envelope(message).and_then(|e| e.get("from")),
-        ),
-        (None, Some(s)) => (s, message.get("newAuditor")),
-        (None, None) => return None,
-    };
+    let (sig, owner) = attached(extra, message)?;
     let kind = || -> Option<u16> {
         if !sig.get("members")?.as_array()?.is_empty() {
-            return None;
+            return Some(MSIG);
         }
         let kd = super::unhex(sig.get("keyData")?.as_str()?).ok()?;
         let from: [u8; 32] = super::unhex(owner?.as_str()?).ok()?.try_into().ok()?;
@@ -1295,6 +1308,31 @@ pub(crate) fn attached_kind(
             .find(|k| scaas_ua::ua_of(*k, &kd).ok() == Some(from))
     };
     Some(kind())
+}
+
+/// The second signature an operation attaches ([`attached_kind`]) and the id it signs for.
+fn attached<'a>(
+    extra: &'a serde_json::Value,
+    message: &'a serde_json::Value,
+) -> Option<(&'a serde_json::Value, Option<&'a serde_json::Value>)> {
+    match (extra.get("payerSig"), extra.get("consent")) {
+        (Some(s), _) => {
+            let from = super::prepared::envelope(message).and_then(|e| e.get("from"));
+            Some((s, from))
+        }
+        (None, Some(s)) => Some((s, message.get("newAuditor"))),
+        (None, None) => None,
+    }
+}
+
+/// The attached signature of an `msig` and that `msig`'s id; `None`: none is attached, or another kind's.
+pub(crate) fn attached_msig<'a>(
+    extra: &'a serde_json::Value,
+    message: &'a serde_json::Value,
+) -> Option<(&'a serde_json::Value, &'a str)> {
+    (attached_kind(extra, message)? == Some(MSIG)).then_some(())?;
+    let (sig, owner) = attached(extra, message)?;
+    Some((sig, owner?.as_str()?))
 }
 
 /// Whether an entry debits a third party besides its signer that is, or may be, a derived UA (PR A review, finding 4; G1's
@@ -3483,8 +3521,8 @@ mod tests {
         );
         assert_eq!(
             attached_kind(&sig("0x", serde_json::json!([{}])), &msg(&native)),
-            Some(None),
-            "members"
+            Some(Some(MSIG)),
+            "members: an `msig`'s"
         );
         // I3: mtxSetAuditorUA's consent, signed by the new auditor (`message.newAuditor`)
         let consent = |kd: &str| serde_json::json!({"consent": {"keyData": kd, "signature": "0x01", "members": []}});
@@ -3828,7 +3866,16 @@ mod tests {
             let unknown = std::cell::Cell::new(false);
             let opt_in = [REFERENCE.to_string()];
             let tables = std::slice::from_ref(t);
-            let g = msig_part(chain, &opt_in, tables, slots, None, &[0x0134], &unknown);
+            let g = msig_part(
+                chain,
+                &opt_in,
+                tables,
+                slots,
+                None,
+                &[0x0134],
+                true,
+                &unknown,
+            );
             (g.map(|g| g.0), unknown.get())
         };
         let row = |k: u16| {
@@ -3866,6 +3913,22 @@ mod tests {
         flat.verify[0].signer = MSIG;
         assert_eq!(by(&flat, &t, &[1, 2]), (Some(300_000), false));
         assert_eq!(by(&flat, &t, &[]), (Some(300_000), false));
+        // attached to another's operation: its bytes are in that calldata already, the memory it is held in is not (A3)
+        let (chain, tables) = (base_only(1_000), [t.clone()]);
+        let attached = |slots: &[u16]| {
+            let op = OpGas {
+                attached: Some(Some(MSIG)),
+                attached_slots: slots,
+                ..OpGas::PLAIN
+            };
+            let key = ("mtxPay", "token", NATIVE_EVM, false);
+            lookup_by(&chain, &[REFERENCE.into()], &tables, None, key, &op)
+                .map(|f| f.unwrap().0)
+                .map_err(|e| e.code())
+        };
+        let plain = 1_000 + eoa + 64 * eoa_len;
+        assert_eq!(attached(&[1, 1]), Ok(plain + 15_000 + 2 * 11_443 + 10));
+        assert_eq!(attached(&[]), Err("GasCountUnknown"));
     }
 
     /// The bytes a self-relay's quote counted of an `msig`'s signature are its row's and its slots': what the signed calldata

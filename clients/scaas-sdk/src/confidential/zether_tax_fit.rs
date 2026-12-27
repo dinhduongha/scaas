@@ -118,6 +118,7 @@ impl TaxForm {
             saves: false,
             fee: self.paid_relayer,
             attached: None,
+            attached_slots: &[],
             holder: false,
             registry: chain.registry.as_deref(),
             precompiled,

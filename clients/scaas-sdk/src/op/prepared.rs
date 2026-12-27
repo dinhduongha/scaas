@@ -794,6 +794,7 @@ impl Reads {
             0,
             super::bls_multi::members(signer),
             &[],
+            &[],
             &l.precompiled,
             variants,
         );

@@ -440,23 +440,43 @@ pub(crate) async fn signing_kinds(
     sdk: &Sdk,
     p: &crate::op::Prepared,
 ) -> Result<Vec<u16>, SdkError> {
-    let (ua, slots) = match (p.signer(), &p.t.signed) {
-        (KeyRef::Msig { ua, slots }, _) => (ua, slots),
+    match (p.signer(), &p.t.signed) {
+        (KeyRef::Msig { ua, slots }, _) => slot_kinds(sdk, &p.chain(), &ua, &slots).await,
         // an operation signed elsewhere: its signature names the slots
         (KeyRef::Signed { signer }, Some((sig, MSIG))) => {
-            let members = sig.get("members").and_then(Value::as_array);
-            let slot = |m: &Value| {
-                let member = m.to_string();
-                let index = member_of(&member)?.index;
-                Ok(MsigSlot::Signed { index, member })
-            };
-            let slots = members.ok_or(SdkError::Argument)?.iter().map(slot);
-            (signer, slots.collect::<Result<Vec<_>, SdkError>>()?)
+            carried_kinds(sdk, &p.chain(), &signer, sig).await
         }
-        _ => return Ok(vec![]),
+        _ => Ok(vec![]),
+    }
+}
+
+/// The kind of every slot the signature `sig` (a `UASig`'s JSON) of the `msig` `ua` carries, as [`signing_kinds`] gives a signer's.
+pub(crate) async fn carried_kinds(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    sig: &Value,
+) -> Result<Vec<u16>, SdkError> {
+    let members = sig.get("members").and_then(Value::as_array);
+    let slot = |m: &Value| {
+        let member = m.to_string();
+        let index = member_of(&member)?.index;
+        Ok(MsigSlot::Signed { index, member })
     };
-    let ua = id32(&ua)?;
-    let (views, _) = views(sdk, &p.chain(), &[ua]).await?;
+    let slots = members.ok_or(SdkError::Argument)?.iter().map(slot);
+    let slots = slots.collect::<Result<Vec<_>, SdkError>>()?;
+    slot_kinds(sdk, chain, ua, &slots).await
+}
+
+/// The kinds of `slots` of the `msig` `ua` in the current structures, an inner `msig`'s own slots after them all.
+async fn slot_kinds(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &str,
+    slots: &[MsigSlot],
+) -> Result<Vec<u16>, SdkError> {
+    let ua = id32(ua)?;
+    let (views, _) = views(sdk, chain, &[ua]).await?;
     let kind = |s: &MsigStructure, i: u16| {
         let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
         Ok::<_, SdkError>(m.kind)
@@ -464,7 +484,7 @@ pub(crate) async fn signing_kinds(
     let outer = structure(&views.get(&ua).ok_or(SdkError::Internal)?.current)?;
     let own = slots.iter().map(|s| kind(&outer, s.index()));
     let mut kinds = own.collect::<Result<Vec<_>, _>>()?;
-    for (v, named) in leaves(&views, &outer, &slots)? {
+    for (v, named) in leaves(&views, &outer, slots)? {
         let inner = structure(&v.current)?;
         for i in named {
             kinds.push(kind(&inner, i)?);

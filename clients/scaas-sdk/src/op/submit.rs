@@ -18,8 +18,8 @@
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, msig_slots, payer_address,
-    payer_nonce, signed_quote, signer_kind, SubmitPath, SubmitQuote,
+    attached_slots, check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, msig_slots,
+    payer_address, payer_nonce, signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -1058,12 +1058,13 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     };
     let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
     let c = sdk.chain(&row.chain)?;
+    let attached = attached_slots(sdk, &row.chain, &row.extra, &row.message).await?;
     // review X-1, KP-13: the chain's verify path of each of the row's PQ kinds
     let precompiled = super::gas::precompiled_for(
         sdk,
         &c.chain_profile,
         signer,
-        &row.slots,
+        &[row.slots.as_slice(), &attached].concat(),
         &row.extra,
         &row.message,
     )
@@ -1083,6 +1084,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         unsigned_len,
         row.members,
         &row.slots,
+        &attached,
         &precompiled,
         variants,
     )?;
