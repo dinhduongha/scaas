@@ -3227,10 +3227,11 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
     let (next, got) = attempt(Some(&op)).await;
     assert_eq!(got, legs, "a key twice in the list");
     op = next;
-    let mut held = c.lock().unwrap();
-    let a = held.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
-    a.unwrap().2 = was;
-    drop(held);
+    {
+        let mut c = c.lock().unwrap();
+        let a = c.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
+        a.unwrap().2 = was;
+    }
     page(&all);
     // a decoy that is the auditor now
     auditor(&legs[at]);

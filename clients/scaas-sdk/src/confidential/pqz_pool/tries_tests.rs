@@ -64,7 +64,7 @@ impl Ops {
             at.push(g);
         }
         w.over(&urls).await;
-        let note = one(&w.scan().await).id.clone();
+        let note = one(&w.scan().await).id;
         let o = Ops { w, at, urls, note };
         for (i, f) in fees.iter().enumerate() {
             o.takes(i, *f);
@@ -106,7 +106,7 @@ impl Ops {
     fn ask(&self, by: PqzAnonCarrier) -> PqzAnonWithdraw {
         PqzAnonWithdraw {
             scan: self.w.r.clone(),
-            note: self.note.clone(),
+            note: self.note,
             payout: PqzAnonPayout::Public {
                 recipient: hex(&OTHER),
             },

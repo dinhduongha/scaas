@@ -3460,7 +3460,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     use scaas_sdk::confidential::pool_deposit::ZetherAnonDepositPublic;
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
-    use scaas_sdk::confidential::AnonPayee;
+    use scaas_sdk::confidential::{ZetherAnonNoteState, ZetherAnonScanRequest};
     use scaas_sdk::op::MsigSlot;
     const ED25519: u16 = 0x0102;
     let (_anvil, rpc) = anvil().await;

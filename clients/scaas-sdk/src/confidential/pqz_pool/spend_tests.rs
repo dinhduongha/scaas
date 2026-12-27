@@ -29,7 +29,7 @@ impl World {
     fn withdraw(&self, note: &PqzAnonNoteId, amount: u64) -> PqzAnonWithdraw {
         PqzAnonWithdraw {
             scan: self.r.clone(),
-            note: note.clone(),
+            note: *note,
             payout: PqzAnonPayout::Public {
                 recipient: hex(&OTHER),
             },
@@ -56,7 +56,7 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let id = one(&w.scan().await).id.clone();
+    let id = one(&w.scan().await).id;
     let p = w.spends(w.withdraw(&id, 300)).await.unwrap();
     assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdraw".into(), 1));
     let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
@@ -124,7 +124,7 @@ async fn a_withdraw_is_refused_before_its_proof() {
     let mut w = World::payee(false).await;
     w.sim.paid(400, false, (1, 5));
     w.land();
-    let id = one(&w.scan().await).id.clone();
+    let id = one(&w.scan().await).id;
     let of = |edit: &dyn Fn(&mut PqzAnonWithdraw)| {
         let mut r = w.withdraw(&id, 300);
         edit(&mut r);
@@ -142,7 +142,7 @@ async fn a_withdraw_is_refused_before_its_proof() {
             of(&|r| r.amount = "401".into()),
             "Argument",
         ),
-        ("no such note", of(&|r| r.note = none.clone()), "Argument"),
+        ("no such note", of(&|r| r.note = none), "Argument"),
         (
             "a chosen change of the wallet's own",
             of(&|r| r.change = Some("100".into())),

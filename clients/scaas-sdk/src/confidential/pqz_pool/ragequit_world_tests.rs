@@ -25,13 +25,13 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
     let (mut w, key) = World::signing(false, KIND).await;
     w.sim.public(400);
     w.land();
-    let note = one(&w.scan().await).id.clone();
+    let note = one(&w.scan().await).id;
     // a hidden payout is sealed to the wallet's own current key
     w.keyed(1);
     let ask = |hidden: bool| PqzAnonRagequit {
         scan: w.r.clone(),
         key: key.clone(),
-        note: note.clone(),
+        note,
         hidden,
         valid_blocks: 100,
     };
@@ -82,7 +82,7 @@ async fn between() -> (World, KeyRef, World, PqzAnonRagequitProve) {
     owner.depositors.0 = depositor.depositors.0;
     owner.sim.paid(400, false, (1, 5));
     owner.land();
-    let note = one(&owner.scan().await).id.clone();
+    let note = one(&owner.scan().await).id;
     let prove = PqzAnonRagequitProve {
         scan: owner.r.clone(),
         note,
@@ -237,9 +237,7 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
         let seed = words_in(&sdk, OWNER).await;
         let scan = request(&seed, w.depositors.0);
         let c = sdk.confidential();
-        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap())
-            .id
-            .clone();
+        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap()).id;
         for (payout, want) in [(true, hidden), (false, public)] {
             let mut key = own.clone();
             if let KeyRef::Ua { seed: s, .. } = &mut key {
@@ -249,7 +247,7 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
             let r = PqzAnonRagequit {
                 scan: scan.clone(),
                 key,
-                note: note.clone(),
+                note,
                 hidden: payout,
                 valid_blocks: 100,
             };
@@ -290,9 +288,7 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
         let seed = words_in(&sdk, OWNER).await;
         let scan = request(&seed, w.depositors.0);
         let c = sdk.confidential();
-        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap())
-            .id
-            .clone();
+        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap()).id;
         let ask = |hidden: bool| PqzAnonRagequit {
             scan: scan.clone(),
             key: KeyRef::Ua {
@@ -301,7 +297,7 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
                 account: 0,
                 index: 0,
             },
-            note: note.clone(),
+            note,
             hidden,
             valid_blocks: 100,
         };

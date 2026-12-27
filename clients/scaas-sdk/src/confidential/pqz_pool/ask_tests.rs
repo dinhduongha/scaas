@@ -123,7 +123,7 @@ async fn pqz_signers_absent_is_named() {
     let (mut w, key) = World::signing(false, KIND).await;
     w.sim.public(400);
     w.land();
-    let note = one(&w.scan().await).id.clone();
+    let note = one(&w.scan().await).id;
     w.keyed(1);
     let c = w.sdk.confidential();
     // a note this wallet does not have gets the same name: the path is decided before the note is looked at
@@ -133,7 +133,7 @@ async fn pqz_signers_absent_is_named() {
             let r = PqzAnonRagequit {
                 scan: w.r.clone(),
                 key: key.clone(),
-                note: note.clone(),
+                note,
                 hidden,
                 valid_blocks: 100,
             };

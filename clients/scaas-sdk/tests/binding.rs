@@ -264,7 +264,8 @@ fn every_typed_entry_point_is_listed() {
         .collect();
     let eps = entry_points();
     assert!(eps.len() > 60, "control: the table is read ({})", eps.len());
-    let later = |f: &str| ZETHER_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
+    let l6 = ZETHER_POOL_UNTIL_L6.iter().chain(&PQZ_POOL_UNTIL_L6);
+    let later = |f: &str| l6.clone().any(|(_, l)| *l == f);
     let missing: Vec<_> = eps.difference(&listed).filter(|f| !later(f)).collect();
     assert!(
         missing.is_empty(),
@@ -285,6 +286,8 @@ fn every_sync_call_is_exported() {
         ("Sdk", "heavy_peak"),
         ("Sdk", "api_version"),
         ("Sdk", "features"),
+        // test-only (feature `test-fixtures`)
+        ("Sdk", "verify_at"),
         ("UserProfile", "part_store"),
         ("UserProfile", "pqchat_part"),
         ("UserProfile", "matrix_store"),

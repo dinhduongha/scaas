@@ -570,7 +570,7 @@ mod order {
         assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
         for (name, src) in PQZ_POOL_SOURCES {
             let sees = |f: &&str| PQZ_POOL_FACADE.iter().any(|c| f.contains(c));
-            assert!(fns(src).iter().any(|f| sees(&f)), "{name}: none seen");
+            assert!(fns(src).iter().any(sees), "{name}: none seen");
         }
         let src =
             "async fn f() {\n    let l = live(&w, n).await?;\n    let t = at.terms(b).await?;\n}\n";
