@@ -126,17 +126,32 @@ kinds of `is_pqz_holder` or an eligible `msig`, so none of the four holds either
 
 <a id="GSG-0018"></a>**GSG-0018 — Every record is decoded under bounds, before anything is allocated or computed.**
 Every record comes from an unauthenticated carrier. In this order, each a refusal `GroupRecordInvalid` that leaves the
-session or the DKG untouched: (1) **length and depth:** a record is at most 64 KiB of JSON and 4 levels deep;
-`GroupSignRequest`'s `operation` is decoded under the bounds of the request it carries, and `DkgRound2`'s container
-under the container's own, its plaintext exactly one scalar. (2) **Counts, against the registry's caps for the kind**
-(accounts.md §1.6, the key-data rows of `0x0110` to `0x0113`): `participants` is `n` with `2 ≤ n ≤ 16`, and
-`threshold` is `t` with `2 ≤ t ≤ n`; `commitments` holds exactly `t` points; `nonces` holds every member of the
-group's key list (MuSig2, `2 ≤ n ≤ 16`) or between `t` and `n` signers (FROST), and `signers` the same; nothing is
-allocated by a count before the count is checked. (3) **Each identifier once, in `1..n`;** each MuSig2 `member` once
-and a key of the group's list. (4) **Every point and scalar canonical:** a point in the kind's encoding (33-byte SEC1
-compressed, or 64-byte `x ‖ y`), on the curve, and not the identity where the scheme or the registry's key-data rule
-refuses it (a public nonce's points, a FROST commitment's, a DKG commitment, `pokR`); a scalar below the order
-(`pokMu`, a partial, a share). No hash is computed and no point decompressed before (1) to (3) pass.
+session or the DKG untouched: (1) **length and depth,** on the record's whole text before it is parsed, by the table
+under this rule and by nothing else. (2) **Counts, against the registry's caps for the kind** (accounts.md §1.6, the
+key-data rows of `0x0110` to `0x0113`): `participants` is `n` with `2 ≤ n ≤ 16`, and `threshold` is `t` with
+`2 ≤ t ≤ n`; `commitments` holds exactly `t` points; `nonces` holds every member of the group's key list (MuSig2,
+`2 ≤ n ≤ 16`) or between `t` and `n` signers (FROST), and `signers` the same; nothing is allocated by a count before
+the count is checked. (3) **Each identifier once, in `1..n`;** each MuSig2 `member` once and a key of the group's
+list. (4) **Every point and scalar canonical:** a point in the kind's encoding (33-byte SEC1 compressed, or 64-byte
+`x ‖ y`), on the curve, and not the identity where the scheme or the registry's key-data rule refuses it (a public
+nonce's points, a FROST commitment's, a DKG commitment, `pokR`); a scalar below the order (`pokMu`, a partial, a
+share); a share's plaintext is exactly one scalar. No hash is computed and no point decompressed before (1) to (3)
+pass.
+
+| Record | Length at most | Depth at most |
+|---|---|---|
+| `GroupSignRequest` | the typed-data cap of [CLI-UAL-0003](../../clients/ua-libraries.md#CLI-UAL-0003), plus 4,096 characters for the record's own fields | `operation`: the depth of that same row; the record one level more |
+| `DkgRound2` | 64 KiB | 5: the container nested, its `sender.auth.members` empty (a KEM-holder kind is one key) |
+| every other record | 64 KiB | 4; `DkgRound1`'s `auth.members` empty |
+
+A `GroupSignRequest` carries what its members cannot rebuild, a pool operation's proof among it, and a PQZ proof in
+hex is far past 64 KiB: so it takes the cap of the typed data the member's device then signs, and a request a single
+signer can sign is never refused for its size here. `operation` is then decoded as the request it is, under that
+request's own [argument bounds](../../clients/ua-libraries.md#entry-argument-bounds). The `bls12381-multi` path sets
+nothing smaller: its member signs the prepared request's typed data under the same cap. The 64 KiB hold the largest
+key-generation records with room: for an `mldsa87` participant (key data 2,592 B, signature 4,627 B) on bn254 with `t`
+= 16, a `DkgRound1` is 8,357 B of fields and a `DkgRound2` 8,951 B (an ML-KEM-1024 ciphertext of 1,568 B, a sealed
+share of 48 B), each under 19,000 characters in hex; the container itself is base64url, shorter.
 
 ## 5. FROST: key generation and the share (SPECIFIED)
 
@@ -236,7 +251,7 @@ Each test names what turns it red; each mutant is one change, killed by the test
 | GSG-0007 | `two_sessions_of_one_operation_land_once` (local chain): both land, or a nonce is used in both | `nonce-shared-by-sessions` |
 | GSG-0008 | `a_session_ends_at_its_deadline`: a nonce or a partial is given after it, or `GroupBelowThreshold` writes or sends | `deadline-not-checked` |
 | GSG-0009 | `a_groups_row_is_the_coordinators_alone`: a member's device writes a row; with two coordinators at one nonce, a row ends before its follow | `member-writes-a-row` |
-| GSG-0018 | `a_record_is_bounded_before_it_is_used` (each alone: a count over its cap, a count of 2^32 over a short body, an identifier repeated, 0 or above `n`, `t` of 1 or above `n`, a point off the curve, not canonical or the identity, a scalar at the order, a record one byte too long, one level too deep), and the same rows in `tests/fuzz_caps.rs`: one is accepted, memory is taken by the count, or a session changes | `record-count-unbounded`, `record-point-not-checked` |
+| GSG-0018 | `a_record_is_bounded_before_it_is_used` (each alone: a count over its cap, a count of 2^32 over a short body, an identifier repeated, 0 or above `n`, `t` of 1 or above `n`, a point off the curve, not canonical or the identity, a scalar at the order, a record one character over its cap, one level too deep), and the same rows in `tests/fuzz_caps.rs`: one is accepted, memory is taken by the count, or a session changes. Its control: a `GroupSignRequest` whose operation carries a proof of the largest size (327,680 B) and a `DkgRound2` from an `mldsa87` sender are accepted: one is refused | `record-count-unbounded`, `record-point-not-checked`, `request-held-to-64-kib` |
 | GSG-0011 | `a_substituted_invite_is_refused`, `a_stranger_among_the_participants_is_refused` (unsigned, signed by a UA outside the invite, signed over another `inviteHash` or session, each alone): part 2 runs | `round1-signature-not-checked`, `invite-hash-not-signed` |
 | GSG-0012 | `round_two_is_bound_to_its_session` (a container of another session, `from` or `to`, or an unexpected sender): it is opened | `round2-aad-without-session` |
 | GSG-0012 | `a_wrong_share_is_refused_and_named`: part 3 accepts it, or another sender is named | `share-not-checked` |
@@ -264,7 +279,7 @@ memory, wiped on drop, outside the arena: a residual beside the one ua-rs-sign �
 
 ## 10. Settled by this text
 
-Points 1 to 7 are confirmed (controller call 2026-12-27; owner: no, the owner may override); point 8 is to be
+Points 1 to 8 are confirmed (controller call 2026-12-27; owner: no, the owner may override); point 9 is to be
 confirmed.
 
 1. `GroupNonces` carries every signer's nonce and the operation's digest, so a MuSig2 device aggregates the nonces
@@ -277,4 +292,7 @@ confirmed.
 5. The round-1 signed digest and `inviteHash` as written (GSG-0011), and the container's `aad` suffix (GSG-0012).
 6. No `DkgDone` record (GSG-0012).
 7. The ids are this spec's own (`GSG-`), as other specs have theirs; no entry in `docs/decisions/` before the review.
-8. GSG-0018's byte bounds (64 KiB, 4 levels) are this text's numbers; the counts are the registry's.
+8. GSG-0018: 64 KiB and 4 levels for a record, a `GroupSignRequest` by CLI-UAL-0003's typed-data cap; the counts
+   are the registry's.
+9. GSG-0018: the 4,096 characters for a `GroupSignRequest`'s own fields, and `DkgRound2`'s depth of 5 (a nested
+   container does not fit 4 levels).
