@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The taxed payment from a Zether balance through the binary (the Zether L6 plan's Part E, Tasks 19 and 20; ZTX-0005, ZTX-0021,
-//! ABS-0007), on the SDK tests' fake chain and gateway (local only) with the token of `common/zether_world.rs`. What is said not to
+//! The taxed payment from a Zether balance through the binary (the Zether L6 plan's Part E, Tasks 19, 20 and 23; ZTX-0005, ZTX-0021,
+//! ABS-0007, OPL-0008), on the SDK tests' fake chain and gateway (local only) with the token of `common/zether_world.rs`. What is said not to
 //! be sent is counted there, beside a control that sends; no run shows a reference's salt but one that asks for it by `--stdout`.
 //! UNAUDITED.
 #![cfg(feature = "dev-chain-profiles")]
@@ -77,34 +77,41 @@ impl World {
             "chain_uid": fake_chain::uid(), "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized",
             "tx_gas_cap": 16777216, "registry": World::REGISTRY, "factory": World::FACTORY, "router": null,
             "max_valid_secs": null, "gas": gas}]});
-        let at = |n: &str| dir.join(n).to_str().unwrap().to_owned();
-        std::fs::write(at("chains"), profile.to_string()).unwrap();
-        let (root, chains) = (at("root"), at("chains"));
-        let base = ["--json", "--data-dir", &root, "--chain-profiles", &chains];
+        std::fs::write(dir.join("chains"), profile.to_string()).unwrap();
         let mut w = World {
             _rt: rt,
             chain,
-            base: base.map(String::from).to_vec(),
+            base: vec![],
             dir,
             seed: String::new(),
             until: now + 3_600,
         };
+        w.restored("root");
+        w
+    }
+
+    /// From here on another user profile, in the new data directory `root`, whose seed is the same [`WORDS`] and which knows nothing
+    /// of any payment.
+    fn restored(&mut self, root: &str) {
+        let at = |n: &str| self.dir.join(n).to_str().unwrap().to_owned();
+        let (root, chains) = (at(root), at("chains"));
+        let base = ["--json", "--data-dir", &root, "--chain-profiles", &chains];
+        self.base = base.map(String::from).to_vec();
         let protect = [
             "profile",
             "set-passphrase",
             "--new-profile-passphrase-fd",
             "3",
         ];
-        let o = w.scaas(&[], &protect, "");
+        let o = self.scaas(&[], &protect, "");
         assert_eq!(code(&o), "Ok", "{}", err(&o));
-        w.base
+        self.base
             .extend(["--profile-passphrase-fd", "3"].map(String::from));
         let import = "vault import-words --label m --words-fd 0 --vault-passphrase-fd 4";
         let import: Vec<_> = import.split(' ').collect();
-        let o = w.scaas(&[], &import, &format!("{WORDS}\n"));
+        let o = self.scaas(&[], &import, &format!("{WORDS}\n"));
         assert_eq!(code(&o), "Ok", "{}", err(&o));
-        w.seed = last(&o)["id"].as_str().unwrap().into();
-        w
+        self.seed = last(&o)["id"].as_str().unwrap().into();
     }
 
     /// `scaas <options> <args>` with no terminal, the user profile's passphrase on descriptor 3 and the seed's, the same, on 4.
@@ -252,13 +259,22 @@ impl World {
 
     /// `p` reviewed, built by the word printed, answered `y` and sent: its operation, and what the gateway got.
     fn sent(&self, p: &Value) -> (String, Value) {
+        let (op, _, job) = self.sent_as(p);
+        (op, job)
+    }
+
+    /// [`Self::sent`] with the digest the chain names it by, second.
+    fn sent_as(&self, p: &Value) -> (String, String, Value) {
         let before = self.sends();
         let o = self.build(&[], p, &self.word(p), "y\n");
         assert_eq!(code(&o), "Ok", "{}", err(&o));
         assert_eq!(self.sends(), before + 1, "one send");
         let body = self.chain.lock().unwrap().bodies.last().unwrap().clone();
+        let all = lines(&o);
+        let asked = all.iter().find(|l| l["prepared"].is_string()).unwrap();
         (
             last(&o)["op"].as_str().unwrap().into(),
+            asked["prepared"].as_str().unwrap().into(),
             serde_json::from_str(&body).unwrap(),
         )
     }
@@ -869,9 +885,12 @@ fn standing_refusal_is_named() {
     let read = w.reads();
     assert_eq!(build(word), "TaxRefusalStands");
     assert_eq!((w.reads(), w.sends()), (read, 1), "nothing read or sent");
+    // a review that hands on what a relayer said is one that reads anew
     p["envelope"]["valid_until"] = (w.until + 14_400).into();
-    w.sent(&p);
+    let v = w.reviewed(&p, &["--reported", "TaxTermsMismatch()"]);
     assert_eq!(w.reads(), read + 1, "read anew by the review");
+    let o = w.build(&["--yes"], &p, v["confirm"].as_str().unwrap(), "");
+    assert_eq!((code(&o), w.sends()), ("Ok".into(), 2), "{}", err(&o));
 }
 
 impl World {
@@ -1308,4 +1327,248 @@ fn invoice_made_then_checked() {
         "nothing built"
     );
     assert_eq!(w.sends(), 0);
+}
+
+/// Task 23: a payment after a restart. Every run of `scaas` is a process of its own that knows of an earlier one what the user
+/// profile and the chain tell it, so each run below is the restart of the one before.
+impl World {
+    /// The operation of the digest `d` landed, final.
+    fn executed(&self, d: &str) {
+        let mut c = self.chain.lock().unwrap();
+        c.nonces.insert(TOKEN.into(), 1);
+        let n = c.finalized;
+        c.logs.push(fake_chain::executed_log(TOKEN, d, n, false));
+    }
+
+    /// The state `op state` answers of `op`: its variant's name.
+    fn state(&self, op: &str) -> String {
+        let o = self.run(&["op", "state", "--op", op]);
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        last(&o).as_object().unwrap().keys().next().unwrap().clone()
+    }
+
+    /// `o` is refused as `name`, with nothing shown to confirm and nothing sent since `before`, and says no more of the payment: an
+    /// exit of 1, as of any refusal whose operation may have been sent, and no word that it was not made.
+    fn refused(&self, o: &Output, name: &str, before: usize) {
+        let said = format!("{}{}", out(o), err(o));
+        assert_eq!(code(o), name, "{said}");
+        assert_eq!(o.status.code(), Some(1), "{said}");
+        assert!(!said.contains("\"review\""), "something was built: {said}");
+        for no in [
+            "not paid",
+            "nothing",
+            "not sent",
+            "not signed",
+            "failed",
+            "cancel",
+        ] {
+            assert!(!said.to_lowercase().contains(no), "`{no}`: {said}");
+        }
+        assert_eq!(self.sends(), before, "something was sent");
+    }
+
+    /// The review of `p` and its build under `word` are both refused as `name`.
+    fn both_refused(&self, p: &Value, word: &str, name: &str) {
+        let before = self.sends();
+        self.refused(&self.build(&["--yes"], p, word, ""), name, before);
+        self.refused(&self.review(p, &[]), name, before);
+    }
+
+    /// The chain profiles name a second chain, "far", which nothing is asked of.
+    fn and_far(&self) {
+        let f = self.dir.join("chains");
+        let mut v: Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+        let mut far = v["chain_profiles"][0].clone();
+        (far["key"], far["chain_uid"]) = ("far".into(), hex(&[0x77; 32]).into());
+        far["rpc"] = json!([{"url": "http://127.0.0.1:9"}]);
+        far["gateways"] = far["rpc"].clone();
+        v["chain_profiles"].as_array_mut().unwrap().push(far);
+        std::fs::write(f, v.to_string()).unwrap();
+    }
+
+    /// The user profile exported, and from here on the one imported from that export: its rows are there, what a payment was built
+    /// from is not.
+    fn imported(&mut self) {
+        let x = self.new_path();
+        let export = ["profile", "export", "--path", &x];
+        let fds = ["--confirm-name-fd", "0", "--export-passphrase-fd", "4"];
+        let o = self.scaas(&[], &[export, fds].concat(), "default\n");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        self.base.truncate(5);
+        let preview = ["--as", "r", "profile", "import-preview", "--path", &x];
+        let import = ["profile", "import", "--review", "r", "--name", "copy"];
+        let text = format!(
+            "{}\n{}\n",
+            json!([&preview[..], &["--export-passphrase-fd", "3"]].concat()),
+            json!([&import[..], &["--new-profile-passphrase-fd", "4"]].concat())
+        );
+        let o = self.scaas(&[], &["session"], &text);
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        let copy = ["--profile", "copy", "--profile-passphrase-fd", "3"];
+        self.base.extend(copy.map(String::from));
+        let o = self.scaas(&[], &["vault", "seeds"], "");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        self.seed = last(&o)[0]["id"].as_str().unwrap().into();
+    }
+}
+
+/// Sent and not landed: the review goes on, and names what may still land where a relayer refused it; from another account, of
+/// another token or of another chain it is `LaneCommitted`. The operation the first process printed is followed by its id, and a
+/// resume sends nothing again.
+#[test]
+fn a_payment_sent_is_not_made_twice() {
+    let w = World::new("inflight");
+    w.and_far();
+    let p = w.payment("a", "0");
+    let word = w.word(&p);
+    let (op, _) = w.sent(&p);
+    let sends = w.sends();
+    assert_eq!(w.state(&op), "InFlight");
+    let o = w.run(&["op", "resume"]);
+    assert_eq!(last(&o), json!({"resumed": 0}), "{}", err(&o));
+    let live = |v: &Value| row(&v["fields"], "warning.live");
+    assert_eq!(live(&w.reviewed(&p, &[])), None, "control: none refused it");
+    let v = w.reviewed(&p, &["--reported", "TaxTermsMismatch()"]);
+    let want = format!(
+        "refused by a relayer and still able to land: {op} until {}",
+        w.until
+    );
+    assert_eq!(live(&v), Some(want));
+    for (k, other) in [
+        ("account", json!(RELAYER)),
+        ("token", TOKEN.replace("c1", "c2").into()),
+        ("chain", "far".into()),
+    ] {
+        let mut p = p.clone();
+        p[k] = other;
+        w.both_refused(&p, &word, "LaneCommitted");
+    }
+    assert_eq!(w.sends(), sends, "a review, a state or a resume sent");
+    w.sent(&w.payment("b", "1"));
+}
+
+/// Landed: the review and the build say so, before a state was asked for and after, on any lane; another payment is sent.
+#[test]
+fn a_payment_landed_is_said_by_name() {
+    let w = World::new("landed");
+    let p = w.payment("a", "0");
+    let word = w.word(&p);
+    let (op, digest, _) = w.sent_as(&p);
+    w.executed(&digest);
+    for lane in ["0", "1"] {
+        let mut p = p.clone();
+        p["batch"] = lane.into();
+        w.both_refused(&p, &word, "PaymentLanded");
+    }
+    assert_eq!(w.state(&op), "Landed");
+    w.both_refused(&p, &word, "PaymentLanded");
+    w.sent(&w.payment("b", "0"));
+}
+
+/// The nonce spent and no landing seen: whether it was paid is not known, and neither the text nor the exit says that it was not.
+#[test]
+fn a_spent_nonce_is_never_said_to_be_unpaid() {
+    let w = World::new("spent");
+    let p = w.payment("a", "0");
+    let word = w.word(&p);
+    let (op, _) = w.sent(&p);
+    w.chain.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    w.both_refused(&p, &word, "PaymentNonceSpent");
+    assert_eq!(w.state(&op), "Consumed");
+    w.both_refused(&p, &word, "PaymentNonceSpent");
+    w.sent(&w.payment("b", "0"));
+}
+
+/// The kept record lost, by an import of the user profile as it was once the payment was sent: the review reads anew and says that an
+/// operation of it may still land, the word shown before confirms nothing, and nothing is built beside that operation.
+#[test]
+fn a_lost_record_is_said_and_waited_for() {
+    let mut w = World::new("lost");
+    let p = w.payment("a", "0");
+    let word = w.word(&p);
+    let (op, digest, _) = w.sent_as(&p);
+    assert_eq!(
+        row(&w.reviewed(&p, &[])["fields"], "warning.record"),
+        None,
+        "control: the record is there"
+    );
+    w.imported();
+    let mut p = p.clone();
+    p["seed"] = w.seed.clone().into();
+    let (read, sends) = (w.reads(), w.sends());
+    let v = w.reviewed(&p, &[]);
+    assert_eq!(w.reads(), read + 1, "read anew");
+    let said = "what this payment was built from was lost and is read anew; an operation of it may still land";
+    assert_eq!(row(&v["fields"], "warning.record").as_deref(), Some(said));
+    assert_eq!(row(&v["fields"], "warning.live"), None, "none refused it");
+    let build = |word: &str| w.build(&["--yes"], &p, word, "");
+    w.refused(&build(&word), "TaxReadUnconfirmed", sends);
+    let again = v["confirm"].as_str().unwrap();
+    w.refused(&build(again), "LaneCommitted", sends);
+    w.executed(&digest);
+    let o = w.run(&["op", "follow-imported", "--op", &op]);
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    w.both_refused(&p, again, "PaymentLanded");
+    w.sent(&w.payment("b", "0"));
+}
+
+/// Another call changed the payment between its build and its send: `PreparedStale`, review it again. A user profile is one process's
+/// at a time, so both builds are of one session.
+#[test]
+fn a_payment_changed_meanwhile_is_reviewed_again() {
+    let w = World::new("stale");
+    let p = w.payment("a", "0");
+    let word = w.word(&p);
+    let mut text = String::new();
+    let mut add = |l: Value| text += &format!("{l}\n");
+    for n in ["x", "y"] {
+        let build = ["confidential", "prepare-zether-tax-payment"];
+        let given = ["--payment", &p.to_string(), "--confirm", &word];
+        add(json!([&["--as", n], &build[..], &given].concat()));
+        let quote = ["op", "quote", "--prepared", n, "--path", "Gateway"];
+        add(json!([&["--as", &format!("q{n}")], &quote[..]].concat()));
+    }
+    for n in ["x", "y"] {
+        let q = format!("q{n}");
+        add(json!(["op", "submit", "--prepared", n, "--quote", q]));
+    }
+    let o = w.by(&["--yes"], &["session"], &text);
+    assert_eq!(code(&o), "PreparedStale", "{}", err(&o));
+    assert_eq!(w.sends(), 1, "the first alone");
+    w.reviewed(&p, &[]);
+}
+
+/// The seller's credits and, on a user profile restored from its seed, the payer's payments: each process goes on from the count the
+/// one before gave, none twice and none passed over.
+#[test]
+fn a_read_goes_on_from_the_last_ones_count() {
+    let mut w = World::new("count");
+    let (_, entries) = w.three();
+    w.restored("again");
+    let all = entries.map(|e| json!(hex(&e)));
+    for (cmd, a, flag, list, next) in [
+        (
+            "zether-tax-credits",
+            SELLER,
+            "--handled",
+            "credits",
+            "handled",
+        ),
+        ("zether-tax-sent", BUYER, "--from", "payments", "next"),
+    ] {
+        let (mut from, mut got, mut runs) = (json!(0), vec![], 0);
+        loop {
+            let v = w.told(cmd, a, &[flag, &from.to_string()]);
+            got.extend(each(&v[list], "entry_ref"));
+            assert_eq!(v["refused"], json!([]));
+            (from, runs) = (v[next].clone(), runs + 1);
+            if v["complete"] == json!(true) {
+                break;
+            }
+            assert!(runs < 3, "{cmd}: never complete");
+        }
+        assert_eq!((got, runs), (all.to_vec(), 2), "{cmd}");
+        let v = w.told(cmd, a, &[flag, &from.to_string()]);
+        assert_eq!((&v[list], &v["complete"]), (&json!([]), &json!(true)));
+    }
 }

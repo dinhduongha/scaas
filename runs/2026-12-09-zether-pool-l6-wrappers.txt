@@ -39,6 +39,15 @@
 # `TaxReadUnconfirmed`". A build with no `--confirm` is `Argument` (a flag the command needs; nothing read, proven or sent; ruled
 # right by the controller 2026-12-27); another word than the review's is `TaxReadUnconfirmed`. Test:
 # clients/scaas-cli/tests/zether_tax.rs::built_on_the_printed_word_alone.
+#
+# Where Task 23's restart cases live, the plan naming clients/scaas-cli/tests/zether_tax.rs alone:
+# - from a balance, the seller's credits and the payer's list: that file, `--test zether_tax`;
+# - from the pool, and one id over both routes: clients/scaas-cli/tests/common/pool_tax_restart_tests.rs, a child module of
+#   pool_tax_tests.rs, whose pool world it reads: `--test cli pool_tax_tests::restart`. Both with `--features dev-chain-profiles`.
+# `PreparedStale` is tested over two builds of one session: a user profile is one process's at a time, so no other process can
+# change a payment between a build and its send. The kept record is lost by an export and an import of the user profile.
+# The review of a payment sent from a balance names what may still land (`warning.live`) only where a refusal stands, the SDK's
+# rule; the plan's "sent, not landed" reads as if always. From a note it always does (`live.<n>`).
 ua-c | poolTypeString | tests/test_vectors.py::test_typehashes | zether-pool/typed.json typehashes
 ua-c | poolTypedDepositHidden | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
 ua-c | poolTypedDepositPublic | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
