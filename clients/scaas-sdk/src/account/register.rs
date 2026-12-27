@@ -1511,6 +1511,7 @@ impl Account {
                     &chain_profile,
                     quote.regular_gas,
                     quote.gas_limit,
+                    quote.gas_limit,
                     block.limit,
                 )?;
                 // review R2-B-4: a registration's quote handed back held to the block share too, as its quote held it

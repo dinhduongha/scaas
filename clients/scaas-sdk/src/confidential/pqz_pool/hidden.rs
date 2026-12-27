@@ -19,6 +19,7 @@ use crate::confidential::pqz::{field as slot, holder, read};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, single_words};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::Confidential;
+use crate::op::gas::with_margin;
 use crate::op::quote::{above_caps, check_cost, payer_address, quote_inputs};
 use crate::op::{dec, evm, field, final_block, hex, unhex, KeyRef, Prepared, Source};
 use crate::wallet::{put_envelope, Envelope};
@@ -66,7 +67,7 @@ pub struct PqzAnonDepositHidden {
 
 crate::text::name_only!(PqzAnonDepositHidden);
 
-/// The payer's own quote of a step 2 at its budget, margin included (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
+/// The payer's own quote of a step 2 at its budget, as the quote decides it (CLI-SDK-0009): `GasAboveTxCap`, `FeeAboveCap`.
 async fn payer(
     sdk: &Sdk,
     c: &ChainProfile,
@@ -78,8 +79,9 @@ async fn payer(
     // a key a step 2's own quote refuses is no path (PQP-0091)
     payer_address(sdk, key)?;
     let q = quote_inputs(sdk, chain, crate::op::gas::NATIVE_EVM, Address::from(token)).await?;
-    let (regular, gas, bytes) = f.step_two_figure(sdk, c, later)?;
-    above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;
+    let (regular, whole, bytes) = f.step_two_figure(sdk, c, later)?;
+    let (asked, block) = (with_margin(whole), q.limits(sdk, c).block);
+    let gas = above_caps(&sdk.limits, c, regular, whole, asked, block)?;
     let bytes = usize::try_from(bytes).map_err(|_| SdkError::Internal)?;
     check_cost(sdk, gas, q.max_fee(), q.l1_of(bytes)).map(|_| ())
 }

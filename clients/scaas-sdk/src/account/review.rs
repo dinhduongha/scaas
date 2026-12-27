@@ -969,8 +969,10 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
             None => registry_call(&w.entry, &w.args)?,
         };
         let (gas, regular) = (w.gas.gas, w.gas.regular_gas);
+        let gas = gas.ok_or(SdkError::Internal)?;
         let fig = Figure {
-            gas: gas.ok_or(SdkError::Internal)?,
+            gas,
+            whole: gas,
             regular: regular.ok_or(SdkError::Internal)?,
             from: w.from.clone(),
         };

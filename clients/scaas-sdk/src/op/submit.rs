@@ -1107,6 +1107,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
     let fresh = row.nonce == "0" || variants.is_some();
     let variants = variants.unwrap_or_default();
+    let signed = unhex(&row.calldata)?;
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -1115,7 +1116,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &row.message,
         &fee_of(&row.name, &row.message)?,
         None,
-        unsigned_len,
+        super::gas::Calldata::Signed(signed.len()),
         row.members,
         &precompiled,
         variants,
@@ -1128,7 +1129,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         unsigned_len,
         quote,
         Address::from(to),
-        &unhex(&row.calldata)?,
+        &signed,
         own,
     )
     .await

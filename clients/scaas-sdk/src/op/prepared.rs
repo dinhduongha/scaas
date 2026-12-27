@@ -739,6 +739,7 @@ impl Reads {
         let l = self.limits(sdk, chain_profile)?;
         let t = crate::tax::fit::Tables {
             entry: crate::tax::fit::ENTRY,
+            calldata: crate::tax::fit::TaxForm::calldata,
             rows: &chain_profile.gas,
             opt_in: &chain_profile.gas_opt_in,
             registry: chain_profile.registry.as_deref(),

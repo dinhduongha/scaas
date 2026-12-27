@@ -3,7 +3,8 @@
 //! and state gas of this payment, not of its form alone, against the chain's own two limits ([`decide`]: one rule for every
 //! family). No gas figure is here. A PQZ payment's figures are base rows of the chain's gas tables under entry
 //! `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the opening, the hidden fee and the auditor's
-//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row; a Zether payment's are beside its forms
+//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row, as one transaction of the form's calldata at its longest
+//! proof ([`crate::op::gas::with_calldata`], the quote's own figure: CLI-SDK-0009); a Zether payment's are beside its forms
 //! (`confidential::zether_tax_fit`). A chain without a form row has no answer yet (the entry is unmeasured) and refuses nothing; a
 //! PQZ form row without the row of a part the payment has is `GasUnquoted`. UNAUDITED.
 #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -76,8 +77,10 @@ pub(crate) use chain::*;
 #[cfg(feature = "pqz")]
 mod chain {
     use super::{decide, TaxFitOffer};
-    use crate::op::gas;
+    use crate::op::gas::{self, GasSources};
     use crate::{GasRows, GasTable, SdkError};
+    use scaas_ua::facade::pqz::lengths::{ENVELOPE, MAX_PROOF_PQZL, MLKEM_CT, SEALED, SEALED_REF};
+    use scaas_ua::facade::pqz::{pqz_set, V_BYTES};
 
     pub(crate) const ENTRY: &str = "mtxConfidentialPayWithTax";
 
@@ -104,10 +107,37 @@ mod chain {
         pub verdicts: u64,
     }
 
+    /// The words of `mtxConfidentialPayWithTax(UAEnvelope, …)` with every `bytes` empty.
+    const WORDS: usize = 125;
+
+    impl TaxForm {
+        /// The bytes of the entry's unsigned calldata at a proof of `proof` bytes, as a `HASH` token's, whose memo the other mode
+        /// leaves out. No verdict's signature is among them.
+        pub(crate) fn calldata_at(&self, proof: usize) -> usize {
+            let pad = |n: usize| n.div_ceil(32) * 32;
+            let [s, f, a] = [self.opening, self.hidden_fee, self.audited].map(usize::from);
+            let legs = 2 + f;
+            let ciphertexts = pqz_set().pk_len * (1 + f + s) + V_BYTES * (1 + legs + a * legs);
+            let openings = s * (legs + a * (1 + f)) * (MLKEM_CT + pad(SEALED));
+            // `sealedMemo`: two bytes and forty a leg, its salt in a word of its own
+            let memo = pad(2 + 40 * legs);
+            let refs = usize::from(self.envelopes) * pad(ENVELOPE)
+                + usize::from(self.reference) * pad(SEALED_REF);
+            4 + 32 * WORDS + ciphertexts + openings + memo + refs + pad(proof)
+        }
+
+        /// [`Self::calldata_at`] the longest proof the verifier takes: none is made yet (PQP-0098's rule).
+        pub(crate) fn calldata(&self) -> usize {
+            self.calldata_at(MAX_PROOF_PQZL)
+        }
+    }
+
     /// The gas tables of one chain and the verifiers it has.
     pub(crate) struct Tables<'a> {
         /// the entry the rows are of
         pub entry: &'static str,
+        /// the bytes of the entry's unsigned calldata, by the form
+        pub calldata: fn(&TaxForm) -> usize,
         pub rows: &'a GasRows,
         pub opt_in: &'a [String],
         pub registry: Option<&'a str>,
@@ -116,11 +146,12 @@ mod chain {
     }
 
     impl Tables<'_> {
-        /// The payment's `(regular, regular + state)` gas; `None`: no row of its form.
+        /// The payment's `(regular, regular + state)` gas as the chain counts its transaction, no margin on it; `None`: no row of
+        /// its form.
         pub(crate) fn cost(&self, f: &TaxForm) -> Result<Option<(u64, u64)>, SdkError> {
             let row = |kind: &str| {
                 gas::base_gas(self.rows, self.opt_in, self.tables, self.entry, kind, 0)
-                    .map(|r| r.map(|(total, regular, _)| (regular, total)))
+                    .map(|r| r.map(|(total, regular, from)| ((regular, total), from)))
             };
             let bit = u8::from;
             let form = format!(
@@ -129,7 +160,7 @@ mod chain {
                 bit(f.hidden_fee),
                 bit(f.audited)
             );
-            let Some(mut sum) = row(&form)? else {
+            let Some((mut sum, base)) = row(&form)? else {
                 return Ok(None);
             };
             let parts = [
@@ -148,22 +179,27 @@ mod chain {
             };
             for (kind, n) in parts {
                 if n > 0 {
-                    add(row(kind)?.ok_or(SdkError::GasUnquoted)?, n);
+                    add(row(kind)?.ok_or(SdkError::GasUnquoted)?.0, n);
                 }
             }
             // the buyer's signature, all of it regular (as the quote holds a verify row)
-            let (v, _) = gas::signature_gas(
+            let ((v, sig), verify) = gas::signature_gas(
                 self.rows,
                 self.opt_in,
                 self.tables,
                 f.signer,
                 self.registry,
                 self.precompiled,
-                true,
             )
             .ok_or(SdkError::GasUnquoted)?;
             add((v, v), 1);
-            Ok(Some(sum))
+            let tx =
+                gas::tx_gas(self.rows, self.opt_in, self.tables).ok_or(SdkError::GasUnquoted)?;
+            let n = u64::try_from((self.calldata)(f)).map_err(|_| SdkError::Internal)?;
+            let from = GasSources { base, verify };
+            let n = n.saturating_add(sig);
+            let of = gas::with_calldata(sum.1, sum.0, n, &tx, from);
+            Ok(Some((of.regular, of.whole)))
         }
     }
 

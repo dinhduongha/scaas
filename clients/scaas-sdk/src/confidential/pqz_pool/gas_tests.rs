@@ -253,13 +253,60 @@ fn regular_and_state_apart_in_the_quote() {
     let ((regular, total), _) = on(&t, |t| t.row(e, &m)).unwrap();
     let f = on(&t, |t| t.quote(e, &m, NATIVE_EVM, 0, None)).unwrap();
     assert!(f.regular < f.gas, "{f:?}");
-    // the envelope's own signature: 96 bytes of calldata, its check in the row
-    let whole = |g| crate::op::gas::with_margin(g + 96 * 64 + 21_000);
-    assert_eq!((f.regular, f.gas), (whole(regular), whole(total)));
+    // the envelope's own signature: 96 bytes of calldata at the standard side's price, its check in the row
+    let more = 96 * 16 + 21_000;
+    assert_eq!((f.regular, f.whole), (regular + more, total + more));
+    assert_eq!(f.gas, crate::op::gas::with_margin(f.whole));
     assert_eq!(f.from.base, GasFrom::Reference);
     // a post-quantum envelope signer adds its verify row to both sides
     let p = on(&t, |t| t.quote(e, &m, 0x0131, 0, None)).unwrap();
     assert!(p.regular > f.regular && p.gas > f.gas);
+}
+
+/// Equal for equal length, fit >= quote otherwise (CLI-SDK-0009's Change of 2026-12-27): what admits a withdraw's transaction or a
+/// hidden deposit's step 2 (`price::Tx`) and what quotes it count the same regular and whole gas, on both sides of the regular
+/// figure; the admission's own length, of the longest proof, is never the shorter.
+#[test]
+fn admission_and_quote_count_one_figure() {
+    use super::super::price::{Chain, Tx};
+    let t = [table()];
+    let entries = [
+        Entry::Withdraw {
+            delivery: Some(false),
+        },
+        Entry::DepositComplete,
+        Entry::StepB,
+    ];
+    for e in entries {
+        let m = Modes {
+            creator: e != Entry::StepB,
+            link: e == Entry::StepB,
+            ..AUDITED
+        };
+        on(&t, |t| {
+            let ((regular, total), _) = t.row(e, &m).unwrap();
+            let ((check, sig), _) = t.signature(0x0131).unwrap();
+            let c = Chain::of(t, None, u64::MAX).unwrap();
+            let fit = |n: u64| {
+                let tx = Tx {
+                    bytes: n + sig,
+                    regular: regular + check,
+                    state: total - regular,
+                    slots: 0,
+                };
+                tx.gas(&c, None)
+            };
+            let mut floors = 0;
+            for n in [0, 1_000, 204_000, 400_000] {
+                let f = t.quote(e, &m, 0x0131, n, None).unwrap();
+                let (r, w) = fit(n as u64);
+                assert_eq!((f.regular, f.whole), (r, w), "{} {n}", e.name());
+                assert!(fit(n as u64 + 96) >= (r, w));
+                floors += u8::from(r == 21_000 + 64 * (n as u64 + sig));
+            }
+            assert!((1..4).contains(&floors), "{}: both sides", e.name());
+        });
+    }
 }
 
 /// The table format's own names: a `variant` is read, another key refused by name.

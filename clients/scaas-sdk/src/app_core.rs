@@ -1884,7 +1884,7 @@ impl AppCore {
             &self.sdk.gas_tables,
             None,
             (entry, &app_kind, kind, false),
-            len,
+            crate::op::gas::Calldata::Unsigned(len),
             &op,
         ) {
             // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole

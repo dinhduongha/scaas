@@ -238,11 +238,11 @@ impl Chain {
     /// `None`: a table without the transaction's rows.
     pub(crate) fn of(t: &Tables, cap: Option<u64>, block: u64) -> Option<Self> {
         let tx = gas::tx_gas(t.rows, t.opt_in, t.tables)?;
-        let (standard_byte, slot) = gas::tx_standard(t.rows, t.opt_in, t.tables)?;
+        let slot = gas::tx_slot(t.rows, t.opt_in, t.tables)?;
         Some(Chain {
             intrinsic: tx.intrinsic,
             floor_byte: tx.per_byte,
-            standard_byte,
+            standard_byte: tx.standard_byte,
             slot,
             cap,
             block,

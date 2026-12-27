@@ -81,6 +81,7 @@ pub(crate) async fn native_quote(
             }
             None => None,
         };
+        let whole = pinned.as_ref().map(|f| f.whole);
         let mut quote = self_relay(
             &sdk,
             &req.chain,
@@ -102,7 +103,9 @@ pub(crate) async fn native_quote(
         };
         // plan T38: the L1 data fee is of the envelope sent, so of the type asked
         if quote.tx_type != quoted {
-            crate::op::quote::with_l1(&sdk, &req.chain, &mut quote, to.into(), value, &data)
+            let whole = whole.unwrap_or(quote.gas_limit);
+            let to = to.into();
+            crate::op::quote::with_l1(&sdk, &req.chain, &mut quote, to, value, &data, whole)
                 .await?;
         }
         let delegated = delegated(&pool.code(from).await.map_err(sim)?);
@@ -153,6 +156,7 @@ impl Wallet {
                     &sdk.limits,
                     &chain_profile,
                     q.quote.regular_gas,
+                    q.quote.gas_limit,
                     q.quote.gas_limit,
                     block.limit,
                 )?;

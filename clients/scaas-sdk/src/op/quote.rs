@@ -48,11 +48,12 @@ pub struct SubmitQuote {
     pub path: SubmitPath,
     /// the payer's address (a self-relay): linked on chain to the subject
     pub payer: Option<String>,
-    /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+    /// the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+    /// where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
     pub gas_limit: u64,
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
-    /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
-    /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+    /// the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+    /// cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+    /// figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
     /// as the base; 0 on the gateway path
     pub regular_gas: u64,
     /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -231,8 +232,8 @@ pub(crate) async fn l1_gas(pool: &EvmPool, to: Address, data: &[u8]) -> Result<u
 }
 
 /// `q` with the L1 cost of its transaction to `to` with `value` and `data` by the chain profile's model (plan T38; T26 B2-1):
-/// `InEstimate` sets the gas limit to `gas` plus [`l1_gas`] with the margin (a native send's estimate holds it already) and
-/// holds it to the chain's caps; `Linea` raises the fees to `linea_estimateGas`'s; then `max_cost` is `gas_limit × max fee`
+/// `InEstimate` sets the gas limit to `gas` plus [`l1_gas`] with the margin (a native send's estimate holds it already), cut to
+/// the total cap, which `whole`, the figure without a margin, and [`l1_gas`] are held to; `Linea` raises the fees to `linea_estimateGas`'s; then `max_cost` is `gas_limit × max fee`
 /// + [`l1_fee`] of the unsigned transaction (`OpStack`), within the SDK's caps (`FeeAboveCap` counts it).
 pub(crate) async fn with_l1(
     sdk: &Sdk,
@@ -241,13 +242,15 @@ pub(crate) async fn with_l1(
     to: Address,
     value: U256,
     data: &[u8],
+    whole: u64,
 ) -> Result<(), SdkError> {
-    with_l1_by(sdk, chain, q, to, value, data, false).await
+    with_l1_by(sdk, chain, q, to, value, data, whole, false).await
 }
 
 /// [`with_l1`]; `registration`: a write of a reviewed registration, its unsigned bytes in `data` (CLI-SDK-0030's Changes of
 /// 2026-12-13, the table of the fee sources): on `OpStack` the bound of any signed transaction of that length ([`l1_bound`]),
 /// no request on `Linea`, whose fee fields are a bid.
+#[allow(clippy::too_many_arguments)]
 async fn with_l1_by(
     sdk: &Sdk,
     chain: &str,
@@ -255,6 +258,7 @@ async fn with_l1_by(
     to: Address,
     value: U256,
     data: &[u8],
+    whole: u64,
     registration: bool,
 ) -> Result<(), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
@@ -264,17 +268,9 @@ async fn with_l1_by(
         .is_some_and(|f| f.base == GasFrom::Estimate);
     match chain_profile.l1_fee {
         Some(crate::L1Fee::InEstimate) if !estimated => {
-            let own = q.gas.unwrap_or(q.gas_limit).min(q.gas_limit);
             let l1 = l1_gas(&pool, to, data).await?;
-            q.gas_limit = own.saturating_add(super::gas::with_margin(l1));
             let block = pool.block_gas().await.map_err(sim)?;
-            above_caps(
-                &sdk.limits,
-                &chain_profile,
-                q.regular_gas,
-                q.gas_limit,
-                block.limit,
-            )?;
+            q.gas_limit = with_l1_gas(sdk, &chain_profile, q, whole, l1, block.limit)?;
         }
         Some(crate::L1Fee::Linea) if !registration => {
             let from: Address = q
@@ -431,6 +427,7 @@ async fn self_relay_by(
     }
     let Figure {
         gas,
+        whole,
         regular,
         from: gas_from,
     } = if let Some(g) = pinned {
@@ -458,8 +455,8 @@ async fn self_relay_by(
             )
         }
     };
-    above_caps(&sdk.limits, &chain_profile, regular, gas, limit)?;
-    let cost = check_caps(sdk, gas, max_fee)?;
+    let gas_limit = above_caps(&sdk.limits, &chain_profile, regular, whole, gas, limit)?;
+    let cost = check_caps(sdk, gas_limit, max_fee)?;
     // a decrypting operation's review quote shows this session's floor; `submit` reads the payer's nonce after the holder
     // confirms ([`payer_nonce`])
     let tx_nonce = match offline {
@@ -474,7 +471,7 @@ async fn self_relay_by(
             payer: payer.clone(),
         },
         payer: Some(format!("{from:#x}")),
-        gas_limit: gas,
+        gas_limit,
         regular_gas: regular,
         gas: Some(gas),
         gas_from: Some(gas_from),
@@ -488,8 +485,8 @@ async fn self_relay_by(
     };
     // plan T38: the chain's L1 data fee over the unsigned transaction (none without the chain profile's field)
     match offline {
-        Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, o)?,
-        None => with_l1_by(sdk, chain, &mut q, to, value, &data, registration).await?,
+        Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, whole, o)?,
+        None => with_l1_by(sdk, chain, &mut q, to, value, &data, whole, registration).await?,
     }
     Ok(q)
 }
@@ -589,7 +586,7 @@ pub(crate) async fn quote_inputs(
 pub(crate) struct Limits {
     /// on regular gas; `None`: the chain and the SDK's own `Limits` name none
     pub regular: Option<u64>,
-    /// on regular and state gas together
+    /// on regular and state gas together ([`total_cap`])
     pub block: u64,
     pub precompiled: Vec<u16>,
 }
@@ -600,7 +597,7 @@ impl QuoteInputs {
     pub(crate) fn limits(&self, sdk: &Sdk, chain_profile: &crate::ChainProfile) -> Limits {
         Limits {
             regular: regular_cap(&sdk.limits, chain_profile),
-            block: self.block_limit,
+            block: total_cap(&sdk.limits, self.block_limit),
             precompiled: self.precompiled.clone(),
         }
     }
@@ -625,7 +622,28 @@ impl QuoteInputs {
     }
 }
 
+/// The gas limit of `q` whose L1 cost is `l1` gas ([`l1_gas`]) beside its figure `whole` ([`above_caps`]).
+fn with_l1_gas(
+    sdk: &Sdk,
+    chain_profile: &crate::ChainProfile,
+    q: &SubmitQuote,
+    whole: u64,
+    l1: u64,
+    block: u64,
+) -> Result<u64, SdkError> {
+    let own = q.gas.unwrap_or(q.gas_limit);
+    above_caps(
+        &sdk.limits,
+        chain_profile,
+        q.regular_gas,
+        whole.saturating_add(l1),
+        own.saturating_add(super::gas::with_margin(l1)),
+        block,
+    )
+}
+
 /// [`with_l1`] from a decrypting operation's [`QuoteInputs`], with no request (core-l0 G-1).
+#[allow(clippy::too_many_arguments)]
 fn with_l1_local(
     sdk: &Sdk,
     chain: &str,
@@ -633,6 +651,7 @@ fn with_l1_local(
     to: Address,
     value: U256,
     data: &[u8],
+    whole: u64,
     o: &QuoteInputs,
 ) -> Result<(), SdkError> {
     let (chain_profile, chain_id, _) = evm(sdk, chain)?;
@@ -642,16 +661,8 @@ fn with_l1_local(
         .is_some_and(|f| f.base == GasFrom::Estimate);
     let l1 = match chain_profile.l1_fee {
         Some(crate::L1Fee::InEstimate) if !estimated => {
-            let own = q.gas.unwrap_or(q.gas_limit).min(q.gas_limit);
             let l1 = u64::try_from(o.l1_of(data.len())).unwrap_or(u64::MAX);
-            q.gas_limit = own.saturating_add(super::gas::with_margin(l1));
-            above_caps(
-                &sdk.limits,
-                &chain_profile,
-                q.regular_gas,
-                q.gas_limit,
-                o.block_limit,
-            )?;
+            q.gas_limit = with_l1_gas(sdk, &chain_profile, q, whole, l1, o.block_limit)?;
             U256::ZERO
         }
         Some(crate::L1Fee::OpStack) => {
@@ -670,28 +681,36 @@ fn with_l1_local(
     Ok(())
 }
 
-/// EIP-8037 under EIP-7825 (ARCH-POS-0033): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
-/// gas limit `gas` (regular + state) above the chain's block gas limit `block`, is `GasAboveTxCap`; [`check_cost`] holds it to
-/// `Limits::max_gas` on every path. Nothing else is held to the per-transaction cap. A `regular` of 0 is the gas limit, whole
-/// (review R2-E-2: a record handed back with its regular gas unfilled, as `signed_quote` reads it, M17).
+/// The two caps of a transaction (EIP-8037 under EIP-7825; ARCH-POS-0033, CLI-SDK-0009) and its gas limit: a regular gas `regular`
+/// above the regular cap ([`regular_cap`]), or a whole figure `whole` (regular + state) above the total cap ([`total_cap`] of the
+/// chain's block gas limit `block`), is `GasAboveTxCap`; else the gas limit `asked`, cut to the total cap. No margin decides
+/// a refusal: `asked` never does. A `regular` of 0 is the whole figure (review R2-E-2: a record handed back with its regular gas
+/// unfilled, as `signed_quote` reads it, M17).
 pub(crate) fn above_caps(
     limits: &crate::Limits,
     chain_profile: &crate::ChainProfile,
     regular: u64,
-    gas: u64,
+    whole: u64,
+    asked: u64,
     block: u64,
-) -> Result<(), SdkError> {
-    let regular = if regular == 0 { gas } else { regular };
-    if regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || gas > block {
+) -> Result<u64, SdkError> {
+    let regular = if regular == 0 { whole } else { regular };
+    let total = total_cap(limits, block);
+    if regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || whole > total {
         return Err(SdkError::GasAboveTxCap);
     }
-    Ok(())
+    Ok(asked.min(total))
 }
 
 /// The block share a registration step is held to (owner 2026-12-02, was half; ARCH-POS-0033): 66 % of the block gas limit
 /// `limit`, rounded down, in integers that cannot overflow.
 pub(crate) fn block_share(limit: u64) -> u64 {
     limit / 100 * 66 + limit % 100 * 66 / 100
+}
+
+/// The total cap: the block gas limit `block`, or a lower `Limits::max_gas`.
+pub(crate) fn total_cap(limits: &crate::Limits, block: u64) -> u64 {
+    limits.max_gas.map_or(block, |m| m.min(block))
 }
 
 /// The regular cap (ARCH-POS-0033): the lower of `Limits::max_regular_gas` and the chain profile's `tx_gas_cap`; `None` where
@@ -741,7 +760,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// unsigned calldata `unsigned` bytes, over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
+/// calldata `len`, over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -752,7 +771,7 @@ pub(crate) fn figure(
     message: &serde_json::Value,
     fee: &str,
     app: Option<u64>,
-    unsigned: usize,
+    len: super::gas::Calldata,
     members: Option<u64>,
     precompiled: &[u16],
     variants: &[String],
@@ -787,18 +806,19 @@ pub(crate) fn figure(
         app,
         key,
         variants,
-        unsigned,
+        len,
         &op,
     )
 }
 
 /// A self-relay quote `q` of an operation on `chain` by a signer of kind `signer`, whose unsigned calldata is `unsigned` bytes,
 /// once signed into the calldata `signed` to `to` (owner 2026-11-19, G3 at `submit`, Q5 at a gateway operation's self-relay
-/// `resend`, from the row's stored signed calldata): its gas recomputed from the real signature's length, never below `q`'s
-/// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the regular or the total cap ([`above_caps`])
-/// `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the caps
-/// `FeeAboveCap`. `own`: the operation's own figure where the caller recomputed it (a gateway row's `resend`, PR A review
-/// finding 2): the larger of it and `q`'s is the base, so a quote of another entry, kind or lane state never lowers it.
+/// `resend`, from the row's stored signed calldata): its figures at the real signature's length ([`super::gas::signed_gas`]),
+/// never below `q`'s (`q` itself when nothing grew); a whole figure above `Limits::max_gas` `SignedGasAboveCap`, one above the
+/// regular or the total cap ([`above_caps`]) `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the
+/// caps `FeeAboveCap`. `q`'s own whole figure is read back from its `gas`, never from its gas limit, which a cap may have cut.
+/// `own`: the operation's own figure at the signed calldata where the caller recomputed it (a gateway row's `resend`, PR A review
+/// finding 2): the larger of it and `q`'s, so a quote of another entry, kind or lane state never lowers it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn signed_quote(
     sdk: &Sdk,
@@ -815,21 +835,12 @@ pub(crate) async fn signed_quote(
     let c = sdk.chain(chain)?;
     // M17 (review 2026-11-20): the caller's quote never lowers the regular bound either: a quote naming no regular part (0)
     // is read as whole, and the operation's own bound (`own`) is the floor
-    let q_regular = match q.regular_gas {
-        0 => q.gas_limit,
-        r => r,
+    let asked = q.gas.unwrap_or(q.gas_limit);
+    let whole = super::gas::without_margin(asked);
+    let regular = match q.regular_gas {
+        0 => whole,
+        r => r.min(whole),
     };
-    let own_regular = own.as_ref().map_or(0, |f| f.regular);
-    let (base, base_regular, gas_from) = match own {
-        Some(f) if f.gas > q.gas_limit => (f.gas, f.regular.max(q_regular), Some(f.from)),
-        // the quote's own figure (`gas`): its gas limit less an L1 component (`InEstimate`), which `with_l1` adds again
-        _ => (
-            q.gas.unwrap_or(q.gas_limit).min(q.gas_limit),
-            q_regular.max(own_regular),
-            q.gas_from.clone(),
-        ),
-    };
-    let base_regular = base_regular.min(base);
     // review X-1: the signer's row read on the chain's verify path, as the quote read it
     let precompiled = super::gas::precompiled_for(
         sdk,
@@ -846,32 +857,54 @@ pub(crate) async fn signed_quote(
         signer,
         c.chain_profile.registry.as_deref(),
         &precompiled,
-        gas_from.as_ref(),
+        q.gas_from.as_ref(),
         unsigned,
     );
-    let per_byte = super::gas::tx_gas(
+    let tx = super::gas::tx_gas(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
         &sdk.gas_tables,
     )
-    .ok_or(SdkError::GasUnquoted)?
-    .per_byte;
-    let gas = super::gas::signed_gas(base, counted, signed, per_byte);
-    if sdk.limits.max_gas.is_some_and(|m| gas > m) {
+    .ok_or(SdkError::GasUnquoted)?;
+    // the signature's growth is calldata: regular gas
+    let split = matches!(&q.gas_from, Some(f) if f.base != GasFrom::App);
+    let mut now = super::gas::signed_gas((regular, whole), counted, signed, &tx, split);
+    let mut gas_from = q.gas_from.clone();
+    if let Some(f) = own {
+        if f.whole > now.1 {
+            gas_from = Some(f.from);
+        }
+        now = (now.0.max(f.regular), now.1.max(f.whole));
+    }
+    if sdk.limits.max_gas.is_some_and(|m| now.1 > m) {
         return Err(SdkError::SignedGasAboveCap);
     }
-    // the signature's growth is calldata: regular gas
-    let regular = base_regular.saturating_add(gas.saturating_sub(base));
+    // what the person confirmed stays the limit where the figure did not grow
+    let (gas, limit) = match now.1 > whole {
+        true => {
+            let gas = super::gas::with_margin(now.1).max(asked);
+            (gas, gas)
+        }
+        false => (asked, asked.min(q.gas_limit)),
+    };
     // the caps held whether or not anything grew (M17)
     let (_, _, pool) = evm(sdk, chain)?;
     let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&sdk.limits, &c.chain_profile, regular, gas, block.limit)?;
+    let (regular, whole) = now;
+    let gas_limit = above_caps(
+        &sdk.limits,
+        &c.chain_profile,
+        regular,
+        whole,
+        limit,
+        block.limit,
+    )?;
     // an L1 data fee is of the signed calldata's length (plan T38): read again even when the gas did not move
-    if gas == q.gas_limit && regular == q.regular_gas && c.chain_profile.l1_fee.is_none() {
+    if gas_limit == q.gas_limit && regular == q.regular_gas && c.chain_profile.l1_fee.is_none() {
         return Ok(q.clone());
     }
     let mut out = SubmitQuote {
-        gas_limit: gas,
+        gas_limit,
         regular_gas: regular,
         gas: Some(gas),
         gas_from,
@@ -883,7 +916,7 @@ pub(crate) async fn signed_quote(
         Some(crate::L1Fee::Linea) => calldata.to_vec(),
         _ => probe(signed),
     };
-    with_l1(sdk, chain, &mut out, to, U256::ZERO, &asked).await?;
+    with_l1(sdk, chain, &mut out, to, U256::ZERO, &asked, whole).await?;
     Ok(out)
 }
 
@@ -985,7 +1018,7 @@ impl Op {
                     &prepared.t.message,
                     &fee,
                     app,
-                    unsigned.calldata.len(),
+                    super::gas::Calldata::Unsigned(unsigned.calldata.len()),
                     members,
                     &precompiled,
                     variants.map_or(&[], Vec::as_slice),

@@ -261,7 +261,7 @@ impl Fit {
 
     /// The chain's limits on one transaction, the SDK's own with them.
     fn chain(&self, sdk: &Sdk, c: &ChainProfile) -> Result<Chain, SdkError> {
-        let limit = sdk.limits.max_gas.map_or(self.limit, |m| m.min(self.limit));
+        let limit = crate::op::quote::total_cap(&sdk.limits, self.limit);
         let cap = regular_cap(&sdk.limits, c);
         Chain::of(&self.tables(sdk, c), cap, limit).ok_or(SdkError::GasUnquoted)
     }
@@ -299,7 +299,7 @@ impl Fit {
         self.tx((sdk, c), e, &self.modes, bytes, slots)
     }
 
-    /// The regular and the whole gas of a payer's own transaction of the step 2 that `later` admits, with the SDK's margin, and
+    /// The regular and the whole gas of a payer's own transaction of the step 2 that `later` admits, no margin on them, and
     /// its calldata (CLI-SDK-0009).
     pub(crate) fn step_two_figure(
         &self,
@@ -313,8 +313,7 @@ impl Fit {
         let worst = all.first().and_then(|a| a.as_ref()).map(|a| &a.worst);
         let (tx, chain) = (self.budget(sdk, c)?, self.chain(sdk, c)?);
         let (regular, whole) = tx.gas(&chain, worst);
-        let of = crate::op::gas::with_margin;
-        Ok((of(regular), of(whole), tx.bytes))
+        Ok((regular, whole, tx.bytes))
     }
 
     /// A step 1 of `bytes` of calldata as it is assembled, beside the step 2 it owes: `AnonDepositUnavailable`,
@@ -425,10 +424,10 @@ impl Fit {
             .fold(shell(entry, modes)?, |a, n| a.saturating_add(*n));
         let slots = fresh_slots(Later::Ragequit { hidden });
         let mut tx = self.tx((sdk, c), entry, modes, bytes, slots)?;
-        let key = self.tables(sdk, c).signature(kind, false);
+        let key = self.tables(sdk, c).signature(kind);
         tx.regular = tx
             .regular
-            .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0);
+            .saturating_add(key.ok_or(SdkError::GasUnquoted)?.0 .0);
         let all = [Continuation {
             entry,
             tx,
@@ -497,7 +496,7 @@ impl Fit {
             margin: sdk.limits.verdict_margin_secs,
         };
         let verifier = self.side.as_ref().map(|s| &s.verifier);
-        let verify = |kind| t.signature(kind, false).map(|(g, _)| g);
+        let verify = |kind| t.signature(kind).map(|((g, _), _)| g);
         Ok(continuations(
             all, verifier, &reached, &asked, &chain, verify,
         ))
