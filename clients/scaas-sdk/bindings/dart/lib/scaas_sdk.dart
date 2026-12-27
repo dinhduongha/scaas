@@ -47,10 +47,10 @@ export 'src/rust/third_party/scaas_sdk/wallet.dart';
 
 /// The binding surface's version and the feature bits this binding was generated against (spec §16.3): `vault` (0),
 /// `account` (1), `wallet` (2), `native-networks` (3), `zether` (4), `pqz` (5), `dex` (10), `admin` (11),
-/// `classical-roots` (24), `user-profile` (33, plan W7): the modules the generated surface calls.
+/// `classical-roots` (24), `user-profile` (33, plan W7), `zether-anon` (35, ZAP-0086): the modules the generated surface calls.
 const int generatedApiVersion = 1;
 const int requiredFeatures =
-    1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 10 | 1 << 11 | 1 << 24 | 1 << 33;
+    1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 10 | 1 << 11 | 1 << 24 | 1 << 33 | 1 << 35;
 
 /// A library this binding cannot speak to (another `api_version`, a needed feature missing).
 class AbiMismatch implements Exception {

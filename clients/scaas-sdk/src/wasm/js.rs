@@ -7,15 +7,24 @@ use crate::account::{msig::*, smart::*, *};
 #[cfg(feature = "admin")]
 #[allow(unused_imports)]
 use crate::admin::{delay::*, *};
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+use crate::admin::{exclusion::*, zether_anon::*};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::confidential::*;
+#[cfg(feature = "zether-anon")]
+use crate::confidential::{
+    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*,
+    pool_tax::*, pool_view::*, pool_withdraw::*,
+};
 #[cfg(feature = "dex")]
 use crate::dex::*;
 #[cfg(feature = "evm")]
 use crate::op::*;
 use crate::platform::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use crate::tax::invoice::*;
 #[cfg(feature = "pqz")]
-use crate::tax::{invoice::*, seller::*};
+use crate::tax::seller::*;
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;
@@ -135,6 +144,19 @@ impl<T: 'static> LiftHandle for W<Arc<T>> {
         super::get(from_js::<u32>(v)?).ok_or(SdkError::Argument)
     }
 }
+pub trait LiftHandleOpt {
+    type Out;
+    fn lift(&self, v: JsValue) -> Result<Self::Out, SdkError>;
+}
+impl<T: 'static> LiftHandleOpt for W<Option<Arc<T>>> {
+    type Out = Option<Arc<T>>;
+    fn lift(&self, v: JsValue) -> Result<Option<Arc<T>>, SdkError> {
+        if v.is_null() || v.is_undefined() {
+            return Ok(None);
+        }
+        LiftHandle::lift(&W::<Arc<T>>(PhantomData), v).map(Some)
+    }
+}
 pub trait LiftSerde {
     type Out;
     fn lift(&self, v: JsValue) -> Result<Self::Out, SdkError>;
@@ -186,6 +208,10 @@ impl<T: Serialize> LowerSerde for &W<T> {
         to_js(&v)
     }
 }
+
+/// A view key's bytes (CLI-SDK-0002).
+#[cfg(feature = "zether-anon")]
+pub type PoolKeyBytes = Arc<SecretBytes>;
 
 /// The module objects and their calls from the one list: each call a method returning a `Promise` (the page's event loop runs
 /// the SDK, spec §14), one `impl` block per call so that its `cfg` applies before wasm-bindgen reads it.
@@ -334,6 +360,20 @@ free! {
     fn registry_write_payer(w: Arc<RegistryWrite>) -> KeyRef = Ok(w.payer());
     #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_registration_gas(w: Arc<RegistryWrite>) -> Option<RegistrationGas> = Ok(w.registration_gas());
+    #[cfg(feature = "zether-anon")]
+    fn anon_receive_group(p: Arc<AnonReceive>) -> String = Ok(p.group());
+    #[cfg(feature = "zether-anon")]
+    fn anon_receive_call(p: Arc<AnonReceive>) -> AnonReceiveCall = Ok(p.call());
+    #[cfg(feature = "zether-anon")]
+    fn anon_receive_steps(p: Arc<AnonReceive>) -> Vec<AnonReceiveStep> = Ok(p.steps());
+    #[cfg(feature = "zether-anon")]
+    fn anon_receive_terms(p: Arc<AnonReceive>) -> Vec<AnonReceiveTerm> = Ok(p.terms());
+    #[cfg(feature = "zether-anon")]
+    fn anon_receive_review(p: Arc<AnonReceive>) -> Vec<ReviewField> = Ok(p.review());
+    #[cfg(feature = "zether-anon")]
+    fn zether_anon_view_key_scope(v: Arc<ZetherAnonViewKey>) -> ZetherAnonViewScope = Ok(v.scope());
+    #[cfg(feature = "zether-anon")]
+    fn zether_anon_view_key_shown(v: Arc<ZetherAnonViewKey>) -> ZetherAnonViewImport = Ok(v.shown());
     fn seed_backup_reveal(b: Arc<SeedBackup>) -> Arc<SecretBytes> = b.reveal();
     fn seed_backup_challenge(b: Arc<SeedBackup>) -> Vec<u32> = b.challenge();
     fn seed_backup_verify(b: Arc<SeedBackup>, answers: Arc<SecretBytes>) -> bool = b.verify(answers);
@@ -527,6 +567,29 @@ impl Op {
         Ok(self
             .m
             .bls_multi_pop_part_ok(&key_data, &from_js(part).map_err(err)?))
+    }
+}
+
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+impl Confidential {
+    pub fn zether_anon_ready(&self) -> bool {
+        self.m.zether_anon_ready()
+    }
+}
+
+/// The user's word that both devices show the same `check`; `view` is the view key's handle.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+impl Confidential {
+    pub fn zether_anon_view_key_check_confirm(
+        &self,
+        view: JsValue,
+        check: String,
+    ) -> Result<(), JsValue> {
+        let v = (&W::<Arc<ZetherAnonViewKey>>(PhantomData)).lift(view);
+        v.and_then(|v| self.m.zether_anon_view_key_check_confirm(v, check))
+            .map_err(err)
     }
 }
 
