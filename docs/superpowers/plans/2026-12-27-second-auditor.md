@@ -91,6 +91,13 @@ Throw-away probes; nothing of them is merged. Results go to the owner with numbe
   with C at the four sets, against `MAX_PROOF` and `MAX_INPUT` (eight payees with both auditors is the tight one:
   80,289 B today, about 15,266 B more for a fourth group, before C's rows, of 98,304). A form past a hard limit
   goes to the owner with numbers; it is not dropped and no limit is raised here.
+- [ ] **Rows and blocks of every form, with them.** From the same counts, per form and set: randomness groups,
+  `R_q`-linear rows, evaluation equations, binary polynomials, exact ℓ2 norm blocks and the witness dimension,
+  against what the two implementations hold today (`shape_ok` in the Rust relation; `MAXG`, `NTXQ`, `NTXE`, `NBIN`
+  and `NZ` in the C oracle). Those stop below the new forms: at the default set the built limits are three groups,
+  304 evaluation equations and 25 norm blocks, and eight payees with both auditors need four, 432 and 35 [derived:
+  `⌈8 / S_AUD2⌉`, `16·(3 + 3M)`, `3 + 2G + 3M`]; `n2048-kmax1024` needs eight groups there. Owed: the table, and
+  which capacity each form passes first. It is what P1 generates the capacities from.
 - [ ] **A read, no build:** no built contract path reaches a stored entry through the pointer mapping after its
   landing (debit, rollover, forced transfer, burn, the regulated layer's hooks), so that an entry with C in a
   mapping of its own breaks none (SAU-0038); a path that does is named for test 1's list. In the PQZ pool, the
@@ -116,21 +123,25 @@ routing; every entry declared in the ABI.
 - [ ] Prover and reference verifier of the transfer with C for `M` from 1 to the built largest, `A` 0 and 1, both
   record modes. Properties: the statement, proof layout and absorb order are the spec's; `C_aud2_j` under the leg's
   `t_j`; `D_aud_j` non-zero in every form; with `A = 0` the state's fields and commitments are `O`; the key
-  refusals of SAU-0011; the salt context holds `Y_c` and `payId`; the id and both op tags are new and the built
-  verifier refuses them, and the reverse.
+  refusals of SAU-0011; the salt context holds the op tag, `Y_c` and `payId`; the id and both op tags are new and
+  the built verifier refuses them, and the reverse.
 - [ ] The opening of C's copy (disclosure kind 4): prover and reference verifier, the challenge with its own
   kind byte, so an opening of one kind verifies for no other.
 - [ ] The known answers and negatives of the form and of the opening, generated here into
   `smartcontracts/vectors/` by the generator (they are what Z4 and Z10 read).
-- Tests: SAU-0080 rows 2 (Zether half), 3, 4, 11 (Zether half, prover side), 17, 18 (salt). Opening mutants: `A1`,
+- Tests: SAU-0080 rows 2 (Zether half), 3, 4, 11 (Zether half, prover side), 17, 18 (salt: one payment in the two
+  record modes under one repeated RNG gets two salts; mutant: the op tag left out). Opening mutants: `A1`,
   `A2` not absorbed. Mutants: commitment not absorbed; `t_j` reused across
   legs; the line E6″ dropped; `Y_c = Y_a` admitted; mode tag swapped.
 - Pins: none built moves (row 1).
 
 ### Z2 — `zether-prover`: `Z_TX_TAX2` (SAU-0012)
 
-- [ ] The taxed form with one copy on leg 0. Properties: the rule block and range proofs byte-equal to the built
-  form's for the same inputs but the new words; the per-leg rule with `A = 0`; legs 1 and 2 carry nothing for C.
+- [ ] The taxed form with one copy on leg 0. Properties: the statement order and lengths of SAU-0012; the rule
+  block and the range statements are the built form's for the same inputs (the same predicates, widths, order and
+  encoded lengths); the range proofs' bytes are new, since they run on the transcript after the new statement and
+  commitments, so they are held against this form's own known answers and never against the built form's; the
+  per-leg rule with `A = 0`; legs 1 and 2 carry nothing for C.
 - Tests: rows 2, 3, 17 on the taxed form. Mutants: copy placed on leg 1; `A_aud2_0` not absorbed. Vectors and
   negatives of the form generated here.
 
@@ -138,7 +149,8 @@ routing; every entry declared in the ABI.
 
 - [ ] The link with `cWa2`, `a6` and the new transcript. Properties: the circuit, its public inputs and proving key
   are untouched (digest pins equal); a link for one C or none verifies for no other; `a4 = O` and its line skipped
-  without the state's copy while `a3`, `dWa` stay.
+  without the state's copy while `a3`, `dWa` stay; the transcript absorbs the entry's statement digest whole and the
+  circuit takes it reduced (SAU-0033), a digest `≥ r` among the vectors.
 - [ ] C's opening of a pool credit, off chain: the equality proof over `Y_c`, `dWa`, `cWa2 − [v]G` and its check
   against the credit's record (SAU-0050).
 - Tests: rows 2, 7 (Zether pool half), 11 (pool credit), 17. Mutants: `a6` not absorbed; `secondAuditorUA` left out
@@ -185,8 +197,12 @@ routing; every entry declared in the ABI.
 
 ### Z8 — L2: the pool's hidden withdraw with C (SAU-0005, SAU-0013, SAU-0033)
 
-- [ ] Properties: `ctx` over the struct naming C and `payId`; the credit record with `cWa2` in its own mapping; no
-  payer and no auditor link for C. Tests: rows 7, 9, 23. Mutant: `ctx` without `secondAuditorUA`.
+- [ ] Properties: `ctx` as SAU-0033 builds the Zether pool's (the EIP-712 digest of the context struct naming C,
+  `payId` and `cWa2`, reduced for the circuit, whole in the credit transcript); the state's copy by `auditorMode`,
+  read from `cWa` (SAU-0003: `FULL` requires it, `NONE` refuses it, `OPTIONAL` takes both), `dWa` and `cWa2` never
+  `O`; the credit record with `cWa2` in its own mapping; no payer and no auditor link for C. Tests: rows 7, 8 (the
+  pool's three modes, with and without the copy), 9, 23. Mutants: `ctx` without `secondAuditorUA`; the bare
+  `hashStruct` as the public input; the presence read from `dWa`; `OPTIONAL` held to `FULL`'s rule.
 
 ### Z9 — L2: the new `ZetherDisclosure` (SAU-0050)
 
@@ -216,17 +232,35 @@ routing; every entry declared in the ABI.
 - [ ] `S_AUD2` in each `set.toml` (the owner's parameter: question 5 first), the four ids, ops 18 to 21, the ABDLOP
   codes and the op tags, all generated; `pqz-stmt` encoders and decoders of every form and of C's disclosure
   (`kind` 3 under the new id only). Properties: no existing constant, id, digest row or vector moves; `(M, A)` read
-  from the words before the length; the taxed form with both auditors not generated at `n2048-kmax1024` and
-  refused by name; the test that used 18 as the unknown op moves to a free number.
-- Tests: rows 1, 2 (codec), 17 (PQZ line). The statement vectors of every form are generated here. **Pull forward here** every gate-script count the new relations change
-  (relation count, vector lists, `negative.json` rows), so the gate reads its final inputs.
+  from the words before the length; none of the four taxed forms with both auditors generated at
+  `n2048-kmax1024` (`S` 0 and 1) and each refused by name; the test that used 18 as the unknown op moves to a free
+  number.
+- [ ] **Capacities, generated.** Every capacity the relations size themselves by (groups, `R_q`-linear rows,
+  evaluation equations, binary polynomials, exact norm blocks) is derived from the set's generated forms, the
+  largest of them, in the Rust relation and in the C oracle from the one generated source; none is a number
+  raised by hand. Test: every generated form at every set is inside every capacity on both sides (a test over the
+  generator's list, which fails when a form is added past one), and a shape one past the largest is refused by
+  both.
+- [ ] **Parameter records, per form and set, before any proof is trusted.** Each new ABDLOP spec gets its two
+  records in the set's directory, written by `make.sh` and its scripts as the taxed forms' are (the rule
+  "Parameter records" in [§6.1 of the taxed spec](../specs/2026-12-22-pqz-taxed-payment.md)): `e-s1.txt` and
+  `e-s0.txt`, for every form of `R_TXM2`, `R_TXS2` and `R_TX_TAX2` at every set that generates it.
+  `e_s0_set.py`'s expected relation count becomes the generator's count for the set (it differs at
+  `n2048-kmax1024`). Test: a case of `test_gen_set.py` as `tax_records_present`, which fails on a missing line and
+  on a failing one (one mutant each). **A form that misses a target at a set goes to the owner with the record's
+  numbers**: no generated file is edited and no parameter moves here.
+- Tests: rows 1, 2 (codec), 17 (PQZ line), and the two above. The statement vectors of every form are generated
+  here. **Pull forward here** every gate-script count the new relations change (relation count, vector lists,
+  `negative.json` rows), so the gate reads its final inputs.
 
 ### P2 — `pqzl`: `R_TXM2`, `R_TXS2` (SAU-0020, SAU-0022, SAU-0023)
 
 - [ ] Rust production prover, generic and specialised verifiers, wasm32, and the C oracle. Properties: C's row is
   the state's row on `pk_c` at the leg's window; groups of `S_AUD` or `S_AUD2` legs by `A`; hints per group as
-  SAU-0021's table; `e2_c` drawn last in the group; the equal-key guard before any ciphertext leaves; the claim of
-  equal bytes without C only where the grouping is the built one.
+  SAU-0021's table; `e2_c` drawn last in the group; the equal-key guard before any ciphertext leaves; ciphertexts
+  equal to the built form's only under the same group membership and accepted sampling counter (SAU-0022; at
+  `M = 4`, `A = 0` they differ at `n2048-kmax1024` and `n2304-kmax4096`); every form inside P1's capacities in Rust
+  and in the C oracle, its two records present and met.
 - Tests: rows 2, 3, 4 (PQZ). Mutants: C's copy at window 0 for every leg; group size `S_AUD` with `A = 1`; the
   equal-key guard off; digits of C's row untied from the payee's. Reports the measured proof and statement bytes of
   every form against task 0's figures and the two limits; a form past a limit returns to the owner. Proof vectors and negatives of both relations at
@@ -235,15 +269,17 @@ routing; every entry declared in the ABI.
 
 ### P3 — `pqzl`: `R_TX_TAX2` (SAU-0024)
 
-- [ ] The eight built forms each with C on the payee's leg; `S = 1` through the payment group's seed. Tests: rows 2,
-  3, 4 on the taxed forms; the form refused at `n2048-kmax1024` with both. Mutant: C made a reader of the fee group. Its vectors and
-  negatives generated here.
+- [ ] The eight built forms each with C on the payee's leg; `S = 1` through the payment group's seed; every form
+  inside P1's capacities on both sides, its two records present and met. Tests: rows 2, 3, 4 on the taxed forms;
+  the four forms with both refused at `n2048-kmax1024`, `S = 1` included. Mutant: C made a reader of the fee group.
+  Its vectors and negatives generated here.
 
 ### P4 — `pqzh`: the pool payout's circuit form (SAU-0026)
 
 - [ ] The note-out form with `pk_c`, `v_c`, in both pool hashes; ops 20 and 21; step A's op unchanged. Properties:
-  every built pool id refuses it; 48 hints. Tests: rows 2, 7 (core half). Mutant: the row tying `v_c` to the digits
-  dropped. The pool vectors with C generated here; the measured proof and input bytes reported as in P2.
+  every built pool id refuses it; 48 hints with both auditors, 32 with C alone. Tests: rows 2, 7 (core half).
+  Mutant: the row tying `v_c` to the digits dropped. The pool vectors with C generated here; the measured proof and
+  input bytes reported as in P2.
 
 ### P5 — `pqz-ffi`: encryption, openings, guards, verify (SAU-0023, SAU-0024, SAU-0026, SAU-0050)
 
