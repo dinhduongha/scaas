@@ -40,7 +40,8 @@ TASKS["2"] = [
         "class-by-name",
         [(_T, "POOL_CONFIRMS.iter().find(|(c, _)| *c == sdk)", "POOL_CONFIRMS.iter().find(|_| false)")],
         _M,
-        "(its SDK call \"Confidential::zether_anon_dedications_confirm\")",
+        # the first listed command whose call's name does not say its class
+        "(its SDK call \"Op::resend_linked\")",
     ),
     (
         "revise-class-not-op",

@@ -17,5 +17,5 @@ TASKS["25a"] = [
         (_S, "    let tax = by.tax.as_ref().map(|t| {\n        json!({", '    if by.tax.as_ref().is_some_and(|t| (t.from_ua, t.send_counter) != (e.from, e.send_counter)) {\n        return Err("the tax record is another payment\'s".into());\n    }\n    let tax = by.tax.as_ref().map(|t| {\n        json!({'),
     ], _KEY, "the key unused"),
     ("auditor-read-above-bound-as-zero", [(_S, 'Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"aboveBound": true})),', 'Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"amount": "0"})),')], f"{_ZP} --test state auditor_read_reports_a_leg_above_the_bound", "aboveBound"),
-    ("auditor-read-hashes-the-sinks-key", [(_S, "let ua = (y_t != sink).then(|| hx(&ua_of::<B>(&y_t)));", "let ua = (y_t != sink || e.m == 1).then(|| hx(&ua_of::<B>(&y_t)));")], _SINK, "legs"),
+    ("auditor-read-hashes-the-sinks-key", [(_S, "let ua = (y_t != sink).then(|| hx(&ua_of::<B>(&y_t)));", "let ua = (y_t != sink || e.m == 1).then(|| hx(&ua_of::<B>(&y_t)));")], _SINK, "the pool is no recipient"),
 ]

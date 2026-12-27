@@ -274,7 +274,8 @@ pub fn flags(words: &[String]) -> Result<Flags, Error> {
         let name = w
             .strip_prefix("--")
             .filter(|n| !n.is_empty())
-            .ok_or_else(|| err(format!("a --flag, not {}", short(w))))?;
+            // the word itself is not quoted: a secret or a record typed without its flag
+            .ok_or_else(|| err(format!("word {} after the command is no --flag", i + 1)))?;
         let (name, inline) = match name.split_once('=') {
             Some((n, v)) => (n, Some(v.to_string())),
             None => (name, None),

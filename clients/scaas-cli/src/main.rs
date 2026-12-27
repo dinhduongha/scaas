@@ -696,7 +696,6 @@ fn records(cx: &mut Cx, line: &mut Line) -> Result<(), Fail> {
         };
         let v = serde_json::from_str(&text).map_err(|_| no(n, "the file is not JSON"))?;
         line.map.insert(n.to_string(), v);
-        line.from_file = true;
     }
     Ok(())
 }
@@ -1404,8 +1403,6 @@ struct Line {
     call: String,
     map: serde_json::Map<String, Value>,
     fds: Vec<(String, String)>,
-    /// a record came from a file or stdin: no value of it in a refusal
-    from_file: bool,
     sink: Sink,
 }
 
@@ -1440,6 +1437,9 @@ fn sink(line: &mut Line) -> Result<(), Fail> {
     Ok(())
 }
 
+/// Said of words that name no command, which are not quoted: a secret typed without its flag stands where a command does.
+const NO_COMMAND: &str = "no such command: `scaas commands` lists them";
+
 /// The user profile's own descriptors: they name and open it, so they go before the command.
 const PROFILE_FDS: &[&str] = &["profile-name", "profile-passphrase"];
 
@@ -1457,10 +1457,10 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         .ok_or_else(|| Fail::cli("UnknownCommand", "no command"))?;
     let (call, flags) = rest
         .split_first()
-        .ok_or_else(|| Fail::cli("UnknownCommand", group.as_str()))?;
+        .ok_or_else(|| Fail::cli("UnknownCommand", NO_COMMAND))?;
     let cmd = format!("{group} {call}");
     if calls::describe(&cmd).is_none() {
-        return Err(Fail::cli("UnknownCommand", cmd));
+        return Err(Fail::cli("UnknownCommand", NO_COMMAND));
     }
     let (map, fds) = flex::flags(flags)?;
     let own = calls::secrets(&cmd);
@@ -1483,7 +1483,6 @@ fn parse_line(words: &[String]) -> Result<Line, Fail> {
         call: call.clone(),
         map,
         fds,
-        from_file: false,
         sink: Sink::Print,
     })
 }
@@ -1495,12 +1494,19 @@ async fn run_one(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
         open_sdk(cx).await?;
     }
     cx.fds = line.fds;
+    let record = !calls::records(&line.cmd).is_empty();
     let out = calls::dispatch(cx, &line.cmd, line.map)
         .await
         .map_err(|f| match f {
-            // a type's refusal quotes the value; a field's name may be said
-            Fail::Cli("Argument", d) if line.from_file && !d.contains(" field `") => {
-                Fail::cli("Argument", "a value of the file is not of its field's type")
+            // a type's refusal quotes the value, which may be a record's salt in another field; a field's name may be said, and
+            // what the command itself says of a flag
+            Fail::Cli("Argument", d)
+                if record && !d.starts_with("--") && !d.contains(" field `") =>
+            {
+                Fail::cli(
+                    "Argument",
+                    "a value of the record is not of its field's type",
+                )
             }
             f => f,
         })?;
@@ -1525,6 +1531,8 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
         let Some(opt) = a.strip_prefix("--") else {
             break;
         };
+        // what a refusal may say of the word: `--<name>=<value>` is no form of these options, and the value may be a secret
+        let named = opt.split_once('=').map_or(opt, |(n, _)| n);
         let mut val = || {
             i += 1;
             args.get(i)
@@ -1545,7 +1553,7 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
                     .iter()
                     .any(|(c, _, _)| calls::secrets(c).contains(&n))
                 {
-                    return Err(Fail::cli("UnknownFlag", format!("--{opt}")));
+                    return Err(Fail::cli("UnknownFlag", format!("--{named}")));
                 }
                 let v = val()?;
                 g.fds.push((n.to_string(), v));
@@ -1555,7 +1563,7 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
             "as" => g.name = Some(val()?),
             "json" => g.json = true,
             "yes" => g.yes = true,
-            _ => return Err(Fail::cli("UnknownFlag", format!("--{opt}"))),
+            _ => return Err(Fail::cli("UnknownFlag", format!("--{named}"))),
         }
         i += 1;
     }
@@ -1806,7 +1814,9 @@ async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Res
         if line.trim().is_empty() {
             continue;
         }
-        let words: Vec<String> = serde_json::from_str(&line)?;
+        // not quoted either: the line is the user's text
+        let words: Vec<String> = serde_json::from_str(&line)
+            .map_err(|_| Fail::cli("Argument", "a line is one JSON list of words"))?;
         // `--as <name>` before the command names what it returns
         let (name, words) = match words.split_first() {
             Some((a, r)) if a == "--as" => match r.split_first() {

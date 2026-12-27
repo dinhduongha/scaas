@@ -63,7 +63,7 @@ TASKS["14"] = [
     ),
     (
         "deposit-copy-answered-absent",
-        [(_CMD, '"amount": copy_json(copy)})', '"amount": { let _ = copy; json!("absent") }})')],
+        [(_CMD, '"amount": copy_json(copy)})', '"amount": copy_json(match copy { _ => super::link::LinkCredit::Absent })})')],
         _AUDIT,
         '"amount": String("absent")',
     ),

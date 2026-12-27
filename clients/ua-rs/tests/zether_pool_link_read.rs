@@ -513,7 +513,8 @@ fn auditor_read_of_a_hidden_deposit_names_no_recipient() {
     let o = a.call("auditorRead", v.to_string().as_bytes()).unwrap();
     let o: Value = serde_json::from_str(&o).unwrap();
     assert_eq!(o["entryRef"], json!(h32(&r)));
-    assert_eq!(o["legs"], json!([{"toUA": null, "amount": "250"}]));
+    let legs = json!([{"toUA": null, "amount": "250"}]);
+    assert_eq!(o["legs"], legs, "the pool is no recipient");
 }
 
 /// ZAP-0074: a copy left out under `FULL`, half a copy, any read under `NONE`, and words that do not belong together are

@@ -54,6 +54,9 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **A record that holds a salt** (a taxed payment's reference, an invoice, a credit) is given as `--<name>-file <path>`, a file
   its owner alone can open (`FileUnreadable` else), or `--<name>-file -` for stdin, whose confirm is then answered on the
   terminal or by `--yes`; an inline value that holds a `salt` is `Argument`, the value not echoed.
+- **A refusal quotes no secret that was typed** (test `no_secret_flag_exists`, `salt_never_in_a_flag`): of `--<name>=<value>`
+  before the group it says the name alone, of a word with no flag or of one that names no command nothing, and of a value of the
+  wrong type in a record that can hold a salt nothing. The process list of the machine has shown the words already.
 - **Options** before the group: `--data-dir <dir>` (the profile root, §5), `--profile <name>`, `--profile-hidden`,
   `--profile-hidden-match <match>`, a secret's descriptor `--<name>-fd <n>` (`--profile-passphrase-fd`, `--profile-name-fd`,
   `--passphrase-fd`, …; §4), `--chain-profiles <file>` (a `dev-chain-profiles` build only),

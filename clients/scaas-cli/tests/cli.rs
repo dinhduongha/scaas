@@ -434,6 +434,35 @@ fn no_secret_flag_exists() {
     );
     assert!(!o.status.success());
     assert!(err(&o).contains("Argument"), "{}", err(&o));
+    // nor is it quoted in the refusal, in either form: `=` for a space, no flag before it, before the command and after it
+    let given = format!("--passphrase={PASS}");
+    let fd = format!("--passphrase={PASS}-fd");
+    let own = format!("--vault-passphrase={PASS}");
+    let lines: [(&[&str], &str); 8] = [
+        (&[&given, "vault", "seeds"], "UnknownFlag"),
+        (&[&fd, "3", "vault", "seeds"], "UnknownFlag"),
+        (&["--passphrase", PASS, "vault", "seeds"], "UnknownFlag"),
+        (&["vault", "generate", "--label", "a", &own], "Argument"),
+        (&["vault", "generate", "--label", "a", PASS], "Argument"),
+        (&["vault", "generate", PASS], "Argument"),
+        (&["--yes", PASS, "vault", "seeds"], "UnknownCommand"),
+        (&["vault", PASS], "UnknownCommand"),
+    ];
+    for (line, want) in lines {
+        for form in [&["--data-dir", dd][..], &["--data-dir", dd, "--json"]] {
+            let o = run(&[form, line].concat(), "", &[]);
+            let said = out(&o) + &err(&o);
+            assert!(!o.status.success() && said.contains(want), "{said}");
+            assert!(!said.contains("river-otter"), "a secret is quoted: {said}");
+        }
+    }
+    let line = serde_json::json!(PASS).to_string() + "\n";
+    let o = run(&["--data-dir", dd, "--json", "session"], &line, &[]);
+    let said = out(&o) + &err(&o);
+    assert!(
+        said.contains("Argument") && !said.contains("river-otter"),
+        "{said}"
+    );
     protect(dd);
     let o = run(
         &[
@@ -4327,7 +4356,8 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
 #[test]
 fn salt_never_in_a_flag() {
     let w = World::new("salt");
-    let digits = &SALT[2..];
+    // its first digits: a refusal's text is cut, so the whole salt is in none
+    let digits = &SALT[2..10];
     let quiet = |o: &Output, what: &str| {
         let said = out(o) + &err(o);
         assert!(!said.contains(digits), "{what}: the salt is shown: {said}");
@@ -4400,19 +4430,33 @@ fn salt_never_in_a_flag() {
         ran(&run(&[], &[&file, &f], ""), before);
         let before = w.asked();
         ran(&run(&["--yes"], &[&file, "-"], &text), before);
-        // a value of another type is not quoted
-        let mut bad = record.clone();
-        bad[match name {
+        // a value of another type is not quoted, from a file or inline, nor is a word that no flag names
+        let field = match name {
             "payment" => "account",
             "credit" => "tax_class",
             "meant" => "class",
             "req" => "valid_blocks",
             _ => "signed",
-        }] = SALT.into();
-        let f = w.file("bad", &bad.to_string(), 0o600);
-        let o = run(&[], &[&file, &f], "");
+        };
+        let mut bad = record.clone();
+        bad[field] = SALT.into();
+        let bad = w.file("bad", &bad.to_string(), 0o600);
+        let inline = format!("{flag}.{field}");
+        for extra in [&[&file[..], &bad][..], &[&inline, SALT], &[SALT]] {
+            let o = run(&[], extra, "");
+            quiet(&o, &what);
+            assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
+        }
+        // the form for a person says no more than the JSON one
+        let plain: Vec<&str> = (w.base.iter().map(String::as_str))
+            .filter(|a| *a != "--json")
+            .chain(cmd.iter().copied())
+            .chain([&flag[..], &text])
+            .collect();
+        let o = run_by("setsid -w ", &plain, "", &[], &[]);
         quiet(&o, &what);
-        assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
+        let want = format!("error: Argument --{name}: holds a salt");
+        assert!(err(&o).contains(&want), "{what}: {}", err(&o));
         // stdin that gave the record answers no confirm, and in a session it carries the commands
         let before = w.asked();
         if cmd[1].starts_with("prepare") || cmd[1].ends_with("-pay") {

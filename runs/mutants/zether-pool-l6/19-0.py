@@ -2,6 +2,7 @@
 # Task 19 Step 0 (a record input from a file, no salt in a flag).
 _S = cli_test("salt_never_in_a_flag")
 _MAIN = f"{CLI}/src/main.rs"
+_TYPED = cli_test("no_secret_flag_exists")
 TASKS["19-0"] = [
     (
         "salt-inline-accepted",
@@ -20,6 +21,32 @@ TASKS["19-0"] = [
         ],
         _S,
         "the salt is shown",
+    ),
+    (
+        "inline-value-of-another-type-quoted",
+        [
+            (_MAIN, "let record = !calls::records(&line.cmd).is_empty();", "let record = line.map.values().all(|v| v.as_object().is_none_or(|m| m.len() > 1));"),
+        ],
+        _S,
+        "the salt is shown",
+    ),
+    (
+        "word-without-a-flag-quoted",
+        [(f"{CLI}/src/flex.rs", 'format!("word {} after the command is no --flag", i + 1)', 'format!("a --flag, not {}", short(w))')],
+        _TYPED,
+        "a secret is quoted",
+    ),
+    (
+        "option-refused-with-its-value",
+        [(_MAIN, "let named = opt.split_once('=').map_or(opt, |(n, _)| n);", "let named = opt;")],
+        _TYPED,
+        "a secret is quoted",
+    ),
+    (
+        "unknown-command-quoted",
+        [(_MAIN, 'return Err(Fail::cli("UnknownCommand", NO_COMMAND));', 'return Err(Fail::cli("UnknownCommand", cmd));')],
+        _TYPED,
+        "a secret is quoted",
     ),
     (
         "file-input-unbounded",

@@ -7,7 +7,7 @@ _IF = "    if unbuilt && !r.read.covers(ask) {\n"
 _TAKE = "        now.take_keys(&build_read(sdk, chain, token, ask).await?)?;\n"
 
 TASKS["nokey"] = [
-    ("published-key-not-read-again", [(_READ, _IF, "    if false && unbuilt && !r.read.covers(ask) {\n")], _AGAIN, "built: false"),
+    ("published-key-not-read-again", [(_READ, _IF, "    if false && unbuilt && !r.read.covers(ask) {\n")], _AGAIN, "other requests than the first read's"),
     ("read-again-beside-an-operation", [(_READ, _IF, "    if (unbuilt || true) && !r.read.covers(ask) {\n")], _AGAIN, "built: true"),
     (
         "read-again-beside-a-notes-operation",
@@ -19,7 +19,7 @@ TASKS["nokey"] = [
         "missing-version-covers",
         [(_READ, "to.all(|ua| self.kem_version(ua).is_some())", "to.all(|_| true)")],
         _AGAIN,
-        "right: \"TaxReadUnconfirmed\"",
+        "other requests than the first read's",
     ),
     (
         "payees-key-asked-alone",
@@ -31,7 +31,8 @@ TASKS["nokey"] = [
         "whole-new-read-taken",
         [(_READ, _TAKE, "        now = build_read(sdk, chain, token, ask).await?;\n")],
         _FROM_A_NOTE,
-        "NET_BELOW_MIN",
+        # the later read's class and rate, taken beside its key
+        "TAX_ABOVE_CAP",
     ),
     (
         "no-key-names-the-payee-always",
