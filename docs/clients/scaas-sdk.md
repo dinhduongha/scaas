@@ -424,7 +424,9 @@ signature: one of the account committed since the prepare makes it `PreparedStal
 once that one ended). Two submitted at the same moment, and what another wallet of the same key sent, are the contract's to refuse:
 gas is lost, never funds. An `imported` operation holds until the final block has passed its nonce or its deadline, or until
 `Op::follow_imported` and then `Op::state` read its end. The owner's roll-over sent directly has no lane: it holds until its own
-transaction is final or replaced, or its last block passed; where the row keeps no transaction, until `accSeq` moved. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
+transaction is final or replaced, or its last block passed; where the row keeps no transaction, until `accSeq` moved. Any other
+operation without a lane, none of which the SDK prepares today, holds until one of the first two; one that names no last block, until its
+transaction is. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
 `Op::deadline` until when the operation may land (OPL-0008). A user profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.

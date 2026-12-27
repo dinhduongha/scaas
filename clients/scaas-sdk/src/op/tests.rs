@@ -1971,6 +1971,94 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
+/// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has
+/// passed or its own transaction is final, and never makes the debit an error. None of these is prepared by the SDK today, so
+/// each row is made by hand. The word at Zether's counters is moved: read for a PQZ row, it would end it.
+#[cfg(all(feature = "pqz", feature = "zether"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_without_a_lane_holds_until_its_last_block() {
+    use super::row::{Ends, PoolRow};
+    use crate::confidential::{hold, words};
+    // an entry the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout, and a test that a
+    // landed one stops holding
+    for name in ["UAPqzPoolDepositHidden", "PqzRollOver"] {
+        let planned = crate::surface::PLANNED.contains(&(name, "pqz"));
+        assert!(planned, "{name} is prepared now: give it its counter");
+    }
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    sent_txs(&t, 1).await;
+    let sent = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    let ua = [0x2a; 32];
+    let account = words::map_slot(&ua, &words::add(&zether_prover::state::ROOT, 8));
+    let counters = (TOKEN.to_lowercase(), hex(&words::add(&account, 4)));
+    t.chain
+        .lock()
+        .unwrap()
+        .storage
+        .insert(counters, hex(&[0xff; 32]));
+    let last = t.chain.lock().unwrap().finalized + 5;
+    let deposit = PoolRow {
+        paid: None,
+        ends: Ends::Deposit {
+            ua: hex(&ua),
+            label: hex(&[1; 32]),
+            leaf: hex(&[2; 32]),
+            hidden: true,
+            counter: 0,
+        },
+        from: (0, 0),
+        until: last,
+        attempt: None,
+    };
+    let (one, until) = (hex(&ua), last.to_string());
+    let roll = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3"});
+    let signed = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3", "skip": [], "validUntilBlock": until});
+    let batch = serde_json::json!({"uas": [one]});
+    for (kind, entry, message, pool, ends) in [
+        ("pqz", "mtxRollOver", &roll, None, false),
+        ("pqz", "mtxRollOverSigned", &signed, None, true),
+        ("pqz", "mtxPoolDepositHidden", &batch, Some(deposit), true),
+        ("zether", "mtxRollOver", &roll, None, false),
+        ("zether", "mtxRollOverBatch", &batch, None, false),
+    ] {
+        let mut row = sent.clone();
+        (row.kind, row.entry, row.message) = (kind.into(), entry.into(), message.clone());
+        (row.from, row.pool, row.state) = (String::new(), pool, "imported".into());
+        (row.tx_id, row.payer, row.tx_nonce) = (None, None, None);
+        let held = |r: state::Row, at: u64| {
+            let (sdk, chain, ua) = (t.sdk.clone(), t.chain.clone(), ua);
+            async move {
+                {
+                    let mut c = chain.lock().unwrap();
+                    (c.finalized, c.head) = (at, at.max(c.head));
+                }
+                state::put(&sdk, &r).await.unwrap();
+                let token: [u8; 20] = unhex(TOKEN).unwrap().try_into().unwrap();
+                let lane = Some(alloy::primitives::U256::ZERO);
+                let held = hold::debit(&sdk, &r.chain, (&token, &r.kind), &ua, lane).await;
+                held.unwrap().live().0.len() == 1
+            }
+        };
+        assert!(held(row.clone(), last).await, "{kind} {entry}: in flight");
+        let after = held(row.clone(), last + 1).await;
+        assert_eq!(after, !ends, "{kind} {entry}: after its last block");
+        if row.pool.is_none() {
+            (row.tx_id, row.payer) = (sent.tx_id.clone(), sent.payer.clone());
+            row.tx_nonce = sent.tx_nonce;
+            assert!(held(row.clone(), last).await, "{kind} {entry}: sent");
+            let id = sent.tx_id.clone().unwrap();
+            t.chain.lock().unwrap().receipts.insert(id.clone(), true);
+            let after = held(row, last).await;
+            assert!(!after, "{kind} {entry}: its transaction is final");
+            t.chain.lock().unwrap().receipts.remove(&id);
+        }
+    }
+}
+
 /// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
 /// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
 /// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the

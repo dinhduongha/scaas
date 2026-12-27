@@ -226,7 +226,13 @@ TASKS["NOTHING"] = [
     ),
     (
         "a-false-head-shown-live-by-the-next-scan",
-        [(NOTES, "(l.at.is_some() || l.entry.is_some_and(|(at, _)| at >= c.next))", "l.entry.is_some_and(|(at, _)| at >= c.next)")],
+        [
+            (
+                NOTES,
+                "(l.at.is_some() || l.entry.is_some_and(|(at, _)| at >= c.next))",
+                "l.entry.is_some_and(|(at, _)| at >= c.next)",
+            )
+        ],
         HEAD,
         "assertion `left == right` failed: 2, spent false",
     ),
@@ -238,7 +244,7 @@ TASKS["NOTHING"] = [
     ),
     (
         "a-waiting-line-keeps-its-live-value",
-        [(NOTES, _LIVE, "S::Waiting => amount(fld(line, \"liveV\")),")],
+        [(NOTES, _LIVE, 'S::Waiting => amount(fld(line, "liveV")),')],
         REFUSED,
         "assertion `left == right` failed",
     ),
@@ -338,7 +344,13 @@ TASKS["HOLD"] = [
     ),
     (
         "hold-refuses-its-own-retry",
-        [(PREPARED, "            && !r.committed.iter().any(retry)\n", "            && (true || r.committed.iter().any(retry))\n")],
+        [
+            (
+                PREPARED,
+                "            && !r.committed.iter().any(retry)\n",
+                "            && (true || r.committed.iter().any(retry))\n",
+            )
+        ],
         hold("a_retry_a_rebuild_and_a_cancel_pass_the_hold"),
         "the same message",
     ),
@@ -362,7 +374,13 @@ TASKS["HOLD"] = [
     ),
     (
         "roll-over-holds-nothing",
-        [(_H, "        (_, Debit) | (Roll | OwnRoll, OwnRoll) => true,", "        (Debit, Debit) => true,\n        (Roll | OwnRoll, Debit | OwnRoll) => false,")],
+        [
+            (
+                _H,
+                "        (_, Debit) | (Roll | OwnRoll, OwnRoll) => true,",
+                "        (Debit, Debit) => true,\n        (Roll | OwnRoll, Debit | OwnRoll) => false,",
+            )
+        ],
         hold("a_held_roll_over_holds_a_debit"),
         'left: "Ok"',
     ),
@@ -374,13 +392,19 @@ TASKS["HOLD"] = [
     ),
     (
         "roll-over-account-from-the-sender",
-        [(_H, "        (Class::Debit, _) => vec![from.to_ascii_lowercase()],", "        (_, None) => vec![from.to_ascii_lowercase()],\n        (Class::Debit, _) => vec![from.to_ascii_lowercase()],")],
+        [
+            (
+                _H,
+                "        (Class::Debit, _) => vec![from.to_ascii_lowercase()],",
+                "        (_, None) => vec![from.to_ascii_lowercase()],\n        (Class::Debit, _) => vec![from.to_ascii_lowercase()],",
+            )
+        ],
         hold("a_roll_over_holds_the_account_it_rolls"),
         'left: "Ok"',
     ),
     (
         "direct-roll-over-ended-by-another-s",
-        [(_H, "    if !sent && field(", "    if field(")],
+        [(_H, "Some((now, true)) if !sent =>", "Some((now, true)) =>")],
         hold("a_direct_roll_over_holds_until_its_own_end"),
         "another's moved it",
     ),
@@ -389,6 +413,24 @@ TASKS["HOLD"] = [
         [(_H, "TxState::Final { number, .. } => return Ok(Some(number)),", "TxState::Final { .. } => {}")],
         hold("a_direct_roll_over_holds_until_its_own_end"),
         "true final",
+    ),
+    (
+        "pqz-row-read-by-zether-s-words",
+        [(_H, '    if row.kind != "zether" {\n', "    if false {\n")],
+        hold("op::tests::a_row_without_a_lane_holds_until_its_last_block", "--lib"),
+        "pqz mtxPoolDepositHidden: in flight",
+    ),
+    (
+        "row-without-a-counter-refused",
+        [(_H, "            _ => return Ok(None),\n", "            _ => return Err(SdkError::Internal),\n")],
+        hold("op::tests::a_row_without_a_lane_holds_until_its_last_block", "--lib"),
+        "Internal",
+    ),
+    (
+        "last-block-not-asked",
+        [(_H, "until.is_some_and(|last| now > last)", "until.is_some_and(|last| now > last && false)")],
+        hold("op::tests::a_row_without_a_lane_holds_until_its_last_block", "--lib"),
+        "after its last block",
     ),
     (
         "hold-not-asked-at-submit",

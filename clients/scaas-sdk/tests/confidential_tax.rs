@@ -900,7 +900,9 @@ async fn tax_warns_a_payment_on_its_way() {
     let mut other = w.pay("b");
     other.batch = "1".into();
     assert_eq!(code(pay(&w, other.clone()).await), "LaneCommitted");
-    w.all(|c| drop(c.lock().unwrap().nonces.insert(TOKEN.into(), 1)));
+    w.all(|c| {
+        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    });
     pay(&w, other).await.unwrap();
 }
 

@@ -9,9 +9,12 @@ use super::words::PURPOSE;
 use crate::op::follow::attempts;
 use crate::op::row::Ends;
 use crate::op::state::{self, Row};
-use crate::op::{dec, envelope, evm, final_block, hex, nonce_call, unhex, Kept, OpState, Prepared};
-use crate::{Sdk, SdkError};
+use crate::op::{
+    dec, envelope, evm, final_block, final_number, hex, nonce_call, unhex, Kept, OpState, Prepared,
+};
+use crate::{ChainProfile, Sdk, SdkError};
 use alloy::primitives::{Address, U256};
+use scaas_rpc::evm::{EvmPool, TxState};
 use scaas_rpc::pool::ReadError;
 use serde_json::Value;
 use std::sync::Arc;
@@ -271,15 +274,12 @@ async fn compared(sdk: &Arc<Sdk>, next: &Next) -> Result<Held, SdkError> {
 /// roll-over sent directly, which no event names; and for the block that another took its nonce in.
 async fn passed(sdk: &Sdk, row: &Row) -> Result<Option<u64>, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, &row.chain)?;
+    if row.from.is_empty() {
+        return laneless(&pool, &chain_profile, row).await;
+    }
     let choice = final_block(&chain_profile);
     let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
     let pool = &pool;
-    if row.from.is_empty() {
-        #[cfg(feature = "zether")]
-        return counted(pool, choice, contract, row).await;
-        #[cfg(not(feature = "zether"))]
-        return Ok(None);
-    }
     let call = nonce_call(
         &row.kind,
         &unhex(&row.from)?,
@@ -300,55 +300,89 @@ async fn passed(sdk: &Sdk, row: &Row) -> Result<Option<u64>, SdkError> {
     Ok((row.valid_until < time).then_some(0))
 }
 
-/// [`passed`] of a Zether row without a lane. A roll-over its owner sent directly ends by its own transaction, and nothing lands
-/// after its last block; `accSeq`, which another's roll-over moves too, is asked only where the row keeps no transaction. A pool's
-/// deposit goes out by a relayer: its proof's `sendCounter` stands for the nonce.
-#[cfg(feature = "zether")]
-async fn counted(
-    pool: &scaas_rpc::evm::EvmPool,
-    choice: scaas_rpc::pool::BlockChoice,
-    contract: Address,
+/// [`passed`] of a row without a lane, of any entry: nothing lands after its last block, and one sent directly ends by its own
+/// transaction. Only Zether's two such entries have a counter to ask instead of a nonce ([`counter`]); every other row, none of
+/// which the SDK prepares today, is held until one of the first two ends it, and one that names no last block until its
+/// transaction does.
+async fn laneless(
+    pool: &EvmPool,
+    chain_profile: &ChainProfile,
     row: &Row,
 ) -> Result<Option<u64>, SdkError> {
-    use super::read::{field, ns};
-    use scaas_rpc::evm::TxState;
-    let word = |k: &str| {
-        let n = row.message.get(k).ok_or(SdkError::Internal)?;
-        u64::try_from(dec(n)?).map_err(|_| SdkError::Internal)
-    };
+    let choice = final_block(chain_profile);
     let mut sent = false;
-    let (label, ua, was, until) = match &row.pool {
-        Some(p) => match &p.ends {
-            Ends::Deposit { ua, counter, .. } => {
-                ("acct[U].sendCounter", ua.as_str(), *counter, p.until)
-            }
+    // a pool's entry is followed by its own records, its transaction among them
+    if let (None, Some(id), Some(payer), Some(nonce)) =
+        (&row.pool, &row.tx_id, &row.payer, row.tx_nonce)
+    {
+        sent = true;
+        let id = id.parse().map_err(|_| SdkError::Internal)?;
+        let payer = payer.parse().map_err(|_| SdkError::Internal)?;
+        match pool.tx_state(id, payer, nonce, choice).await? {
+            TxState::Final { number, .. } => return Ok(Some(number)),
+            TxState::Replaced { .. } => return Ok(Some(0)),
+            _ => {}
+        }
+    }
+    let until = match &row.pool {
+        Some(p) => Some(p.until),
+        None => match row.message.get("validUntilBlock") {
+            Some(n) => Some(u64::try_from(dec(n)?).unwrap_or(u64::MAX)),
+            None => None,
+        },
+    };
+    let now = match counter(pool, choice, row).await? {
+        Some((now, true)) if !sent => return Ok(Some(now)),
+        Some((now, _)) => now,
+        None => final_number(pool, chain_profile).await?,
+    };
+    Ok(until.is_some_and(|last| now > last).then_some(0))
+}
+
+/// The final block's number, and whether at it the account's counter is past the one that `row`, without a lane, is made at. A
+/// pool's deposit goes out by a relayer: its proof's `sendCounter` stands for the nonce. The owner's direct roll-over signs
+/// `accSeq`; another's roll-over moves it too, so [`laneless`] asks it only where the row keeps no transaction. `None`: not one of
+/// these two, a PQZ row above all, whose words are not laid out as Zether's.
+#[cfg(feature = "zether")]
+async fn counter(
+    pool: &EvmPool,
+    choice: scaas_rpc::pool::BlockChoice,
+    row: &Row,
+) -> Result<Option<(u64, bool)>, SdkError> {
+    if row.kind != "zether" {
+        return Ok(None);
+    }
+    let (label, ua, was) = match row.pool.as_ref().map(|p| &p.ends) {
+        Some(Ends::Deposit { ua, counter, .. }) => ("acct[U].sendCounter", ua.as_str(), *counter),
+        Some(_) => return Ok(None),
+        None => match (row.message.get("ua"), row.message.get("accSeq")) {
+            (Some(ua), Some(seq)) => (
+                "acct[U].accSeq",
+                ua.as_str().ok_or(SdkError::Internal)?,
+                u64::try_from(dec(seq)?).map_err(|_| SdkError::Internal)?,
+            ),
             _ => return Ok(None),
         },
-        None => {
-            if let (Some(id), Some(payer), Some(nonce)) = (&row.tx_id, &row.payer, row.tx_nonce) {
-                sent = true;
-                let id = id.parse().map_err(|_| SdkError::Internal)?;
-                let payer = payer.parse().map_err(|_| SdkError::Internal)?;
-                match pool.tx_state(id, payer, nonce, choice).await? {
-                    TxState::Final { number, .. } => return Ok(Some(number)),
-                    TxState::Replaced { .. } => return Ok(Some(0)),
-                    _ => {}
-                }
-            }
-            let ua = row.message.get("ua").and_then(Value::as_str);
-            let (seq, until) = (word("accSeq")?, word("validUntilBlock")?);
-            ("acct[U].accSeq", ua.ok_or(SdkError::Internal)?, seq, until)
-        }
     };
     let ua: super::words::W = unhex(ua)?.try_into().map_err(|_| SdkError::Internal)?;
+    let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
     // the counters' word, the fifth of the account
-    let slot = &super::words::add(&super::words::map_slot(&ua, &ns("acct[U].accC")?), 4);
+    let account = super::words::map_slot(&ua, &super::read::ns("acct[U].accC")?);
+    let slot = &super::words::add(&account, 4);
     let read = |at| async move { super::words::word(pool, &at, contract, slot).await };
     let a = pool.read_at_block(choice, PURPOSE, read).await?;
-    if !sent && field(&a.value, label)? > was {
-        return Ok(Some(a.number));
-    }
-    Ok((a.number > until).then_some(0))
+    Ok(Some((a.number, super::read::field(&a.value, label)? > was)))
+}
+
+/// Without Zether no row without a lane has a counter to ask.
+#[cfg(not(feature = "zether"))]
+#[allow(clippy::unused_async)] // the shape of the other
+async fn counter(
+    _: &EvmPool,
+    _: scaas_rpc::pool::BlockChoice,
+    _: &Row,
+) -> Result<Option<(u64, bool)>, SdkError> {
+    Ok(None)
 }
 
 #[cfg(test)]
