@@ -27,7 +27,7 @@ use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, holder, holder_ua, ns};
 use crate::confidential::words::{be, map_slot, pad, word, PURPOSE};
 use crate::line::{each, malformed, read_one};
-use crate::op::{addr20, evm, KeyRef};
+use crate::op::{addr20, evm, final_block, KeyRef};
 use crate::text::hex;
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
@@ -714,14 +714,14 @@ fn link_calls(at: &Locator, direct: bool, input: &[u8]) -> Vec<(Evidence, bool)>
         .collect()
 }
 
-/// What the link transactions of the keys `wanted` hold, looked for in blocks `from` to `to` in their order. A range or a
-/// transaction no node of the list serves is left out: its links stay unread.
+/// What the link transactions of the keys `wanted` hold, looked for in blocks `from` to `to` in their order, each request at the
+/// chain profile's final block `fin`. A range or a transaction no node of the list serves is left out: its links stay unread.
 // ponytail: from the caller's block each time, about 10,000 blocks a request; a kept position if a long chain makes it slow
 async fn history(
     pool: &EvmPool,
     (chain_uid, token): (W, Address),
     mut wanted: BTreeSet<W>,
-    (from, to): (u64, u64),
+    (from, to, fin): (u64, u64, BlockChoice),
 ) -> BTreeMap<W, Vec<(Evidence, bool)>> {
     let filter = Filter::new()
         .address(token)
@@ -729,7 +729,7 @@ async fn history(
     let (filter, mut out, mut lo) = (&filter, BTreeMap::new(), from);
     while !wanted.is_empty() && lo <= to {
         let hi = to.min(lo.saturating_add(LOG_RANGE_MAX - 1));
-        let logs = read_one(pool, BlockChoice::Finalized, PURPOSE, |at| async move {
+        let logs = read_one(pool, fin, PURPOSE, |at| async move {
             pool.logs_at(&at, lo, hi, filter).await
         });
         for l in logs.await.unwrap_or_default() {
@@ -742,7 +742,7 @@ async fn history(
                 continue;
             }
             // the canonical block's own transaction, or this node does not serve it
-            let landed = read_one(pool, BlockChoice::Finalized, PURPOSE, |at| async move {
+            let landed = read_one(pool, fin, PURPOSE, |at| async move {
                 let t = pool.tx_by_hash_at(&at, tx).await?;
                 let there = pool.hash_at(&at, block).await? == hash;
                 t.filter(|t| there && t.block_hash == Some(hash))
@@ -786,8 +786,9 @@ async fn audit(
         token,
         ua: a.ua,
     };
+    let fin = final_block(&chain_profile);
     let (kept, was) = Kept::load(&on.at, &pool, true).await?;
-    let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
+    let Scanned { st, end } = super::scan::read(&reader, fin, &was, true).await?;
     let f = match end {
         Ok(f) => f,
         Err(e) => {
@@ -821,7 +822,7 @@ async fn audit(
         .collect();
     let mut epochs: BTreeMap<u64, W> = BTreeMap::new();
     for run in asked.chunks(RUN as usize) {
-        let words = read_one(&pool, BlockChoice::Finalized, PURPOSE, |at| {
+        let words = read_one(&pool, fin, PURPOSE, |at| {
             let pool = &pool;
             async move {
                 let at = &at;
@@ -863,7 +864,15 @@ async fn audit(
                 l.map(|e| (e.at.nullifier_key, vec![(e.clone(), false)]))
                     .collect()
             }
-            None => history(&pool, (on.chain_uid, token), missing, (r.from_block, block)).await,
+            None => {
+                history(
+                    &pool,
+                    (on.chain_uid, token),
+                    missing,
+                    (r.from_block, block, fin),
+                )
+                .await
+            }
         };
         held.extend(more);
     }

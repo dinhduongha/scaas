@@ -1324,6 +1324,34 @@ impl World {
             .await
             .unwrap();
     }
+    /// The same wallet on a chain that serves no `finalized` block: its chain profile's final block is 2 below the head.
+    pub(super) async fn by_depth(&mut self) {
+        {
+            let mut c = self.node.c.lock().unwrap();
+            let served = c.on_rpc.take().unwrap();
+            c.on_rpc = Some(Arc::new(move |c, r| {
+                let tag = r["method"] == "eth_getBlockByNumber" && r["params"][0] == "finalized";
+                match tag {
+                    true => Some(json!({ "result": null })),
+                    false => served(c, r),
+                }
+            }));
+        }
+        let (urls, classes) = ([&*self.node.url], [Class::Named]);
+        let (store, none) = (self.store.clone(), Default::default());
+        self.sdk = sdk_edited(
+            store,
+            (&urls, &classes),
+            Policy::Failover,
+            none,
+            vec![],
+            |p| p.finality = Finality::Depth(2),
+        )
+        .await;
+        let pass = Unlock::Passphrase(sec(PASS));
+        let v = self.sdk.vault();
+        v.unlock(self.r.seed.clone(), pass).await.unwrap();
+    }
     /// The same wallet over the gateways at `urls`, its pool not yet opened.
     pub(super) async fn over(&mut self, urls: &[String]) {
         self.over_at(urls, Default::default()).await;

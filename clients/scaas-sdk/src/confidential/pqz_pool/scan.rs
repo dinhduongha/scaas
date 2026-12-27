@@ -31,9 +31,10 @@ use crate::confidential::pool_asp::{over_window, LabelState};
 use crate::confidential::pool_shelf::{Scope, Shelf};
 use crate::confidential::words::{PURPOSE, W};
 use crate::events::PqzAnonNoteChange;
-use crate::op::{addr20, evm, hex, unhex, KeyRef};
+use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz_pool::{
     PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolRecordScope, POOL_ENTRY_IMPORTED,
     POOL_ENTRY_REOPENABLE, POOL_RECOVER_BLOBS_MAX, POOL_SCAN_MAX,
@@ -302,13 +303,14 @@ pub(crate) struct Read {
     pub end: Result<Facts, SdkError>,
 }
 
-/// The kept read `was` on to the end of every list: at the next source of PKR-0005's round, then through the list, at most
-/// [`super::pages::PINS`] pins in all.
+/// The kept read `was` on to the end of every list, at the chain profile's final block `fin`: at the next source of PKR-0005's round,
+/// then through the list, at most [`super::pages::PINS`] pins in all.
 ///
 /// To an `auditor` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
 /// are the same for every reader.
 pub(crate) async fn read(
     reader: &Reader<'_>,
+    fin: BlockChoice,
     was: &State,
     auditor: bool,
 ) -> Result<Read, SdkError> {
@@ -352,7 +354,9 @@ pub(crate) async fn read(
         // where that and this source's answers do not hold together, this source is asked once more without it
         let mut again = std::mem::take(&mut left);
         loop {
-            let mut stop = reader.at_source(&src, &mut st, &mut pins, auditor).await?;
+            let mut stop = reader
+                .at_source(fin, &src, &mut st, &mut pins, auditor)
+                .await?;
             if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {
                 stop = Stop::Untrue;
             }
@@ -1043,7 +1047,7 @@ async fn once(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
-    let Read { mut st, end } = read(&reader, &was, false).await?;
+    let Read { mut st, end } = read(&reader, final_block(&chain_profile), &was, false).await?;
     let f = match end {
         Ok(f) => f,
         Err(e) => {

@@ -774,11 +774,15 @@ impl Reader<'_> {
         Ok(a.await?.value?)
     }
 
-    /// What an issuance reads of the token at one final block, and where it `offers` a hidden payout the UA's own current key record at
+    /// What an issuance reads of the token at one block, the chain profile's final one `last`, and where it `offers` a hidden payout the UA's own current key record at
     /// the token's scope with the bundle that names it (PQP-0092). `PayoutBundleNotCurrent`: the UA has no such key.
-    pub(crate) async fn issuance(&self, offers: bool) -> Result<Issuance, SdkError> {
+    pub(crate) async fn issuance(
+        &self,
+        last: BlockChoice,
+        offers: bool,
+    ) -> Result<Issuance, SdkError> {
         let (pool, token) = (self.pool, self.token);
-        let a = pool.read_at_block(BlockChoice::Finalized, PURPOSE, |at| async move {
+        let a = pool.read_at_block(last, PURPOSE, |at| async move {
             let at = &at;
             let (config, _, space) = match self.config(at).await? {
                 Ok(c) => c,
@@ -877,9 +881,10 @@ impl Reader<'_> {
         })))
     }
 
-    /// `st` read on at the source `src`, to its end at one final block; `auditor`: as [`Self::facts`].
+    /// `st` read on at the source `src`, to its end at one block, the chain profile's final one `fin`; `auditor`: as [`Self::facts`].
     pub(crate) async fn at_source(
         &self,
+        fin: BlockChoice,
         src: &[usize],
         st: &mut State,
         pins: &mut u32,
@@ -894,7 +899,7 @@ impl Reader<'_> {
             let last = st.pos.at;
             let told = self
                 .pool
-                .read_at_block_from(BlockChoice::Finalized, PURPOSE, Source::These(src), |at| {
+                .read_at_block_from(fin, PURPOSE, Source::These(src), |at| {
                     self.facts(at, last, auditor)
                 })
                 .await;

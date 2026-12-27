@@ -2,15 +2,17 @@
 # Task 33: the auditor's calls, one guard removed a mutant.
 _AU = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 _PG = "clients/scaas-sdk/src/confidential/pqz_pool/pages.rs"
+_FT = "BlockChoice::Finalized"
+_AW = "audit::world_tests"
 
 
-def _t33(name):
+def _t33(name, of="audit::world_tests"):
     f = SDK_FEATURES + ",zether-anon,user-profile,vectors,test-hooks"
-    return sdk_test(f"--offline --lib confidential::pqz_pool::audit::world_tests::{name}", f), name
+    return sdk_test(f"--offline --lib confidential::pqz_pool::{of}::{name}", f), name
 
 
-def _m33(name, edits, test):
-    run, says = _t33(test)
+def _m33(name, edits, test, of="audit::world_tests"):
+    run, says = _t33(test, of)
     return (name, edits, run, says)
 
 
@@ -82,7 +84,7 @@ TASKS["33"] = [
     ),
     _m33(
         "kept-evidence-asked-again",
-        [(_AU, "            had.insert(k);\n", "")],
+        [(_AU, "            had.insert(k);\n", "            had.insert([0; 32]);\n")],
         "auditor_reads_a_linked_withdraw",
     ),
     _m33(
@@ -100,5 +102,41 @@ TASKS["33"] = [
         "import-reads-the-history",
         [(_AU, "audit(&sdk, &req, Some(&given)).await", "{ let _ = given; audit(&sdk, &req, None).await }")],
         "exported_evidence_is_verified_then_kept",
+    ),
+    *(
+        _m33(f"{n}-at-the-finalized-tag", [(f, a, b)], f"{t}_without_a_finalized_tag", of)
+        for n, f, a, b, of, t in (
+            (
+                "scan",
+                _PG,
+                ".read_at_block_from(fin, ",
+                ".read_at_block_from(BlockChoice::Finalized, ",
+                "scan::tests",
+                "scan",
+            ),
+            (
+                "issuance",
+                _PG,
+                "read_at_block(last, PURPOSE",
+                "read_at_block(BlockChoice::Finalized, PURPOSE",
+                "receive::tests",
+                "issuance_read",
+            ),
+            *(
+                (
+                    f"audit-{w}",
+                    _AU,
+                    f"let {w} = read_one({p}, fin,",
+                    f"let {w} = read_one({p}, {_FT},",
+                    _AW,
+                    f"audit_{t}_read",
+                )
+                for w, p, t in (
+                    ("logs", "pool", "history"),
+                    ("landed", "pool", "history"),
+                    ("words", "&pool", "epochs"),
+                )
+            ),
+        )
     ),
 ]

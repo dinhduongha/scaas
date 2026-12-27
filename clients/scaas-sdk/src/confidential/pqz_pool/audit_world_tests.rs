@@ -412,24 +412,54 @@ async fn the_payee_of_a_merged_payout_is_read_from_its_blob() {
     assert_eq!(to, [None, Some(hex(&OTHER))]);
 }
 
+/// A linked withdraw, and a step-1 credit whose words are none.
+async fn unread_credit(scope: Option<Address>) -> Linked {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    let mut l = Linked::new(scope).await;
+    let n = l.w.sim.hidden(70);
+    // the tail alone is an op's: the recipient's version and the auditor's
+    let mut blob = vec![0; 1 + 16 + PKP + 2 * VP + 32];
+    for v in [1, VERSION] {
+        blob.extend(v.to_be_bytes());
+    }
+    blob.push(2);
+    l.w.node.s.lock().unwrap().sunk_for = l.w.depositors.0;
+    let at = low(blob_ptr(n.no.into()));
+    l.w.node.c.lock().unwrap().code.insert(at, hex(&blob));
+    l.w.land();
+    l
+}
+
+/// [`unread_credit`]'s audit on a chain that serves no `finalized` block: read at the chain profile's own.
+async fn audited_by_depth(scope: Option<Address>) -> (Linked, PqzAnonAudit) {
+    let mut l = unread_credit(scope).await;
+    l.w.by_depth().await;
+    let last = l.w.node.c.lock().unwrap().finalized;
+    let got = l.audit().await;
+    assert_eq!((got.block, got.deposits.len()), (last, 2));
+    (l, got)
+}
+
+/// The history of an `OFFCHAIN` link: its logs and its transaction.
+#[tokio::test(flavor = "multi_thread")]
+async fn audit_history_read_without_a_finalized_tag() {
+    let (l, got) = audited_by_depth(Some(Address::ZERO)).await;
+    assert!(got.spends[0].link == l.read());
+}
+
+/// The epoch words of the hidden deposits that name this auditor.
+#[tokio::test(flavor = "multi_thread")]
+async fn audit_epochs_read_without_a_finalized_tag() {
+    let (_, got) = audited_by_depth(None).await;
+    assert!(got.deposits[1].amount == PqzAnonAuditAmount::Refused);
+}
+
 /// A step-1 credit whose words are none is `Refused` at its own place, on an `OFFCHAIN` token as under a registry key: the rest of the
 /// audit is read.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_credit_that_does_not_read_is_refused_alone() {
-    use scaas_ua::facade::pqz_pack::{PKP, VP};
     for scope in [Some(Address::ZERO), None] {
-        let mut l = Linked::new(scope).await;
-        let n = l.w.sim.hidden(70);
-        // the tail alone is an op's: the recipient's version and the auditor's
-        let mut blob = vec![0; 1 + 16 + PKP + 2 * VP + 32];
-        for v in [1, VERSION] {
-            blob.extend(v.to_be_bytes());
-        }
-        blob.push(2);
-        l.w.node.s.lock().unwrap().sunk_for = l.w.depositors.0;
-        let at = low(blob_ptr(n.no.into()));
-        l.w.node.c.lock().unwrap().code.insert(at, hex(&blob));
-        l.w.land();
+        let l = unread_credit(scope).await;
         let got = l.audit().await;
         assert_eq!(got.deposits.len(), 2);
         let public = PqzAnonAuditAmount::Public {

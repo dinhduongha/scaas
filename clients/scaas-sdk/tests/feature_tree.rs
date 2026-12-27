@@ -403,41 +403,73 @@ fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize)
     let pool = format!("{plain}{pool}");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let (mut bad, mut control) = (vec![], 0);
-    let mut stack = vec![root.clone()];
-    while let Some(d) = stack.pop() {
-        for e in std::fs::read_dir(&d).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                stack.push(p);
+    for (p, text) in sources(&root) {
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, l) in lines.iter().enumerate() {
+            if !l.contains(&pool) {
+                control += usize::from(l.contains(&plain));
                 continue;
             }
-            if p.extension().is_none_or(|x| x != "rs") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&p).unwrap();
-            let lines: Vec<&str> = text.lines().collect();
-            for (i, l) in lines.iter().enumerate() {
-                if !l.contains(&pool) {
-                    control += usize::from(l.contains(&plain));
-                    continue;
-                }
-                if !attributed(&lines, i, &gate) && !module_gated(&root, &p, &gate) {
-                    bad.push(format!("{}:{}", p.display(), i + 1));
-                }
+            if !attributed(&lines, i, &gate) && !module_gated(&root, &p, &gate) {
+                bad.push(format!("{}:{}", p.display(), i + 1));
             }
         }
     }
     (bad, control)
 }
 
-/// Whether an attribute of the item at line `i` holds `gate`: its own alone, never the item's before it.
+/// The Rust files under `dir`, with their text.
+fn sources(dir: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
+    let (mut out, mut stack) = (vec![], vec![dir.to_path_buf()]);
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                out.push((p, text));
+            }
+        }
+    }
+    out
+}
+
+/// A confidential read stands at the chain profile's final block (`op::final_block`), never at the `finalized` tag itself: a chain
+/// whose profile says `Finality::Depth` may serve none (found on the PQZ pool's own chain copies).
+#[test]
+fn no_confidential_read_names_the_finalized_tag() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let tagged = |dir: &str| -> Vec<String> {
+        let own = |p: &std::path::Path| !p.to_string_lossy().ends_with("_tests.rs");
+        let files = sources(&src.join(dir)).into_iter().filter(|f| own(&f.0));
+        let at = |(p, text): (std::path::PathBuf, String)| {
+            let hits = text.lines().enumerate().filter(|(_, l)| {
+                l.replace("Finality::Finalized", "").contains("::Finalized")
+                    || l.contains("\"finalized\"")
+            });
+            let hits = hits.map(|(i, _)| format!("{}:{}", p.display(), i + 1));
+            hits.collect::<Vec<_>>()
+        };
+        files.flat_map(at).collect()
+    };
+    let control = tagged("op");
+    assert!(
+        control.iter().any(|l| l.contains("mod.rs")),
+        "control: `final_block` itself is found: {control:?}"
+    );
+    assert_eq!(tagged("confidential"), Vec::<String>::new());
+}
+
+/// Whether an attribute of the item at line `i` holds `gate`: its own alone, never the item's before it, and never one of several an
+/// `any` takes.
 fn attributed(lines: &[&str], i: usize, gate: &str) -> bool {
     let own = |l: &&&str| ["#[", "//"].iter().any(|p| l.trim_start().starts_with(p));
     lines[..i]
         .iter()
         .rev()
         .take_while(own)
-        .any(|l| l.contains(gate))
+        .any(|l| l.contains(gate) && !l.contains("any("))
 }
 
 /// Whether `file`'s module, or a module above it, is declared under `gate` (its `mod` line in the parent

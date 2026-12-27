@@ -407,6 +407,17 @@ async fn request_a_k_differs_per_hash_matrix() {
     assert_eq!(t.kem_asks(t.req(1)).await, "KemKeyNotOwn");
 }
 
+/// An issuance reads its token at the chain profile's final block, also where the chain serves no `finalized` one.
+#[tokio::test(flavor = "multi_thread")]
+async fn issuance_read_without_a_finalized_tag() {
+    use super::super::world::{token, World};
+    let mut w = World::payee(false).await;
+    w.by_depth().await;
+    let of = (token().chain_uid, token().token);
+    let read = issuance(&w.sdk, "local", w.depositors.0, of, false).await;
+    assert_eq!(code(read), "Ok");
+}
+
 /// PQP-0092's hidden payout: the UA's own current registry key as the final block has it, never a superseded one; none, or one asked
 /// of a published request, is refused.
 #[tokio::test(flavor = "multi_thread")]

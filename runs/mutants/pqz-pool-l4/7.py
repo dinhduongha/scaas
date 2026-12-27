@@ -13,7 +13,7 @@ TASKS["7"] = [
     ),
     (
         'scan-at-head',
-        [(_D + 'pages.rs', 'read_at_block_from(BlockChoice::Finalized,', 'read_at_block_from(BlockChoice::Latest,')],
+        [(_D + 'pages.rs', 'read_at_block_from(fin,', 'read_at_block_from(BlockChoice::Latest,')],
         _t('two_wallets_with_different_matches_make_equal_reads'),
         'assertion `left == right` failed',
     ),
@@ -27,6 +27,6 @@ TASKS["7"] = [
         'failover-drops-what-was-read',
         [(_D + 'scan.rs', '                Stop::Failed(e) => {\n', '                Stop::Failed(e) => {\n                    st = State { pos: super::pages::Pos { asked: st.pos.asked.clone(), ..was.pos.clone() }, ..was.clone() };\n')],
         _t('a_node_lost_at_any_request_hands_over'),
-        'again after',
+        'no page of the first node was ever kept',
     ),
 ]

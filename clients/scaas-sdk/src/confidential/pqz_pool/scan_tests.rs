@@ -42,6 +42,26 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
 
 // ------------------------------------------------------------------ Task 7: the reads
 
+/// A chain that serves no `finalized` block is scanned at its chain profile's depth, every request of it at that one block; a chain
+/// younger than the depth at block 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_without_a_finalized_tag() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    w.by_depth().await;
+    let head = std::mem::replace(&mut w.node.c.lock().unwrap().head, 1);
+    let young = w.scan().await;
+    assert_eq!((young.block, young.notes.len()), (Some(0), 1));
+    w.node.c.lock().unwrap().head = head;
+    w.sim.paid(V, false, (1, 6));
+    w.onto(&mut w.node.s.clone().lock().unwrap());
+    w.node.s.lock().unwrap().blocks.clear();
+    let got = w.scan().await;
+    assert_eq!((got.block, got.notes.len()), (Some(head - 2), 2));
+    assert_eq!(w.node.s.lock().unwrap().blocks, BTreeSet::from([head - 2]));
+}
+
 /// PQP-0092 "Reads": two readers over one pool, one with matches and one with none, ask the same requests in the same order;
 /// every page is whole, every named pointer is fetched, and every request names the final block.
 #[tokio::test(flavor = "multi_thread")]
@@ -124,7 +144,8 @@ async fn a_node_lost_at_any_request_hands_over() {
         let of = |l: &[String], page| l.iter().filter(|x| x.starts_with(page)).count();
         for page in ["leaves", "deposits"] {
             assert!(of(&b, page) <= 1, "{page} again after {left}: {b:?}");
-            handed += usize::from(of(&a, page) == 1 && of(&b, page) == 0);
+            // read by the first, and the second finished without it
+            handed += usize::from(!b.is_empty() && of(&a, page) == 1 && of(&b, page) == 0);
         }
         for page in ["deliveries", "spends"].iter().filter(|_| !b.is_empty()) {
             assert_eq!(of(&b, page), 1, "{page} after {left}: {b:?}");

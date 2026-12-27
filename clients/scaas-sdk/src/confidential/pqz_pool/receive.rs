@@ -15,7 +15,7 @@ use crate::confidential::receive::{
     AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest,
     AnonReceiveTerm, AnonReceived, Me, Pair, Publishes, Receives,
 };
-use crate::op::{addr20, evm, hex, unhex, SubmitQuote};
+use crate::op::{addr20, evm, final_block, hex, unhex, SubmitQuote};
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
@@ -201,7 +201,7 @@ async fn issuance(
         token: Address::from(token),
         ua,
     };
-    r.issuance(offers).await
+    r.issuance(final_block(&chain_profile), offers).await
 }
 
 pub(super) fn issue(
