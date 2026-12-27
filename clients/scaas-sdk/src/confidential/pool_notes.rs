@@ -1525,8 +1525,13 @@ pub(crate) async fn resend_opening(
     }
 }
 
-/// Which live note a call means.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+crate::text::variant_only!(ZetherAnonNoteRef {
+    Root { .. },
+    Label { .. },
+});
+
+/// Which live note a call means, or a note an event tells of.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteRef {
@@ -2554,7 +2559,7 @@ async fn attempt<H: Door>(
                 account: crate::text::hex(ua),
                 chain: r.chain.clone(),
                 token: crate::text::hex(token),
-                root,
+                note: ZetherAnonNoteRef::Root { root },
                 change,
             });
         }

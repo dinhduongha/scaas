@@ -6,7 +6,7 @@ NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a re
 one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back), RESEND (an own transaction the
 chain knows, and a nonce that is not final, are no refusals), QUOTE (what an `msig`'s quote counts),
 ATTACHED (what an attached `msig` signature counts),
-RESTORE (a registration that waits is none).
+RESTORE (a registration that waits is none), EVENTS (CLI-SDK-0002: a note's event prints no position of the wallet's own line).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -627,6 +627,41 @@ TASKS["RESTORE"] = [
         [("clients/scaas-sdk/src/account/restore.rs", "BlockNumberOrTag::Latest", "BlockNumberOrTag::Pending")],
         sdk("--test account", "restore_reads_no_waiting_registration"),
         "right: 0",
+    ),
+]
+
+_EVENT = sdk("--lib", "events::tests::a_note_event_names_no_position")
+_PQZ_NOTE = CONF + "pqz_pool/scan.rs"
+TASKS["EVENTS"] = [
+    (
+        "a-zether-note-event-prints-its-position",
+        [
+            (
+                NOTES,
+                "crate::text::variant_only!(ZetherAnonNoteRef {\n    Root { .. },\n    Label { .. },\n});\n",
+                "",
+            ),
+            (NOTES, "an event tells of.\n#[derive(Clone,", "an event tells of.\n#[derive(Debug, Clone,"),
+        ],
+        _EVENT,
+        "a position in a log line",
+    ),
+    (
+        "a-pqz-note-event-prints-its-position",
+        [
+            (
+                _PQZ_NOTE,
+                "crate::text::variant_only!(PqzAnonNoteId {\n    Deposit { .. },\n    Leaf { .. },\n});\n",
+                "",
+            ),
+            (
+                _PQZ_NOTE,
+                "#[derive(Clone, Copy, PartialEq, Eq, PartialOrd",
+                "#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd",
+            ),
+        ],
+        _EVENT,
+        "a position in a log line",
     ),
 ]
 
