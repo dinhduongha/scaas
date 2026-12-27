@@ -363,6 +363,8 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
 
 /// OPL-0007, BCF-0001: which gateways list a fee-0 entry is read before anything of the wallet's is opened, none of them too: the quote of
 /// a step 2 or of an exit, own or handed over, asks no gateway, so none learns that the preview opened.
+// the fake gateway is the Zether pool tests'
+#[cfg(feature = "zether-anon")]
 #[tokio::test(flavor = "multi_thread")]
 async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
     use super::super::handoff::tests::{world, UNTIL};
