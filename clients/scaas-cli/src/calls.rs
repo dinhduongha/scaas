@@ -12,6 +12,7 @@ use scaas_sdk::app_core::*;
 use scaas_sdk::confidential::pool_audit::*;
 use scaas_sdk::confidential::pool_custody::*;
 use scaas_sdk::confidential::pool_dedications::*;
+use scaas_sdk::confidential::pool_deposit::*;
 use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_ragequit::*;
 use scaas_sdk::confidential::pool_receive::*;
@@ -1057,6 +1058,17 @@ calls! { cx;
                 "approve": "kept if the check holds: a later published request of this payment KEM version is held to it"}), "nothing was approved")?;
         }
         js(sdk(cx)?.confidential().zether_anon_custody_check(req, from.map(|f| f.0)).await?)
+    };
+    "confidential zether-anon-payee-terms" "Confidential::zether_anon_payee_terms" {chain: String, token: String, payee: ZetherAnonPayee} => js(sdk(cx)?.confidential().zether_anon_payee_terms(chain, token, payee).await?);
+    "confidential zether-anon-relayers" "Confidential::zether_anon_relayers" {chain: String, token: String} => js(sdk(cx)?.confidential().zether_anon_relayers(chain, token).await?);
+    "confidential zether-anon-deposit-public" "Confidential::zether_anon_deposit_public" (r: ZetherAnonDepositPublic) @op => sdk(cx)?.confidential().zether_anon_deposit_public(r).await?;
+    "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (r: ZetherAnonDepositHidden) @op => { proves(cx, &r.chain).await?; sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await? };
+    // what the SDK holds back until the builder was told it
+    "confidential zether-anon-deposit-propose" "Confidential::zether_anon_deposit_propose" {req: ZetherAnonDepositPublic, builder: Option<String>, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "denomination": req.denomination, "payee": req.confirmed,
+            "valid_until_block": req.valid_until_block, "builder": builder},
+            "told": "this wallet's seed alone will hold and recover the note, and alone withdraws a deposit for the group itself"}), "nothing was built")?;
+        js(sdk(cx)?.confidential().zether_anon_deposit_propose(req, builder, true, from.map(|f| f.0)).await?)
     };
     "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
     "confidential zether-anon-ragequit-prove" "Confidential::zether_anon_ragequit_prove" (r: ZetherAnonRagequitProve) @sign => {

@@ -99,13 +99,13 @@ fn get(c: &Fake, at: &str, slot: &W) -> W {
         .map_or([0; 32], |w| unhex(w).try_into().unwrap())
 }
 
-fn put_bytes(c: &Fake, slot: &W, b: &[u8]) {
-    put(c, TOKEN, slot, &be(2 * b.len() as u64 + 1));
+fn put_bytes(c: &Fake, token: &str, slot: &W, b: &[u8]) {
+    put(c, token, slot, &be(2 * b.len() as u64 + 1));
     let d = scaas_ua::keccak256(slot);
     for (i, x) in b.chunks(32).enumerate() {
         let mut w = [0; 32];
         w[..x.len()].copy_from_slice(x);
-        put(c, TOKEN, &add(&d, i as u64), &w);
+        put(c, token, &add(&d, i as u64), &w);
     }
 }
 
@@ -120,18 +120,35 @@ fn account(a: u32) -> W {
     map_slot(&ua(a), &add(&ROOT, 8))
 }
 
-/// Account `a` holds `amount`.
-fn fund(c: &Fake, a: u32, amount: u64) {
+/// Account `a` holds `amount` of `token`.
+fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
     let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
     let ct: Value =
         serde_json::from_str(&zether_prover::api::call("encrypt", &q).unwrap()).unwrap();
     let base = account(a);
     for (i, k) in (0..).zip(["C", "D"]) {
-        put_bytes(c, &add(&base, i), &unhex(ct[k].as_str().unwrap()));
+        put_bytes(c, token, &add(&base, i), &unhex(ct[k].as_str().unwrap()));
     }
-    let mut w = get(c, TOKEN, &add(&base, 4));
+    let mut w = get(c, token, &add(&base, 4));
     w[31] += 1;
-    put(c, TOKEN, &add(&base, 4), &w);
+    put(c, token, &add(&base, 4), &w);
+}
+
+/// The buyer holds `amount` of a pool's `token`, whose every hidden entry names the auditor.
+pub fn holds(c: &Fake, token: &str, amount: u64) {
+    let psid = zether_prover::curve::proof_system_id::<zether_prover::curve::Bls12381>();
+    put(c, token, &add(&ROOT, 6), &psid);
+    put(c, token, &add(&ROOT, 3), &be(5));
+    put_bytes(c, token, &add(&ROOT, 5), &who(AUDITOR).1);
+    let mode = zether_prover::state::LAYOUT
+        .iter()
+        .find(|r| r.0 == "auditorMode")
+        .unwrap();
+    let mut modes = get(c, token, &add(&ROOT, mode.1));
+    modes[31 - mode.3] = 1;
+    put(c, token, &add(&ROOT, mode.1), &modes);
+    fund(c, token, BUYER, amount);
+    register(c, BUYER);
 }
 
 fn register(c: &Fake, a: u32) {
@@ -215,8 +232,8 @@ pub fn state(c: &Fake) {
     let mut modes = [0u8; 32];
     modes[31 - 21] = 1;
     put(c, TOKEN, &ROOT, &modes);
-    put_bytes(c, &add(&ROOT, 5), &who(AUDITOR).1);
-    fund(c, BUYER, 1_000);
+    put_bytes(c, TOKEN, &add(&ROOT, 5), &who(AUDITOR).1);
+    fund(c, TOKEN, BUYER, 1_000);
     let none = TaxTerms {
         mode: 1,
         taxRateLo: 0,
@@ -331,7 +348,7 @@ pub fn land(c: &Fake, a: &Value, receivers: &[u32]) -> W {
     put(c, TOKEN, &add(&at, 2), &x(&a["payId"]).try_into().unwrap());
     put(c, TOKEN, &map_slot(&r, &add(&ROOT, 10)), &pad(&blob));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
-    put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
+    put_bytes(c, TOKEN, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
         let counters = add(&account(*who), 4);
         let mut w = get(c, TOKEN, &counters);
