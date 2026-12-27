@@ -3,9 +3,9 @@
 //! and state gas of this payment, not of its form alone, against the chain's own two limits ([`decide`]: one rule for every
 //! family). No gas figure is here. A PQZ payment's figures are base rows of the chain's gas tables under entry
 //! `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the opening, the hidden fee and the auditor's
-//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row, as one transaction of the form's calldata at its longest
-//! proof ([`crate::op::gas::with_calldata`], the quote's own figure: CLI-SDK-0009); a Zether payment's are beside its forms
-//! (`confidential::zether_tax_fit`). A chain without a form row has no answer yet (the entry is unmeasured) and refuses nothing; a
+//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row for each of its two signatures, as one transaction of the
+//! form's calldata at its longest proof ([`crate::op::gas::with_calldata`], the quote's own figure: CLI-SDK-0009); a Zether payment's
+//! are beside its forms (`confidential::zether_tax_fit`). A chain without a form row has no answer yet (the entry is unmeasured) and refuses nothing; a
 //! PQZ form row without the row of a part the payment has is `GasUnquoted`. UNAUDITED.
 #[cfg(any(feature = "pqz", feature = "zether"))]
 use crate::SdkError;
@@ -182,8 +182,8 @@ mod chain {
                     add(row(kind)?.ok_or(SdkError::GasUnquoted)?.0, n);
                 }
             }
-            // the buyer's signature, all of it regular (as the quote holds a verify row)
-            let ((v, sig), verify) = gas::signature_gas(
+            // the buyer's signatures, its envelope's and its statement's, all of it regular (as the quote holds a verify row)
+            let (one, verify) = gas::signature_gas(
                 self.rows,
                 self.opt_in,
                 self.tables,
@@ -192,6 +192,7 @@ mod chain {
                 self.precompiled,
             )
             .ok_or(SdkError::GasUnquoted)?;
+            let (v, sig) = gas::own_checks(one, gas::statement(self.entry, "pqz"));
             add((v, v), 1);
             let tx =
                 gas::tx_gas(self.rows, self.opt_in, self.tables).ok_or(SdkError::GasUnquoted)?;

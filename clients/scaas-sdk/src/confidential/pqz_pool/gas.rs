@@ -161,7 +161,13 @@ impl Tables<'_> {
         gas::signature_gas(r, o, t, kind, self.registry, self.precompiled)
     }
 
-    /// The quote of a pool entry of `len` calldata bytes whose envelope a `signer` key signs: its row with the signature's, else the
+    /// What the signatures of `e` by a `kind` key add to its row and to its unsigned calldata ([`gas::own_checks`]).
+    pub(crate) fn signatures(&self, e: Entry, kind: u16) -> Option<((u64, u64), GasFrom)> {
+        let (one, from) = self.signature(kind)?;
+        Some((gas::own_checks(one, gas::statement(e.name(), KIND)), from))
+    }
+
+    /// The quote of a pool entry of `len` calldata bytes a `signer` key signs: its row with its signatures', else the
     /// app's figure `app` under its name (CLI-SDK-0009's estimate rule); `None`: neither.
     // no caller now: its tests alone read it
     #[cfg_attr(not(test), allow(dead_code))]
@@ -174,7 +180,7 @@ impl Tables<'_> {
         app: Option<u64>,
     ) -> Option<Figure> {
         let tx = gas::tx_gas(self.rows, self.opt_in, self.tables)?;
-        let measured = self.row(e, m).zip(self.signature(signer));
+        let measured = self.row(e, m).zip(self.signatures(e, signer));
         let ((regular, total), sig, from) = match (measured, app) {
             (Some((((r, t), base), ((v, sig), verify))), _) => {
                 let sources = GasSources { base, verify };

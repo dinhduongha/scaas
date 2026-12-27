@@ -354,6 +354,9 @@ pub(crate) struct OpGas<'a> {
     /// a second signature the operation carries besides its signer's (ruling 4: `mtxPayWithPayeeFee`): `Some(kind)`, or
     /// `Some(None)` when its kind cannot be determined
     pub attached: Option<Option<u16>>,
+    /// the signer's own statement checked beside its envelope ([`statement`]): its key's check once more, `Some(true)` with its
+    /// signature in the unsigned calldata already
+    pub statement: Option<bool>,
     /// a third party the entry debits besides its signer and the attached signature's owner (PR A review, finding 4:
     /// [`holder_derived`]) is, or may be, a derived UA
     pub holder: bool,
@@ -373,6 +376,7 @@ impl OpGas<'_> {
     #[cfg(test)]
     pub(crate) const PLAIN: OpGas<'static> = OpGas {
         variant: None,
+        statement: None,
         len: &|_| Some(0),
         count: &|_| None,
         saves: false,
@@ -521,6 +525,37 @@ pub(crate) fn signature_gas(
     )
 }
 
+/// The entries that check a statement of the holder beside its envelope's signature, each by the same key (CLI-SDK-0009's second
+/// Change of 2026-12-27, read from the contracts: `pqzAuth`): `Some(true)` where the unsigned calldata has the statement's
+/// signature already, `Some(false)` where it does not. A row of theirs, a table's or a chain profile's, holds neither check.
+pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
+    // a taxed payment's kind is its form's (`pqz.<S><F><A>`)
+    if kind.split('.').next() != Some("pqz") {
+        return None;
+    }
+    match entry {
+        "mtxPoolDepositHidden" => Some(true),
+        "mtxConfidentialTransfer"
+        | "mtxConfidentialTransferCompact"
+        | "mtxConfidentialTransferSingle"
+        | "mtxConfidentialTransferSingleCompact"
+        | "mtxUnshield"
+        | "mtxUnshieldUnwrap"
+        | "mtxConfidentialPayWithTax" => Some(false),
+        _ => None,
+    }
+}
+
+/// What the signer's signatures add, from one check of its key and the bytes of one signature: the envelope's, and its own
+/// `statement`'s ([`statement`]).
+pub(crate) fn own_checks((gas, bytes): (u64, u64), statement: Option<bool>) -> (u64, u64) {
+    match statement {
+        None => (gas, bytes),
+        Some(true) => (gas.saturating_mul(2), bytes),
+        Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2)),
+    }
+}
+
 /// The execution of an operation's key as the rows give it ([`lookup_in`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Execution {
@@ -528,7 +563,7 @@ struct Execution {
     total: u64,
     /// the bound of its regular part (EIP-8037), at most `total`
     regular: u64,
-    /// what the signer's signature adds to the unsigned calldata; 0 for an app's figure
+    /// what the signer's signatures add to the unsigned calldata; 0 for an app's figure
     sig_bytes: u64,
     from: GasSources,
 }
@@ -541,7 +576,8 @@ struct Execution {
 /// debits is a derived UA, the signer or an attached signature's owner (A1, G1; a row without one adds nothing); the verify
 /// part names its `sig_bytes`, which join the calldata (ruling 2); a second signature, the one attached (ruling 4 as A2 reads it), adds its kind's verify gas without its bytes (A3), or when its kind
 /// is unknown the most expensive of [`ACCEPTED_SIGNERS`] (a kind without a row: no answer; a row counting `members` at
-/// `bls12381-multi`'s cap of 64). `mtxExecute` (ruling 5): the
+/// `bls12381-multi`'s cap of 64); the signer's own statement ([`statement`]) adds the signer's verify part once more, its bytes
+/// where the unsigned calldata has none of them. `mtxExecute` (ruling 5): the
 /// app's figure is its inner call's, added to the rows, never a total; without it, or without the rows, no figure. A base
 /// or verify row's `per_item` (I1) adds its gas times the count it names, read by `op.count` (the signer's verify row) and
 /// at most [`COUNT_MAX`]; a row read whose count is unknown or above it refuses the operation, `GasCountUnknown` (fail
@@ -656,7 +692,8 @@ fn lookup_in(
         (Some(((total, regular), base)), Some(((v, sig_bytes), verify)), Some(s)) => {
             let inner = if execute { app } else { Some(0) };
             inner.map(|inner| {
-                let checks = v.saturating_add(s).saturating_add(inner);
+                let (own, sig_bytes) = own_checks((v, sig_bytes), op.statement);
+                let checks = own.saturating_add(s).saturating_add(inner);
                 Execution {
                     total: total.saturating_add(checks),
                     regular: regular.min(total).saturating_add(checks),
@@ -1083,7 +1120,7 @@ pub(crate) fn quoted_over(
 }
 
 /// The calldata bytes a quote of signer kind `signer` counted (owner 2026-11-19, G3): the unsigned calldata (`unsigned`) plus
-/// the verify row's `sig_bytes` when the verify part came from a row (looked up in the same order for the same bound
+/// the verify row's `sig_bytes`, those of its own `statement` too ([`statement`]), when the verify part came from a row (looked up in the same order for the same bound
 /// `registry`, so from the same row); an app's figure, an estimate or no source counted the unsigned calldata only.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn counted_bytes(
@@ -1095,6 +1132,7 @@ pub(crate) fn counted_bytes(
     precompiled: &[u16],
     from: Option<&GasSources>,
     unsigned: usize,
+    statement: Option<bool>,
 ) -> u64 {
     let unsigned = u64::try_from(unsigned).unwrap_or(u64::MAX);
     let sig = match from.map(|f| &f.verify) {
@@ -1103,7 +1141,7 @@ pub(crate) fn counted_bytes(
                 let pre = precompiled.contains(&signer);
                 verify_row(r, signer, registry, pre, std::ptr::eq(r, chain)).map(|v| v.sig_bytes)
             })
-            .map_or(0, |v| v.0)
+            .map_or(0, |v| own_checks((0, v.0), statement).1)
         }
         _ => 0,
     };
@@ -2251,7 +2289,16 @@ mod tests {
                 continue;
             };
             let m = cited(path);
-            let key = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
+            // `a-b[-c]`: the first key less the others
+            let key = |k: &str| {
+                let of = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
+                if !m[k].is_null() {
+                    return of(k); // a key with a hyphen of its own
+                }
+                let mut ks = k.split('-');
+                let a = of(ks.next().unwrap());
+                ks.fold(a, |g, k| g - of(k))
+            };
             let worst = keys
                 .split(',')
                 .map(|k| match r["calldata_gas"][k].as_u64() {
@@ -2261,21 +2308,24 @@ mod tests {
                 .max()
                 .unwrap();
             assert_eq!(worst, r["measured"].as_u64().unwrap(), "{r}");
+            // a row without the check of its holder's signature loses it from both its figures
+            if keys.split(',').any(|k| m[k].is_null()) {
+                let part = &r["regular"];
+                let (_, ks) = part["source"].as_str().unwrap().split_once('#').unwrap();
+                assert_eq!(
+                    ks.split(',').map(key).max(),
+                    part["measured"].as_u64(),
+                    "{r}"
+                );
+                assert!(ks.split(',').all(|k| m[k].is_null()), "{r}");
+            }
             // rulings 1 and 3, A1: `save`, `fee_extra` and `ua_extra`, each the worst `a-b[-c]` of its source's items (the
             // first key less the others)
             for f in ["save", "fee_extra", "ua_extra"] {
                 let Some(x) = r.get(f) else { continue };
                 let (p, pairs) = x["source"].as_str().unwrap().split_once('#').unwrap();
                 assert_eq!(p, path, "{r}");
-                let worst = pairs
-                    .split(',')
-                    .map(|ab| {
-                        let mut ks = ab.split('-');
-                        let a = key(ks.next().unwrap());
-                        ks.fold(a, |g, k| g - key(k))
-                    })
-                    .max()
-                    .unwrap();
+                let worst = pairs.split(',').map(key).max().unwrap();
                 assert_eq!(worst, x["measured"].as_u64().unwrap(), "{f} {r}");
             }
             // the sampled check's ruling 2 (b): a verify row's `margin` is the input list's for its kind, and only there
@@ -2323,6 +2373,131 @@ mod tests {
             per_kind + vl["write"]["accept"].as_array().unwrap().len()
         );
         assert!(line > 0);
+    }
+
+    /// CLI-SDK-0009's second Change of 2026-12-27: no row holds the check of its holder's signature, which the quote adds by the
+    /// holder's kind. In both figures the row with the check of the kind it was measured with is never under the measurement, and at most
+    /// two roundings over it.
+    #[test]
+    fn a_debits_row_holds_no_check_of_its_holder() {
+        const MEASURED: &str = "verify_0x0131_delta";
+        let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
+        let m = sdk_gas_pins();
+        let verify = t["verify"].as_array().unwrap();
+        let check = verify
+            .iter()
+            .find(|v| v["signer"] == 0x0131 && v.get("depth").is_none());
+        let check = check.unwrap()["gas"].as_u64().unwrap();
+        // beside the entries of a statement, the pool's three with one signature, measured with the same holder
+        let one = [
+            "mtxPoolDepositPublic",
+            "mtxPoolRagequit",
+            "mtxPoolPostAspRoot",
+        ];
+        let mut entries = std::collections::BTreeSet::new();
+        for r in t["base"].as_array().unwrap() {
+            let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
+            let held = r["source"].as_str().is_some_and(|s| s.contains(MEASURED));
+            let checked = kind == "pqz" && one.contains(&entry);
+            assert_eq!(held, checked || statement(entry, kind).is_some(), "{r}");
+            if !held {
+                continue;
+            }
+            entries.insert(entry.to_owned());
+            for part in [r, &r["regular"]] {
+                let (_, keys) = part["source"].as_str().unwrap().split_once('#').unwrap();
+                let whole = keys.split(',').map(|k| {
+                    let (a, b) = k.split_once('-').unwrap();
+                    assert_eq!(b, MEASURED, "{r}");
+                    m[a].as_u64().unwrap()
+                });
+                let (sum, was) = (part["gas"].as_u64().unwrap() + check, whole.max().unwrap());
+                assert!(sum >= was && sum - was < 2_000, "{sum} for {was}: {r}");
+            }
+        }
+        // every entry of a statement with a row at all, and the three: the unmeasured ones have none to hold it in
+        assert_eq!(entries.len(), 5 + one.len(), "{entries:?}");
+    }
+
+    /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
+    /// whichever path the chain checks it, in both figures; the bytes of the ones the unsigned calldata has not.
+    #[test]
+    fn a_statement_is_checked_as_its_envelope_is() {
+        const MLDSA65: u16 = 0x0131;
+        let mut soft = kp(MLDSA65, 19_000_000, Some("cache"), 0, None);
+        let mut hard = kp(MLDSA65, 174_000, None, 0, None);
+        (soft.sig_bytes, hard.sig_bytes) = (3_328, 3_328);
+        let mut chain = base_only(5_000_000);
+        chain.base[0].regular = Some(2_000_000);
+        chain.verify.push(kp(NATIVE_EVM, 0, None, 0, None));
+        let tables = [table(REFERENCE, {
+            let mut r = base_only(1);
+            r.base.clear();
+            r.verify = vec![soft, hard];
+            r
+        })];
+        let on = |precompiled: &[u16], signer, entry: &str| {
+            let mut c = chain.clone();
+            (c.base[0].entry, c.base[0].kind) = (entry.into(), "pqz".into());
+            let op = OpGas {
+                statement: statement(entry, "pqz"),
+                precompiled,
+                ..OpGas::PLAIN
+            };
+            let key = (entry, "pqz", signer, false);
+            let x = lookup_in(&c, &all(&[REFERENCE]), &tables, None, key, &op);
+            let x = x.unwrap().unwrap();
+            (x.regular, x.total, x.sig_bytes)
+        };
+        for (entry, checks, bytes) in [
+            // one signature: the envelope's
+            ("mtxPay", 1, 1),
+            ("mtxPoolDepositPublic", 1, 1),
+            // two, the statement's signature in the calldata already
+            ("mtxPoolDepositHidden", 2, 1),
+            // two, both still to come
+            ("mtxConfidentialTransfer", 2, 2),
+            ("mtxConfidentialTransferCompact", 2, 2),
+            ("mtxConfidentialTransferSingle", 2, 2),
+            ("mtxConfidentialTransferSingleCompact", 2, 2),
+            ("mtxUnshield", 2, 2),
+            ("mtxUnshieldUnwrap", 2, 2),
+            ("mtxConfidentialPayWithTax", 2, 2),
+        ] {
+            let of = |check: u64| {
+                (
+                    2_000_000 + checks * check,
+                    5_000_000 + checks * check,
+                    bytes * 3_328,
+                )
+            };
+            assert_eq!(on(&[MLDSA65], MLDSA65, entry), of(174_000), "{entry}");
+            assert_eq!(on(&[], MLDSA65, entry), of(19_000_000), "{entry}: software");
+            // the reference signer's own check is in no row
+            let native = on(&[], NATIVE_EVM, entry);
+            assert_eq!(native, (2_000_000, 5_000_000, 0), "{entry}: native");
+            // the bytes a submit counts again are the quote's
+            let from = GasSources::both(GasFrom::Reference);
+            let (opt_in, s) = (all(&[REFERENCE]), statement(entry, "pqz"));
+            let n = counted_bytes(
+                &chain,
+                &opt_in,
+                &tables,
+                MLDSA65,
+                None,
+                &[],
+                Some(&from),
+                1_000,
+                s,
+            );
+            assert_eq!(n, 1_000 + bytes * 3_328, "{entry}: counted");
+        }
+        // a Zether entry of the same name has no such statement
+        assert_eq!(statement("mtxConfidentialTransferSingle", "zether"), None);
+        assert_eq!(
+            statement("mtxConfidentialPayWithTax", "zether.S1F0A0"),
+            None
+        );
     }
 
     /// G2 (owner 2026-11-19): a base row's `ua_extra` covers every variant a derived signer can sign. Its own figure
@@ -3457,6 +3632,7 @@ mod tests {
                 &crate::line::PQ_VERIFY,
                 from.as_ref(),
                 500,
+                None,
             )
         };
         assert_eq!(c(&r, Some(GasSources::both(GasFrom::Chain))), 628);

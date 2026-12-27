@@ -184,7 +184,43 @@ async fn signed_as(
 ) -> Result<SubmitQuote, SdkError> {
     let to = alloy::primitives::Address::ZERO;
     let data = vec![1; signed];
-    super::super::quote::signed_quote(&t.sdk, "local", 0x0101, unsigned, q, to, &data, None).await
+    super::super::quote::signed_quote(
+        &t.sdk,
+        "local",
+        (0x0101, None),
+        unsigned,
+        q,
+        to,
+        &data,
+        None,
+    )
+    .await
+}
+
+/// A figure asked as it is, an estimate's or one that names no source, has no half to take off: it is held whole to the total cap.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_figure_without_a_half_is_held_whole() {
+    const ASKED: u64 = 3_000_000;
+    let (t, p, path) = at((90_000, 60_000), |_, _| {}).await;
+    let n = usize::try_from(unsigned_len(&p)).unwrap();
+    let quoted = t.sdk.op().quote(p, path).await.unwrap();
+    let estimate = gas::GasSources::both(gas::GasFrom::Estimate);
+    let half = quoted.gas_from.clone();
+    for (from, held) in [
+        (Some(estimate), ASKED),
+        (None, ASKED),
+        // the control: a row's figure was asked with its half
+        (half, ASKED / 3 * 2),
+    ] {
+        let mut q = quoted.clone();
+        (q.gas, q.gas_limit, q.regular_gas) = (Some(ASKED), ASKED, 100_000);
+        q.gas_from = from;
+        for (block, want) in [(held, "Ok"), (held - 1, "GasAboveTxCap")] {
+            t.chain.lock().unwrap().block_gas_limit = block;
+            let got = code(signed_as(&t, &q, n, n).await);
+            assert_eq!(got, want, "{:?} on a block of {block}", q.gas_from);
+        }
+    }
 }
 
 /// Test 6: a total cap between the whole figure and the figure with its half refuses nothing: the limit is the cap, the maximum cost of

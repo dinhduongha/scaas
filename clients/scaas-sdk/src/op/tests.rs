@@ -973,7 +973,7 @@ async fn signed_quote_never_lowers_the_regular_bound() {
                 super::quote::signed_quote(
                     &t.sdk,
                     "local",
-                    gas::NATIVE_EVM,
+                    (gas::NATIVE_EVM, None),
                     100,
                     &q,
                     alloy::primitives::Address::ZERO,

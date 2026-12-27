@@ -311,6 +311,11 @@ fn tax_fit_is_a_transactions() {
             precompiled: &[FNDSA512, MLDSA87],
         }
     }
+    // two checks of the buyer's key and two signatures of 100 bytes: its envelope's and its statement's
+    const PAID: TaxForm = TaxForm {
+        signer: MLDSA87,
+        ..FULL
+    };
     let p = whole_chain();
     for (light, by_floor) in [(false, false), (true, true)] {
         let mut p = p.clone();
@@ -319,13 +324,14 @@ fn tax_fit_is_a_transactions() {
                 (b.gas, b.regular) = (b.gas - b.regular.unwrap(), Some(0));
             }
         }
-        let n = FULL.calldata() as u64 + 100;
-        let (exec, state) = (if light { 0 } else { 13_000_000 }, 49_000_000);
+        let n = PAID.calldata() as u64 + 2 * 100;
+        let exec = if light { 0 } else { 13_000_000 } + 2 * 3_000_000;
+        let state = 49_000_000;
         let (floor, standard) = (21_000 + 64 * n, 21_000 + 16 * n + exec);
         assert_eq!(floor > standard, by_floor);
         let regular = floor.max(standard);
-        assert_eq!(t(&p).cost(&FULL).unwrap(), Some((regular, regular + state)));
-        let at = |cap, block| fits(&t(&p), &FULL, Some(cap), block);
+        assert_eq!(t(&p).cost(&PAID).unwrap(), Some((regular, regular + state)));
+        let at = |cap, block| fits(&t(&p), &PAID, Some(cap), block);
         assert!(at(regular, regular + state).is_ok());
         let f = refused(at(regular - 1, regular + state));
         assert_eq!((f.regular_gas, f.regular_cap), (regular, Some(regular - 1)));
@@ -365,7 +371,11 @@ fn tax_fit_is_the_quotes_figure() {
             for proof in [MAX_PROOF_PQZL, 60_000] {
                 let len = Calldata::Unsigned(f.calldata_at(proof));
                 let key = (ENTRY, form.as_str(), 0, true);
-                let q = quoted(&p, &[], &[], None, key, len, &OpGas::PLAIN);
+                let of = OpGas {
+                    statement: crate::op::gas::statement(ENTRY, &form),
+                    ..OpGas::PLAIN
+                };
+                let q = quoted(&p, &[], &[], None, key, len, &of);
                 let q = q.unwrap().unwrap();
                 assert_eq!(q.gas, with_margin(q.whole));
                 if proof == MAX_PROOF_PQZL {

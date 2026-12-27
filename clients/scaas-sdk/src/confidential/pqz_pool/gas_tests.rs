@@ -276,6 +276,10 @@ fn admission_and_quote_count_one_figure() {
         },
         Entry::DepositComplete,
         Entry::StepB,
+        // two checks of its depositor's key, the second's signature in the calldata counted
+        Entry::DepositHidden {
+            delivery: Some(false),
+        },
     ];
     for e in entries {
         let m = Modes {
@@ -285,7 +289,10 @@ fn admission_and_quote_count_one_figure() {
         };
         on(&t, |t| {
             let ((regular, total), _) = t.row(e, &m).unwrap();
-            let ((check, sig), _) = t.signature(0x0131).unwrap();
+            let ((check, sig), _) = t.signatures(e, 0x0131).unwrap();
+            let ((one, bytes), _) = t.signature(0x0131).unwrap();
+            let hidden = matches!(e, Entry::DepositHidden { .. });
+            assert_eq!((check, sig), (one * (1 + u64::from(hidden)), bytes));
             let c = Chain::of(t, None, u64::MAX).unwrap();
             let fit = |n: u64| {
                 let tx = Tx {

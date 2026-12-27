@@ -1873,6 +1873,7 @@ impl AppCore {
             saves: false,
             fee: false,
             attached: None,
+            statement: None,
             holder: false,
             registry: chain_profile.registry.as_deref(),
             precompiled: &precompiled,

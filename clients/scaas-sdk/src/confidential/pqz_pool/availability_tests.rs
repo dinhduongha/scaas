@@ -341,3 +341,48 @@ async fn a_word_that_no_landing_creates_refuses_nothing() {
     assert_eq!(first - step_two(rooted), 2 * WORD);
     assert_eq!(first - step_two(last), 2 * WORD);
 }
+
+/// A payer is a path where its own quote of the step 2 would pass: on a chain whose L1 part is gas that part is beside the figure under
+/// the block's limit, at the edge as in the quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payers_l1_gas_is_in_its_step_two() {
+    use super::super::world::{sdk_edited, words_in, OWNER};
+    const L1: u64 = 3_000_000;
+    let w = World::owner(false).await;
+    let call = "0x00000000000000000000000000000000000000c8";
+    let words = format!("0x{L1:064x}{:064x}{:064x}", 1, 1);
+    let answer = (call.into(), "0x77d488a2".into(), words);
+    w.node.c.lock().unwrap().answers.push(answer);
+    for (model, l1) in [(None, 0), (Some(crate::L1Fee::InEstimate), L1)] {
+        w.node.c.lock().unwrap().block_gas_limit = 200_000_000;
+        let gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        let (mem, urls) = (crate::vault::MemoryStore::new(), [&w.node.url[..]]);
+        let named = [scaas_rpc::Class::Named];
+        let sdk = sdk_edited(
+            mem,
+            (&urls, &named),
+            scaas_rpc::Policy::Failover,
+            gas,
+            vec![],
+            |p| (p.tx_gas_cap, p.l1_fee) = (None, model),
+        )
+        .await;
+        let key = crate::op::KeyRef::Native {
+            seed: words_in(&sdk, OWNER).await,
+            network: "evm".into(),
+            index: 0,
+        };
+        let f = Fit::read(&sdk, "local", TOKEN.into_array(), None).await;
+        let f = f.unwrap();
+        let (c, ..) = evm(&sdk, "local").unwrap();
+        let later = f.step_two(&sdk, &c, None, &[], sdk.now()).unwrap();
+        let (_, whole, _) = f.step_two_figure(&sdk, &c, &later).unwrap();
+        for (block, want) in [(whole + l1, "ok"), (whole + l1 - 1, "GasAboveTxCap")] {
+            w.node.c.lock().unwrap().block_gas_limit = block;
+            let at = (&f, &later);
+            let got = super::super::hidden::payer(&sdk, &c, "local", &key, TOKEN.into_array(), at);
+            let got = got.await.err().map_or("ok", |e| e.code());
+            assert_eq!(got, want, "an L1 part of {l1} gas on a block of {block}");
+        }
+    }
+}

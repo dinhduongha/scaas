@@ -15,6 +15,7 @@
 //! whose `validUntil` is before the chain head's time plus `Limits::verdict_margin_secs` (OPL-0003) or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
+use super::gas::statement;
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
@@ -636,7 +637,7 @@ impl Op {
                         match signed_quote(
                             &sdk,
                             &prepared.chain(),
-                            signer,
+                            (signer, statement(&prepared.entry(), prepared.t.kind)),
                             unsigned_len,
                             &quote,
                             Address::from(prepared.t.entry_contract()),
@@ -1125,7 +1126,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
         unsigned_len,
         quote,
         Address::from(to),
@@ -1382,7 +1383,7 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let mut q = signed_quote(
         sdk,
         &row.chain,
-        signer,
+        (signer, statement(&row.entry, &row.kind)),
         unsigned_len,
         &quote,
         Address::from(to),

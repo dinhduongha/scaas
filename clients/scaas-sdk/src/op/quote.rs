@@ -602,11 +602,6 @@ impl QuoteInputs {
         }
     }
 
-    #[cfg(feature = "pqz")]
-    pub(crate) fn max_fee(&self) -> u128 {
-        self.fees.0
-    }
-
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
     /// (rounded up) above it; 0 without probes.
     pub(crate) fn l1_of(&self, n: usize) -> U256 {
@@ -792,6 +787,8 @@ pub(crate) fn figure(
         fee: fee.bytes().any(|b| b != b'0'),
         // ruling 4: the second signature attached
         attached: super::gas::attached_kind(extra, message),
+        // CLI-SDK-0009's second Change of 2026-12-27: a PQZ debit's statement beside its envelope
+        statement: super::gas::statement(key.0, key.1),
         // PR A review, finding 4: a third party's derived holder debited
         holder: super::gas::holder_derived(key.0, message),
         // CTR-UA-0065: the verify rows of the registry the operation's contract binds (the chain profile's)
@@ -817,13 +814,14 @@ pub(crate) fn figure(
 /// never below `q`'s (`q` itself when nothing grew); a whole figure above `Limits::max_gas` `SignedGasAboveCap`, one above the
 /// regular or the total cap ([`above_caps`]) `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the
 /// caps `FeeAboveCap`. `q`'s own whole figure is read back from its `gas`, never from its gas limit, which a cap may have cut.
-/// `own`: the operation's own figure at the signed calldata where the caller recomputed it (a gateway row's `resend`, PR A review
-/// finding 2): the larger of it and `q`'s, so a quote of another entry, kind or lane state never lowers it.
+/// `statement`: the operation's ([`super::gas::statement`]). `own`: the operation's own figure at the signed calldata where the
+/// caller recomputed it (a gateway row's `resend`, PR A review finding 2): the larger of it and `q`'s, so a quote of another entry,
+/// kind or lane state never lowers it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn signed_quote(
     sdk: &Sdk,
     chain: &str,
-    signer: u16,
+    (signer, statement): (u16, Option<bool>),
     unsigned: usize,
     q: &SubmitQuote,
     to: Address,
@@ -836,7 +834,11 @@ pub(crate) async fn signed_quote(
     // M17 (review 2026-11-20): the caller's quote never lowers the regular bound either: a quote naming no regular part (0)
     // is read as whole, and the operation's own bound (`own`) is the floor
     let asked = q.gas.unwrap_or(q.gas_limit);
-    let whole = super::gas::without_margin(asked);
+    // a simulated figure, or one of no source, was asked as it is
+    let whole = match &q.gas_from {
+        Some(f) if f.base != GasFrom::Estimate => super::gas::without_margin(asked),
+        _ => asked,
+    };
     let regular = match q.regular_gas {
         0 => whole,
         r => r.min(whole),
@@ -859,6 +861,7 @@ pub(crate) async fn signed_quote(
         &precompiled,
         q.gas_from.as_ref(),
         unsigned,
+        statement,
     );
     let tx = super::gas::tx_gas(
         &c.chain_profile.gas,
