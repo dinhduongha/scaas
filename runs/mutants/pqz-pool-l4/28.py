@@ -13,8 +13,8 @@ TASKS["28"] = [
     _m(
         "a-step-two-that-is-out-is-built-again",
         _C2,
-        "if let Some(op) = out(sdk, &on, no, last.await?.value).await? {",
-        "if let Some(op) = out(sdk, &on, no, last.await?.value).await?.filter(|_| false) {",
+        "let op = out(&rows, &on, no, last);",
+        "let op = out(&rows, &on, no, last).filter(|_| false);",
         "a_step_two_waits_or_is_built_again_until_it_landed",
     ),
     _m(
@@ -34,8 +34,8 @@ TASKS["28"] = [
     _m(
         "landed-on-the-scan-alone",
         _C2,
-        "if landed(sdk, &on, no).await? {",
-        "if landed(sdk, &on, no).await?.then_some(false).unwrap_or(false) {",
+        "if landed(sdk, &on, no, last).await? {",
+        "if landed(sdk, &on, no, last).await?.then_some(false).unwrap_or(false) {",
         "a_step_two_waits_or_is_built_again_until_it_landed",
     ),
     _m(

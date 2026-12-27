@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The fixes of the review of PR 2, one or more for each row (D-1, D-2, E-1 to E-6, E-8, E-9, F-1, F-2); E-7, D-3, D-5 and D-6 change no
+# The fixes of the review of PR 2, one or more for each row (D-1, D-2, E-1 to E-6, E-9, F-1, F-2); E-8 is S4-08 of 36ZC; E-7, D-3, D-5 and D-6 change no
 # behaviour.
 _S = "clients/scaas-sdk/src/confidential"
 _P = f"{_S}/pqz_pool"
@@ -142,14 +142,6 @@ TASKS["36R"] = [
         "a_row_sent_by_its_payer_takes_its_own_figure",
     ),
     _lib(
-        "E-8-a-lost-read-told-as-unavailable",
-        f"{_P}/availability.rs",
-        "let (f, _) = a.await?;",
-        "let (f, _) = a.await.map_err(|_| SdkError::AnonDepositUnavailable)?;",
-        "availability_names_what_does_not_fit",
-        "the read's own error",
-    ),
-    _lib(
         "E-9-the-last-block-of-a-spend-alone",
         f"{_P}/tries.rs",
         "if let Some(until) = row.until {",
@@ -159,29 +151,15 @@ TASKS["36R"] = [
     _own(
         "F-1-a-pqz-rebuild-in-a-new-order",
         f"{_S}/pqz_debit.rs",
-        "        Some(_) => all,\n        None => picked(",
-        "        Some(_) | None => picked(",
-        *_PQZ,
-    ),
-    _own(
-        "F-1-a-pqz-rebuild-draws-its-decoys-again",
-        "clients/scaas-sdk/src/op/rebuild.rs",
-        "(real.contains(u) || usable(u)).then_some(*u)",
-        "(real.contains(u) && usable(u)).then_some(*u)",
+        "Some(k) => owing(k, legs),",
+        "Some(k) => owing(&k.iter().rev().copied().collect::<Vec<_>>(), legs),",
         *_PQZ,
     ),
     _own(
         "F-1-a-zether-rebuild-in-a-new-order",
         f"{_S}/zether.rs",
-        "                            Some(_) => all,\n                            None => {",
-        "                            Some(_) | None => {",
-        *_ZETHER,
-    ),
-    _own(
-        "F-1-a-zether-rebuild-keeps-a-decoy-the-token-refuses",
-        "clients/scaas-sdk/src/op/rebuild.rs",
-        "(real.contains(u) || usable(u)).then_some(*u)",
-        "(real.contains(u) || usable(u) || !real.is_empty()).then_some(*u)",
+        "                            Some(k) => k.clone(),\n",
+        "                            Some(k) => k.iter().rev().cloned().collect(),\n",
         *_ZETHER,
     ),
     _own(
@@ -197,13 +175,6 @@ TASKS["36R"] = [
         f"{_P}/kept.rs",
         "text.filter(own).ok_or(SdkError::VaultFormat)",
         "text.filter(|t| own(t) || !t.is_empty()).ok_or(SdkError::VaultFormat)",
-        "a_lost_or_altered_item_is_read_again",
-    ),
-    _lib(
-        "F-2-a-lost-item-ends-every-scan",
-        f"{_P}/scan.rs",
-        "Err(SdkError::VaultFormat) => once(on, r, opening, From::Zero).await,",
-        "Err(SdkError::VaultFormat) => once(on, r, opening, From::Kept).await,",
         "a_lost_or_altered_item_is_read_again",
     ),
     _lib(

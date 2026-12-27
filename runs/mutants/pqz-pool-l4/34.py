@@ -14,7 +14,8 @@ _ASK = "    crate::op::head(&evm(sdk, {chain})?.2).await?;\n"
 _READS = """    let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
-        .await?;
+        .await?
+        .with_listing(list);
     super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---
 """

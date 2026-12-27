@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The second reading of PR 2's fixes: N-1 (what a store keeps by name), N-2 (what a source left), N-3 (a kept decoy) and the record of a
+# The second reading of PR 2's fixes: N-1 (what a store keeps by name), N-2 (what a source left) and the record of a
 # stranger that `poolScan` answered `Argument` for. The helpers are 36R's.
-# M-1: no later request tells whether a ciphertext read (ARCH-POS-0013). M-3: a kept decoy whose key another UA of the list had first. M-4: a
+# M-1: no later request tells whether a ciphertext read (ARCH-POS-0013). M-4: a
 # stranger's hidden deposit left out alone. F-1, F-2: an own deposit whose credit does not read, and a kept note whose words fail, wait.
 
 
@@ -57,22 +57,6 @@ TASKS["36Z"] = [
         "if again && matches!(stop, Stop::Spent(_)) && !st.pos.recorded.is_empty() {",
         _LEFT,
         "read whole after",
-    ),
-    _own(
-        "N-3-a-kept-decoy-the-list-lacks-is-kept-unsaid",
-        f"{_S}/pqz_debit.rs",
-        "usable(u) && !listed(u)",
-        "usable(u) && cands.is_empty()",
-        *_PQZ,
-        "PreparedStale",
-    ),
-    _own(
-        "N-3-a-kept-decoy-the-list-lacks-is-drawn-again",
-        f"{_S}/pqz_debit.rs",
-        "            return Err(SdkError::PreparedStale);\n        }\n",
-        "        }\n        let usable = |u: &W| usable(u) && cands.contains(u);\n",
-        *_PQZ,
-        "PreparedStale",
     ),
     _lib(
         "a-credit-that-is-none-ends-the-audit",
@@ -143,8 +127,8 @@ TASKS["36Z"] = [
     _lib(
         "M-1-the-users-reread-goes-on-from-the-kept",
         f"{_P}/scan.rs",
-        "once(&on, &req, None, From::User)",
-        "once(&on, &req, None, From::Kept)",
+        "once(&on, &req, None, true)",
+        "once(&on, &req, None, false)",
         _ALONE,
         "payee: a reread",
     ),
@@ -155,14 +139,6 @@ TASKS["36Z"] = [
         "matches!(l.end, End::Ragequit)",
         _ALONE,
         "payee",
-    ),
-    _own(
-        "M-3-a-decoy-of-a-key-listed-twice-is-lost",
-        f"{_S}/pqz_debit.rs",
-        "lists.iter().flatten().any(|(ua, _)| ua == u)",
-        "cands.contains(u)",
-        *_PQZ,
-        "PreparedStale",
     ),
     _36z_ua(
         "M-4-a-beta-no-note-has",
@@ -190,7 +166,7 @@ TASKS["36Z"] = [
     _lib(
         "F-2-a-kept-note-goes-by-any-scan",
         f"{_P}/scan.rs",
-        "        From::User => o.unmatched.iter().copied().collect(),\n        _ => vec![],\n",
+        "        true => o.unmatched.iter().copied().collect(),\n        false => vec![],\n",
         "        _ => o.unmatched.iter().copied().collect(),\n",
         _KEPT,
         "another commitment",
@@ -206,8 +182,8 @@ TASKS["36Z"] = [
     _lib(
         "F-2-the-users-reread-keeps-an-invented-note",
         f"{_P}/scan.rs",
-        "        From::User => o.unmatched.iter().copied().collect(),\n",
-        "        From::User => vec![],\n",
+        "        true => o.unmatched.iter().copied().collect(),\n",
+        "        true => vec![],\n",
         _KEPT,
         "the reread",
     ),

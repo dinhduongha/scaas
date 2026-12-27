@@ -57,13 +57,13 @@ TASKS["W"] = [
     ),
     _u(
         'store-row-signed-form-on-any-entry',
-        '        Some(f) if p.of.auth.field() == "pqzAuth" => {',
-        '        Some(f) if !p.of.auth.field().is_empty() => {',
+        '        Some(f) if p.of.auth.field() == "pqzAuth" && p.signed()? => {',
+        '        Some(f) if !p.of.auth.field().is_empty() && p.signed()? => {',
         'a_store_row_has_an_abi_form',
     ),
     _u(
         'signed-form-sent-directly',
-        '    if signed || p.of.name == "verifyTransferAmount" {',
+        '    if p.signed()? || p.of.name == "verifyTransferAmount" {',
         '    if p.of.name == "verifyTransferAmount" {',
         'a_request_has_its_direct_call',
     ),
@@ -96,5 +96,41 @@ TASKS["W"] = [
         '    args = { t: args, auditorUA, auditorKeyVersion, auditorCheck };',
         '    args = { t: args, auditorUA, auditorKeyVersion: "0", auditorCheck };',
         'payment_request_rows_agree',
+    ),
+    _s(
+        'service-field-of-another-entry-is-dropped',
+        'if r.v != 1 || beside || ',
+        'if r.v != 1 || ',
+        'payment_with_another_field_or_signature_is_bad_request',
+    ),
+    _s(
+        'service-another-signature-is-taken',
+        '(None, None, Some(s)) => !debit && single(s),',
+        '(None, None, Some(s)) => single(s),',
+        'payment_with_another_field_or_signature_is_bad_request',
+    ),
+    _j(
+        'clientkeys-direct-call-of-part-of-a-request',
+        '  wireEncode(types, "Request", value);\n',
+        '',
+        'the direct calls and store rows that are refused',
+    ),
+    _j(
+        'clientkeys-store-form-beside-an-empty-binding',
+        ' || BigInt(value.op.binding) === 0n',
+        '',
+        'the direct calls and store rows that are refused',
+    ),
+    _j(
+        'clientkeys-store-form-null-is-none',
+        'if (signedForm !== undefined) {',
+        'if (signedForm) {',
+        'the direct calls and store rows that are refused',
+    ),
+    _j(
+        'clientkeys-auditor-integers-in-any-form',
+        'if (typeof auditorKeyVersion !== "string" || typeof auditorCheck !== "number")',
+        'if (typeof auditorKeyVersion !== "string" && typeof auditorCheck !== "number")',
+        'payment_without_an_auditor_field_is_bad_request',
     ),
 ]

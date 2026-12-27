@@ -19,8 +19,8 @@ TASKS["24"] = [
     _m(
         'verification-outcome-not-remembered',
         _D + "verifier.rs",
-        '                self.0.insert(key, ok);\n',
-        '                _ = key;\n',
+        '            self.0.insert(key, (!failed).then_some(held));\n',
+        '            _ = (key, held);\n',
         'verifier::tests::handed_proof_bounded_then_verified_once',
     ),
     _m(

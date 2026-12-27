@@ -24,8 +24,8 @@ TASKS["36S"] = [
         [
             (
                 _ASK36,
-                "sdk.lean(chain) else {\n        return Ok(Commitment::SendUnpathed);\n",
-                "sdk.lean(chain) else {\n        return Ok(Commitment::Send);\n",
+                "sdk.lean(chain).filter(pathed) else {\n        return Ok(Commitment::SendUnpathed);\n",
+                "sdk.lean(chain).filter(pathed) else {\n        return Ok(Commitment::Send);\n",
             )
         ],
         sdk_test("--offline --test confidential_pqz offchain_verdict_asked_at_submit", _A36),
@@ -107,8 +107,8 @@ TASKS["36S"] = [
             ("clients/scaas-sdk/src/confidential/pqz_pool/spend.rs", _LISTED36, ""),
             (
                 "clients/scaas-sdk/src/confidential/pqz_pool/spend.rs",
-                "    let l = live(&w, &r.note).await?;\n    let at_leaf",
-                "    let l = live(&w, &r.note).await?;\n" + _LISTED36 + "    let at_leaf",
+                "    let l = live(&w, &r.note).await?;\n    // the note",
+                "    let l = live(&w, &r.note).await?;\n" + _LISTED36 + "    // the note",
             ),
         ],
         "pqz_signers_absent_is_named",
@@ -119,8 +119,8 @@ TASKS["36S"] = [
         [
             (
                 _RAGE36,
-                "front(sdk, &r.scan, &on, (false, Some(signed(kind)))).await?",
-                "front(sdk, &r.scan, &on, (false, None)).await?",
+                "(false, Some(kind))).await?;\n    let reads",
+                "(false, None)).await?;\n    let reads",
             )
         ],
         sdk_test("--offline --lib a_handed_exit_without_a_path_is_refused_by_name", _A36 + ",vectors"),
@@ -137,8 +137,8 @@ TASKS["36S"] = [
         [
             (
                 "clients/scaas-sdk/src/op/row.rs",
-                ' || (r.kind == "pqz" && names(why, KEY_MOVED))',
-                "",
+                'names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })',
+                '(r.kind != "pqz" && names(why, REJECTED))',
             ),
         ],
         sdk_test("--offline --test confidential_pqz pqz_rebuild_is_the_refused_payment_only", _A36),
@@ -146,7 +146,7 @@ TASKS["36S"] = [
     ),
     (
         "a-moved-auditor-key-opens-a-zether-rebuild",
-        [("clients/scaas-sdk/src/op/row.rs", '(r.kind == "pqz" && names(why, KEY_MOVED))', "names(why, KEY_MOVED)")],
+        [("clients/scaas-sdk/src/op/row.rs", 'names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })', "names(why, KEY_MOVED)")],
         sdk_test("--offline --test confidential zether_rebuild_after_a_named_refusal_only", _A36),
         "AuditorKeyMoved(bytes32,uint64,uint64)",
     ),
