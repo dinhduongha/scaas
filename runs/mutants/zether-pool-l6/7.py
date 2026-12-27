@@ -8,6 +8,12 @@ _LINK = cli_test(f"{_WD}a_self_relay_is_asked_by_its_link")
 
 TASKS["7"] = [
     (
+        "hidden-change-off-the-process-list",
+        [(_CALLS, '("confidential zether-anon-withdraw", &["change"]),', '("confidential zether-anon-withdraw", &[]),')],
+        cli_test("amount_flags_name_the_process_list"),
+        "zether_anon_withdraw",
+    ),
+    (
         "self-relay-link-not-printed",
         [
             (
