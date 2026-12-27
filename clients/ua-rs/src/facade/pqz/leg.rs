@@ -246,6 +246,142 @@ mod debug_holds_no_amount {
         zether_types();
     }
 
+    /// S1-01: a recovery's and a scan's answer prints no word that ties two records to one wallet: no nullifier, deposit or
+    /// position, of a line of two spends either. Each value is this wallet's; the names alone are printed.
+    #[test]
+    fn debug_of_a_wallets_answer_links_no_records() {
+        use crate::facade::pqz_pool::{
+            PqzPoolCarry, PqzPoolIdentity, PqzPoolKept, PqzPoolLineEnd, PqzPoolLineNote,
+            PqzPoolRecovered, PqzPoolRecoveredLine, PqzPoolScanned, PqzPoolSpentNote,
+        };
+        let kept = PqzPoolKept {
+            identity: PqzPoolIdentity::Deposit(1),
+            mark: 1,
+            entry: "entry".into(),
+        };
+        assert_eq!(format!("{kept:?}"), "PqzPoolKept { .. }");
+        let scanned = PqzPoolScanned {
+            notes: vec![],
+            kept: vec![kept.clone()],
+            unmatched: vec![PqzPoolIdentity::Leaf(2)],
+            needs: vec![3],
+        };
+        assert_eq!(format!("{scanned:?}"), "PqzPoolScanned { .. }");
+        let note = |n: u64| PqzPoolLineNote {
+            position: Some(4),
+            v: Some(A),
+            beta: false,
+            passed: false,
+            k: 1,
+            kem_version: 1,
+            spent: Some(PqzPoolSpentNote {
+                nullifier: [n; 8],
+                kind: 1,
+                w: Some(A),
+                w_verified: true,
+            }),
+        };
+        let line = PqzPoolRecoveredLine {
+            deposit_no: 1,
+            from: None,
+            notes: vec![note(5), note(6)],
+            end: PqzPoolLineEnd::Live,
+            nullifier: Some([7; 8]),
+            entry: Some(kept),
+        };
+        assert_eq!(format!("{line:?}"), "PqzPoolRecoveredLine { .. }");
+        let out = PqzPoolRecovered {
+            lines: vec![line],
+            unmatched: vec![PqzPoolIdentity::Deposit(8)],
+            carries: vec![PqzPoolCarry {
+                position: 9,
+                delivery_count: 10,
+                next: 11,
+            }],
+        };
+        assert_eq!(format!("{out:?}"), "PqzPoolRecovered { .. }");
+        #[cfg(feature = "zether")]
+        zether_answers();
+    }
+
+    /// The Zether pool's, beside.
+    #[cfg(feature = "zether")]
+    fn zether_answers() {
+        use crate::wallet::{
+            ImportOut, KeptEntry, KeptRead, LineEnd, LineRoot, PoolAmount, ReceivedCredit,
+            RecoverOut, RecoveredLine, RecoveredSpend, ScanNote, ScanOut,
+        };
+        let w = PoolAmount::Value(A);
+        let spend = |n: u8| RecoveredSpend {
+            nf: [n; 32],
+            kind: 1,
+            change_index: u64::from(n),
+            w,
+            fee: 3,
+        };
+        assert_eq!(format!("{:?}", spend(1)), "RecoveredSpend { .. }");
+        let line = RecoveredLine {
+            root: Some(4),
+            from: None,
+            label: Some([5; 32]),
+            v: w,
+            passed: false,
+            k: 1,
+            outcome: LineRoot::Own,
+            spends: vec![spend(1), spend(2)],
+            end: LineEnd::Live(6),
+            live_v: w,
+            nullifier: Some([7; 32]),
+        };
+        assert_eq!(format!("{line:?}"), "RecoveredLine { .. }");
+        let kept = KeptEntry {
+            root: Some(4),
+            from: None,
+            position: 6,
+            mark: 1,
+            entry: "entry".into(),
+        };
+        assert_eq!(format!("{kept:?}"), "KeptEntry { .. }");
+        let credit = ReceivedCredit { nf: [8; 32], w };
+        assert_eq!(format!("{credit:?}"), "ReceivedCredit { .. }");
+        let out = RecoverOut {
+            lines: vec![line],
+            kept: vec![kept],
+            stale: vec![9],
+            credits: vec![credit],
+            taxed: vec![],
+            paid: vec![],
+        };
+        assert_eq!(format!("{out:?}"), "RecoverOut { .. }");
+        let scan = ScanOut {
+            notes: vec![],
+            kept: vec![],
+            stale: vec![10],
+        };
+        assert_eq!(format!("{scan:?}"), "ScanOut { .. }");
+        let read = KeptRead {
+            notes: vec![],
+            kept: vec![],
+            stale: vec![11],
+        };
+        assert_eq!(format!("{read:?}"), "KeptRead { .. }");
+        let note = ScanNote {
+            position: 12,
+            v: A,
+            label: [5; 32],
+            passed: false,
+            k: 1,
+            kem_version: None,
+            nullifier: None,
+        };
+        let import = ImportOut {
+            note,
+            kept: vec![],
+            stale: vec![13],
+        };
+        assert_eq!(format!("{import:?}"), "ImportOut { .. }");
+    }
+
     /// The Zether pool's types, beside: one rule for both pools' logs (Zether ≠ PQZ: nothing here calls Zether code).
     #[cfg(feature = "zether")]
     fn zether_types() {

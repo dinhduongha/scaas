@@ -2721,8 +2721,8 @@ fn recover_version_0_is_received() {
     assert_eq!(outcome(0, 0), (LineRoot::Own, 0));
 }
 
-/// Codex L4 row 8: neither a recovered line nor a scanned note prints its live nullifier (the line only that it has one,
-/// the note its name alone).
+/// Codex L4 row 8: neither a recovered line nor a scanned note prints its live nullifier: each its name
+/// alone.
 #[test]
 fn debug_leaves_the_live_nullifier_out() {
     let (.., l, _) = own_line();
@@ -2746,8 +2746,7 @@ fn debug_leaves_the_live_nullifier_out() {
     for x in [format!("{line:?}"), format!("{note:?}")] {
         assert!(!x.contains(bytes), "{x}");
     }
-    let line = format!("{line:?}");
-    assert!(line.contains(r#"nullifier: Some("..")"#), "{line}");
+    assert_eq!(format!("{line:?}"), "RecoveredLine { .. }");
     assert_eq!(format!("{note:?}"), "ScanNote { .. }", "its name alone");
     assert!(format!("{nf:?}").contains(bytes), "the control");
 }

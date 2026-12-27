@@ -249,7 +249,7 @@ pub(super) enum Next {
 }
 
 /// A spend found on a line, by its record's public values (`w` recovered from `wMemo` on a hidden-amount withdraw).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RecoveredSpend {
     pub nf: Word,
     pub kind: u8,
@@ -282,23 +282,6 @@ pub struct RecoveredLine {
     pub nullifier: Option<Word>,
 }
 
-/// Without the live note's nullifier (whether there is one), and without what names the line's deposit, `root`, `from` and
-/// `label`: beside the nullifiers of its spends they link the two.
-impl core::fmt::Debug for RecoveredLine {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("RecoveredLine")
-            .field("v", &self.v)
-            .field("passed", &self.passed)
-            .field("k", &self.k)
-            .field("outcome", &self.outcome)
-            .field("spends", &self.spends)
-            .field("end", &self.end)
-            .field("live_v", &self.live_v)
-            .field("nullifier", &self.nullifier.map(|_| ".."))
-            .finish_non_exhaustive()
-    }
-}
-
 /// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
 /// the run continued it from), its own position and its mark.
 #[derive(Clone, PartialEq, Eq)]
@@ -310,18 +293,8 @@ pub struct KeptEntry {
     pub entry: String,
 }
 
-/// Without its line's root, as [`RecoveredLine`].
-impl core::fmt::Debug for KeptEntry {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("KeptEntry")
-            .field("position", &self.position)
-            .field("mark", &self.mark)
-            .finish_non_exhaustive()
-    }
-}
-
 /// A received hidden credit (ZAP-0053 (3)): the spend's nullifier and its amount.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ReceivedCredit {
     pub nf: Word,
     pub w: PoolAmount,
@@ -361,21 +334,17 @@ pub struct PoolTaxPaid {
     pub references: [SentReference; 2],
 }
 
-/// Their nullifiers alone, public.
-impl core::fmt::Debug for PoolTaxCredit {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("PoolTaxCredit")
-            .field("nf", &self.nf)
-            .finish_non_exhaustive()
-    }
-}
-impl core::fmt::Debug for PoolTaxPaid {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("PoolTaxPaid")
-            .field("nf", &self.nf)
-            .finish_non_exhaustive()
-    }
-}
+// A log line that holds a wallet's answer must not tell which records are its own: a line of two spends would name both
+// nullifiers and link them, a kept entry its position, a credit the withdraw that paid it.
+name_alone!(
+    RecoveredSpend,
+    RecoveredLine,
+    KeptEntry,
+    ReceivedCredit,
+    PoolTaxCredit,
+    PoolTaxPaid,
+    RecoverOut
+);
 
 impl PaymentKemKey {
     /// The reference in the envelope of `c`, under [`PaymentKemKey::open_zether_envelope`]'s rules.
@@ -422,7 +391,7 @@ impl PaymentKemKey {
 
 /// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received, those
 /// of taxed payments apart, and the own taxed payments.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct RecoverOut {
     pub lines: Vec<RecoveredLine>,
     pub kept: Vec<KeptEntry>,

@@ -13,7 +13,7 @@ use sha3::{Digest, Keccak256};
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-ua's feature `test-hooks` is test-only: never in a release build");
 
-/// `Debug` of the name alone: for a type that holds hidden amounts, a reference or its salt.
+/// `Debug` of the name alone: for a type that holds hidden amounts, a reference or its salt, or tells which records are the wallet's.
 #[allow(unused_macros)]
 macro_rules! name_alone {
     ($($t:ident),*) => {$(

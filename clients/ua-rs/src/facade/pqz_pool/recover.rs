@@ -225,10 +225,16 @@ pub struct PqzPoolRecoveredLine {
     pub entry: Option<PqzPoolKept>,
 }
 
-name_alone!(PqzPoolSpentNote, PqzPoolLineNote, PqzPoolRecoveredLine);
+// `PqzPoolRecovered` too: its unmatched entries and carries name this wallet's deposits and positions.
+name_alone!(
+    PqzPoolSpentNote,
+    PqzPoolLineNote,
+    PqzPoolRecoveredLine,
+    PqzPoolRecovered
+);
 
 /// A run's answer: a line per deposit number, the entries that no longer rebuild, the carries of the positions still waiting.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct PqzPoolRecovered {
     pub lines: Vec<PqzPoolRecoveredLine>,
     pub unmatched: Vec<PqzPoolIdentity>,

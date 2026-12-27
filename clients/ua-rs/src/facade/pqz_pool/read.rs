@@ -166,7 +166,7 @@ impl core::fmt::Debug for PqzPoolScanNote {
 }
 
 /// An entry this call sealed, named by its public key and mark.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolKept {
     pub identity: PqzPoolIdentity,
     pub mark: u8,
@@ -174,7 +174,7 @@ pub struct PqzPoolKept {
 }
 
 /// A scan's answer: the notes, the entries made, and the keys of the handed entries that no longer rebuild.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct PqzPoolScanned {
     pub notes: Vec<PqzPoolScanNote>,
     pub kept: Vec<PqzPoolKept>,
@@ -184,6 +184,9 @@ pub struct PqzPoolScanned {
     /// number chooses: a node asked for that one deposit learns which line pays this wallet (A-2).
     pub needs: Vec<u64>,
 }
+
+// An entry's key, an unmatched one's and a deposit a note waits for are this wallet's, as a note's are.
+name_alone!(PqzPoolKept, PqzPoolScanned);
 
 /// A recheck's outcome.
 pub(super) enum Match {
