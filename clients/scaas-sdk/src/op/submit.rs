@@ -54,12 +54,12 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
             return Err(SdkError::PreparedStale);
         }
     }
-    #[cfg(all(feature = "zether-anon", feature = "admin"))]
-    if p.t.name == crate::admin::zether_anon::EXCLUDE {
-        crate::admin::zether_anon::fresh(sdk, p).await?;
-    }
+    #[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+    crate::admin::exclusion::fresh(sdk, p).await?;
     #[cfg(feature = "zether-anon")]
     crate::confidential::pool_withdraw::fresh(sdk, p).await?;
+    #[cfg(feature = "pqz")]
+    crate::confidential::pqz_pool::tries::fresh(sdk, p).await?;
     Ok(())
 }
 
@@ -89,7 +89,7 @@ pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, S
     if p.t.ids {
         return Ok(transfer_on_ids(p.t.kind, &p.t.contract, &p.t.message, sig)?);
     }
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     if super::prepared::unsigned_entry_of(p.t.name).is_some() {
         let to = p.t.entry_contract();
         return Ok(scaas_ua::wallet::entries::unsigned_entry(
@@ -128,6 +128,12 @@ pub(crate) fn unsigned(p: &Prepared) -> Result<Built, SdkError> {
 /// an imported operation's own, made elsewhere (spec §27.5 (c)). A stored key row (a passkey, a secure-element key) signs
 /// through the platform's authenticator (`external`); [`build`] makes the entry of both.
 pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value), SdkError> {
+    #[cfg(feature = "pqz")]
+    if let Some((call, body)) = p.t.signs.get().filter(|_| p.t.kind == "pqz") {
+        let args = p.t.extra.clone();
+        return crate::confidential::pqz_pool::public::sign(sdk, &p.signer(), call, body, args)
+            .await;
+    }
     #[cfg(feature = "zether-anon")]
     if let Some((call, body)) = p.t.signs.get() {
         let key = p.signer();
@@ -135,7 +141,13 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
         return Ok((sig, p.t.extra.clone()));
     }
     if let Some((sig, _)) = &p.t.signed {
-        return Ok((sig.clone(), p.t.extra.clone()));
+        let mut extra = p.t.extra.clone();
+        // signed at its prepare, its signature an argument of the entry: in no question before this point (CLI-SDK-0033)
+        if p.t.name == "PqzPoolPublicDeposit" {
+            let args = extra.as_object_mut().ok_or(SdkError::Internal)?;
+            args.insert("poolAuth".into(), sig.clone());
+        }
+        return Ok((sig.clone(), extra));
     }
     if let super::KeyRef::Msig { ua, slots } = p.signer() {
         return Ok((sign_msig(sdk, p, &ua, &slots).await?, p.t.extra.clone()));
@@ -165,6 +177,11 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     #[cfg(all(feature = "zether-anon", feature = "admin"))]
     if p.t.name == crate::admin::zether_anon::EXCLUDE {
         let (key_data, signature) = crate::admin::zether_anon::sign(sdk, p, k.signer())?;
+        return Ok((sig_json(p, &key_data, &signature)?, extra));
+    }
+    #[cfg(all(feature = "pqz", feature = "admin"))]
+    if p.t.name == crate::admin::pqz_anon::EXCLUDE {
+        let (key_data, signature) = crate::admin::pqz_anon::sign(sdk, p, k.signer())?;
         return Ok((sig_json(p, &key_data, &signature)?, extra));
     }
     let s = sign_one(sdk, &k, &p.t.td, &p.t.expect).await?;
@@ -438,6 +455,13 @@ const CONFIDENTIAL: [&str; 6] = [
     "mtxPrepareAcc",
 ];
 
+/// The PQZ pool's entries on the UA nonce (`pqz_pool::ops::Class::lane`), beside [`CONFIDENTIAL`].
+const PQZ_POOL: [&str; 3] = [
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositPublic",
+    "mtxPoolPostAspRoot",
+];
+
 /// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (each
 /// followed once, as [`earlier_on_lane`] does): one, or the attempts of one payment (ABS-0007). A Pending row holds nothing. An `imported` row is not read before
 /// [`Op::follow_imported`], so it holds its nonce until then.
@@ -452,7 +476,8 @@ pub(crate) async fn committed(
     let (contract, from) = (hex(&contract), hex(from));
     let (batch, nonce) = (batch.to_string(), nonce.to_string());
     for row in state::rows(sdk).await? {
-        let held = CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e))
+        let pool = row.kind == "pqz" && PQZ_POOL.contains(&row.entry.as_str());
+        let held = (pool || CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e)))
             && row.holds_nonce()
             && row.chain == chain
             && row.contract.eq_ignore_ascii_case(&contract)
@@ -509,15 +534,17 @@ impl Op {
 
     /// [`Op::submit`] of a pool withdraw sent by the user's own account (ZAP-0059): `link` names the payer the display showed
     /// beside the withdrawal, else `ConfirmationMissing`, nothing written or sent. `Argument` for any other operation.
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
     pub async fn submit_linked(
         &self,
         prepared: Arc<Prepared>,
         quote: SubmitQuote,
         link: pool_door::ConfirmPayerLink,
     ) -> Result<String, SdkError> {
-        use pool_door::PoolEntry::Withdraw;
-        if pool_door::pool_entry(prepared.t.kind, &prepared.entry()) != Some(Withdraw) {
+        use pool_door::PoolEntry::{Bound, Withdraw};
+        let e = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+        if !matches!(e, Some(Withdraw | Bound)) {
             return Err(SdkError::Argument);
         }
         self.submit_with(prepared, quote, Signing::Key, Some(link))
@@ -713,10 +740,11 @@ impl Op {
                     payer,
                     from_block,
                     state: "signed".into(),
-                    detail: if pending.is_some() {
-                        "VerdictPending"
-                    } else {
-                        "Signed"
+                    detail: match &pending {
+                        // OPL-0005 (b): Committed before its authenticated request leaves
+                        Some(v) if state::at_request(v) => "VerdictCommitted",
+                        Some(_) => "VerdictPending",
+                        None => "Signed",
                     }
                     .into(),
                     landed: None,
@@ -731,6 +759,10 @@ impl Op {
                     door,
                     posted: vec![],
                     pool: prepared.t.pool.get().cloned(),
+                    #[cfg(feature = "pqz")]
+                    pqz_pool: prepared.t.pqz_pool.get().map(|p| p.sent_by(&quote.path)),
+                    #[cfg(not(feature = "pqz"))]
+                    pqz_pool: None,
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
                     reference: prepared
@@ -749,6 +781,13 @@ impl Op {
                         return Err(e);
                     }
                 };
+                #[cfg(feature = "pqz")]
+                if let Err(e) =
+                    crate::confidential::pqz_pool::public::keep(&sdk, &prepared, &row.op).await
+                {
+                    put_back(&sdk, &prepared);
+                    return Err(e);
+                }
                 #[cfg(feature = "zether-anon")]
                 if let Err(e) = crate::confidential::pool_deposit::keep(&sdk, &prepared).await {
                     put_back(&sdk, &prepared);
@@ -787,8 +826,8 @@ impl Op {
                 // state `VerdictPending` (core-l0 G-1)
                 let mut row = row;
                 if row.verdict.is_some() {
-                    let read = row.clone();
-                    let turn = match ensure(&sdk, &mut row, &read, false).await {
+                    let mut read = row.clone();
+                    let turn = match ensure(&sdk, &mut row, &mut read, false).await {
                         Ok(turn) => turn,
                         Err(e) => {
                             pending_refused(&sdk, &mut row, &e).await?;
@@ -829,8 +868,8 @@ impl Op {
                             if !live(&sdk, &row).await.unwrap_or(false) {
                                 continue;
                             }
-                            let read = row.clone();
-                            let turn = match ensure(&sdk, &mut row, &read, false).await {
+                            let mut read = row.clone();
+                            let turn = match ensure(&sdk, &mut row, &mut read, false).await {
                                 Ok(turn) => turn,
                                 Err(e) => {
                                     if awaiting(&read) {
@@ -921,8 +960,9 @@ impl Op {
                 }
                 check_quote(&sdk, None, &quote).await?;
                 if row.verdict.is_some() {
-                    let read = row.clone();
-                    let turn = resend_debit(&sdk, &mut row, &read, quote, confirm.as_ref()).await?;
+                    let mut read = row.clone();
+                    let turn =
+                        resend_debit(&sdk, &mut row, &mut read, quote, confirm.as_ref()).await?;
                     if !keep(&sdk, &row, &read, turn).await? {
                         return Err(SdkError::Argument);
                     }
@@ -941,8 +981,13 @@ impl Op {
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        // of the pool's entries a withdraw alone has a self-relay (ZAP-0059)
-                        if row.relayer_bound || (pool.is_some() && !withdraw) {
+                        // of the Zether pool's entries a withdraw alone has a self-relay (ZAP-0059)
+                        let none = pool == Some(pool_door::PoolEntry::Fee0) && row.kind == "zether";
+                        if row.relayer_bound
+                            || none
+                            || pool == Some(pool_door::PoolEntry::DepositHidden)
+                            || pool == Some(pool_door::PoolEntry::Bound)
+                        {
                             return Err(SdkError::Argument);
                         }
                         if withdraw {
@@ -998,8 +1043,8 @@ impl Op {
 impl Op {
     /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
     /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
-    /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
-    /// it).
+    /// row is removed, nothing is sent then or later. `Argument` for any other row, a `VerdictCommitted` one whether or not its
+    /// request had left (its bytes may be public: a chain fact ends it).
     pub async fn drop_unsent(&self, op: String) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -1057,8 +1102,11 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
             .await?;
     // a pool row's own gas rows, each a fresh lane's
     let attempt = row.pool.as_ref().and_then(|p| p.attempt.as_ref());
-    let variants = attempt.map_or(&[][..], |a| a.variants.as_slice());
-    let fresh = row.nonce == "0" || attempt.is_some();
+    let variants = attempt.map(|a| a.variants.as_slice());
+    #[cfg(feature = "pqz")]
+    let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
+    let fresh = row.nonce == "0" || variants.is_some();
+    let variants = variants.unwrap_or_default();
     let own = figure(
         sdk,
         &c.chain_profile,
@@ -1122,16 +1170,20 @@ async fn keep(sdk: &Sdk, row: &Row, read: &Row, _turn: Option<Turn<'_>>) -> Resu
     Ok(kept? == state::Held::Written)
 }
 
-/// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending`, the reason's
-/// code for `Op::refusal`, the event.
+/// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending` (an `at-request`
+/// one's `VerdictCommitted`), the reason's code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
     let read = row.clone();
-    row.detail = format!("{:?}", InFlight::VerdictPending);
+    let detail = if row.at_request() {
+        InFlight::VerdictCommitted
+    } else {
+        InFlight::VerdictPending
+    };
+    row.detail = format!("{detail:?}");
     row.refusal = Some(e.code().into());
     if state::put_held(sdk, row, &read).await? != state::Held::Written {
         return Ok(()); // removed (OPL-0005 (a)), or attached by another call, meanwhile
     }
-    let detail = InFlight::VerdictPending;
     state::announce(sdk, row, OpState::InFlight { detail });
     Ok(())
 }
@@ -1142,7 +1194,7 @@ async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), S
 async fn resend_debit<'a>(
     sdk: &'a Sdk,
     row: &mut Row,
-    read: &Row,
+    read: &mut Row,
     quote: SubmitQuote,
     confirm: Option<&ConfirmImportedResign>,
 ) -> Result<Option<Turn<'a>>, SdkError> {
@@ -1189,11 +1241,12 @@ type Turn<'a> = tokio::sync::MutexGuard<'a, ()>;
 /// Before a send of a row with a verdict request (core-l0 E-1, G-4): its verdict attached and holding, else asked again and
 /// attached, with no new holder signature; a self-relay's transaction signed then over the attached calldata ([`sign_self`]),
 /// `resign`: signed again even where the verdict holds. A row another call attached, sent or removed since it was read as `read`
-/// takes no payer nonce: [`keep`], which takes the turn answered, does not write it. On a copy: an `Err` leaves `row` as it was.
+/// takes no payer nonce: [`keep`], which takes the turn answered, does not write it. On a copy: an `Err` leaves `row` as it was, but for
+/// what an `at-request` one asked, which is written before it leaves and moves `row` and `read` with it ([`ask`]).
 async fn ensure<'a>(
     sdk: &'a Sdk,
     row: &mut Row,
-    read: &Row,
+    read: &mut Row,
     resign: bool,
 ) -> Result<Option<Turn<'a>>, SdkError> {
     if row.verdict.is_none() {
@@ -1202,7 +1255,13 @@ async fn ensure<'a>(
     let mut r = row.clone();
     let asked = awaiting(&r) || !verdict_holds(sdk, &r).await?;
     if asked {
-        attach(sdk, &mut r).await?;
+        let v = if r.at_request() {
+            ask(sdk, &mut r, row, read).await?
+        } else {
+            let request = r.verdict.as_ref().and_then(|v| v.get("request"));
+            verdict_for(sdk, request.ok_or(SdkError::Internal)?).await?
+        };
+        attach(&mut r, v)?;
     }
     let mut turn = None;
     if r.path == "self" && (asked || resign) {
@@ -1217,17 +1276,57 @@ async fn ensure<'a>(
     Ok(turn)
 }
 
-/// The checked verdict of an `OFFCHAIN` PQZ debit (CTR-PQZ-0081, CLI-SDK-0010): asked of the chain profile's verifiers by the row's
-/// stored request, checked ([`crate::confidential`]'s `request_verdict` rules), attached as the entry's `pqzVerdict` beside the
+/// The verdict of a Committed row (OPL-0005 (b), PQP-0105): the requests due, written on the row it was read at before any leaves, then one
+/// round with the token's signers. `VerdictRefused`: none yet, or nobody to ask; `Argument`: another call moved the row, nothing asked.
+#[cfg(feature = "pqz")]
+async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Value, SdkError> {
+    let pending = read.verdict.as_ref().ok_or(SdkError::Internal)?;
+    let mut a =
+        crate::confidential::pqz_pool::ask::Ask::open(sdk, &read.chain, &read.message, pending)
+            .await?;
+    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;
+    let v = a.round(sdk).await;
+    keep_asked(sdk, a.kept()?, [r, row], read).await?;
+    v?.ok_or(SdkError::VerdictRefused)
+}
+
+/// `asked` on the stored row of `read`, and on its copies `of`.
+#[cfg(feature = "pqz")]
+async fn keep_asked(
+    sdk: &Sdk,
+    asked: Value,
+    of: [&mut Row; 2],
+    read: &mut Row,
+) -> Result<(), SdkError> {
+    let put = |r: &mut Row| {
+        let v = r.verdict.as_mut().and_then(Value::as_object_mut);
+        v.map(|v| v.insert("asked".into(), asked.clone()))
+    };
+    let mut now = read.clone();
+    put(&mut now).ok_or(SdkError::Internal)?;
+    if state::put_held(sdk, &now, read).await? != state::Held::Written {
+        return Err(SdkError::Argument);
+    }
+    *read = now;
+    of.into_iter().for_each(|r| drop(put(r)));
+    Ok(())
+}
+
+/// No request without the PQZ module: a Committed row was written by a build with it.
+#[cfg(not(feature = "pqz"))]
+async fn ask(_: &Sdk, _: &mut Row, _: &mut Row, _: &mut Row) -> Result<Value, SdkError> {
+    Err(SdkError::VerdictRefused)
+}
+
+/// The checked verdict `v` of an `OFFCHAIN` PQZ debit (CTR-PQZ-0081, CLI-SDK-0010; [`verdict_for`], [`ask`]) attached as the entry's `pqzVerdict` beside the
 /// holder's own signatures (`pqzAuth` binds the statement and the proof, never the verdict), the job and calldata rebuilt, the
 /// verdict kept as `attached` beside the request (which stays: core-l0 E-1); a self-relay's transaction is [`ensure`]'s to sign
-/// then. `VerdictRefused`: refused, unreachable or not checking.
-async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
+/// then.
+fn attach(row: &mut Row, v: Value) -> Result<(), SdkError> {
     let Some(pending) = row.verdict.clone() else {
         return Ok(());
     };
     let part = |k: &str| pending.get(k).ok_or(SdkError::Internal);
-    let v = verdict_for(sdk, part("request")?).await?;
     let mut extra = part("extra")?.clone();
     extra
         .as_object_mut()
@@ -1250,7 +1349,7 @@ async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
         .ok_or(SdkError::Internal)?
         .insert("attached".into(), v);
     row.refusal = None;
-    if row.detail == format!("{:?}", InFlight::VerdictPending) {
+    if matches!(row.detail.as_str(), "VerdictPending" | "VerdictCommitted") {
         row.detail = format!("{:?}", InFlight::Signed);
     }
     if row.path != "self" {
@@ -1349,7 +1448,8 @@ async fn verdict_holds(_: &Sdk, _: &Row) -> Result<bool, SdkError> {
     Ok(false)
 }
 
-/// The checked verdict of a stored verdict request ([`crate::confidential::PqzVerdictRequest`] as JSON).
+/// The verdict of a stored `at-send` request ([`crate::confidential::PqzVerdictRequest`] as JSON), asked of the chain profile's verifiers
+/// and checked by `request_verdict`'s rules. `VerdictRefused`: refused, unreachable or not checking.
 #[cfg(feature = "pqz")]
 async fn verdict_for(sdk: &Sdk, request: &Value) -> Result<Value, SdkError> {
     let r = serde_json::from_value(request.clone()).map_err(|_| SdkError::Internal)?;

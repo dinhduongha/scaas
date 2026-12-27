@@ -16,7 +16,8 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
       FfiConverterInteger.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
-      FfiConverterTypeEnvelope.INSTANCE.read(buf)
+      FfiConverterTypeEnvelope.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -32,7 +33,8 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
             FfiConverterInteger.INSTANCE.allocationSize(value.decoys()) +
             FfiConverterString.INSTANCE.allocationSize(value.decoyFee()) +
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
-            FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
+            FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.rebuilds())
       );
   }
 
@@ -48,6 +50,7 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
       FfiConverterString.INSTANCE.write(value.decoyFee(), buf);
       FfiConverterLong.INSTANCE.write(value.validUntilBlock(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.rebuilds(), buf);
   }
 }
 

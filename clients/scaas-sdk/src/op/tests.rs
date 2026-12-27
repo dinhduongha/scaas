@@ -176,6 +176,8 @@ async fn setup_with(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -5446,6 +5448,10 @@ async fn refused_cells_write_and_request_nothing() {
     t.sdk.op().drop_unsent("waits".into()).await.unwrap();
     assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
 }
+
+#[cfg(feature = "pqz")]
+#[path = "committed_tests.rs"]
+mod committed;
 
 /// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
 #[cfg(all(feature = "zether-anon", feature = "account"))]

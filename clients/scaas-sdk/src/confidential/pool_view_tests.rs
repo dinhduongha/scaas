@@ -8,7 +8,7 @@
     clippy::panic
 )]
 use super::*;
-use crate::confidential::pool_read::tests::{forget, log};
+use crate::confidential::pool_read::tests::{forget, log, publish};
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::Confidential;
 
@@ -144,6 +144,15 @@ async fn unconfirmed_check_issues_nothing() {
     let s = scope(&t, FULL, None);
     let k = carried(&api, s.clone(), None, false).await.unwrap();
     assert!(k.shown().issues && k.shown().own_seed);
+    assert!(k.shown().outside.is_empty());
+    // another seed of the same UA (an `msig`'s) published version 7: this key opens nothing sent under it
+    let b = api.zether_anon_view_key_export(s.clone(), None, k.shown().check);
+    let b = b.await.unwrap();
+    let own = t.h().kem_pk_hash(1).unwrap();
+    publish(&t.c, &t.ua, &[(1, own), (7, [9; 32])]);
+    let two = api.zether_anon_view_key_import(b, s.clone(), true).await;
+    assert_eq!(two.unwrap().shown().outside, [7]);
+    t.lists(&t.c, &[1]);
     assert_eq!(ask(&api, &k, 1).await, "ViewKeyCheckUnconfirmed");
     let r = carried(&api, scope(&t, IN, None), Some(k.clone()), false).await;
     assert_eq!(code(r), "ViewKeyCheckUnconfirmed");

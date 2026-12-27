@@ -98,6 +98,12 @@ public class ChainProfile {
      * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     private boolean pinnedReads;
+    /**
+     * where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+     * `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+     * `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+     */
+    private java.util.List<PqzSignerConfig> pqzSigners;
 
     public ChainProfile(
         java.lang.String key, 
@@ -123,7 +129,8 @@ public class ChainProfile {
         FamilyParams familyParams, 
         L1Fee l1Fee, 
         java.util.List<java.lang.String> disabledKinds, 
-        boolean pinnedReads
+        boolean pinnedReads, 
+        java.util.List<PqzSignerConfig> pqzSigners
     ) {
         
         this.key = key;
@@ -173,6 +180,8 @@ public class ChainProfile {
         this.disabledKinds = disabledKinds;
         
         this.pinnedReads = pinnedReads;
+        
+        this.pqzSigners = pqzSigners;
     }
     
     public java.lang.String key() {
@@ -270,6 +279,10 @@ public class ChainProfile {
     public boolean pinnedReads() {
         return this.pinnedReads;
     }
+    
+    public java.util.List<PqzSignerConfig> pqzSigners() {
+        return this.pqzSigners;
+    }
     public void setKey(java.lang.String key) {
         this.key = key;
     }
@@ -342,6 +355,9 @@ public class ChainProfile {
     public void setPinnedReads(boolean pinnedReads) {
         this.pinnedReads = pinnedReads;
     }
+    public void setPqzSigners(java.util.List<PqzSignerConfig> pqzSigners) {
+        this.pqzSigners = pqzSigners;
+    }
 
     
 
@@ -397,7 +413,9 @@ public class ChainProfile {
               
               java.util.Objects.equals(disabledKinds, t.disabledKinds) && 
               
-              pinnedReads == t.pinnedReads
+              pinnedReads == t.pinnedReads && 
+              
+              java.util.Objects.equals(pqzSigners, t.pqzSigners)
               
             );
         };
@@ -430,6 +448,7 @@ public class ChainProfile {
         result = 31 * result + java.util.Objects.hashCode(l1Fee);
         result = 31 * result + java.util.Objects.hashCode(disabledKinds);
         result = 31 * result + java.lang.Boolean.hashCode(pinnedReads);
+        result = 31 * result + java.util.Objects.hashCode(pqzSigners);
         return result;
     }
 

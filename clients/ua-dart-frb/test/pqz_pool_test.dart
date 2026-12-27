@@ -215,7 +215,7 @@ void main() {
     final ns = [
       for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds', 'verifyWire']) s[k].length,
     ];
-    eq(ns, [14, 9, 3, 11, 17], 'counts');
+    eq(ns, [14, 9, 3, 11, 18], 'counts');
     done();
   });
 

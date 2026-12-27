@@ -62,7 +62,7 @@ pub(crate) fn max_proof(e: Entry, m: &Modes) -> Option<usize> {
 
 /// A signature's longest length for a verifier's or a member's kind, and whether every signature of the kind has it; `None`: a kind
 /// no verdict takes (CTR-PQZ-0028).
-fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
+pub(super) fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
     Some(match kind {
         // an EOA: a native id's kind in a structure is 0x0001, a record's absence 0
         0 | 0x0001 | 0x0108 => (65, true),
@@ -86,7 +86,7 @@ fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
 }
 
 /// A single key's `keyData` in its verdict: `x ‖ y ‖ rpIdHash`, `x ‖ y`, or none for a stored or a native key.
-fn key_data_len(kind: u16) -> usize {
+pub(super) fn key_data_len(kind: u16) -> usize {
     match kind {
         WEBAUTHN => 96,
         0x0101 | 0x0108 => 64,
@@ -94,7 +94,7 @@ fn key_data_len(kind: u16) -> usize {
     }
 }
 
-fn pad32(n: usize) -> usize {
+pub(super) fn pad32(n: usize) -> usize {
     n.next_multiple_of(32)
 }
 
@@ -121,6 +121,23 @@ pub(crate) enum Verifier {
 }
 
 impl Verifier {
+    /// The weight a list of [`Verifier::signers`] must reach; a single key's is its own.
+    pub(crate) fn threshold(&self) -> u64 {
+        match self {
+            Verifier::Single(s) => s.weight,
+            Verifier::Msig { threshold, .. } => *threshold,
+        }
+    }
+
+    /// Whether the signers [`counted`] reach the threshold: some list of them is one the token accepts.
+    pub(crate) fn reached(&self, reach: &[Reach], a: &Asked) -> bool {
+        let member = matches!(self, Verifier::Msig { .. });
+        let it = self.signers().iter();
+        let it = it.filter(|s| counted(s, member, reach, a).is_some());
+        let weight = it.fold(0u64, |w, s| w.saturating_add(s.weight));
+        weight > 0 && weight >= self.threshold()
+    }
+
     pub(crate) fn signers(&self) -> &[Signer] {
         match self {
             Verifier::Single(s) => std::slice::from_ref(s),
@@ -141,7 +158,7 @@ pub(crate) struct Reach {
 }
 
 /// VS-0007's encodings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Encoding {
     Json,
     Abi,
@@ -157,9 +174,6 @@ pub(crate) struct Asked<'a> {
     pub auth: &'a [usize],
     /// `Limits::verdict_margin_secs`
     pub margin: u64,
-    /// this build sends a request in ABI (`scaas-ua` encodes one, `pqz_request_abi`; nothing here sends it yet); without it a signer whose
-    /// result fits no JSON answer is not counted, before anything is sent
-    pub abi: bool,
 }
 
 /// The bytes of a signer's result (VS-0010's fixed JSON form, VS-0007's ABI form) at a signature of `sig` bytes.
@@ -202,8 +216,7 @@ pub(crate) fn counted(s: &Signer, member: bool, reach: &[Reach], a: &Asked) -> O
     if a.auth.iter().any(|n| *n > r.sig_max) || !timed {
         return None;
     }
-    let e = [Encoding::Json, Encoding::Abi].into_iter().find(fits)?;
-    (a.abi || e == Encoding::Json).then_some(e)
+    [Encoding::Json, Encoding::Abi].into_iter().find(fits)
 }
 
 /// The chain's figures a transaction is priced by, and its two limits.
@@ -270,6 +283,14 @@ impl Tx {
         self.state.saturating_add(self.slots.saturating_mul(c.slot))
     }
 
+    /// The regular and the whole gas of it, with the dearest verdict where it carries one.
+    pub(crate) fn gas(&self, c: &Chain, worst: Option<&Worst>) -> (u64, u64) {
+        let own = || self.sides(c, (0, 0));
+        let (floor, standard) = worst.map_or_else(own, |w| (w.floor, w.standard));
+        let regular = floor.max(standard);
+        (regular, regular.saturating_add(self.state(c)))
+    }
+
     /// Whether the chain takes it as it is, no verdict in it.
     pub(crate) fn fits(&self, c: &Chain) -> bool {
         c.takes(self.sides(c, (0, 0)), self.state(c))
@@ -297,6 +318,8 @@ pub(crate) enum Later {
         fee: bool,
         link_fee: bool,
     },
+    /// a ragequit, priced before it is sent: other entries can still land ahead of it
+    Ragequit { hidden: bool },
 }
 
 // ponytail: a row's measured run was its tree's first and created some of these slots itself, so they count twice (step 2: at most
@@ -327,6 +350,14 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
         } => {
             let paid = u64::from(fee) + u64::from(link_fee) + u64::from(!after_step_a);
             1 + paid + u64::from(paid > 0)
+        }
+        // the spend log, with the depositor's queue header or its public balance and the pool account's
+        Later::Ragequit { hidden } => {
+            if hidden {
+                2
+            } else {
+                3
+            }
         }
     }
 }
@@ -437,10 +468,7 @@ pub(crate) fn admit(
         });
         asked.push((s.index, e));
     }
-    let threshold = match v {
-        Verifier::Single(s) => s.weight,
-        Verifier::Msig { threshold, .. } => *threshold,
-    };
+    let threshold = v.threshold();
     let state = tx.state(c);
     let over = |l: &[Cost]| !c.takes(tx.sides(c, sum(l)), state);
     let mut out = std::collections::BTreeSet::new();
@@ -531,6 +559,10 @@ pub(crate) fn continuations(
             }
             (true, Some(v)) => match admit(v, reach, a, &k.tx, c, verify) {
                 Ok(x) => Some(x),
+                // over without any verdict: the operation's own size, not the verifier's
+                Err(Unfit::Over { .. }) if !k.tx.fits(c) => {
+                    return Availability::Unavailable { entry, why: None }
+                }
                 Err(why) => {
                     return Availability::Unavailable {
                         entry,
@@ -574,16 +606,30 @@ pub(crate) fn deposit(
     first_fits(step1, c, for_other)
 }
 
+/// PQP-0098: a verdict's transaction that no list of the verifier's reached signers gives a verdict the chain takes. An operation over
+/// by itself has a name of its own.
+pub(crate) fn listed(it: &Availability) -> Result<(), SdkError> {
+    match it {
+        Availability::Unavailable {
+            why: Some(Unfit::NoPath | Unfit::Over { .. }),
+            ..
+        } => Err(SdkError::NoFittingPath),
+        _ => Ok(()),
+    }
+}
+
 /// A withdraw's decision before its first spend.
 pub(crate) fn withdraw(later: &Availability) -> Result<(), SdkError> {
+    listed(later)?;
     match later {
         Availability::Available(_) => Ok(()),
         Availability::Unavailable { .. } => Err(SdkError::AnonContinuationUnfit),
     }
 }
 
-/// A hidden ragequit, one transaction at its bound (`all` is it alone).
+/// A ragequit, one transaction at its bound (`all` is it alone).
 pub(crate) fn ragequit(it: &Availability) -> Result<(), SdkError> {
+    listed(it)?;
     match it {
         Availability::Available(_) => Ok(()),
         Availability::Unavailable { .. } => Err(SdkError::AnonExitUnfit),

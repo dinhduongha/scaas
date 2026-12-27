@@ -106,6 +106,8 @@ async fn setup_with(
     more: Vec<String>,
     edit: impl FnOnce(&mut SdkConfig),
 ) -> T {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let chain = fake();
     chain.lock().unwrap().block_gas_limit = block;
     let url = serve(chain.clone()).await;
@@ -137,6 +139,8 @@ async fn setup_with(
             max_valid_secs: None,
             verifiers: vec![],
             verifier_policy: scaas_rpc::Policy::Failover,
+            #[cfg(feature = "pqz")]
+            pqz_signers: vec![],
             gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
             dexes: vec![],
             wrappers: vec![],

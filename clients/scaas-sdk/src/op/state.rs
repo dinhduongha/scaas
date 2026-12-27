@@ -96,7 +96,8 @@ pub(crate) struct Row {
     /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-0081, CLI-SDK-0010): `{request, sig, extra, quote}`, the
     /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
     /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
-    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
+    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent. An `at-request` one's
+    /// `request` names its `commitment`, and `asked` holds what was asked of whom (PQP-0105)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Value>,
     /// the one gateway a relayer-bound pool entry is posted to (ZAP-0059), its [`scaas_rpc::Endpoint::source_id`]: a digest
@@ -111,6 +112,9 @@ pub(crate) struct Row {
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pool: Option<super::row::PoolRow>,
+    /// the same of a PQZ pool's entry
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pqz_pool: Option<super::row::pqz::PoolRow>,
     /// of a payment that may be built again ([`super::rebuild`]); absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt: Option<super::row::Attempt>,
@@ -148,10 +152,24 @@ impl Row {
     fn end(&self) -> Option<End> {
         match self.state.as_str() {
             "landed" => Some(End::Landed),
-            "consumed" if self.pool.is_some() => Some(End::Expired),
+            "consumed" if self.spends_note() => Some(End::Expired),
             "consumed" => Some(End::Consumed),
             "expired" => Some(End::Expired),
             _ => None,
+        }
+    }
+
+    /// Whether it is a PQZ pool's entry.
+    pub(crate) fn pqz_pooled(&self) -> bool {
+        self.pqz_pool.is_some()
+    }
+
+    /// Whether a note is what it spends, so that another call that spent it ends this one: a pool's entry, but a PQZ pool's that is on
+    /// a nonce.
+    fn spends_note(&self) -> bool {
+        match &self.pqz_pool {
+            Some(p) => p.class.lane().is_none(),
+            None => self.pool.is_some(),
         }
     }
 
@@ -180,18 +198,25 @@ impl Row {
     }
 
     /// The attempts of one payment this row is one of ([`super::rebuild`]).
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn group(&self) -> Option<&str> {
         self.attempt.as_ref().map(|a| a.group.as_str())
     }
 
-    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK.
+    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK. Never one whose
+    /// verdict request is authenticated: it is Committed from its write on (OPL-0005 (b)).
     pub(crate) fn pending(&self) -> bool {
         self.state == "signed"
+            && !self.at_request()
             && self
                 .verdict
                 .as_ref()
                 .is_some_and(|v| v.get("attached").is_none())
+    }
+
+    /// Whether its verdict request carries its own signature, so that a verifier or a store may land it (`commitment` `at-request`).
+    pub(crate) fn at_request(&self) -> bool {
+        self.verdict.as_ref().is_some_and(at_request)
     }
 
     /// The `target` its lane is read with ([`lane_target`]).
@@ -213,10 +238,21 @@ impl Row {
             && self.lane_target() == o.lane_target()
     }
 
-    /// This stored row written over by `copy`, which may have been read before a post or a broadcast: a gateway that got the job has
-    /// it, and an own account a transaction went out from sent it, whatever the copy says.
+    /// The pool operation it is an attempt of and whether a job of it read `dead`, of either pool.
+    fn attempt(&mut self) -> Option<(&str, &mut bool)> {
+        let zether = self.pool.as_mut().and_then(|p| p.attempt.as_mut());
+        let zether = zether.map(|a| (a.group.as_str(), &mut a.dead));
+        let pqz = self.pqz_pool.as_mut();
+        zether.or(pqz.map(|p| (p.group.as_str(), &mut p.dead)))
+    }
+
+    /// This stored row written over by `copy`, which may have been read before a post, a broadcast or a poll: a gateway that got the job
+    /// has it, an own account a transaction went out from sent it, and a job once read `dead` stays so, whatever the copy says.
     fn become_copy(&mut self, copy: &Row) {
-        let old = std::mem::replace(self, copy.clone());
+        let mut old = std::mem::replace(self, copy.clone());
+        if let (Some((_, true)), Some((_, dead))) = (old.attempt(), self.attempt()) {
+            *dead = true;
+        }
         let new = old.posted.into_iter().filter(|s| !copy.posted.contains(s));
         self.posted.extend(new);
         for (who, nonce) in old.tried.into_iter().flatten() {
@@ -280,6 +316,12 @@ pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Opti
     target.filter(|_| kind == "gov_router" && derived)
 }
 
+/// [`Row::at_request`] of a row's `verdict`.
+pub(crate) fn at_request(verdict: &Value) -> bool {
+    let c = verdict.pointer("/request/commitment");
+    c.and_then(Value::as_str) == Some("at-request")
+}
+
 /// What became of a write over a row read earlier ([`put_held`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Held {
@@ -335,20 +377,31 @@ pub(crate) enum End {
 
 impl State {
     /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
-    /// leaves how it ended, and the reference it was made under unless it spent nothing; until then a decided one is kept without
-    /// what only a resend needs (OPL-0010).
+    /// leaves how it ended, and the reference it was made under unless it spent nothing; until then a decided one, and one of a
+    /// PQZ pool, is kept without what only a resend needs (OPL-0010): its proof is the most of it.
     fn prune(&mut self, now: u64, keep: u64) {
-        for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
+        let large = |r: &&mut Row| r.payment.is_some() || r.pqz_pooled();
+        for r in self.ops.iter_mut().filter(large) {
             if r.end().is_some() {
                 r.calldata = String::new();
                 (r.raw, r.op_json, r.extra) = (None, Value::Null, Value::Null);
                 words_only(&mut r.message);
             }
         }
-        let (payments, references) = (&mut self.payments, &mut self.references);
-        self.ops.retain(|r| {
+        let stays = |r: &Row| {
             let old = r.ended_at.is_some_and(|e| e.saturating_add(keep) <= now);
-            if !r.terminal() || !old {
+            !r.terminal() || !old
+        };
+        // the pool operations a row of which stays: one of them whose job read `dead` stays with it, or another attempt would be built
+        let open = self.ops.iter_mut().filter(|r| stays(r));
+        let open = open.filter_map(|r| r.attempt().map(|(g, _)| g.to_owned()));
+        let open: std::collections::BTreeSet<String> = open.collect();
+        let (payments, references) = (&mut self.payments, &mut self.references);
+        self.ops.retain_mut(|r| {
+            let closes = r
+                .attempt()
+                .is_some_and(|(g, dead)| *dead && open.contains(g));
+            if stays(r) || closes {
                 return true;
             }
             let Some(name) = &r.payment else {
@@ -450,7 +503,7 @@ impl Past {
         let end = |(r, now): (&Row, &super::OpState)| match now {
             _ if !r.may_land() => None,
             super::OpState::Landed { .. } => Some(End::Landed),
-            super::OpState::Consumed { .. } if r.pool.is_none() => Some(End::Consumed),
+            super::OpState::Consumed { .. } if !r.spends_note() => Some(End::Consumed),
             super::OpState::Consumed { .. } | super::OpState::Expired { .. } => Some(End::Expired),
             _ => None,
         };
@@ -635,6 +688,29 @@ pub(crate) async fn room(sdk: &Sdk, more: usize) -> Result<(), SdkError> {
         true => Err(SdkError::StateFull),
         false => Ok(()),
     }
+}
+
+/// The item in `store` with `left` bytes of room; `None`: with all of it.
+#[cfg(all(
+    test,
+    any(feature = "zether-anon", all(feature = "pqz", feature = "vectors"))
+))]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
+pub(crate) async fn fill(sdk: &Sdk, store: &crate::vault::MemoryStore, left: Option<usize>) {
+    put_cursor(sdk, "x", 1).await.unwrap();
+    let mut items = store.items();
+    let b = items.get_mut(STATE).unwrap();
+    let mut v: Value = serde_json::from_slice(b).unwrap();
+    v["cursors"] = serde_json::json!({});
+    let len = v.to_string().len();
+    if let Some(left) = left {
+        v["cursors"] = serde_json::json!({"x".repeat(STATE_MAX - len - left): 1});
+    }
+    *b = serde_json::to_vec(&v).unwrap();
 }
 
 fn session(sdk: &Sdk) -> std::sync::MutexGuard<'_, Vec<Row>> {
@@ -1075,5 +1151,129 @@ mod tests {
         let mut other = payment.clone();
         other.refusal = Some("another reason".into());
         assert!(!alone(&[other], payment, "", &["b".into()]));
+    }
+
+    /// A PQZ pool's row as every build writes it: `class` with the ends `ends`.
+    fn pqz(class: &str, ends: &str) -> String {
+        format!(
+            r#"{{"class":"{class}","group":"g","path":"Gateway","relayer":null,"door":"d","ends":{ends},"from":[4,5],"until":900,"n":1,"fee":1,"owes":[false,false],"dead":false}}"#
+        )
+    }
+    fn spend() -> String {
+        let w = |n: usize| serde_json::to_string(&vec![7u8; n]).unwrap();
+        let (key, salt, change) = (w(32), w(16), w(64));
+        format!(
+            r#"{{"FirstSpend":{{"key":{key},"event":1,"salt":{salt},"w":5,"fee":1,"recipient":{key},"change":{change}}}}}"#
+        )
+    }
+    fn deposit() -> String {
+        let w = |n: usize| serde_json::to_string(&vec![7u8; n]).unwrap();
+        let (word, salt, el) = (w(32), w(16), w(64));
+        format!(
+            r#"{{"PublicDeposit":{{"depositor":{word},"batch":{word},"nonce":{word},"salt":{salt},"commitment":{el}}}}}"#
+        )
+    }
+    /// [`STORED`], its second row a PQZ pool's.
+    fn stored(class: &str, ends: &str) -> String {
+        let at = r#","attempt":{"group":"0x0f""#;
+        STORED.replace(at, &format!(r#","pqz_pool":{}{at}"#, pqz(class, ends)))
+    }
+    fn row(class: &str, ends: &str) -> Row {
+        let st: State = serde_json::from_str(&stored(class, ends)).expect("a stored item is read");
+        st.ops.into_iter().nth(1).unwrap()
+    }
+
+    /// The same of a PQZ pool's row, which a build without `pqz` or `evm` reads and writes back too.
+    #[test]
+    fn a_stored_pqz_pool_row_is_kept_by_every_build() {
+        for (class, ends) in [("FirstSpend", spend()), ("PublicDeposit", deposit())] {
+            let text = stored(class, &ends);
+            assert_ne!(text, STORED);
+            let st: State = serde_json::from_str(&text).expect("a stored item is read");
+            assert_eq!(serde_json::to_string(&st).unwrap(), text, "{class}");
+        }
+    }
+
+    /// R-7: a note another call spent ends a PQZ pool's entry as one that spent nothing; an entry on a nonce lost that nonce.
+    #[test]
+    fn a_pqz_pool_row_consumed_ends_by_what_it_spends() {
+        for (class, ends, want) in [
+            ("FirstSpend", spend(), End::Expired),
+            ("Ragequit", r#""Shared""#.into(), End::Expired),
+            ("PublicDeposit", deposit(), End::Consumed),
+            ("StepOne", r#""Shared""#.into(), End::Consumed),
+        ] {
+            let mut r = row(class, &ends);
+            assert_eq!(r.end(), None, "{class}: control");
+            #[cfg(any(feature = "pqz", feature = "zether"))]
+            {
+                let basis = crate::events::Basis::of(false);
+                let now = super::super::OpState::Consumed { basis };
+                let (all, new) = Past::default().with([(&r, &now)].into_iter());
+                assert_eq!((all.ended, new), (Some(want), true), "{class}: seen");
+            }
+            r.state = "consumed".into();
+            assert_eq!(r.end(), Some(want), "{class}");
+        }
+    }
+
+    /// PQP-0092, ZAP-0060: a job once read `dead` closes its operation to another first spend: no older copy of the row takes that back, and
+    /// the prune leaves it as long as another attempt of the operation stays.
+    #[test]
+    fn a_dead_mark_stays_with_its_operation() {
+        let zether = || {
+            let st: State = serde_json::from_str(STORED).unwrap();
+            st.ops.into_iter().next().unwrap()
+        };
+        for (pool, copy) in [("pqz", row("FirstSpend", &spend())), ("zether", zether())] {
+            let mut held = copy.clone();
+            *held.attempt().unwrap().1 = true;
+            held.become_copy(&copy);
+            assert!(*held.attempt().unwrap().1, "{pool}: an older copy");
+            let mut other = copy.clone();
+            other.become_copy(&copy);
+            assert!(!*other.attempt().unwrap().1, "{pool}: the control");
+
+            (held.state, held.ended_at) = ("expired".into(), Some(1));
+            other.op = "next".into();
+            let mut st: State = serde_json::from_str(STORED).unwrap();
+            let left = |st: &State| st.ops.iter().map(|r| r.op.clone()).collect::<Vec<_>>();
+            st.ops = vec![held.clone(), other.clone()];
+            st.prune(100, 10);
+            assert_eq!(left(&st), [&held.op[..], "next"], "{pool}: a live sibling");
+            // a mark alone keeps nothing, nor does another operation's row
+            (other.state, other.ended_at) = ("expired".into(), Some(1));
+            st.ops = vec![held.clone(), other.clone()];
+            st.prune(100, 10);
+            assert!(st.ops.is_empty(), "{pool}: all over");
+        }
+    }
+
+    /// R-12: a decided PQZ pool's row keeps no proof; one that may land keeps all a resend needs.
+    #[test]
+    fn a_decided_pqz_pool_row_drops_its_proof() {
+        let mut live = row("FirstSpend", &spend());
+        let proof = format!("0x{}", "ab".repeat(100));
+        live.extra = serde_json::json!({"proof": proof});
+        live.raw = Some(proof.clone());
+        live.message = serde_json::json!({"amount": "5", "proof": proof});
+        let mut over = live.clone();
+        (over.op, over.state, over.ended_at) = ("c".into(), "landed".into(), Some(1));
+        let mut st: State = serde_json::from_str(STORED).unwrap();
+        st.ops = vec![live.clone(), over];
+        st.prune(2, 1_000);
+        let [a, b] = &st.ops[..] else {
+            panic!("two rows");
+        };
+        assert_eq!(
+            (&a.extra, &a.raw, &a.message),
+            (&live.extra, &live.raw, &live.message)
+        );
+        assert_eq!(
+            (&b.extra, &b.raw, &b.calldata[..]),
+            (&Value::Null, &None, "")
+        );
+        assert_eq!(b.message, serde_json::json!({"amount": "5"}));
+        assert!(b.pqz_pool.is_some());
     }
 }

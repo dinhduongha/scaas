@@ -28,8 +28,8 @@ TASKS["M4"] = [
         [
             (
                 _GROUP,
-                "stored_kem_key(ua, k.version, k.record).ok_or(Error::MemberKemRecord)?;",
-                "stored_kem_key(ua, k.version, k.record).unwrap_or_else(|| k.record.kem_pk().to_vec());",
+                "stored_kem_key(ua, k.version, k.record)?.ok_or(Error::MemberKemRecord)?;",
+                "stored_kem_key(ua, k.version, k.record)?.unwrap_or_else(|| k.record.kem_pk().to_vec());",
             )
         ],
         _held("reseal_refuses_unauthenticated_rebuilder"),

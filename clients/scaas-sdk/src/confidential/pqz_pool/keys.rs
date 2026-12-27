@@ -15,16 +15,18 @@
 //!   with the evidence of its own read. One that a source which still serves the pin did not give is missing: what uses it waits.
 //!
 //! The pins of one read, the choice of the next source, the opening check of the kept evidence and the commit are the scan's
-//! (Tasks 8 and 10). Two reads of the rule are not here either: the key-version list of each UA a page names, and the key at the
-//! `(ua, version)` a page's blob records; they come with the pages. PQZ ≠ Zether. UNAUDITED.
-use crate::confidential::words::{pad, PURPOSE, W};
+//! (Tasks 8 and 10). Two reads of the rule are the pages' ([`super::pages`]): the key-version list of each UA a page names, and
+//! the key at the `(ua, version)` a page's blob records. PQZ ≠ Zether. UNAUDITED.
+use crate::confidential::words::{code_within, pad, PURPOSE, W};
 use crate::line::{call_at, malformed, At};
 use crate::SdkError;
 use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::{BatchCall, EvmPool, BATCH_HASH};
 use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
+use scaas_rpc::RpcError;
 use scaas_ua::facade::pqz_pool::pqz_key_hash;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod abi {
@@ -48,7 +50,7 @@ pub(crate) const TAIL_PAGE: u64 = 1_024;
 
 /// Where the token reads a UA's key (PKR-0001): its registry, the registry key or a scope's (0, or the token), and whether that
 /// scope's records carry an opening KEM key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct KeySpace {
     pub registry: Address,
     pub scope: Option<Address>,
@@ -56,8 +58,23 @@ pub(crate) struct KeySpace {
 }
 
 impl KeySpace {
+    /// As `scaas-ua` numbers it: 1 the registry's, 2 the shared scope's, 3 the token's own.
+    pub(crate) fn number(&self) -> u8 {
+        match self.scope {
+            None => 1,
+            Some(Address::ZERO) => 2,
+            Some(_) => 3,
+        }
+    }
+
+    /// A token's own key without the opening: it exists only where its holder accepted what the token's verifier can learn of it
+    /// (CTR-PQZ-0037), which the SDK never does for them.
+    pub(crate) fn exposed(&self) -> bool {
+        self.number() == 3 && !self.opening
+    }
+
     /// The current-key view's calldata for `ua`: a selector, the UA and, for a scoped key, the scope.
-    fn call(&self, ua: W) -> Vec<u8> {
+    pub(crate) fn call(&self, ua: W) -> Vec<u8> {
         match self.scope {
             None => pqzKeyOfCall { ua: ua.into() }.abi_encode(),
             Some(scope) => pqzScopedKeyOfCall {
@@ -116,9 +133,9 @@ impl KeySpace {
 }
 
 /// A UA's current key word as the registry answered it: `None` of a pointer is a UA with no key, kept as that.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Held {
-    raw: Vec<u8>,
+    raw: Bytes,
     /// the version and pointer of the entry it names
     entry: Option<(u64, Address)>,
     by: Evidence,
@@ -135,7 +152,7 @@ fn word_of(raw: &[u8]) -> Option<Option<(u64, Address)>> {
 }
 
 /// Where an answer was read (PKR-0003): the pin's block and how the list's endpoints gave it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Evidence {
     pub number: u64,
     pub hash: W,
@@ -143,7 +160,7 @@ pub(crate) struct Evidence {
 }
 
 /// A part's name (PKR-0001): a word with another pointer at a held version names another one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub(crate) struct PartOf {
     pub ua: W,
     pub version: u64,
@@ -154,9 +171,11 @@ pub(crate) struct PartOf {
 
 /// A part read: its bytes (a PQZ key; an opening KEM key in its 1,601 B form, or empty where the record has none), their hash
 /// as the registry computes it (`pqzKeyHash`; `openKemHash`, zero without one) and the evidence of that read, never replaced.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Part {
-    pub bytes: Vec<u8>,
+    /// an item of its own beside the rest ([`super::kept`])
+    #[serde(skip)]
+    pub bytes: Bytes,
     pub hash: W,
     pub by: Evidence,
 }
@@ -178,6 +197,8 @@ pub(crate) enum Taken {
     Failed,
     /// a length below a cursor of another source: the read starts again from position 0 at this one
     Restart,
+    /// what is held and the source's answers contradict each other
+    Untrue,
 }
 
 /// What the kept answers say of a UA's part, for what uses it (PKR-0005).
@@ -193,8 +214,9 @@ pub(crate) enum Got<'a> {
 }
 
 /// The keys of one pool's scan on one [`KeySpace`]: its cursors, words and parts, and what this read did.
-// ponytail: a superseded version's part is kept (20 kB a rotation of a followed UA); drop those no word names if it matters
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+// ponytail: every part in memory at once (22.5 kB a followed UA); read by the one asked if a pool passes ~10^4 pending payouts
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Kept", into = "Kept")]
 pub(crate) struct Keys {
     /// one a generation of the line, oldest first; none: no cursor serves
     cursors: Option<Vec<u64>>,
@@ -210,9 +232,43 @@ pub(crate) struct Keys {
     /// the followed UAs that this pin's tails name or that joined the set at it: asked first
     first: BTreeSet<W>,
     words: BTreeMap<W, Held>,
-    parts: BTreeMap<PartOf, Part>,
-    /// the parts this read recorded missing at its source
+    pub(super) parts: BTreeMap<PartOf, Part>,
+    /// the parts this read recorded missing at its source, and the endpoint that did not give the last of them
     missing: BTreeSet<PartOf>,
+    pub silent: Option<usize>,
+}
+
+/// [`Keys`] between two scans: what [`Keys::begin`] resets is left out.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kept {
+    cursors: Option<Vec<u64>>,
+    followed: BTreeSet<W>,
+    words: Vec<(W, Held)>,
+    parts: Vec<(PartOf, Part)>,
+}
+
+impl From<Keys> for Kept {
+    fn from(k: Keys) -> Kept {
+        Kept {
+            cursors: k.cursors,
+            followed: k.followed,
+            words: k.words.into_iter().collect(),
+            parts: k.parts.into_iter().collect(),
+        }
+    }
+}
+
+impl From<Kept> for Keys {
+    fn from(k: Kept) -> Keys {
+        Keys {
+            cursors: k.cursors,
+            followed: k.followed,
+            words: k.words.into_iter().collect(),
+            parts: k.parts.into_iter().collect(),
+            ..Keys::default()
+        }
+    }
 }
 
 impl Keys {
@@ -220,6 +276,16 @@ impl Keys {
     pub(crate) fn begin(&mut self) {
         (self.begun, self.all, self.moved_by) = (false, false, None);
         self.missing.clear();
+    }
+
+    /// Drops the words and the parts of the UAs followed no more and the parts no word names (a superseded version's): what is kept is
+    /// bounded by the followed set.
+    pub(crate) fn trim(&mut self) {
+        let (followed, words) = (&self.followed, &mut self.words);
+        words.retain(|ua, _| followed.contains(ua));
+        let entry = |p: &PartOf| words.get(&p.ua).and_then(|w| w.entry);
+        self.parts
+            .retain(|p, _| entry(p) == Some((p.version, p.ptr)));
     }
 
     /// The read goes on at another source, which is asked every part not held (PKR-0006).
@@ -313,11 +379,32 @@ impl Keys {
 
     /// Whether the scan may commit at this pin (PKR-0006): every cursor at its list's length, every followed UA's word confirmed,
     /// every part of the entries they name held, or missing at this read's source.
+    // no caller now: its tests alone read it
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn complete(&self, space: &KeySpace) -> bool {
-        self.begun
-            && self.cursors.as_ref() == Some(&self.ends)
-            && self.asks().is_empty()
-            && self.wants(space).is_empty()
+        self.begun && self.at_the_ends() && self.asks().is_empty() && self.wants(space).is_empty()
+    }
+
+    /// Whether every cursor is at its list's length at the last pin.
+    pub(crate) fn at_the_ends(&self) -> bool {
+        self.cursors.as_ref() == Some(&self.ends)
+    }
+
+    /// Every kept answer's evidence.
+    pub(crate) fn reads(&self) -> impl Iterator<Item = &ReadBy> {
+        let words = self.words.values().map(|w| &w.by.by);
+        words.chain(self.parts.values().map(|p| &p.by.by))
+    }
+
+    /// Whether this read left a part missing (PKR-0005: its round goes on).
+    pub(crate) fn lacks(&self) -> bool {
+        !self.missing.is_empty()
+    }
+
+    /// The version `ua`'s confirmed word names; none: no such word, or one that states no key.
+    pub(crate) fn version(&self, ua: &W) -> Option<u64> {
+        let w = self.words.get(ua).filter(|w| w.confirmed)?;
+        w.entry.map(|e| e.0)
     }
 
     /// The part of `ua`'s current entry (its opening KEM key for `opening`).
@@ -340,13 +427,32 @@ impl Keys {
     fn answered(&mut self, ua: W, raw: Vec<u8>, by: &Evidence) {
         let entry = word_of(&raw).flatten();
         let w = Held {
-            raw,
+            raw: raw.into(),
             entry,
             by: by.clone(),
             confirmed: true,
         };
         self.words.insert(ua, w);
     }
+}
+
+/// The length of generation `g`'s rotation list. A revert is the contract's: a registry without the views (PKR-0003).
+pub(crate) async fn length(
+    pool: &EvmPool,
+    at: &At,
+    space: &KeySpace,
+    g: Address,
+) -> Result<u64, ReadError> {
+    let n = match space.scope {
+        None => call_at(pool, at, g, "pqzRotationCount()", &[]).await?,
+        Some(s) => {
+            let s = [pad(&s.0 .0)];
+            call_at(pool, at, g, "pqzScopedRotationCount(address)", &s).await?
+        }
+    };
+    let n = (n.len() == 32).then(|| U256::from_be_slice(&n));
+    let n = n.and_then(|n| u64::try_from(n).ok());
+    n.ok_or_else(|| malformed(at, "a rotation list's length"))
 }
 
 /// The lists of `line`'s generations (oldest first) at the read's block, part of the pin's scan unit: every length, then,
@@ -363,16 +469,7 @@ pub(crate) async fn lists(
 ) -> Result<Lists, ReadError> {
     let mut ends = Vec::with_capacity(line.len());
     for g in line {
-        let n = match space.scope {
-            None => call_at(pool, at, *g, "pqzRotationCount()", &[]).await?,
-            Some(s) => {
-                let s = [pad(&s.0 .0)];
-                call_at(pool, at, *g, "pqzScopedRotationCount(address)", &s).await?
-            }
-        };
-        let n = (n.len() == 32).then(|| U256::from_be_slice(&n));
-        let n = n.and_then(|n| u64::try_from(n).ok());
-        ends.push(n.ok_or_else(|| malformed(at, "a rotation list's length"))?);
+        ends.push(length(pool, at, space, *g).await?);
     }
     if !keys.reads_tails(&ends, followed) {
         return Ok(Lists { ends, tails: None });
@@ -415,6 +512,16 @@ pub(crate) async fn lists(
     })
 }
 
+/// The endpoint whose failure `e` is.
+pub(crate) fn silent(e: &SdkError) -> Option<usize> {
+    match e {
+        SdkError::Rpc(RpcError::EndpointAllFailed { last, .. }) => last.as_ref(),
+        SdkError::Rpc(RpcError::EndpointNoMajority { failures, .. }) => failures.first(),
+        _ => None,
+    }
+    .map(|f| f.endpoint)
+}
+
 /// One source at one pin of a read: every answer of a pin comes from the node or group that gave its scan unit (PKR-0003).
 #[derive(Clone, Copy)]
 pub(crate) struct Pin<'a> {
@@ -426,7 +533,7 @@ pub(crate) struct Pin<'a> {
 
 impl Pin<'_> {
     /// `f`'s whole answer at the pin, with its evidence.
-    async fn read<T, F, Fut>(&self, f: F) -> Result<(T, Evidence), SdkError>
+    pub(super) async fn read<T, F, Fut>(&self, f: F) -> Result<(T, Evidence), SdkError>
     where
         T: Clone + PartialEq,
         F: Fn(At) -> Fut,
@@ -465,7 +572,7 @@ pub(crate) async fn read_words(
 ) -> Result<(), SdkError> {
     for uas in keys.asks().chunks(BATCH_HASH) {
         let ids: Vec<B256> = uas.iter().map(|u| B256::from(*u)).collect();
-        let raw = |u: &W| keys.words.get(u).map(|w| w.raw.clone());
+        let raw = |u: &W| keys.words.get(u).map(|w| w.raw.to_vec());
         let held: Option<Vec<Option<Vec<u8>>>> = keys.all.then(|| uas.iter().map(raw).collect());
         let held = held.filter(|h| h.iter().any(Option::is_some));
         let (pool, ids, held) = (pin.pool, &ids, held.as_deref());
@@ -499,17 +606,22 @@ pub(crate) async fn read_parts(
             .await
         {
             Ok(((bytes, hash), by)) => {
+                let bytes = bytes.into();
                 keys.parts.insert(p, Part { bytes, hash, by });
             }
-            Err(_) => {
+            Err(e) => {
                 pin.read(|at| async move { pool.code_at(&at, space.registry).await })
                     .await?;
                 keys.missing.insert(p);
+                keys.silent = silent(&e);
             }
         }
     }
     Ok(())
 }
+
+/// The code of a key's pointer: a zero byte, then the longest key the registry takes.
+pub(crate) const KEY_CODE: usize = 1 + scaas_ua::PQZ_KEY_LENGTHS[3];
 
 /// A part's bytes and hash. The key: the pointer's code after its zero byte, of a length the registry takes. The opening KEM key:
 /// the record's, as `kemPk` (its scheme byte, ML-KEM key and X25519 key), empty where the record has none.
@@ -520,16 +632,74 @@ async fn part_at(
     p: &PartOf,
 ) -> Result<(Vec<u8>, W), ReadError> {
     if !p.opening {
-        let code = pool.code_at(at, p.ptr).await?;
+        let code = code_within(pool, at, p.ptr, KEY_CODE).await?;
         let key = code.strip_prefix(&[0]).unwrap_or_default();
         let hash =
             pqz_key_hash(key).map_err(|_| malformed(at, "a key pointer without a PQZ key"))?;
         return Ok((key.to_vec(), hash));
     }
+    let b = open_kem(pool, at, space, p.ua, p.version).await?;
+    let hash = match b.is_empty() {
+        true => [0; 32],
+        false => scaas_ua::keccak256(&b),
+    };
+    Ok((b, hash))
+}
+
+/// A UA's current key at the scope a token reads it at: PQP-0092's `scope` (1 the registry key, 2 the shared scoped one, 3 the
+/// token's own), its version, and its parts as [`part_at`] reads them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Current {
+    pub scope: u8,
+    pub version: u64,
+    /// the PQZ key and its hash; the opening KEM key, empty where the record has none, and its hash
+    pub key: (Vec<u8>, W),
+    pub open_kem: (Vec<u8>, W),
+}
+
+/// `ua`'s [`Current`] key at `at`'s block; `None`: it has none.
+pub(crate) async fn current(
+    pool: &EvmPool,
+    at: &At,
+    space: &KeySpace,
+    ua: W,
+) -> Result<Option<Current>, ReadError> {
+    let raw = pool
+        .call_at(at, space.registry, space.call(ua).into())
+        .await?;
+    let Some((version, ptr)) = word_of(&raw).ok_or_else(|| malformed(at, "a current-key word"))?
+    else {
+        return Ok(None);
+    };
+    let of = |opening| PartOf {
+        ua,
+        version,
+        ptr,
+        opening,
+    };
+    Ok(Some(Current {
+        scope: space.number(),
+        version,
+        key: part_at(pool, at, space, &of(false)).await?,
+        open_kem: match space.number() {
+            1 => (vec![], [0; 32]),
+            _ => part_at(pool, at, space, &of(true)).await?,
+        },
+    }))
+}
+
+/// The opening KEM key of `ua`'s record at `version` ([`part_at`]).
+pub(crate) async fn open_kem(
+    pool: &EvmPool,
+    at: &At,
+    space: &KeySpace,
+    ua: W,
+    version: u64,
+) -> Result<Vec<u8>, ReadError> {
     let c = pqzOpenKemAtCall {
-        ua: p.ua.into(),
+        ua: ua.into(),
         scope: space.scope.unwrap_or_default(),
-        version: p.version,
+        version,
     };
     let k = pool
         .call_at(at, space.registry, c.abi_encode().into())
@@ -537,16 +707,12 @@ async fn part_at(
     let k = pqzOpenKemAtCall::abi_decode_returns_validate(&k).ok();
     let k = k.ok_or_else(|| malformed(at, "an opening KEM key that does not decode"))?;
     match (k.scheme, k.mlkemEk.len()) {
-        (0, 0) => Ok((vec![], [0; 32])),
-        (1, 1_568) => {
-            let b = [&[1u8][..], &k.mlkemEk, &k.x25519[..]].concat();
-            let hash = scaas_ua::keccak256(&b);
-            Ok((b, hash))
-        }
+        (0, 0) => Ok(vec![]),
+        (1, 1_568) => Ok([&[1u8][..], &k.mlkemEk, &k.x25519[..]].concat()),
         _ => Err(malformed(at, "an opening KEM key of another form")),
     }
 }
 
 #[cfg(test)]
 #[path = "keys_tests.rs"]
-mod tests;
+pub(crate) mod tests;

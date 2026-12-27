@@ -194,8 +194,8 @@ fn record_of(k: &PaymentKemKey) -> PaymentKemRecord {
     }
 }
 
-/// A standalone payment KEM record of a UA of kind `kind` as the receive calls publish it (ZAP-0077; `pool_receive`).
-#[cfg(feature = "zether-anon")]
+/// A standalone payment KEM record of a UA of kind `kind` as the receive calls publish it (ZAP-0077, PQP-0116; `confidential::receive`).
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) mod standalone {
     use super::*;
     use crate::account::register::{keep_signed, shape_by};
@@ -233,11 +233,12 @@ pub(crate) mod standalone {
         r: &PaymentKemRecord,
     ) -> Result<Vec<u8>, SdkError> {
         let own = || -> Result<PaymentKemKey, SdkError> {
-            let s = crate::confidential::pool::open_set(sdk, seed)?;
+            let s = crate::confidential::pool_shelf::open_set(sdk, seed)?;
             Ok(s.wallet.payment_kem_key(r.ua, r.family, r.version)?)
         };
         match signer {
             Key::Ua(_, k) => Ok(k.sign_payment_kem_record(&own()?, &shown(r))?),
+            #[cfg(feature = "zether")]
             Key::Zether(_, z) => z.sign_payment_kem_record(&own()?, &shown(r)),
             Key::External(row, _) => {
                 let d = scaas_ua::ua_portable::payment_kem_record_digest(

@@ -2911,6 +2911,41 @@ uint64_t Op::_uniffi_internal_clone_handle() const {
 
 
 
+PqzAnonViewKey::PqzAnonViewKey(uint64_t ptr): instance(ptr) {}
+
+PqzAnonViewKey::PqzAnonViewKey(const PqzAnonViewKey &other) : instance(0) {
+    if (other.instance) {
+        instance = other._uniffi_internal_clone_handle();
+    }
+}
+
+
+
+
+
+
+
+PqzAnonViewKey::~PqzAnonViewKey() {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_free_pqzanonviewkey,
+        nullptr,
+        this->instance
+    );
+}
+
+uint64_t PqzAnonViewKey::_uniffi_internal_clone_handle() const {
+    return uniffi::rust_call(
+        uniffi_scaas_sdk_fn_clone_pqzanonviewkey,
+        nullptr,
+        this->instance
+    );
+}
+
+
+
+
+
+
 Prepared::Prepared(uint64_t ptr): instance(ptr) {}
 
 Prepared::Prepared(const Prepared &other) : instance(0) {
@@ -5694,6 +5729,105 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 namespace uniffi {
 
 
@@ -5876,6 +6010,31 @@ void FfiConverterOp::write(RustStream &stream, const std::shared_ptr<Op> &obj) {
 }
 
 uint64_t FfiConverterOp::allocation_size(const std::shared_ptr<Op> &) {
+    return 8;
+}
+
+
+
+std::shared_ptr<PqzAnonViewKey> FfiConverterPqzAnonViewKey::lift(uint64_t handle) {
+    return std::shared_ptr<PqzAnonViewKey>(new PqzAnonViewKey(handle));
+}
+
+uint64_t FfiConverterPqzAnonViewKey::lower(const std::shared_ptr<PqzAnonViewKey> &obj) {
+    return reinterpret_cast<PqzAnonViewKey*>(obj.get())->_uniffi_internal_clone_handle();
+}
+
+std::shared_ptr<PqzAnonViewKey> FfiConverterPqzAnonViewKey::read(RustStream &stream) {
+    uint64_t ptr;
+    stream >> ptr;
+
+    return FfiConverterPqzAnonViewKey::lift(ptr);
+}
+
+void FfiConverterPqzAnonViewKey::write(RustStream &stream, const std::shared_ptr<PqzAnonViewKey> &obj) {
+    stream << FfiConverterPqzAnonViewKey::lower(obj);
+}
+
+uint64_t FfiConverterPqzAnonViewKey::allocation_size(const std::shared_ptr<PqzAnonViewKey> &) {
     return 8;
 }
 
@@ -6609,6 +6768,48 @@ uint64_t FfiConverterTypeAddWatch::allocation_size(const AddWatch &val) {
 }
 
 
+AnonDedication FfiConverterTypeAnonDedication::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeAnonDedication::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeAnonDedication::lower(const AnonDedication &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeAnonDedication::write(stream, val);
+
+    return std::move(buf);
+}
+
+AnonDedication FfiConverterTypeAnonDedication::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeAnonDedication::write(RustStream &stream, const AnonDedication &val) {
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterUInt64::write(stream, val.version);
+}
+
+uint64_t FfiConverterTypeAnonDedication::allocation_size(const AnonDedication &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterUInt64::allocation_size(val.version);
+    
+}
+
+
 Assertion FfiConverterTypeAssertion::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypeAssertion::read(stream);
@@ -7294,7 +7495,8 @@ ChainProfile FfiConverterTypeChainProfile::read(RustStream &stream) {
         FfiConverterOptionalFamilyParams::read(stream),
         FfiConverterOptionalL1Fee::read(stream),
         FfiConverterSequenceString::read(stream),
-        FfiConverterBool::read(stream)
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceTypePqzSignerConfig::read(stream)
     };
 }
 
@@ -7323,6 +7525,7 @@ void FfiConverterTypeChainProfile::write(RustStream &stream, const ChainProfile 
     FfiConverterOptionalL1Fee::write(stream, val.l1_fee);
     FfiConverterSequenceString::write(stream, val.disabled_kinds);
     FfiConverterBool::write(stream, val.pinned_reads);
+    FfiConverterSequenceTypePqzSignerConfig::write(stream, val.pqz_signers);
 }
 
 uint64_t FfiConverterTypeChainProfile::allocation_size(const ChainProfile &val) {
@@ -7351,7 +7554,8 @@ uint64_t FfiConverterTypeChainProfile::allocation_size(const ChainProfile &val) 
         FfiConverterOptionalFamilyParams::allocation_size(val.family_params) +
         FfiConverterOptionalL1Fee::allocation_size(val.l1_fee) +
         FfiConverterSequenceString::allocation_size(val.disabled_kinds) +
-        FfiConverterBool::allocation_size(val.pinned_reads);
+        FfiConverterBool::allocation_size(val.pinned_reads) +
+        FfiConverterSequenceTypePqzSignerConfig::allocation_size(val.pqz_signers);
     
 }
 
@@ -11259,6 +11463,780 @@ uint64_t FfiConverterTypePqzAccountOp::allocation_size(const PqzAccountOp &val) 
 }
 
 
+PqzAnonAskedSigner FfiConverterTypePqzAnonAskedSigner::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAskedSigner::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAskedSigner::lower(const PqzAnonAskedSigner &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAskedSigner::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAskedSigner FfiConverterTypePqzAnonAskedSigner::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAskedSigner::write(RustStream &stream, const PqzAnonAskedSigner &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterUInt64::write(stream, val.request_max_secs);
+    FfiConverterUInt64::write(stream, val.valid_max_secs);
+}
+
+uint64_t FfiConverterTypePqzAnonAskedSigner::allocation_size(const PqzAnonAskedSigner &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterUInt64::allocation_size(val.request_max_secs) +
+        FfiConverterUInt64::allocation_size(val.valid_max_secs);
+    
+}
+
+
+PqzAnonAspLists FfiConverterTypePqzAnonAspLists::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAspLists::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAspLists::lower(const PqzAnonAspLists &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAspLists::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAspLists FfiConverterTypePqzAnonAspLists::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAspLists::write(RustStream &stream, const PqzAnonAspLists &val) {
+    FfiConverterUInt64::write(stream, val.limit);
+    FfiConverterSequenceString::write(stream, val.lists);
+}
+
+uint64_t FfiConverterTypePqzAnonAspLists::allocation_size(const PqzAnonAspLists &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.limit) +
+        FfiConverterSequenceString::allocation_size(val.lists);
+    
+}
+
+
+PqzAnonAudit FfiConverterTypePqzAnonAudit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAudit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAudit::lower(const PqzAnonAudit &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAudit::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAudit FfiConverterTypePqzAnonAudit::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterSequenceTypePqzAnonAuditDeposit::read(stream),
+        FfiConverterSequenceTypePqzAnonAuditSpend::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAudit::write(RustStream &stream, const PqzAnonAudit &val) {
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterSequenceTypePqzAnonAuditDeposit::write(stream, val.deposits);
+    FfiConverterSequenceTypePqzAnonAuditSpend::write(stream, val.spends);
+}
+
+uint64_t FfiConverterTypePqzAnonAudit::allocation_size(const PqzAnonAudit &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterSequenceTypePqzAnonAuditDeposit::allocation_size(val.deposits) +
+        FfiConverterSequenceTypePqzAnonAuditSpend::allocation_size(val.spends);
+    
+}
+
+
+PqzAnonAuditDeposit FfiConverterTypePqzAnonAuditDeposit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAuditDeposit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAuditDeposit::lower(const PqzAnonAuditDeposit &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAuditDeposit::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAuditDeposit FfiConverterTypePqzAnonAuditDeposit::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterPqzAnonAuditAmount::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAuditDeposit::write(RustStream &stream, const PqzAnonAuditDeposit &val) {
+    FfiConverterUInt64::write(stream, val.deposit_no);
+    FfiConverterString::write(stream, val.depositor);
+    FfiConverterOptionalUInt32::write(stream, val.leaf_index);
+    FfiConverterBool::write(stream, val.excluded);
+    FfiConverterPqzAnonAuditAmount::write(stream, val.amount);
+}
+
+uint64_t FfiConverterTypePqzAnonAuditDeposit::allocation_size(const PqzAnonAuditDeposit &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.deposit_no) +
+        FfiConverterString::allocation_size(val.depositor) +
+        FfiConverterOptionalUInt32::allocation_size(val.leaf_index) +
+        FfiConverterBool::allocation_size(val.excluded) +
+        FfiConverterPqzAnonAuditAmount::allocation_size(val.amount);
+    
+}
+
+
+PqzAnonAuditRequest FfiConverterTypePqzAnonAuditRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAuditRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAuditRequest::lower(const PqzAnonAuditRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAuditRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAuditRequest FfiConverterTypePqzAnonAuditRequest::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAuditRequest::write(RustStream &stream, const PqzAnonAuditRequest &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterUInt64::write(stream, val.from_block);
+}
+
+uint64_t FfiConverterTypePqzAnonAuditRequest::allocation_size(const PqzAnonAuditRequest &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterUInt64::allocation_size(val.from_block);
+    
+}
+
+
+PqzAnonAuditSpend FfiConverterTypePqzAnonAuditSpend::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAuditSpend::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAuditSpend::lower(const PqzAnonAuditSpend &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAuditSpend::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAuditSpend FfiConverterTypePqzAnonAuditSpend::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonAuditAmount::read(stream),
+        FfiConverterPqzAnonAuditLink::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAuditSpend::write(RustStream &stream, const PqzAnonAuditSpend &val) {
+    FfiConverterString::write(stream, val.nullifier_key);
+    FfiConverterUInt8::write(stream, val.kind);
+    FfiConverterOptionalString::write(stream, val.recipient);
+    FfiConverterString::write(stream, val.fee);
+    FfiConverterPqzAnonAuditAmount::write(stream, val.amount);
+    FfiConverterPqzAnonAuditLink::write(stream, val.link);
+}
+
+uint64_t FfiConverterTypePqzAnonAuditSpend::allocation_size(const PqzAnonAuditSpend &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.nullifier_key) +
+        FfiConverterUInt8::allocation_size(val.kind) +
+        FfiConverterOptionalString::allocation_size(val.recipient) +
+        FfiConverterString::allocation_size(val.fee) +
+        FfiConverterPqzAnonAuditAmount::allocation_size(val.amount) +
+        FfiConverterPqzAnonAuditLink::allocation_size(val.link);
+    
+}
+
+
+PqzAnonHandoff FfiConverterTypePqzAnonHandoff::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonHandoff::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonHandoff::lower(const PqzAnonHandoff &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonHandoff::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonHandoff FfiConverterTypePqzAnonHandoff::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterSequenceTypePqzAnonAskedSigner::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonHandoff::write(RustStream &stream, const PqzAnonHandoff &val) {
+    FfiConverterUInt64::write(stream, val.deposit_no);
+    FfiConverterString::write(stream, val.leaf);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+    FfiConverterString::write(stream, val.statement);
+    FfiConverterString::write(stream, val.proof);
+    FfiConverterString::write(stream, val.statement_hash);
+    FfiConverterString::write(stream, val.proof_hash);
+    FfiConverterString::write(stream, val.verifier);
+    FfiConverterUInt32::write(stream, val.pqz_verifier_epoch);
+    FfiConverterSequenceTypePqzAnonAskedSigner::write(stream, val.signers);
+    FfiConverterOptionalUInt64::write(stream, val.verdict_valid_until);
+    FfiConverterString::write(stream, val.origin);
+}
+
+uint64_t FfiConverterTypePqzAnonHandoff::allocation_size(const PqzAnonHandoff &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.deposit_no) +
+        FfiConverterString::allocation_size(val.leaf) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterString::allocation_size(val.statement) +
+        FfiConverterString::allocation_size(val.proof) +
+        FfiConverterString::allocation_size(val.statement_hash) +
+        FfiConverterString::allocation_size(val.proof_hash) +
+        FfiConverterString::allocation_size(val.verifier) +
+        FfiConverterUInt32::allocation_size(val.pqz_verifier_epoch) +
+        FfiConverterSequenceTypePqzAnonAskedSigner::allocation_size(val.signers) +
+        FfiConverterOptionalUInt64::allocation_size(val.verdict_valid_until) +
+        FfiConverterString::allocation_size(val.origin);
+    
+}
+
+
+PqzAnonNote FfiConverterTypePqzAnonNote::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonNote::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonNote::lower(const PqzAnonNote &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonNote::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonNote FfiConverterTypePqzAnonNote::read(RustStream &stream) {
+    return {
+        FfiConverterPqzAnonNoteId::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterPqzAnonAmount::read(stream),
+        FfiConverterPqzAnonAmount::read(stream),
+        FfiConverterPqzAnonNoteState::read(stream),
+        FfiConverterOptionalPqzAnonApart::read(stream),
+        FfiConverterOptionalPqzAnonExit::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterSequenceTypePqzAnonSpend::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonNote::write(RustStream &stream, const PqzAnonNote &val) {
+    FfiConverterPqzAnonNoteId::write(stream, val.id);
+    FfiConverterUInt64::write(stream, val.deposit_no);
+    FfiConverterString::write(stream, val.depositor);
+    FfiConverterOptionalUInt32::write(stream, val.position);
+    FfiConverterPqzAnonAmount::write(stream, val.value);
+    FfiConverterPqzAnonAmount::write(stream, val.live_value);
+    FfiConverterPqzAnonNoteState::write(stream, val.state);
+    FfiConverterOptionalPqzAnonApart::write(stream, val.apart);
+    FfiConverterOptionalPqzAnonExit::write(stream, val.exit);
+    FfiConverterOptionalUInt64::write(stream, val.kem_version);
+    FfiConverterOptionalUInt32::write(stream, val.k);
+    FfiConverterSequenceTypePqzAnonSpend::write(stream, val.spends);
+}
+
+uint64_t FfiConverterTypePqzAnonNote::allocation_size(const PqzAnonNote &val) {
+    
+    return 
+        FfiConverterPqzAnonNoteId::allocation_size(val.id) +
+        FfiConverterUInt64::allocation_size(val.deposit_no) +
+        FfiConverterString::allocation_size(val.depositor) +
+        FfiConverterOptionalUInt32::allocation_size(val.position) +
+        FfiConverterPqzAnonAmount::allocation_size(val.value) +
+        FfiConverterPqzAnonAmount::allocation_size(val.live_value) +
+        FfiConverterPqzAnonNoteState::allocation_size(val.state) +
+        FfiConverterOptionalPqzAnonApart::allocation_size(val.apart) +
+        FfiConverterOptionalPqzAnonExit::allocation_size(val.exit) +
+        FfiConverterOptionalUInt64::allocation_size(val.kem_version) +
+        FfiConverterOptionalUInt32::allocation_size(val.k) +
+        FfiConverterSequenceTypePqzAnonSpend::allocation_size(val.spends);
+    
+}
+
+
+PqzAnonNotes FfiConverterTypePqzAnonNotes::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonNotes::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonNotes::lower(const PqzAnonNotes &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonNotes::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonNotes FfiConverterTypePqzAnonNotes::read(RustStream &stream) {
+    return {
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterSequenceTypePqzAnonNote::read(stream),
+        FfiConverterSequenceUInt32::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonNotes::write(RustStream &stream, const PqzAnonNotes &val) {
+    FfiConverterOptionalUInt64::write(stream, val.block);
+    FfiConverterSequenceTypePqzAnonNote::write(stream, val.notes);
+    FfiConverterSequenceUInt32::write(stream, val.asp_refused);
+}
+
+uint64_t FfiConverterTypePqzAnonNotes::allocation_size(const PqzAnonNotes &val) {
+    
+    return 
+        FfiConverterOptionalUInt64::allocation_size(val.block) +
+        FfiConverterSequenceTypePqzAnonNote::allocation_size(val.notes) +
+        FfiConverterSequenceUInt32::allocation_size(val.asp_refused);
+    
+}
+
+
+PqzAnonRequestAuth FfiConverterTypePqzAnonRequestAuth::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRequestAuth::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRequestAuth::lower(const PqzAnonRequestAuth &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRequestAuth::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRequestAuth FfiConverterTypePqzAnonRequestAuth::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRequestAuth::write(RustStream &stream, const PqzAnonRequestAuth &val) {
+    FfiConverterString::write(stream, val.verifier);
+    FfiConverterUInt32::write(stream, val.pqz_verifier_epoch);
+    FfiConverterUInt64::write(stream, val.verdict_valid_until);
+    FfiConverterUInt64::write(stream, val.expires_at);
+    FfiConverterString::write(stream, val.request_sig);
+    FfiConverterString::write(stream, val.origin);
+}
+
+uint64_t FfiConverterTypePqzAnonRequestAuth::allocation_size(const PqzAnonRequestAuth &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.verifier) +
+        FfiConverterUInt32::allocation_size(val.pqz_verifier_epoch) +
+        FfiConverterUInt64::allocation_size(val.verdict_valid_until) +
+        FfiConverterUInt64::allocation_size(val.expires_at) +
+        FfiConverterString::allocation_size(val.request_sig) +
+        FfiConverterString::allocation_size(val.origin);
+    
+}
+
+
+PqzAnonScanRequest FfiConverterTypePqzAnonScanRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonScanRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonScanRequest::lower(const PqzAnonScanRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonScanRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonScanRequest FfiConverterTypePqzAnonScanRequest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalKeyRef::read(stream),
+        FfiConverterOptionalTypePqzAnonAspLists::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonScanRequest::write(RustStream &stream, const PqzAnonScanRequest &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterOptionalKeyRef::write(stream, val.signer);
+    FfiConverterOptionalTypePqzAnonAspLists::write(stream, val.asp);
+}
+
+uint64_t FfiConverterTypePqzAnonScanRequest::allocation_size(const PqzAnonScanRequest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterOptionalKeyRef::allocation_size(val.signer) +
+        FfiConverterOptionalTypePqzAnonAspLists::allocation_size(val.asp);
+    
+}
+
+
+PqzAnonSpend FfiConverterTypePqzAnonSpend::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonSpend::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonSpend::lower(const PqzAnonSpend &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonSpend::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonSpend FfiConverterTypePqzAnonSpend::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonAmount::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterOptionalPqzAnonOwes::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonSpend::write(RustStream &stream, const PqzAnonSpend &val) {
+    FfiConverterString::write(stream, val.nullifier);
+    FfiConverterPqzAnonAmount::write(stream, val.amount);
+    FfiConverterBool::write(stream, val.hidden);
+    FfiConverterOptionalPqzAnonOwes::write(stream, val.owes);
+}
+
+uint64_t FfiConverterTypePqzAnonSpend::allocation_size(const PqzAnonSpend &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.nullifier) +
+        FfiConverterPqzAnonAmount::allocation_size(val.amount) +
+        FfiConverterBool::allocation_size(val.hidden) +
+        FfiConverterOptionalPqzAnonOwes::allocation_size(val.owes);
+    
+}
+
+
+PqzAnonVersion FfiConverterTypePqzAnonVersion::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonVersion::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonVersion::lower(const PqzAnonVersion &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonVersion::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonVersion FfiConverterTypePqzAnonVersion::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterPqzAnonVersionUse::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonVersion::write(RustStream &stream, const PqzAnonVersion &val) {
+    FfiConverterUInt64::write(stream, val.version);
+    FfiConverterPqzAnonVersionUse::write(stream, val.used);
+    FfiConverterBool::write(stream, val.outside);
+}
+
+uint64_t FfiConverterTypePqzAnonVersion::allocation_size(const PqzAnonVersion &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.version) +
+        FfiConverterPqzAnonVersionUse::allocation_size(val.used) +
+        FfiConverterBool::allocation_size(val.outside);
+    
+}
+
+
+PqzAnonViewExport FfiConverterTypePqzAnonViewExport::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonViewExport::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonViewExport::lower(const PqzAnonViewExport &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonViewExport::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonViewExport FfiConverterTypePqzAnonViewExport::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonViewExport::write(RustStream &stream, const PqzAnonViewExport &val) {
+    FfiConverterString::write(stream, val.check);
+    FfiConverterString::write(stream, val.terms);
+    FfiConverterSequenceString::write(stream, val.lines);
+}
+
+uint64_t FfiConverterTypePqzAnonViewExport::allocation_size(const PqzAnonViewExport &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.check) +
+        FfiConverterString::allocation_size(val.terms) +
+        FfiConverterSequenceString::allocation_size(val.lines);
+    
+}
+
+
+PqzAnonViewImport FfiConverterTypePqzAnonViewImport::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonViewImport::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonViewImport::lower(const PqzAnonViewImport &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonViewImport::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonViewImport FfiConverterTypePqzAnonViewImport::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceTypePqzAnonVersion::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceTypeAnonDedication::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonViewImport::write(RustStream &stream, const PqzAnonViewImport &val) {
+    FfiConverterString::write(stream, val.check);
+    FfiConverterBool::write(stream, val.confirmed);
+    FfiConverterSequenceTypePqzAnonVersion::write(stream, val.versions);
+    FfiConverterBool::write(stream, val.issues_nothing_here);
+    FfiConverterSequenceTypeAnonDedication::write(stream, val.pools);
+}
+
+uint64_t FfiConverterTypePqzAnonViewImport::allocation_size(const PqzAnonViewImport &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.check) +
+        FfiConverterBool::allocation_size(val.confirmed) +
+        FfiConverterSequenceTypePqzAnonVersion::allocation_size(val.versions) +
+        FfiConverterBool::allocation_size(val.issues_nothing_here) +
+        FfiConverterSequenceTypeAnonDedication::allocation_size(val.pools);
+    
+}
+
+
+PqzAnonViewScope FfiConverterTypePqzAnonViewScope::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonViewScope::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonViewScope::lower(const PqzAnonViewScope &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonViewScope::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonViewScope FfiConverterTypePqzAnonViewScope::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonTier::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonViewScope::write(RustStream &stream, const PqzAnonViewScope &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterPqzAnonTier::write(stream, val.tier);
+    FfiConverterOptionalUInt64::write(stream, val.version);
+}
+
+uint64_t FfiConverterTypePqzAnonViewScope::allocation_size(const PqzAnonViewScope &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterPqzAnonTier::allocation_size(val.tier) +
+        FfiConverterOptionalUInt64::allocation_size(val.version);
+    
+}
+
+
 PqzBalance FfiConverterTypePqzBalance::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePqzBalance::read(stream);
@@ -11516,6 +12494,54 @@ uint64_t FfiConverterTypePqzShield::allocation_size(const PqzShield &val) {
         FfiConverterString::allocation_size(val.to_ua) +
         FfiConverterString::allocation_size(val.amount) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+PqzSignerConfig FfiConverterTypePqzSignerConfig::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSignerConfig::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSignerConfig::lower(const PqzSignerConfig &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSignerConfig::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSignerConfig FfiConverterTypePqzSignerConfig::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypeEndpointConfig::read(stream),
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSignerConfig::write(RustStream &stream, const PqzSignerConfig &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterSequenceTypeEndpointConfig::write(stream, val.endpoints);
+    FfiConverterOptionalUInt32::write(stream, val.sig_max);
+    FfiConverterOptionalUInt64::write(stream, val.request_max_secs);
+    FfiConverterOptionalUInt64::write(stream, val.valid_max_secs);
+}
+
+uint64_t FfiConverterTypePqzSignerConfig::allocation_size(const PqzSignerConfig &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterSequenceTypeEndpointConfig::allocation_size(val.endpoints) +
+        FfiConverterOptionalUInt32::allocation_size(val.sig_max) +
+        FfiConverterOptionalUInt64::allocation_size(val.request_max_secs) +
+        FfiConverterOptionalUInt64::allocation_size(val.valid_max_secs);
     
 }
 
@@ -12040,7 +13066,8 @@ PqzTransfer FfiConverterTypePqzTransfer::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterUInt64::read(stream),
-        FfiConverterTypeEnvelope::read(stream)
+        FfiConverterTypeEnvelope::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -12054,6 +13081,7 @@ void FfiConverterTypePqzTransfer::write(RustStream &stream, const PqzTransfer &v
     FfiConverterString::write(stream, val.amount);
     FfiConverterUInt64::write(stream, val.valid_until_block);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
+    FfiConverterOptionalString::write(stream, val.rebuilds);
 }
 
 uint64_t FfiConverterTypePqzTransfer::allocation_size(const PqzTransfer &val) {
@@ -12067,7 +13095,8 @@ uint64_t FfiConverterTypePqzTransfer::allocation_size(const PqzTransfer &val) {
         FfiConverterString::allocation_size(val.to_ua) +
         FfiConverterString::allocation_size(val.amount) +
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
-        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+        FfiConverterTypeEnvelope::allocation_size(val.envelope) +
+        FfiConverterOptionalString::allocation_size(val.rebuilds);
     
 }
 
@@ -12101,7 +13130,8 @@ PqzTransferMulti FfiConverterTypePqzTransferMulti::read(RustStream &stream) {
         FfiConverterUInt32::read(stream),
         FfiConverterString::read(stream),
         FfiConverterUInt64::read(stream),
-        FfiConverterTypeEnvelope::read(stream)
+        FfiConverterTypeEnvelope::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -12116,6 +13146,7 @@ void FfiConverterTypePqzTransferMulti::write(RustStream &stream, const PqzTransf
     FfiConverterString::write(stream, val.decoy_fee);
     FfiConverterUInt64::write(stream, val.valid_until_block);
     FfiConverterTypeEnvelope::write(stream, val.envelope);
+    FfiConverterOptionalString::write(stream, val.rebuilds);
 }
 
 uint64_t FfiConverterTypePqzTransferMulti::allocation_size(const PqzTransferMulti &val) {
@@ -12130,7 +13161,8 @@ uint64_t FfiConverterTypePqzTransferMulti::allocation_size(const PqzTransferMult
         FfiConverterUInt32::allocation_size(val.decoys) +
         FfiConverterString::allocation_size(val.decoy_fee) +
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
-        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+        FfiConverterTypeEnvelope::allocation_size(val.envelope) +
+        FfiConverterOptionalString::allocation_size(val.rebuilds);
     
 }
 
@@ -22155,23 +23187,32 @@ Event FfiConverterEvent::read(RustStream &stream) {
         };
         
     case 11:
+        return Event::kPqzAnonNoteChanged {
+            .account = FfiConverterString::read(stream),
+            .chain = FfiConverterString::read(stream),
+            .token = FfiConverterString::read(stream),
+            .note = FfiConverterPqzAnonNoteId::read(stream),
+            .change = FfiConverterPqzAnonNoteChange::read(stream),
+        };
+        
+    case 12:
         return Event::kStateChanged {
             .rev = FfiConverterUInt64::read(stream),
         };
         
-    case 12:
+    case 13:
         return Event::kProfileIndexMismatch {
         };
         
-    case 13:
+    case 14:
         return Event::kProfileRollback {
         };
         
-    case 14:
+    case 15:
         return Event::kProfileDamaged {
         };
         
-    case 15:
+    case 16:
         return Event::kProfileKeychainStale {
         };
         
@@ -22220,6 +23261,13 @@ void FfiConverterEvent::write(RustStream &stream, const Event &val) {
             FfiConverterString::write(stream, arg.account);
             FfiConverterString::write(stream, arg.chain);
             FfiConverterSequenceTypeHistoryItem::write(stream, arg.items);
+        }
+        else if constexpr (std::is_same_v<T, Event::kPqzAnonNoteChanged>) {
+            FfiConverterString::write(stream, arg.account);
+            FfiConverterString::write(stream, arg.chain);
+            FfiConverterString::write(stream, arg.token);
+            FfiConverterPqzAnonNoteId::write(stream, arg.note);
+            FfiConverterPqzAnonNoteChange::write(stream, arg.change);
         }
         else if constexpr (std::is_same_v<T, Event::kStateChanged>) {
             FfiConverterUInt64::write(stream, arg.rev);
@@ -22295,6 +23343,15 @@ uint64_t FfiConverterEvent::allocation_size(const Event &val) {
             size += FfiConverterString::allocation_size(arg.account);
             size += FfiConverterString::allocation_size(arg.chain);
             size += FfiConverterSequenceTypeHistoryItem::allocation_size(arg.items);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, Event::kPqzAnonNoteChanged>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.account);
+            size += FfiConverterString::allocation_size(arg.chain);
+            size += FfiConverterString::allocation_size(arg.token);
+            size += FfiConverterPqzAnonNoteId::allocation_size(arg.note);
+            size += FfiConverterPqzAnonNoteChange::allocation_size(arg.change);
             return size;
         }
         else if constexpr (std::is_same_v<T, Event::kStateChanged>) {
@@ -23206,6 +24263,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 11:
         return InFlight::kVerdictPending;
         
+    case 12:
+        return InFlight::kVerdictCommitted;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -23256,6 +24316,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kVerdictPending:
         stream << static_cast<int32_t>(11);
+        break;
+        
+    case InFlight::kVerdictCommitted:
+        stream << static_cast<int32_t>(12);
         break;
         
     default:
@@ -24163,6 +25227,976 @@ void FfiConverterPolicy::write(RustStream &stream, const Policy &val) {
 
 uint64_t FfiConverterPolicy::allocation_size(const Policy &) {
     return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonAmount FfiConverterPqzAnonAmount::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonAmount::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonAmount::lower(const PqzAnonAmount &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonAmount::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonAmount::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAmount FfiConverterPqzAnonAmount::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonAmount::kValue {
+            .amount = FfiConverterString::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonAmount::kUnknown {
+        };
+        
+    case 3:
+        return PqzAnonAmount::kUnverified {
+            .amount = FfiConverterString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonAmount variant");
+    }
+}
+
+void FfiConverterPqzAnonAmount::write(RustStream &stream, const PqzAnonAmount &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAmount::kValue>) {
+            FfiConverterString::write(stream, arg.amount);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAmount::kUnknown>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAmount::kUnverified>) {
+            FfiConverterString::write(stream, arg.amount);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAmount visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonAmount::allocation_size(const PqzAnonAmount &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAmount::kValue>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.amount);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAmount::kUnknown>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAmount::kUnverified>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.amount);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAmount visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonApart FfiConverterPqzAnonApart::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonApart::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonApart::lower(const PqzAnonApart &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonApart::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonApart::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonApart FfiConverterPqzAnonApart::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonApart::kUnrequested;
+        
+    case 2:
+        return PqzAnonApart::kDuplicateNullifier;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonApart variant");
+    }
+}
+
+void FfiConverterPqzAnonApart::write(RustStream &stream, const PqzAnonApart &val) {
+    switch (val) {
+        
+    case PqzAnonApart::kUnrequested:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonApart::kDuplicateNullifier:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonApart variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonApart::allocation_size(const PqzAnonApart &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonAuditAmount FfiConverterPqzAnonAuditAmount::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonAuditAmount::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonAuditAmount::lower(const PqzAnonAuditAmount &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonAuditAmount::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonAuditAmount::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAuditAmount FfiConverterPqzAnonAuditAmount::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonAuditAmount::kPublic {
+            .amount = FfiConverterString::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonAuditAmount::kValue {
+            .amount = FfiConverterString::read(stream),
+        };
+        
+    case 3:
+        return PqzAnonAuditAmount::kAbsent {
+        };
+        
+    case 4:
+        return PqzAnonAuditAmount::kPending {
+        };
+        
+    case 5:
+        return PqzAnonAuditAmount::kNotThisKey {
+        };
+        
+    case 6:
+        return PqzAnonAuditAmount::kNoRead {
+        };
+        
+    case 7:
+        return PqzAnonAuditAmount::kRefused {
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonAuditAmount variant");
+    }
+}
+
+void FfiConverterPqzAnonAuditAmount::write(RustStream &stream, const PqzAnonAuditAmount &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kPublic>) {
+            FfiConverterString::write(stream, arg.amount);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kValue>) {
+            FfiConverterString::write(stream, arg.amount);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kAbsent>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kPending>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNotThisKey>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNoRead>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kRefused>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAuditAmount visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonAuditAmount::allocation_size(const PqzAnonAuditAmount &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kPublic>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.amount);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kValue>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.amount);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kAbsent>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kPending>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNotThisKey>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNoRead>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kRefused>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAuditAmount visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonAuditLink FfiConverterPqzAnonAuditLink::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonAuditLink::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonAuditLink::lower(const PqzAnonAuditLink &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonAuditLink::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonAuditLink::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAuditLink FfiConverterPqzAnonAuditLink::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonAuditLink::kDeposit {
+            .deposit_no = FfiConverterUInt64::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonAuditLink::kAbsent {
+        };
+        
+    case 3:
+        return PqzAnonAuditLink::kPending {
+        };
+        
+    case 4:
+        return PqzAnonAuditLink::kNotThisKey {
+        };
+        
+    case 5:
+        return PqzAnonAuditLink::kHistoryUnavailable {
+        };
+        
+    case 6:
+        return PqzAnonAuditLink::kMismatched {
+        };
+        
+    case 7:
+        return PqzAnonAuditLink::kLandedProofRefused {
+        };
+        
+    case 8:
+        return PqzAnonAuditLink::kRefused {
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonAuditLink variant");
+    }
+}
+
+void FfiConverterPqzAnonAuditLink::write(RustStream &stream, const PqzAnonAuditLink &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAuditLink::kDeposit>) {
+            FfiConverterUInt64::write(stream, arg.deposit_no);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kAbsent>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kPending>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kNotThisKey>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kHistoryUnavailable>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kMismatched>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kLandedProofRefused>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kRefused>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAuditLink visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonAuditLink::allocation_size(const PqzAnonAuditLink &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonAuditLink::kDeposit>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.deposit_no);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kAbsent>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kPending>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kNotThisKey>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kHistoryUnavailable>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kMismatched>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kLandedProofRefused>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonAuditLink::kRefused>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonAuditLink visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonExit FfiConverterPqzAnonExit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonExit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonExit::lower(const PqzAnonExit &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonExit::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonExit::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonExit FfiConverterPqzAnonExit::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonExit::kRagequit;
+        
+    case 2:
+        return PqzAnonExit::kDepositor;
+        
+    case 3:
+        return PqzAnonExit::kCooperative;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonExit variant");
+    }
+}
+
+void FfiConverterPqzAnonExit::write(RustStream &stream, const PqzAnonExit &val) {
+    switch (val) {
+        
+    case PqzAnonExit::kRagequit:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonExit::kDepositor:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonExit::kCooperative:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonExit variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonExit::allocation_size(const PqzAnonExit &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonNoteChange FfiConverterPqzAnonNoteChange::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonNoteChange::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonNoteChange::lower(const PqzAnonNoteChange &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonNoteChange::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonNoteChange::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonNoteChange FfiConverterPqzAnonNoteChange::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonNoteChange::kReceived;
+        
+    case 2:
+        return PqzAnonNoteChange::kRevoked;
+        
+    case 3:
+        return PqzAnonNoteChange::kExcluded;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonNoteChange variant");
+    }
+}
+
+void FfiConverterPqzAnonNoteChange::write(RustStream &stream, const PqzAnonNoteChange &val) {
+    switch (val) {
+        
+    case PqzAnonNoteChange::kReceived:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonNoteChange::kRevoked:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonNoteChange::kExcluded:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonNoteChange variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonNoteChange::allocation_size(const PqzAnonNoteChange &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonNoteId FfiConverterPqzAnonNoteId::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonNoteId::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonNoteId::lower(const PqzAnonNoteId &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonNoteId::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonNoteId::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonNoteId FfiConverterPqzAnonNoteId::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonNoteId::kDeposit {
+            .deposit_no = FfiConverterUInt64::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonNoteId::kLeaf {
+            .index = FfiConverterUInt32::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonNoteId variant");
+    }
+}
+
+void FfiConverterPqzAnonNoteId::write(RustStream &stream, const PqzAnonNoteId &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonNoteId::kDeposit>) {
+            FfiConverterUInt64::write(stream, arg.deposit_no);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonNoteId::kLeaf>) {
+            FfiConverterUInt32::write(stream, arg.index);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonNoteId visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonNoteId::allocation_size(const PqzAnonNoteId &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonNoteId::kDeposit>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.deposit_no);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonNoteId::kLeaf>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt32::allocation_size(arg.index);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonNoteId visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonNoteState FfiConverterPqzAnonNoteState::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonNoteState::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonNoteState::lower(const PqzAnonNoteState &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonNoteState::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonNoteState::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonNoteState FfiConverterPqzAnonNoteState::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonNoteState::kSpendable;
+        
+    case 2:
+        return PqzAnonNoteState::kSpendableOlderRoot;
+        
+    case 3:
+        return PqzAnonNoteState::kWatched;
+        
+    case 4:
+        return PqzAnonNoteState::kReceived;
+        
+    case 5:
+        return PqzAnonNoteState::kPending;
+        
+    case 6:
+        return PqzAnonNoteState::kExcluded;
+        
+    case 7:
+        return PqzAnonNoteState::kNoVerifiedWitness;
+        
+    case 8:
+        return PqzAnonNoteState::kRevocable;
+        
+    case 9:
+        return PqzAnonNoteState::kOutgoing;
+        
+    case 10:
+        return PqzAnonNoteState::kWaiting;
+        
+    case 11:
+        return PqzAnonNoteState::kUnpassed;
+        
+    case 12:
+        return PqzAnonNoteState::kEnded;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonNoteState variant");
+    }
+}
+
+void FfiConverterPqzAnonNoteState::write(RustStream &stream, const PqzAnonNoteState &val) {
+    switch (val) {
+        
+    case PqzAnonNoteState::kSpendable:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonNoteState::kSpendableOlderRoot:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonNoteState::kWatched:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case PqzAnonNoteState::kReceived:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    case PqzAnonNoteState::kPending:
+        stream << static_cast<int32_t>(5);
+        break;
+        
+    case PqzAnonNoteState::kExcluded:
+        stream << static_cast<int32_t>(6);
+        break;
+        
+    case PqzAnonNoteState::kNoVerifiedWitness:
+        stream << static_cast<int32_t>(7);
+        break;
+        
+    case PqzAnonNoteState::kRevocable:
+        stream << static_cast<int32_t>(8);
+        break;
+        
+    case PqzAnonNoteState::kOutgoing:
+        stream << static_cast<int32_t>(9);
+        break;
+        
+    case PqzAnonNoteState::kWaiting:
+        stream << static_cast<int32_t>(10);
+        break;
+        
+    case PqzAnonNoteState::kUnpassed:
+        stream << static_cast<int32_t>(11);
+        break;
+        
+    case PqzAnonNoteState::kEnded:
+        stream << static_cast<int32_t>(12);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonNoteState variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonNoteState::allocation_size(const PqzAnonNoteState &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonOwes FfiConverterPqzAnonOwes::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonOwes::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonOwes::lower(const PqzAnonOwes &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonOwes::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonOwes::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonOwes FfiConverterPqzAnonOwes::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonOwes::kStepB;
+        
+    case 2:
+        return PqzAnonOwes::kLink;
+        
+    case 3:
+        return PqzAnonOwes::kLinkThenStepB;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwes variant");
+    }
+}
+
+void FfiConverterPqzAnonOwes::write(RustStream &stream, const PqzAnonOwes &val) {
+    switch (val) {
+        
+    case PqzAnonOwes::kStepB:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonOwes::kLink:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonOwes::kLinkThenStepB:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwes variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonOwes::allocation_size(const PqzAnonOwes &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonTier FfiConverterPqzAnonTier::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonTier::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonTier::lower(const PqzAnonTier &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonTier::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonTier::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTier FfiConverterPqzAnonTier::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonTier::kFull;
+        
+    case 2:
+        return PqzAnonTier::kIncoming;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonTier variant");
+    }
+}
+
+void FfiConverterPqzAnonTier::write(RustStream &stream, const PqzAnonTier &val) {
+    switch (val) {
+        
+    case PqzAnonTier::kFull:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonTier::kIncoming:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonTier variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonTier::allocation_size(const PqzAnonTier &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonVersionUse FfiConverterPqzAnonVersionUse::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonVersionUse::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonVersionUse::lower(const PqzAnonVersionUse &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonVersionUse::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonVersionUse::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonVersionUse FfiConverterPqzAnonVersionUse::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonVersionUse::kDedicated {
+            .chain_uid = FfiConverterString::read(stream),
+            .token = FfiConverterString::read(stream),
+            .point = FfiConverterOptionalUInt64::read(stream),
+            .earlier = FfiConverterSequenceUInt64::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonVersionUse::kShared {
+        };
+        
+    case 3:
+        return PqzAnonVersionUse::kUnconfirmed {
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonVersionUse variant");
+    }
+}
+
+void FfiConverterPqzAnonVersionUse::write(RustStream &stream, const PqzAnonVersionUse &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonVersionUse::kDedicated>) {
+            FfiConverterString::write(stream, arg.chain_uid);
+            FfiConverterString::write(stream, arg.token);
+            FfiConverterOptionalUInt64::write(stream, arg.point);
+            FfiConverterSequenceUInt64::write(stream, arg.earlier);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonVersionUse::kShared>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonVersionUse::kUnconfirmed>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonVersionUse visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonVersionUse::allocation_size(const PqzAnonVersionUse &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonVersionUse::kDedicated>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.chain_uid);
+            size += FfiConverterString::allocation_size(arg.token);
+            size += FfiConverterOptionalUInt64::allocation_size(arg.point);
+            size += FfiConverterSequenceUInt64::allocation_size(arg.earlier);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonVersionUse::kShared>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonVersionUse::kUnconfirmed>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonVersionUse visitor");
+        }
+    }, val.variant);
+
+    return size;
 }
 
 
@@ -25262,18 +27296,30 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::StateFull>(FfiConverterString::read(stream));
     
     case 156:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayoutBundleNotCurrent>(FfiConverterString::read(stream));
     
     case 157:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayoutBundleRequired>(FfiConverterString::read(stream));
     
     case 158:
-        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayoutBundleMismatch>(FfiConverterString::read(stream));
     
     case 159:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::SignerPathUnconfigured>(FfiConverterString::read(stream));
     
     case 160:
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+    
+    case 161:
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+    
+    case 162:
+        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+    
+    case 163:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 164:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:
@@ -28215,6 +30261,53 @@ uint64_t FfiConverterOptionalTypeMigratedSeeds::allocation_size(const std::optio
     return ret;
 }
 
+std::optional<PqzAnonAspLists> FfiConverterOptionalTypePqzAnonAspLists::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonAspLists::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonAspLists::lower(const std::optional<PqzAnonAspLists>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonAspLists::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonAspLists::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonAspLists> FfiConverterOptionalTypePqzAnonAspLists::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonAspLists::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonAspLists::write(RustStream &stream, const std::optional<PqzAnonAspLists>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonAspLists::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonAspLists::allocation_size(const std::optional<PqzAnonAspLists> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonAspLists::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<PqzHiddenFee> FfiConverterOptionalTypePqzHiddenFee::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalTypePqzHiddenFee::read(stream);
@@ -28967,6 +31060,147 @@ uint64_t FfiConverterOptionalL1Fee::allocation_size(const std::optional<L1Fee> &
     return ret;
 }
 
+std::optional<PqzAnonApart> FfiConverterOptionalPqzAnonApart::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonApart::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonApart::lower(const std::optional<PqzAnonApart>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonApart::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonApart::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonApart> FfiConverterOptionalPqzAnonApart::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonApart::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonApart::write(RustStream &stream, const std::optional<PqzAnonApart>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonApart::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonApart::allocation_size(const std::optional<PqzAnonApart> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonApart::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonExit> FfiConverterOptionalPqzAnonExit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonExit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonExit::lower(const std::optional<PqzAnonExit>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonExit::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonExit::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonExit> FfiConverterOptionalPqzAnonExit::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonExit::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonExit::write(RustStream &stream, const std::optional<PqzAnonExit>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonExit::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonExit::allocation_size(const std::optional<PqzAnonExit> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonExit::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonOwes> FfiConverterOptionalPqzAnonOwes::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonOwes::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonOwes::lower(const std::optional<PqzAnonOwes>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonOwes::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonOwes::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonOwes> FfiConverterOptionalPqzAnonOwes::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonOwes::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonOwes::write(RustStream &stream, const std::optional<PqzAnonOwes>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonOwes::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonOwes::allocation_size(const std::optional<PqzAnonOwes> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonOwes::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<ProfileUnlock> FfiConverterOptionalProfileUnlock::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalProfileUnlock::read(stream);
@@ -29601,6 +31835,57 @@ uint64_t FfiConverterSequenceTypeAccountInfo::allocation_size(const std::vector<
 
     for (const auto &elem : val) {
         size += FfiConverterTypeAccountInfo::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<AnonDedication> FfiConverterSequenceTypeAnonDedication::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypeAnonDedication::lower(const std::vector<AnonDedication> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<AnonDedication> FfiConverterSequenceTypeAnonDedication::read(RustStream &stream) {
+    std::vector<AnonDedication> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypeAnonDedication::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypeAnonDedication::write(RustStream &stream, const std::vector<AnonDedication> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypeAnonDedication::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypeAnonDedication::allocation_size(const std::vector<AnonDedication> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypeAnonDedication::allocation_size(elem);
     }
 
     return size;
@@ -30576,6 +32861,312 @@ uint64_t FfiConverterSequenceTypePositionReader::allocation_size(const std::vect
 }
 
 
+std::vector<PqzAnonAskedSigner> FfiConverterSequenceTypePqzAnonAskedSigner::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonAskedSigner::lower(const std::vector<PqzAnonAskedSigner> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonAskedSigner> FfiConverterSequenceTypePqzAnonAskedSigner::read(RustStream &stream) {
+    std::vector<PqzAnonAskedSigner> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonAskedSigner::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonAskedSigner::write(RustStream &stream, const std::vector<PqzAnonAskedSigner> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonAskedSigner::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonAskedSigner::allocation_size(const std::vector<PqzAnonAskedSigner> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonAskedSigner::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonAuditDeposit> FfiConverterSequenceTypePqzAnonAuditDeposit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonAuditDeposit::lower(const std::vector<PqzAnonAuditDeposit> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonAuditDeposit> FfiConverterSequenceTypePqzAnonAuditDeposit::read(RustStream &stream) {
+    std::vector<PqzAnonAuditDeposit> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonAuditDeposit::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonAuditDeposit::write(RustStream &stream, const std::vector<PqzAnonAuditDeposit> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonAuditDeposit::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonAuditDeposit::allocation_size(const std::vector<PqzAnonAuditDeposit> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonAuditDeposit::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonAuditSpend> FfiConverterSequenceTypePqzAnonAuditSpend::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonAuditSpend::lower(const std::vector<PqzAnonAuditSpend> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonAuditSpend> FfiConverterSequenceTypePqzAnonAuditSpend::read(RustStream &stream) {
+    std::vector<PqzAnonAuditSpend> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonAuditSpend::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonAuditSpend::write(RustStream &stream, const std::vector<PqzAnonAuditSpend> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonAuditSpend::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonAuditSpend::allocation_size(const std::vector<PqzAnonAuditSpend> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonAuditSpend::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonNote> FfiConverterSequenceTypePqzAnonNote::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonNote::lower(const std::vector<PqzAnonNote> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonNote> FfiConverterSequenceTypePqzAnonNote::read(RustStream &stream) {
+    std::vector<PqzAnonNote> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonNote::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonNote::write(RustStream &stream, const std::vector<PqzAnonNote> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonNote::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonNote::allocation_size(const std::vector<PqzAnonNote> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonNote::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonSpend> FfiConverterSequenceTypePqzAnonSpend::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonSpend::lower(const std::vector<PqzAnonSpend> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonSpend> FfiConverterSequenceTypePqzAnonSpend::read(RustStream &stream) {
+    std::vector<PqzAnonSpend> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonSpend::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonSpend::write(RustStream &stream, const std::vector<PqzAnonSpend> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonSpend::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonSpend::allocation_size(const std::vector<PqzAnonSpend> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonSpend::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonVersion> FfiConverterSequenceTypePqzAnonVersion::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonVersion::lower(const std::vector<PqzAnonVersion> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonVersion> FfiConverterSequenceTypePqzAnonVersion::read(RustStream &stream) {
+    std::vector<PqzAnonVersion> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonVersion::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonVersion::write(RustStream &stream, const std::vector<PqzAnonVersion> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonVersion::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonVersion::allocation_size(const std::vector<PqzAnonVersion> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonVersion::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
 std::vector<PqzBalance> FfiConverterSequenceTypePqzBalance::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = read(stream);
@@ -30672,6 +33263,57 @@ uint64_t FfiConverterSequenceTypePqzLeg::allocation_size(const std::vector<PqzLe
 
     for (const auto &elem : val) {
         size += FfiConverterTypePqzLeg::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzSignerConfig> FfiConverterSequenceTypePqzSignerConfig::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzSignerConfig::lower(const std::vector<PqzSignerConfig> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzSignerConfig> FfiConverterSequenceTypePqzSignerConfig::read(RustStream &stream) {
+    std::vector<PqzSignerConfig> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzSignerConfig::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzSignerConfig::write(RustStream &stream, const std::vector<PqzSignerConfig> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzSignerConfig::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzSignerConfig::allocation_size(const std::vector<PqzSignerConfig> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzSignerConfig::allocation_size(elem);
     }
 
     return size;
