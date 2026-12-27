@@ -559,7 +559,7 @@ void main() {
       if (d == 0 || (d & ~15) != 0) fail_('doors ${canon(c)}');
     }
     eq([for (final c in list) c['name']], names, 'the list');
-    eq(names.length, 54, 'count');
+    eq(names.length, 55, 'count');
     done();
   });
 
