@@ -447,6 +447,15 @@ pub fn native(i: u32) -> [u8; 32] {
     id
 }
 
+/// The slot of the seed's native key `i` in the `msig` of [`msig`]: its place there, and the key.
+pub fn slot(w: &World, i: u32) -> (usize, Value) {
+    let mut ids = [native(0), native(1)];
+    ids.sort();
+    let at = ids.iter().position(|x| *x == native(i)).unwrap();
+    let key = json!({"Native": {"seed": w.seed, "network": "evm", "index": i}});
+    (at, json!({"Member": {"index": at, "key": key}}))
+}
+
 /// Member 0's attestation of `record`, as `ua-rs` signs it once shown.
 fn attested(
     h: &scaas_ua::wallet::ZetherPoolSpend,

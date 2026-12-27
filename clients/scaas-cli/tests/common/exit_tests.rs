@@ -2,10 +2,12 @@
 //! The exits, the resend and the custody attestation through the binary (ZAP-0077; Zether pool L6 Task 8): each asks with what it is
 //! about to prove or sign, and a no leaves nothing made. A command that proves loads the reference string of its own process first.
 //! UNAUDITED.
+use super::deposit_tests::{prepared, quoted, row};
 use super::pool_world::*;
 use super::read_tests::*;
+use super::registration_tests::typed;
 use super::registry_world::*;
-use super::zether_world::{be, hex, map_slot, put};
+use super::zether_world::{be, hex, map_slot, put, unhex};
 use super::*;
 use serde_json::json;
 use std::io::{BufRead, BufReader};
@@ -176,6 +178,85 @@ fn a_cooperative_exit_takes_two_processes() {
     assert_eq!(posts(&w), 0);
     let o = sign(&handoff, "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(posts(&w), 1);
+}
+
+/// The exit of an `msig`'s deposit to itself (ZAP-0053), one process a step: the builder proves, each of two members prepares the one
+/// operation from the same handoff, is shown where the note goes and the blocks left, and signs it; it lands once. A handoff whose
+/// proof has one byte changed is refused by name with nothing shown or signed.
+#[test]
+fn an_msigs_deposit_leaves_by_its_members() {
+    let (w, token) = world("ex-msig");
+    let me = msig(&w);
+    let d = deposited(
+        &w,
+        &token,
+        (&handle(WORDS, me, &token), &me),
+        V,
+        None,
+        false,
+    );
+    let scan = json!({"seed": w.seed, "ua": hex(&me), "chain": "local", "token": token});
+    let r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "confirmed": {"depositor": hex(&me), "value": "1000"},
+        "valid_until_block": FAR});
+    let o = once(&w, "ragequit-prove", &r, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let handoff = lines(&o).pop().unwrap();
+    let exit = |h: &Value, slots: Value| {
+        let r = json!({"scan": scan, "key": {"Msig": {"ua": hex(&me), "slots": slots}}, "handoff": h, "value": "1000"});
+        cmd("ragequit-sign", &r)
+    };
+    let sign = |h: &Value, i: u32, a: &str| {
+        let sign = json!(["op", "member-sign", "--prepared", "p"]);
+        typed(&w, &prepared(exit(h, json!([slot(&w, i).1])), &[sign]), a)
+    };
+    let mut bad = handoff.clone();
+    let p = bad["proof"].as_str().unwrap().to_owned();
+    let last = if p.ends_with('0') { "1" } else { "0" };
+    bad["proof"] = json!(format!("{}{last}", &p[..p.len() - 1]));
+    let o = sign(&bad, 1, "y\n");
+    assert_eq!(code(&o), "HandoffMismatch", "{}", err(&o));
+    let said = out(&o);
+    assert!(
+        !said.contains("signature") && !said.contains("\"review\""),
+        "{said}"
+    );
+    let o = sign(&handoff, 1, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert!(!out(&o).contains("signature"), "signed without a yes");
+    let mut made = vec![];
+    for i in [0, 1] {
+        let o = sign(&handoff, i, "y\n");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        let all = lines(&o);
+        let asked = all.iter().find(|l| l["review"].is_array()).unwrap();
+        assert!(row(&asked["review"], "payout").contains("the group's own"));
+        assert_eq!(row(&asked["review"], "bound"), FAR.to_string());
+        assert!(asked["review"].to_string().contains(" left at block "));
+        made.push((asked["op"].clone(), all[all.len() - 1]["signature"].clone()));
+    }
+    assert_eq!(made[0].0, made[1].0, "one operation for every signer");
+    assert_eq!(posts(&w), 0, "nothing sent before the submit");
+    let signed = json!({"Signed": {"index": slot(&w, 0).0, "member": made[0].1}});
+    let submit = json!(["op", "submit", "--prepared", "p", "--quote", "q"]);
+    let all = prepared(
+        exit(&handoff, json!([signed, slot(&w, 1).1])),
+        &[quoted(), submit],
+    );
+    let o = typed(&w, &all, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(posts(&w), 1);
+    let op = lines(&o).pop().unwrap()["op"].as_str().unwrap().to_owned();
+    let nf = unhex(handoff["nullifier"].as_str().unwrap())
+        .try_into()
+        .unwrap();
+    spent(&w, &token, &nf, 2, 0, V);
+    {
+        let mut c = w.chain.lock().unwrap();
+        (c.finalized, c.head) = (c.finalized + 2, c.head + 2);
+    }
+    let state = only(&w.run(&["op", "state", "--op", &op], ""));
+    assert!(state.to_string().contains("Landed"), "{state}");
     assert_eq!(posts(&w), 1);
 }
 
