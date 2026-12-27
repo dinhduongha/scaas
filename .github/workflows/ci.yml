@@ -13,6 +13,8 @@
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_';
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock;
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned);
+#                  the gas tests behind a flag (TREE_GAS_CAP, TREE_REPLICA, MEMBER_KEYS_FIT, ZETHER_GAS_PROBE, test/research/PqzStateGas.t.sol at
+#                  --gas-limit 120000000000: the workflow step) and python3 -I ../../runs/2026-12-22-zether-tax-local-chain.py (anvil);
 #                  (clients/ua-rs) cargo build --locked --release --example zether_pool_history --features zether,vectors,signers, then
 #                  POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY=<it> forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol;
 #                  git diff --exit-code -- ../vectors/zether-pool/state.json
@@ -24,6 +26,7 @@
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #   contract-evm-release (controller call 21): script/release.sh --self-test; script/release.sh forge build src --sizes --json > "$T"/sizes.json;
 #                  FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline;
+#                  python3 script/modules/gen_faces.py --check; FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py;
 #                  python3 -I script/pqz/test_rest_release.py; script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
 #                  (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
@@ -297,6 +300,7 @@ on:
         "scripts/test_format_lint.py",
         "runs/mutants_lib.py",
         "runs/test_mutants_lib.py",
+        "runs/2026-12-22-zether-tax-local-chain.py",
         "scripts/mutant_guard.py",
         ".github/actionlint.yaml",
         "rustfmt.toml",
@@ -341,6 +345,7 @@ on:
         "scripts/test_format_lint.py",
         "runs/mutants_lib.py",
         "runs/test_mutants_lib.py",
+        "runs/2026-12-22-zether-tax-local-chain.py",
         "scripts/mutant_guard.py",
         ".github/actionlint.yaml",
         "rustfmt.toml",
@@ -555,6 +560,25 @@ jobs:
           # pqz-pool L2 review G-1: the pool tokens' creation rows (pqz_pool_createToken_fresh_k4/5/12/13)
           SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock
           python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log
+      # tests that skip themselves in contract-evm, for each needs a flag of its own: the PqChat tree of 512 against forge's
+      # transaction cap and its rows as plain gas, the largest calls of the member key list, the largest Zether bundle under
+      # the cap, the storage prototype of the PQZ state (one test deploys some 40 MB), and the taxed Zether payment sent to an
+      # anvil that enforces the cap. Run by no job: test/fork/UniswapFork.t.sol, which needs a mainnet node
+      - name: gas tests behind a flag
+        run: |
+          set -o pipefail
+          L="$RUNNER_TEMP"/flags.log
+          TREE_GAS_CAP=true forge test --enable-tx-gas-limit --match-path test/pqchat/PqChatTreeGas.t.sol --match-contract PqChatTreeGasCapTest | tee -a "$L"
+          TREE_REPLICA=true forge test --match-path test/pqchat/PqChatTreeGas.t.sol --match-contract PqChatTreeGasReplicaTest | tee -a "$L"
+          MEMBER_KEYS_FIT=true forge test --match-path test/ua/UAMemberKeysGas.t.sol --match-test 'test_fit_(local|deepest)\(' | tee -a "$L"
+          ZETHER_GAS_PROBE=true forge test --gas-limit 9000000000000000000 --match-path test/zether/ZetherGasLimit.t.sol --match-test test_measure | tee -a "$L"
+          forge test --gas-limit 120000000000 --match-path test/research/PqzStateGas.t.sol | tee -a "$L"
+          # forge ends with 0 when no test matches or a test skips itself: the seven suites' results, none with a skip,
+          # and their 33 tests by number (cap 1, replica 1, fit 2, measure 3, state 26: a renamed test drops out silently)
+          if [ "$(grep -c '^Suite result: ok' "$L")" -ne 7 ] || [ "$(grep -c '^\[PASS\]' "$L")" -ne 33 ] || grep -E '^\[SKIP|[1-9][0-9]* skipped' "$L"; then
+            echo "::error::a gas test behind a flag did not run"; exit 1
+          fi
+          python3 -I ../../runs/2026-12-22-zether-tax-local-chain.py
       # zether-pool L3 Task 20 (U-20, R2-9): the pool's state rows are what their writer writes; its prover is ua-rs's
       # test-only example, called by the writer through ffi once per proof (fixed draws, the same bytes)
       - uses: dtolnay/rust-toolchain@master
@@ -724,6 +748,13 @@ jobs:
           sh script/release.sh --self-test
           script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json
           FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
+      # metatx-split R4: the faces are what their generator writes, and name the errors of the
+      # linked libraries and the listed ones of the contracts a token calls
+      - name: the token faces and the errors they name
+        run: |
+          python3 script/modules/gen_faces.py --check
+          python3 -I script/modules/face_errors.py --self-test
+          FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py
       # CTR-PQZ-0028: REST holds the via-IR faces of kinds 5 and 13, which the forge suites' build does not have
       - name: REST over the release build's via-IR faces, per set with a pool
         env:
