@@ -579,8 +579,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
   a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
   `tax_setters_are_shown_and_quoted`).
-- **Not built:** a landing against a real chain (CI's anvil job). The same payment made from the pool is in
-  [CLI-SDK-0039](#CLI-SDK-0039).
+- **On a chain:** `e2e_zether_tax_payment_on_anvil`, run locally (the gate `sdk-e2e`), not by CI. The same payment made from the pool
+  is in [CLI-SDK-0039](#CLI-SDK-0039).
 
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
