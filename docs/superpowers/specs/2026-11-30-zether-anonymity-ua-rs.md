@@ -231,8 +231,11 @@ asked to sign, as a deposit's cosign does. The attestation is of this `msig` and
 3 a published request), names a member of the `msig`, and carries the digest the call rebuilds from the record. For
 role 3 the check is the one above, unchanged: the member must be the one of the role-2 attestation this cosigner kept
 for the version, and with none kept the member is not verified and nothing is signed. No attestation, one that does
-not verify, or one of another role, `msig` or record: `Argument`, nothing signed. The building member signs its own
-slot the same way, over its own attestation. A group-key UA (MuSig2, FROST, `bls12381-multi`) has no member slot on
+not verify, or one of another role, `msig` or record: `Argument`, nothing signed. The handle's own
+`sign_payment_request`, as an `msig` member, takes no attestation: it holds the seed the attestation speaks for and
+signs on its seed check; the rule covers the three calls of a signer that does not hold it. This family's calls ask
+what its own `custody_check` asks, so no statement on the caller's reads, which the PQZ family asks for a request
+(PQP-0090's Change). A group-key UA (MuSig2, FROST, `bls12381-multi`) has no member slot on
 chain and no custody record: its participants sign as before, on the shown custody terms. One rule for both pools
 ([PQP-0090](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)'s Change of the same day). Tests, for each call: no
 attestation, one that does not verify, one of another role, of another `msig`, of another record, each `Argument` with

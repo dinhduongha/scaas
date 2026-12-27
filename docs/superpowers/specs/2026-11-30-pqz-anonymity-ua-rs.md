@@ -182,7 +182,11 @@ on branch `codex-catchup-fixes`): an `msig`'s signer holds the custody check its
 only once `custody_check` has verified, in the signer, the building member's attestation for the record they are asked
 to sign: of this `msig`, of role 2 for a KEM record and role 3 for a published request, with the digest the call
 rebuilds; role 3 keeps the role-2 check above (none kept: not verified, nothing signed). No attestation, one that does
-not verify, or one of another role, `msig` or record: `Argument`, nothing signed. As built the three take no
+not verify, or one of another role, `msig` or record: `Argument`, nothing signed. For a request the signer also asks
+the caller's statement that its reads agreed (`readsAgreed`), as this family's `custody_check` already does; the Zether
+family does not ask it: each family's record calls ask what its own `custody_check` asks. The handle's own
+`sign_payment_request`, as an `msig` member, takes no attestation: it holds the seed the attestation speaks for and
+signs on its seed check; the rule covers the three calls of a signer that does not hold it. As built the three take no
 attestation and the check is their caller's; a deposit's cosign holds it in the signer already (PQP-0112). A group-key
 UA (MuSig2, FROST, `bls12381-multi`) stays as above: no `PqzPoolCustody` exists for it, and the shown custody terms
 are its confirmation. Tests and mutants: ZAP-0053's list, on this design's records.
