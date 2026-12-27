@@ -23,6 +23,7 @@ _WATCHER = _js("the watcher: one attempt")
 _COPIES = _js("a receive copies no field")
 _GLUE = _js("each field crosses as a slice")
 _HANDLES = _js("no copy call reaches a pool handle")
+_WIPED = _js("a released handle leaves no view key")
 _ALIAS = _js("the browser package gives no way")
 _P = '                #[cfg(feature = "zether-anon")] async '
 _OPENED = "    let bytes = SecretBytes::from_zeroizing(key.open(PURPOSE, &[], &sealed)?)?;"
@@ -80,5 +81,8 @@ TASKS["13"] = [
         (_JS, "custody::open(session, version, scheme, mlkem_ct, x25519_eph, ciphertext)", "custody::open(session, version, scheme, mlkem_ct, &x25519_eph.to_vec(), ciphertext)"),
     ], _GLUE, "x25519_eph is not copied by the glue"),
     ("pool-loader-gives-the-exports", [(_ENTRY, "  await load(input);\n", "  return load(input);\n")], _ALIAS, "the loader gives nothing"),
+    # a copy of the opened key that nothing wipes, and a release that drops the handle's name alone
+    ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(PURPOSE, &[], &sealed)?;\n    core::mem::forget(opened.to_vec());\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
+    ("pool-export-kept", [(_CUSTODY, "TABLE.with(|t| t.borrow_mut().held.remove(id).is_some())", "TABLE.with(|t| {\n        let v = t.borrow_mut().held.remove(id);\n        let held = v.is_some();\n        core::mem::forget(v);\n        held\n    })")], _WIPED, "the released export"),
     ("pool-memory-alias", [(_JS, "/// A JS object of `fields`; bytes are a", "#[wasm_bindgen]\npub fn wasm_memory() -> JsValue {\n    wasm_bindgen::memory()\n}\n\n/// A JS object of `fields`; bytes are a")], _ALIAS, "wasm_memory()"),
 ]
