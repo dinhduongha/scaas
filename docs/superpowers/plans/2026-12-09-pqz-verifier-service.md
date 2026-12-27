@@ -106,7 +106,8 @@ any more.
   by default) is built ([CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md), Change of 2026-12-16).
 - The old route serves the transfers (ops 1, 7), the two unshields (op 2), `mtxConfidentialPayWithTax` (op 16) and
   `verifyTransferAmount` (ops 4, 5). A payment names its auditor in three fields (`auditorUA`, `auditorKeyVersion`,
-  `auditorCheck`): beside `args` on the old route, inside `<Args>` on the lean one (VS-0007's Change of 2026-12-26).
+  `auditorCheck`): in JSON fields of `op` beside `args`, on both routes; in the ABI form inside `<Args>`, and so
+  inside `requestId` (VS-0007's Change of 2026-12-26).
 - `verify_offchain` serves the pool's ops 8 to 12, 14 and 17. Op 17 (`mtxPoolPayWithTax`, `poolPayWithTaxStatement`,
   `poolTaxPsid()`) has its own pair of proof ids; the other pool ops share the pool's. The set `n2816-kmax65536` has
   no pool.
@@ -305,9 +306,10 @@ Each is the reading this plan builds; the ones a spec leaves open are also open 
    the pool-class `PqzVerifyRequest` rows (and with Task 11 of L3, `PqzPoolRagequitAuth`) in
    `vectors/pqz-pool/<set>/typed-signer.json`; the service reads those rows (Tasks 13, 14) and writes none of them
    again. VS-0080's file holds the debits' and the disclosure's `requestId` and digests. Open point 3. **2026-12-27:**
-   the pool's L4 round writes that file from `clientkeys`' vector script (ops 1, 7, 16). One file has one writer: the
-   service reads it and proves its own `requestId` and digests equal to its rows; a row VS-0080 lists and the file
-   lacks is a row for that writer, reported, not written here. VS-0080 needs its Change line either way.
+   the pool's L4 round writes that file from `clientkeys`' vector script (ops 1, 7, 16). **Controller call of
+   2026-12-27, written into VS-0080:** one file, one writer (`clientkeys`' vector script); the service reads it and
+   proves its own `requestId` and digests equal to its rows; a row VS-0080 lists and the file lacks is a row for that
+   writer, reported, not written here.
 4. **One parameter set per build stays** (core-l0 CPZ-7, built): "the served sets" of VS-0005 is that one set, and
    a release of another set is refused at start as today. Open point 6.
 5. **The production signer is today's native keystore key** (`VerdictKey`). Signing is reached through one seam so a
@@ -744,8 +746,7 @@ read from what those layers built; this part writes no relation, no statement la
 not eight:** the taxed pool payment `mtxPoolPayWithTax` (op 17) is served as VS-0003's Change of 2026-12-22 states it:
 class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of `poolStepA(nf)` at the pinned block, view
 `poolPayWithTaxStatement`, `proofSystemId` `poolTaxPsid()`, step 7 on every key its statement names (the payee's, the
-tax account's, the fee payee's, the auditor's), and the auditor's three fields inside `<Args>` with their two refusals
-(`AUDITOR_REFUSED`, `AUDITOR_KEY_MOVED`).
+tax account's, the fee payee's, the auditor's). The row stands in VS-0003's table since 2026-12-27.
 
 ### Task 13: The pool entries in the map; L3's rows (VS-0003, VS-0005; D-V1, D-V13)
 
@@ -765,7 +766,7 @@ tax account's, the fee payee's, the auditor's), and the auditor's three fields i
   `l3_verify_request_rows` (`requestId`, `hashStruct`, digest, per pool class and subject; the count asserted);
   `l3_refusal_rows_refused`; `typehash_equals_l3s_row`; `pool_statement_of_another_ops_length_refused`;
   `pool_proof_one_byte_over_max_proof_len_refused`; `step_1_verdict_carries_the_value_id_op_8_the_pool_id`;
-  `op_17_verdict_carries_the_pool_tax_id`; `op_17_auditor_fields_are_inside_args`.
+  `op_17_verdict_carries_the_pool_tax_id`.
 - [ ] **Steps 2–4:** red; implement; G-svc, G-sets (the three pool sets).
 - [ ] **Step 5: Mutants** (`VS_TASK=13`): `pool-entry-uses-the-value-psid`, `step-1-uses-the-pool-psid`,
   `withdraw-op-byte-8`, `ragequit-field-is-request-sig`, `op-17-uses-the-pool-psid` each killed by its test.
@@ -791,8 +792,7 @@ tax account's, the fee payee's, the auditor's), and the auditor's three fields i
   `ragequit_auth_digest_equals_l3s_row`; `statement_differing_in_the_fee_word` and `…_in_the_context_word`
   (`STATEMENT_MISMATCH`); `sink_key_not_the_seeds_expansion_is_key_sink_mismatch`;
   `per_pool_entry_valid_auth_over_an_invalid_proof_is_verdict_zero`; `op_17_by_the_recorded_recipient_accepted`,
-  `op_17_key_of_each_named_party_checked`, `op_17_auditor_refused` and `op_17_auditor_key_moved` (the two codes by
-  name); `consumed_deposit_is_signed` (the lean rule, beside its control).
+  `op_17_key_of_each_named_party_checked`; `consumed_deposit_is_signed` (the lean rule, beside its control).
 - [ ] **Steps 2–4:** red; implement; G-svc, G-sets.
 - [ ] **Step 5: Mutants** (`VS_TASK=14`): `sink-key-read-from-a-record` (the expansion skipped; VS-0080 names this
   mutant), `note-owner-accepted-as-subject`, `step-b-subject-from-the-request`, `pool-auth-drops-proof-hash` each
@@ -838,8 +838,8 @@ it lacks and move its counts, old → new.
   writers_bytes`, `lean_error_bodies`, `store_rows_decode`, `section_counts_asserted`.
 - [ ] **Step 2:** after Task 13: the pool entries' rows, the same tests extended; the counts move, old → new in the
   commit. The file's lean section exists already (State on 2026-12-27): the step adds what it lacks, op 17's rows
-  among them, and the two auditor codes, which the generator misses today because it collects only codes written as
-  literals.
+  among them, and the two auditor codes of a payment (`AUDITOR_REFUSED`, `AUDITOR_KEY_MOVED`: ops 1, 7, 16), which the
+  lean code list lacks and the generator misses today because it collects only codes written as literals.
 - [ ] **Steps 3–4:** G-fix, G-svc, G-sets (the file is the same at every set).
 - [ ] **Step 5: Mutants** (`VS_TASK=16`): `result-writer-emits-valid-until-as-a-number` killed by `--check`;
   `abi-row-reencoded-by-the-generator` (the row's bytes not the reader's input) killed by
@@ -1038,31 +1038,31 @@ that spec's branch until it is merged). **Depends on** Tasks 5, 8 and 13.
 
 ## The spec's own open items (listed, not decided)
 
-- **VS-0030 against VS-0036: who may list rows on a public store** (left open by the core L0 audit; S5's "Depends
-  on"). Task 10's suite pins only what both rules agree on (credentials restrict writes and deletes).
+- **VS-0030 against VS-0036: who may list rows on a public store.** Settled as a controller call (2026-12-27), in
+  VS-0036: reading and listing take no credential on any store, since a limit would rest on the store's word;
+  credentials restrict writes and deletes only. Task 10's suite pins that: a row listed and read without a credential,
+  a write or a delete without one refused.
 - **S5 §10, item 1:** whether ARCH-POS-0035 allows a node test that depends on a file the service writes. This plan
   writes the file either way.
 - **S5 §10, item 2:** where the built `VWF-n` rules live. Task 19 follows the header's proposal.
-- **S5's header:** an unknown entry is `UNKNOWN_ENTRY` 400 in code, `BAD_REQUEST` in VS-0007 and VS-0020. See open
-  point 11.
+- **S5's header:** an unknown entry is `UNKNOWN_ENTRY` 400 in code; VS-0007 and VS-0020 say so too since 2026-12-27
+  (open point 11).
 - **CTR-PQZ-0081's Q11** (verifier kinds without a KEM record) is moot since requests are plain; recorded only.
 
-**Where the spec and the built code differ** (read 2026-12-27 at `086167e43`; listed for the controller, none decided
-or rewritten here):
+**Where the spec and the built code differed on 2026-12-27** (read at `086167e43`), and what became of each:
 
-- VS-0003's table has no row for `mtxPoolPayWithTax` (op 17): the entry stands only in the Change paragraph of
-  2026-12-22, and op 16's row names no views. Part F builds what the Change says.
-- VS-0003's `AUDITOR_REFUSED` and `AUDITOR_KEY_MOVED`: the old route answers both; the lean code list (37 codes) holds
-  neither, and neither is in `verdict_wire.json`.
-- VS-0080 has `verify_request.json` written with the service's vectors; it is written by `clientkeys`' vector script
-  (controller call 3).
-- VS-0010 and VS-0019's signer kinds: a PQ verdict key is a built production signer (open point 7).
-- Against the old route, which Task 17 moves and which stands as built until then: VS-0018 does not check the token's
-  mode, the verifier named or the epoch, and the route refuses `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER` and
-  `EPOCH_MISMATCH`; VS-0018 checks the keys (step 7) before the proof (step 8), the route the proof first; VS-0004's
-  `validUntil` is the request's, the route signs the time of its answer plus its configured validity; VS-0005's depth
-  and body bounds are not the route's (4; no pool term); VS-0011 and VS-0023 keep the key claims durably, the route
-  keeps them in memory, loses them at a restart and refuses new ones at 2^18 (`KEY_RECORD_FULL`).
+- Written into the spec on 2026-12-27: VS-0003's row of `mtxPoolPayWithTax` (op 17) and op 16's views; VS-0080's one
+  writer of `verify_request.json`; VS-0010's signers (VS-0014's kinds, `mldsa65` as built); `UNKNOWN_ENTRY` as the one
+  name for an entry outside the map.
+- A gap of the code, closed by Tasks 2, 7 and 16: `AUDITOR_REFUSED` and `AUDITOR_KEY_MOVED` of a payment are answered
+  by the old route, and the lean code list (37 codes) and `verdict_wire.json` hold neither.
+- The old route against the lean rules. **VS-0018 stands** (controller, 2026-12-27): the token decides those refusals,
+  and Task 17 moves the old route, which stands as built until then. The route refuses `NOT_OFFCHAIN`,
+  `NOT_THIS_VERIFIER` and `EPOCH_MISMATCH`, which VS-0018 does not check; it checks the proof before the keys
+  (VS-0018: step 7, then step 8); it signs the time of its answer plus its configured validity (VS-0004: the request's
+  `verdictValidUntil`); its depth bound is 4 and its body bound has no pool term (VS-0005); it keeps the key claims in
+  memory, loses them at a restart and refuses new ones at 2^18, `KEY_RECORD_FULL` (VS-0011, VS-0023: durable).
+- Still open: the sink key's expansion for a release build (open point 10).
 
 ## Open points for the owner
 
@@ -1082,7 +1082,8 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
    service's generator (VS-0080 then needs a Change line). (b) `verify_request.json` holds every row VS-0080 lists,
    written by `clientkeys` beside L3's stage, and the service only reads. **2026-12-27:** the code went a third way
    for the debits: `clientkeys`' vector script writes `verify_request.json` (ops 1, 7, 16) in the pool's L4 round, and
-   the service reads it (controller call 3).
+   the service reads it (controller call 3). **Settled as a controller call (2026-12-27), in VS-0080:** one writer,
+   `clientkeys`' script; the service reads and checks.
 4. **VS-0036, "one interface".** (a) Written once in `clients/scaas-rpc`; L4 Task 21 consumes it (its "Produces"
    line changes). (b) The service keeps its own in its crate and each client writes its own.
 5. **VS-0011, "one durable record store per signer": no backend is named.** (a) SQLite, one file, the endpoints of
@@ -1094,6 +1095,8 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
 7. **VS-0010 and VS-0019, the signer's kinds** (`webauthn-p256`, `mldsa44`, `mldsa65`, an HSM handle). (a) This round
    ships the native keystore key only; the size pins run on a test signer. (b) The round also builds the named key
    kinds as production signers. **2026-12-27:** `mldsa65` is built as a production signer; the other kinds are as (a).
+   **Settled (2026-12-27):** VS-0010 names VS-0014's kinds as the service's signers; no other kind is built in this
+   round.
 8. **VS-0020, `GET /v1/keys`, "optional", no body given.** (a) Not built. (b) Built, once the spec gives its body.
 9. **VS-0004, `valid_max_secs`: a range, no default; owner ruling Q17 (the clients' margin is 180 s).** (a) No
    default, the configuration must set it; the example sets 1,200 s. (b) A default the owner names.
@@ -1101,9 +1104,10 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
     (a) The service links the one the core or L3 builds (Task 0 (d) names it). (b) The service carries its own, pinned
     to `derive.json`. **2026-12-27:** an expansion exists in `pqzh-ligero`'s pool fixture and reaches `pqz-ffi` only
     under `test-hooks`; a production export is a core edit (reading (a)), with its affected gate steps.
-11. **VS-0007 and VS-0020 against the code, an unknown entry.** (a) The lean routes answer `BAD_REQUEST` 400 from
-    the start and the old route follows at Task 17 (a wire change, with the file). (b) The spec gains
-    `UNKNOWN_ENTRY` and the code stays.
+11. **VS-0007 and VS-0020 against the code, an unknown entry.** (a) The lean routes answer `BAD_REQUEST` 400 from the
+    start and the old route follows at Task 17 (a wire change, with the file). (b) The spec gains `UNKNOWN_ENTRY` and
+    the code stays. **Settled (2026-12-27): (b).** One name, `UNKNOWN_ENTRY`, status 400, in VS-0020's list, on the
+    lean routes too; the old route does not change.
 12. **VS-0020's statuses for the codes the spec does not list** (`UNKNOWN_REQUEST` is 404 by its row; today's
     `KEY_*`, `POP_*` are "every other 422"). (a) As the sentence reads. (b) A full table in the spec before Task 8.
 

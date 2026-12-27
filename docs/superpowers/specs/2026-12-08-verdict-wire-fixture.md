@@ -16,11 +16,11 @@ address, `chainId`, `uint256` quantities); the other chain families are PLANNED.
 
 **What this spec is, and is not.** The wire format of the exchange is defined by the verifier-service spec and by the
 service's code, and only there ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md): "That API is the shared wire
-protocol; the node calls it as a client, as the SDK and relayers do"). **This spec defines no field, no type, no
-code and no status of the exchange.** It defines one file that pins what the service reads and writes, who writes
-that file, and what each of the two clients must prove against it. Each party's rule binds that party only (§4, §5,
-§6); none states what another party does. The spec and the code already differ in one status: `UNKNOWN_ENTRY` is
-`400` in code (`scaas-pqz-verifier/src/http.rs`), while
+protocol; the node calls it as a client, as the SDK and relayers do"). **This spec defines no field, no type, no code
+and no status of the exchange.** It defines one file that pins what the service reads and writes, who writes that
+file, and what each of the two clients must prove against it. Each party's rule binds that party only (§4, §5, §6);
+none states what another party does. The spec and the code differed in one status until 2026-12-27, when VS-0020 took
+the code's name: `UNKNOWN_ENTRY` is `400` in code (`scaas-pqz-verifier/src/http.rs`), while
 [VS-0020](2026-11-30-pqz-verifier-service.md#VS-0020) lists only `JSON_TOO_DEEP` and `BAD_REQUEST` as 400 and "every
 other 422". The file records what the code answers; such a difference is a finding against one of the two and is
 corrected in the verifier-service spec or the service in the build round, never in the file.
