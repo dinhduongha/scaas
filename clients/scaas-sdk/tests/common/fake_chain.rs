@@ -529,6 +529,9 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                     0x0101,
                     0
                 )))
+            } else if !c.call_revert && data.starts_with(&sel("keyOwner(bytes32)")) {
+                // no key of the line proven yet
+                ok(json!(format!("0x{:064x}", 0)))
             } else if data.starts_with(&sel("kindHome(uint16)")) {
                 let home = c.kind_home.get(&to).unwrap_or(&to);
                 ok(json!(format!("0x{:0>64}", home.trim_start_matches("0x"))))

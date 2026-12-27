@@ -29,6 +29,7 @@ mod abi {
         function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[]);
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function verifierOf(uint16 kind) external view returns (address);
+        function keyOwner(bytes32 keyHash) external view returns (bytes32);
         function PRECOMPILE() external view returns (address);
     }
 }
@@ -341,7 +342,7 @@ impl Line {
     }
 
     /// The generations, oldest first.
-    #[cfg(all(feature = "pqz", feature = "wallet"))]
+    #[cfg(any(feature = "account", all(feature = "pqz", feature = "wallet")))]
     pub(crate) fn gens(&self) -> &[Address] {
         &self.gens
     }
@@ -553,6 +554,46 @@ pub(crate) async fn decoy_lists(
         lists.push(list);
     }
     Ok(lists)
+}
+
+/// Spec §7 "One PQZ key, one UA": the PQZ key `pk` a registration of `ua` carries belongs to no other UA in any generation of the
+/// line, one read. `RegistrationPqzKeyInUse`, naming the UA that holds it. A key without a proof has no owner.
+#[cfg(feature = "account")]
+pub(crate) async fn pqz_key_free(
+    sdk: &Sdk,
+    chain: &str,
+    ua: [u8; 32],
+    pk: &[u8],
+) -> Result<(), SdkError> {
+    let hash = scaas_ua::key_hash_of(PQZ_MLWE, pk)
+        .ok()
+        .flatten()
+        .ok_or(SdkError::Argument)?;
+    let (held, _) = read_line(
+        sdk,
+        chain,
+        BlockChoice::Latest,
+        Purpose::Plain,
+        |pool, at, line| async move {
+            for g in line.gens() {
+                let c = keyOwnerCall {
+                    keyHash: hash.into(),
+                };
+                let owner = view_at(&pool, &at, *g, c).await?;
+                if owner != ua && !owner.is_zero() {
+                    return Ok(Some(owner.0));
+                }
+            }
+            Ok(None)
+        },
+    )
+    .await?;
+    match held {
+        Some(by) => Err(SdkError::RegistrationPqzKeyInUse(
+            alloy::hex::encode_prefixed(by),
+        )),
+        None => Ok(()),
+    }
 }
 
 /// What an entry takes as its receiver (spec §7.1).

@@ -953,12 +953,14 @@ pub(super) async fn writes_by(
     {
         crate::op::ua_kind_enabled(&chain_profile, k)?;
     }
-    if args
+    if let Some(k) = args
         .pointer("/attrs/pqzKey")
         .and_then(Value::as_str)
-        .is_some_and(|k| k != "0x")
+        .filter(|k| *k != "0x")
     {
         crate::op::kind_enabled(&chain_profile, "pqz")?;
+        // another UA's key: neither step is made, the split's first would leave this UA a key it can never prove
+        crate::line::pqz_key_free(sdk, chain, ua, &unhex(k)?).await?;
     }
     let registry = registry_of(sdk, chain)?;
     let entry = args

@@ -20,6 +20,9 @@ macro_rules! own_codes {
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
             PayIdPaid(Vec<String>),
+            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
+            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+            RegistrationPqzKeyInUse(String),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -38,6 +41,7 @@ macro_rules! own_codes {
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
+                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                 }
