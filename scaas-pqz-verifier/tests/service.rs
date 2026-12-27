@@ -1044,6 +1044,34 @@ async fn refuses_wrong_set_length() {
     );
 }
 
+/// VS-0003: a proof over the set's bound is refused before any read of a chain, whatever the entry; one at the bound is read.
+#[tokio::test]
+async fn oversized_proof_refused_before_any_read() {
+    let max = stmt::MAX_PROOF_PQZL;
+    let (s1, _) = vector("TRANSFER", None);
+    let (s7, _) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let (sd, _) = vector("DISCLOSE-RECEIVER", None);
+    let (st, _) = tax_vector("S0F1A1");
+    let (b, _) = vector("BURN", None);
+    let ops = [
+        ("op 1", single(A, 0, B), s1),
+        ("op 7", multi(A, &[C, D], true), s7),
+        ("a burn", unshield(A, 0), b),
+        ("a disclosure", disclose(U256::ZERO, 1), sd),
+        ("op 16", tax_op(&st, false), st.clone()),
+    ];
+    for (what, op, st) in ops {
+        let s = service(world(&st, &[]), all_valid());
+        let r = verdict(&s, &request(op.clone(), &st, &vec![1; max + 1])).await;
+        assert_refused(&r, "PROOF_TOO_LARGE");
+        assert_eq!(r.0, 422, "{what}");
+        assert!(s.world().seen.is_empty(), "{what}: no read");
+        let r = verdict(&s, &request(op, &st, &vec![1; max])).await;
+        assert_ne!(r.1["error"], "PROOF_TOO_LARGE", "{what}: at the bound");
+        assert!(!s.world().seen.is_empty(), "{what}: at the bound, read");
+    }
+}
+
 #[tokio::test]
 async fn refuses_statement_proof_system_not_the_sets() {
     // word 32 the set's PQZH id while the token's proofSystemId() (a field outside the statement) is its PQZL id

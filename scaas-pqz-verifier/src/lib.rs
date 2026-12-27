@@ -1516,6 +1516,13 @@ impl Service {
                 "the statement's word 32 is not one of the set's PQZL ids for the entry",
             ));
         }
+        // before any read of a chain: no relation of any entry has a longer proof (VS-0003)
+        if req.proof.len() > stmt::MAX_PROOF_PQZL {
+            return Err(refuse(
+                "PROOF_TOO_LARGE",
+                format!("{} B, over {}", req.proof.len(), stmt::MAX_PROOF_PQZL),
+            ));
+        }
         self.request(&Req::Verdict(&req, &plan, binding)).await
     }
 
