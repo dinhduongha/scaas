@@ -798,33 +798,43 @@ no proof made on an earlier block has in its window (`PqzCore._trivial`), and a 
 `expectedPendingSeq` passes with a credit more. A roll-over that anyone sends after the shield is that roll-over's,
 and no row here (5). **`mtxPrepareAcc` holds nothing and is held by nothing:** it marks the slots that the first
 roll-over rewrites; a roll-over needs it landed (`AccNotPrepared`), which the lane's nonce orders and which costs no
-proof. **Cost:** two operations of one account that hold each other by (6) are a final block apart, whatever their
-batch, which is what the rule above already meant for one lane; a shield, a first use and the other pairs of (6) wait
-for nothing. **Tests,** on the SDK's fake chain with the pending, the latest and the final state told apart, per
-family: `a_pooled_confidential_operation_holds_its_account` (the first at nonce `n` in the pool: the second's
-`prepare` is `LaneCommitted`, nothing decrypted, no proof started); `a_mined_operation_holds_until_the_final_block`
-(the same with the first mined above the final block, and its control: once the final block holds it, the second is
-built at `n + 1` over the new state); `an_operation_in_another_batch_holds_the_account`;
-`another_account_or_contract_is_not_held` (the control, each alone); `a_hidden_pool_deposit_holds_and_is_held` (both
-ways); `a_retry_a_rebuild_and_a_cancel_pass_the_hold`; `a_public_operation_is_built_beside_a_held_one`; and one on a
-local chain, `the_second_proof_would_be_stale`: a second `Sdk` over an empty store, which has no row of the first,
-proves over the same final state while the first waits, and the token refuses its operation (`StaleSendCounter` on
-Zether), which shows what the hold prevents and what (5) leaves. For (6), one pair that runs side by side in each
-family, prepared both ways and landed on a local chain in both orders, neither refused: on Zether
-`a_shield_to_the_own_ua_runs_beside_a_held_debit`, on PQZ `a_first_use_and_a_shield_run_beside_a_held_debit`
-(`mtxPrepareAcc` and a shield to the account's own UA). Their controls: `a_held_roll_over_holds_a_debit` (both
-families; beside it one contract test, a PQZ debit whose `p` a roll-over that lands before it passes by more than
-`INLINE_MAX` is `PendingRange`) and `a_roll_over_is_held_from_another_lane_only` (a debit is held: a Zether roll-over
-or a public PQZ one on its lane is built, one in another batch is `LaneCommitted`); and
-`a_roll_over_holds_the_account_it_rolls` (a store that rolls another UA's account: that UA's debit is `LaneCommitted`,
-a debit of `from`'s own account is built). **Mutants:** `hold-by-equal-nonce` (the compare of today), `hold-by-lane`
-(the batch compared again), `hold-ended-at-the-head` (a row taken as ended by a receipt above the final block),
-`hold-after-the-proof` (the refusal moved behind the decryption), `hidden-deposit-outside-the-hold`,
-`hold-refuses-its-own-retry`, `hold-over-another-account`, each killed by the test of its name above; and for (6)
-`shield-holds-the-account` (the class taken by prefix, as today; killed by the two side-by-side tests),
-`roll-over-holds-nothing` (killed by `a_held_roll_over_holds_a_debit`) `other-lane-roll-over-built` (killed by
+proof. (7) **Asked again at `submit`.** `submit` asks the hold in its checks (§4, step 5), from the store alone, by
+the table of (6): an operation of the account that passed its commitment point since the `prepare` and holds this one
+answers `PreparedStale`, nothing signed, nothing sent. The row's own retry, the named rebuild and a cancel are exempt.
+Residual, stated: another operation of the account that passes its commitment point between this one's step 5 and its
+step 10, or while a written row waits for the restart's send, is not seen; the contract refuses the later one and its
+gas is lost, never funds. A refusal after the signature would remove a written row, against the write-ahead rule, to
+save gas in a race of two submits. **Cost:** two operations of one account that hold each other by (6) are a final
+block apart, whatever their batch, which is what the rule above already meant for one lane; a shield, a first use and
+the other pairs of (6) wait for nothing. **Tests,** on the SDK's fake chain with the pending, the latest and the final
+state told apart, per family: `a_pooled_confidential_operation_holds_its_account` (the first at nonce `n` in the pool:
+the second's `prepare` is `LaneCommitted`, nothing decrypted, no proof started);
+`a_mined_operation_holds_until_the_final_block` (the same with the first mined above the final block, and its control:
+once the final block holds it, the second is built at `n + 1` over the new state);
+`an_operation_in_another_batch_holds_the_account`; `another_account_or_contract_is_not_held` (the control, each
+alone); `a_hidden_pool_deposit_holds_and_is_held` (both ways); `a_retry_a_rebuild_and_a_cancel_pass_the_hold`;
+`a_public_operation_is_built_beside_a_held_one`; and one on a local chain, `the_second_proof_would_be_stale`: a second
+`Sdk` over an empty store, which has no row of the first, proves over the same final state while the first waits, and
+the token refuses its operation (`StaleSendCounter` on Zether), which shows what the hold prevents and what (5)
+leaves. For (6), one pair that runs side by side in each family, prepared both ways and landed on a local chain in
+both orders, neither refused: on Zether `a_shield_to_the_own_ua_runs_beside_a_held_debit`, on PQZ
+`a_first_use_and_a_shield_run_beside_a_held_debit` (`mtxPrepareAcc` and a shield to the account's own UA). Their
+controls: `a_held_roll_over_holds_a_debit` (both families; beside it one contract test, a PQZ debit whose `p` a
+roll-over that lands before it passes by more than `INLINE_MAX` is `PendingRange`) and
+`a_roll_over_is_held_from_another_lane_only` (a debit is held: a Zether roll-over or a public PQZ one on its lane is
+built, one in another batch is `LaneCommitted`); and `a_roll_over_holds_the_account_it_rolls` (a store that rolls
+another UA's account: that UA's debit is `LaneCommitted`, a debit of `from`'s own account is built). For (7),
+`two_prepared_before_either_is_submitted`: two debits of one account are prepared, the first is submitted, and the
+second's `submit` is `PreparedStale` with no signature made and no request; its control, a shield prepared second, is
+sent. **Mutants:** `hold-by-equal-nonce` (the compare of today), `hold-by-lane` (the batch compared again),
+`hold-ended-at-the-head` (a row taken as ended by a receipt above the final block), `hold-after-the-proof` (the
+refusal moved behind the decryption), `hidden-deposit-outside-the-hold`, `hold-refuses-its-own-retry`,
+`hold-over-another-account`, each killed by the test of its name above; and for (6) `shield-holds-the-account` (the
+class taken by prefix, as today; killed by the two side-by-side tests), `roll-over-holds-nothing` (killed by
+`a_held_roll_over_holds_a_debit`) `other-lane-roll-over-built` (killed by
 `a_roll_over_is_held_from_another_lane_only`) and `roll-over-account-from-the-sender` (killed by
-`a_roll_over_holds_the_account_it_rolls`).
+`a_roll_over_holds_the_account_it_rolls`), and for (7) `hold-not-asked-at-submit` (killed by
+`two_prepared_before_either_is_submitted`).
 
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
