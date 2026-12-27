@@ -139,7 +139,8 @@ retyped field unless the minor moved with it.
 <a id="CLI-CMD-0001"></a>**CLI-CMD-0001** — **A refusal is a named code on stderr and a fixed exit code** (BUILT: `src/main.rs`
 `main`; tests `tests/cli.rs` `one_command_per_sdk_call_both_ways` (exit 2), `json_output_has_named_fields` (the named code)).
 A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error": "<Code>", "detail": "<detail>"}`; nothing of it
-goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
+goes to stdout. In a session, `--json`'s object names its command in a field of its own, `"command": "<group> <call>"`, as `commands`
+lists it and with no argument; a line that names no command has no such field (test `a_refused_step_names_its_command`). `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
 `UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `SecretFdReused`, `OutputTooLarge`, `ChainProfilesPinned`,
 `ChainProfilesRefused`, `DataDirMissing`, `AppMissing`, `FileUnreadable` and `FileTooLarge` (a file named by
 `set-settings --file`, `--app`, `--chain-profiles`, a record's `--<name>-file` or a view key), `FileUnwritable`, `WriteNotLanded`, `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,

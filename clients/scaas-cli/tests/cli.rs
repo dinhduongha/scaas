@@ -454,6 +454,57 @@ fn secret_never_from_environment() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// CLI-CMD-0001: a session's refused step names its command beside the code, the SDK's refusal, the CLI's own and a parse's alike, and
+/// no argument of it; a line that names no command is not repeated, nor the step before it; one command alone has no such field.
+#[test]
+fn a_refused_step_names_its_command() {
+    let d = data_dir("step");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    let base = ["--json", "--data-dir", dd, "--profile-passphrase-fd", "3"];
+    let said = |last: &[&str], input: &str| -> Value {
+        let o = run(&[&base[..], last].concat(), input, &[]);
+        assert!(!o.status.success(), "{input}");
+        serde_json::from_str(err(&o).lines().last().unwrap()).unwrap()
+    };
+    let good = r#"["keystore","is-uuid4","--s","typed"]"#;
+    for (line, code, command) in [
+        (
+            r#"["keystore","parse","--bytes","0x7b"]"#,
+            "VaultFormat",
+            Some("keystore parse"),
+        ),
+        (
+            r#"["keystore","is-uuid4"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (
+            r#"["keystore","is-uuid4","typed"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (r#"["keystore","typed"]"#, "UnknownCommand", None),
+        (r#"["keystore"]"#, "UnknownCommand", None),
+        ("typed", "Argument", None),
+    ] {
+        let v = said(&["session"], &format!("{good}\n{line}\n"));
+        assert_eq!(v["error"], code, "{line}: {v}");
+        assert_eq!(
+            v.get("command").and_then(Value::as_str),
+            command,
+            "{line}: {v}"
+        );
+        let named = v["command"].to_string();
+        assert!(!named.contains("typed"), "{line}: {v}");
+    }
+    let v = said(&["keystore", "is-uuid4"], "");
+    assert!(
+        v["error"] == "Argument" && v.get("command").is_none(),
+        "{v}"
+    );
+}
+
 #[test]
 fn json_output_has_named_fields() {
     let d = data_dir("json");

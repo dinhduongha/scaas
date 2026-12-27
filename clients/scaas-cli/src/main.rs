@@ -1570,7 +1570,7 @@ async fn protect_hint(cx: &Cx, up: &UserProfile) -> String {
     ))
 }
 
-async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
+async fn main_inner(args: Vec<String>, step: &mut Option<String>) -> Result<(), Fail> {
     let (g, rest) = globals(&args)?;
     config::banner(&g);
     if rest.first().map(String::as_str) == Some("commands") {
@@ -1595,7 +1595,7 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
         registrations: vec![],
         read_fds: HashSet::new(),
     };
-    let r = run_all(&mut cx, &rest).await;
+    let r = run_all(&mut cx, &rest, step).await;
     // the start's, the open's and the commands' events (a legacy store beside profiles, a rollback, a changed hint), printed
     // in one place, a failed open's too (review E-15): no id, no name
     for e in cx.profiles.events() {
@@ -1609,8 +1609,9 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
 }
 
 /// The command, or a session's commands; the user profile opened before the first command that runs inside one (review
-/// E-2: a session of `profile import-preview` and `import` opens none).
-async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
+/// E-2: a session of `profile import-preview` and `import` opens none). `step`: the session's command at work, by the
+/// table's name alone; `None` for a line that names none, which is the user's text.
+async fn run_all(cx: &mut Cx, rest: &[String], step: &mut Option<String>) -> Result<(), Fail> {
     if !cx.session {
         let mut line = parse_line(rest)?;
         sink(&mut line)?;
@@ -1629,6 +1630,7 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
     let mut line = String::new();
     loop {
         line.clear();
+        *step = None;
         let n = cx
             .stdin
             .read_line(&mut line)
@@ -1649,6 +1651,8 @@ async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
             _ => (None, words),
         };
         cx.g.name = name;
+        let named = words.get(..2).map(|w| w.join(" "));
+        *step = named.filter(|c| calls::describe(c).is_some());
         let mut line = parse_line(&words)?;
         sink(&mut line)?;
         records(cx, &mut line)?;
@@ -1674,13 +1678,18 @@ fn main() {
         Ok(rt) => rt,
         Err(_) => std::process::exit(70),
     };
-    if let Err(f) = rt.block_on(main_inner(args)) {
+    let mut step = None;
+    if let Err(f) = rt.block_on(main_inner(args, &mut step)) {
         let detail = match &f {
             Fail::Cli(_, d) => plain(d),
             Fail::Sdk(_) => String::new(),
         };
         if json {
-            eprintln!("{}", json!({"error": f.code(), "detail": detail}));
+            let mut said = json!({"error": f.code(), "detail": detail});
+            if let Some(c) = step {
+                set(&mut said, "command", json!(c));
+            }
+            eprintln!("{said}");
         } else {
             eprintln!("error: {} {}", f.code(), detail);
         }
