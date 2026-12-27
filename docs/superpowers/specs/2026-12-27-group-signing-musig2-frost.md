@@ -1,12 +1,13 @@
 # Signing with MuSig2 and FROST group UAs (`0x0110` to `0x0113`) in `ua-rs` and the SDK
 
-**Status:** SPECIFIED, nothing of it built; §1 lists what is BUILT today. Date 2026-12-27. Read once at `ae563e159` by
-two AI readers (Fable: design, security, cross-layer; Opus: cryptography): approve with fixes. This text holds the
-fixes of their rows A-1 to A-11 and F-1 to F-14, and the two read the difference before the plan. No code before
-Zether L6 and PQZ L4 PR 2 are in `dev`. **UNAUDITED:** every construction named here is a design or unreviewed code.
-Read at `dev` `1fb3756e8`; the crate facts at the releases in the lock (`frost-core` 3.0.0, `frost-secp256k1` 3.0.0).
-The rulings on the questions of the frame this file first held (`1f47a41da`) and on the readers' rows are controller
-calls of 2026-12-27 (owner: no, the owner may override); what this text settles beyond them is listed in §10.
+**Status:** SPECIFIED, nothing of it built; §1 lists what is BUILT today. Date 2026-12-27. Read at `ae563e159`, and
+the difference at `f11d331ff`, by two AI readers (Fable: design, security, cross-layer; Opus: cryptography): approve.
+This text holds the fixes of both reads' rows (A-1 to A-11, F-1 to F-14; A2-1, A2-2, F2-1 to F2-5); the plan follows.
+No code before Zether L6 and PQZ L4 PR 2 are in `dev`. **UNAUDITED:** every construction named here is a design or
+unreviewed code. Read at `dev` `1fb3756e8`; the crate facts at the releases in the lock (`frost-core` 3.0.0,
+`frost-secp256k1` 3.0.0). The rulings on the questions of the frame this file first held (`1f47a41da`) and on the
+readers' rows are controller calls of 2026-12-27 (owner: no, the owner may override); what this text settles beyond
+them is listed in §10.
 
 **Goal (owner 2026-12-27).** A UA of kind `musig2-secp256k1` (`0x0110`), `frost-secp256k1` (`0x0111`), `musig2-bn254`
 (`0x0112`) or `frost-bn254` (`0x0113`) signs its operations through `ua-rs` and the SDK, each member on its own
@@ -78,21 +79,22 @@ machine snapshot that restores the process memory between the rounds restores th
 rebuilt on its own device from the request's named fields, in the review a single signer gets (every field, the payee,
 the amount, the fee, the deadline, the lane and its nonce). The digest is computed there; one from the coordinator is
 never signed. (2) The group: its UA and kind, the members (MuSig2) or `t` of `n` with its own identifier (FROST). The
-device checks the request's `keyData` itself, with no read of a chain: it is valid key data of the kind and hashes to
-the group's UA, and its own participant key stands in the list (MuSig2), or it is byte for byte the key data its share
-is kept with (FROST): else `GroupKeyMismatch`. A registration's PoP session has [GSG-0013](#GSG-0013)'s checks in the
-place of these. (3) A pool deposit's custody terms, as for the other group kinds. The confirmation comes before the
-nonce, which is made for that operation. A new session is a new confirmation.
+device checks the request's `keyData` itself, with no read of a chain: it is valid key data of the kind, hashes to the
+group's UA, and is byte for byte the key data in the device's own item of that group ([GSG-0014](#GSG-0014)), whose
+list holds the device's participant key (MuSig2): else `GroupKeyMismatch`. A registration's PoP session has
+[GSG-0013](#GSG-0013)'s checks in the place of these. (3) A pool deposit's custody terms, as for the other group
+kinds. The confirmation comes before the nonce, which is made for that operation. A new session is a new confirmation.
 
-<a id="GSG-0005"></a>**GSG-0005 — Round 2 is checked by the device, not confirmed again.** Before its partial the
-device checks that the session lives, that `GroupNonces` names its session and the same operation digest, that its own
-nonce stands in it unchanged, and the signers. MuSig2: every member of the key list and no other, and it aggregates
-the nonces itself. FROST: exactly `t` of the group's identifiers, its own among them (`frost-core` refuses a package
-without the member's own commitment); in a registration's PoP session all `n`. And that the deadline has not passed.
-Else `GroupMessageMismatch`: nothing signed, the nonce wiped. **A device signs one `GroupNonces` per session:** the
-nonce is spent by the first, and a second, equal or not, is `GroupSessionDead`. A device that `GroupNonces` does not
-name closes its session and wipes its nonce; that is no error. Nothing is decrypted in a signing session
-(ARCH-POS-0013 is not touched).
+<a id="GSG-0005"></a>**GSG-0005 — Round 2 is checked by the device, not confirmed again.** A `GroupNonces` that does
+not parse, or is of no session the device holds, is GSG-0018's and changes nothing. Of one that is of its session the
+device checks, before its partial, that the session lives, the same operation digest, that its own nonce stands in it
+unchanged, and the signers. MuSig2: every member of the key list and no other, and it aggregates the nonces itself.
+FROST: exactly `t` of the group's identifiers, its own among them (`frost-core` refuses a package without the member's
+own commitment); in a registration's PoP session all `n`. And that the deadline has not passed. Else
+`GroupMessageMismatch`, the one answer for every wrong signer set: nothing signed, the nonce wiped. **A device signs
+one `GroupNonces` per session:** the nonce is spent by the first, and a second, equal or not, is `GroupSessionDead`. A
+device that `GroupNonces` does not name closes its session and wipes its nonce; that is no error. Nothing is decrypted
+in a signing session (ARCH-POS-0013 is not touched).
 
 ## 4. The coordinator and the records (SPECIFIED)
 
@@ -154,17 +156,17 @@ Every record comes from an unauthenticated carrier. In this order, each a refusa
 session or the key generation as it was: (1) **length and depth,** on the record's whole text before it is parsed, by
 the table under this rule and by nothing else. (2) **Counts, against the registry's caps for the kind** (accounts.md
 §1.6, the key-data rows of `0x0110` to `0x0113`): `participants` is `n` with `2 ≤ n ≤ 16`, and `threshold` is `t` with
-`2 ≤ t ≤ n`; `commitments` holds exactly `t` points; `nonces` holds every member of the group's key list (MuSig2),
-exactly `t` signers (FROST), or all `n` in a registration's PoP session; `signers` holds between `t` and `n`
-identifiers, all `n` in a PoP session; nothing is allocated by a count before the count is checked. (3) **Each
-identifier once, in `1..n`;** each UA once in an invite; each MuSig2 `member` once and a key of the group's list. (4)
-**Every point and scalar canonical:** a point in the kind's encoding (33-byte SEC1 compressed, or 64-byte `x ‖ y`), on
-the curve, and not the identity where the scheme or the registry's key-data rule refuses it (a public nonce's points,
-a FROST commitment's, a DKG commitment, `pokR`, a participant key); a scalar below the order (`pokMu`, a partial, a
-share); `keyData` valid key data of the kind; `kemPk` 1,601 B of scheme 1 that passes the encapsulation's own checks
-(CLI-SGN-0043); a share's plaintext exactly one scalar. (5) **One request or invite per `session`:** a second under a
-`session` the device holds is refused, and the held one stays. No hash is computed and no point decompressed before
-(1) to (3) pass.
+`2 ≤ t ≤ n`; `commitments` holds exactly `t` points; `nonces` and `signers` hold at most 16 entries; nothing is
+allocated by a count before the count is checked. (3) **Each identifier once, in `1..n`;** each UA once in an invite;
+each `member` once. (4) **Every point and scalar canonical:** a point in the kind's encoding (33-byte SEC1 compressed,
+or 64-byte `x ‖ y`), on the curve, and not the identity where the scheme or the registry's key-data rule refuses it (a
+public nonce's points, a FROST commitment's, a DKG commitment, `pokR`, a participant key); a scalar below the order
+(`pokMu`, a partial, a share); `keyData` well formed for the kind (lengths, counts, points); `kemPk` 1,601 B of scheme
+1 that passes the encapsulation's own checks (CLI-SGN-0043); a share's plaintext exactly one scalar. (5) **One request
+or invite per `session`:** a second under a `session` the device holds is refused and the held one stays; so is a
+record of a session the device does not hold. No hash is computed and no point decompressed before (1) to (3) pass.
+**What takes the session to decide is not decided here:** the exact signer set and count of a `GroupNonces` (GSG-0005,
+GSG-0013) and whether the key data is the group's (GSG-0004) have their own answers, with the nonce wiped.
 
 | Record | Length at most | Depth at most |
 |---|---|---|
@@ -192,7 +194,8 @@ in a member's place would hold a veto over the group's funds. So: (1) `Musig2Inv
 its own, of any kind that signs alone (the derived single-key kinds a container's sender may have; no KEM key is
 needed), registered or not. `inviteHash = keccak256("scaas/musig2-keys/v1/invite" ‖ be16 kind ‖ be16 n ‖ n × ua)`,
 `kind` the group's, the UAs increasing. (2) A member is shown the participants' UAs and confirms before its key
-leaves. (3) Each `Musig2Key` carries its wallet's participant key for this group and its UA's full `UASig` over
+leaves. (3) Each `Musig2Key` carries the participant key its wallet uses in this group, a key of its seed whose kind,
+account and index the group's item records (GSG-0014), and its UA's full `UASig` over
 `uaMessage(k, purpose, keccak256(session ‖ inviteHash ‖ key))`, `k` the kind of that UA, under a new off-chain purpose
 `scaas.ua.purpose.musig2-key.v1` of the class GSG-0011 (3) describes. (4) Before the PoP every member checks all `n`
 signatures, each by a UA of the invite over the member's own `inviteHash`, one key per UA, `n` different keys, its own
@@ -201,11 +204,13 @@ as it gave it: else `GroupKeyMismatch`. Nothing secret is made here: after a res
 <a id="GSG-0010"></a>**GSG-0010 — FROST key generation is the DKG the registry checks, one participant a device, in
 one sitting.** `frost-core`'s `keys::dkg`, three parts. No dealer: the key data is the transcript. That one party
 plays several participants stays invisible to the chain (accounts.md, attestation-only). A participant's secret state
-between the parts is process memory alone, behind a handle of the wallet's store as a session is
-([CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009)): each part runs under a lease, and `lock()`, a drop or
-the app's death wipes its packages and ends the DKG; a later part is refused, `KeyRevoked`. It starts again from part
-1 with fresh randomness, and nothing is lost, because nothing is registered. With `n` = 16 one sitting moves 240
-sealed shares.
+between the parts is process memory alone, and **the wallet's store owns it**
+([CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009)): the DKG's packages stand in a place of the store's own,
+which `lock()` empties under its write lock once the leases in flight ended, as it wipes the arena; what the app holds
+is a handle with the store's generation and no secret. Each part runs under a lease. `lock()`, a drop or the app's
+death ends the DKG, and a later part is refused, `KeyRevoked`. **A part that fails ends it too:** `part2` takes the
+round-1 secret by value. It starts again from part 1 with fresh randomness, and nothing is lost, because nothing is
+registered. With `n` = 16 one sitting moves 240 sealed shares.
 
 <a id="GSG-0011"></a>**GSG-0011 — The invite names every participant by a UA, and round 1 is signed and carries the
 KEM key.** The app that carries the records authenticates nothing, and a substituted invite or round-1 record could
@@ -225,9 +230,11 @@ the kind of the participant's UA: the one single-key kind under which `auth.keyD
 as a container's sender is. The purpose is new and off-chain, `scaas.ua.purpose.frost-dkg.v1`: in no contract's list
 and not in `PURPOSES`, so `sign_ua` refuses it and this call alone signs under it, as the seal purpose. (4) **Before
 part 2 every member checks all `n` signatures:** each by the UA the invite names for that identifier, over the
-member's own `inviteHash`; else `DkgTranscriptMismatch`, and no share leaves. (5) The key-generation records of both
-schemes show which UA is which participant of a group whose key data is later on chain; the registry keeps that off
-chain (accounts.md §1.6.1). They are for the participants' own channel, never a public one.
+member's own `inviteHash`; else `DkgTranscriptMismatch`, and no share leaves. A signed round 1 whose proof of
+knowledge is false is found by `part2`: `DkgProofInvalid` with the record's identifier, a record's name as the others
+are, and the DKG is over (GSG-0010). (5) The key-generation records of both schemes show which UA is which participant
+of a group whose key data is later on chain; the registry keeps that off chain (accounts.md §1.6.1). They are for the
+participants' own channel, never a public one.
 
 | Record | From, to | Fields |
 |---|---|---|
@@ -257,30 +264,40 @@ checks, and the PoP is the proof.
 PoP session to it.** (1) From the records it verified a device builds the key data: FROST, `Y ‖ u16 t ‖ u16 n ‖` the
 `n` round-1 records in identifier order with `Y = Σ C_i0`, which passes `dkg_transcript_ok` and whose `Y` is its key
 package's group key; MuSig2, `Q ‖ u16 n ‖` the `n` keys sorted with `Q` their KeyAgg. It derives the UA from it. (2)
-FROST: it stores its share under that UA ([GSG-0014](#GSG-0014)) before any PoP nonce. (3) The registration's PoP
-session is a session of §3 with three checks in the place of GSG-0004 (2), which has no stored record to read yet.
-**All three are the device's:** the request's `keyData` equals its own byte for byte (`DkgTranscriptMismatch`; MuSig2
-`GroupKeyMismatch`); FROST, its share is stored under the UA that key data gives (`ShareMissing`); `signers` and
-`GroupNonces` name all `n` (`GroupMessageMismatch`). A refusal after its nonce exists wipes the nonce. So a
-coordinator that changes one byte (its own `C_ik`, `k ≥ 1`, which no PoK covers and `dkg_transcript_ok` passes), names
-`t` of the `n`, or brings a round 1 of an earlier run gets no PoP: a member with a missing or wrong share is found
-before the UA holds anything, by the devices and not on the coordinator's word.
+It stores the group's item, and FROST its share under that UA ([GSG-0014](#GSG-0014)), before any PoP nonce. (3) The
+registration's PoP session is a session of §3 with three checks in the place of GSG-0004 (2), which has no stored
+record to read yet. **All three are the device's:** the request's `keyData` equals its own byte for byte
+(`DkgTranscriptMismatch`; MuSig2 `GroupKeyMismatch`); FROST, its share is stored under the UA that key data gives
+(`ShareMissing`); `signers` and `GroupNonces` name all `n` (`GroupMessageMismatch`). A refusal after its nonce exists
+wipes the nonce. So a coordinator that changes one byte (its own `C_ik`, `k ≥ 1`, which no PoK covers and
+`dkg_transcript_ok` passes), names `t` of the `n`, or brings a round 1 of an earlier run gets no PoP: a member with a
+missing or wrong share is found before the UA holds anything, by the devices and not on the coordinator's word.
 
 <a id="GSG-0014"></a>**GSG-0014 — The share is a held secret with a record of its own; a lost share is a lost
 participant.** (1) The vault record `frost-share:<ua>` holds, by named fields, `kind`, `identifier`, `t`, `Y` and the
-share; the manifest lists each group by its UA, kind and key data, which are public, at most 16 groups. (2) The label,
-the manifest list and the backup and link payload change in `ua-rs` and in clientkeys at once: a reader that does not
-know the label refuses the whole payload, as both do today (`Held::parse`; tests pin it). Vector rows: GSG-0016. (3)
-On open and on restore the share is checked, as each other held secret is: the key data hashes to the UA, `Y` and `t`
-are its own, and `share·G` is the verifying share its commitments give at `identifier`. A share that fails never
-signs: `ShareMissing`. (4) **No backup made before the DKG holds the share,** unlike a key of the seed: the device
-says so when it stores the share, and the custody terms a FROST group is shown say it and ask for a new backup before
-the first deposit ([ZAP-0053](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)). (5) The group signs while `t` shares
-remain; below `t` the UA is dead and what it holds is lost, which the same terms say. The answer to a lost share is a
-new DKG, a new UA and a move of the funds while `t` remain. `frost-core`'s repair and refresh are not used; both keep
-`Y`, so adding them later changes no registration. (6) A member may hold its seed or its share on two devices: each
-makes its own nonce, and the coordinator takes one of them per session (GSG-0007). A FROST session without the share
-in the vault is `ShareMissing`.
+share. The manifest lists each group, MuSig2 and FROST alike, by its UA and kind alone, at most 16. **A group's public
+data stands in an item of that group's own:** its key data and, for MuSig2, which key of the seed the member uses in
+it (kind, account, index). A coordinator takes `GroupSignRequest.keyData` from that item. **Before a key list is
+gathered or a DKG starts** the device checks that one more group fits: the count of 16, and the backup's size budget
+as it stands with everything the wallet keeps, the new group's item and share taken at their largest for the invite's
+kind, `n` and `t`. Else `GroupStoreFull`, before its key or its part 1 leaves. A backup never leaves a share or a
+group out silently. (2) The label, the manifest list and the backup and link payload change in `ua-rs` and in
+clientkeys at once: a reader that does not know the label refuses the whole payload, as both do today (`Held::parse`;
+tests pin it). Vector rows: GSG-0016. (3) On open and on restore the share is checked, as each other held secret is:
+the item's key data hashes to the UA, `Y` and `t` are its own, and `share·G` is the verifying share its commitments
+give at `identifier`. A share that fails never signs: `ShareMissing`. (4) **No backup made before the DKG holds the
+share,** unlike a key of the seed: the device says so when it stores the share, and the custody terms a FROST group is
+shown say it and ask for a new backup before the first deposit
+([ZAP-0053](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)). (5) The group signs while `t` shares remain; below `t`
+the UA is dead and what it holds is lost, which the same terms say. The answer to a lost share is a new DKG, a new UA
+and a move of the funds while `t` remain. `frost-core`'s repair and refresh are not used; both keep `Y`, so adding
+them later changes no registration. (6) A member may hold its seed or its share on two devices: each makes its own
+nonce, and the coordinator takes one of them per session (GSG-0007). A FROST session without the share in the vault is
+`ShareMissing`. (7) **Nothing is removed by itself.** A group whose UA reads unregistered, on the chains the profile
+names, can be removed by an explicit call, its item and its share with it, after a confirmation that names the UA;
+that is how a key generation that was never registered leaves the list. A group that is registered, or whose state was
+not read, is not removed while its share is the only copy the device knows of: `GroupRegistered`, or the read's own
+error.
 
 ## 6. The pools (SPECIFIED)
 
@@ -298,11 +315,12 @@ one wallet as ZAP-0053 says; no session carries it. A FROST group's terms carry 
 All fail closed: a named error, zero sends, and a member signs at most once per session. `GroupSessionDead` (the nonce
 is used or gone, the wallet locked, the app restarted, a second `GroupNonces`; `Argument` and `KeyRevoked` today),
 `GroupMessageMismatch`, `GroupKeyMismatch`, `GroupPartialInvalid` with the record's member, `GroupBelowThreshold`,
-`GroupRecordInvalid` (GSG-0018), `ShareMissing`, `DkgTranscriptMismatch`, `DkgShareInvalid` with the record's sender,
-`ContainerSender` and `SealOpen` as the container gives them, `KeyRevoked` (a part of a DKG after a lock),
-`KindUnavailable` (a build without the kind), `GasUnquoted` (a row not measured), `Argument` (a call that signs with
-one key). `GroupRecordInvalid` leaves a session as it was; after any other the coordinator starts a new session, and
-no partial of the old one is used.
+`GroupRecordInvalid` (GSG-0018), `ShareMissing`, `GroupStoreFull`, `GroupRegistered`, `DkgTranscriptMismatch`,
+`DkgProofInvalid` with the record's identifier, `DkgShareInvalid` with the record's sender, `ContainerSender` and
+`SealOpen` as the container gives them, `KeyRevoked` (a part of a DKG after a lock), `KindUnavailable` (a build
+without the kind), `GasUnquoted` (a row not measured), `Argument` (a call that signs with one key).
+`GroupRecordInvalid` leaves a session as it was; after any other the coordinator starts a new session, and no partial
+of the old one is used.
 
 ## 8. Tests, mutants and vectors (SPECIFIED)
 
@@ -320,7 +338,7 @@ Each test names what turns it red; each mutant is one change, killed by the test
 | GSG-0003 | `a_backup_holds_no_nonce` (fixed randomness, `vectors`): the nonce's bytes stand in the vault, the backup or the SDK's state after round 1 | `nonce-in-the-backup` |
 | GSG-0004 | `no_nonce_before_the_confirmation`: a `GroupNonce` exists before the member confirmed | `nonce-before-confirmation` |
 | GSG-0004 | `a_group_key_that_is_not_the_uas_is_refused` (key data that does not hash to the UA, a list without the own key, a share kept with other key data, each alone): a nonce is given, or a chain is read | `group-key-not-compared` |
-| GSG-0005 | `round_two_over_another_operation_is_refused` (each alone: another digest, another session, the member's nonce changed; MuSig2 a member missing, a stranger added; FROST a count other than `t`, an identifier outside the group, the own one missing): a partial is released, or the nonce outlives the refusal | `round2-digest-not-compared`, `own-nonce-not-compared`, `nonce-kept-after-a-refusal` |
+| GSG-0005 | `round_two_over_another_operation_is_refused` (each alone: another digest, the member's nonce changed; MuSig2 a member missing, a stranger added; FROST a count other than `t`, an identifier outside the group, the own one missing): a partial is released, the nonce outlives the refusal, or the answer is another than `GroupMessageMismatch` | `round2-digest-not-compared`, `own-nonce-not-compared`, `nonce-kept-after-a-refusal` |
 | GSG-0005 | `a_second_nonces_record_is_refused`: a device signs two `GroupNonces` of one session | `second-package-signed` |
 | GSG-0006 | `a_forged_record_ends_a_session_and_no_more` (each signing record forged in turn): a signature, a row or a send follows; `the_sdk_sends_no_record`: a request leaves the SDK for a record | `record-sent-by-the-sdk` |
 | GSG-0007 | `a_second_nonce_of_a_member_is_refused`: the coordinator takes it | `second-nonce-taken` |
@@ -331,29 +349,33 @@ Each test names what turns it red; each mutant is one change, killed by the test
 | GSG-0008 | `a_session_ends_at_its_deadline`: a nonce or a partial is given after it, or `GroupBelowThreshold` writes or sends | `deadline-not-checked` |
 | GSG-0009 | `a_groups_row_is_the_coordinators_alone`: a member's device writes a row; with two coordinators at one nonce, a row ends before its follow | `member-writes-a-row` |
 | GSG-0019 | `a_swapped_musig2_key_is_refused` (each alone: unsigned, signed by a UA outside the invite, over another `inviteHash`, session or key, two keys of one UA): the device joins the PoP; `no_key_before_the_confirmation`: a `Musig2Key` exists before the member confirmed | `musig2-key-signature-not-checked`, `musig2-invite-hash-not-signed` |
-| GSG-0010 | `a_dkg_does_not_survive_a_restart_or_a_lock` (a restart; `lock()` then unlock; the handle dropped): a later part runs, or a package the handle owns keeps its bytes | `dkg-state-kept`, `dkg-survives-a-lock` |
+| GSG-0010 | `a_dkg_does_not_survive_a_restart_or_a_lock` (a restart; `lock()` then unlock, the app still holding its handle; the handle dropped; a part that failed): a later part runs, or a package keeps its bytes after `lock()` | `dkg-state-kept`, `dkg-survives-a-lock`, `dkg-packages-outside-the-store` |
 | GSG-0011 | `no_part_one_before_the_confirmation`: a `DkgRound1` exists before the member confirmed the participants | `part1-before-confirmation` |
 | GSG-0011 | `a_substituted_invite_is_refused`, `a_stranger_among_the_participants_is_refused` (each alone: unsigned, signed by a UA outside the invite, over another `inviteHash`, session or KEM key): part 2 runs | `round1-signature-not-checked`, `invite-hash-not-signed`, `kem-key-not-signed` |
+| GSG-0011 | `a_false_proof_of_knowledge_is_named` (a correctly signed round 1 whose PoK is false): the DKG goes on, or another record is named | `pok-failure-unnamed` |
 | GSG-0011 | `a_share_is_sealed_to_the_signed_kem_key_alone` (participants with unregistered UAs; a node that answers another KEM key for one): a share is sealed to another key, or a chain is read | `kem-key-from-a-node` |
 | GSG-0012 | `round_two_is_bound_to_its_session` (a container of another session, `from` or `to`, or an unexpected sender): it is opened; `a_strangers_container_is_not_decapsulated`: the decapsulation counter moves | `round2-aad-without-session`, `decapsulated-before-the-sender` |
 | GSG-0012 | `a_wrong_share_is_refused_and_its_record_named`: part 3 accepts it, or another record's sender is named | `share-not-checked` |
 | GSG-0013 | `the_device_holds_the_pop_to_its_own_key_data` (each alone: one `C_ik`, `k ≥ 1`, changed with `Y` kept; one round-1 record exchanged; one MuSig2 key exchanged; `signers` or `GroupNonces` naming `t` of the `n`; the share not stored; a round 1 of an earlier run under the same `session`): the device gives a PoP nonce or a partial, or keeps its nonce | `transcript-not-compared`, `pop-before-store`, `pop-by-t` |
 | GSG-0014 | `a_restored_backup_signs_with_its_share` (`ua-rs` and clientkeys each read the other's payload), `a_missing_share_is_named`, `a_share_that_fails_its_commitment_never_signs` (the scalar changed; another identifier), `the_terms_name_the_backup` (a FROST group's terms without the line): the restored wallet cannot sign, holds a nonce, signs with a bad share or without one | `share-outside-the-backup`, `share-not-checked-on-restore`, `terms-without-the-backup-line` |
+| GSG-0014 | `a_group_that_does_not_fit_is_refused_before_it_starts` (a 17th group; a wallet whose backup budget the new group would pass): a key or a part 1 leaves, or a backup is made without a kept share; `a_restored_wallet_knows_its_musig2_key`: a restored wallet cannot open a session of its group | `group-fit-not-checked`, `group-item-outside-the-backup` |
+| GSG-0014 | `only_an_unregistered_group_is_removed` (each alone: a registered group, one whose state was not read, an unregistered one without the confirmation): it is removed; the control, an unregistered group confirmed, leaves the list with its share | `registered-group-removed` |
 | GSG-0015 | `a_group_of_each_kind_deposits_and_leaves` (the four kinds through the pool tasks' calls): one is still `KindUnavailable`, or a member signs without the terms shown | `group-kind-still-unavailable` |
 | GSG-0017 | `the_locks_gain_no_crate` (job `ua-deps`): a lock holds a crate that the base does not | none: the lock is the check |
-| GSG-0018 | `a_record_is_bounded_before_it_is_used` (each alone: a count over its cap, a count of 2^32 over a short body, an identifier repeated, 0 or above `n`, `t` of 1 or above `n`, a UA twice in an invite, a point off the curve, not canonical or the identity, a scalar at the order, a `kemPk` of another length, a record one character over its cap, one level too deep, a second request under a held `session`), and the same rows in `tests/fuzz_caps.rs`: one is accepted, memory is taken by the count, or a session changes. Its control: a `GroupSignRequest` for a PQZ pool's ragequit with a proof of 297,434 B and a `DkgRound2` from an `mldsa87` sender are accepted: one is refused | `record-count-unbounded`, `record-point-not-checked`, `request-held-to-64-kib` |
+| GSG-0018 | `a_record_is_bounded_before_it_is_used` (each alone: a count over its cap, a count of 2^32 over a short body, an identifier repeated, 0 or above `n`, `t` of 1 or above `n`, a UA twice in an invite, a point off the curve, not canonical or the identity, a scalar at the order, a `kemPk` of another length, a record one character over its cap, one level too deep, a second request under a held `session`, a record of a session the device does not hold), and the same rows in `tests/fuzz_caps.rs`: one is accepted, memory is taken by the count, or a session changes. Its control: a `GroupSignRequest` for a PQZ pool's ragequit with a proof of 297,434 B and a `DkgRound2` from an `mldsa87` sender are accepted: one is refused | `record-count-unbounded`, `record-point-not-checked`, `request-held-to-64-kib` |
 
 <a id="GSG-0016"></a>**GSG-0016 — Vectors: one new file, read by every language that signs.** Kept: BIP-327's files,
 RFC 9591 E.5, ZF's DKG vector, `groups.json`. New, `smartcontracts/vectors/ua/group-sessions.json`, generated by
 `ua-rs` with the randomness fixed under `vectors` alone: each record as bytes from its named fields; the two
-`inviteHash`es, the two signed digests and the container's extended `aad`; the share's vault record, its manifest row
-and a backup payload that holds it; one full MuSig2 run per curve, a `0x0110` PoP with its hints among them, and one
-full FROST run per curve; one DKG run; and the negative rows of the table above. **The bn254 kinds are ours.** RFC
-9591 defines no bn254 suite and BIP-327 is secp256k1's alone, so neither text's analysis covers them, and `H2` of the
-bn254 suite is the scaas Schnorr challenge without the suite's context string, a stated departure from the RFC's rule
-for a suite's hashes (review row F-8). They stay UNAUDITED whatever the vectors show. The EVM verifiers and clientkeys
-already check the keys, the PoKs and the final signatures; what one implementation alone computes (the nonce hashes,
-the binding factors, the partials) a second signer would show to agree, not to be sound.
+`inviteHash`es, the two signed digests and the container's extended `aad`; the share's vault record, a group's item
+and manifest row, and a backup payload that holds them; one full MuSig2 run per curve, a `0x0110` PoP with its hints
+among them, and one full FROST run per curve; one DKG run; and the negative rows of the table above. **The bn254 kinds
+are ours.** RFC 9591 defines no bn254 suite and BIP-327 is secp256k1's alone, so neither text's analysis covers them,
+and `H2` of the bn254 suite is the scaas Schnorr challenge without the suite's context string, a stated departure from
+RFC 9591 §6.6, item 2, which asks every hash of a suite to carry its context string. They stay UNAUDITED whatever the
+vectors show. The EVM verifiers and clientkeys already check the keys, the PoKs and the final signatures; what one
+implementation alone computes (the nonce hashes, the binding factors, the partials) a second signer would show to
+agree, not to be sound.
 
 ## 9. Crates (SPECIFIED)
 
@@ -371,7 +393,7 @@ copies are a residual beside the one ua-rs-sign §8.2 states for `frost-core` sc
 ## 10. Settled by this text
 
 Points 1 to 9 were confirmed before the review (controller call 2026-12-27; owner: no, the owner may override); 4, 5
-and 8 are as the review's rulings changed them. Point 10 is to be confirmed.
+and 8 are as the review's rulings changed them, and point 10 was confirmed after it. Point 11 is to be confirmed.
 
 1. `GroupNonces` carries every signer's nonce and the operation's digest, so a MuSig2 device aggregates the nonces
    itself and both schemes compare the member's own (GSG-0005, GSG-0006's table); the frame had `aggnonce` alone.
@@ -393,3 +415,5 @@ and 8 are as the review's rulings changed them. Point 10 is to be confirmed.
     rows all are taken but two halves: A-4's own fixes (a chain in the invite, a version rule, a read through the
     node list) fall away with the registry read, and F-10's third property is not named because its case, a node
     that answers a false KEM key, cannot arise once the key is the receiver's signed one.
+11. Written while fixing the second read's rows: the names `GroupStoreFull`, `DkgProofInvalid` and
+    `GroupRegistered`; a removal reads the UA on the chains the profile names (GSG-0014 (7)).
