@@ -2,12 +2,12 @@
 
 **Status:** SPECIFIED, nothing of it built; §1 lists what is BUILT today. Date 2026-12-27. Read at `ae563e159`, and
 the difference at `f11d331ff`, by two AI readers (Fable: design, security, cross-layer; Opus: cryptography): approve.
-This text holds the fixes of both reads' rows (A-1 to A-11, F-1 to F-14; A2-1, A2-2, F2-1 to F2-5); the plan follows.
-No code before Zether L6 and PQZ L4 PR 2 are in `dev`. **UNAUDITED:** every construction named here is a design or
-unreviewed code. Read at `dev` `1fb3756e8`; the crate facts at the releases in the lock (`frost-core` 3.0.0,
-`frost-secp256k1` 3.0.0). The rulings on the questions of the frame this file first held (`1f47a41da`) and on the
-readers' rows are controller calls of 2026-12-27 (owner: no, the owner may override); what this text settles beyond
-them is listed in §10.
+This text holds the fixes of both reads' rows (A-1 to A-11, F-1 to F-14; A2-1, A2-2, F2-1 to F2-5).
+[The plan](../plans/2026-12-27-group-signing-musig2-frost.md) orders the work. No code before Zether L6 and PQZ L4 PR
+2 are in `dev`. **UNAUDITED:** every construction named here is a design or unreviewed code. Read at `dev`
+`1fb3756e8`; the crate facts at the releases in the lock (`frost-core` 3.0.0, `frost-secp256k1` 3.0.0). The rulings on
+the questions of the frame this file first held (`1f47a41da`) and on the readers' rows are controller calls of
+2026-12-27 (owner: no, the owner may override); what this text settles beyond them is listed in §10.
 
 **Goal (owner 2026-12-27).** A UA of kind `musig2-secp256k1` (`0x0110`), `frost-secp256k1` (`0x0111`), `musig2-bn254`
 (`0x0112`) or `frost-bn254` (`0x0113`) signs its operations through `ua-rs` and the SDK, each member on its own
@@ -294,10 +294,11 @@ and a move of the funds while `t` remain. `frost-core`'s repair and refresh are 
 them later changes no registration. (6) A member may hold its seed or its share on two devices: each makes its own
 nonce, and the coordinator takes one of them per session (GSG-0007). A FROST session without the share in the vault is
 `ShareMissing`. (7) **Nothing is removed by itself.** A group whose UA reads unregistered, on the chains the profile
-names, can be removed by an explicit call, its item and its share with it, after a confirmation that names the UA;
-that is how a key generation that was never registered leaves the list. A group that is registered, or whose state was
-not read, is not removed while its share is the only copy the device knows of: `GroupRegistered`, or the read's own
-error.
+names, can be removed by an explicit call, its item and its share with it, after a confirmation that names the UA and
+says that a registration on a chain the profile does not name is not seen, so that the member decides with that in
+view; that is how a key generation that was never registered leaves the list. A group that is registered, or whose
+state was not read, is not removed while its share is the only copy the device knows of: `GroupRegistered`, or the
+read's own error.
 
 ## 6. The pools (SPECIFIED)
 
@@ -393,7 +394,7 @@ copies are a residual beside the one ua-rs-sign §8.2 states for `frost-core` sc
 ## 10. Settled by this text
 
 Points 1 to 9 were confirmed before the review (controller call 2026-12-27; owner: no, the owner may override); 4, 5
-and 8 are as the review's rulings changed them, and point 10 was confirmed after it. Point 11 is to be confirmed.
+and 8 are as the review's rulings changed them, and points 10 and 11 were confirmed after it.
 
 1. `GroupNonces` carries every signer's nonce and the operation's digest, so a MuSig2 device aggregates the nonces
    itself and both schemes compare the member's own (GSG-0005, GSG-0006's table); the frame had `aggnonce` alone.
