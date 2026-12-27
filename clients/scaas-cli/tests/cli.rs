@@ -4497,6 +4497,81 @@ fn signed_invoice_asks_first() {
     }
 }
 
+/// Every confirm over a prepared operation shows `review_op`'s rows: a taxed payment's salt is in none of the signers' own (the
+/// hand-off, an `msig` member's, a BLS group's part), and no command that takes a prepared operation prints another review of it.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_signers_confirm_shows_no_salt() {
+    use serde_json::json;
+    let w = World::with("signers", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let c = "confidential";
+    let o = w.run(&[c, "zether-tax-review", "--payment", &pay, "--stdout"], "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let shown = lines(&o).pop().unwrap();
+    let of = |v: &Value, name: &str| -> String {
+        let rows = v.as_array().unwrap();
+        let row = rows.iter().find(|f| f["name"] == name).unwrap();
+        row["value"].as_str().unwrap().into()
+    };
+    let clear = of(&shown["fields"], "reference.salt");
+    assert!(clear.starts_with("0x"), "the control: there is one");
+    let word = shown["confirm"].as_str().unwrap();
+    let build = json!([
+        "--as",
+        "p",
+        c,
+        "prepare-zether-tax-payment",
+        "--payment",
+        pay,
+        "--confirm",
+        word
+    ]);
+    let member = json!({"Ua": {"seed": w.seed, "kind": 256, "account": 0, "index": 0}}).to_string();
+    for signs in [
+        json!(["op", "hand-off", "--prepared", "p"]),
+        json!(["op", "member-sign", "--prepared", "p"]),
+        json!([
+            "op",
+            "bls-multi-part",
+            "--prepared",
+            "p",
+            "--member",
+            member
+        ]),
+    ] {
+        let options = ["--unlock", &w.seed, "--passphrase-fd", "4", "--yes"];
+        let o = w.by(&options, &["session"], &format!("{build}\n{signs}\n"));
+        let all = lines(&o);
+        let asked = all.iter().rev().find(|l| l["sign"].is_string());
+        let asked = asked.unwrap_or_else(|| panic!("{signs}: {}", err(&o)));
+        assert!(
+            of(&asked["review"], "reference.salt").contains("has a salt"),
+            "{signs}"
+        );
+        assert!(
+            of(&asked["review"], "reference.payNo").starts_with("0x"),
+            "{signs}"
+        );
+        assert!(
+            !(out(&o) + &err(&o)).contains(&clear[2..]),
+            "{signs}: the salt"
+        );
+    }
+    let rows = include_str!("../src/calls.rs").split("\n    \"");
+    let of: Vec<&str> = rows.filter(|r| r.contains("H<Arc<Prepared>>")).collect();
+    assert!(of.len() > 9, "the table's rows are read");
+    for r in of {
+        let named = r.split('"').next().unwrap();
+        assert!(
+            !r.replace("review_op(&", "").contains("review(&"),
+            "{named}: not by `review_op`"
+        );
+    }
+}
+
 /// The L6 plan's Part E, "An answer that holds a `salt` is written as the invoice is": the invoice, the seller's credits and the
 /// payer's list go to a new file of the owner's alone or, asked for by name, to standard output; without either nothing is asked,
 /// read or signed. A review, and the confirm of the payment it is of, say that the reference has a salt and show it only there.

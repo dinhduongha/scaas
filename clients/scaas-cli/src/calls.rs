@@ -770,18 +770,18 @@ calls! { cx;
     // T41.evm (spec §27.5 (c)): the signer's hand-off signs once and sends nothing; the payee's import is an operation object,
     // quoted and submitted as any (`op quote`, `op submit`)
     "op hand-off" "Op::hand_off" {prepared: H<Arc<Prepared>>} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a hand-off: signed once, sent by its payee"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "a hand-off: signed once, sent by its payee"}))?;
         js(sdk(cx)?.op().hand_off(prepared.0).await?)
     };
     "op import-signed" "Op::import_signed" {blob: SignedOpBlob, expect: ImportExpect} @op => sdk(cx)?.op().import_signed(blob, expect).await?;
     "signed-op-blob from-json" "SignedOpBlob::from_json" {text: String} => js(SignedOpBlob::from_json(&text)?);
     "signed-op-blob to-json" "SignedOpBlob::to_json" (b: SignedOpBlob) => named("json", b.to_json()?);
     "op member-sign" "Op::member_sign" {prepared: H<Arc<Prepared>>} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "as an msig member"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "as an msig member"}))?;
         named("signature", sdk(cx)?.op().member_sign(prepared.0).await?)
     };
     "op bls-multi-part" "Op::bls_multi_part" {prepared: H<Arc<Prepared>>, member: KeyRef} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a BLS multi part"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "a BLS multi part"}))?;
         let p = sdk(cx)?.op().bls_multi_part(prepared.0, member).await?; let v = serde_json::to_value(&p).unwrap_or(Value::Null); handle(p, v)
     };
     "op bls-multi-part-ok" "Op::bls_multi_part_ok" {prepared: H<Arc<Prepared>>, part: BlsMultiPart} => named("ok", sdk(cx)?.op().bls_multi_part_ok(&prepared.0, &part));

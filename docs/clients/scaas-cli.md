@@ -92,7 +92,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `zether-tax-review`, `zether-tax-invoice-check`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
   asked), or to stdout by `--stdout`; with neither it is `Argument`, except the review and `zether-tax-invoice-check`,
-  printed without the salt and saying that there is one.
+  printed without the salt and saying that there is one, as every confirm
+  over a prepared payment is.
 - **The pool's view key** ([ZAP-0082](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md#ZAP-0082)): `confidential
   zether-anon-view-key-export` shows its terms and writes the key to a new file of mode `0600` (`--out-file`), its bytes to
   nothing else; `zether-anon-view-key-import` reads it from a private file (`--file`) or a descriptor (`--view-key-fd`), raw
