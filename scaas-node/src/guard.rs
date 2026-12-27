@@ -30,8 +30,11 @@ use crate::abi::{
     IModuleGroup, IMtxIds, IOpenFactory, IPqzToken, IRelayFeeRouter, ISCaaSDex, IToken, IUAKindOf,
     IUALedger, IUARegistry, IERC165,
 };
+use crate::adapter::NoReading;
 use crate::chain::{BlockGas, Chain, SimError};
 use crate::config::ChainCfg;
+use crate::external_pull::Sent;
+use crate::mark::Mark;
 use crate::metatx::{Mtx, UaMtx};
 use crate::submit::Work;
 use crate::typed::{self, Bound};
@@ -395,11 +398,87 @@ pub enum Verdict {
     Dead(String),
 }
 
-/// R80: `mtxNonce(from, batch) > nonce`: the meta-tx's subject nonce is used (by whom: `classify`). `Ok(false)` for a job without
-/// an envelope. An RPC error is `Err`: no conclusion (fail closed).
-pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
-    let Some(m) = &w.meta else { return Ok(false) };
-    chain.nonce_spent(m).await
+/// R80: what says that `w`'s one-shot mark is used, [`Work::marks`]; `None`: unused, or the job has none. An RPC error is `Err`: no
+/// conclusion (fail closed). The one reading for a refusal, a receipt, a tracked nonce, a lease and a deadline.
+pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<Option<String>> {
+    let marks = w.marks();
+    let Some(own) = marks.first() else {
+        return Ok(None);
+    };
+    match chain.mark_used(own).await? {
+        true => Ok(Some(own_used(&marks))),
+        false => inner_used(chain, &marks).await,
+    }
+}
+
+fn own_used(marks: &[Mark]) -> String {
+    let relay = match marks.len() {
+        1 => "",
+        _ => ": this relay cannot land",
+    };
+    format!("unknown: {} says that it is used{relay}", marks[0].view)
+}
+
+/// A relay fee's inner call, the fee's nonce unused: anyone may land that call alone, so the unused fee does not say how the job ended.
+async fn inner_used(chain: &Chain, marks: &[Mark]) -> anyhow::Result<Option<String>> {
+    use anyhow::Context;
+    let Some(m) = marks.get(1) else {
+        return Ok(None);
+    };
+    let used = chain.mark_used(m).await.context("the inner call")?;
+    Ok(used.then(|| {
+        format!(
+            "unknown: the inner call is used ({}), the relay fee's nonce is not: the call may have landed without this fee, and \
+                this relay cannot land",
+            m.view
+        )
+    }))
+}
+
+/// A refused job whose marks are unused at the latest block: held while one is used in the pending state, which a simulation reads
+/// too. The transaction there, another sender's or an earlier one of this node, may land or be dropped, so `dead` is not known. The
+/// hold ends when that transaction lands (the mark is used) or leaves the pool (the refusal stands), and at the job's own deadline.
+pub(crate) async fn waits(
+    chain: &Chain,
+    w: &Work,
+    reason: &str,
+    sent: Option<&Sent>,
+) -> Option<Verdict> {
+    for m in w.marks() {
+        let why = match chain.mark_pending(&m).await {
+            Ok(false) => continue,
+            Ok(true) => format!("{} says that a transaction in the pool uses it", m.view),
+            Err(e) => format!("the pending state is unread: {e:#}"),
+        };
+        if w.envelope_until < crate::submit::now() {
+            return Some(Box::pin(revert_verdict(chain, w, EXPIRED.into(), sent)).await);
+        }
+        return Some(Verdict::Hold(
+            format!("{SEND_PENDING}: {why}; {reason}"),
+            crate::submit::now() + NOT_PAST_WAIT,
+        ));
+    }
+    None
+}
+
+/// The end of a job whose mark is used: its event names who used a lane's nonce, `used` says it for any other mark.
+pub(crate) fn landed(w: &Work, used: String) -> Verdict {
+    Verdict::Consumed(w.meta.is_none().then_some(used))
+}
+
+/// [`Chain::spent_past`] of `w`. A relay fee's inner call is read after it, at the latest block: past the fee's deadline this relay
+/// cannot land, so that mark needs no pinned one.
+pub async fn spent_past(
+    chain: &Chain,
+    w: &Work,
+    until: Option<Bound>,
+) -> anyhow::Result<(Option<String>, bool)> {
+    let marks = w.marks();
+    let (used, past) = chain.spent_past(marks.first(), until).await?;
+    Ok(match used {
+        true => (Some(own_used(&marks)), past),
+        false => (inner_used(chain, &marks).await?, past),
+    })
 }
 
 /// The registry's `setPaymentKemKey` or `setPaymentRequest` calldata (the round 3 class rule's rows).
@@ -413,14 +492,28 @@ fn is_payment_row(data: &[u8]) -> bool {
 /// A job past its own `validUntil` whose end could not be read ([`Chain::spent_past`]; an RPC that refuses a state read by block hash,
 /// a Hedera relay before EIP-1898): never `dead` on it, looked at again after [`UNREAD_WAIT`] seconds, the poll skipping it until then.
 pub const EXPIRY_UNREAD: &str = "EXPIRY_UNREAD";
-const UNREAD_WAIT: u64 = 60;
+pub const UNREAD_WAIT: u64 = 60;
+/// NODE-LANE-0009: the contract refused the op as expired in a state newer than the one the read may count (Solana: confirmed before
+/// finalised): back in the queue, no attempt counted, the poll reading past it for the seconds left to its
+/// deadline, [`NOT_PAST_WAIT`] at least and [`UNREAD_WAIT`] at most.
+pub const EXPIRY_NOT_PAST: &str = "EXPIRY_NOT_PAST";
+pub const NOT_PAST_WAIT: u64 = 10;
+/// A transaction of a claimed job sent before waits in the network, or, on an EVM lane, any that uses its mark ([`waits`]): nothing is
+/// built, the job is looked at again after [`NOT_PAST_WAIT`] seconds, no attempt counted.
+pub const SEND_PENDING: &str = "SEND_PENDING";
+/// The network did not take a sent transaction, for a cause that may pass (NEAR: the lane is short of balance, a shard is congested):
+/// the job stays `broadcast` under this name and the cause, and the same bytes go out again until its deadline.
+pub const SEND_NOT_TAKEN: &str = "SEND_NOT_TAKEN";
+/// A lane whose journal holds as many unresolved transactions as it may (Sui, NET-SUI-0010) signs no more: the job goes back to
+/// `queued`, no attempt counted, and the lane waits.
+pub const LANE_JOURNAL_FULL: &str = "LANE_JOURNAL_FULL";
 
 /// The end of a job past its own `validUntil` whose bytes the chain may still take: this node sends it no more.
 pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";
 
 /// [`SEND_WINDOW_CLOSED`] with how long the bytes stay valid: the deadline they sign, or that they sign none.
-pub fn window_closed(w: &Work) -> String {
-    let until = match w.enforced_until {
+pub fn window_closed(until: Option<Bound>) -> String {
+    let until = match until {
         Some(until) => format!("sign the deadline {until}: they stay valid until then"),
         None => "sign no deadline: they stay valid".into(),
     };
@@ -440,22 +533,43 @@ pub const EXPIRED: &str = "expired before submit";
 /// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A job past its
 /// own `validUntil` ends on one consumption read: "expired" when that block is past the deadline its bytes sign, else
 /// `SEND_WINDOW_CLOSED` (NODE-LANE-0009, submit-lanes.md#expiry-read).
-pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
+///
+/// A contract that answers no reading of the nonce ([`NoReading`]) answers none later: the job is `consumed` as unknown, never sent
+/// or not, for `dead` says that the nonce is unused. No refusal read past that point is an exception: a stale key or a spent grant
+/// shows that the bytes cannot land any more, not that nobody landed them before. `sent`: whether one of ours went out; `None`: the
+/// runner knows (`claim_end`), so the refusal goes back to it.
+pub(crate) async fn revert_verdict(
+    chain: &Chain,
+    w: &Work,
+    reason: String,
+    sent: Option<&Sent>,
+) -> Verdict {
     use crate::abi::PqzRefusal;
+    let unanswered = |e: anyhow::Error| match (format!("{reason}; {e:#}"), sent) {
+        (why, Some(sent)) => Verdict::Consumed(Some(sent.unknown(&why))),
+        (why, None) => Verdict::Requeue(why),
+    };
     // over by the runner's own clock (the job's own `validUntil`), or by the contract, which names the deadline
     let closed = [EXPIRED, crate::adapter::EXPIRED].contains(&reason.as_str());
     let named = crate::abi::gov_word(&reason, "MetaTxExpired", "validUntil").map(Bound::Time);
     if closed || named.is_some() {
         let until = named.or(w.enforced_until);
-        return match chain.spent_past(w.meta.as_ref(), until).await {
-            Ok((true, _)) => Verdict::Consumed(None),
-            Ok((false, true)) => Verdict::Dead(reason),
-            Ok((false, false)) if closed => Verdict::Dead(window_closed(w)),
-            Ok((false, false)) => {
+        let read = match spent_past(chain, w, until).await {
+            Err(e) => match consumed(chain, w).await {
+                // a used mark is final at any block, also on a node that refuses the pinned read
+                Ok(Some(used)) => return landed(w, used),
+                _ => Err(e),
+            },
+            ok => ok,
+        };
+        return match read {
+            Ok((Some(used), _)) => landed(w, used),
+            Ok((None, true)) => Verdict::Dead(reason),
+            Ok((None, false)) if closed => Verdict::Dead(window_closed(w.enforced_until)),
+            Ok((None, false)) => {
                 Verdict::Requeue(format!("{reason}: the latest block is not past it"))
             }
-            // a spent nonce is final at any block, also on a node that refuses the pinned read
-            Err(_) if matches!(consumed(chain, w).await, Ok(true)) => Verdict::Consumed(None),
+            Err(e) if e.is::<NoReading>() => unanswered(e),
             Err(e) => Verdict::Hold(
                 format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
                 crate::submit::now() + UNREAD_WAIT,
@@ -476,10 +590,6 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // NODE-JOB-0029: an ML-DSA key's cache is incomplete; a part may still land (anyone may send it), so the job waits
     if reason.starts_with("UAKeyNotCached") {
         return Verdict::Requeue(format!("{UA_KEY_NOT_CACHED}: {reason}"));
-    }
-    // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes
-    if reason.starts_with("UAKeyCache") {
-        return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));
     }
     // Review Focus 5 (spec 2026-11-19-registry-verify-only-kinds §5, N13): a starved registry check is gas, never the job's
     // answer: a resend sized by a fresh simulation (up to `txGasCap`) may land, so the job waits
@@ -509,9 +619,18 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
         return Verdict::Consumed(Some("already_invalidated".into()));
     }
     match consumed(chain, w).await {
-        Ok(true) => return Verdict::Consumed(None),
-        Ok(false) => {}
-        Err(e) => return Verdict::Requeue(format!("mtxNonce: {e:#}")),
+        Ok(Some(used)) => return landed(w, used),
+        Ok(None) => {}
+        Err(e) if e.is::<NoReading>() => return unanswered(e),
+        Err(e) => return Verdict::Requeue(format!("{}: {e:#}", w.mark_view())),
+    }
+    if let Some(v) = waits(chain, w, &reason, sent).await {
+        return v;
+    }
+    // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes. After the
+    // nonce, as any refusal: the key may have signed under another generation
+    if reason.starts_with("UAKeyCache") {
+        return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));
     }
     // round 3s (spec 2026-11-10-token-lists.md §9, Fable P3-8): the job's own subject off the allow list or on the deny list:
     // refused by name, not waiting as a liftable refusal
@@ -1086,6 +1205,11 @@ fn relay_call(data: &[u8]) -> Option<RelayCall> {
     })
 }
 
+/// The call that the relay-fee router's `data` relays.
+pub(crate) fn relayed(data: &[u8]) -> Option<Bytes> {
+    relay_call(data).map(|c| c.call)
+}
+
 /// The router rule on a relay fee's inner call (spec 2026-11-02-governance §12.7), both directions: a call on one of
 /// `routers` is a `gov_router` row, and an entry only the router has runs only on one of `routers`.
 pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {
@@ -1202,18 +1326,18 @@ pub(crate) fn relay_price(
     Ok(rate.map(|rate| (c, rate)))
 }
 
-/// PTX-0040: what a taxed PQZ payment with a fee leg pays this node, in token base units: the envelope's fixed fee when it goes
-/// to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee and the header's
-/// `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no ciphertext,
-/// no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays another UA
-/// than the one the rule names is `RELAY_FEE_REFUSED`.
+/// PTX-0040, ZTX-0031: what a taxed PQZ or Zether payment with a fee leg pays this node, in token base units: the envelope's
+/// fixed fee when it goes to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee
+/// and the header's `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no
+/// ciphertext, no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays
+/// another UA than the one the rule names is `RELAY_FEE_REFUSED`. A Zether job names no fee payee: it is the UA of the leg's key,
+/// and a leg whose key is `O` is none (`ZetherTaxLib._feeLeg`).
 async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
     let Some(r) = w
         .typed
         .as_ref()
-        .filter(|t| t.contract == "pqz")
-        .and_then(|_| row(w.data.get(..4)?.try_into().ok()?, "pqz"))
-        .filter(|r| r.name == "UAPqzPayWithTax")
+        .and_then(|t| row(w.data.get(..4)?.try_into().ok()?, t.contract))
+        .filter(|r| r.entry == "mtxConfidentialPayWithTax")
     else {
         return Ok(None);
     };
@@ -1225,7 +1349,10 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
     };
     let word = |n: &str| arg(n).map(|v| typed::word_of(&v).unwrap_or_default());
     let num = |n: &str| arg(n).map(|v| v.as_uint().map_or(U256::ZERO, |x| x.0));
-    let payee = word("args.feePayee")?;
+    let payee = match typed::arg_of(r, &vals, "args.relayFee.yTo") {
+        Some((_, key)) => zether_ua(&key.abi_encode()),
+        None => word("args.feePayee")?,
+    };
     if payee.is_zero() {
         return Ok(None);
     }
@@ -1239,9 +1366,9 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
     let Some(rate) = rule.rate.filter(|_| rule.convert) else {
         return Ok(None);
     };
-    let read = |what: &str, e: SimError| match e {
-        SimError::Transport(e) => Refusal::Transport(format!("{what}: {e}")),
-        SimError::Revert(e) => Refusal::Policy(format!("RELAY_FEE_REFUSED: {what}: {e}")),
+    // the token's kind has answered: a revert or an empty answer here is the endpoint's (a backend one block behind), as `kind()`'s
+    let read = |what: &str, (SimError::Revert(e) | SimError::Transport(e)): SimError| {
+        Refusal::Transport(format!("{what}: {e}"))
     };
     // `FeeMode.FIXED` alone states an amount; the token pays it to the submitted recipient, or to the lane when that is 0
     let to = word("feeRecipient")?;
@@ -1266,6 +1393,35 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
         paid = paid.saturating_add(units.saturating_mul(scale));
     }
     Ok(Some(Priced { paid, rate }))
+}
+
+/// The Zether UA of a public key's 128 bytes (`ZetherTypes.toUA`, CTR-UA-0022); 0 for the key `O`.
+pub(crate) fn zether_ua(key: &[u8]) -> B256 {
+    if key.iter().all(|b| *b == 0) {
+        return B256::ZERO;
+    }
+    let tag = alloy::primitives::keccak256("scaas.ua.zether-bls12381.v1");
+    alloy::primitives::keccak256([&tag[..], key].concat())
+}
+
+/// ZTX-0020, ZPX-0013, PTX-0030: the taxed entries are on the regulated confidential kinds alone (10 and 11, 12 and 13), which
+/// share their family's domain with the plain kinds: the token's own `kind()` tells them. One that does not answer is asked again.
+async fn taxed_kind_ok(chain: &Chain, to: Address, row: &typed::Row) -> Result<(), Refusal> {
+    let own = match row.contracts {
+        _ if !typed::taxed(row) => return Ok(()),
+        ["zether"] => [10, 11],
+        _ => [12, 13],
+    };
+    match chain.call_view(to, IToken::kindCall {}).await {
+        Ok(k) if own.contains(&k) => Ok(()),
+        Ok(k) => Err(Refusal::Policy(format!(
+            "CONTRACT_KIND_MISMATCH: {} is an entry of the token kinds {own:?}, {to:#x} is kind {k}",
+            row.entry
+        ))),
+        Err(SimError::Revert(e) | SimError::Transport(e)) => {
+            Err(Refusal::Transport(format!("kind(): {e}")))
+        }
+    }
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -2081,6 +2237,7 @@ impl Guard {
             }
             self.require_bound(chain, w.to).await?;
             self.require_kind(chain, w.to, contract).await?;
+            taxed_kind_ok(chain, w.to, row).await?;
             // R44 (step 7a): only a derived `from` or `to` needs the UA ledger; an all-native merged entry runs at `registry() == 0`
             if w.typed.as_ref().is_some_and(|t| t.derived_side) {
                 self.require_ua_ledger(chain, w.to).await?;
@@ -2118,12 +2275,22 @@ impl Guard {
         if sig.len() != 65 {
             return Ok(());
         }
-        let uid = chain
-            .uid()
-            .await
-            .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
-        let Some(d) = t.digest_on(chain.number, uid) else {
+        let d = match t.struct_hash.filter(|_| wrap_order(&w.data)) {
+            Some(h) => Some(pull_digest(chain, t.domain_of, h).await?),
+            None => {
+                let uid = chain
+                    .uid()
+                    .await
+                    .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
+                t.digest_on(chain.number, uid)
+            }
+        };
+        let Some(d) = d else {
             return Ok(());
+        };
+        let domain = match wrap_order(&w.data) {
+            true => format!("the underlying {:#x}'s", t.domain_of),
+            false => t.contract.to_string(),
         };
         if typed::recovers(d, sig, *who) {
             return Ok(());
@@ -2131,8 +2298,7 @@ impl Guard {
         match chain.is_contract_at(*who).await {
             Ok(true) => Ok(()),
             Ok(false) => Err(Refusal::Policy(format!(
-                "BAD_SIGNATURE: not {who:#x}'s over the typed digest {d:#x} ({} domain)",
-                t.contract
+                "BAD_SIGNATURE: not {who:#x}'s over the typed digest {d:#x} ({domain} domain)"
             ))),
             Err(e) => Err(Refusal::Transport(format!("eth_getCode: {e:#}"))),
         }
@@ -2167,7 +2333,7 @@ impl Guard {
 
     /// What a job this node prices pays it ([`Priced`]); `None`: no price is asked of it. A relay-fee job on a token that
     /// converts ([`relay_price`]: a derived payer on a token that does not convert is refused); a sponsored fee (bound
-    /// elsewhere, `relay_bound_payee`) is not priced. A taxed PQZ payment with a fee leg: [`tax_priced`].
+    /// elsewhere, `relay_bound_payee`) is not priced. A taxed payment with a fee leg: [`tax_priced`].
     pub async fn priced(&self, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
         let Some(rf) = &self.relay_fee else {
             return Ok(None);
@@ -2416,6 +2582,20 @@ impl Guard {
         }
     }
 
+    /// The digest of `w` is in the domain that its contract has: the chain and the kind that the job names are read on it. A landing
+    /// of another digest is another operation only then.
+    pub async fn own_domain(&self, chain: &Chain, w: &Work) -> bool {
+        let Some(t) = &w.typed else { return false };
+        // these two take the name from the contract (`fill_digest`)
+        let read = t.contract == "service" || wrap_order(&w.data);
+        self.require_bound(chain, t.domain_of).await.is_ok()
+            && (read
+                || self
+                    .require_kind(chain, t.domain_of, t.contract)
+                    .await
+                    .is_ok())
+    }
+
     async fn require_bound(&self, chain: &Chain, to: Address) -> Result<(), Refusal> {
         if self.bound(chain, to).await? {
             Ok(())
@@ -2454,13 +2634,14 @@ impl Guard {
 /// The typed digest of `w`, computed here (no chain view: only the cached `chain_uid`): the dedup key, on `w.typed`. On `w.meta`
 /// the digest its `MetaTransactionExecuted` will carry: the same, but for a payee fee, which lands as its payment.
 pub async fn fill_digest(chain: &Chain, w: &mut Work) -> Result<(), SimError> {
+    let order = wrap_order(&w.data);
     let Some(t) = w.typed.as_mut() else {
         return Ok(());
     };
     if t.digest.is_some() || t.struct_hash.is_none() {
         return Ok(());
     }
-    if t.contract == "service" {
+    if t.contract == "service" || order {
         let d = pull_digest(chain, t.domain_of, t.struct_hash.expect("checked"))
             .await
             .map_err(|e| match e {
@@ -2484,8 +2665,33 @@ pub async fn fill_digest(chain: &Chain, w: &mut Work) -> Result<(), SimError> {
     Ok(())
 }
 
-/// A service pull's digest (proposed NODE-JOB-0025): the `UAMetaTransfer` struct hash in the pulled token's salted domain, its
-/// name read from the token (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
+/// `mtxWrapOrder`: the op's `contract` is the wrapper's kind, the digest is in the underlying's domain, which may be another kind's.
+const SEL_WRAP_ORDER: [u8; 4] = [0x45, 0xea, 0xa8, 0xe1];
+fn wrap_order(data: &[u8]) -> bool {
+    data.starts_with(&SEL_WRAP_ORDER)
+}
+
+/// The digest under which the contract `at` records an order of struct hash `hash`.
+pub(crate) async fn order_digest(
+    chain: &Chain,
+    at: Address,
+    hash: B256,
+    dex: bool,
+) -> Result<B256, Refusal> {
+    if !dex {
+        return pull_digest(chain, at, hash).await;
+    }
+    let uid = chain
+        .uid()
+        .await
+        .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
+    let name = typed::domain_name("dex").expect("a kind");
+    Ok(typed::salted_digest(name, chain.number, at, uid, hash))
+}
+
+/// The digest of a struct signed for `token`, a contract that the op's `contract` does not name: a service pull's (proposed
+/// NODE-JOB-0025, the `UAMetaTransfer`) or a wrap order's (the underlying). The salted domain's name is read from the token
+/// (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
 // ponytail: one eth_call per job and per check; cache by token if the read shows up in the submit latency
 async fn pull_digest(chain: &Chain, token: Address, struct_hash: B256) -> Result<B256, Refusal> {
     let d = match chain.call_view(token, IToken::eip712DomainCall {}).await {
@@ -3352,7 +3558,7 @@ pub(crate) mod tests {
             for kind in ["token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory", "gov_router", "pqchat", "pqvault", "pqchatstore"] {
                 let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
                     derived_signer: false, derived_side: false };
-                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, entry: true, typed: Some(t) };
+                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, marks: vec![], entry: true, typed: Some(t) };
                 let e = g.check(&chain, &w).await.unwrap_err();
                 assert!(matches!(&e, Refusal::Policy(r) if r.starts_with("CALL_TARGET_REFUSED")), "{s} on {kind}: {e:?}");
             }
@@ -3406,6 +3612,7 @@ pub(crate) mod tests {
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             };
@@ -3489,6 +3696,7 @@ pub(crate) mod tests {
             envelope_until: 4_000_000_000,
             enforced_until: Some(typed::Bound::Time(4_000_000_000)),
             meta: Some(crate::submit::MetaRef::of_ua(token, &m, None)),
+            marks: vec![],
             entry: false,
             typed: Some(
                 crate::submit::transfer_typed(
@@ -3530,6 +3738,7 @@ pub(crate) mod tests {
             envelope_until: 0,
             enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
+            marks: vec![],
             entry,
             typed: None,
         };
@@ -5731,6 +5940,81 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         );
     }
 
+    /// job-api.md: a wrap order's digest is in the underlying's domain. The vector's order of a `SCaaS MetaToken` underlying, through a
+    /// wrapper of every kind: the vector's own signature passes the guard and the digest is the vector's. Control: the same
+    /// signature on an underlying of another kind is `BAD_SIGNATURE`.
+    #[tokio::test]
+    async fn a_wrap_order_signs_in_the_domain_of_its_underlying() {
+        use crate::typed::testkit::{op_of, vectors};
+        let v = vectors();
+        let (chain, _) = at_registry_zero(&v).await;
+        let d = &v["ops"]["UAWrapOrder"]["domains"];
+        let at = |kind: &str| d[kind]["domain"]["verifyingContract"].clone();
+        for (kind, underlying, good) in [
+            ("token", "token", true),
+            ("zether", "token", true),
+            ("pqz", "token", true),
+            ("zether", "pqz", false),
+            ("zether", "zether", false),
+        ] {
+            let mut op = op_of("UAWrapOrder", "token", &v).unwrap();
+            op["contract"] = kind.into();
+            op["token"] = at(kind);
+            op["args"]["underlying"] = at(underlying);
+            let (mut w, _) = crate::submit::work_of_op(Some(1), &op, None).unwrap();
+            let g = Guard::new(&ChainCfg::default(), Arc::new(RwLock::new(vec![w.to]))).unwrap();
+            let read = g.check(&chain, &w).await;
+            fill_digest(&chain, &mut w).await.unwrap();
+            let digest = format!("{:#x}", w.digest().unwrap());
+            let theirs = d["token"]["digest"].as_str().unwrap();
+            // its record is under the same digest, on the underlying
+            let [m] = &w.marks[..] else {
+                panic!("{:?}", w.marks)
+            };
+            let crate::mark::Ask::Order { hash, dex: false } = m.ask else {
+                panic!("{m:?}")
+            };
+            assert_eq!(serde_json::json!(m.at), at(underlying));
+            let record = order_digest(&chain, m.at, hash, false).await.unwrap();
+            assert_eq!(format!("{record:#x}"), digest, "{kind} over {underlying}");
+            match good {
+                true => {
+                    assert!(read.is_ok(), "{kind} over {underlying}: {read:?}");
+                    assert_eq!(digest, theirs, "{kind} over {underlying}");
+                }
+                false => {
+                    assert!(
+                        matches!(&read, Err(Refusal::Policy(r)) if r.starts_with("BAD_SIGNATURE")
+                            && r.contains("(the underlying 0x")),
+                        "{kind} over {underlying}: {read:?}"
+                    );
+                    assert_ne!(digest, theirs, "{kind} over {underlying}");
+                }
+            }
+        }
+    }
+
+    /// A liquidity order's record is under the DEX's own digest of it.
+    #[tokio::test]
+    async fn a_liquidity_order_is_recorded_under_its_dex_digest() {
+        let v = crate::typed::testkit::vectors();
+        let (chain, _) = at_registry_zero(&v).await;
+        let dex = Address::repeat_byte(0xde);
+        let op = crate::typed::testkit::factory_kind_op("dex", "mtxLiquidity", dex);
+        let (w, _) = crate::submit::work_of_op(Some(1), &op, None).unwrap();
+        let p = ISCaaSDex::mtxLiquidityCall::abi_decode(&w.data).unwrap().p;
+        let uid = chain.uid().await.unwrap();
+        let name = typed::domain_name("dex").unwrap();
+        let d = crate::dex::domain(name, chain.number, dex, uid);
+        let crate::mark::Ask::Order { hash, dex: true } = w.marks[0].ask else {
+            panic!("{:?}", w.marks)
+        };
+        assert_eq!(
+            order_digest(&chain, dex, hash, true).await.unwrap(),
+            crate::dex::liquidity_order_hash(&d, &p.order)
+        );
+    }
+
     fn chain_uid_of(v: &serde_json::Value) -> Option<B256> {
         v["ops"]["UAUnwrap"]["domains"]["token"]["domain"]["salt"]
             .as_str()
@@ -5953,6 +6237,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -6707,6 +6992,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -6837,6 +7123,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(typed::Typed {
                     pay_meta_len: 0,
@@ -7212,6 +7499,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         envelope_until: 0,
                         enforced_until: Some(typed::Bound::Time(0)),
                         meta: None,
+                        marks: vec![],
                         entry: true,
                         typed: Some(t),
                     },
@@ -7339,6 +7627,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -7498,6 +7787,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             envelope_until: 0,
             enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
+            marks: vec![],
             entry: true,
             typed: Some(typed::Typed {
                 pay_meta_len: 0,
@@ -8231,6 +8521,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }

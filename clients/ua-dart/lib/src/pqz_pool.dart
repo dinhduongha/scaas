@@ -74,7 +74,7 @@ final _pqzDepositTag = _k([_utf8('SCAAS-PQZ-POOL-DEPOSIT-V1')]);
 
 /// The EIP-712 `encodeType` of a PQZ pool struct, its envelopes', `PqzAuth`'s or the custody record's; `UAArgument` for
 /// another name.
-String pqzPoolTypeString(String name) => _pqzStructs.containsKey(name) ? _encodeType(name) : throw _arg(name);
+String pqzPoolTypeString(String name) => _pqzStructs.containsKey(name) ? _encodeType(name) : throw _arg('struct');
 
 /// Each pool set's q (pqz-core/params/sets/<set>/set.toml).
 final _pqzQ = {
@@ -88,7 +88,7 @@ final _pqzQ = {
 class PqzPoolDomain extends PoolDomain {
   final String set;
   final BigInt _q;
-  PqzPoolDomain(super.contract, super.chainId, super.chainUid, this.set) : _q = _pqzQ[set] ?? (throw _arg('set $set'));
+  PqzPoolDomain(super.contract, super.chainId, super.chainUid, this.set) : _q = _pqzQ[set] ?? (throw _arg('set'));
 }
 
 /// PQP-0008: every 64-bit lane of each `PqzPoolDigest` in the struct [ty] valued [v], a nested struct's too, below the set's q,
@@ -149,7 +149,7 @@ Uint8List pqzPoolCtx(PqzPoolDomain d, String struct, Map fields) {
     'PqzPoolLinkOpen',
     'PqzPoolRagequit',
   }.contains(struct)) {
-    throw _arg(struct);
+    throw _arg('struct');
   }
   final m = _pqzOf(d, struct, fields);
   _canonical(d, struct, m);

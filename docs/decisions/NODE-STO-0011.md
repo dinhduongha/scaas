@@ -2,7 +2,7 @@
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/store.md#NODE-STO-0011 · superseded-by: —
 
 **Rule.** (Summary; normative [store.md](../node/store.md#NODE-STO-0011).) Tables `pool_job_dep`, `pool_request_auth` (with `reply_master` and the asked signers) and `pool_verdict_part`; a request's row written before its first dispatch and kept with its parts while a verdict over it can be used, across a restart and a replacement attachment.
-**Status.** SPECIFIED (its migration ships with the node's pool round).
+**Status.** `job.valid_until_block`, `pool_spend_claim` and `pool_nonce_tx` BUILT on SQLite (`0004_pool.sql`, schema version 5, branch `node-pool-store`, UNAUDITED); the rest SPECIFIED (each pool's own migration, in the node's pool round).
 **Why.** A depositor-signed request cannot be re-signed by the node; losing its retrieval material loses a verdict the verifier already signed.
 **Cost if wrong.** A restart between a request's expiry and a delayed part leaves a step 2 waiting for its offline depositor.
 **Source.** Controller call, 2026-11-30: pool spec PQP-0095 row D-N8 (Codex R8-2), PQP-0094 (a); NODE-GEN-0015.

@@ -1,0 +1,44 @@
+The on-chain run (script/onchain/matrix.sh local) with every entry of dev, the taxed payments among them. A fresh anvil
+(chain 31337) and a fresh deploy per run; the groups ran in separate runs, never all in one. Set n2304-kmax4096.
+The runs of the first table are on the contracts of dev at 1dc4ae82f (src tree b4c0fd8e2), before PR #182 changed them
+(dce462848); those of the second are after it.
+UNAUDITED contracts. Test keys only. Full logs are local (*.log); records are not committed.
+
+step | commit | rc | counts
+baseline, dev's groups: deploy | 1dc4ae82f | 0 | 151 txs
+baseline: tokens | 1dc4ae82f | 0 | txs 536/536, negatives 13/13
+baseline: gov | 1dc4ae82f | 0 | txs 171/171, negatives 28/28
+baseline: dex | 1dc4ae82f | 0 | txs 119/119, negatives 16/16
+baseline: liquidity | 1dc4ae82f | 0 | txs 23/23, negatives 6/6
+baseline: misc and later | 1dc4ae82f | - | not run (stopped); run below with the additions
+misc | 705935120 + work tree | 0 | txs 108/108, negatives 30/30
+zether, parts plain, reg, more | 49dc3e4c4 + work tree | 0 for these parts | txs plain 34/34, reg 28/28, more 101/101 and its regulated twin 98/98, negatives 5/5 and 5/5; the tax part of this run failed (ACCOUNT_GAS in ZetherTax.s.sol, README Gas)
+zether, parts more, tax | 49dc3e4c4 + work tree | 1 | txs more 107/107 and 98/98, tax 59/59; negatives 5/5, 5/5, tax 28/30: one expectation of the script was wrong on both tokens, corrected
+zether, part tax | 6ab9f0bfa | 0 | txs 65/65, negatives 30/30
+zetherpool, its plain part | 6ab9f0bfa | 0 | txs 169/169, negatives 67/67
+zetherpool, its taxed part | 6ab9f0bfa | 0 | txs 77/77, negatives 48/48 (3,905 s for both parts)
+deploy of the changed DeployBase.sol (runs 1 to 5) | 705935120 to 6ab9f0bfa, one text of the file | 0 | 151 txs each; the release list has the taxed fields of kinds 10 and 11 (kinds 12 and 13: no PQZ precompile on anvil, not deployed)
+
+After the review of PR #184, on the contracts of PR #182 (dev at 67e74fe59); a read is a view asked on the chain after the
+broadcast and compared with the script's simulation.
+
+step | commit | rc | counts
+forge test GovDeploy.t.sol, ReleaseList.t.sol | a090a5255 + the test's split | 0 | 23 passed, 6 passed
+  red by a hand change: an entry renamed in script/modules/entries.json, a selector changed there, a name changed in DeployBase.sol | same | 1 each | "is no entry of the release's ABI" (kinds 10 and 12), "not dispatched", "assertion failed"
+deploy, liquidity | a090a5255 + the test's split | 0 | 151 txs; txs 23/23, negatives 6/6
+zether, part more | same + coverage.py | 0 | txs 205/205 (both twins), negatives 10/10, reads 56/56
+  red by a hand change: a view listed before the script's last change of it; a branch that reports a waiting part | same | 1 | "BAD read" 1 per twin, "FAIL NOT RUN" 1 per twin
+zether, part tax | same | 0 | txs 65/65, negatives 30/30, reads 84/84
+zether, parts plain, reg | same | 0 | txs 62/62
+gov, dex | same | 0 | txs 172/172 and 121/121, negatives 29/29 and 16/16, reads 1/1 and 1/1
+pqchat with PqVault | same | 1 | txs 69/69, negatives 19/20, reads 16/16: the script expected another refusal of PqVault.initialize; corrected
+pqchat with PqVault | same + the correction | 0 | txs 69/69, negatives 20/20, reads 16/16
+
+The entries without a reason, sorted once (494 over the partial records of the first table): 408 of the PQZ kinds and 2 of the
+GovernanceRouter (mtxEnrolAuditorUA, mtxPqzPoolExclude) that only a group with the PQZ precompile calls; 84 of groups that had
+no record there; 0 that no script calls; 0 removed from the contracts (the list equals script/modules/entries.json, 12 kinds).
+With the records of the second table 44 are left, each called by a group below. The full run decides.
+
+Not run yet, on anvil: tokens and misc on these contracts; zetherpool on them; publicwraps, verifiers, mldsaalt, rescue,
+pqzkeys, pqzwallet, views, wraplimits; the four parts of zether in one call. Not run yet, on a local copy of the chain with
+the PQ precompiles: pq, pqoff, pqzpool, pqzpublicwraps. The full local run comes once, on dev, before the testnet's.

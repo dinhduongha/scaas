@@ -200,6 +200,51 @@ void main() {
     expect((s.typed['fold'] as List).length, 2);
   });
 
+  // CLI-UAL-0004: an error says what kind of thing was refused, never the caller's own text
+  test('errors_hold_no_caller_text', () {
+    const mark = 'caller-text-7f3a';
+    final s = _all[1], d = s.dom(s.signed[0]['domain'] as Map);
+    final sig = {'keyData': '0x', 'signature': '0x', 'members': const []};
+    final args = {
+      'attrs': {
+        'pqzKey': '0x',
+        'kem': {'mlkemEk': '0x'},
+      },
+      'pop': '0x',
+      'pqzPop': '0x',
+      'sig': sig,
+    };
+    for (final (what, want, f) in <(String, String, void Function())>[
+      ('pqzPoolTypeString', 'UAArgument: struct', () => pqzPoolTypeString(mark)),
+      ('pqzPoolCtx', 'UAArgument: struct', () => pqzPoolCtx(d, mark, {})),
+      ('PqzPoolDomain', 'UAArgument: set', () => PqzPoolDomain(d.contract, d.chainId, d.chainUid, mark)),
+      ('poolTypeString', 'UAArgument: struct', () => poolTypeString(mark)),
+      ('purposeTag', 'UAPurposeUnknown', () => purposeTag(mark)),
+      ('canonicalId', 'UAIdFormat', () => canonicalId(mark)),
+      ('idDisplay', 'UAIdFormat', () => idDisplay(mark, 0x0131)),
+      ('groupTagString', 'Invalid argument(s): unknown keyHash group', () => groupTagString(mark)),
+      ('portableTypehash', 'Invalid argument(s): not a portable struct', () => portableTypehash(mark)),
+      (
+        'registryCalldataLength',
+        'Invalid argument(s): no calldata length for this entry',
+        () => registryCalldataLength(mark, args),
+      ),
+    ]) {
+      var got = 'accepted';
+      try {
+        f();
+      } catch (e) {
+        got = '$e';
+      }
+      expect(got, want, reason: what);
+    }
+    // the control: the same calls take a name of their table
+    expect(pqzPoolTypeString('PqzPoolWithdraw'), startsWith('PqzPoolWithdraw('));
+    expect(poolTypeString('ZetherPoolWithdraw'), startsWith('ZetherPoolWithdraw('));
+    expect(PqzPoolDomain(d.contract, d.chainId, d.chainUid, s.name).set, s.name);
+    expect(registryCalldataLength('register', {...args, 'keyData': '0x'}), greaterThan(0));
+  });
+
   // PQP-0008: a lane equal to the set's q is refused in each word, alone and in a nested struct; q - 1 is taken.
   test('pqz_digest_lane_of_q_refused', () {
     for (final s in _all) {

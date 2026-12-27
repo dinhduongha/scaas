@@ -59,6 +59,8 @@ pub struct Reading {
     pub lanes: Vec<(String, Option<u128>, [bool; 3], u64)>,
     /// The reads a failover endpoint answered (R5-5).
     pub failover: u64,
+    /// (lane, gas coin) a transaction that may still land keeps from new ones ([`ChainAdapter::reserved_coins`]).
+    pub reserved: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -87,9 +89,17 @@ pub fn render(readings: &[Reading]) -> Snapshot {
     let mut jobs = Vec::new();
     let (mut attention, mut lag, mut drift, mut balance, mut open, mut unread) =
         (vec![], vec![], vec![], vec![], vec![], vec![]);
-    let mut failover = vec![];
+    let (mut failover, mut reserved) = (vec![], vec![]);
     for r in readings {
         let c = esc(&r.key);
+        for (lane, coin) in &r.reserved {
+            let labels = format!(
+                "chain=\"{c}\",lane=\"{}\",coin=\"{}\"",
+                esc(lane),
+                esc(coin)
+            );
+            reserved.push((labels, "1".into()));
+        }
         failover.push((format!("chain=\"{c}\""), r.failover.to_string()));
         if let Err(e) = &r.head {
             reasons.push(crate::chain::redact_urls(&format!("{}: rpc: {e}", r.key)));
@@ -182,6 +192,12 @@ pub fn render(readings: &[Reading]) -> Snapshot {
         "counter",
         failover,
     );
+    fam(
+        "scaas_lane_reserved_coin",
+        "Gas coins kept for a sent transaction that may still land; no new one takes them.",
+        "gauge",
+        reserved,
+    );
     let ready = reasons.is_empty() && !readings.is_empty();
     Snapshot {
         ready,
@@ -231,6 +247,16 @@ async fn read(p: &ChainProbe, external_pull: &ExternalPull) -> Reading {
         max_lag: p.max_lag,
         lanes,
         failover: p.failover.load(std::sync::atomic::Ordering::Relaxed),
+        reserved: p
+            .adapter
+            .lanes()
+            .iter()
+            .enumerate()
+            .flat_map(|(i, l)| {
+                let coins = p.adapter.reserved_coins(i);
+                coins.into_iter().map(|c| (l.address.clone(), c))
+            })
+            .collect(),
     }
 }
 
@@ -317,6 +343,7 @@ mod tests {
             max_lag: 50,
             lanes: vec![("0xaa".into(), Some(10), [false, true, false], 2)],
             failover: 4,
+            reserved: vec![("0xaa".into(), "0xc0".into())],
         }
     }
 
@@ -371,6 +398,9 @@ scaas_drift_alerts{chain=\"evm:22779\"} 3
 # HELP scaas_rpc_failover_answers_total Chain reads answered by an rpc_urls endpoint other than the first (no job dead on them).
 # TYPE scaas_rpc_failover_answers_total counter
 scaas_rpc_failover_answers_total{chain=\"evm:22779\"} 4
+# HELP scaas_lane_reserved_coin Gas coins kept for a sent transaction that may still land; no new one takes them.
+# TYPE scaas_lane_reserved_coin gauge
+scaas_lane_reserved_coin{chain=\"evm:22779\",lane=\"0xaa\",coin=\"0xc0\"} 1
 ";
         assert_eq!(render(&[ok_reading()]).metrics, want);
         assert_eq!(esc("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");
