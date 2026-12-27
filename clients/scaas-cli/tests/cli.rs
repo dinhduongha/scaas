@@ -241,40 +241,10 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 32] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 2] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    "Confidential::zether_anon_audit_scan",
-    "Confidential::zether_anon_custody_attest",
-    "Confidential::zether_anon_custody_check",
-    "Confidential::zether_anon_deposit_hidden",
-    "Confidential::zether_anon_deposit_propose",
-    "Confidential::zether_anon_deposit_public",
-    "Confidential::zether_anon_import_opening",
-    "Confidential::zether_anon_load_reference",
-    "Confidential::zether_anon_notes",
-    "Confidential::zether_anon_payee_terms",
-    "Confidential::zether_anon_published_request",
-    "Confidential::zether_anon_ragequit",
-    "Confidential::zether_anon_ragequit_prove",
-    "Confidential::zether_anon_ragequit_sign",
-    "Confidential::zether_anon_ready",
-    "Confidential::zether_anon_relayers",
-    "Confidential::zether_anon_replay",
-    "Confidential::zether_anon_resend_opening",
-    "Confidential::zether_anon_scan",
-    "Confidential::zether_anon_tax_pay",
-    "Confidential::zether_anon_tax_review",
-    "Confidential::zether_anon_versions",
-    "Confidential::zether_anon_withdraw",
-    "Confidential::zether_anon_withdraw_hidden",
-    "Confidential::zether_anon_withdraw_next",
-    "Confidential::zether_anon_withdraw_relayers",
-    "Confidential::zether_anon_withdraw_state",
-    "Op::resend_linked",
-    "Op::revise",
-    "Op::submit_linked",
 ];
 
 #[test]
@@ -452,6 +422,57 @@ fn secret_never_from_environment() {
         "nothing was made"
     );
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// CLI-CMD-0001: a session's refused step names its command beside the code, the SDK's refusal, the CLI's own and a parse's alike, and
+/// no argument of it; a line that names no command is not repeated, nor the step before it; one command alone has no such field.
+#[test]
+fn a_refused_step_names_its_command() {
+    let d = data_dir("step");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    let base = ["--json", "--data-dir", dd, "--profile-passphrase-fd", "3"];
+    let said = |last: &[&str], input: &str| -> Value {
+        let o = run(&[&base[..], last].concat(), input, &[]);
+        assert!(!o.status.success(), "{input}");
+        serde_json::from_str(err(&o).lines().last().unwrap()).unwrap()
+    };
+    let good = r#"["keystore","is-uuid4","--s","typed"]"#;
+    for (line, code, command) in [
+        (
+            r#"["keystore","parse","--bytes","0x7b"]"#,
+            "VaultFormat",
+            Some("keystore parse"),
+        ),
+        (
+            r#"["keystore","is-uuid4"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (
+            r#"["keystore","is-uuid4","typed"]"#,
+            "Argument",
+            Some("keystore is-uuid4"),
+        ),
+        (r#"["keystore","typed"]"#, "UnknownCommand", None),
+        (r#"["keystore"]"#, "UnknownCommand", None),
+        ("typed", "Argument", None),
+    ] {
+        let v = said(&["session"], &format!("{good}\n{line}\n"));
+        assert_eq!(v["error"], code, "{line}: {v}");
+        assert_eq!(
+            v.get("command").and_then(Value::as_str),
+            command,
+            "{line}: {v}"
+        );
+        let named = v["command"].to_string();
+        assert!(!named.contains("typed"), "{line}: {v}");
+    }
+    let v = said(&["keystore", "is-uuid4"], "");
+    assert!(
+        v["error"] == "Argument" && v.get("command").is_none(),
+        "{v}"
+    );
 }
 
 #[test]
@@ -3412,7 +3433,18 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 4] = [
+    const ELSEWHERE: [&str; 11] = [
+        // asks only where it approves (`read_tests`)
+        "confidential zether-anon-custody-check",
+        // a pool, a note or an `msig` first (`exit_tests`)
+        "confidential zether-anon-custody-attest",
+        "confidential zether-anon-ragequit-prove",
+        "confidential zether-anon-resend-opening",
+        // a withdraw's own (`withdraw_tests`)
+        "op submit-linked",
+        "op resend-linked",
+        // a group's key (`deposit_tests`)
+        "confidential zether-anon-deposit-propose",
         "confidential zether-anon-view-key-export",
         "confidential zether-anon-view-key-check-confirm",
         "confidential zether-anon-view-request",
@@ -4177,6 +4209,8 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
     let meant = json!({"net": "100", "class": 1, "reference": reference});
     let other = |n: &str, v: &Value| vec![format!("--{n}-file"), w.file(n, &v.to_string(), 0o600)];
     let c = "confidential";
+    let pool = json!({"scan": {"seed": w.seed, "ua": word("ab"), "chain": "local", "token": format!("0x{}", "c1".repeat(20))},
+        "note": {"Root": {"root": 0}}, "payment": "p-2", "pay": payment["pay"], "valid_blocks": 128});
     vec![
         (
             vec![c, "zether-tax-review"],
@@ -4207,6 +4241,18 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
             "invoice",
             issued,
             ["--chain", "local"].map(String::from).to_vec(),
+        ),
+        (
+            vec![c, "zether-anon-tax-review"],
+            "req",
+            pool.clone(),
+            vec![],
+        ),
+        (
+            vec![c, "zether-anon-tax-pay"],
+            "req",
+            pool,
+            ["--confirm", "a word"].map(String::from).to_vec(),
         ),
     ]
 }
@@ -4246,6 +4292,8 @@ fn salt_never_in_a_flag() {
                     assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
                     assert!(w.asked() > before, "{what}: nothing read");
                 }
+                // this chain names no source of the reference string: both stop there
+                "req" => assert_eq!(code(o), "PoolTranscript", "{what}: {}", err(o)),
                 _ => assert_eq!(code(o), "Ok", "{what}: {}", err(o)),
             }
         };
@@ -4294,6 +4342,7 @@ fn salt_never_in_a_flag() {
             "payment" => "account",
             "credit" => "tax_class",
             "meant" => "class",
+            "req" => "valid_blocks",
             _ => "signed",
         }] = SALT.into();
         let f = w.file("bad", &bad.to_string(), 0o600);
@@ -4302,7 +4351,7 @@ fn salt_never_in_a_flag() {
         assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
         // stdin that gave the record answers no confirm, and in a session it carries the commands
         let before = w.asked();
-        if cmd[1].starts_with("prepare") {
+        if cmd[1].starts_with("prepare") || cmd[1].ends_with("-pay") {
             let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));
             refused(o, "NoTerminal", before, "stdin, no terminal");
         }
@@ -4333,6 +4382,7 @@ fn amount_flags_name_the_process_list() {
     let want = |sdk: &str| -> Vec<&str> {
         match sdk.strip_prefix("Confidential::").unwrap_or_default() {
             "zether_tax_review" | "prepare_zether_tax_payment" => vec!["payment"],
+            "zether_anon_tax_review" | "zether_anon_tax_pay" => vec!["req"],
             "zether_tax_match" => vec!["credit", "meant"],
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
@@ -4359,15 +4409,27 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 8);
+    assert_eq!(noted, 10);
 }
 
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/deposit_tests.rs"]
+mod deposit_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/exit_tests.rs"]
+mod exit_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/issuer_tests.rs"]
 mod issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pool_tax_tests.rs"]
+mod pool_tax_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/read_tests.rs"]
+mod read_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/receive_tests.rs"]
 mod receive_tests;
@@ -4380,6 +4442,9 @@ mod registry_world;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/view_key_tests.rs"]
 mod view_key_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/withdraw_tests.rs"]
+mod withdraw_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/zether_world.rs"]
 mod zether_world;
@@ -4443,6 +4508,81 @@ fn signed_invoice_asks_first() {
             assert_eq!(v["invoice"]["reference"]["pay_no"], no);
             assert_eq!(v["signed"].is_object(), sign == "true", "{v}");
         }
+    }
+}
+
+/// Every confirm over a prepared operation shows `review_op`'s rows: a taxed payment's salt is in none of the signers' own (the
+/// hand-off, an `msig` member's, a BLS group's part), and no command that takes a prepared operation prints another review of it.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn a_signers_confirm_shows_no_salt() {
+    use serde_json::json;
+    let w = World::with("signers", |p| p["gas"] = zether_world::gas());
+    zether_world::state(&w.chain);
+    let until = w.chain.lock().unwrap().timestamp + 3_600;
+    let pay = zether_world::payment(&w.seed, "p-1", until).to_string();
+    let c = "confidential";
+    let o = w.run(&[c, "zether-tax-review", "--payment", &pay, "--stdout"], "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let shown = lines(&o).pop().unwrap();
+    let of = |v: &Value, name: &str| -> String {
+        let rows = v.as_array().unwrap();
+        let row = rows.iter().find(|f| f["name"] == name).unwrap();
+        row["value"].as_str().unwrap().into()
+    };
+    let clear = of(&shown["fields"], "reference.salt");
+    assert!(clear.starts_with("0x"), "the control: there is one");
+    let word = shown["confirm"].as_str().unwrap();
+    let build = json!([
+        "--as",
+        "p",
+        c,
+        "prepare-zether-tax-payment",
+        "--payment",
+        pay,
+        "--confirm",
+        word
+    ]);
+    let member = json!({"Ua": {"seed": w.seed, "kind": 256, "account": 0, "index": 0}}).to_string();
+    for signs in [
+        json!(["op", "hand-off", "--prepared", "p"]),
+        json!(["op", "member-sign", "--prepared", "p"]),
+        json!([
+            "op",
+            "bls-multi-part",
+            "--prepared",
+            "p",
+            "--member",
+            member
+        ]),
+    ] {
+        let options = ["--unlock", &w.seed, "--passphrase-fd", "4", "--yes"];
+        let o = w.by(&options, &["session"], &format!("{build}\n{signs}\n"));
+        let all = lines(&o);
+        let asked = all.iter().rev().find(|l| l["sign"].is_string());
+        let asked = asked.unwrap_or_else(|| panic!("{signs}: {}", err(&o)));
+        assert!(
+            of(&asked["review"], "reference.salt").contains("has a salt"),
+            "{signs}"
+        );
+        assert!(
+            of(&asked["review"], "reference.payNo").starts_with("0x"),
+            "{signs}"
+        );
+        assert!(
+            !(out(&o) + &err(&o)).contains(&clear[2..]),
+            "{signs}: the salt"
+        );
+    }
+    let rows = include_str!("../src/calls.rs").split("\n    \"");
+    let of: Vec<&str> = rows.filter(|r| r.contains("H<Arc<Prepared>>")).collect();
+    assert!(of.len() > 9, "the table's rows are read");
+    for r in of {
+        let named = r.split('"').next().unwrap();
+        assert!(
+            !r.replace("review_op(&", "").contains("review(&"),
+            "{named}: not by `review_op`"
+        );
     }
 }
 

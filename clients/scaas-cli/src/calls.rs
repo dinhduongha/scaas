@@ -3,15 +3,22 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, H};
+use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, Withdraw, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::zether_anon::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
+use scaas_sdk::confidential::pool_audit::*;
+use scaas_sdk::confidential::pool_custody::*;
 use scaas_sdk::confidential::pool_dedications::*;
+use scaas_sdk::confidential::pool_deposit::*;
+use scaas_sdk::confidential::pool_notes::*;
+use scaas_sdk::confidential::pool_ragequit::*;
 use scaas_sdk::confidential::pool_receive::*;
+use scaas_sdk::confidential::pool_tax::*;
 use scaas_sdk::confidential::pool_view::*;
+use scaas_sdk::confidential::pool_withdraw::*;
 use scaas_sdk::confidential::*;
 use scaas_sdk::dex::*;
 use scaas_sdk::events::Subscription;
@@ -349,6 +356,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential prepare-zether-tax-payment", &["payment"]),
     ("confidential zether-tax-match", &["credit", "meant"]),
     ("confidential zether-tax-invoice-check", &["invoice"]),
+    ("confidential zether-anon-tax-review", &["req"]),
+    ("confidential zether-anon-tax-pay", &["req"]),
 ];
 
 /// The other flags of those commands whose value names a payment.
@@ -365,6 +374,7 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-sent", true),
     ("confidential zether-tax-review", false),
     ("confidential zether-tax-invoice-check", false),
+    ("confidential zether-anon-tax-review", false),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
@@ -562,6 +572,103 @@ fn ok() -> Out {
     named("ok", true)
 }
 
+/// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
+const ASP_LIST_MAX: u64 = 360_000;
+
+/// The reference string for a command that proves or checks a proof: the app's one call before its first (ZAP-0078's Change of
+/// 2026-12-22), made here because a command is a process of its own. A session makes it once.
+async fn proves(cx: &Cx, chain: &str) -> Result<(), Fail> {
+    let c = cx.sdk()?.confidential();
+    if !c.zether_anon_ready() {
+        c.zether_anon_load_reference(chain.into()).await?;
+    }
+    Ok(())
+}
+
+/// The ASP leaf lists a scan was given by file (ZAP-0026): the files handed to the SDK, in its order, and those refused here.
+#[derive(Default)]
+struct AspFiles {
+    handed: Vec<String>,
+    refused: Vec<Value>,
+}
+
+impl AspFiles {
+    /// `req` with the lists of `files`. A file that cannot be read or is too large is left out alone.
+    fn read(
+        mut req: ZetherAnonScanRequest,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        let mut out = AspFiles::default();
+        let Some(files) = files else {
+            return Ok((req, out));
+        };
+        if req.asp.is_some() {
+            return Err(Fail::cli(
+                "Argument",
+                "--asp-file: the request names lists of its own",
+            ));
+        }
+        let mut lists = vec![];
+        for f in files {
+            match crate::config::read_bytes(&f, ASP_LIST_MAX) {
+                Ok(b) => {
+                    lists.push(crate::hex(&b));
+                    out.handed.push(f);
+                }
+                Err(e) => out.refused.push(json!({"file": f, "code": e.code()})),
+            }
+        }
+        req.asp = Some(ZetherAnonAspLists {
+            limit: ASP_LIST_MAX,
+            lists,
+        });
+        Ok((req, out))
+    }
+
+    /// [`Self::read`] for the scan of the payment `r`.
+    fn of(
+        mut r: ZetherAnonTaxPay,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonTaxPay, AspFiles), Fail> {
+        let (scan, out) = AspFiles::read(r.scan, files)?;
+        r.scan = scan;
+        Ok((r, out))
+    }
+
+    /// `out` with the files that could not be handed to the SDK.
+    fn beside(self, out: Out) -> Out {
+        match out {
+            Out::Json(mut v) if !self.refused.is_empty() => {
+                crate::set(&mut v, "asp_files_refused", self.refused.into());
+                Out::Json(v)
+            }
+            out => out,
+        }
+    }
+
+    /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
+    fn shown(mut self, notes: &ZetherAnonNotes) -> Value {
+        let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);
+        let dropped = notes
+            .asp_refused
+            .iter()
+            .filter_map(|i| self.handed.get(*i as usize));
+        self.refused
+            .extend(dropped.map(|f| json!({"file": f, "code": "AspListRefused"})));
+        if !self.refused.is_empty() {
+            crate::set(&mut v, "asp_files_refused", self.refused.into());
+        }
+        if notes
+            .notes
+            .iter()
+            .any(|n| n.state == ZetherAnonNoteState::SpendableOlderRoot)
+        {
+            crate::set(&mut v, "older_root", "spendable using an older root, at risk: spend before newer posts of the ASP push that root out".into());
+        }
+        v
+    }
+}
+
 fn key_shown() -> Value {
     json!({"key": "an app key handle (never readable)"})
 }
@@ -752,7 +859,7 @@ calls! { cx;
     "op deadline" "Op::deadline" {op: String} => named("deadline", sdk(cx)?.op().deadline(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
-    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
+    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0).await?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
     "op resume" "Op::resume" {} => named("resumed", sdk(cx)?.op().resume().await?);
     // plan W4: an imported operation followed on the user's word (CLI-UPR-0018)
     "op follow-imported" "Op::follow_imported" {op: String} => { sdk(cx)?.op().follow_imported(op).await?; ok() };
@@ -760,6 +867,23 @@ calls! { cx;
     // is sent then or later (the SDK refuses any other row)
     "op drop-unsent" "Op::drop_unsent" {op: String} => { sdk(cx)?.op().drop_unsent(op).await?; ok() };
     "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    // a pool withdraw sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
+    "op submit-linked" "Op::submit_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => {
+        cx.confirm_op(&prepared.0, &quote.0).await?;
+        let link = cx.confirm_link(&quote.0, &prepared.0.id())?.ok_or(SdkError::Argument)?;
+        let op = sdk(cx)?.op().submit_linked(prepared.0, quote.0, link).await?;
+        cx.sent(op).await
+    };
+    "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
+        let link = cx.confirm_link(&quote.0, &op)?.ok_or(SdkError::Argument)?;
+        let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
+        sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;
+        cx.sent(op).await
+    };
+    "op revise" "Op::revise" {op: String, change: Option<String>, payout: Option<String>} @op => {
+        crate::revise(cx, op, change, payout).await?
+    };
     // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
     // contract and that the calldata is the import's
     "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
@@ -770,23 +894,23 @@ calls! { cx;
     // T41.evm (spec §27.5 (c)): the signer's hand-off signs once and sends nothing; the payee's import is an operation object,
     // quoted and submitted as any (`op quote`, `op submit`)
     "op hand-off" "Op::hand_off" {prepared: H<Arc<Prepared>>} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a hand-off: signed once, sent by its payee"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "a hand-off: signed once, sent by its payee"}))?;
         js(sdk(cx)?.op().hand_off(prepared.0).await?)
     };
     "op import-signed" "Op::import_signed" {blob: SignedOpBlob, expect: ImportExpect} @op => sdk(cx)?.op().import_signed(blob, expect).await?;
     "signed-op-blob from-json" "SignedOpBlob::from_json" {text: String} => js(SignedOpBlob::from_json(&text)?);
     "signed-op-blob to-json" "SignedOpBlob::to_json" (b: SignedOpBlob) => named("json", b.to_json()?);
     "op member-sign" "Op::member_sign" {prepared: H<Arc<Prepared>>} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "as an msig member"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "as an msig member"}))?;
         named("signature", sdk(cx)?.op().member_sign(prepared.0).await?)
     };
     "op bls-multi-part" "Op::bls_multi_part" {prepared: H<Arc<Prepared>>, member: KeyRef} @sign => {
-        cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a BLS multi part"}))?;
+        cx.confirm(json!({"review": crate::review_op(&prepared.0), "op": prepared.0.id(), "sign": "a BLS multi part"}))?;
         let p = sdk(cx)?.op().bls_multi_part(prepared.0, member).await?; let v = serde_json::to_value(&p).unwrap_or(Value::Null); handle(p, v)
     };
     "op bls-multi-part-ok" "Op::bls_multi_part_ok" {prepared: H<Arc<Prepared>>, part: BlsMultiPart} => named("ok", sdk(cx)?.op().bls_multi_part_ok(&prepared.0, &part));
     "op submit-bls-multi" "Op::submit_bls_multi" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
-        cx.confirm_op(&prepared.0, &quote.0)?;
+        cx.confirm_op(&prepared.0, &quote.0).await?;
         { let op = sdk(cx)?.op().submit_bls_multi(prepared.0, quote.0, parts, surplus).await?; cx.sent(op).await }
     };
     "op bls-multi-pop-part" "Op::bls_multi_pop_part" {member: KeyRef} @sign => {
@@ -954,6 +1078,87 @@ calls! { cx;
     };
     "zether-anon-view-key scope" "ZetherAnonViewKey::scope" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.scope());
     "zether-anon-view-key shown" "ZetherAnonViewKey::shown" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.shown());
+    // reading the pool: what the wallet holds, a payee's published request, the auditor's scan
+    "confidential zether-anon-scan" "Confidential::zether_anon_scan" {req: ZetherAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (req, files) = AspFiles::read(req, asp_file)?;
+        Out::Json(files.shown(&sdk(cx)?.confidential().zether_anon_scan(req).await?))
+    };
+    "confidential zether-anon-replay" "Confidential::zether_anon_replay" {req: ZetherAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (req, files) = AspFiles::read(req, asp_file)?;
+        Out::Json(files.shown(&sdk(cx)?.confidential().zether_anon_replay(req).await?))
+    };
+    "confidential zether-anon-notes" "Confidential::zether_anon_notes" (r: ZetherAnonScanRequest) => Out::Json(AspFiles::default().shown(&sdk(cx)?.confidential().zether_anon_notes(r).await?));
+    "confidential zether-anon-import-opening" "Confidential::zether_anon_import_opening" {req: ZetherAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().zether_anon_import_opening(req, opening).await?);
+    "confidential zether-anon-published-request" "Confidential::zether_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().zether_anon_published_request(chain, payee, token).await?);
+    "confidential zether-anon-versions" "Confidential::zether_anon_versions" (r: ZetherAnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_versions(r).await?);
+    "confidential zether-anon-audit-scan" "Confidential::zether_anon_audit_scan" (r: ZetherAnonAuditRequest) => js(sdk(cx)?.confidential().zether_anon_audit_scan(r).await?);
+    "confidential zether-anon-load-reference" "Confidential::zether_anon_load_reference" {chain: String} => { sdk(cx)?.confidential().zether_anon_load_reference(chain).await?; ok() };
+    "confidential zether-anon-ready" "Confidential::zether_anon_ready" {} => named("ready", sdk(cx)?.confidential().zether_anon_ready());
+    // the check approves nothing: `approve` alone keeps the attestation, and is asked
+    "confidential zether-anon-custody-check" "Confidential::zether_anon_custody_check" {req: ZetherAnonCustodyCheck, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        if req.approve {
+            cx.ask(json!({"msig": req.msig, "member": req.attestation.member, "record": req.record,
+                "approve": "kept if the check holds: a later published request of this payment KEM version is held to it"}), "nothing was approved")?;
+        }
+        js(sdk(cx)?.confidential().zether_anon_custody_check(req, from.map(|f| f.0)).await?)
+    };
+    "confidential zether-anon-payee-terms" "Confidential::zether_anon_payee_terms" {chain: String, token: String, payee: ZetherAnonPayee} => js(sdk(cx)?.confidential().zether_anon_payee_terms(chain, token, payee).await?);
+    "confidential zether-anon-relayers" "Confidential::zether_anon_relayers" {chain: String, token: String} => js(sdk(cx)?.confidential().zether_anon_relayers(chain, token).await?);
+    "confidential zether-anon-deposit-public" "Confidential::zether_anon_deposit_public" (r: ZetherAnonDepositPublic) @op => sdk(cx)?.confidential().zether_anon_deposit_public(r).await?;
+    "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (r: ZetherAnonDepositHidden) @op => { proves(cx, &r.chain).await?; sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await? };
+    // what the SDK holds back until the builder was told it
+    "confidential zether-anon-deposit-propose" "Confidential::zether_anon_deposit_propose" {req: ZetherAnonDepositPublic, builder: Option<String>, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "denomination": req.denomination, "payee": req.confirmed,
+            "valid_until_block": req.valid_until_block, "builder": builder},
+            "told": "this wallet's seed alone will hold and recover the note, and alone withdraws a deposit for the group itself"}), "nothing was built")?;
+        js(sdk(cx)?.confidential().zether_anon_deposit_propose(req, builder, true, from.map(|f| f.0)).await?)
+    };
+    "confidential zether-anon-withdraw-relayers" "Confidential::zether_anon_withdraw_relayers" {chain: String, token: String, hidden: bool} => js(sdk(cx)?.confidential().zether_anon_withdraw_relayers(chain, token, hidden).await?);
+    "confidential zether-anon-withdraw" "Confidential::zether_anon_withdraw" (r: ZetherAnonWithdraw) @op => {
+        proves(cx, &r.scan.chain).await?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw(r).await?, of: None }
+    };
+    "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (r: ZetherAnonWithdrawHidden) @op => {
+        proves(cx, &r.scan.chain).await?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_hidden(r).await?, of: None }
+    };
+    // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
+    "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String} @op => {
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await?, of: Some(op) }
+    };
+    // the taxed payment from the pool (ZPX-0012): the build takes the review's word from `--confirm` alone
+    "confidential zether-anon-tax-review" "Confidential::zether_anon_tax_review" {req: ZetherAnonTaxPay, reported: Option<String>, asp_file: Option<Vec<String>>} => {
+        proves(cx, &req.scan.chain).await?;
+        let (req, files) = AspFiles::of(req, asp_file)?;
+        files.beside(js(sdk(cx)?.confidential().zether_anon_tax_review(req, reported).await?))
+    };
+    "confidential zether-anon-tax-pay" "Confidential::zether_anon_tax_pay" {req: ZetherAnonTaxPay, confirm: String, asp_file: Option<Vec<String>>} @op => {
+        proves(cx, &req.scan.chain).await?;
+        let (req, _) = AspFiles::of(req, asp_file)?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_tax_pay(req, confirm).await?, of: None }
+    };
+    "confidential zether-anon-withdraw-state" "Confidential::zether_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().zether_anon_withdraw_state(op).await?);
+    "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
+    "confidential zether-anon-ragequit-prove" "Confidential::zether_anon_ragequit_prove" (r: ZetherAnonRagequitProve) @sign => {
+        cx.ask(json!({"ragequit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor,
+            "value": r.confirmed.value, "valid_until_block": r.valid_until_block}), "nothing was proved")?;
+        proves(cx, &r.scan.chain).await?;
+        js(sdk(cx)?.confidential().zether_anon_ragequit_prove(r).await?)
+    };
+    "confidential zether-anon-ragequit-sign" "Confidential::zether_anon_ragequit_sign" (r: ZetherAnonRagequitSign) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit_sign(r).await? };
+    "confidential zether-anon-resend-opening" "Confidential::zether_anon_resend_opening" {req: ZetherAnonScanRequest, position: u64} @sign => {
+        cx.ask(json!({"resend_opening": position, "chain": req.chain, "token": req.token}), "no opening was made")?;
+        named("opening", sdk(cx)?.confidential().zether_anon_resend_opening(req, position).await?)
+    };
+    // the record as this seed rebuilt it, then the member's answer; the SDK holds the answer to the text shown
+    "confidential zether-anon-custody-attest" "Confidential::zether_anon_custody_attest" {req: ZetherAnonCustodyAttest, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
+        let (mut req, from) = (req, from.map(|f| f.0));
+        let given = req.confirmed.take();
+        let shown = sdk(cx)?.confidential().zether_anon_custody_attest(req.clone(), from.clone()).await?.shown;
+        cx.ask(json!({"attest": serde_json::from_str::<Value>(&shown).unwrap_or_default()}), "nothing was signed")?;
+        req.confirmed = given.or(Some(shown));
+        js(sdk(cx)?.confidential().zether_anon_custody_attest(req, from).await?.attestation)
+    };
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
@@ -1470,4 +1675,38 @@ pub const NO_PROFILE: &[&str] = &[
 /// A JSON text the SDK returned (a node's or a contract's answer), as JSON; text that is not JSON stays a string.
 fn raw_json(s: String) -> Value {
     serde_json::from_str(&s).unwrap_or(Value::String(s))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    /// A note's amounts and a payment's detail are printed under the SDK's words, an absent one as absent, none as a number.
+    #[test]
+    fn what_is_not_known_is_printed_as_no_number() {
+        let note = |a: Value, l: Value, s: &str| {
+            json!({"root": 1, "position": 1, "label": "0x01", "depositor": null, "value": a,
+            "live_value": l, "state": s, "exit": null, "kem_version": 1})
+        };
+        let paid = |detail: Value| json!({"root": 1, "nf": "0x02", "total": {"Value": {"amount": "9"}}, "fee": "0", "detail": detail});
+        let memo = json!({"Unverified": {"amount": "5"}});
+        let detail = json!({"nf": "0x02", "payee": "0x03", "tax_account": "0x04", "fee_payee": null, "tax_class": 1, "pay_id": "0x05",
+            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope"});
+        let v = json!({"block": 1, "paused_until": null, "credits": [], "taxed": [], "asp_refused": [1],
+            "notes": [note(json!("Unknown"), json!("Unknown"), "Waiting"), note(json!("AboveBound"), memo.clone(), "SpendableOlderRoot")],
+            "paid": [paid(Value::Null), paid(detail.clone())]});
+        let notes: ZetherAnonNotes = serde_json::from_value(v.clone()).unwrap();
+        let files = AspFiles {
+            handed: vec!["a".into(), "b".into()],
+            refused: vec![json!({"file": "c", "code": "FileTooLarge"})],
+        };
+        let mut shown = files.shown(&notes);
+        let o = shown.as_object_mut().unwrap();
+        let refused =
+            json!([{"file": "c", "code": "FileTooLarge"}, {"file": "b", "code": "AspListRefused"}]);
+        assert_eq!(o.remove("asp_files_refused"), Some(refused));
+        assert!(o.remove("older_root").is_some());
+        assert_eq!(shown, v, "all else as the SDK gives it");
+    }
 }

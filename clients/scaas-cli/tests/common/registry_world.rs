@@ -228,6 +228,13 @@ pub fn registry(w: &World) -> Arc<Mutex<Registry>> {
             {
                 let p = &q["params"][0];
                 let data = p["input"].as_str().or(p["data"].as_str())?.to_string();
+                // what a test put on the chain for one UA alone stands
+                let named = |(t, d, _): &(String, String, String)| {
+                    t == World::REGISTRY && d.len() > 10 && data.starts_with(d.as_str())
+                };
+                if c.answers.iter().any(named) {
+                    return None;
+                }
                 if r.record_unread
                     && !r.sent.is_empty()
                     && data.starts_with(&select("isRegistered(bytes32)"))
@@ -255,6 +262,10 @@ pub fn registry(w: &World) -> Arc<Mutex<Registry>> {
             }
             "eth_sendRawTransaction" => {
                 let raw = q["params"][0].as_str()?.to_string();
+                // another contract's: the chain's own
+                if !raw.contains(&World::REGISTRY[2..]) {
+                    return None;
+                }
                 let data = call_of(&raw);
                 let e = entry_of(&data);
                 r.sent.push((e, raw.clone()));
