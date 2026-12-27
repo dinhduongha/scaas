@@ -22,7 +22,7 @@ fn service() -> Lean {
 }
 
 async fn code(s: &Lean, q: &Value) -> Result<(), &'static str> {
-    s.svc.check(&decoded(q)?).await.map_err(|e| e.error)
+    s.ask(q).await
 }
 
 /// `q` reaches the chain and passes; with `change` it is `want`, and the chain is asked nothing.
@@ -137,11 +137,11 @@ async fn statement_length() {
 
 #[tokio::test]
 async fn proof_too_large() {
+    // a payment's proof system is PQZL, known at step 3; before the token is, the larger of the two bounds holds
+    let of = |n: usize| asking(SINGLE, &transfer(), &vec![0; n]);
     let max = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);
-    let mut q = payment();
-    q["proof"] = json!(hx(&vec![0; max]));
-    let more = |q: &mut Value| q["proof"] = json!(hx(&vec![0; max + 1]));
-    refused_after(q, more, "PROOF_TOO_LARGE").await;
+    let more = |q: &mut Value| *q = of(max + 1);
+    refused_after(of(stmt::MAX_PROOF_PQZL), more, "PROOF_TOO_LARGE").await;
 }
 
 /// Each entry takes the lengths of its own op and no other's.

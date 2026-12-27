@@ -23,7 +23,8 @@ pub use tower::ServiceExt;
 
 pub use scaas_pqz_verifier::abi::{
     tax_statement_call, IPqzAuditor, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R,
-    KemKey, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
+    KemKey, MemberSig, PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
+    UASig,
 };
 pub use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 pub use scaas_pqz_verifier::{
@@ -220,6 +221,15 @@ pub struct World {
     pub lie: HashMap<usize, B256>,
     /// how many reads had been made when the proof runner ran, per run
     pub proof_at: Vec<usize>,
+    /// nodes whose registry takes no signature; nodes on which `requireAuthorized` ends with `UAVerifyGas`
+    pub rejects: HashSet<usize>,
+    pub starved: HashSet<usize>,
+    /// selector → the nodes on which that view reverts, and those that answer it with bytes of no type
+    pub reverts: HashMap<[u8; 4], Vec<usize>>,
+    pub revert_data: Vec<u8>,
+    pub garbles: HashMap<[u8; 4], Vec<usize>>,
+    /// node 0 leaves its fork after so many reads: its block `n` is then another one under the same number
+    pub fork_after: Option<usize>,
 }
 
 pub struct Fake(pub Mutex<World>);
@@ -276,6 +286,23 @@ impl World {
     }
 }
 
+/// What the fake registry takes as the signature of `digest` under `purpose` by `ua`, in every leaf of a `UASig`.
+pub fn seal(ua: B256, purpose: B256, digest: B256) -> B256 {
+    keccak256((ua, purpose, digest).abi_encode())
+}
+
+/// The leaf signatures of a `UASig`.
+fn leaves(s: &UASig) -> Vec<Bytes> {
+    let inner = |m: &MemberSig| match &m.members[..] {
+        [] => vec![m.sig.clone()],
+        x => x.iter().map(|i| i.sig.clone()).collect(),
+    };
+    match &s.members[..] {
+        [] => vec![s.signature.clone()],
+        m => m.iter().flat_map(inner).collect(),
+    }
+}
+
 pub fn ptr(ua: B256, v: u64) -> Address {
     Address::from_word(keccak256((ua, v).abi_encode()))
 }
@@ -329,8 +356,12 @@ impl Fake {
             Block::Number(n) => n,
             Block::Hash(h) => U256::from_be_bytes(h.0).to::<u64>(),
         };
+        let forked = node == 0 && w.fork_after.is_some_and(|n| w.seen.len() >= n);
         let before = w.seen.iter().filter(|s| s.0 == node).count();
         w.seen.push((node, block));
+        if forked && block >> 32 == 0 {
+            return Err(ChainError::Rpc("the block is not canonical".into()));
+        }
         match w.down.get(&node) {
             Some(&n) if before >= n => Err(ChainError::Rpc(format!("node {node} down"))),
             _ => Ok(()),
@@ -353,8 +384,11 @@ impl Chain for Fake {
         }
     }
 
-    /// Block `n`'s hash is `n` as a word, on every node.
-    async fn header(&self, _node: usize, number: u64) -> Result<B256, ChainError> {
+    /// Block `n`'s hash is `n` as a word, on every node; on the fork node 0 changed to, with bit 32 set.
+    async fn header(&self, node: usize, number: u64) -> Result<B256, ChainError> {
+        let w = self.0.lock().unwrap();
+        let forked = node == 0 && w.fork_after.is_some_and(|n| w.seen.len() >= n);
+        let number = number | u64::from(forked) << 32;
         Ok(B256::from(U256::from(number)))
     }
 
@@ -389,6 +423,13 @@ impl Chain for Fake {
         self.reach(node, block)?;
         let w = self.0.lock().unwrap();
         let sel: [u8; 4] = data[..4].try_into().unwrap();
+        let on = |m: &HashMap<[u8; 4], Vec<usize>>| m.get(&sel).is_some_and(|n| n.contains(&node));
+        if on(&w.reverts) {
+            return Err(ChainError::Revert(w.revert_data.clone().into()));
+        }
+        if on(&w.garbles) {
+            return Ok(hex!("77").into());
+        }
         let st = || Bytes::from(w.statement.clone());
         let at = |ua: B256, v: u64| w.keys.get(&(ua, v)).cloned().unwrap_or_default();
         if to == TOKEN {
@@ -471,6 +512,17 @@ impl Chain for Fake {
                     pqzVerifierEpoch: w.epoch, pending: B256::ZERO, eta: 0, noticePeriod: 0, verifierFee: 0, verifierFeeMax: 0,
                     verifierFeePending: 0, verifierFeeEta: 0, pqzOwnKey: w.own, pqzOpening: w.opening },
             }
+        }
+        if to == REGISTRY && sel == R::requireAuthorizedCall::SELECTOR {
+            let c = R::requireAuthorizedCall::abi_decode(&data).unwrap();
+            if w.starved.contains(&node) {
+                return Err(reverted("UAVerifyGas()", &[]));
+            }
+            let want = seal(c.ua, c.purposeTag, c.digest);
+            if w.rejects.contains(&node) || leaves(&c.auth).iter().any(|s| s[..] != want[..]) {
+                return Err(reverted("UAUnauthorized(bytes32)", &[c.ua]));
+            }
+            return Ok(Bytes::new());
         }
         if to == REGISTRY || to == ROGUE {
             answer! { sel, data;

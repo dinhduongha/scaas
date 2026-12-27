@@ -25,7 +25,9 @@ pub struct Lean {
 }
 
 impl Lean {
+    /// The lean routes read by a block's hash alone, under both policies: the fake refuses any other read.
     pub fn new(w: World, pqz: Pqz, config: &str) -> Self {
+        let w = World { by_hash: true, ..w };
         let fake = Arc::new(Fake(Mutex::new(w)));
         let now = Arc::new(AtomicU64::new(NOW));
         let clock = now.clone();
@@ -37,9 +39,16 @@ impl Lean {
             now,
         }
     }
+    pub fn world(&self) -> std::sync::MutexGuard<'_, World> {
+        self.fake.0.lock().unwrap()
+    }
+    /// The answer to `q`: its decode, then the service's checks.
+    pub async fn ask(&self, q: &Value) -> Result<(), &'static str> {
+        self.svc.check(&decoded(q)?).await.map_err(|e| e.error)
+    }
     /// What the chain was asked: heads and reads.
     pub fn asked(&self) -> usize {
-        let w = self.fake.0.lock().unwrap();
+        let w = self.world();
         w.heads + w.seen.len()
     }
 }
@@ -48,9 +57,16 @@ pub fn decoded(q: &Value) -> Result<Request, &'static str> {
     read(q.to_string().as_bytes(), Encoding::Json, SIG_MAX_LEAST).map_err(|e| e.error)
 }
 
-/// clientkeys' request of `entry`, asked of this service on this token with `st` and `proof`.
+/// clientkeys' request of `entry`, asked of this service on this token with `st` and `proof`, signed by the statement's sender.
 pub fn asking(entry: &str, st: &[u8], proof: &[u8]) -> Value {
-    let mut q = common::request(entry);
+    asking_op(&common::request(entry)["op"], st, proof)
+}
+
+/// The same with the operation `op`, its numbers in the request's own form.
+pub fn asking_op(op: &Value, st: &[u8], proof: &[u8]) -> Value {
+    let mut q = common::request(op["entry"].as_str().unwrap());
+    let form = q["op"].take();
+    q["op"] = in_form(op, &form);
     q["chainId"] = json!(CHAIN_ID);
     q["token"] = json!(TOKEN);
     q["verifier"] = json!(signer().address().into_word());
@@ -59,7 +75,184 @@ pub fn asking(entry: &str, st: &[u8], proof: &[u8]) -> Value {
     q["proof"] = json!(hx(proof));
     q["expiresAt"] = json!((NOW + 300).to_string());
     q["verdictValidUntil"] = json!((NOW + 600).to_string());
+    by(q, st_word(st, stmt::H_FROM))
+}
+
+/// `v` with a number as a decimal string wherever `form` has a string, and `binding` where `form` has one.
+fn in_form(v: &Value, form: &Value) -> Value {
+    match (v, form) {
+        (Value::Number(n), Value::String(_)) => json!(n.to_string()),
+        (Value::Object(o), Value::Object(f)) => {
+            let mut o: serde_json::Map<_, _> = o
+                .iter()
+                .map(|(k, v)| (k.clone(), in_form(v, &f[k])))
+                .collect();
+            if f.contains_key("binding") {
+                o.entry("binding").or_insert(json!(B256::ZERO));
+            }
+            o.into()
+        }
+        _ => v.clone(),
+    }
+}
+
+/// A disclosure of leg `leg` under `kind`, asked by `subject` in `role`.
+pub fn disclosure(st: &[u8], proof: &[u8], leg: u64, kind: u8, role: u8, subject: B256) -> Value {
+    let mut op = disclose(U256::from(leg), kind);
+    op["args"]["subjectRole"] = json!(role);
+    op["args"]["senderCounter"] = json!("0");
+    by(asking_op(&op, st, proof), subject)
+}
+
+/// `q` as `subject` asks it, signed.
+pub fn by(mut q: Value, subject: B256) -> Value {
+    q["subject"] = json!(subject);
+    sign(&mut q);
     q
+}
+
+/// The one signature of the request, as VS-0003 says it, built here from the request's words alone.
+pub fn sign(q: &mut Value) {
+    if q["op"]["entry"].as_str().unwrap().starts_with("mtxPool") {
+        return; // clientkeys' own stands
+    }
+    let (field, purpose, digest) = authentication(q);
+    let seal = seal(word(&q["subject"]), purpose, digest);
+    q[field] = json!({"keyData": "0x", "signature": seal, "members": []});
+}
+
+pub const ZETHER_AUTH: &str = "scaas.ua.purpose.zether-auth.v1";
+pub const TAX_AUTH: &str = "scaas.ua.purpose.pqz-tax-auth.v1";
+
+pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
+    let st = bytes(&q["statement"]);
+    match q["op"]["entry"].as_str().unwrap() {
+        TAX => {
+            let class = q["op"]["args"]["taxClass"].as_u64().unwrap() as u8;
+            ("pqzAuth", keccak256(TAX_AUTH), tax_digest(q, 1_024, class))
+        }
+        e if e.starts_with("mtxConfidential") || e.starts_with("mtxUnshield") => {
+            ("pqzAuth", keccak256(ZETHER_AUTH), debit_digest(q))
+        }
+        _ => {
+            let n = |f: &str| B256::from(U256::from(uint(&q[f])));
+            let words = [
+                decoded(q).unwrap().id,
+                keccak256(&st),
+                keccak256(bytes(&q["proof"])),
+                word(&q["verifier"]),
+                word(&q["subject"]),
+                n("pqzVerifierEpoch"),
+                n("verdictValidUntil"),
+                n("expiresAt"),
+            ];
+            let d = typed(REQUEST, &words.concat());
+            let purpose = "scaas.ua.purpose.pqz-verify-request.v1";
+            ("requestSig", keccak256(purpose), d)
+        }
+    }
+}
+
+const REQUEST: &str =
+    "PqzVerifyRequest(bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,\
+    bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt)";
+const PAYMENT: &str = "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
+    bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,\
+    uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash";
+const TAXED: &str = "bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,\
+    uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass";
+const HASHES: &str = "bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+
+/// The EIP-712 digest in the token's domain of the struct `fields` with the encoded members `words`.
+fn typed(fields: &str, words: &[u8]) -> B256 {
+    let domain = Eip712Domain::new(
+        Some("SCaaS PqzToken".into()),
+        Some("1".into()),
+        Some(U256::from(CHAIN_ID)),
+        Some(TOKEN),
+        Some(CHAIN_UID),
+    );
+    let s = keccak256([&keccak256(fields)[..], words].concat());
+    keccak256([&[0x19, 1], &domain.separator()[..], &s[..]].concat())
+}
+
+/// The body's hash, the proof's and the named auditor's three words.
+fn hashes(q: &Value, body: &[u8]) -> Vec<u8> {
+    let op = &q["op"];
+    let n = |f: &str| op.get(f).map_or(0, uint);
+    let ua = op.get("auditorUA").map_or(B256::ZERO, word);
+    let [version, check] = ["auditorKeyVersion", "auditorCheck"].map(|f| U256::from(n(f)).into());
+    [
+        keccak256(body),
+        keccak256(bytes(&q["proof"])),
+        ua,
+        version,
+        check,
+    ]
+    .concat()
+}
+
+/// `PqzAuth` of a payment or a burn.
+pub fn debit_digest(q: &Value) -> B256 {
+    let st = bytes(&q["statement"]);
+    let e = q["op"]["entry"].as_str().unwrap();
+    let op = match e.trim_end_matches("Compact") {
+        SINGLE => 1,
+        "mtxConfidentialTransfer" => 7,
+        TAX => 16,
+        _ => 2,
+    };
+    let words = [
+        &B256::with_last_byte(op)[..],
+        &st[..640],
+        &hashes(q, &st[640..]),
+    ]
+    .concat();
+    typed(&format!("PqzAuth({PAYMENT},{HASHES})"), &words)
+}
+
+/// `PqzTaxAuth` with the body from byte `body` (1,024 as the token takes it) and the class `class`.
+pub fn tax_digest(q: &Value, body: usize, class: u8) -> B256 {
+    let st = bytes(&q["statement"]);
+    let word = B256::with_last_byte;
+    let words = [
+        &word(16)[..],
+        &st[..1_024],
+        &word(class)[..],
+        &hashes(q, &st[body..]),
+    ];
+    typed(
+        &format!("PqzTaxAuth({PAYMENT},{TAXED},{HASHES})"),
+        &words.concat(),
+    )
+}
+
+/// The op blob of an entry to `owners` (CTR-PQZ-0023, CTR-PQZ-0040): `R ‖ [P(u_f)] ‖ P(v_f) ‖ [openings] ‖ tail`.
+pub fn blob(opening: bool, aud: bool, owners: &[B256]) -> Vec<u8> {
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let a = usize::from(aud);
+    let n = owners.len() + a;
+    let mut b = vec![0x5e; 16 + pkp * stmt::groups(owners.len(), aud)];
+    for o in owners {
+        b.extend(vec![0x5e; vp * (1 + a)]);
+        b.extend(o);
+    }
+    let open = if opening {
+        pkp + n * (1568 + 32 + 48)
+    } else {
+        0
+    };
+    b.extend(vec![0x5e; vp + open]);
+    b.extend(TAG);
+    b.extend(vec![0; 8 * n]);
+    b.push(n as u8);
+    b
+}
+
+/// No proof is checked where this runner stands.
+pub fn no_proof() -> Pqz {
+    Arc::new(|_: &[u8]| panic!("a proof check"))
 }
 
 /// `n` zero bytes with the proof system `id` in word 1.

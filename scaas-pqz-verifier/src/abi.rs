@@ -4,6 +4,9 @@
 //! statement views and verifier configuration, the registry's PQZ key records and digests, and the signed `PqzVerdict`
 //! (3f spec §5.1).
 
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
 use alloy::primitives::{keccak256, B256, U256};
 use alloy::sol_types::sol_data::{Bytes, FixedBytes, Uint};
 use alloy::sol_types::SolType;
@@ -513,6 +516,9 @@ alloy::sol! {
         function KEY_FORM() external view returns (uint8);
     }
     interface IUARegistry {
+        // VS-0003: the authentication of a request's subject; the error speaks of the call's gas, not of the signature
+        error UAVerifyGas();
+        function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, UASig auth) external view;
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzKeyAt(bytes32 ua, uint64 version) external view returns (address ptr, bytes32 pqzPopHash, bool proven);
         function pqzPopOf(bytes32 ua, uint64 version) external view returns (bytes);
@@ -678,6 +684,47 @@ pub fn tax_statement_call(
         &t.abi_encode(),
     ]
     .concat()
+}
+
+/// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IUARegistry`, `UAKinds`), and
+/// the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call.
+pub const ERRORS: &str = "Error(string) Panic(uint256) \
+    BadInit() PublicWrapNeedsPool() PublicWrapNeedsKeyKind(uint16) PublicWrapNeedsPqzl() \
+    UnderlyingConfidential(address) PublishEnvVerifierNoPrecompile() PublishPrecompileUnread() \
+    PublishPoolScheduleNotInForce() OpUnsupported() RollOverSignedOnly() SkipRange(uint256) SkipTrivial(uint256) \
+    PqzhValueUnsupported() PqzhHolderKind(bytes32,uint16) BadDisclosureMode(uint8) BadAuditorMode(uint8) \
+    AccountNotRegistered(bytes32) AmountOutOfRange(uint256,uint256) AmountNotScaled(uint256,uint256) \
+    BadPayload(uint256) NonCanonical() Expired(uint256) SelfTransfer() BadRecipientCount(uint256) \
+    DuplicateRecipient(bytes32) ZeroRecipient() RefreshRecipient(bytes32) PendingRange(uint256,uint256,uint256) \
+    InlineTooFar(uint256) UnitsInvariant() AuditorRequired() AuditorForbidden() AuditorAsParty(bytes32) \
+    AuditorKeyMoved(bytes32,uint64,uint64) AuditorConsentRequired(bytes32) TransferEntryDisabled(uint8) \
+    AuthRejected() ProofRejected() RollOverRange(uint256) CapReached(bytes32) RollTooYoung(uint256) \
+    AccNotPrepared(bytes32) ZeroU() UnknownEntry(bytes32) DecoyFeeOutOfRange(uint256,uint256) KeyReused(bytes32) \
+    StaleKeyVersion(bytes32,uint64,uint64) KeyVersionUnknown(bytes32,uint64) DebitRecordUnknown(bytes32,uint64) \
+    ProofStoreInvalid(uint8) PqzVerifyModeInvalid(uint8) PqzVerifyConfigInvalid() PqzVerifierUnregistered(bytes32) \
+    PqzVerifierKind(uint16) PqzVerifierGas() PqzVerifierFixed() PqzVerifierSame() PqzVerifierChanged() \
+    PqzVerifierRevoked() PqzVerifierNotReady(uint64) PqzVerifierPending(bytes32) PqzVerdictRequired() \
+    PqzVerdictRejected() PqzVerdictMismatch(uint8) VerifierFeeAboveMax(uint64,uint64) VerifierFeePending(uint64) \
+    VerifierFeeSame() VerifierFeeNotReady(uint64) PayEnvelopeNoKey(bytes32,uint64) \
+    PayEnvelopeLength(uint8,uint256) PayEnvelopeWithoutPayId() UAKindDisabled(uint16) UAVerifyOnly(uint16) \
+    UAKeyData(uint16) UAIdInNativeSpace(bytes32) UAAlreadyRegistered(bytes32) UAKeyInUse(bytes32,bytes32) \
+    UAMemberUnknown(bytes32) UAPqzHolder(bytes32) UAPoP() UAUnauthorized(bytes32) UAKeyCache(uint16) \
+    UAKeyNotCached(bytes32) UAIndex(uint16,uint256) UANotIndexed(bytes32) UAKemHolder(bytes32) \
+    UAKemVersion(bytes32,uint64) PaymentKemFamily(uint8) PageTooLarge(uint256) UAPaymentRequestChain(bytes32) \
+    UAPaymentRequestToken() UAPaymentRequestVersion(bytes32,uint64) UAPaymentRequestKey(bytes32) \
+    UAPaymentRequestLength(uint256) UAPaymentRequestSeq(uint32) UAKemKeyHash(bytes32) UAKemKeyLength(uint256) \
+    UAKemScheme(uint8) UAKemCheck() UAPqzPopHash(bytes32) UAPqzKeySet(bytes32) UAPqzKeyVersion(bytes32,uint64) \
+    UAPqzOpenKem(address) UAPqzRecordExpired(bytes32) ChainUidMismatch(bytes32,bytes32) UAMsigExpired(bytes32) \
+    UAMsigVersion(bytes32,uint64) UAMsigSlots(uint256) UAMsigSlotChanged(uint16) UAMsigThreshold(bytes32) \
+    UAKindUnknown(uint16) UAKindNotDerived(uint16)";
+
+/// Whether a view that reverted with `data` refused its own arguments: without data, or by an error of [`ERRORS`].
+pub fn known_revert(data: &[u8]) -> bool {
+    static SELECTORS: LazyLock<HashSet<[u8; 4]>> = LazyLock::new(|| {
+        let selector = |e: &str| keccak256(e)[..4].try_into().unwrap_or_default();
+        ERRORS.split_whitespace().map(selector).collect()
+    });
+    data.is_empty() || data.first_chunk().is_some_and(|s| SELECTORS.contains(s))
 }
 
 #[cfg(test)]

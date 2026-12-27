@@ -427,7 +427,7 @@ pub async fn check_verifier_ua(
         return Ok(());
     }
     let r = match policy {
-        RpcPolicy::Failover => on_nodes(chain, |at| usable_at(at, signer, registry)).await,
+        RpcPolicy::Failover => on_nodes(chain, false, |at| usable_at(at, signer, registry)).await,
         RpcPolicy::StrictMajority => {
             agree(
                 chain,
@@ -599,12 +599,16 @@ pub async fn check_pins_with(
 pub struct Refusal {
     pub error: &'static str,
     pub detail: String,
+    /// the data of the revert it answers
+    #[serde(skip)]
+    pub(crate) revert: Option<Bytes>,
 }
 
 pub fn refuse(error: &'static str, detail: impl Into<String>) -> Refusal {
     Refusal {
         error,
         detail: detail.into(),
+        revert: None,
     }
 }
 
@@ -1393,19 +1397,20 @@ async fn agree<P: Pass>(
 }
 
 /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one pass from that one
-/// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-async fn on_nodes<'c, T, F, Fut>(chain: &'c dyn Chain, f: F) -> Result<T, Refusal>
+/// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer). `by_hash`: the block
+/// is named by its hash, so a node that changes fork under the number answers no further read (the lean routes, VS-0018 step 3).
+async fn on_nodes<'c, T, F, Fut>(chain: &'c dyn Chain, by_hash: bool, f: F) -> Result<T, Refusal>
 where
     F: Fn(At<'c>) -> Fut,
     Fut: std::future::Future<Output = Result<T, Refusal>>,
 {
     let mut last = refuse("RPC_UNAVAILABLE", "no RPC endpoint");
     for node in 0..chain.nodes() {
-        let r = match chain.head(node).await {
+        let r = match latest(chain, node, by_hash).await {
             Ok(block) => {
                 f(At {
                     node,
-                    block: Block::Number(block),
+                    block,
                     chain,
                     reads_only: false,
                 })
@@ -1419,6 +1424,16 @@ where
         }
     }
     Err(last)
+}
+
+/// Node `node`'s latest block, by its number or by its header's hash.
+async fn latest(chain: &dyn Chain, node: usize, by_hash: bool) -> Result<Block, ChainError> {
+    let n = chain.head(node).await?;
+    Ok(if by_hash {
+        Block::Hash(chain.header(node, n).await?)
+    } else {
+        Block::Number(n)
+    })
 }
 
 /// One `eth_call` of `c` to `to` at `at`, decoded.
@@ -1446,7 +1461,10 @@ fn strict_pool(n: usize) -> anyhow::Result<scaas_rpc::pool::Pool> {
 
 fn chain_refusal(what: &str, e: ChainError) -> Refusal {
     match e {
-        ChainError::Revert(d) => refuse("CHAIN_READ_REVERTED", format!("{what}: {d}")),
+        ChainError::Revert(d) => Refusal {
+            revert: Some(d.clone()),
+            ..refuse("CHAIN_READ_REVERTED", format!("{what}: {d}"))
+        },
         ChainError::Rpc(m) => refuse("RPC_UNAVAILABLE", format!("{what}: {m}")),
     }
 }
@@ -1457,11 +1475,11 @@ fn packed() -> (usize, usize) {
     (PK / 32 * group, stmt::V_BYTES / 32 * group)
 }
 
-/// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
+/// The owner of leg `leg`, and whether the entry has the auditor's copies, of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
 /// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
-fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
+fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<(B256, bool)> {
     let (pkp, vp) = packed();
     // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
     let n = usize::from(*blob.last()?);
@@ -1478,14 +1496,18 @@ fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     }
     let g = (r.len() - 16) / pkp;
     let rem = r.len() - 16 - pkp * g;
-    let (m, ls) = [1usize, 0].into_iter().find_map(|a| {
+    let (m, ls, copies) = [1usize, 0].into_iter().find_map(|a| {
         let ls = 32 + vp * (1 + a);
         let m = rem / ls;
-        (m != 0 && m <= 8 && rem == ls * m && stmt::groups(m, a == 1) == g).then_some((m, ls))
+        (m != 0 && m <= 8 && rem == ls * m && stmt::groups(m, a == 1) == g).then_some((
+            m,
+            ls,
+            a == 1,
+        ))
     })?;
     let j = usize::try_from(leg).ok().filter(|&j| j < m)?;
     let end = 16 + pkp * g + ls * (j + 1);
-    Some(B256::from_slice(&r[end - 32..end]))
+    Some((B256::from_slice(&r[end - 32..end]), copies))
 }
 
 impl Service {
@@ -1683,7 +1705,7 @@ impl Service {
     /// reads agreed first, then checked from the agreed values: [`agree`]).
     async fn request(&self, req: &Req<'_>) -> Result<Signed, Refusal> {
         match &self.strict {
-            None => on_nodes(&*self.chain, |at| self.request_at(at, req)).await,
+            None => on_nodes(&*self.chain, false, |at| self.request_at(at, req)).await,
             Some(pool) => agree(&*self.chain, pool, self.registry, &OnReq(self, req)).await,
         }
     }
@@ -2011,6 +2033,7 @@ impl Service {
                         .await?;
                     leg_owner(&blob, d.leg, opening)
                         .ok_or_else(|| refuse("UNKNOWN_ENTRY", "no such leg in the entry"))?
+                        .0
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
             }

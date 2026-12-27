@@ -3,9 +3,10 @@
 
 _C = f"{SVC}/src/checks.rs"
 _L = f"{SVC}/src/lib.rs"
-_ADMIT = "        self.admit(r)?;\n        on_nodes("
+_ADMIT = "        self.admit(r)?;\n        match &self.strict {"
+_MAX = "let max = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);\n        "
 _LATE = """    async fn admit_after(&self, r: &Request) -> Result<(), Refusal> {
-        on_nodes(&*self.chain, |at| async move { self.token(at, r.token).await.map(|_| ()) }).await?;
+        on_nodes(&*self.chain, true, |at| async move { self.token(at, r.token).await.map(|_| ()) }).await?;
         self.admit(r)
     }
 
@@ -34,7 +35,7 @@ TASKS["4"] = [
         "id) < plan.tax() {",
         "transfer_with_a_tax_id_in_word_1_is_statement_proof_system",
     ),
-    _m("proof-size-not-checked", "if r.proof.len() > max {", "if false {", "proof_too_large"),
+    _m("proof-size-not-checked", f"{_MAX}if r.proof.len() > max {{", f"{_MAX}if false {{", "proof_too_large"),
     _m(
         "expiry-any-second",
         "!r.expires_at.is_multiple_of(EXPIRY_STEP) || ",
@@ -62,7 +63,7 @@ TASKS["4"] = [
     ),
     (
         "expiry-check-after-the-first-read",
-        [(_C, _ADMIT, "        self.admit_after(r).await?;\n        on_nodes("), (_C, "    /// Step 2: what", _LATE)],
+        [(_C, _ADMIT, "        self.admit_after(r).await?;\n        match &self.strict {"), (_C, "    /// Step 2: what", _LATE)],
         svc("lean_admission", "expires_at_now"),
         "after a chain read",
     ),
