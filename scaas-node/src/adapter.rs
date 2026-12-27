@@ -4286,6 +4286,8 @@ pub(crate) mod tests {
                 );
                 assert!(r.open.jobs.is_empty());
                 assert_eq!(r.a.signed(5).len(), 2, "no third build");
+            } else {
+                assert!(r.held(5), "{cause:?} {between}: it has not ended: {last}");
             }
         }
         // its slot used before the end is read: nothing of it can land
@@ -4501,6 +4503,21 @@ pub(crate) mod tests {
             r.a.at().txs.insert(tx, mined.clone());
             assert_eq!(r.round(&[]).await, told(&[(5, "mined")]));
         }
+        // the slot of its last one stands, but another of its hashes was signed at a slot that passed and may have landed unseen
+        let mut r = Run::new(&[]).await;
+        (r.a.at().markless, r.a.at().no_reading) = (true, true);
+        let job = serde_json::from_value(job_no(5)).unwrap();
+        r.pull.sent_before(&job, "0x0e", (0, 2));
+        r.pull.sent_before(&job, "0x0f", (0, 3));
+        let failed = Unused {
+            height: 10,
+            reason: "not run".into(),
+            cause: Cause::Job,
+        };
+        r.pull.failed_again(5, ("0x0f", (0, 3)), &failed);
+        r.round(&[5]).await;
+        assert!(r.a.signed(5).is_empty(), "built beside 0x0e");
+        assert!(r.held(5) && r.open.jobs.len() == 1);
     }
 
     /// NODE-LANE-0026, 2 and 3: a hash is judged by the slot of the lane that signed it. Lane 1's build of its unsettled job fails, the row goes

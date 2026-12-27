@@ -2892,6 +2892,8 @@ pub(crate) mod tests {
             (4, 5, &fee, vec![(beside(1, 4), &fee)], 0, slot),
             (4, 5, &fee, vec![(beside(1, 4), &wrong)], 0, used),
             (4, 5, &wrong, vec![(beside(1, 4), &fee)], 0, slot),
+            // used by one that the block does not show to be the lane's
+            (4, 5, &wrong, vec![], 0, slot),
             (
                 4,
                 6,
@@ -2916,6 +2918,9 @@ pub(crate) mod tests {
             (4, 4, &poor, vec![], 9, balance),
             (4, 5, &fee, vec![], 9, slot),
             (4, 4, &fee, vec![], 9, chain),
+            // nor is the block's own state kept: the head is above it
+            (4, 5, &gas, vec![], 10, slot),
+            (4, 4, &fee, vec![], 10, chain),
         ]
         .into_iter()
         .enumerate()
@@ -2923,7 +2928,7 @@ pub(crate) mod tests {
             let mut txs = vec![(mine.clone(), result.clone())];
             txs.extend(others.into_iter().map(|(b, r)| (b, r.clone())));
             let c = Chain {
-                head: 9,
+                head: kept.max(9),
                 sequences: vec![(8, below), (9, there)],
                 blocks: [(9, txs)].into(),
                 kept,

@@ -286,6 +286,8 @@ MUTANTS = [
 
 # one task by this name: the CI sweep cuts it into shards
 TASKS = {"one": MUTANTS}
+# the Algorand adapter's tests read the compiled apps (git-ignored smartcontracts/algorand/out)
+PREPARE = {"one": "ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand"}
 
 if __name__ == "__main__":
     main("node-final-failure", MUTANTS, prefix="2026-12-27")

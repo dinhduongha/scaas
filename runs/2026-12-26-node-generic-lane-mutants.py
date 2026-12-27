@@ -485,7 +485,7 @@ MUTANTS = [
         "used-slot-receipt-not-asked-again",
         "adapter.rs",
         "    moved && gone(adapter.tx_status(f.tx_id).await)",
-        "    moved || gone(Ok(TxStatus::Pending))",
+        "    moved || gone(anyhow::Ok(TxStatus::Pending))",
         LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
     ),
     m(
@@ -1208,8 +1208,8 @@ MUTANTS = [
     m(
         "algorand-policy-refusal-reads-no-nonce",
         "adapters/algorand.rs",
-        "        // the payload names its token by the app's address, the job alone by its id\n",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        // the payload names its token by the app's address, the job alone by its id\n",
+        "        let (op, app) = self.pay_of(job)?;\n        let next = match self.box_value(",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let (op, app) = self.pay_of(job)?;\n        let next = match self.box_value(",
         "algorand::tests::a_refused_algorand_job_ends_by_its_nonce",
     ),
     m(
