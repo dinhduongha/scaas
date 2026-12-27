@@ -753,15 +753,15 @@ byte, holds nothing and is removed by the next `submit`; it is no earlier attemp
 
 **Change (controller call, 2026-12-27; owner: no, the owner may override; BUILT, UNAUDITED: `clients/scaas-sdk`
 `src/confidential/hold.rs` and the tests named below, in `tests/confidential.rs` for Zether and
-`tests/confidential_pqz.rs` for PQZ, the hidden deposit's in `src/confidential/pool_deposit_tests.rs`;
-the PQZ half of `a_retry_a_rebuild_and_a_cancel_pass_the_hold` has a retry and a cancel alone, as no PQZ request of the SDK
-names an operation it rebuilds): the hold is the account's, and it is found by the state the proof is made over.** Before it, at `1fb3756e8`,
-the hold was found by one equality: the lane's nonce, read in the pending state, against a row's nonce. An own
-confidential operation at nonce `n` that waited in the pool, or was mined and not yet in the final block, made that
-read answer `n + 1`. No row was found, and a second operation was proved over the final block's state, which did not
-hold the first; it landed after the first, was refused, and its gas was lost. (1) **The rule.** `prepare` of a
-confidential operation answers `LaneCommitted`, before anything is decrypted or proved, while an own confidential row
-of the same account that holds it by (6) is past its commitment point and no chain fact has ended it
+`tests/confidential_pqz.rs` for PQZ, the hidden deposit's in `src/confidential/pool_deposit_tests.rs`; the PQZ half of
+`a_retry_a_rebuild_and_a_cancel_pass_the_hold` has a retry and a cancel alone, as no PQZ request of the SDK names an
+operation it rebuilds): the hold is the account's, and it is found by the state the proof is made over.** Before it,
+at `1fb3756e8`, the hold was found by one equality: the lane's nonce, read in the pending state, against a row's
+nonce. An own confidential operation at nonce `n` that waited in the pool, or was mined and not yet in the final
+block, made that read answer `n + 1`. No row was found, and a second operation was proved over the final block's
+state, which did not hold the first; it landed after the first, was refused, and its gas was lost. (1) **The rule.**
+`prepare` of a confidential operation answers `LaneCommitted`, before anything is decrypted or proved, while an own
+confidential row of the same account that holds it by (6) is past its commitment point and no chain fact has ended it
 ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), at the final block). Such a row's nonce is at or above its
 lane's nonce in the block the account's state is read at; a row below it is one that a chain fact ends, and it is
 followed to that end before the answer. A row that a follow does not decide (an imported one, an endpoint without an
@@ -777,27 +777,30 @@ roll-over (`ZetherLib._checkSeqs`); a PQZ debit's statement takes `sendCounter[f
 account from state (`PqzCore`), so a debit proved before another landed does not verify. A held operation in another
 batch makes the same stale proof. (3) **The class** is the one the hold has today, the debits of both families and the
 confidential calls without a proof, and one more: **a pool's hidden deposit**, which debits the account under its
-`sendCounter` and has no lane. It holds and is held as any debit is (6), its mark being that counter in place of a
-nonce (built for the Zether pool, where no such check stands; SPECIFIED for the PQZ pool). A pool's withdraw and
-ragequit keep their own check by the note. Which member holds which is (6). (4) **What stands.** The nonce an
-operation signs is read as today, in the pending state. An operation that is not confidential is built as today, at
-that nonce. Today's refusal by equal nonce stands for the whole class, a shield included: two operations at one signed
-nonce of one lane land at most once. "Held by nothing" in (6) speaks of the account's words alone. The exceptions
-stand: the row's own retry (the same message), a rebuild that names the refused operation (the Change of 2026-12-25)
-and a cancel. (a) stands: a Pending row holds nothing. (5) **What it does not see:** an operation of the account that
-another wallet sent is no row here, and the contract's refusal stays its guard. (6) **Which pair holds.** A row holds
-a preparation only where one of the two would make the other's proof or signature stale. Read in the contracts at
-`1fb3756e8`, for each member of the class: (a) the words of the account that its landing changes; (b) the words that
-its proof or its signature is made over. A held row holds a preparation when the row's (a) meets the preparation's
-(b). Where no nonce orders the two (they are on different lanes, or one of them has none), it holds also when the
-preparation's (a) meets the row's (b): the preparation could land first, and the row's proof would be lost. Every
-other pair is built side by side, and a pair that the contracts do not settle holds. | Family | Member | (a) its
-landing changes | (b) it is made over | |---|---|---|---| | Zether | a debit: a transfer of any form, a taxed payment,
-an unshield, a pool's hidden deposit | `sendCounter`, the settled `acc` | `accSeq`, `sendCounter`, `acc` (the proof) |
-| Zether | `mtxRollOver`, `mtxRollOverBatch` | `accSeq` and `acc`, with a credit pending; else nothing | nothing | |
-Zether | `mtxRollOverSigned` | the same | `accSeq` (the signature); `expectedPendingSeq` stays good with a credit more
-| | Zether | `mtxShield`, `mtxWrapShield` | `pending` and `pendingSeq` of the UA credited | nothing | | PQZ | a debit,
-the same forms | `sendCounter`, `acc`, `rolled = floor = p` | `sendCounter`, `T` at its `p` (the proof) | | PQZ |
+`sendCounter`. "No lane" is true of the Zether pool's alone: its signed struct carries that counter and no nonce, so
+its mark is the counter in place of a nonce (built for the Zether pool, where no such check stands). The PQZ pool's
+step 1 (`mtxPoolDepositHidden`) is signed on its UA's lane as a PQZ debit is (§3's table), and that lane's nonce ends
+its hold (built: `src/confidential/pqz_pool/hidden.rs`, test `a_hidden_deposit_holds_and_is_held` of
+`tests/confidential_pqz_pool.rs`). Each holds and is held as any debit is (6). A pool's withdraw and ragequit keep
+their own check by the note. Which member holds which is (6). (4) **What stands.** The nonce an operation signs is
+read as today, in the pending state. An operation that is not confidential is built as today, at that nonce. Today's
+refusal by equal nonce stands for the whole class, a shield included: two operations at one signed nonce of one lane
+land at most once. "Held by nothing" in (6) speaks of the account's words alone. The exceptions stand: the row's own
+retry (the same message), a rebuild that names the refused operation (the Change of 2026-12-25) and a cancel. (a)
+stands: a Pending row holds nothing. (5) **What it does not see:** an operation of the account that another wallet
+sent is no row here, and the contract's refusal stays its guard. (6) **Which pair holds.** A row holds a preparation
+only where one of the two would make the other's proof or signature stale. Read in the contracts at `1fb3756e8`, for
+each member of the class: (a) the words of the account that its landing changes; (b) the words that its proof or its
+signature is made over. A held row holds a preparation when the row's (a) meets the preparation's (b). Where no nonce
+orders the two (they are on different lanes, or one of them has none), it holds also when the preparation's (a) meets
+the row's (b): the preparation could land first, and the row's proof would be lost. Every other pair is built side by
+side, and a pair that the contracts do not settle holds. | Family | Member | (a) its landing changes | (b) it is made
+over | |---|---|---|---| | Zether | a debit: a transfer of any form, a taxed payment, an unshield, a pool's hidden
+deposit | `sendCounter`, the settled `acc` | `accSeq`, `sendCounter`, `acc` (the proof) | | Zether | `mtxRollOver`,
+`mtxRollOverBatch` | `accSeq` and `acc`, with a credit pending; else nothing | nothing | | Zether |
+`mtxRollOverSigned` | the same | `accSeq` (the signature); `expectedPendingSeq` stays good with a credit more | |
+Zether | `mtxShield`, `mtxWrapShield` | `pending` and `pendingSeq` of the UA credited | nothing | | PQZ | a debit, the
+same forms | `sendCounter`, `acc`, `rolled = floor = p` | `sendCounter`, `T` at its `p` (the proof) | | PQZ |
 `mtxRollOver` | `rolled`, by up to `ROLL_MAX`, and `floor` behind it; `T` stays | nothing | | PQZ |
 `mtxRollOverSigned` | the same, `rollSeq`, and a skip mark, which takes its credit out of `T` | `rollSeq`, `rolled`,
 the entries' hash (the signature) | | PQZ | `mtxShield`, `mtxWrapShield` | one pending entry more, or the TRIVIAL tail
