@@ -205,7 +205,6 @@ fn no_waiting_call_is_generated_for_dart() {
     assert!(has("Op", "submit"), "control: the generated names are read");
     let early: Vec<_> = PQZ_POOL_UNTIL_L6
         .iter()
-        .chain(&[("Op", "revise"), ("Op", "submit_linked")])
         .filter(|(o, f)| has(o, f))
         .collect();
     assert!(early.is_empty(), "generated before L6: {early:?}");

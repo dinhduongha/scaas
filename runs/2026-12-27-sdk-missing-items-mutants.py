@@ -70,7 +70,7 @@ TASKS["DECIDED"] = [
         DECIDED,
         "landed",
     ),
-    ("the-arguments-kept", [(STATE, "            words_only(&mut r.extra);\n", "")], DECIDED, "landed"),
+    ("the-arguments-kept", [(STATE, "false => words_only(&mut r.extra),", "false => {}")], DECIDED, "landed"),
     ("the-message-kept", [(STATE, "            words_only(&mut r.message);\n", "")], DECIDED, "landed"),
     ("the-calldata-kept", [(STATE, "            r.calldata = String::new();\n", "")], DECIDED, "landed"),
 ]
