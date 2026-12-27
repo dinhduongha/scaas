@@ -1,9 +1,12 @@
 # Zether taxed confidential payment, part 1: `Z_TX_TAX`, from the confidential balance
 
-**Status:** SPECIFIED; nothing is built and nothing is measured. Every relation, derivation and format here is
-**UNAUDITED** design. Date 2026-12-22. Zether only: the PQZ counterpart is
-[its own spec](2026-12-22-pqz-taxed-payment.md) and the two are never lumped (Zether ≠ PQZ). They share one rule
-set, which is defined once, there, and is referred to here by its rule ids.
+**Status:** SPECIFIED as a text: each section keeps its tag until the code's writers bring it to the code. Code for it
+is in the tree, with tests: `clients/zether-prover` (the taxed proof and its builder), `smartcontracts/evm/src/zether`
+(`ZetherTaxLib`, `ZetherTaxVerifier`; the `ZetherTax*.t.sol` suites, the gas test among them), `clients/ua-rs`,
+`clients/clientkeys` and `clients/scaas-sdk`. The figures of this text are not that code's measured rows unless a
+section says so. Every relation, derivation and format here, and that code, is **UNAUDITED**. Date 2026-12-22. Zether
+only: the PQZ counterpart is [its own spec](2026-12-22-pqz-taxed-payment.md) and the two are never lumped (Zether ≠
+PQZ). They share one rule set, which is defined once, there, and is referred to here by its rule ids.
 
 **Goal.** A buyer pays a seller from its confidential Zether balance and pays the tax in the same transaction. The
 tax account's holder ("the state") learns the tax, buyer and seller know the payment, outsiders learn no amount,

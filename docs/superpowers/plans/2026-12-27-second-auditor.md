@@ -158,7 +158,10 @@ routing; every entry declared in the ABI.
 - Tests: SAU-0080 rows 2 (Zether half), 3, 4, 11 (Zether half, prover side), 17, 18 (salt: one payment in the two
   record modes under one repeated RNG gets two salts; mutant: the op tag left out). Opening mutants: `A1`, `A2` not
   absorbed. Mutants: commitment not absorbed; `t_j` reused across legs; the line E6″ dropped; `Y_c = Y_a` admitted;
-  mode tag swapped; E6′_j skipped with `A = 0` (row 17's fixture: `D_aud_j` of another `t`).
+  mode tag swapped; E6′_j skipped with `A = 0` (row 17's fixture: `D_aud_j` of another `t`). **Every fixture of a
+  wrong randomness point, here and in Z2, Z3 and Z3t, is made by the test-hook prover with the wrong point absorbed
+  before the challenge, never by a swap after proving** (a swap fails every line and the mutant survives); "alone" is
+  read in the reference verifier, the chain answers one named error.
 - Pins: none built moves (row 1).
 
 ### Z2 — `zether-prover`: `Z_TX_TAX2` (SAU-0012)
@@ -303,13 +306,14 @@ routing; every entry declared in the ABI.
 
 - [ ] Build and sign the three payments; reproduce every digest with a non-zero unbound `relayer` and `feeRecipient`;
   every reader of a Zether entry takes the two second-auditor words as a required input; C's reader with the
-  conditions of SAU-0040 and the outcomes of SAU-0042 (the landing's block, the payer from the entry's origin held to
-  `ref`, the reference from state); the payee's read from the token's credit index (a pool payout by the nullifier it
-  holds); C's disclosure, whose prover runs the reader's refusals first; the two layers of SAU-0040 (the reading layer
-  gives raw words and a named location, `ua-rs` reads no chain; C's role check in place of the state's auditor's); an
-  `msig` as C: each member checks before it gives its share; the pool recovery takes kinds 5 and 6, the paged view of
-  the credits with C and the page of the taxed records with C; the taxed pool payment with C built and read back (the
-  payer's split memo as the twin's); `clientkeys` equal on every vector.
+  conditions of SAU-0040 and the outcomes of SAU-0042 (the landing's block, the payer from the entry's origin, which
+  the reading layer hands as a word of its own and `ua-rs` holds to `ref`, refusing before the key when it is absent
+  or gives another `ref`; the reference from state); the payee's read from the token's credit index (a pool payout by
+  the nullifier it holds); C's disclosure, whose prover runs the reader's refusals first; the two layers of SAU-0040
+  (the reading layer gives raw words and a named location, `ua-rs` reads no chain; C's role check in place of the
+  state's auditor's); an `msig` as C: each member checks before it gives its share; the pool recovery takes kinds 5
+  and 6, the paged view of the credits with C and the page of the taxed records with C; the taxed pool payment with C
+  built and read back (the payer's split memo as the twin's); `clientkeys` equal on every vector.
 - Tests: rows 9 (reader side), 10, 12 (signer part), 15 (readers), 20 does not apply (PQZ). Mutants: reader deriving
   the form from a length; reader using its secret before the record check.
 
@@ -413,12 +417,19 @@ routing; every entry declared in the ABI.
   `P(u_tax)`; the builder's refusal of C's opening KEM key equal to the fee payee's; C's check on an opening token as
   SAU-0023 states it (its own part, then the payee's whole holder check, one outcome), with its known answers; the
   taxed sealed reference's `ctx`; the payout's parent seed in full; `SeedReused` on one seed with another C, version
-  or KEM key; no release build takes caller-supplied coins; verify paths for ops 18 to 22 and the disclosure kind; for
-  the taxed pool payout `seed_pay` under its own label with C's UA, key and version (and KEM key on an opening token),
-  C's opening and check on the payee's group, the guard and the sealed reference of SAU-0028.
+  or KEM key, and at `n2048-kmax1024` on a two-group build with C under a seed a built taxed build with a fee leg
+  recorded, and the reverse (SAU-0024); no release build takes caller-supplied coins; verify paths for ops 18 to 22
+  and the disclosure kind; for the taxed pool payout `seed_pay` under its own label with C's UA, key and version (and
+  KEM key on an opening token), C's opening and check on the payee's group, the guard and the sealed reference of
+  SAU-0028. **The precompile path refuses the opening-only tags of op 22** (SAU-0028): it answers the zero word for a
+  statement under either, by the tag and not by a length, as it does for the taxed payment's split id; the `OFFCHAIN`
+  path verifies them. Written here, before P6: nothing under `ffi` is edited after the gate.
 - Tests: rows 2 (an opening, a guard and a sealed reference of one kind refused as the other), 4 (the draw order), 10
-  (the opening-token cases, one failure at a time), 18; `opening.json`-style known answers for role 2. Mutants: built
-  label kept for role 2; C left out of the fingerprint; the state's copy left out of C's check.
+  (the opening-token cases, one failure at a time), 18; `opening.json`-style known answers for role 2. The
+  precompile's refusal: an honest op 22 input under each opening-only tag is zero on the precompile path and accepted
+  on the `OFFCHAIN` path, and the split tag of equal statement length is accepted on the precompile path. Mutants:
+  built label kept for role 2; C left out of the fingerprint; the state's copy left out of C's check; an opening-only
+  tag served by the precompile path; the refusal made by statement length.
 
 ### PR — Review of the PQZ core (before P6 and the contracts)
 
@@ -442,9 +453,10 @@ routing; every entry declared in the ABI.
   the dearest marked), the ceilings' keys of the new pool rows, and a schedule holding the complete row set with no
   price pinned. Also here: the software path with the same checks and caps (maximal support); the `OFFCHAIN` verdict
   carrying the entry's id, the disclosure's by its kind; `PqzSet.sol` equal to the generated text (P1 installed it).
-- Properties: the calibrator's own completeness check passes with the new ops in the schedule; nothing under
-  `pqzl`, `pqzh`, `stmt`, `ffi` or the set parameters is edited here (such an edit belongs to P1 to P5, before P6).
-  Tests: row 2 at the verifier and through the software path.
+- Properties: the calibrator's own completeness check passes with the new ops in the schedule; nothing under `pqzl`,
+  `pqzh`, `stmt`, `ffi` or the set parameters is edited here (such an edit belongs to P1 to P5, before P6). Tests: row
+  2 at the verifier and through the software path; in the plugin, the two opening-only tags of op 22 answer zero as
+  the built op 16 forms under the split id do, their corpus rows marked refused.
 
 ### PC — Calibration of ops 18 to 22 and of op 5 under the new id (CTR-PQZ-0011)
 
