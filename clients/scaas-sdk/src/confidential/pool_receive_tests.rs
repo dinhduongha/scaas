@@ -8,6 +8,8 @@
     clippy::panic
 )]
 use super::*;
+use crate::account::standalone;
+use crate::confidential::pool::spend;
 use crate::confidential::pool_read::tests::fake_chain::{
     checkpoints, fake, keccak_hex, uid_of, Fake, CHAIN_ID,
 };
@@ -16,9 +18,16 @@ use crate::confidential::pool_read::tests::{
     REGISTRY,
 };
 use crate::confidential::pool_store::by_id::{reader, shelf};
+use crate::confidential::pool_store::{open_set, put, Scope};
+use crate::confidential::receive::{
+    confirmed, list_slot, owed_name, AnonReceiveStep, Facts, Pending,
+};
+use crate::confidential::words::{add, be, map_slot, pad};
+use crate::op::KeyRef;
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
+use std::sync::Mutex;
 use zeroize::Zeroizing;
 
 const PASS: &str = "river-otter-7 ünï";
@@ -37,7 +46,7 @@ pub(crate) struct R {
     pub s: Arc<Sdk>,
     pub store: Arc<MemoryStore>,
     pub c: Fake,
-    other: Fake,
+    pub(crate) other: Fake,
     pub token: String,
     pub uid: String,
     pub seed: String,
@@ -73,6 +82,8 @@ fn chain_profile(key: &str, url: &str, uid: &str, id: u64, gateways: Vec<String>
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
         dexes: vec![],
         wrappers: vec![],
@@ -218,8 +229,8 @@ impl R {
         s
     }
 
-    pub(crate) fn req(&self, version: u64) -> ZetherAnonReceiveRequest {
-        ZetherAnonReceiveRequest {
+    pub(crate) fn req(&self, version: u64) -> AnonReceiveRequest {
+        AnonReceiveRequest {
             seed: self.seed.clone(),
             key: KeyRef::Ua {
                 seed: self.seed.clone(),
@@ -234,6 +245,7 @@ impl R {
             dedicate: None,
             unnamed_key: false,
             no_republication: false,
+            hidden_payout: false,
             payer: Some(KeyRef::Native {
                 seed: self.seed.clone(),
                 network: "evm".into(),
@@ -242,8 +254,8 @@ impl R {
         }
     }
 
-    fn dedicated(&self, version: u64) -> ZetherAnonReceiveRequest {
-        ZetherAnonReceiveRequest {
+    pub(crate) fn dedicated(&self, version: u64) -> AnonReceiveRequest {
+        AnonReceiveRequest {
             dedicate: Some(vec![]),
             ..self.req(version)
         }
@@ -269,14 +281,14 @@ impl R {
     }
 
     /// The token's `n` published requests, the last under `version`.
-    fn requests(&self, n: u64, version: u64) {
-        let list = list_slot(&self.ua, &crate::op::addr20(&self.token).unwrap());
+    pub(crate) fn requests(&self, n: u64, version: u64) {
+        let list = list_slot(&self.ua, 1, &crate::op::addr20(&self.token).unwrap());
         put_word(&self.c, REGISTRY, &list, &be(n));
         let last = add(&scaas_ua::keccak256(&list), 4 * (n - 1));
         put_word(&self.c, REGISTRY, &last, &be(version));
     }
 
-    pub async fn confirm(&self, entries: Vec<ZetherAnonDedication>) -> &'static str {
+    pub async fn confirm(&self, entries: Vec<AnonDedication>) -> &'static str {
         code(
             self.api()
                 .zether_anon_dedications_confirm(self.req(1), entries)
@@ -284,15 +296,15 @@ impl R {
         )
     }
 
-    pub fn entry(&self, version: u64) -> ZetherAnonDedication {
-        ZetherAnonDedication {
+    pub fn entry(&self, version: u64) -> AnonDedication {
+        AnonDedication {
             chain_uid: self.uid.clone(),
             token: self.token.clone(),
             version,
         }
     }
 
-    async fn send(&self, p: Arc<ZetherAnonReceive>) -> Result<ZetherAnonReceived, SdkError> {
+    pub(crate) async fn send(&self, p: Arc<AnonReceive>) -> Result<AnonReceived, SdkError> {
         let q = self.api().zether_anon_receive_quote(p.clone()).await?;
         let terms = p.terms();
         self.api().zether_anon_receive_submit(p, q, terms).await
@@ -313,7 +325,7 @@ impl R {
     }
 
     /// The registry's views of the token's requests: `n` of them, the one asked for `(version, kemPkHash, k, aK)`.
-    fn request_views(&self, n: u64, (version, hash, k, a_k): (u64, &str, u32, &str)) {
+    pub(crate) fn request_views(&self, n: u64, (version, hash, k, a_k): (u64, &str, u32, &str)) {
         let sel = |f: &str| keccak_hex(f.as_bytes())[..10].to_owned();
         let one = (
             version,
@@ -336,7 +348,7 @@ impl R {
         }
     }
 
-    async fn owed(&self) -> Vec<ZetherAnonOwed> {
+    pub(crate) async fn owed(&self) -> Vec<AnonOwed> {
         self.api()
             .zether_anon_receive_owed(self.req(1))
             .await
@@ -344,18 +356,18 @@ impl R {
     }
 
     /// A new process: what the memory of this one held is gone.
-    fn restart(&self) {
+    pub(crate) fn restart(&self) {
         confirmed(&self.s).clear();
     }
 }
 
-fn kem(steps: &[ZetherAnonReceiveStep]) -> Vec<String> {
+pub(crate) fn kem(steps: &[AnonReceiveStep]) -> Vec<String> {
     steps
         .iter()
         .map(|s| match s {
-            ZetherAnonReceiveStep::PublishKem { version, .. } => format!("kem {version}"),
-            ZetherAnonReceiveStep::Request { version, k } => format!("request {version}/{k}"),
-            ZetherAnonReceiveStep::PublishRequest { version, k, .. } => {
+            AnonReceiveStep::PublishKem { version, .. } => format!("kem {version}"),
+            AnonReceiveStep::Request { version, k } => format!("request {version}/{k}"),
+            AnonReceiveStep::PublishRequest { version, k, .. } => {
                 format!("publish {version}/{k}")
             }
         })
@@ -414,9 +426,13 @@ async fn first_receive_holds_nothing_signed() {
     assert_eq!(code(t.send(p).await), "PreparedStale", "submitted once");
     assert_eq!(crate::op::state::rows(&t.s).await.unwrap().len(), 1);
     let me_req = t.req(1);
-    let me = Me::of(&t.s, &me_req).await.unwrap();
-    let sealed = get(&me.ua_at, &owed_name(&group)).await.unwrap().unwrap();
-    let o = serde_json::to_string(&open_owed(&me.h, &sealed).unwrap()).unwrap();
+    let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
+    let sealed = get(&me.ua_at, &owed_name::<Zether>(&group))
+        .await
+        .unwrap()
+        .unwrap();
+    let o = Zether::open_record(&me.h, &me.pair, Zether::OWED, &sealed).unwrap();
+    let o = std::str::from_utf8(&o).unwrap();
     assert!(!o.contains("signature") && !o.contains("confirm"), "{o}");
     // the record is not there yet: nothing more is signed
     let go = || api.zether_anon_receive_resume(t.req(1), group.clone());
@@ -463,8 +479,8 @@ async fn owed_step_not_signed_after_restart_without_confirmation() {
     assert_eq!(t.sent(1).await.len(), 1, "planned, not sent");
     // one byte of the record changed
     let me_req = t.req(1);
-    let me = Me::of(&t.s, &me_req).await.unwrap();
-    let name = owed_name(&group);
+    let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
+    let name = owed_name::<Zether>(&group);
     let sealed = get(&me.ua_at, &name).await.unwrap().unwrap();
     let mut bad = sealed.clone().into_bytes();
     let i = bad.len() - 5;
@@ -555,7 +571,7 @@ async fn dedication_conflicts_refused() {
     assert_eq!(kem_ask(there.clone()).await, "KemVersionDedicated");
     there.dedicate = Some(vec![t.entry(7)]);
     let p = api.zether_anon_publish_kem(there).await.unwrap();
-    let ZetherAnonReceiveTerm::Dedicated { tokens, .. } = &p.terms()[0] else {
+    let AnonReceiveTerm::Dedicated { tokens, .. } = &p.terms()[0] else {
         panic!("{:?}", p.terms());
     };
     assert_eq!(tokens.len(), 2, "both pairs are shown");
@@ -570,7 +586,7 @@ async fn request_index_rules() {
     let api = t.api();
     t.lists(&t.c, &[1]);
     assert_eq!(t.confirm(vec![]).await, "Ok");
-    let k = |k| ZetherAnonReceiveRequest { k, ..t.req(1) };
+    let k = |k| AnonReceiveRequest { k, ..t.req(1) };
     for bad in [0, 21] {
         let r = api.zether_anon_request(k(Some(bad))).await;
         assert_eq!(code(r), "Argument", "k {bad}");
@@ -600,18 +616,18 @@ async fn late_dedication_republishes_once() {
     assert_eq!(t.confirm(vec![]).await, "Ok");
     let p = api.zether_anon_publish_kem(t.dedicated(7)).await.unwrap();
     assert_eq!(kem(&p.steps()), ["kem 7", "publish 7/1"]);
-    let notice = ZetherAnonPaymentNotice {
+    let notice = AnonPaymentNotice {
         published: Some(1),
         pending: false,
     };
-    assert!(p.terms().contains(&ZetherAnonReceiveTerm::Notice(notice)));
-    let none = ZetherAnonReceiveRequest {
+    assert!(p.terms().contains(&AnonReceiveTerm::Notice(notice)));
+    let none = AnonReceiveRequest {
         no_republication: true,
         ..t.dedicated(7)
     };
     let p2 = api.zether_anon_publish_kem(none).await.unwrap();
     assert_eq!(kem(&p2.steps()), ["kem 7"]);
-    let unpaid = ZetherAnonReceiveRequest {
+    let unpaid = AnonReceiveRequest {
         payer: None,
         ..t.dedicated(7)
     };
@@ -630,15 +646,102 @@ async fn late_dedication_republishes_once() {
     assert_eq!((v.notice.published, v.notice.pending), (Some(7), false));
 }
 
+/// The payment notice follows the published count and the signed requests: a pending one at count zero is no published request, and
+/// is pending until the count passes its `seq`.
+#[tokio::test(flavor = "multi_thread")]
+async fn payment_notice_follows_the_count() {
+    let t = R::new().await;
+    let req = t.req(1);
+    let me = Me::<Zether>::of(&t.s, &req).await.unwrap();
+    let n = |published, pending| AnonPaymentNotice { published, pending };
+    for (what, count, latest, signed, want) in [
+        ("nothing", 0, None, &[][..], n(None, false)),
+        ("signed, not landed", 0, None, &[0][..], n(None, true)),
+        ("landed", 1, Some(4), &[0][..], n(Some(4), false)),
+        (
+            "republication signed",
+            1,
+            Some(4),
+            &[0, 1][..],
+            n(Some(4), true),
+        ),
+        (
+            "the republication landed",
+            2,
+            Some(6),
+            &[1][..],
+            n(Some(6), false),
+        ),
+    ] {
+        for seq in signed {
+            let p = json!({"seq": seq, "version": 6, "k": 1, "kem_pk_hash": "", "a_k": "", "signature": ""});
+            let plain = p.to_string();
+            let sealed =
+                Zether::seal_record(&me.h, &me.pair, Zether::PENDING, plain.as_bytes()).unwrap();
+            let name = Zether::record(Zether::PENDING, format!("request-{seq}"));
+            put(&me.pool_at, &name, &sealed).await.unwrap();
+        }
+        let f = Facts {
+            count,
+            requests: latest.map(|v| (v, 1)).into_iter().collect(),
+            ..Facts::default()
+        };
+        assert_eq!(me.notice(&f).await.unwrap().0, want, "{what}");
+    }
+}
+
+impl R {
+    /// The registry stores the signed request `me` keeps, the first of its token, under its version's record, and this UA's key: the
+    /// request and that record's bytes (code 0x61 the key, 0x62 the record, 0x63 the request's signature).
+    pub(crate) async fn stored<F: Receives>(&self, me: &Me<'_, F>) -> (Pending, Vec<u8>) {
+        let (kept, family) = (me.pending(0).await.unwrap().remove(0), be(F::FAMILY.into()));
+        let set = open_set(&self.s, &self.seed).unwrap();
+        let k = set.wallet.ua_key(KIND, 0, 0).unwrap();
+        let scaas_ua::wallet::KeyRef::Ua { key_data, .. } = scaas_ua::wallet::Signer::key_ref(&k)
+        else {
+            unreachable!()
+        };
+        let abi = |b: &[u8]| {
+            let mut out = [be(0x40), be(0x40 + 32 + b.len().div_ceil(32) as u64 * 32)].concat();
+            out.extend(be(b.len() as u64));
+            out.extend(b);
+            out.resize(out.len().div_ceil(32) * 32, 0);
+            out.extend(be(0));
+            out
+        };
+        blob(&self.c, &map_slot(&self.ua, &be(6)), 0x61, &abi(&key_data));
+        let r = me.record(kept.version).unwrap();
+        let sig = standalone::sign_kem(&self.s, &me.signer, &self.seed, &r).await;
+        let of = map_slot(&family, &map_slot(&self.ua, &be(27)));
+        let record = [&r.kem_pk[..], &sig.unwrap()].concat();
+        blob(&self.c, &map_slot(&be(kept.version), &of), 0x62, &record);
+        let list = list_slot(&self.ua, F::FAMILY, &me.pair.1);
+        let e = scaas_ua::keccak256(&list);
+        put_word(&self.c, REGISTRY, &list, &be(1));
+        let mut w0 = be(kept.version);
+        w0[..20].copy_from_slice(&[0x63; 20]);
+        w0[20..24].copy_from_slice(&kept.k.to_be_bytes());
+        put_word(&self.c, REGISTRY, &e, &w0);
+        let a_k = unhex(&kept.a_k).unwrap();
+        for (i, w) in (1..).zip(a_k.chunks(32)) {
+            put_word(&self.c, REGISTRY, &add(&e, i), &w.try_into().unwrap());
+        }
+        let hash = unhex(&kept.kem_pk_hash).unwrap().try_into().unwrap();
+        put_word(&self.c, REGISTRY, &add(&e, 3), &hash);
+        code_at(&self.c, [0x63; 20], &unhex(&kept.signature).unwrap());
+        (kept, record)
+    }
+}
+
 /// `SSTORE2.writeChunks` at `slot`: one piece at `ptr`.
-fn blob(c: &Fake, slot: &W, ptr: u8, data: &[u8]) {
+pub(crate) fn blob(c: &Fake, slot: &W, ptr: u8, data: &[u8]) {
     put_word(c, REGISTRY, slot, &be(1));
     let at = [ptr; 20];
     put_word(c, REGISTRY, &scaas_ua::keccak256(slot), &pad(&at));
     code_at(c, at, data);
 }
 
-fn code_at(c: &Fake, at: [u8; 20], data: &[u8]) {
+pub(crate) fn code_at(c: &Fake, at: [u8; 20], data: &[u8]) {
     let code = [&[0u8][..], data].concat();
     c.lock().unwrap().code.insert(hex(&at), hex(&code));
 }
@@ -656,45 +759,13 @@ async fn published_request_read_and_verified() {
     let p = api.zether_anon_publish_request(t.req(1)).await.unwrap();
     assert_eq!(kem(&p.steps()), ["publish 1/1"]);
     t.send(p).await.unwrap();
-    // what the registry stores of it, from the signed request this wallet keeps
     let me_req = t.req(1);
-    let me = Me::of(&t.s, &me_req).await.unwrap();
-    let kept = me.pending(0).await.unwrap().remove(0);
-    let set = open_set(&t.s, &t.seed).unwrap();
-    let k = set.wallet.ua_key(KIND, 0, 0).unwrap();
-    let scaas_ua::wallet::KeyRef::Ua { key_data, .. } = scaas_ua::wallet::Signer::key_ref(&k)
-    else {
-        unreachable!()
-    };
-    let abi = |b: &[u8]| {
-        let mut out = [be(0x40), be(0x40 + 32 + b.len().div_ceil(32) as u64 * 32)].concat();
-        out.extend(be(b.len() as u64));
-        out.extend(b);
-        out.resize(out.len().div_ceil(32) * 32, 0);
-        out.extend(be(0));
-        out
-    };
-    blob(&t.c, &map_slot(&t.ua, &be(6)), 0x61, &abi(&key_data));
-    let r = me.record(1).unwrap();
-    let sig = standalone::sign_kem(&t.s, &me.signer, &t.seed, &r)
-        .await
-        .unwrap();
+    let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
+    let (kept, record) = t.stored(&me).await;
     let of = map_slot(&be(1), &map_slot(&t.ua, &be(27)));
-    let record = [&r.kem_pk[..], &sig].concat();
-    blob(&t.c, &map_slot(&be(1), &of), 0x62, &record);
-    let list = list_slot(&t.ua, &me.h.token());
-    let e = scaas_ua::keccak256(&list);
-    put_word(&t.c, REGISTRY, &list, &be(1));
-    let mut w0 = be(1);
-    w0[..20].copy_from_slice(&[0x63; 20]);
-    w0[20..24].copy_from_slice(&kept.k.to_be_bytes());
-    put_word(&t.c, REGISTRY, &e, &w0);
-    let word_of = |h: &str| -> W { unhex(h).unwrap().try_into().unwrap() };
-    let a_k = word_of(&kept.a_k);
-    put_word(&t.c, REGISTRY, &add(&e, 1), &a_k);
-    put_word(&t.c, REGISTRY, &add(&e, 3), &word_of(&kept.kem_pk_hash));
+    let e = scaas_ua::keccak256(&list_slot(&t.ua, 1, &me.pair.1));
     let sig = unhex(&kept.signature).unwrap();
-    code_at(&t.c, [0x63; 20], &sig);
+    let a_k: W = unhex(&kept.a_k).unwrap().try_into().unwrap();
     let got: Value = serde_json::from_str(&read().await.unwrap()).unwrap();
     let hash = me.h.kem_pk_hash(1).unwrap();
     assert_eq!(got, issue(&me.h, 1, 1, &hash).unwrap());
@@ -734,7 +805,7 @@ async fn another_request_at_the_seq_consumes_the_write() {
         let op = t.send(p).await.unwrap().op.unwrap();
         t.sent(1).await;
         let me_req = t.req(1);
-        let me = Me::of(&t.s, &me_req).await.unwrap();
+        let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
         let kept = me.pending(0).await.unwrap().remove(0);
         let state = || async { t.s.op().state(op.clone()).await.unwrap() };
         let k = if own { kept.k } else { kept.k + 1 };
@@ -761,7 +832,7 @@ async fn another_request_consumes_at_the_finalized_block() {
     let op = t.send(p).await.unwrap().op.unwrap();
     t.sent(1).await;
     let me_req = t.req(1);
-    let me = Me::of(&t.s, &me_req).await.unwrap();
+    let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
     let kept = me.pending(0).await.unwrap().remove(0);
     let row = crate::op::state::row(&t.s, &op).await.unwrap();
     t.request_views(1, (kept.version, &kept.kem_pk_hash, kept.k + 1, &kept.a_k));
@@ -862,7 +933,7 @@ async fn stopped(edit: impl Fn(&mut crate::op::state::Row)) {
     }
     // landed
     let me_req = t.req(7);
-    let me = Me::of(&t.s, &me_req).await.unwrap();
+    let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
     let kept = me.pending(0).await.unwrap().remove(0);
     t.requests(1, 7);
     t.request_views(1, (7, &kept.kem_pk_hash, kept.k, &kept.a_k));

@@ -1512,6 +1512,7 @@ impl UaPqzPoolHandles {
             pqz: self.pqz.as_deref(),
             auditor: self.auditor.as_deref(),
             payment_kem: self.payment_kem.as_deref(),
+            verified: None,
         })
     }
 }

@@ -6,8 +6,8 @@
 // Tasks 11, 13, 14 and 16 make the calls that take these
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::pool::{open_record, seal_record};
-use super::pool_store::{begin_again, get, replace, Name, Shelf};
+use super::pool_store::{begin_again, Shelf};
+use super::receive::{self, AnonDedication, Pair};
 use super::words::W;
 use crate::text::hex;
 use crate::SdkError;
@@ -16,18 +16,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// `ua-rs`'s record type of the list (ZAP-0074), under the UA's scope
-const KIND: u8 = 4;
-
-/// A dedication: `token` of the chain `chain_uid` receives under the payment KEM version `version` alone.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[serde(deny_unknown_fields)]
-pub struct ZetherAnonDedication {
-    /// `0x` hex
-    pub chain_uid: String,
-    pub token: String,
-    pub version: u64,
-}
+pub(super) const KIND: u8 = 4;
 
 /// A listed payment KEM version and what it is for this wallet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -55,17 +44,6 @@ pub enum ZetherAnonVersionUse {
     Shared,
     /// not confirmed here
     Unconfirmed,
-}
-
-/// The notice of payment by UA beside a late dedication (ARCH-POS-0031 "Payment by UA after a late dedication").
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct ZetherAnonPaymentNotice {
-    /// the version of the token's latest published request, the one payers by UA use; none: no request is published and
-    /// payment by UA is unavailable
-    pub published: Option<u64>,
-    /// a signed request that did not land yet: anyone may land it
-    pub pending: bool,
 }
 
 /// A chain's `paymentKemVersions` of the UA in the registry's order (that of publication), and the blocks its
@@ -102,7 +80,7 @@ pub(crate) struct Held {
 /// list, or, on a handle of one version (`only`), another version.
 fn checked(
     held: &Held,
-    entries: &[ZetherAnonDedication],
+    entries: &[AnonDedication],
     listed: &BTreeMap<W, Listed>,
     only: Option<u64>,
 ) -> Result<Vec<Row>, SdkError> {
@@ -146,7 +124,7 @@ impl Held {
     /// not yet confirmed here added, every other listed version shared. A version confirmed as shared stays so.
     pub(crate) fn confirm(
         &self,
-        entries: &[ZetherAnonDedication],
+        entries: &[AnonDedication],
         listed: &BTreeMap<W, Listed>,
     ) -> Result<Held, SdkError> {
         let rows = checked(self, entries, listed, None)?;
@@ -226,7 +204,7 @@ impl Held {
 
     /// The list an imported view key carries (ZAP-0087): `entries` and the versions its bytes know, confirmed by the export.
     pub(crate) fn carried(
-        entries: &[ZetherAnonDedication],
+        entries: &[AnonDedication],
         known: Option<&[u64]>,
     ) -> Result<Held, SdkError> {
         let mut out = Held {
@@ -338,77 +316,32 @@ impl Held {
     }
 }
 
-/// The notice of a token with `count` published requests, the latest under `latest`, and this wallet's signed requests
-/// `pending`, by their `seq`: one lands at the count that is its `seq` and is dead once the count passed it.
-pub(crate) fn payment_notice(
-    count: u64,
-    latest: Option<u64>,
-    pending: &[u64],
-) -> ZetherAnonPaymentNotice {
-    ZetherAnonPaymentNotice {
-        published: latest.filter(|_| count > 0),
-        pending: pending.iter().any(|seq| *seq >= count),
-    }
-}
-
-fn name() -> Name {
-    Name::Record {
-        kind: KIND,
-        key: "list".into(),
-    }
-}
-
-fn open_list(h: &ZetherPoolSpend, sealed: &str) -> Result<Held, SdkError> {
-    open_record(h, KIND, true, sealed)
-}
-
-fn seal_list(h: &ZetherPoolSpend, l: &Held) -> Result<String, SdkError> {
-    seal_record(h, KIND, true, l)
+fn pair(h: &ZetherPoolSpend) -> Pair {
+    (h.chain_uid(), h.token())
 }
 
 /// The list this wallet keeps of the UA whose items `at` holds; none kept: nothing confirmed.
 pub(crate) async fn held(at: &Shelf<'_>, h: &ZetherPoolSpend) -> Result<Held, SdkError> {
-    match get(at, &name()).await? {
-        None => Ok(Held::default()),
-        Some(sealed) => open_list(h, &sealed),
-    }
+    receive::list(at, h, &pair(h)).await
 }
 
-/// ZAP-0077's `zether_anon_dedications_confirm` on the spend handle `h` of the UA whose items `at` holds: [`Held::confirm`] of the list kept, one
-/// confirmation at a time. It names the whole list, so one whose index is refused begins again here.
+/// ZAP-0077's `zether_anon_dedications_confirm` on the spend handle `h` of the UA whose items `at` holds: [`Held::confirm`] of
+/// the list kept, one confirmation at a time. It names the whole list, so one whose index is refused begins again here.
 pub(crate) async fn confirm(
     at: &Shelf<'_>,
     h: &ZetherPoolSpend,
-    entries: &[ZetherAnonDedication],
+    entries: &[AnonDedication],
     listed: &BTreeMap<W, Listed>,
 ) -> Result<Held, SdkError> {
     begin_again(at).await?;
-    replace(at, &name(), |was| {
-        let was = was.map(|t| open_list(h, t)).transpose()?;
-        let next = was.unwrap_or_default().confirm(entries, listed)?;
-        Ok((seal_list(h, &next)?, next))
-    })
-    .await
-}
-
-/// The kept list changed by `f`, one change at a time.
-pub(crate) async fn change(
-    at: &Shelf<'_>,
-    h: &ZetherPoolSpend,
-    f: impl Fn(Held) -> Result<Held, SdkError>,
-) -> Result<(), SdkError> {
-    replace(at, &name(), |was| {
-        let was = was.map(|t| open_list(h, t)).transpose()?;
-        Ok((seal_list(h, &f(was.unwrap_or_default())?)?, ()))
-    })
-    .await
+    receive::change(at, h, &pair(h), |l: Held| l.confirm(entries, listed)).await
 }
 
 /// ZAP-0077's `zether_anon_dedications_confirm` on a view handle, `only` the version of a per-version one: the same checks
 /// against the list `held` its import carried; nothing kept, no version's status changed.
 pub(crate) fn confirm_view(
     held: &Held,
-    entries: &[ZetherAnonDedication],
+    entries: &[AnonDedication],
     listed: &BTreeMap<W, Listed>,
     only: Option<u64>,
 ) -> Result<(), SdkError> {

@@ -125,7 +125,7 @@ pub(crate) async fn front(
     let (chain_profile, _, _) = evm(sdk, chain)?;
     // the zero UA: a depositor's own counter is not this entry's
     let t = terms(sdk, chain, at.token, &[0; 32], final_block(&chain_profile)).await?;
-    let to = fee0_gateways(sdk, chain, &at.token, entry).await?;
+    let to = fee0_gateways(sdk, chain, &at.token, "zether", entry).await?;
     let reads = Op::reads(sdk, chain, "zether", key, None).await?;
     let reads = reads.with_quote(sdk, chain, key, at.token).await?;
     Ok((t, reads.with_listing(to)))
@@ -432,6 +432,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     let depositor = now.depositor(&label).filter(|d| *d == by.ua);
     let depositor = depositor.ok_or(SdkError::Argument)?;
     let record = record(&at, &now, depositor, label)?;
+    super::pool::room(sdk, &r.scan.seed).await?;
     let f = prove(
         &at,
         front.0.creator,

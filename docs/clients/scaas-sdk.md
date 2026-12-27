@@ -62,7 +62,8 @@ export call only after the user confirmed its disclosure row (the Zether pool's
 [PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)).
 On the web the [pool custody rule](#pool-web-custody) below limits that exception.
 No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
-`ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
+`ua-rs` vault, or an address of a hidden set; a request record prints only what its caller put in it that is public (ids, UAs,
+chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
 <a id="pool-web-custody"></a>**Pool secrets in the browser** (SPECIFIED, [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
@@ -423,9 +424,17 @@ request, after which nothing that
 lands has left) a written-ahead row that was never sent ends as any unsent row does; this text adds no rule for it.
 **The review field `commitment`** (controller call, the owner may override) is present on every `OFFCHAIN` debit and
 has two values, decided in `prepare` from
-configuration alone, the chain profile's verifier transport for the token, with no request: `at-send` (the built
+the configuration and the token's verifier, which is read from the chain with the other public reads and only where the chain
+profile names a signer's path, with no request to a signer: `at-send` (the built
 request: nothing that lands leaves before the send to a node) and `at-request` (the authenticated request or a store:
 the operation is public from the verdict request on, whatever the answer). It is shown before the holder confirms.
+**Where a verifier's signers are asked** (BUILT, UNAUDITED; [PQP-0097's Change](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#pqz-signers)):
+the chain profile's `pqz_signers` names each signer's UA, its endpoints and the caps its operator tells. An authenticated request goes
+there alone; `verifiers` stays the list asked `at-send`. Where it names no path for any signer of the token's verifier, a pool call
+that needs a verdict is refused `SignerPathUnconfigured` before anything is built (`NoFittingPath` where those it reaches are below
+the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
+stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain
+profile that carries it: ship it only with builds that do.
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.
@@ -481,6 +490,16 @@ A token without a list resolves to its shared auditor.
   Nothing is built then: a build without `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between
   as `PreparedStale`; prepare again with the same `rebuilds`. A row knows its payment by a tag keyed from the Zether key under a
   random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
+- **A PQZ payment** (BUILT, UNAUDITED) is built again by the same two rules: `rebuilds` of `prepare_pqz_transfer`,
+  `prepare_pqz_transfer_multi` and their compact forms, the tag keyed from the PQZ key under a label of its own. The auditor and
+  its key version are the ones read then.
+- **A rebuild with decoys** (BUILT, UNAUDITED; both families): it has the legs of the attempt it names in the same order, read from
+  that attempt's signed message, since who saw two draws would read the payees as the legs both have. It reads no list of the
+  token's accounts and draws nothing. A leg that can no longer stand, payee or decoy (it is the auditor now, or under flag 2 of a
+  Zether token its auditor is another), is `PreparedStale` before any proof, after the same requests whichever leg it is, so that
+  neither the answer nor what the nodes were asked tells the payees apart. **A new payment to the same payees then draws other
+  decoys: whoever sees both can compare them, and reads the payees as the legs both have.** The app says so before it offers one.
+  Another count of decoys is another payment: `LaneCommitted` while the earlier one holds the nonce.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
@@ -643,8 +662,33 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.
 
-**The PQZ pool's pricing and its client of a token's verifier** (BUILT on branch `pqz-pool-l4-build`, UNAUDITED; internal,
-the pool's calls are PLANNED and none calls them yet). `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
+**The PQZ pool's scans** (feature `pqz`; BUILT, UNAUDITED; the rule is
+[PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s, its Change of 2026-12-27 included).
+`pqz_anon_scan` reads the token's lists on from its checkpoint, `pqz_anon_notes` shows what is kept, and
+`pqz_anon_view_scan` / `pqz_anon_view_notes` do the same for an imported view handle. No request, of this scan or a later
+one, tells what a key read: a record, a credit or a kept note that does not read or check is its line's `waiting`, with no
+amount, and no scan deletes it. `pqz_anon_replay` is the user's own reread from position 0, on the wallet's spend handle; an
+imported view handle has none. It starts from an empty state and alone drops a received note that its whole read proves
+to be none of the pool's; a replacement opening taken earlier is kept. The SDK never starts or offers it, an app offers it
+from no line's state, and it is no remedy for a line that waits, which the majority option is. What a scan keeps names no
+note and no key in clear: where the read stands and the payment KEM keys it follows are sealed records of at most 1 MiB each,
+named from the sealed index; one that is lost or does not open is read again from position 0, whatever it held. An answer is
+refused before it is decoded when it is longer than its records can be, the next endpoint asked. Tests:
+`src/confidential/pqz_pool/scan_tests.rs` `no_request_tells_whether_a_record_reads`,
+`a_kept_note_whose_check_fails_waits_and_is_kept`, `an_unreadable_payout_stops_its_own_line_alone`,
+`the_followed_keys_fit_the_store`, `raw_store_names_no_note`.
+
+**The PQZ pool's calls that receive and spend** (feature `pqz`; BUILT, UNAUDITED; the rules are
+[PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s). A wallet that registers its UA with payment KEM
+version 1, where no registry it uses listed one before, knows that version as shared and asks for no confirmation; any other
+wallet confirms its dedications first (the Zether pool's list the same). An imported view key shows, per registered version,
+its use and whether it is `outside` the key: made from another seed of the same UA. A withdraw names its note by `position` as
+the note list showed it, compared at the first call too, before any proof. A proof handed over for a
+hidden deposit's step 2 is verified once: `ua-rs` alone says that it held, and a renewal over the same proof makes every other
+check again.
+
+**The PQZ pool's pricing and its client of a token's verifier** (BUILT, UNAUDITED; internal, under the pool's calls).
+`src/confidential/pqz_pool/gas.rs`: the measured row of a pool
 entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
 not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
 opening payout) the app's figure by name, each part of a quote its own source.
@@ -786,7 +830,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   view key, everything that signs, builds or keeps is `AnonTierRefused` there.
 - **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
   `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
-  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
+  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. The request names the note's position
+  as the note list showed it (`position`), compared at the first call too, before any proof: another one is refused as a spent
+  note is, so the same request sent twice is never a second payment. A self-relay goes by
   `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
   confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
@@ -1534,7 +1580,7 @@ another part (`Argument`); which names it is used for is pqchat-core's closed li
 them. `accept_rollback(PqChat)` stays refused (H-2).
 
 <a id="pool-manifests"></a>
-**Pool records in a profile (CLI-UPR-0019, 2026-12-15; the store's trees BUILT in `scaas-profile`, UNAUDITED: `Core::pool_get`, `pool_put_if`, `pool_delete`, `pool_list`, `pool_pages`, the re-seal; tests `tests/pool.rs` `pool_roots_survive_split_and_reseal`, `pool_records_cross_manifest_limit`, `pool_split_interrupted_reopens_previous_tree`, `pool_pages_missing_stale_substituted`, `pool_records_follow_the_item_rules`, `tests/store.rs` `pool_rows`; vectors `vectors/profile/items.json` `pool_*`; the SDK's records over them SPECIFIED).** Each ordinary wallet record of
+**Pool records in a profile (CLI-UPR-0019, 2026-12-15; the store's trees BUILT in `scaas-profile`, UNAUDITED: `Core::pool_get`, `pool_put_if`, `pool_delete`, `pool_list`, `pool_pages`, the re-seal; tests `tests/pool.rs` `pool_roots_survive_split_and_reseal`, `pool_records_cross_manifest_limit`, `pool_split_interrupted_reopens_previous_tree`, `pool_pages_missing_stale_substituted`, `pool_records_follow_the_item_rules`, `tests/store.rs` `pool_rows`; vectors `vectors/profile/items.json` `pool_*`; the SDK's records over them BUILT, UNAUDITED: `PartStore` sends an item named by 32 hex digits to the Zether tree and one named by `q` and 32 hex digits to the PQZ tree; tests `pool_records_with_user_profile` of `pool_store_tests.rs` and `pqz_pool/records_tests.rs`).** Each ordinary wallet record of
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) or
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) remains a separate
 `SecureStore` item. Index these names in separate sealed, paged trees for Zether and PQZ. The anchored

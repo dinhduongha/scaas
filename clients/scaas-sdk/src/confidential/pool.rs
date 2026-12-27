@@ -43,17 +43,19 @@ pub(crate) fn view_import(
 pub(crate) fn keys_load(transcript: &[u8]) -> Result<(), SdkError> {
     Ok(pool_keys_load(transcript)?)
 }
+pub(crate) use super::pool_shelf::open_set;
 
-/// The open set `id` names: a seed's main set, or a hidden set of this session (CLI-SDK-0004). `WalletLocked`.
-pub(crate) fn open_set(sdk: &Sdk, id: &str) -> Result<Arc<OpenSeed>, SdkError> {
-    sdk.open_seed(id).or_else(|e| {
-        sdk.hidden
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(id)
-            .map(|(_, s)| s.clone())
-            .ok_or(e)
-    })
+/// Above the bytes of any entry's calldata: its proofs are at most a few KB beside its words and its delivery.
+const CALLDATA: usize = 16 * 1024;
+
+/// `StateFull` where the operations' item has no room for the row of an operation of the set `id`, asked before its proof; a hidden
+/// set's row stays in the session.
+pub(crate) async fn room(sdk: &Sdk, id: &str) -> Result<(), SdkError> {
+    use crate::op::state;
+    match hidden_id(sdk, id)? {
+        Some(_) => Ok(()),
+        None => state::room(sdk, state::row_room(CALLDATA)).await,
+    }
 }
 
 /// The session id of the hidden set `id` names, none for a seed's main set. `WalletLocked`: neither is open.

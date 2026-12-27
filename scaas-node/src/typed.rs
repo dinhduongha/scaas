@@ -17,9 +17,12 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
 use crate::abi::IRelayFeeRouter;
+use crate::adapter::NoReading;
+use crate::mark::{self, Mark};
 use crate::metatx::{
     addr, check_mode, native, uint, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER,
 };
+use crate::submit::MetaRef;
 
 /// The envelope after `from` (`MetaTxLib.Envelope` without it); `E` in a row's fields expands to it.
 const ENV: [&str; 7] = [
@@ -920,7 +923,7 @@ fn type_string(name: &str, fields: &[(String, String)]) -> String {
 }
 
 /// `encodeData` of one value: a nested struct by its hash, an array by the hash of its words, `bytes` by its keccak.
-fn word(ty: &str, v: &Val) -> B256 {
+pub(crate) fn word(ty: &str, v: &Val) -> B256 {
     if let Some(el) = ty
         .strip_suffix("[]")
         .or_else(|| sized(ty).map(|(el, _)| el))
@@ -957,7 +960,11 @@ fn field_type(fields: &[(String, String)], n: &str) -> Option<String> {
 }
 
 /// The value of field `n` among a row's parsed `vals`, a dotted `a.b` as [`field_type`].
-fn field_val(fields: &[(String, String)], vals: &HashMap<String, Val>, n: &str) -> Option<Val> {
+pub(crate) fn field_val(
+    fields: &[(String, String)],
+    vals: &HashMap<String, Val>,
+    n: &str,
+) -> Option<Val> {
     let mut parts = n.split('.');
     let head = parts.next()?;
     let (mut ty, mut v) = (&fields[pos(fields, head)?].0, vals.get(head)?);
@@ -2408,7 +2415,13 @@ impl Typed {
     }
 }
 
-fn salted_digest(name: &str, chain_id: u64, contract: Address, chain_uid: B256, h: B256) -> B256 {
+pub(crate) fn salted_digest(
+    name: &str,
+    chain_id: u64,
+    contract: Address,
+    chain_uid: B256,
+    h: B256,
+) -> B256 {
     let sep = crate::dex::domain(name, chain_id, contract, chain_uid).separator();
     keccak256([&[0x19, 0x01][..], sep.as_slice(), h.as_slice()].concat())
 }
@@ -2487,6 +2500,8 @@ pub struct Op {
     pub enforced_until: Option<Bound>,
     /// A `gov_router` op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is the router's `mtxNonceFor(target, …)`.
     pub gov_target: Option<Address>,
+    /// The one-shot marks of an op without a `lane` ([`crate::mark`]): its own, and a relay fee's inner call's after the fee's.
+    pub marks: Vec<Mark>,
 }
 
 const OP_KEYS: [&str; 10] = [
@@ -2514,9 +2529,11 @@ fn find(
         .filter(|r| name.is_none_or(|n| r.name == n))
         .collect();
     match hits[..] {
-        [] => bail!(
+        // of another release, maybe: an operation whose nonce this build cannot find
+        [] => Err(NoReading::new(format!(
             "UNKNOWN_ENTRY: {entry:?} (contract {contract:?}, struct {name:?}) is no named entry"
-        ),
+        ))
+        .into()),
         [r] => match (contract, r.contracts) {
             (Some(c), l) => Ok((r, l.iter().find(|x| **x == c).expect("filtered"))),
             (None, [c]) => Ok((r, c)),
@@ -2543,15 +2560,68 @@ pub static SERVICE_ROW: LazyLock<Row> = LazyLock::new(|| Row {
     sent: [0; 4],
 });
 
+/// An op that this node refuses by a rule of its own though it reads: with what it says, for the read of its nonce alone.
+#[derive(Debug)]
+pub struct OpRefused {
+    pub why: String,
+    pub op: Box<Op>,
+}
+
+impl std::fmt::Display for OpRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for OpRefused {}
+
 impl Op {
+    /// The op's lane, as the node reads its nonce and its event. An op is signed for `domain_of`: its target, or for a service pull
+    /// the pulled token, whose nonce and `UAMetaTransactionExecuted` they are (spec §8).
+    pub fn meta(&self) -> Option<MetaRef> {
+        let (from, batch, nonce) = self.lane?;
+        Some(MetaRef {
+            token: self.typed.domain_of,
+            from,
+            batch,
+            nonce,
+            digest: None,
+            ua: self.row.ua(),
+            addr_nonce: self.typed.contract == "account",
+            gov_target: self.gov_target,
+        })
+    }
+
     /// `op` as job-api.md: the only way a named entry reaches a lane or the gateway. No `service` entry: [`Op::parse_with`].
     pub fn parse(op: &Value, fee_recipient: Option<Address>) -> Result<Self> {
         Self::parse_with(op, fee_recipient, &crate::service::Types::default())
     }
 
     /// [`Op::parse`] with the chain's services (`contract: "service"`, [`crate::service::op`]), on the direct path and as a
-    /// relay fee's inner call.
+    /// relay fee's inner call. An op that this build refuses to build may be one that a later release lands, so its refusal carries what
+    /// it says of its mark ([`OpRefused`], [`unbuilt`]), else it is [`NoReading`]: never that there is no operation (NODE-LANE-0009).
     pub fn parse_with(
+        op: &Value,
+        fee_recipient: Option<Address>,
+        services: &crate::service::Types,
+    ) -> Result<Self> {
+        Self::build(op, fee_recipient, services).map_err(|e| {
+            if e.is::<OpRefused>() || e.is::<NoReading>() {
+                return e;
+            }
+            let why = format!("{e:#}");
+            match unbuilt(op, services) {
+                Some(op) => OpRefused {
+                    why,
+                    op: Box::new(op),
+                }
+                .into(),
+                None => NoReading::whole(why).into(),
+            }
+        })
+    }
+
+    fn build(
         op: &Value,
         fee_recipient: Option<Address>,
         services: &crate::service::Types,
@@ -2583,7 +2653,22 @@ impl Op {
         };
         let entry = text("entry")?.ok_or_else(|| anyhow!("BAD_PAYLOAD: op.entry missing"))?;
         if entry == "mtxPayMeta" {
-            bail!("ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)");
+            let why = "ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)";
+            // it signs the payment that `mtxPay` signs
+            let mut pay = op.clone();
+            pay["entry"] = json!("mtxPay");
+            let op = match Self::parse_with(&pay, fee_recipient, services) {
+                Ok(op) => Box::new(op),
+                Err(e) => {
+                    let e = e.downcast::<OpRefused>();
+                    e.map_err(|_| NoReading::new(why))?.op
+                }
+            };
+            return Err(OpRefused {
+                why: why.into(),
+                op,
+            }
+            .into());
         }
         if text("contract")? == Some("service") {
             return crate::service::op(o, entry, services);
@@ -2606,8 +2691,8 @@ impl Op {
             }
         }
         // PTX-0040: a PQZ debit's `args`, a record or a list at any level of it, of `pqzAuth` or of `auth` as one hex string is
-        // refused alike (the verdict's below)
-        if verdict_slot(row).is_some() {
+        // refused alike (the verdict's below); ZTX-0021, ZPX-0015: a taxed Zether entry's too
+        if verdict_slot(row).is_some() || taxed(row) {
             let args = o.get("args");
             let of =
                 |(t, n): (&str, &str)| args.and_then(|a| a.get(n)).is_some_and(|v| hexed(t, v));
@@ -2709,6 +2794,7 @@ impl Op {
                 }
             );
         }
+        let mut refused = None;
         let inner = match (row.relay_fee(), o.get("call")) {
             (true, Some(c)) => {
                 if args.get("target").is_some() || args.get("callDataHash").is_some() {
@@ -2717,13 +2803,17 @@ impl Op {
                 // no `fee_recipient`: the payer hashed these bytes (`callDataHash`), the lane must not rewrite them; an unbound
                 // `relayer` / `feeRecipient` of the inner call goes as 0, which is what the client hashes (job-api.md §5.3)
                 // Fable E N-5: a nested relay fee is refused by name before the recursion, never bounded by depth alone
-                if c.get("entry")
-                    .and_then(Value::as_str)
-                    .is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
-                {
+                if names_relay_fee(c) {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
-                let c = Op::parse_with(c, None, services)?;
+                let c = match Op::parse_with(c, None, services) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let r = e.downcast::<OpRefused>()?;
+                        refused = Some(r.why);
+                        *r.op
+                    }
+                };
                 if c.row.relay_fee() {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
@@ -2768,7 +2858,9 @@ impl Op {
                 .and_then(|v| v.as_fixed_bytes().map(|x| B256::from_slice(x.0)))
                 .ok_or_else(|| anyhow!("BAD_PAYLOAD: no entryRef"))?;
             if entry_ref != id {
-                bail!("PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}");
+                refused = Some(format!(
+                    "PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}"
+                ));
             }
         }
         let (data, to) = match &inner {
@@ -2870,11 +2962,21 @@ impl Op {
             pqz_verdict,
             pqz_fee,
         };
+        let own = match (lane, row.name) {
+            (Some(_), _) => None,
+            (_, "UAWrapOrder") => a.struct_hash.map(|h| mark::of_wrap_order(domain_of, h)),
+            _ => mark::of_row(row, &a.vals, token),
+        };
+        let mut marks: Vec<Mark> = own.into_iter().collect();
+        if let Some(c) = &inner {
+            marks.extend(c.meta().as_ref().map(Mark::nonce));
+            marks.extend(c.marks.iter().cloned());
+        }
         let gov_target = match contract {
             "gov_router" => a.vals.get("target").and_then(|v| v.as_address()),
             _ => None,
         };
-        Ok(Op {
+        let op = Op {
             row,
             to,
             data: data.into(),
@@ -2883,7 +2985,184 @@ impl Op {
             valid_until,
             enforced_until,
             gov_target,
-        })
+            marks,
+        };
+        match refused {
+            Some(why) => Err(OpRefused {
+                why,
+                op: Box::new(op),
+            }
+            .into()),
+            None => Ok(op),
+        }
+    }
+}
+
+/// Whether `op` names a relay fee.
+fn names_relay_fee(op: &Value) -> bool {
+    let entry = op.get("entry").and_then(Value::as_str);
+    entry.is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
+}
+
+/// `v` without the fields that this build does not know, at any level; the type bounds the walk.
+fn known(ty: &str, v: &Value) -> Value {
+    match (ty.strip_suffix("[]"), nested(ty), v) {
+        (Some(el), _, Value::Array(a)) => a.iter().map(|x| known(el, x)).collect(),
+        (_, Some(f), Value::Object(o)) => {
+            let of = |(t, n): &(String, String)| Some((n.clone(), known(t, o.get(n)?)));
+            Value::Object(f.iter().filter_map(of).collect())
+        }
+        _ => v.clone(),
+    }
+}
+
+/// What an op that [`Op::build`] refuses says of its mark, whatever else is wrong with it: a field of another release, hex where a record
+/// belongs, a lane or a contract kind that this node does not take. Never sent: no signature, no digest, `data` for its selector
+/// alone. `None`: no entry of this build, or none that says one mark, whichever of its structs and contracts it is.
+fn unbuilt(op: &Value, services: &crate::service::Types) -> Option<Op> {
+    let text = |k: &str| op.get(k).and_then(Value::as_str);
+    let token = addr(text("token")?).ok()?;
+    let (contract, name) = (text("contract"), text("struct"));
+    if contract == Some("service") {
+        let args = op.get("args")?;
+        let pull = addr(args.get("pullToken")?.as_str()?).ok()?;
+        let t = parse(
+            "UAMetaTransfer",
+            &known("UAMetaTransfer", args.get("t")?),
+            "t",
+        )
+        .ok()?;
+        let lane = Some(payment_lane(&t)?);
+        return Some(Op::of_marks(&SERVICE_ROW, "service", token, pull, lane));
+    }
+    let entry = text("entry").filter(|e| !e.is_empty())?;
+    let rows = rows().iter().filter(|r| r.entry == entry);
+    let mut read = rows
+        .filter(|r| name.is_none_or(|n| r.name == n))
+        .flat_map(|r| r.contracts.iter().map(move |c| (r, *c)))
+        .filter(|(_, c)| contract.is_none_or(|x| x == *c))
+        .map(|(row, c)| unbuilt_row(op, row, c, token, services));
+    let first = read.next()??;
+    let marks = |op: &Op| {
+        let own = op.meta().as_ref().map(Mark::nonce);
+        own.into_iter()
+            .chain(op.marks.iter().cloned())
+            .collect::<Vec<_>>()
+    };
+    read.all(|x| x.is_some_and(|x| marks(&x) == marks(&first)))
+        .then_some(first)
+}
+
+/// [`unbuilt`] of one row on one contract kind.
+fn unbuilt_row(
+    op: &Value,
+    row: &'static Row,
+    contract: &'static str,
+    token: Address,
+    services: &crate::service::Types,
+) -> Option<Op> {
+    let args = op.get("args");
+    let arg = |n: &str| args.and_then(|a| a.get(n));
+    // a pay's signed payment as `args.t`, as `Op::build` takes it
+    let t = arg("t").filter(|_| pos(&row.fields, "t").is_none());
+    let envelope = match (op.get("envelope"), t) {
+        (Some(_), Some(_)) => return None,
+        (e, t) => e.or(t),
+    };
+    let mut vals = HashMap::new();
+    for (ty, n) in &row.fields {
+        let v = match n.as_str() {
+            n if row.enveloped && (n == "from" || ENV.contains(&n)) => {
+                envelope.and_then(|e| e.get(n))
+            }
+            "payment" => t.or(arg("payment")),
+            n => arg(n),
+        };
+        if let Some(Ok(v)) = v.map(|v| parse(ty, &known(ty, v), n)) {
+            vals.insert(n.clone(), v);
+        }
+    }
+    let lane = match row.enveloped {
+        true => lane_of(&vals),
+        false => vals.get("payment").and_then(payment_lane),
+    };
+    let domain_of = match extras(row).iter().any(|x| x.0 == "underlying") {
+        true => addr(arg("underlying")?.as_str()?).ok()?,
+        false => token,
+    };
+    let own = match lane {
+        Some(_) => None,
+        // the order's hash, which a field unknown here is part of
+        None if row.name == "UAWrapOrder" || row.entry == "mtxLiquidity" => return None,
+        None => mark::of_row(row, &vals, token),
+    };
+    if lane.is_none() && own.is_none() && !mark::no_mark(row.entry) {
+        return None;
+    }
+    let mut out = Op::of_marks(row, contract, token, domain_of, lane);
+    out.marks.extend(own);
+    // the nonce of a derived subject is kept by target
+    if contract == "gov_router" && pos(&row.fields, "target").is_some() {
+        out.gov_target = Some(vals.get("target")?.as_address()?);
+    }
+    let until = match vals.get("payment").and_then(Val::as_tuple) {
+        Some(p) => p.get(6).and_then(Val::as_uint),
+        None => vals.get("validUntil").and_then(Val::as_uint),
+    };
+    if let Some((until, _)) = until {
+        out.valid_until = until.saturating_to();
+        out.enforced_until = Some(Bound::Time(out.valid_until));
+    }
+    if row.relay_fee() {
+        // the fee's nonce alone does not say how the call ended
+        let call = op.get("call").filter(|c| !names_relay_fee(c))?;
+        let call = match Op::parse_with(call, None, services) {
+            Ok(c) => c,
+            Err(e) => *e.downcast::<OpRefused>().ok()?.op,
+        };
+        out.marks.extend(call.meta().as_ref().map(Mark::nonce));
+        out.marks.extend(call.marks);
+        out.data = call.data;
+    }
+    Some(out)
+}
+
+impl Op {
+    /// An op for the read of its marks alone.
+    fn of_marks(
+        row: &'static Row,
+        contract: &'static str,
+        to: Address,
+        domain_of: Address,
+        lane: Option<(B256, U256, U256)>,
+    ) -> Self {
+        let typed = Typed {
+            contract,
+            domain_of,
+            struct_hash: None,
+            lane_hash: None,
+            signer: None,
+            payee: None,
+            digest: None,
+            derived_signer: false,
+            derived_side: false,
+            pay_meta_len: 0,
+            pqz_parties: vec![],
+            pqz_auditor: false,
+            pqz_verdict: None,
+            pqz_fee: None,
+        };
+        Self {
+            row,
+            to,
+            data: row.selector.to_vec().into(),
+            typed,
+            lane,
+            valid_until: u64::MAX,
+            enforced_until: None,
+            gov_target: None,
+            marks: vec![],
+        }
     }
 }
 
@@ -3121,10 +3400,15 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
     row.plan.iter().position(|t| *t == Tok::Verdict)
 }
 
+/// A taxed payment of a confidential family, from a balance or from a pool.
+pub fn taxed(row: &Row) -> bool {
+    matches!(row.entry, "mtxConfidentialPayWithTax" | "mtxPoolPayWithTax")
+}
+
 /// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field; `a.b`: member
 /// `b` of the struct `a`) with its type.
 pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
-    if let Some((head, member)) = name.split_once('.') {
+    if let Some((head, member)) = name.rsplit_once('.') {
         let (ty, v) = arg_of(row, vals, head)?;
         let f = nested(&ty)?;
         let i = pos(f, member)?;
@@ -3175,20 +3459,21 @@ pub mod testkit {
     use super::*;
 
     /// Fable E N-6: a fake RPC's answer to `eip712Domain()` (`input`, `0x` hex) on `to`: the vector's token kinds by address
-    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; `None` for another call.
+    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; and to `kind()`, that family's regulated kind;
+    /// `None` for another call.
     pub fn domain_answer(input: &str, to: Address) -> Option<String> {
-        let sel = format!(
-            "0x{}",
-            alloy::hex::encode(crate::abi::IToken::eip712DomainCall::SELECTOR)
-        );
-        if !input.starts_with(&sel) {
+        let asks = |sel: [u8; 4]| input.starts_with(&format!("0x{}", alloy::hex::encode(sel)));
+        let (kind, number) = match to.0[19] {
+            0xa2 if to.0[0] == 0x5c => ("zether", 10),
+            0xa3 if to.0[0] == 0x5c => ("pqz", 12),
+            _ => ("token", 8),
+        };
+        if asks(crate::abi::IToken::kindCall::SELECTOR) {
+            return Some(format!("{:#x}", B256::from(U256::from(number))));
+        }
+        if !asks(crate::abi::IToken::eip712DomainCall::SELECTOR) {
             return None;
         }
-        let kind = match to.0[19] {
-            0xa2 if to.0[0] == 0x5c => "zether",
-            0xa3 if to.0[0] == 0x5c => "pqz",
-            _ => "token",
-        };
         let r = crate::abi::IToken::eip712DomainReturn {
             fields: alloy::primitives::FixedBytes([0x1f]),
             name: domain_name(kind).expect("a token kind").into(),
@@ -3509,6 +3794,10 @@ pub mod testkit {
             *n += 1;
             if let Some(el) = ty.strip_suffix("[]") {
                 return json!([sample(el, n)]);
+            }
+            if let Some((el, len)) = ty.strip_suffix(']').and_then(|t| t.split_once('[')) {
+                let len: usize = len.parse().unwrap();
+                return (0..len).map(|_| sample(el, n)).collect();
             }
             if let Some(f) = nested(ty) {
                 return Value::Object(f.iter().map(|(t, k)| (k.clone(), sample(t, n))).collect());
@@ -5494,6 +5783,61 @@ mod tests {
             for k in ["zether", "pqz"] {
                 let (r, kind) = find(e, Some(k), None).unwrap();
                 assert_eq!((r.entry, kind, r.contracts), (e, k, &[k][..]), "{e}");
+            }
+        }
+    }
+
+    /// NODE-LANE-0009: an op with a field of another release is refused with the mark it still names; one that names two marks, or whose
+    /// mark hashes what this build does not know, is no reading. Neither says that there is no operation.
+    #[test]
+    fn a_refused_op_says_its_mark_or_that_it_has_no_reading() {
+        let v = vectors();
+        let further = |mut op: Value| {
+            op["args"]["further"] = json!("1");
+            op
+        };
+        let without = |mut op: Value, at: &str, k: &str| {
+            let o = op.pointer_mut(at).unwrap().as_object_mut().unwrap();
+            o.remove(k).unwrap();
+            op
+        };
+        let of = |name: &str, kind: &str| op_of(name, kind, &v).unwrap();
+        // both rows of the entry read: the envelope's lane, and the account's own count
+        let own = of("ZetherSetRollOverMode", "zether");
+        let mut both = of("UASetRollOverMode", "zether");
+        both["args"]["modeNonce"] = own["args"]["modeNonce"].clone();
+        both["args"]["mode"] = own["args"]["mode"].clone();
+        let two = without(both.clone(), "", "struct");
+        let fee = {
+            let sub = json!({"from": format!("{:#x}", B256::repeat_byte(1)), "payee": format!("{:#x}", B256::repeat_byte(2)),
+                "value": "1", "batch": "0", "nonce": "0", "validUntil": "1800000300", "relayer": format!("{:#x}", Address::ZERO)});
+            let token = format!("{:#x}", Address::repeat_byte(3));
+            json!({"entry": "mtxRelayFee", "contract": "token", "token": token, "args": sub, "call": further(of("UABurn", "token"))})
+        };
+        let mut nested = fee.clone();
+        nested["call"] = fee.clone();
+        let cancel = of("UACancelNonceFor", "gov_router");
+        let liquidity = json!({"entry": "mtxLiquidity", "contract": "dex",
+            "token": format!("{:#x}", Address::repeat_byte(4)), "args": {"p": {}, "interactions": []}});
+        for (op, marks) in [
+            (further(of("UABurn", "token")), 1),
+            (further(both), 1),
+            (further(own), 1),
+            (fee, 2),
+            (further(cancel.clone()), 1),
+            (two, 0),
+            (nested, 0),
+            (without(further(cancel), "/args", "target"), 0),
+            (further(of("UAWrapOrder", "token")), 0),
+            (liquidity, 0),
+        ] {
+            let e = Op::parse(&op, FEE).unwrap_err();
+            match e.downcast_ref::<OpRefused>() {
+                Some(r) => {
+                    let read = r.op.marks.len() + usize::from(r.op.meta().is_some());
+                    assert_eq!(read, marks, "{op}: {e:#}");
+                }
+                None => assert!(marks == 0 && e.is::<NoReading>(), "{op}: {e:#}"),
             }
         }
     }

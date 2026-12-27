@@ -198,7 +198,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "delivery.rs",
         "vectors_seal_k",
-        "l.seal(&req,t,note.note(),anchor,id)",
+        "ifbeta!=u8::from(note.beta){letmutplain=Note{k,..note.note()}.plain();plain[8]=beta;(d.kem_ct,d.sealed_note)=kdf::seal(FAMILY,&req.kem_pk,&[3;32],&[5;32],&t.chain_uid,&t.token,&be(anchor),&plain,)?;}Ok(d)",
     ),
     (
         "delivery.rs",
@@ -281,12 +281,12 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "read.rs",
         "pool_index_seal",
-        "store_seal::seal_index(&*l.record_key()?,&aad,plain)",
+        "store_seal::seal_index(&*l.record_key(scope)?,&aad,plain)",
     ),
     (
         "read.rs",
         "pool_index_open",
-        "store_seal::open_index(&*l.record_key()?,&aad,s)",
+        "store_seal::open_index(&*l.record_key(scope)?,&aad,s)",
     ),
     (
         "read.rs",

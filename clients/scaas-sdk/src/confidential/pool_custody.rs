@@ -6,10 +6,11 @@
 //! a version. The public calls (L6 Task 24) take the record by its named fields and read the `msig`, its structures and its
 //! members' keys themselves, at one final block ([`Read`]): no caller hands a member set. UNAUDITED.
 use super::pool::{free, json_bytes, open_record, seal_record, spend, Door};
-use super::pool_deposit::{stated, At, ZetherAnonGroupDeposit, ZetherAnonPayeeTerms};
+use super::pool_deposit::{stated, At, ZetherAnonGroupDeposit};
 use super::pool_read::terms;
 use super::pool_store::{put, stored, Name, Scope, Shelf};
 use super::pool_view::ZetherAnonViewKey;
+use super::receive::AnonPayeeTerms;
 use super::words::W;
 use crate::op::{addr20, evm, final_block, unhex, Key, KeyRef};
 use crate::text::hex;
@@ -65,7 +66,7 @@ pub struct ZetherAnonCustodyDeposit {
     pub denomination: String,
     /// the payee's five terms, as this device shows them; none: the `msig` itself
     #[serde(default)]
-    pub payee: Option<ZetherAnonPayeeTerms>,
+    pub payee: Option<AnonPayeeTerms>,
     pub valid_until_block: u64,
     /// what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
     pub built: ZetherAnonGroupDeposit,

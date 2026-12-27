@@ -9,6 +9,7 @@ use super::*;
 use crate::tax::fit::TaxFitOffer;
 use crate::{GasBase, GasLine, GasRows};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
+use serde_json::json;
 
 fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
     GasBase {

@@ -1,0 +1,9 @@
+# 27 mutants at commit 3366b64e2 (name | outcome | test)
+door-renewal-on-any-reason | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::deposit::tests::a_step_two_at_a_door_is_renewed_there_alone
+renewal-posts-the-lapsed-verdict | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::deposit::tests::a_step_two_at_a_door_is_renewed_there_alone
+dead-frees-its-relayer | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::relay::tests::a_dead_job_builds_no_first_spend_and_ends_no_obligation
+build-after-dead | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::relay::tests::a_dead_job_builds_no_first_spend_and_ends_no_obligation
+retry-hands-the-residual-for-a-chosen-change | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::relay::tests::chosen_change_refused_when_a_fee_changes_it
+bundle-not-compared-with-held-key | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::withdraw::tests::a_hidden_payout_asks_a_bundle_and_the_held_key
+handoff-of-a-spent-note-signed | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::ragequit::tests::a_handoff_is_held_to_state_and_the_confirmed_terms
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

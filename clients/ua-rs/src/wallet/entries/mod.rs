@@ -171,7 +171,7 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
-pub use unsigned::{unsigned_entry, unsigned_rows, UnsignedRow};
+pub use unsigned::{unsigned_entry, unsigned_id, unsigned_rows, UnsignedRow};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {
@@ -211,14 +211,18 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
 /// `eip712`'s).
 #[cfg(feature = "pqz")]
-const POOL_ABI: [(&str, &str); 12] = [
+const POOL_ABI: [(&str, &str); 19] = [
     (
         "PqzPoolOutput",
         "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
     ),
     ("PqzPoolLink", "bytes u,bytes v"),
+    ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
     ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+    ("PqzVerifySingle", "PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
+    ("PqzVerifyMulti", "PqzMultiArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
+    ("PqzVerifyTax", "PqzPayWithTaxArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"),
     ("PqzVerifyDepositHidden", "PqzTransferArgs t,PqzPoolDigest commitment,PqzPoolDelivery delivery"),
     ("PqzVerifyRagequit", "PqzPoolRagequit r,PqzPoolOutput out"),
     ("PqzVerifyNoteIn", "PqzPoolNoteIn n"),
@@ -227,6 +231,10 @@ const POOL_ABI: [(&str, &str); 12] = [
     ("PqzVerifyHidden", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
     ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
     ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
+    ("PqzVerifyPayWithTax", "PqzPoolPayWithTax b,PqzPoolTaxOutput out"),
+    // VS-0032: a request row's `signedForm`, `MetaTxLib.UAEnvelope` in it
+    ("PqzRowEnvelope", "bytes32 from,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient"),
+    ("PqzRowSignedForm", "PqzRowEnvelope envelope,UASig auth"),
     ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
 ];
 
@@ -656,6 +664,22 @@ pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
         .collect::<Result<_>>()?;
     let tys: Vec<String> = tys.iter().map(|t| t.to_string()).collect();
     seq(&tys, &parsed)
+}
+
+/// The calldata of `name(tys...)` over `vals`, each parsed strictly as [`abi_encode`]'s.
+#[cfg(feature = "pqz")]
+pub(crate) fn abi_call(name: &str, tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
+    let abi: Vec<String> = tys.iter().map(|t| abi_type(t)).collect::<Result<_>>()?;
+    let sel = keccak256(format!("{name}({})", abi.join(",")).as_bytes());
+    let mut out = sel.get(..4).ok_or(Error::Argument)?.to_vec();
+    out.extend(abi_encode(tys, vals)?);
+    Ok(out)
+}
+
+/// The fields `(type, name)` of the struct `ty`.
+#[cfg(feature = "pqz")]
+pub(crate) fn abi_fields(ty: &str) -> Result<Vec<(String, String)>> {
+    fields_of(nested(ty).ok_or(Error::Argument)?)
 }
 
 // --- canonical JSON (the node's `to_json`) ---

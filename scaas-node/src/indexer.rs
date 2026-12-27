@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use alloy::eips::{BlockId, RpcBlockHash};
 use alloy::network::TransactionBuilder;
-use alloy::primitives::{b256, keccak256, Address, B256};
+use alloy::primitives::{b256, Address, B256};
 use alloy::providers::{DynProvider, Provider};
 use alloy::rpc::types::{Filter, Log, TransactionRequest};
 use alloy::sol_types::{SolCall, SolEvent};
@@ -1245,7 +1245,7 @@ async fn entry_auditor(
         // Zether answers the key: its UA is `ZetherTypes.toUA`
         let key = auditor_view(p, state, token, L::auditorKeyOfCall { entryRef: entry }).await?;
         match key.filter(|k| !k.is_empty()) {
-            Some(k) => keccak256([&keccak256("scaas.ua.zether-bls12381.v1")[..], &k[..]].concat()),
+            Some(k) => crate::guard::zether_ua(&k),
             None => B256::ZERO,
         }
     };
@@ -1465,7 +1465,7 @@ pub async fn step_health(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy::primitives::{Address, LogData, B256, U256};
+    use alloy::primitives::{keccak256, Address, LogData, B256, U256};
 
     fn log_of(data: LogData) -> Log {
         Log {

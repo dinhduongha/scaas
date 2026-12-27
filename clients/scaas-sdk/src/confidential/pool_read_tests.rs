@@ -226,12 +226,17 @@ pub(crate) fn get(c: &Fake, who: &str, slot: &W) -> W {
 
 /// The UA registry lists these payment KEM versions of family 1 for `ua`, each under its key's hash, at the pin's rows.
 pub(crate) fn publish(c: &Fake, ua: &W, listed: &[(u64, W)]) {
+    publish_in(c, 1, ua, listed);
+}
+
+/// The same in `family`.
+pub(crate) fn publish_in(c: &Fake, family: u64, ua: &W, listed: &[(u64, W)]) {
     let p = read_json("evm/test/v2/layout/namespaces.json")["uaStore"].clone();
     let of = |label: &str| {
         let i = p["labels"].as_array().unwrap().iter();
         let i = i.enumerate().find(|(_, l)| *l == label).unwrap().0;
         let base = be(p["slots"][i].as_u64().unwrap());
-        map_slot(&be(1), &map_slot(ua, &base))
+        map_slot(&be(family), &map_slot(ua, &base))
     };
     let (list, hash) = (of("payKemList[U][1].length"), of("payKemHash[U][1][7]"));
     put(c, REGISTRY, &list, &be(listed.len() as u64));
@@ -378,6 +383,8 @@ pub(crate) async fn sdk_with(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],

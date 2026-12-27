@@ -6,6 +6,7 @@
 //! once (spec §12).
 use crate::{Fail, Globals};
 use scaas_rpc::{Class, Policy};
+use scaas_sdk::config::PqzSignerConfig;
 use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, FamilyParams, Finality, ListedDex, ListedToken,
@@ -161,6 +162,9 @@ struct ChainProfileRow {
     verifiers: Vec<Ep>,
     #[serde(default)]
     verifier_policy: Pol,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097)
+    #[serde(default)]
+    pqz_signers: Vec<PqzSigner>,
     #[serde(default)]
     dexes: Vec<ListedDex>,
     #[serde(default)]
@@ -188,6 +192,17 @@ struct PoolRow {
     transcript: Vec<Ep>,
     transcript_sha256: String,
     valid_blocks: Option<Vec<u64>>,
+}
+
+/// [`scaas_sdk::PqzSignerConfig`]: a cap left out is the SDK's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PqzSigner {
+    ua: String,
+    endpoints: Vec<Ep>,
+    sig_max: Option<u32>,
+    request_max_secs: Option<u64>,
+    valid_max_secs: Option<u64>,
 }
 
 fn yes() -> bool {
@@ -349,6 +364,15 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
             max_valid_secs: p.max_valid_secs,
             verifiers: eps(p.verifiers),
             verifier_policy: pol(p.verifier_policy),
+            pqz_signers: (p.pqz_signers.into_iter())
+                .map(|s| PqzSignerConfig {
+                    ua: s.ua,
+                    endpoints: eps(s.endpoints),
+                    sig_max: s.sig_max,
+                    request_max_secs: s.request_max_secs,
+                    valid_max_secs: s.valid_max_secs,
+                })
+                .collect(),
             dexes: p.dexes,
             wrappers: p.wrappers,
             l1_fee: p.l1_fee,
@@ -525,6 +549,28 @@ mod tests {
             let r = parse_chain_profiles(&with(&bad));
             assert_eq!(code(r), "ChainProfilesRefused", "{bad}");
         }
+    }
+
+    /// PQP-0097: `pqz_signers` is read by name, a cap left out is the SDK's, an unknown key is refused; a chain profile without it opens.
+    #[test]
+    fn profile_without_signers_opens() {
+        assert!(parse_chain_profiles(P).unwrap()[0].pqz_signers.is_empty());
+        let with = |caps: &str| {
+            let ua = "ab".repeat(32);
+            let s = format!(
+                r#""pqz_signers":[{{"ua":"0x{ua}","endpoints":[{{"url":"https://v.example","label":"v"}}]{caps}}}],"finality":"Finalized""#
+            );
+            P.replace(r#""finality":"Finalized""#, &s)
+        };
+        let p = parse_chain_profiles(&with(r#","valid_max_secs":240"#)).unwrap();
+        let s = &p[0].pqz_signers[0];
+        assert_eq!(s.endpoints[0].url, "https://v.example");
+        assert_eq!(
+            (s.sig_max, s.request_max_secs, s.valid_max_secs),
+            (None, None, Some(240))
+        );
+        let bad = with(r#","valid_max":240"#);
+        assert_eq!(code(parse_chain_profiles(&bad)), "ChainProfilesRefused");
     }
 
     #[test]

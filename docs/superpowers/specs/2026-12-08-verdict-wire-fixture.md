@@ -224,7 +224,8 @@ and its result ([VS-0001](2026-11-30-pqz-verifier-service.md#VS-0001),
 VWF-0002 to VWF-0005 and read under VWF-0006 to VWF-0010, in both encodings
 ([VS-0007](2026-11-30-pqz-verifier-service.md#VS-0007)). The semantic vectors that
 [VS-0080](2026-11-30-pqz-verifier-service.md#VS-0080) plans (`requestId`, digests, authentication) stay that rule's;
-this spec adds no second file for them and does not restate them. SPECIFIED.
+this spec adds no second file for them and does not restate them. SPECIFIED. The file holds op 17's
+request row, `payWithTax/relayer` ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063); 2026-12-26, BUILT).
 
 ## 8. Tests that can fail
 

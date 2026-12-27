@@ -31,7 +31,7 @@ TASKS["10"] = [
                 "                        },\n"
                 "                    };\n"
                 "                    let next = cx.sdk()?.admin().zether_anon_exclude(again).await?;\n"
-                "                    let scaas_sdk::admin::zether_anon::ZetherAnonExclusion::Router(p) = next else {\n"
+                "                    let scaas_sdk::admin::exclusion::AnonExclusion::Router(p) = next else {\n"
                 "                        return Err(SdkError::PreparedStale.into());\n"
                 "                    };\n"
                 "                    let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;\n"

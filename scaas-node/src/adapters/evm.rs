@@ -160,6 +160,11 @@ impl ChainAdapter for EvmAdapter {
         self.guard.load_services(&self.chains[0]).await
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = self.guard.work(job, self.fee_recipient);
+        w.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     fn refresh_tokens(&self, nc: &crate::external_pull::NodeConfig) {
         if let Ok(mut t) = self.tokens.write() {
             *t = nc
@@ -177,13 +182,15 @@ impl ChainAdapter for EvmAdapter {
     }
 
     /// Fable E N-1: the `Submitter`'s classifier ([`guard::revert_verdict`]); a job that does not parse is `dead` as built.
+    /// Whether the job was sent is the runner's to know (`claim_end`): `dead` here is the refusal alone, and a nonce the contract does
+    /// not answer is left to it.
     /// Fable recheck 5 R5-1: a `dead` read while a failover endpoint answered is back in the queue (`FAILOVER_ANSWER`).
     async fn revert_verdict(&self, job: &Job, reason: String) -> guard::Verdict {
         let (Ok(w), Ok(chain)) = (self.guard.work(job, self.fee_recipient), self.lane(0)) else {
             return guard::Verdict::Dead(format!("simulation: {reason}"));
         };
         let mark = chain.failover_answers();
-        match guard::revert_verdict(chain, &w, reason).await {
+        match guard::revert_verdict(chain, &w, reason, None).await {
             guard::Verdict::Dead(r) if chain.failover_answers() != mark => {
                 guard::Verdict::Requeue(failover_answer(&r))
             }

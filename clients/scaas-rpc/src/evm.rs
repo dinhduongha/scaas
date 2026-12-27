@@ -399,12 +399,20 @@ impl EvmPool {
         }
     }
 
-    /// One `eth_call` (with `from` and `gas` when given), classified.
-    pub async fn call_tx(&self, tx: TransactionRequest) -> Result<Bytes, SimError> {
+    /// One `eth_call` at `at` (with `from` and `gas` when given), classified. alloy's own default is `pending`, the state with the pool's
+    /// transactions in it, so the caller names the block.
+    pub async fn call_tx(
+        &self,
+        tx: TransactionRequest,
+        at: BlockNumberOrTag,
+    ) -> Result<Bytes, SimError> {
         let d = self.decode;
         self.read_within(false, |p| {
             let tx = tx.clone();
-            async move { p.call(tx).await.map_err(|e| classify_with(&e, d)) }
+            async move {
+                let out = p.call(tx).block(at.into()).await;
+                out.map_err(|e| classify_with(&e, d))
+            }
         })
         .await
         .map(|(b, _)| b)
@@ -440,9 +448,11 @@ impl EvmPool {
             let tx = tx.clone();
             async move {
                 p.call(tx.clone())
+                    .pending()
                     .await
                     .map_err(|e| classify_sim_with(&e, d))?;
                 p.estimate_gas(tx)
+                    .pending()
                     .await
                     .map_err(|e| classify_sim_with(&e, d))
             }
@@ -1177,6 +1187,16 @@ impl EvmPool {
             .map(|e| e.source_id())
             .collect();
         self.pool.accepts(&ids, by, purpose)
+    }
+
+    /// The source a scan's next key read starts at ([`Pool::next_source`]).
+    pub fn next_source(
+        &self,
+        asked: &[Vec<usize>],
+        silent: Option<usize>,
+        purpose: Purpose,
+    ) -> Result<Option<Vec<usize>>, RpcError> {
+        self.pool.next_source(asked, silent, purpose)
     }
 
     /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).

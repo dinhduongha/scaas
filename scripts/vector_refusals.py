@@ -395,6 +395,21 @@ TABLE = [
         }
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
     ],
+    *[
+        # pqz-pool L4 (VS-0007, VS-0032): changes of a request no direct call and no store row is made of; the two builders have no door
+        {
+            "file": f"pqz-pool/{s}/typed-signer.json",
+            "path": "verifyFormRefusals",
+            "class": "refusal",
+            "fields": {"error": vocab(accepted=ABSENT)},
+            "readers": readers(
+                "tests/pqz_pool_verify_request.rs::form_refusals",
+                "test/pqz-pool-signed.test.js::the direct calls and store rows that are refused",
+                *([NONE] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
     {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",
