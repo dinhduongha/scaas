@@ -4,7 +4,9 @@
   `IZetherToken`, in module Z on kinds 2, 3, 10 and 11 (bodies in `ZetherLayer`);
 - PFS-0009: `pqzShieldPayers` of `IPqzToken`, in module Q on kinds 4, 5, 12 and 13 (body in `PqzLayer`);
 - PFS-0011: `taxedEntry` of `IPqzTaxedPayment` returns the landing beside the blob's record, on kinds 12 and 13;
-- PFS-0015: `verifierFeeVersion` and `verifierFeeAt` of `IPqzToken`, in module Q; `taxedFeeOf` goes.
+- PFS-0015: `verifierFeeVersion` and `verifierFeeAt` of `IPqzToken`, in module Q; `taxedFeeOf` goes;
+- PFS-0023: `operatorRefOf` of `IRegulatedToken` on the six regulated kinds, in module W beside `operatorTransfer`; `legOf` of
+  the wrapped kinds returns the reason of `disableWrap` too.
 Idempotent; no other row moves. Selectors by `cast sig`.
 usage (from smartcontracts/evm): python3 script/modules/add_payment_state.py; then gen_faces.py. UNAUDITED tooling."""
 
@@ -73,14 +75,26 @@ def row(where, name, types, params, returns):
     }
 
 
+def place(k, new, before, replaced=frozenset()):
+    gone = {r["name"] for r in new} | replaced
+    at = next(i for i, e in enumerate(E["kinds"][k]) if e["name"] in gone or e["name"] == before)
+    kept = [e for e in E["kinds"][k] if e["name"] not in gone]
+    E["kinds"][k] = kept[:at] + new + kept[at:]
+
+
 E = json.load(open(PATH))
 for scheme, where, before, replaced, views in TABLE:
     new = [row(where, *v) for v in views]
-    gone = {r["name"] for r in new} | replaced
     for k in (f"{w}{scheme}{r}Token" for w in ("Normal", "Wrapped") for r in ("", "Regulated")):
-        at = next(i for i, e in enumerate(E["kinds"][k]) if e["name"] in gone or e["name"] == before)
-        kept = [e for e in E["kinds"][k] if e["name"] not in gone]
-        E["kinds"][k] = kept[:at] + new + kept[at:]
+        place(k, new, before, replaced)
+REF = ("operatorRefOf", "bytes32", ["bytes32 account"], "bytes32 _p0")
+for k in (f"{w}{s}RegulatedToken" for w in ("Normal", "Wrapped") for s in ("", "Zether", "Pqz")):
+    place(k, [row(("RegulatedBase", "IRegulatedToken", "regulated", "W"), *REF)], "operatorTransfer")
+LEG = "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason"
+for k, rows in E["kinds"].items():
+    for e in rows:
+        if e["name"] == "legOf":
+            e["returns"] = LEG
 VIEW = "IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing"
 for k in ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"):
     next(e for e in E["kinds"][k] if e["name"] == "taxedEntry")["returns"] = f"address blob, {VIEW}"

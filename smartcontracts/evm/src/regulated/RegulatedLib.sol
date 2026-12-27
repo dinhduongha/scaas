@@ -55,11 +55,12 @@ library RegulatedLib {
         address complianceRegistry; // +0
         uint8 controls;
         uint64 pausedUntil;
+        uint8 pauseAct;
         uint64 requiredFlags; // +1
         uint64 deniedFlags;
         uint64 pauseCooldownUntil;
         bytes32 termsHash; // +2
-        mapping(bytes32 account => IRegulatedToken.FreezeState) freezes; // +3
+        mapping(bytes32 account => FreezeRecord) freezes; // +3
         mapping(bytes32 recordId => IRegulatedToken.OrderRecord) orders; // +4
         bytes32 taxRecipient; // +5 (pay-meta-tax spec §6.2)
         IRegulatedToken.TaxRate taxRate; // +6
@@ -84,6 +85,25 @@ library RegulatedLib {
         mapping(uint16 version => MinAmtRow) minAmtRows; // +14
         mapping(uint16 version => FeeFloorsRow) feeFloorsRows; // +15
         mapping(uint16 version => TaxRateRow) taxRateRows; // +16
+        // PFS-0023: the latest reference of an act that has no record of its own
+        bytes32 pauseRef; // +17
+        mapping(bytes32 account => bytes32) operatorRefs; // +18: by the account debited
+    }
+
+    /// @dev PFS-0023: the act a freeze record's or the pause's reference belongs to; 0: none yet.
+    uint8 internal constant ACT_SET = 1;
+    uint8 internal constant ACT_ENDED = 2;
+    uint8 internal constant ACT_REVOKED = 3;
+
+    /// @dev Three slots: a `until ‖ episodeStart ‖ issuerCooldownUntil ‖ recordBacked ‖ refAct`, b, and c the latest act's reference.
+    struct FreezeRecord {
+        uint64 until;
+        uint64 episodeStart;
+        uint64 issuerCooldownUntil;
+        bool recordBacked;
+        uint8 refAct;
+        bytes32 recordId;
+        bytes32 ref;
     }
 
     /// @dev PTX-0006: a class's terms, the pending ones with their `eta` (0: none), its retirement time (0: none). Three slots.
@@ -131,7 +151,7 @@ library RegulatedLib {
     // ------------------------------------------------------------------ the checks (spec §3.2), inlined by the token
 
     /// @notice `F(a)`: bit 5 in `controls`, `until > now`, a record-backed freeze only while `RECORD` is in `controls`,
-    ///         and a live issuer root of bit 5 (spec §3.6). An unfrozen holder costs the hot slot and `FreezeState.a`.
+    ///         and a live issuer root of bit 5 (spec §3.6). An unfrozen holder costs the hot slot and the freeze record's first.
     function frozen(bytes32 a) internal view returns (bool) {
         RegulatedStorage storage r = $();
         uint8 c = r.controls;
@@ -148,7 +168,7 @@ library RegulatedLib {
 
     /// @dev `frozen(a)` of spec §3.3: `F(a)` without the bit-5 and root terms; a record-backed freeze counts only while
     ///      `RECORD` is in `controls` (T8), so T1 may replace one that no longer counts.
-    function _counts(IRegulatedToken.FreezeState storage s, uint8 c) private view returns (bool) {
+    function _counts(FreezeRecord storage s, uint8 c) private view returns (bool) {
         return s.until > block.timestamp && (!s.recordBacked || c & C_RECORD != 0);
     }
 
@@ -396,7 +416,7 @@ library RegulatedLib {
         _target(account);
         if (ref == 0) revert IRegulatedToken.RefRequired();
         RegulatedStorage storage r = $();
-        IRegulatedToken.FreezeState storage s = r.freezes[account];
+        FreezeRecord storage s = r.freezes[account];
         bool on = _counts(s, r.controls);
         uint64 now_ = uint64(block.timestamp);
         if (recordId == 0) {
@@ -420,6 +440,7 @@ library RegulatedLib {
             if (on && o.freezeUntil < s.until) revert IRegulatedToken.RecordFreezeShorter(s.until);
             (s.until, s.recordBacked, s.recordId) = (o.freezeUntil, true, recordId);
         }
+        (s.ref, s.refAct) = (ref, ACT_SET);
         emit IRegulatedToken.AccountFrozen(account, ref, recordId, s.until);
     }
 
@@ -428,15 +449,16 @@ library RegulatedLib {
         GovernanceUse.use(GovernanceBits.FREEZE, subject, 0);
         if (ref == 0) revert IRegulatedToken.RefRequired();
         RegulatedStorage storage r = $();
-        IRegulatedToken.FreezeState storage s = r.freezes[account];
+        FreezeRecord storage s = r.freezes[account];
         if (!_counts(s, r.controls)) revert IRegulatedToken.NotFrozen(account);
-        _end(s, account, ref);
+        _end(s, account, ref, ACT_ENDED);
     }
 
     /// @dev T5's effect (also T6's): `until = now`, record cleared, the issuer cooldown from now.
-    function _end(IRegulatedToken.FreezeState storage s, bytes32 account, bytes32 ref) private {
+    function _end(FreezeRecord storage s, bytes32 account, bytes32 ref, uint8 act) private {
         uint64 now_ = uint64(block.timestamp);
         (s.until, s.recordBacked, s.recordId, s.issuerCooldownUntil) = (now_, false, 0, now_ + FREEZE_COOLDOWN);
+        (s.ref, s.refAct) = (ref, act);
         emit IRegulatedToken.AccountUnfrozen(account, ref);
     }
 
@@ -529,8 +551,8 @@ library RegulatedLib {
         if (o.revoked) revert IRegulatedToken.OrderInactive(recordId);
         (o.revoked, o.reasonRef) = (true, reasonRef);
         emit IRegulatedToken.OrderRevoked(recordId, reasonRef);
-        IRegulatedToken.FreezeState storage s = r.freezes[o.subject];
-        if (s.recordId == recordId && _counts(s, r.controls)) _end(s, o.subject, reasonRef);
+        FreezeRecord storage s = r.freezes[o.subject];
+        if (s.recordId == recordId && _counts(s, r.controls)) _end(s, o.subject, reasonRef, ACT_REVOKED);
     }
 
     // ------------------------------------------------------------------ PAUSE (spec §3.4, CTR-AS-0006)
@@ -543,6 +565,7 @@ library RegulatedLib {
         RegulatedStorage storage r = $();
         if (now_ < r.pauseCooldownUntil) revert IRegulatedToken.PauseCooldown(r.pauseCooldownUntil);
         (r.pausedUntil, r.pauseCooldownUntil) = (until, until + PAUSE_SPAN);
+        (r.pauseRef, r.pauseAct) = (ref, ACT_SET);
         emit IRegulatedToken.Paused(ref, until);
     }
 
@@ -553,6 +576,7 @@ library RegulatedLib {
         uint64 now_ = uint64(block.timestamp);
         if (r.pausedUntil <= now_) revert IRegulatedToken.NotPaused();
         (r.pausedUntil, r.pauseCooldownUntil) = (now_, now_ + PAUSE_SPAN);
+        (r.pauseRef, r.pauseAct) = (ref, ACT_ENDED);
         emit IRegulatedToken.Unpaused(ref);
     }
 
@@ -582,6 +606,7 @@ library RegulatedLib {
         }
         if (to == 0 || _pool(to)) revert IRegulatedToken.OperatorTargetRefused(to);
         MtxPipelineLib._checkTo(uaRegistry, to);
+        $().operatorRefs[from] = ref;
         emit IRegulatedToken.OperatorTransfer(from, to, amount, ref);
     }
 }

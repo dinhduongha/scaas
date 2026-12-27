@@ -217,7 +217,8 @@ The plain `underlying.balanceOf(this)` is **not** used for pricing anything; don
 outside `reserve` and stay locked (no sweep: no owner).
 
 Views: `underlying()` (a one-leg token: the single underlying), `underlyings() returns (address[])`, `legOf(address u) returns
-(uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled)`, `collateralValue()` (saturates at
+(uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason)` (the last: `disableWrap`'s
+reason, 0 for none, [PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)), `collateralValue()` (saturates at
 `type(uint256).max` instead of overflowing), `previewWrap(u, amount) returns (minted, used)`,
 `previewUnwrap(u, wrapped) returns (out, burned)`, `rateAdjustable()`, `rateDelay()`,
 `maxRateStepBps()`, `pendingRate() returns (address u, uint96 num, uint96 den, uint64 eta)` (all zero when nothing is
@@ -1221,7 +1222,7 @@ function proposeRate(address underlying, uint96 num, uint96 den, bytes32 chainUi
 function cancelRate(bytes32 chainUid_) external;                             // rateAdmin
 function executeRate(bytes32 chainUid_) external;                            // rateAdmin only, eta ≤ now ≤ eta + 7 days
 function underlyings() external view returns (address[] memory);
-function legOf(address u) external view returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled);
+function legOf(address u) external view returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason);
 function collateralValue() external view returns (uint256);                  // Σ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply on a non-hybrid
 function reserveValue() external view returns (uint256);                     // the same sum (CTR-GOV-0030)
 function wrap(address underlying, uint256 amount) external payable returns (uint256 minted);

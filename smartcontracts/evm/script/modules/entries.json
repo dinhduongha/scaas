@@ -2920,7 +2920,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -10056,7 +10056,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -19834,7 +19834,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -26342,6 +26342,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -28431,7 +28453,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -29400,6 +29422,28 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
    },
    {
     "sel": "2a6136f9",
@@ -33516,6 +33560,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -37387,7 +37453,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -39190,6 +39256,28 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
    },
    {
     "sel": "2a6136f9",
@@ -44758,6 +44846,28 @@
     "group": "K"
    },
    {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
+   },
+   {
     "sel": "2a6136f9",
     "sig": "operatorTransfer(bytes32,bytes32,uint256,bytes32,bytes32)",
     "name": "operatorTransfer",
@@ -49567,7 +49677,7 @@
     "names": [
      "u"
     ],
-    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled",
+    "returns": "uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason",
     "ifaces": [
      "IWrappedToken"
     ],
@@ -51246,6 +51356,28 @@
     "vis": "public",
     "domain": "erc20-core",
     "group": "K"
+   },
+   {
+    "sel": "f727d32f",
+    "sig": "operatorRefOf(bytes32)",
+    "name": "operatorRefOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 account"
+    ],
+    "names": [
+     "account"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IRegulatedToken"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "W"
    },
    {
     "sel": "2a6136f9",

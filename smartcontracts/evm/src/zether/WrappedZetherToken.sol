@@ -691,7 +691,7 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
         assembly ("memory-safe") { revert(0, 0) }

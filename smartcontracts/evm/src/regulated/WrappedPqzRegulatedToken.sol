@@ -857,7 +857,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
     }
@@ -1316,6 +1316,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         returns (bytes memory _p0)
     {
         _forward(_MW);
+    }
+
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
     }
 
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {

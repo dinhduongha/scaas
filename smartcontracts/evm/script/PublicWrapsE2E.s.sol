@@ -61,7 +61,7 @@ contract PublicWrapsE2E is ZetherE2E {
         fac.createPublicWraps{gas: ONE_CREATION}(und, IOpenFactory.PublicWrapKind.ZETHER);
         pw = fac.createPublicWraps{gas: ONE_CREATION}(und, IOpenFactory.PublicWrapKind.ZETHER)[1];
         require(pw != address(0) && IZetherPool(pw).poolOn(), "the d = 2 public wrap, its pool on");
-        (uint96 num, uint96 den,,,) = IWrappedToken(pw).legOf(und);
+        (uint96 num, uint96 den,,,,) = IWrappedToken(pw).legOf(und);
         require(num == 1 && den == RATE, "the d = 2 rate");
         console.log(string.concat("ok    d = 2 public wrap ", vm.toString(pw), ", pool on, rate 1 : 10^4"));
     }
@@ -70,7 +70,7 @@ contract PublicWrapsE2E is ZetherE2E {
         IERC20(und).approve(pw, K * RATE);
         IWrappedToken(pw).wrap(und, K * RATE);
         require(IERC20(pw).balanceOf(me) == K, "wrap: K minted");
-        (,, uint256 reserve,,) = IWrappedToken(pw).legOf(und);
+        (,, uint256 reserve,,,) = IWrappedToken(pw).legOf(und);
         console.log(
             string.concat(
                 "ok    wrap ", vm.toString(K * RATE), " -> ", vm.toString(K), ", reserve ", vm.toString(reserve)

@@ -53,7 +53,7 @@ contract Tier2Test is V2Fixture {
         emit IWrappedToken.Wrapped(alice, address(usdc), 100e6, 100e6);
         vm.prank(alice);
         assertEq(t.wrap(100e6), 100e6);
-        (,, uint256 reserve,,) = t.legOf(address(usdc));
+        (,, uint256 reserve,,,) = t.legOf(address(usdc));
         assertEq(reserve, 100e6);
         vm.expectEmit(address(t));
         emit IWrappedToken.Unwrapped(alice, address(usdc), bob, 40e6, 40e6);
@@ -90,7 +90,7 @@ contract Tier2Test is V2Fixture {
         vm.prank(alice);
         t.unwrap(4, bob, 9);
         assertEq(usdc.balanceOf(bob), 9);
-        (,, uint256 reserve,,) = t.legOf(address(usdc));
+        (,, uint256 reserve,,,) = t.legOf(address(usdc));
         assertEq(reserve, 1); // the contract keeps the rounding
         assertEq(t.totalSupply(), 0);
     }
@@ -103,7 +103,7 @@ contract Tier2Test is V2Fixture {
         assertEq(minted, 1);
         assertEq(used, 10_000);
         assertEq(_wrap(t, usdc, alice, 15_000), 1);
-        (,, uint256 reserve,,) = t.legOf(address(usdc));
+        (,, uint256 reserve,,,) = t.legOf(address(usdc));
         assertEq(reserve, 10_000);
         assertEq(usdc.balanceOf(alice), 5_000);
     }
@@ -142,7 +142,7 @@ contract Tier2Test is V2Fixture {
         fot.approve(address(t), 100 ether);
         vm.prank(alice);
         assertEq(t.wrap(100 ether), 99 ether);
-        (,, uint256 reserve,,) = t.legOf(address(fot));
+        (,, uint256 reserve,,,) = t.legOf(address(fot));
         assertEq(reserve, 99 ether);
         vm.prank(alice);
         t.unwrap(10 ether, bob); // fee from the amount: bob gets 9.9, the wrapper loses exactly 10
@@ -169,7 +169,7 @@ contract Tier2Test is V2Fixture {
         WrappedToken t = _single(address(usdc), 6, 1, 1, _fixedRate());
         _wrap(t, usdc, alice, 100);
         usdc.mint(address(t), 1_000);
-        (,, uint256 reserve,,) = t.legOf(address(usdc));
+        (,, uint256 reserve,,,) = t.legOf(address(usdc));
         assertEq(reserve, 100);
         assertEq(t.collateralValue(), 100);
         (uint256 out,) = t.previewUnwrap(address(usdc), 100);
@@ -230,7 +230,7 @@ contract Tier2Test is V2Fixture {
     function test_decimalsAreTheIssuersChoiceAndLegSnapshot() public {
         WrappedToken t = _single(address(usdc), 18, 1e12, 1, _fixedRate());
         assertEq(t.decimals(), 18);
-        (uint96 num, uint96 den,, uint8 d, bool enabled) = t.legOf(address(usdc));
+        (uint96 num, uint96 den,, uint8 d, bool enabled,) = t.legOf(address(usdc));
         assertEq(num, 1e12);
         assertEq(den, 1);
         assertEq(d, 6);

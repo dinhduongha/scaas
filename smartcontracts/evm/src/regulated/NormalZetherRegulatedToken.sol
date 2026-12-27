@@ -1131,6 +1131,11 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         _forward(_MZ);
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }

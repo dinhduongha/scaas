@@ -43,7 +43,7 @@ library WrappedLib {
 
     /// @dev slot a: token ‖ decimals ‖ wrapEnabled ‖ adjustable ‖ capped ‖ ctl (copies, so a fixed-rate wrap reads no
     ///      config, a non-hybrid wrap no `maxSupply` and a wrap or unwrap of a token without the wrap limits nothing new;
-    ///      `ctl`: group 3l, `CTL_*`); slot b: num ‖ den; slot c: reserve.
+    ///      `ctl`: group 3l, `CTL_*`); slot b: num ‖ den; slot c: reserve; slot d: `disableWrap`'s reason (PFS-0023), 0 none given.
     struct Leg {
         address token;
         uint8 decimals;
@@ -54,6 +54,7 @@ library WrappedLib {
         uint96 num;
         uint96 den;
         uint256 reserve;
+        bytes32 disableReason;
     }
 
     /// @dev One slot; `eta == 0` ⇒ none.
@@ -263,7 +264,8 @@ library WrappedLib {
             ctl: 0,
             num: uint96(num),
             den: uint96(den),
-            reserve: 0
+            reserve: 0,
+            disableReason: 0
         });
         s.legIndex[u] = i + 1;
         s.legCount = uint8(i + 1);
@@ -631,6 +633,7 @@ library WrappedLib {
         Leg storage L = $().legs[indexOf(u)];
         if (!L.wrapEnabled) revert IWrappedToken.WrapDisabledFor(u);
         L.wrapEnabled = false;
+        if (reason != 0) L.disableReason = reason;
         emit IWrappedToken.WrapDisabled(u, caller, reason);
     }
 

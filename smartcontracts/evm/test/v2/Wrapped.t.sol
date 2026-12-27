@@ -189,6 +189,26 @@ contract WrappedTest is V2Fixture {
         t.disableWrap(address(usdc), "late", EnvKit.codeUidOf(address(t)));
     }
 
+    /// PFS-0023: the reason is in the leg's record; a zero one reads 0 and writes no word (the call's stores counted).
+    function test_disableWrap_reasonInState() public {
+        (address[] memory us, uint256[] memory one) = _two();
+        WrappedToken t = _multi(us, one, one, _fixedRate(), bob);
+        bytes32 uid = EnvKit.codeUidOf(address(t));
+        vm.record();
+        vm.prank(bob);
+        t.disableWrap(address(usdt), "depeg", uid);
+        (, bytes32[] memory withReason) = vm.accesses(address(t));
+        vm.record();
+        vm.prank(bob);
+        t.disableWrap(address(usdc), 0, uid);
+        (, bytes32[] memory without) = vm.accesses(address(t));
+        (,,,, bool on, bytes32 reason) = t.legOf(address(usdt));
+        assertTrue(!on && reason == "depeg", "the reason given");
+        (,,,, on, reason) = t.legOf(address(usdc));
+        assertTrue(!on && reason == 0, "none given");
+        assertEq(without.length + 1, withReason.length, "no word for none");
+    }
+
     function test_guardianRenounces() public {
         (address[] memory us, uint256[] memory one) = _two();
         WrappedToken t = _multi(us, one, one, _fixedRate(), bob);

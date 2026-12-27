@@ -291,6 +291,7 @@ struct PqzPoolDepositRecord {
     uint8 source;
     uint8 status;
     bool excluded;
+    bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
 }
 
 /// the nullifier record of `keccak256(abi.encode(nf))`

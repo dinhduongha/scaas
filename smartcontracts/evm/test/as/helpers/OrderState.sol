@@ -38,6 +38,9 @@ abstract contract OrderState is Test {
         t.revokeOrder(withDoc, "why with", uid);
         vm.stopPrank();
         _holds(t, withDoc, "with", keccak256("document"), "why with", 3);
+        IRegulatedToken.FreezeState memory s = t.freezeOf(subject);
+        assertEq(s.ref, "why with", "PFS-0023: the freeze ended by the revocation");
+        assertEq(s.refAct, 3);
         _holds(t, noDoc, "without", 0, "why none", 4);
     }
 

@@ -29,8 +29,8 @@ contract GroupsTest is Test {
         "WrappedPqzRegulatedToken"
     ];
     /// R on 8-13: the regulated layer's entries (`RegulatedBase` and the kind's `disableFeature`), the same on every kind;
-    /// round 3s (spec 2026-11-10-token-lists.md §6.1): 14 -> 18, + `enableFeature`, `listFlagsOf`, `setAllowed`, `setDenied`.
-    string[18] internal rNames = [
+    /// round 3s (spec 2026-11-10-token-lists.md §6.1): 14 -> 18, + `enableFeature`, `listFlagsOf`, `setAllowed`, `setDenied`; PFS-0023: 19, + `operatorRefOf`.
+    string[19] internal rNames = [
         "canReceive",
         "disableFeature",
         "enableFeature",
@@ -39,6 +39,7 @@ contract GroupsTest is Test {
         "freezeOf",
         "isFrozen",
         "listFlagsOf",
+        "operatorRefOf",
         "operatorTransfer",
         "order",
         "pause",

@@ -693,6 +693,10 @@ contract NormalRegulatedTokenR is NormalRegulatedTokenCore {
         return _listFlagsOfBody(account);
     }
 
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
+    }
+
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)
         external
         onlyDelegated

@@ -322,7 +322,7 @@ contract SupplyCapsTest is WrapLimitsBase {
         _mintBy(w, bob, bound(m, 0, 1e24));
         uint256 y = bound(c, 0, w.balanceOf(bob));
         (uint256 out,) = w.previewUnwrap(u, y);
-        (,, uint256 reserve,,) = w.legOf(u);
+        (,, uint256 reserve,,,) = w.legOf(u);
         if (out != 0 && out <= reserve) _unwrap(w, bob, y);
         assertLe(w.totalWrapped(), w.totalSupply());
     }

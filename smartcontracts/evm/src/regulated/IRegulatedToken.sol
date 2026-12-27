@@ -18,6 +18,8 @@ interface IRegulatedToken {
         bytes32 termsHash;
         uint64 pausedUntil;
         uint64 pauseCooldownUntil;
+        bytes32 pauseRef; // PFS-0023: the latest pause's or unpause's `ref`, and which: 1 a pause, 2 an unpause
+        uint8 pauseAct;
     }
 
     /// @notice Pay-meta-tax spec §6.2: slot +6 of `scaas.regulated`, the one token-wide PERCENT rate (O10).
@@ -41,13 +43,16 @@ interface IRegulatedToken {
         uint16 rateVersion;
     }
 
-    /// @notice One account's freeze (spec §2.3): slot a `until ‖ episodeStart ‖ issuerCooldownUntil ‖ recordBacked`, slot b.
+    /// @notice One account's freeze (spec §2.3) and the reference of the latest act on it (PFS-0023): `refAct` 1 a freeze, 2 an
+    ///         unfreeze, 3 ended by the revocation of its order; 0 none yet.
     struct FreezeState {
         uint64 until;
         uint64 episodeStart;
         uint64 issuerCooldownUntil;
         bool recordBacked;
         bytes32 recordId;
+        bytes32 ref;
+        uint8 refAct;
     }
 
     /// @notice A recorded order (CTR-AS-0004, spec §2.3); `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`.
@@ -214,6 +219,8 @@ interface IRegulatedToken {
 
     function regulatedConfig() external view returns (RegulatedConfig memory);
     function freezeOf(bytes32 account) external view returns (FreezeState memory);
+    /// @notice PFS-0023: the `ref` of the latest `operatorTransfer` out of `account`; 0: none.
+    function operatorRefOf(bytes32 account) external view returns (bytes32);
     /// @notice `F(account)` of spec §3.2.
     function isFrozen(bytes32 account) external view returns (bool);
     /// @notice The lists first (round 3s): 5 not on the allow list, 6 on the deny list; then, under `KYC`, 1-4 from the

@@ -56,6 +56,7 @@ library ZetherPoolTypes {
         uint8 source;
         bool excluded;
         uint64 sendCounter;
+        bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
     }
 
     /// ZAP-0008, ZAP-0066 (review B-10): a nullifier's record by named fields, as `poolNullifier` returns it: `kind` 0

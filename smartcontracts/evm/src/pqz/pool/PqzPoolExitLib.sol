@@ -95,7 +95,7 @@ library PqzPoolExitLib {
             if (inTree) PqzPoolTree.pathWrite(l.assoc, l.assocNodes, depositNo, z, m, op, hash, true);
         }
         if (inTree) l.assocEpoch += 1;
-        d.excluded = true;
+        (d.excluded, d.excludeRef) = (true, ref);
         emit IPqzPool.PoolExcluded(depositNo, ref);
     }
 

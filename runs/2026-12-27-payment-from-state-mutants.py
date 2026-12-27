@@ -23,7 +23,7 @@ def forge(path, name):
 
 
 TASKS = {}
-ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4"]
+ORDER = ["C1", "B1", "A1", "A2", "A1p", "A1s", "A2s", "B2", "B4", "C3"]
 DEFS = Path(__file__).parent / "mutants" / "payment-from-state"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

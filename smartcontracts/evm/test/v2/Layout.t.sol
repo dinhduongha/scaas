@@ -86,7 +86,7 @@ contract NamespaceProbe is UAMetaTxBase {
         WrappedLib.WrappedStorage storage w = WrappedLib.$();
         WrappedLib.Leg storage l = w.legs[1];
         (l.token, l.decimals, l.wrapEnabled, l.adjustable, l.capped) = (A, 0x91, true, true, true);
-        (l.num, l.den, l.reserve) = (0x92, 0x93, 0x94);
+        (l.num, l.den, l.reserve, l.disableReason) = (0x92, 0x93, 0x94, bytes32(uint256(0x3d)));
         w.legIndex[A] = 0x95;
         w.pending = WrappedLib.PendingRate(0x96, 0x97, 0x98, 0x99);
         (w.legCount, w.rateDelay, w.maxRateStepBps, w.maxSupply) = (0x9a, 0x9b, 0x9c, 0x9d);
@@ -107,7 +107,8 @@ contract NamespaceProbe is UAMetaTxBase {
         RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
         (r.complianceRegistry, r.controls, r.pausedUntil) = (B, 0xc1, 0xc2);
         (r.requiredFlags, r.deniedFlags, r.pauseCooldownUntil, r.termsHash) = (0xc3, 0xc4, 0xc5, bytes32(uint256(0xc6)));
-        r.freezes[U] = IRegulatedToken.FreezeState(0xc7, 0xc8, 0xc9, true, V);
+        r.freezes[U] = RegulatedLib.FreezeRecord(0xc7, 0xc8, 0xc9, true, 0x3e, V, bytes32(uint256(0x3f)));
+        (r.pauseAct, r.pauseRef, r.operatorRefs[U]) = (0x40, bytes32(uint256(0x41)), bytes32(uint256(0x42)));
         r.orders[U] = IRegulatedToken.OrderRecord(
             V, U, 0xca, true, 0xcb, 0xcc, bytes32(uint256(0x38)), bytes32(uint256(0x39)), bytes32(uint256(0x3a))
         );
@@ -225,7 +226,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
         (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
         z.spends[uint256(U)] = bytes32(uint256(0x20));
-        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738);
+        z.deposits[V] = ZetherPoolStore.Deposit(
+            U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738, bytes32(uint256(0x43))
+        );
         z.depositLabels.push(bytes32(uint256(0x31)));
         z.depositLabels.push(bytes32(uint256(0x32)));
         z.poolNonce[U] = 0x24;
@@ -321,6 +324,7 @@ contract PqzPoolProbe {
         d.source = 2;
         d.status = 1;
         d.excluded = true;
+        d.excludeRef = bytes32(uint256(0x44));
         l.depositsOf[U].push(1);
         l.depositsOf[U].push(2);
         l.depositsOf[U].push(3);

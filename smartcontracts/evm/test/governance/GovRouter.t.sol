@@ -557,11 +557,11 @@ contract GovRouterTest is GovRouterFixture {
         _do(PROPOSE_RATE, w, address(wt), abi.encode(address(usd), uint96(101), uint96(100)));
         vm.warp(block.timestamp + 2 days);
         _do(EXECUTE_RATE, w, address(wt), "");
-        (num,,,,) = wt.legOf(address(usd));
+        (num,,,,,) = wt.legOf(address(usd));
         assertEq(num, 101, "ExecuteRate");
         _do(DISABLE_WRAP, s, address(wt), abi.encode(address(usd), bytes32("r")));
-        (,,,, bool on) = wt.legOf(address(usd));
-        assertFalse(on, "DisableWrap");
+        (,,,, bool on, bytes32 reason) = wt.legOf(address(usd));
+        assertTrue(!on && reason == "r", "DisableWrap");
     }
 
     function _dexOps(bytes32 s, address quote, SCaaSDex d) internal {
@@ -1323,9 +1323,11 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         uint64 day = uint64(block.timestamp + 1 days);
         _rdo(R_PAUSE, i, address(t), abi.encode(REF, day));
         assertEq(t.regulatedConfig().pausedUntil, day, "Pause");
+        assertTrue(t.regulatedConfig().pauseRef == REF && t.regulatedConfig().pauseAct == 1, "PFS-0023");
         if (last == R_PAUSE) return;
         _rdo(R_UNPAUSE, i, address(t), abi.encode(REF));
         assertEq(t.regulatedConfig().pausedUntil, block.timestamp, "Unpause");
+        assertTrue(t.regulatedConfig().pauseRef == REF && t.regulatedConfig().pauseAct == 2, "PFS-0023");
         if (last == R_UNPAUSE) return;
         bytes32 rid = keccak256(abi.encode(bytes32("order"), bob, ben));
         _rdo(R_RECORD, c, address(t), abi.encode(bytes32("order"), keccak256("doc"), bob, ben, uint256(100), day));
@@ -1335,6 +1337,7 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         if (last == R_RECORD) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(bob, REF, rid));
         assertTrue(t.isFrozen(bob), "Freeze");
+        assertTrue(t.freezeOf(bob).ref == REF && t.freezeOf(bob).refAct == 1, "PFS-0023");
         if (last == R_FREEZE) return;
         _rdo(R_FORCE, i, address(t), abi.encode(rid, uint256(30)));
         assertEq(t.balanceOf(TREASURY), 30, "ForceTransfer");
@@ -1342,13 +1345,16 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         _rdo(R_REVOKE, c, address(t), abi.encode(rid, bytes32("why")));
         assertTrue(t.order(rid).revoked && !t.isFrozen(bob), "RevokeOrder");
         assertEq(t.order(rid).reasonRef, "why");
+        assertTrue(t.freezeOf(bob).ref == "why" && t.freezeOf(bob).refAct == 3, "PFS-0023");
         if (last == R_REVOKE) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(_pad(OTHER), REF, bytes32(0)));
         _rdo(R_UNFREEZE, i, address(t), abi.encode(_pad(OTHER), REF));
         assertFalse(t.isFrozen(_pad(OTHER)), "Unfreeze");
+        assertTrue(t.freezeOf(_pad(OTHER)).ref == REF && t.freezeOf(_pad(OTHER)).refAct == 2, "PFS-0023");
         if (last == R_UNFREEZE) return;
         _rdo(R_OPERATOR, o, address(t), abi.encode(bob, ben, uint256(5), REF));
         assertEq(t.balanceOf(TREASURY), 35, "OperatorTransfer");
+        assertTrue(t.operatorRefOf(bob) == REF && t.operatorRefOf(ben) == 0, "PFS-0023");
         assertEq(t.balanceOf(BOB), 965);
     }
 

@@ -289,7 +289,8 @@ with another word gets `ChainUidMismatch` before any write and before a `LIMITED
 | Operator transfer | `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)`, public balances only | 22, any holder, scalar ([CTR-GOV-0020](../decisions/CTR-GOV-0020.md)) | `mtxOperatorTransfer` (the moved account named `account`) | `OperatorTransfer(bytes32 indexed from, bytes32 indexed to, uint256 amount, bytes32 indexed ref)` |
 
 `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Views: `regulatedConfig()` (one struct: `complianceRegistry`,
-`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`), `freezeOf(bytes32)`,
+`controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`, `pauseRef`, `pauseAct`), `freezeOf(bytes32)` (with `ref` and
+`refAct`), `operatorRefOf(bytes32)`: the latest reference of each act ([PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)),
 `isFrozen(bytes32)` (`F`), `canReceive(bytes32) returns (bool ok, uint8 reason)` (1 not attested or flags missing, 2 expired,
 3 KYC provider disabled, 4 denied), `order(bytes32)` (the whole record, with `orderId`, `documentHash`, 0 when none was given, and
 the `reasonRef` of its revocation; BUILT, UNAUDITED); `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,

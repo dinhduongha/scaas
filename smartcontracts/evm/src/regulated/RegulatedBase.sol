@@ -384,12 +384,21 @@ abstract contract RegulatedBase is MetaTokenBase {
             r.deniedFlags,
             r.termsHash,
             r.pausedUntil,
-            r.pauseCooldownUntil
+            r.pauseCooldownUntil,
+            r.pauseRef,
+            r.pauseAct
         );
     }
 
     function _freezeOfBody(bytes32 account) internal view returns (IRegulatedToken.FreezeState memory) {
-        return RegulatedLib.$().freezes[account];
+        RegulatedLib.FreezeRecord storage f = RegulatedLib.$().freezes[account];
+        return IRegulatedToken.FreezeState(
+            f.until, f.episodeStart, f.issuerCooldownUntil, f.recordBacked, f.recordId, f.ref, f.refAct
+        );
+    }
+
+    function _operatorRefOfBody(bytes32 account) internal view returns (bytes32) {
+        return RegulatedLib.$().operatorRefs[account];
     }
 
     /// @notice What a wallet and the node read to build and check a taxed payment (pay-meta-tax spec §6.2).

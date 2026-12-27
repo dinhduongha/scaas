@@ -38,6 +38,7 @@ library PqzPoolStore {
         uint8 source; // 1 hidden, 2 public
         uint8 status; // 1 in the sink, 2 in the tree
         bool excluded;
+        bytes32 excludeRef; // the exclusion's reference (PFS-0023)
     }
 
     /// PQP-0009's nullifier record, keyed by `keccak256(abi.encode(nf))`

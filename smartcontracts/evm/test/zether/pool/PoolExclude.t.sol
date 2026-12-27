@@ -82,7 +82,9 @@ contract PoolExcludeTest is PoolExcludeBase {
     }
 
     function _excluded(address t, uint64 nonce) internal view returns (bool) {
-        return IZetherPool(t).poolDeposit(_labelOf(t, nonce)).excluded;
+        ZetherPoolTypes.ZetherPoolDepositRecord memory r = IZetherPool(t).poolDeposit(_labelOf(t, nonce));
+        assertEq(r.excludeRef, r.excluded ? REF : bytes32(0), "PFS-0023: the reference stands with the flag");
+        return r.excluded;
     }
 
     /// `holder` gets `g` on bit 5 from the admin (two calls a `grantDelay` apart: a new holder widens).

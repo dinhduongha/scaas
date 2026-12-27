@@ -861,7 +861,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1373,6 +1373,11 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         returns (bytes memory _p0)
     {
         _forward(_MW);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
