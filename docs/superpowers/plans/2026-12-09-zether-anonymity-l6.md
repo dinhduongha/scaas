@@ -1820,6 +1820,11 @@ line names it (review P-9's twin).
 **Added (2026-12-26).** Where L4's e2e token has a tax class: a taxed payment from a balance and one from the pool,
 each reviewed, built on the review's word and sent, then read by the seller's `zether-tax-credits` and matched; the
 auditor's scan of the pool. Where it has none, the summary line says these did not run.
+**Added (2026-12-27; controller call, the owner may override).** A group's public deposit leaves by the cooperative
+exit: a deposit of a group to itself (Task 24; an `msig` at least, the summary line names the kind), proved by the
+wallet that built it and signed by each member from a profile of its own through Task 24b's two calls, lands once.
+After it the group's account holds the units again: the deposit's units read back in the group's public balance
+from the chain, and the note is no longer live.
 
 - [ ] **Step 1:** write the ignored tests; run them alone, as the CLI's `cli-e2e` gate runs (no other heavy job
   beside it; ask the owner before the run if other sessions are busy). No timing is read from the run.
