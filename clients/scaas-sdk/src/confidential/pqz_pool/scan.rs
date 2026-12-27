@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! 1  read      the kept lists on to their end at one source, else the next one (`pages`): every request of the scan
-//! 2  entries   each kept entry against its words of this read
+//! 2  entries   each kept entry against its words of this read; one that fails is kept, its note `waiting`
 //! 3  trials    the records not covered, under every listed version of the UA's payment KEM keys
 //! 4  lines     each root followed through the spend log to its live note (`lines`)
 //! 5  labels    the exclusion, or under `NAMED_ASP` the lists held of the window
@@ -20,7 +20,7 @@
 //! `pqz_anon_resend_opening` waits for a call of `ua-rs` that seals an own payment's opening again. PQZ ≠ Zether. UNAUDITED.
 use super::asp::{lists, Lists};
 use super::door::{set, Handle, Tier};
-use super::kept::{Kept, Seen};
+use super::kept::{Kept, Received, Seen};
 use super::lines::{
     does_not_read, id_of, number, parsed, End, Found, Line, Note, Sealed, Who, Words, NO_DEPOSIT,
 };
@@ -409,6 +409,8 @@ fn afresh(st: &State) -> State {
 struct Opened {
     notes: BTreeMap<Key, (Found, Sealed)>,
     unmatched: BTreeSet<Key>,
+    /// the scanned entries of this handle, shown as waiting where `notes` has none for them
+    scanned: BTreeSet<Key>,
     /// the entries whose item is not in the store
     lost: Vec<Name>,
 }
@@ -747,6 +749,19 @@ impl Words<'_> {
         for (k, (f, s)) in &of.notes {
             out.push(self.received(id(*k), f, &s.entry).await?);
         }
+        // a kept note whose words do not check in this read, or give no answer: its line's state
+        let seen = self.kept.seen.as_ref().map(|s| &s.received);
+        for k in of.scanned.iter().filter(|k| !of.notes.contains_key(k)) {
+            let id = id(*k);
+            let Some(at) = seen.and_then(|s| s.get(&id_text(&public(&id)))) else {
+                continue;
+            };
+            // the UA's own deposit too, where its line says what it is; none where this read has no such deposit
+            let own = |l: &Line| k.0 == 0 && l.deposit_no == at.1 && l.end != End::Dropped;
+            if self.deposit(at.1).is_some() && !out.iter().any(own) {
+                out.push(Line::kept(id, at));
+            }
+        }
         Ok(out)
     }
 }
@@ -956,6 +971,9 @@ async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
     let mut o = Opened::default();
     for mark in [POOL_ENTRY_REOPENABLE, POOL_ENTRY_IMPORTED] {
         let of = entries(w.kept, mark, &mut o).await?;
+        if mark == POOL_ENTRY_REOPENABLE {
+            o.scanned.extend(of.iter().map(|(i, ..)| key(i)));
+        }
         w.entries(of, &mut o).await?;
     }
     Ok(o)
@@ -999,19 +1017,31 @@ pub(crate) async fn scan(
     r: &PqzAnonScanRequest,
     opening: Option<&Value>,
 ) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
-    match once(on, r, opening, false).await {
-        Err(SdkError::VaultFormat) => once(on, r, opening, true).await,
+    match once(on, r, opening, From::Kept).await {
+        Err(SdkError::VaultFormat) => once(on, r, opening, From::Zero).await,
         a => a,
     }
 }
 
-/// [`scan`]; `zero`: from position 0.
+/// Where a scan's lists start.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum From {
+    /// at the kept ends
+    Kept,
+    /// at position 0, a kept item lost
+    Zero,
+    /// at position 0, by the user's own call: what an earlier source made up goes
+    User,
+}
+
+/// [`scan`], its lists read on from `from`.
 async fn once(
     on: &On<'_>,
     r: &PqzAnonScanRequest,
     opening: Option<&Value>,
-    zero: bool,
+    from: From,
 ) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
+    let zero = from != From::Kept;
     let sdk = on.who.sdk;
     let (chain_profile, _, pool) = evm(sdk, on.chain)?;
     let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
@@ -1060,6 +1090,11 @@ async fn once(
         Some(v) => w.import(v, &mut o).await?,
         None => None,
     };
+    let stale: Vec<Key> = match from {
+        From::User => o.unmatched.iter().copied().collect(),
+        _ => vec![],
+    };
+    o.scanned.retain(|k| !stale.contains(k));
     let lines = w.lines(&o).await?;
     let asp = lists(&kept, &token, (&f.asp, &head), r.asp.as_ref()).await?;
     let shown = Shown {
@@ -1086,11 +1121,11 @@ async fn once(
             staged.push((name, s.entry.clone()));
         }
     }
-    // proven unmatched: a scanned entry goes, its record is tried again; an imported opening stays, shown by no scan it does not
-    // rebuild in (owner 2026-12-22: never deleted)
-    for k in o.unmatched.iter().filter(|k| !o.notes.contains_key(k)) {
+    // proven unmatched: a scanned entry waits, and goes by the user's own reread alone, which tried its record again; an imported opening
+    // stays, shown by no scan it does not rebuild in (owner 2026-12-22: never deleted)
+    for k in stale.into_iter().filter(|k| !o.notes.contains_key(k)) {
         removed.insert(Name::Entry {
-            of: id(*k),
+            of: id(k),
             mark: POOL_ENTRY_REOPENABLE,
         });
     }
@@ -1122,16 +1157,24 @@ async fn once(
         top.into_iter()
             .map(|(version, k)| (Name::Used { version, k }, String::new())),
     );
-    let received: BTreeMap<String, bool> = notes
-        .iter()
-        .filter(|n| n.kem_version.is_some())
-        .map(|n| (id_text(&n.id), n.state == PqzAnonNoteState::Excluded))
-        .collect();
     let before = kept
         .seen
         .as_ref()
         .map(|s| s.received.clone())
         .unwrap_or_default();
+    let received: BTreeMap<String, Received> = notes
+        .iter()
+        .filter_map(|n| {
+            let t = id_text(&n.id);
+            let excluded = match n.state {
+                // what it was before it waited: no change, so no event
+                PqzAnonNoteState::Waiting => before.get(&t).is_some_and(|b| b.0),
+                s => s == PqzAnonNoteState::Excluded,
+            };
+            let at = Received(excluded, n.deposit_no, n.kem_version?, n.k?);
+            Some((t, at))
+        })
+        .collect();
     let ids: BTreeMap<String, PqzAnonNoteId> =
         notes.iter().map(|n| (id_text(&n.id), n.id)).collect();
     let revoked: Vec<PqzAnonNoteId> = lines
@@ -1156,13 +1199,13 @@ async fn once(
             .into_iter()
             .map(|i| (i, PqzAnonNoteChange::Revoked))
             .collect();
-        for (t, excluded) in &received {
+        for (t, Received(excluded, ..)) in &received {
             let Some(i) = ids.get(t) else { continue };
-            let was = before.get(t);
+            let was = before.get(t).map(|b| b.0);
             if was.is_none() {
                 changes.push((*i, PqzAnonNoteChange::Received));
             }
-            if *excluded && was != Some(&true) {
+            if *excluded && was != Some(true) {
                 changes.push((*i, PqzAnonNoteChange::Excluded));
             }
         }
@@ -1289,14 +1332,16 @@ impl crate::confidential::Confidential {
     /// SDK never starts, schedules or offers it, and an app must not offer it from a line's state, least of all from `Waiting`.
     /// Its source learns that this UA read everything again; one that served a false word learns that it did not read, one answer
     /// a call, and answers the same again. The remedy for a line that waits is `strict_majority` or another list of nodes
-    /// (PQP-0117, ARCH-POS-0013). The same errors.
+    /// (PQP-0117, ARCH-POS-0013). A received note kept by an earlier scan that this whole read proves to be none of the pool's is
+    /// dropped, by this call alone; a replacement opening taken earlier is kept. An imported view handle has no such call. The same
+    /// errors.
     pub async fn pqz_anon_replay(&self, req: PqzAnonScanRequest) -> Result<PqzAnonNotes, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let h = spend_handle(&sdk, &req)?;
                 let on = On::of(&sdk, &req, &h, Tier::Spend)?;
-                Ok(once(&on, &req, None, true).await?.0)
+                Ok(once(&on, &req, None, From::User).await?.0)
             })
             .await
     }

@@ -644,8 +644,20 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.
 
-**The PQZ pool's pricing and its client of a token's verifier** (BUILT on branch `pqz-pool-l4-build`, UNAUDITED; internal,
-the pool's calls are PLANNED and none calls them yet). `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
+**The PQZ pool's scans** (feature `pqz`; BUILT, UNAUDITED; the rule is
+[PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s, its Change of 2026-12-27 included).
+`pqz_anon_scan` reads the token's lists on from its checkpoint, `pqz_anon_notes` shows what is kept, and
+`pqz_anon_view_scan` / `pqz_anon_view_notes` do the same for an imported view handle. No request, of this scan or a later
+one, tells what a key read: a record, a credit or a kept note that does not read or check is its line's `waiting`, with no
+amount, and no scan deletes it. `pqz_anon_replay` is the user's own reread from position 0, on the wallet's spend handle; an
+imported view handle has none. It starts from an empty state and alone drops a received note that its whole read proves
+to be none of the pool's; a replacement opening taken earlier is kept. The SDK never starts or offers it, an app offers it
+from no line's state, and it is no remedy for a line that waits, which the majority option is. Tests:
+`src/confidential/pqz_pool/scan_tests.rs` `no_request_tells_whether_a_record_reads`,
+`a_kept_note_whose_check_fails_waits_and_is_kept`, `an_unreadable_payout_stops_its_own_line_alone`.
+
+**The PQZ pool's pricing and its client of a token's verifier** (BUILT, UNAUDITED; internal, under the pool's calls).
+`src/confidential/pqz_pool/gas.rs`: the measured row of a pool
 entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
 not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
 opening payout) the app's figure by name, each part of a quote its own source.

@@ -206,7 +206,7 @@ async fn a_step_two_goes_where_it_is_listed() {
 /// scan or a later one.
 #[tokio::test(flavor = "multi_thread")]
 async fn whether_an_own_step_one_reads_shows_in_no_request() {
-    use super::super::scan::{PqzAnonAmount, PqzAnonNote};
+    use super::super::scan::{PqzAnonAmount, PqzAnonNote, PqzAnonNoteState};
     let w = world().await;
     let me = (OWNER, Tier::Spend);
     let good = runs(&w, me, &|_| (), None).await;
@@ -219,7 +219,16 @@ async fn whether_an_own_step_one_reads_shows_in_no_request() {
     };
     let other = runs(&w, me, &other, None).await;
     let read = |n: &PqzAnonNote| matches!(n.value, PqzAnonAmount::Value { .. });
-    assert!(good.0.as_ref().is_ok_and(|n| n.iter().all(read)) && other.0.is_ok());
-    assert_ne!(good.0, other.0, "the second credit is not its own");
+    let waits = |n: &PqzAnonNote| {
+        let amounts = (&n.value, &n.live_value);
+        n.state == PqzAnonNoteState::Waiting
+            && amounts == (&PqzAnonAmount::Unknown, &PqzAnonAmount::Unknown)
+    };
+    let (own, not) = (good.0.unwrap(), other.0.unwrap());
+    assert!(!own.is_empty() && own.iter().all(read));
+    // the credit that is not its own is its line's state: the same lines, no amount
+    let ids = |l: &[PqzAnonNote]| l.iter().map(|n| n.id).collect::<Vec<_>>();
+    assert_eq!(ids(&own), ids(&not));
+    assert!(not.iter().all(waits));
     assert_eq!(good.1, other.1);
 }

@@ -11,7 +11,7 @@
 // ponytail: every line is followed from its root by each scan and by `pqz_anon_notes` (one `ua-rs` call a spend); keep heads
 // when a wallet's spends in one pool pass ~10^4
 use super::door::{set, Handle, Tier};
-use super::kept::Kept;
+use super::kept::{Kept, Received};
 use super::pages::{
     blob_versions, el, paid_to, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK,
 };
@@ -126,7 +126,7 @@ pub(crate) struct Line {
 crate::text::name_only!(Found, Sealed, Spent, Note, Line);
 
 impl Line {
-    /// The own deposit `no` whose record does not read.
+    /// The own deposit `no` whose record or step-1 credit does not read.
     pub(crate) fn waiting(no: u64) -> Line {
         let root = Note {
             position: None,
@@ -141,6 +141,25 @@ impl Line {
             end: End::Waiting,
             nullifier: None,
             entry: None,
+        }
+    }
+
+    /// The kept received note `id`, whose words do not check in this read: `at` what the last whole scan knew of it.
+    pub(crate) fn kept(id: Id, at: &Received) -> Line {
+        let Received(_, no, version, k) = *at;
+        let f = Found {
+            identity: Value::Null,
+            position: None,
+            v: String::new(),
+            beta: false,
+            k,
+            kem_version: version.to_string(),
+            deposit_no: no.to_string(),
+            nullifier: None,
+        };
+        Line {
+            received: Some((id, f)),
+            ..Line::waiting(no)
         }
     }
 }
@@ -444,7 +463,15 @@ impl<'a> Words<'a> {
                 ..Default::default()
             };
             row = match self.call(&ask(&with)?, &keys) {
-                // what the key decides is this answer's alone, a credit that is not its own too: no later request tells it (ARCH-POS-0013)
+                // what the key decides is this answer's alone: no later request tells it (ARCH-POS-0013). A root that is this wallet's
+                // without the credit is not dropped for it: the credit does not read
+                Ok((r, _)) if r.end()? == End::Dropped => {
+                    let (bare, _) = self.call(&ask(&own)?, &PqzPoolHandles::default())?;
+                    if bare.end()? != End::Dropped {
+                        return Ok(Line::waiting(no));
+                    }
+                    Some((r, vec![]))
+                }
                 Ok(r) => Some(r),
                 // the registered key of that version is another seed's or scope's: its amount is not this wallet's to read
                 Err(SdkError::Ua(Error::Argument | Error::PqzScopedKeyUnsupported)) => None,

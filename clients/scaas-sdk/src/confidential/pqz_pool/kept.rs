@@ -44,9 +44,14 @@ struct Ckpt {
 pub(crate) struct Seen {
     pub facts: Facts,
     pub block: Block,
-    /// the received notes shown, by identity, each with whether its label was excluded: what the next scan's events compare
-    pub received: BTreeMap<String, bool>,
+    /// the received notes shown, by identity: what the next scan's events compare, and what it shows of one that no longer checks
+    pub received: BTreeMap<String, Received>,
 }
+
+/// A received note as the last whole scan showed it: whether its label was excluded, its label's deposit number, and the payment KEM
+/// version and address number it was paid to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Received(pub bool, pub u64, pub u64, pub u32);
 
 /// The state's item: public.
 #[derive(Serialize, Deserialize)]

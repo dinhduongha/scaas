@@ -86,17 +86,17 @@ impl Handle {
         keys: &PqzPoolHandles<'_>,
     ) -> Result<Value, SdkError> {
         let b = bytes(body)?;
-        answer(&match self {
+        answer(&Zeroizing::new(match self {
             Handle::Spend(h) => h.pool_call(cmd, &b, keys)?,
             Handle::Full(h) => h.pool_call(cmd, &b, keys)?,
             Handle::Incoming(h) => h.pool_call(cmd, &b, keys)?,
-        })
+        }))
     }
 }
 
 /// `cmd` of the pool door on no handle.
 pub(crate) fn free(cmd: &str, body: &Value, keys: &PqzPoolHandles<'_>) -> Result<Value, SdkError> {
-    answer(&pqz_pool_call(cmd, &bytes(body)?, keys)?)
+    answer(&Zeroizing::new(pqz_pool_call(cmd, &bytes(body)?, keys)?))
 }
 
 /// The field `k` of the object `v`, set to `x`.

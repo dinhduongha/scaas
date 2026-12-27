@@ -596,8 +596,9 @@ fn step_one(amount: u64, ua: &W, pk: &[u8], kem: &[u8], seed: u8) -> Vec<u8> {
     b
 }
 
-/// Two nodes that serve `code` at `ptr` beside all `w` has, and three audits of one new store over them: the first one's answer, then what
-/// each node was asked by each.
+/// Two nodes that serve `code` at `ptr` beside all `w` has, and three audits of one new store over them, the third once the chain has
+/// [`grown`]: the first one's answer and that of the one after the user's reread over `w`'s own words, then what each node was asked by
+/// each of the three.
 async fn audits(
     w: &World,
     ptr: Address,
@@ -625,14 +626,27 @@ async fn audits(
         traced(n);
     }
     let first = c.pqz_anon_audit_scan(r.clone()).await.unwrap();
+    // what a later audit says of the same records
+    let of = |mut a: PqzAnonAudit| {
+        a.deposits.truncate(first.deposits.len());
+        a.spends.truncate(first.spends.len());
+        a
+    };
+    let same = |a: PqzAnonAudit| {
+        let a = of(a);
+        a.deposits == first.deposits && a.spends == first.spends
+    };
     let mut all = vec![];
     for i in 0..3 {
         let asked = [traced(&a), traced(&b)];
         assert!(asked.iter().any(|l| !l.is_empty()));
         all.push(asked);
+        if i == 1 {
+            grown(&a);
+            grown(&b);
+        }
         if i < 2 {
-            let again = c.pqz_anon_audit_scan(r.clone()).await.unwrap();
-            assert!(again.deposits == first.deposits && again.spends == first.spends);
+            assert!(same(c.pqz_anon_audit_scan(r.clone()).await.unwrap()));
         }
     }
     // the chain's own words again: the user's own reread takes them, no audit before it
@@ -640,11 +654,10 @@ async fn audits(
     for n in [&a, &b] {
         n.c.lock().unwrap().code.insert(low(ptr), own.clone());
     }
-    let kept = c.pqz_anon_audit_scan(r.clone()).await.unwrap();
-    assert!(kept.deposits == first.deposits && kept.spends == first.spends);
+    assert!(same(c.pqz_anon_audit_scan(r.clone()).await.unwrap()));
     let scan = request(&seed, w.depositors.0);
     c.pqz_anon_replay(scan).await.unwrap();
-    let healed = c.pqz_anon_audit_scan(r).await.unwrap();
+    let healed = of(c.pqz_anon_audit_scan(r).await.unwrap());
     ((first, healed), all)
 }
 
@@ -680,6 +693,23 @@ async fn what_a_registry_key_reads_shows_in_no_request() {
     let ((refused, healed), same) = audits(&l.w, LINK_PTR, &bad).await;
     assert!(refused.spends[0].link != l.read() && healed.spends[0].link == l.read());
     assert_eq!(asked, same, "a link");
+
+    // under the shared scoped key, with the credit's opening
+    let mut l = Linked::new(Some(Address::ZERO)).await;
+    let (ua, n) = (l.w.depositors.0, l.w.sim.hidden(70));
+    let own = crate::text::unhex(&l.w.node.c.lock().unwrap().code[&low(KEY_PTR)]).unwrap();
+    let kem = l.w.node.s.lock().unwrap().open_kem.clone();
+    let good = step_one(70, &ua, &own[1..], &kem, 0x77);
+    let bad = step_one(70, &ua, &other, &kem, 0x77);
+    let ptr = blob_ptr(n.no.into());
+    l.w.node.s.lock().unwrap().sunk_for = ua;
+    l.w.node.c.lock().unwrap().code.insert(low(ptr), hex(&good));
+    l.w.land();
+    let ((read, _), asked) = audits(&l.w, ptr, &good).await;
+    assert!(read.deposits[1].amount == value("70"), "a scoped key");
+    let ((refused, healed), same) = audits(&l.w, ptr, &bad).await;
+    assert!(refused.deposits[1].amount == A::Refused && healed.deposits == read.deposits);
+    assert_eq!(asked, same, "a scoped key's credit");
 
     let (mut w, _) = World::signing(false, KIND).await;
     let (ua, me) = (w.depositors.0, wallet(OWNER));

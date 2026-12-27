@@ -202,8 +202,8 @@ TASKS["36R"] = [
     _lib(
         "F-2-a-lost-item-ends-every-scan",
         f"{_P}/scan.rs",
-        "Err(SdkError::VaultFormat) => once(on, r, opening, true).await,",
-        "Err(SdkError::VaultFormat) => once(on, r, opening, false).await,",
+        "Err(SdkError::VaultFormat) => once(on, r, opening, From::Zero).await,",
+        "Err(SdkError::VaultFormat) => once(on, r, opening, From::Kept).await,",
         "a_lost_or_altered_item_is_read_again",
     ),
     _lib(

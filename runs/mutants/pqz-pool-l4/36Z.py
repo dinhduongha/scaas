@@ -2,7 +2,7 @@
 # The second reading of PR 2's fixes: N-1 (what a store keeps by name), N-2 (what a source left), N-3 (a kept decoy) and the record of a
 # stranger that `poolScan` answered `Argument` for. The helpers are 36R's.
 # M-1: no later request tells whether a ciphertext read (ARCH-POS-0013). M-3: a kept decoy whose key another UA of the list had first. M-4: a
-# stranger's hidden deposit left out alone.
+# stranger's hidden deposit left out alone. F-1, F-2: an own deposit whose credit does not read, and a kept note whose words fail, wait.
 
 
 def _36z_ua(name, file, old, new, test, target="pqz_pool_scan"):
@@ -16,6 +16,7 @@ _READS = "what_a_registry_key_reads_shows_in_no_request"
 _OWNS = "whether_an_own_step_one_reads_shows_in_no_request"
 _WALLET = "no_request_tells_whether_a_record_reads"
 _BAD = "a_strangers_hidden_deposit_is_left_out_alone"
+_KEPT = "a_kept_note_whose_check_fails_waits_and_is_kept"
 
 TASKS["36Z"] = [
     _lib(
@@ -115,7 +116,7 @@ TASKS["36Z"] = [
         "M-1-an-own-credit-that-is-not-is-asked-for-again",
         f"{_P}/scan.rs",
         "    st.held.evidence = now;\n",
-        "    st.pos.unread = lines.iter().any(|l| l.end == End::Dropped);\n    st.held.evidence = now;\n",
+        "    st.pos.unread = lines.iter().any(|l| l.end == End::Waiting && l.received.is_none());\n    st.held.evidence = now;\n",
         _OWNS,
     ),
     _lib(
@@ -142,8 +143,8 @@ TASKS["36Z"] = [
     _lib(
         "M-1-the-users-reread-goes-on-from-the-kept",
         f"{_P}/scan.rs",
-        "once(&on, &req, None, true)",
-        "once(&on, &req, None, false)",
+        "once(&on, &req, None, From::User)",
+        "once(&on, &req, None, From::Kept)",
         _ALONE,
         "payee: a reread",
     ),
@@ -178,5 +179,36 @@ TASKS["36Z"] = [
         "            _ => m,\n        })",
         _BAD,
         "pqz_pool_opening",
+    ),
+    _lib(
+        "F-1-an-own-deposit-whose-credit-does-not-read-is-dropped",
+        f"{_P}/lines.rs",
+        "                        return Ok(Line::waiting(no));\n",
+        "",
+        _OWNS,
+    ),
+    _lib(
+        "F-2-a-kept-note-goes-by-any-scan",
+        f"{_P}/scan.rs",
+        "        From::User => o.unmatched.iter().copied().collect(),\n        _ => vec![],\n",
+        "        _ => o.unmatched.iter().copied().collect(),\n",
+        _KEPT,
+        "another commitment",
+    ),
+    _lib(
+        "F-2-a-kept-note-that-fails-is-not-shown",
+        f"{_P}/scan.rs",
+        "                out.push(Line::kept(id, at));\n",
+        "",
+        _KEPT,
+        "another commitment",
+    ),
+    _lib(
+        "F-2-the-users-reread-keeps-an-invented-note",
+        f"{_P}/scan.rs",
+        "        From::User => o.unmatched.iter().copied().collect(),\n",
+        "        From::User => vec![],\n",
+        _KEPT,
+        "the reread",
     ),
 ]

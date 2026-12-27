@@ -159,7 +159,7 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 49] = [
 ];
 
 /// The PQZ pool's, in the same place until its own L6 (PQP-0116).
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 43] = [
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
     ("Admin", "pqz_anon_exclude"),
     ("Admin", "pqz_anon_post_asp_root"),
     ("Confidential", "pqz_anon_audit_export"),

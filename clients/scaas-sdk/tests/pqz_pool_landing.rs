@@ -5,7 +5,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "common/anvil.rs"]
-#[allow(dead_code)]
 mod anvil_chain;
 use anvil_chain::{cast, chain_uid_at, REPO};
 use scaas_sdk::account::{PaymentKemAttrs, Register, RegisterAttrs};
@@ -19,6 +18,7 @@ use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::Envelope;
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, Finality, GasRows, Limits, RuntimeChoice, Sdk, SdkConfig,
+    SdkError,
 };
 use scaas_ua::wallet::{Network, SecretBytes, Wallet};
 use serde_json::Value;
@@ -26,6 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+const MLDSA65: u16 = 0x0131;
 const FNDSA512: u16 = 0x0132;
 const CAP: u64 = 1 << 24;
 
@@ -39,11 +40,16 @@ struct Copy {
     seed: String,
     at: Value,
     holder: String,
+    /// the kind of its UA's key
+    kind: u16,
     ua: String,
 }
 
 impl Copy {
     async fn new(account: u32) -> Copy {
+        Self::of(FNDSA512, account).await
+    }
+    async fn of(kind: u16, account: u32) -> Copy {
         let at = std::env::var("SCAAS_POOL_LANDING").expect("the runner's SCAAS_POOL_LANDING");
         let at: Value = serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap();
         let of = |k: &str| at[k].as_str().unwrap().to_ascii_lowercase();
@@ -111,6 +117,7 @@ impl Copy {
             seed,
             at,
             holder: holder.address().unwrap().to_ascii_lowercase(),
+            kind,
             ua: String::new(),
         };
         c.ua = c.register(account).await;
@@ -126,7 +133,7 @@ impl Copy {
     fn key(&self, account: u32) -> KeyRef {
         KeyRef::Ua {
             seed: self.seed.clone(),
-            kind: FNDSA512,
+            kind: self.kind,
             account,
             index: 0,
         }
@@ -259,6 +266,22 @@ impl Copy {
         let p = self.sdk.confidential().pqz_anon_deposit_public(p).await;
         self.lands("mtxPoolDepositPublic", p.unwrap()).await;
     }
+    async fn exit(
+        &self,
+        account: u32,
+        token: &str,
+        n: &PqzAnonNote,
+        hidden: bool,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let r = PqzAnonRagequit {
+            scan: self.scan_of(token),
+            key: self.key(account),
+            note: n.id,
+            hidden,
+            valid_blocks: 200,
+        };
+        self.sdk.confidential().pqz_anon_ragequit(r).await
+    }
     fn withdraw(
         &self,
         token: &str,
@@ -320,14 +343,8 @@ async fn deposit_withdraw_and_ragequit_land() {
     assert_eq!(fresh.notes(&t, 1, left).await, std::slice::from_ref(&n));
 
     let before = c.units(&t, &c.ua);
-    let r = conf.pqz_anon_ragequit(PqzAnonRagequit {
-        scan: c.scan_of(&t),
-        key: c.key(31),
-        note: n.id,
-        hidden: false,
-        valid_blocks: 200,
-    });
-    c.lands("mtxPoolRagequit", r.await.unwrap()).await;
+    let r = c.exit(31, &t, &n, false).await.unwrap();
+    c.lands("mtxPoolRagequit", r).await;
     assert_eq!(c.units(&t, &c.ua), before + (v - v / 4) * scale);
 }
 
@@ -377,30 +394,56 @@ async fn a_linked_withdraw_and_its_link_land() {
 async fn capped_step_two_has_no_path() {
     let c = Copy::new(33).await;
     let before = c.sent();
-    let r = c
-        .sdk
-        .confidential()
-        .pqz_anon_deposit_hidden(PqzAnonDepositHidden {
-            seed: c.seed.clone(),
-            key: c.key(33),
-            key_version: 0,
-            chain: "copy".into(),
-            token: c.token("plain"),
-            amount: "1000".into(),
-            payee: None,
-            confirmed: None,
-            batch: None,
-            valid_until_block: c.block() + 200,
-            envelope: Envelope {
-                valid_until: 0,
-                mode: 0,
-                relayer: None,
-                fee: "0".into(),
-                fee_recipient: None,
-            },
-            payer: Some(c.payer()),
-            submitter: false,
-        });
+    let door = c.sdk.confidential();
+    let r = door.pqz_anon_deposit_hidden(PqzAnonDepositHidden {
+        seed: c.seed.clone(),
+        key: c.key(33),
+        key_version: 0,
+        chain: "copy".into(),
+        token: c.token("plain"),
+        amount: "1000".into(),
+        payee: None,
+        confirmed: None,
+        batch: None,
+        valid_until_block: c.block() + 200,
+        envelope: Envelope {
+            valid_until: 0,
+            mode: 0,
+            relayer: None,
+            fee: "0".into(),
+            fee_recipient: None,
+        },
+        payer: Some(c.payer()),
+        submitter: false,
+    });
     assert_eq!(r.await.unwrap_err().code(), "SubmitPathNone");
     assert_eq!(c.sent(), before);
+}
+
+/// Step 4b: a ragequit as a credit lands for a key it fits. For one it does not (L2 Task 30's record: the cached `mldsa65`, every
+/// hidden shape) it is refused by name before anything is sent, the note still live, and the public one of the same note lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a local Nethermind copy (clients/scaas-sdk/runs/2026-12-09-pqz-pool-l4-landing.sh)"]
+async fn unfit_exit_refused_before_any_send_then_public_lands() {
+    let c = Copy::new(34).await;
+    let t = c.token("plain");
+    c.deposits(34, &t).await;
+    let n = c.notes(&t, 1, spendable).await.remove(0);
+    let r = c.exit(34, &t, &n, true).await.unwrap();
+    c.lands("mtxPoolRagequit", r).await;
+    c.notes(&t, 0, spendable).await;
+
+    let c = Copy::of(MLDSA65, 34).await;
+    c.deposits(34, &t).await;
+    let n = c.notes(&t, 1, spendable).await.remove(0);
+    let before = c.sent();
+    let r = c.exit(34, &t, &n, true).await;
+    assert_eq!(r.unwrap_err().code(), "AnonExitUnfit");
+    assert_eq!(c.sent(), before);
+    let still = c.notes(&t, 1, spendable).await;
+    assert_eq!(still, std::slice::from_ref(&n));
+    let (units, v) = (c.units(&t, &c.ua), c.number("denomination"));
+    let r = c.exit(34, &t, &n, false).await.unwrap();
+    c.lands("mtxPoolRagequit", r).await;
+    assert_eq!(c.units(&t, &c.ua), units + v * c.number("scale"));
 }

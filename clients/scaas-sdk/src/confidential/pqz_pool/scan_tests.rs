@@ -861,7 +861,8 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
             // but the chain's own two words, which an open SDK has asked for once
             let lists = |l: Vec<serde_json::Value>| -> Vec<_> {
                 let chain = |x: &serde_json::Value| x[0] == "eth_chainId" || x[1][0] == "0x0";
-                l.into_iter().filter(|x| !chain(x)).collect()
+                let all = |r: &serde_json::Value| r.as_array().unwrap().iter().all(chain);
+                l.into_iter().filter(|r| !all(r)).collect()
             };
             let reread = lists(traced(&w.node));
             w.restored(OWNER).await;
@@ -922,6 +923,15 @@ fn altered(w: &World) -> Vec<Altered> {
             "step A cw" |r| r.stepA.cw.w0 ^= U256::from(1);
             "step A cw no element" |r| r.stepA.cw.w0 = U256::MAX;
             "step A wMemo" |r| r.stepA.wMemo.0[0] ^= 1;
+            "step A recipient" |r| r.stepA.recipient.0[0] ^= 1;
+            "step A feeB" |r| r.stepA.feeB ^= 1;
+            "step A epoch" |r| r.stepA.auditorEpoch ^= 1;
+            "step A consumed" |r| r.stepA.consumed ^= true;
+            "link commit" |r| r.link.linkCommit.w0 ^= U256::from(1);
+            "link feeL" |r| r.link.feeL ^= 1;
+            "link epoch" |r| r.link.auditorEpoch ^= 1;
+            "link linked" |r| r.link.linked ^= true;
+            "link keyVersion" |r| r.link.keyVersion ^= 1;
         );
     }
     if !s.deliveries.is_empty() {
@@ -936,6 +946,9 @@ fn altered(w: &World) -> Vec<Altered> {
             "kemCt" |r| r.delivery.kemCt = first(&r.delivery.kemCt);
             "sealedNote" |r| r.delivery.sealedNote = first(&r.delivery.sealedNote);
             "creatorMemo" |r| r.delivery.creatorMemo = first(&r.delivery.creatorMemo);
+            "depositNo" |r| r.depositNo ^= 1;
+            "leafIndex" |r| r.leafIndex ^= 1;
+            "a change's" |r| r.depositNo = u64::MAX;
         );
     }
     alter!(deposits:
@@ -943,6 +956,9 @@ fn altered(w: &World) -> Vec<Altered> {
         "commitment no element" |r| r.commitment.w0 = U256::MAX;
         "salt" |r| r.salt.0[0] ^= 1;
         "denomination" |r| r.denomination ^= 1;
+        "entryRef" |r| r.entryRef.0[0] ^= 1;
+        "sendCounter" |r| r.sendCounter ^= 1;
+        "keyVersion" |r| r.keyVersion ^= 1;
     );
     out
 }
@@ -968,16 +984,44 @@ async fn no_request_tells_whether_a_record_reads() {
     owed.sim.mine(&a, 300, How::StepA, Change::Kept);
     owed.land();
 
+    // the same with a list of its ASP's posted and none held
+    let mut named = World::owner(false).await;
+    let a = named.sim.public(1_000);
+    named.sim.mine(&a, 300, How::StepA, Change::Kept);
+    {
+        let mut s = named.node.s.lock().unwrap();
+        s.association = NAMED_ASP;
+        s.asp.push(asp_list(&[(0, label(&named, 0))]).1);
+    }
+    named.land();
+
     let mut had = World::payee(false).await;
     let a = had.sim.paid(400, false, (1, 5));
     had.sim.theirs(&a, 100);
     had.sim.sunk(70, false, (1, 6));
     had.land();
 
+    // on a token whose credits carry an opening: a public deposit's note, which no credit is read for
+    let mut open = World::payee(false).await;
+    open.audited([0xa0; 32], Some(Address::ZERO));
+    let a = open.sim.paid(400, false, (1, 5));
+    open.sim.theirs(&a, 100);
+    open.land();
+
+    // the public words that name whose keys are read, of every record alike: the payee's version in a blob, the UA a pending step A pays,
+    // the epoch of a landed link. Another word there asks for another key, by every reader: the comparison with another handle holds them
+    const NAMES: [&str; 4] = [
+        "blob payee",
+        "spends step A recipient",
+        "spends step A consumed",
+        "spends link linked",
+    ];
     let mut told = vec![];
     for (name, w, words, tiers) in [
         ("payout", &paid, OWNER, &[Tier::Spend, Tier::Full][..]),
         ("step A", &owed, OWNER, &[Tier::Spend, Tier::Full]),
+        ("named", &named, OWNER, &[Tier::Spend, Tier::Full]),
+        ("opening", &open, PAYEE, &[Tier::Spend, Tier::Incoming]),
         (
             "received",
             &had,
@@ -1004,8 +1048,7 @@ async fn no_request_tells_whether_a_record_reads() {
                 if own.1 != none.1 {
                     told.push(format!("{name} {tier:?} {what}: another handle"));
                 }
-                // whose key the payout is under is public: every reader asks for the key at the version the blob names
-                if own.1 != good.1 && what != "blob payee" {
+                if own.1 != good.1 && !NAMES.contains(&what.as_str()) {
                     told.push(format!("{name} {tier:?} {what}: before {:?}", own.0));
                 }
             }
@@ -1013,6 +1056,77 @@ async fn no_request_tells_whether_a_record_reads() {
         }
     }
     assert_eq!(told, Vec::<String>::new());
+}
+
+/// PQP-0117's Change of 2026-12-27, point 2: a received note kept by an earlier scan, whose words no longer check or give no answer at
+/// all, is its line's state, with no amount, and no scan deletes it: it is itself again where the words are. The user's own reread alone
+/// drops one proven unmatched, as a false source had made it up, and finds it again where it is the chain's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_note_whose_check_fails_waits_and_is_kept() {
+    for (what, bad) in [("another commitment", 1), ("no element", u64::MAX)] {
+        for tier in [Tier::Spend, Tier::Incoming] {
+            let mut w = World::payee(false).await;
+            w.sim.paid(1_000, false, (1, 5));
+            w.land();
+            let own = spend_handle(&w.sdk, &w.r).unwrap();
+            let h = match (tier, own) {
+                (Tier::Incoming, Handle::Spend(h)) => {
+                    Handle::Incoming(h.incoming_view(None).unwrap())
+                }
+                (_, h) => h,
+            };
+            let mut r = w.r.clone();
+            if tier != Tier::Spend {
+                r.signer = None;
+            }
+            let sdk = w.sdk.clone();
+            let on = On::of(&sdk, &r, &h, tier).unwrap();
+            let scan = async || super::scan(&on, &r, None).await.unwrap().0.notes;
+            let good = scan().await;
+            assert_eq!(good[0].value, value(1_000), "{what} {tier:?}");
+            let was = w.sim.hist.clone();
+            let reorg = |w: &mut World| {
+                let last = w.node.c.lock().unwrap().finalized;
+                w.node.s.lock().unwrap().reorged.insert(last);
+                w.land();
+            };
+            let mut events = w.sdk.events.subscribe();
+            w.sim.hist.deposits.get_mut(&0).unwrap().commitment[0] = bad;
+            reorg(&mut w);
+            for _ in 0..2 {
+                w.later();
+                let got = scan().await;
+                assert_eq!(got.len(), 1, "{what} {tier:?}");
+                let n = &got[0];
+                assert_eq!((n.id, n.state), (deposit(0), S::Waiting));
+                let none = (&PqzAnonAmount::Unknown, &PqzAnonAmount::Unknown);
+                assert_eq!((&n.value, &n.live_value), none);
+                assert_eq!((n.kem_version, n.k, n.position), (Some(1), Some(5), None));
+                assert_eq!(super::notes(&on).await.unwrap().notes, got);
+            }
+            let bad_too = std::mem::replace(&mut w.sim.hist, was.clone());
+            reorg(&mut w);
+            assert_eq!(scan().await, good, "{what} {tier:?}: itself again");
+            assert!(events.try_recv().is_err(), "received once");
+            if tier != Tier::Spend {
+                continue;
+            }
+            w.sim.hist = bad_too;
+            reorg(&mut w);
+            let got = sdk.confidential().pqz_anon_replay(w.r.clone()).await;
+            let got = got.unwrap().notes;
+            // no answer proves nothing
+            assert_eq!(
+                got.len(),
+                usize::from(bad == u64::MAX),
+                "{what}: the reread"
+            );
+            assert_eq!(scan().await, got, "{what}: and what it kept");
+            w.sim.hist = was;
+            reorg(&mut w);
+            assert_eq!(scan().await, good, "{what}: found again");
+        }
+    }
 }
 
 /// The same of an import: an opening that is taken, and one that is refused.
@@ -1614,6 +1728,9 @@ async fn replacement_at_a_reused_position() {
     w.garbled(0);
     reorg(&mut w);
     assert!(w.scan().await.notes.is_empty());
+    // the user's own reread does not lose it either
+    let reread = w.sdk.confidential().pqz_anon_replay(w.r.clone()).await;
+    assert!(reread.unwrap().notes.is_empty());
     w.sim.hist = empty;
     w.sim.paid(2_000, false, (1, 6));
     reorg(&mut w);

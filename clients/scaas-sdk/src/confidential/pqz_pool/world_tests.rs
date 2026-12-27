@@ -148,21 +148,24 @@ pub(super) fn low(a: Address) -> String {
     format!("{a:#x}")
 }
 
-/// What the node was asked since the last call: each request's method and parameters, those of the state between two others in one
-/// order, since some are sent together.
+/// What the node was asked since the last call: each request as the methods and parameters it holds together, those of the state
+/// between two others in one order, since some are sent at once.
 pub(super) fn traced(n: &Node) -> Vec<Value> {
     let all = std::mem::take(&mut n.c.lock().unwrap().requests);
-    let one = |v: Value| match v {
-        Value::Array(a) => a,
-        v => vec![v],
+    let one = |r: &String| -> Value {
+        let calls = match serde_json::from_str(r).unwrap() {
+            Value::Array(a) => a,
+            v => vec![v],
+        };
+        let calls = calls.iter().map(|x| json!([x["method"], x["params"]]));
+        calls.collect()
     };
-    let all = all
-        .iter()
-        .flat_map(|r| one(serde_json::from_str(r).unwrap()));
-    let mut all: Vec<Value> = all.map(|x| json!([x["method"], x["params"]])).collect();
+    let mut all: Vec<Value> = all.iter().map(one).collect();
     let state = |x: &Value| {
-        let m = x[0].as_str().unwrap();
-        ["eth_call", "eth_getStorageAt", "eth_getCode"].contains(&m)
+        let m = |c: &Value| c[0].as_str().unwrap().to_owned();
+        let state = ["eth_call", "eth_getStorageAt", "eth_getCode"];
+        let calls = x.as_array().unwrap();
+        calls.iter().all(|c| state.contains(&m(c).as_str()))
     };
     for reads in all.chunk_by_mut(|a, b| state(a) == state(b)) {
         reads.sort_by_cached_key(Value::to_string);
@@ -175,9 +178,46 @@ pub(super) type Said = Result<Vec<PqzAnonNote>, &'static str>;
 /// What each of two nodes was asked by each scan of [`runs`].
 pub(super) type Asked = Vec<[Vec<Value>; 2]>;
 
-/// Two nodes of all `w` has, each changed by `bad`, and two scans of a new store over them by the handle of `tier` that `words` have for
-/// `w`'s UA; `import`: the first one with this opening. What the last one says and what each asked: all but the words is equal in two
-/// calls with other `words`.
+/// The chain of `n` a day later: a stranger's deposit with a delivery to nobody here, and a stranger's withdraw.
+pub(super) fn grown(n: &Node) {
+    use scaas_ua::facade::pqz_pool::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
+    let mut s = n.s.lock().unwrap();
+    let (no, at) = (s.deposits.len() as u64, s.leaves.len() as u32);
+    s.leaves.extend([digest(&[3; 8]), digest(&[4; 8])]);
+    s.deposits.push(written::public_deposit(
+        [0x98; 32],
+        digest(&[5; 8]),
+        [0xd1; 16],
+        1,
+        at,
+    ));
+    s.deliveries.push(PqzPoolDeliveryRecord {
+        leafIndex: at,
+        depositNo: no,
+        delivery: PqzPoolDelivery {
+            kemScheme: 1,
+            kemCt: vec![7; POOL_KEM_CT].into(),
+            sealedNote: vec![7; POOL_SEALED_NOTE].into(),
+            creatorMemo: vec![7; POOL_CREATOR_MEMO].into(),
+        },
+    });
+    let first = written::First {
+        key: [0x77; 32],
+        change: at + 1,
+        fee: 1,
+        salt: [0xd2; 16],
+        v_memo: [0; 2],
+    };
+    s.spends.push(written::withdraw(first, 1, OTHER, None));
+    drop(s);
+    let mut c = n.c.lock().unwrap();
+    (c.finalized, c.head) = (c.finalized + 2, c.finalized + 4);
+    c.timestamp += 24 * 60 * 60;
+}
+
+/// Two nodes of all `w` has, each changed by `bad`, and three scans of a new store over them by the handle of `tier` that `words` have for
+/// `w`'s UA, the third once the chain has [`grown`]; `import`: the first one with this opening. What the last one says and what each
+/// asked: all but the words is equal in two calls with other `words`.
 pub(super) async fn runs(
     w: &World,
     (words, tier): (&str, Tier),
@@ -213,8 +253,12 @@ pub(super) async fn runs(
         let _ = super::scan::scan(&on, &r, None).await;
     }
     let first = ask();
+    let _ = super::scan::scan(&on, &r, None).await;
+    let second = ask();
+    grown(&a);
+    grown(&b);
     let said = super::scan::scan(&on, &r, None).await;
-    let all = vec![first, ask()];
+    let all = vec![first, second, ask()];
     assert!(all.iter().all(|x| x.iter().any(|l| !l.is_empty())));
     (said.map(|x| x.0.notes).map_err(|e| e.code()), all)
 }

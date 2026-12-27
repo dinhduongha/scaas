@@ -19,7 +19,12 @@ import ragequitfit_chain as C  # noqa: E402
 E, P = C.E, C.P
 SDK = os.path.join(ROOT, "clients/scaas-sdk")
 FEATURES = "account,wallet,pqz,pqz-set-n2304-kmax4096,evm"
-TESTS = ("capped_step_two_has_no_path", "deposit_withdraw_and_ragequit_land", "a_linked_withdraw_and_its_link_land")
+TESTS = (
+    "capped_step_two_has_no_path",
+    "deposit_withdraw_and_ragequit_land",
+    "a_linked_withdraw_and_its_link_land",
+    "unfit_exit_refused_before_any_send_then_public_lands",
+)
 DENOMINATION = 1_000_000
 # the repository's public test words (tests/common/anvil.rs)
 WORDS = (
