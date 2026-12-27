@@ -18,8 +18,8 @@
 use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
-    signed_quote, signer_kind, SubmitPath, SubmitQuote,
+    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, msig_slots, payer_address,
+    payer_nonce, signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -600,8 +600,9 @@ impl Op {
                 // G3: a self-relay's gas recomputed from the signed calldata, before anything is written or sent; the signer's
                 // kind and the unsigned calldata's length kept on the row for a later self-relay `resend` (Q5)
                 let kind = signer_kind(&sdk, &prepared).await;
-                let (signer, unsigned_len) =
-                    match unsigned(&prepared).and_then(|u| Ok((kind?, u.calldata.len()))) {
+                let slots = msig_slots(&sdk, &prepared).await;
+                let (signer, slots, unsigned_len) =
+                    match unsigned(&prepared).and_then(|u| Ok((kind?, slots?, u.calldata.len()))) {
                         Ok(v) => v,
                         Err(e) => {
                             put_back(&sdk, &prepared);
@@ -614,6 +615,7 @@ impl Op {
                             &sdk,
                             &prepared.chain(),
                             signer,
+                            &slots,
                             unsigned_len,
                             &quote,
                             Address::from(prepared.t.entry_contract()),
@@ -704,6 +706,7 @@ impl Op {
                     signer_kind: Some(signer),
                     unsigned_len: Some(unsigned_len as u64),
                     members: super::bls_multi::members(&prepared.signer()),
+                    slots,
                     ended_at: None,
                     fact: prepared
                         .t
@@ -1056,9 +1059,15 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
     let c = sdk.chain(&row.chain)?;
     // review X-1, KP-13: the chain's verify path of each of the row's PQ kinds
-    let precompiled =
-        super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
-            .await?;
+    let precompiled = super::gas::precompiled_for(
+        sdk,
+        &c.chain_profile,
+        signer,
+        &row.slots,
+        &row.extra,
+        &row.message,
+    )
+    .await?;
     // a pool row's own gas rows, each a fresh lane's
     let attempt = row.pool.as_ref().and_then(|p| p.attempt.as_ref());
     let variants = attempt.map_or(&[][..], |a| a.variants.as_slice());
@@ -1073,6 +1082,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         None,
         unsigned_len,
         row.members,
+        &row.slots,
         &precompiled,
         variants,
     )?;
@@ -1081,6 +1091,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         sdk,
         &row.chain,
         signer,
+        &row.slots,
         unsigned_len,
         quote,
         Address::from(to),
@@ -1287,6 +1298,7 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
         sdk,
         &row.chain,
         signer,
+        &row.slots,
         unsigned_len,
         &quote,
         Address::from(to),

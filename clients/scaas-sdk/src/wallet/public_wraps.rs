@@ -1240,6 +1240,7 @@ impl Wallet {
                         signer_kind: None,
                         unsigned_len: None,
                         members: None,
+                        slots: vec![],
                         ended_at: None,
                         fact: None,
                         verdict: None,

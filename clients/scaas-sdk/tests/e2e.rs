@@ -1198,7 +1198,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
         symbol: "DEMO".into(),
         decimals: 0,
     }];
-    // measured figures of this chain, rounded up (the table has no `msig` rows)
+    // measured figures of this chain, rounded up
     let base = |entry: &str, fresh: bool| GasBase {
         variant: None,
         per_item_also: None,

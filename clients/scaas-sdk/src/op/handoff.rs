@@ -139,6 +139,7 @@ impl Op {
                     signer_kind: Some(kind),
                     unsigned_len: Some(unsigned_len as u64),
                     members: None,
+                    slots: vec![],
                     ended_at: None,
                     message: p.t.message.clone(),
                     extra: extra.clone(),

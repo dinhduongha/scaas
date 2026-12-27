@@ -341,6 +341,8 @@ pub(crate) struct OpGas<'a> {
     /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
     /// ([`verify_row`])
     pub precompiled: &'a [u16],
+    /// the kind of every slot that signs where an `msig` signs, an inner `msig`'s own slots beside it ([`msig_part`]); empty: another signer
+    pub slots: &'a [u16],
     /// a pool entry's variant (PQP-0118, ZAP-0078: `confidential::pool_gas`, `confidential::pqz_pool::gas`)
     pub variant: Option<&'a str>,
 }
@@ -358,19 +360,21 @@ impl OpGas<'_> {
         holder: false,
         registry: None,
         precompiled: &crate::line::PQ_VERIFY,
+        slots: &[],
     };
 }
 
-/// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` and carrying the attached signature that
+/// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too) and carrying the attached signature that
 /// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind read).
 pub(crate) async fn precompiled_for(
     sdk: &crate::Sdk,
     chain_profile: &crate::ChainProfile,
     signer: u16,
+    slots: &[u16],
     extra: &serde_json::Value,
     message: &serde_json::Value,
 ) -> Result<Vec<u16>, SdkError> {
-    let mut kinds = vec![signer];
+    let mut kinds = [&[signer], slots].concat();
     match attached_kind(extra, message) {
         Some(Some(k)) => kinds.push(k),
         Some(None) => kinds.extend(crate::line::PQ_VERIFY),
@@ -487,6 +491,126 @@ fn verify_part(
     })
 }
 
+/// The `msig` kind: an `msig` signer's verify row (spec §13.3).
+pub(crate) const MSIG: u16 = 0x0120;
+
+/// What a slot's signature takes of an `msig`'s calldata beside its own bytes, and the divisor of their squared sum that bounds
+/// what the check holds in memory: forge's pins `verify_0x0120_member_bytes` and `verify_0x0120_memory_divisor`.
+const MSIG_MEMBER_BYTES: u64 = 192;
+const MSIG_MEMORY_DIVISOR: u64 = 32_768;
+
+/// The `sig_bytes` of the verify row [`verify_part`] reads for `signer`.
+fn sig_bytes(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    signer: u16,
+    registry: Option<&str>,
+    precompiled: &[u16],
+) -> Option<u64> {
+    part(chain, opt_in, tables, |r| {
+        let pre = precompiled.contains(&signer);
+        verify_row(r, signer, registry, pre, std::ptr::eq(r, chain)).map(|v| v.sig_bytes)
+    })
+    .map(|v| v.0)
+}
+
+/// The calldata bytes of the signatures of an `msig`'s `slots`, each at its kind's row's `sig_bytes`; `None`: a kind without a
+/// row.
+fn msig_bytes(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    slots: &[u16],
+    registry: Option<&str>,
+    precompiled: &[u16],
+) -> Option<u64> {
+    slots.iter().try_fold(0u64, |b, k| {
+        let k = slot_signer(*k);
+        let own = sig_bytes(chain, opt_in, tables, k, registry, precompiled)?;
+        Some(b.saturating_add(MSIG_MEMBER_BYTES).saturating_add(own))
+    })
+}
+
+/// A verify row's signer of an `msig` slot of kind `kind`: an EOA member the native reference (0), any other its kind.
+pub(crate) fn slot_signer(kind: u16) -> u16 {
+    match kind {
+        1 => NATIVE_EVM,
+        k => k,
+    }
+}
+
+/// The verify part of an `msig` whose `slots` sign, and its source (test/gas/SdkGasVerify.t.sol `test_sdkGas_verifyMsigSum_*`):
+/// its row at the count of those slots, never of the structure's; each slot's own row (an inner `msig`: this row again at its
+/// own slots, which `slots` names beside it); their signatures' bytes at the calldata's price, and squared over
+/// [`MSIG_MEMORY_DIVISOR`] for the memory the check holds them in. A row that counts nothing is a chain's own whole figure
+/// and stands alone. `None`: no row for the `msig` or for a slot's kind (a contract wallet, a group); `uncounted`: the slots
+/// are not known, or more than the row was measured at.
+#[allow(clippy::too_many_arguments)]
+fn msig_part(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    slots: &[u16],
+    registry: Option<&str>,
+    precompiled: &[u16],
+    uncounted: &std::cell::Cell<bool>,
+) -> Option<(u64, GasFrom)> {
+    let all = u64::try_from(slots.len()).unwrap_or(u64::MAX);
+    let whole = std::cell::Cell::new(false);
+    let one = |kind: u16, items: &dyn Fn(&Option<GasPerItem>) -> Option<u64>| {
+        verify_part(
+            chain,
+            opt_in,
+            tables,
+            kind,
+            registry,
+            precompiled,
+            true,
+            items,
+        )
+    };
+    let row = |n: u64| {
+        one(MSIG, &|p| match p {
+            None => {
+                whole.set(true);
+                Some(0)
+            }
+            Some(p)
+                if all > 0 && p.item == "members" && p.measured_max.is_none_or(|m| all <= m) =>
+            {
+                Some(p.gas.saturating_mul(n))
+            }
+            Some(_) => {
+                uncounted.set(true);
+                None
+            }
+        })
+    };
+    // every slot counted here, an inner `msig`'s too: its own row below adds what is not a slot's
+    let (mut gas, mut from) = row(all)?;
+    if whole.get() {
+        return Some((gas, from));
+    }
+    for k in slots {
+        let (g, f) = match *k {
+            MSIG => row(0)?,
+            k => one(slot_signer(k), &|p| p.is_none().then_some(0))?,
+        };
+        gas = gas.saturating_add(g);
+        from = coarser(from, &f);
+    }
+    let bytes = msig_bytes(chain, opt_in, tables, slots, registry, precompiled)?;
+    let heads = tx_gas(chain, opt_in, tables)?
+        .per_byte
+        .saturating_mul(MSIG_MEMBER_BYTES);
+    let memory = bytes.saturating_mul(bytes) / MSIG_MEMORY_DIVISOR;
+    let gas = gas
+        .saturating_add(heads.saturating_mul(all))
+        .saturating_add(memory);
+    Some((gas, from))
+}
+
 /// The verify part of signer kind `signer` alone and its source, its signature's bytes counted where `bytes` ([`verify_part`]); `None`: no
 /// row, or one that counts something of the signer.
 #[cfg(feature = "pqz")]
@@ -594,16 +718,27 @@ fn lookup_in(
         g = g.saturating_add(items(&b.per_item_also, reg, op.count)?);
         Some(g)
     });
-    let verify = verify_part(
-        chain,
-        opt_in,
-        tables,
-        signer,
-        op.registry,
-        op.precompiled,
-        true,
-        &own,
-    );
+    let verify = match signer {
+        MSIG => msig_part(
+            chain,
+            opt_in,
+            tables,
+            op.slots,
+            op.registry,
+            op.precompiled,
+            &uncounted,
+        ),
+        _ => verify_part(
+            chain,
+            opt_in,
+            tables,
+            signer,
+            op.registry,
+            op.precompiled,
+            true,
+            &own,
+        ),
+    };
     let second = match op.attached {
         None => Some(0),
         Some(Some(k)) => verify_part(
@@ -1018,13 +1153,14 @@ pub(crate) fn quoted_over(
 
 /// The calldata bytes a quote of signer kind `signer` counted (owner 2026-11-19, G3): the unsigned calldata (`unsigned`) plus
 /// the verify row's `sig_bytes` when the verify part came from a row (looked up in the same order for the same bound
-/// `registry`, so from the same row); an app's figure, an estimate or no source counted the unsigned calldata only.
+/// `registry`, so from the same row) and what an `msig`'s `slots` add ([`msig_bytes`]); an app's figure, an estimate or no source counted the unsigned calldata only.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn counted_bytes(
     chain: &GasRows,
     opt_in: &[String],
     tables: &[GasTable],
     signer: u16,
+    slots: &[u16],
     registry: Option<&str>,
     precompiled: &[u16],
     from: Option<&GasSources>,
@@ -1033,11 +1169,9 @@ pub(crate) fn counted_bytes(
     let unsigned = u64::try_from(unsigned).unwrap_or(u64::MAX);
     let sig = match from.map(|f| &f.verify) {
         Some(GasFrom::Chain | GasFrom::Module(_) | GasFrom::Reference) => {
-            part(chain, opt_in, tables, |r| {
-                let pre = precompiled.contains(&signer);
-                verify_row(r, signer, registry, pre, std::ptr::eq(r, chain)).map(|v| v.sig_bytes)
-            })
-            .map_or(0, |v| v.0)
+            let own = sig_bytes(chain, opt_in, tables, signer, registry, precompiled);
+            let of = msig_bytes(chain, opt_in, tables, slots, registry, precompiled);
+            own.unwrap_or(0).saturating_add(of.unwrap_or(0))
         }
         _ => 0,
     };
@@ -3286,6 +3420,7 @@ mod tests {
                 &opt,
                 &tables,
                 0x0101,
+                &[],
                 None,
                 &crate::line::PQ_VERIFY,
                 from.as_ref(),
@@ -3670,6 +3805,95 @@ mod tests {
                 .is_none(),
             "the reference not opted in: no figure"
         );
+    }
+
+    /// An `msig`'s verify part (test/gas/SdkGasVerify.t.sol `test_sdkGas_verifyMsigSum_*`, by hand here): its row by the slots
+    /// that sign, each slot's own row, an inner `msig`'s row beside its slots', the bytes at the calldata's price and squared.
+    /// No figure where a slot's kind has no row (a contract wallet) or counts something of its own (a group); refused by name
+    /// where the slots are not known or above the row's `measured_max`; a row that counts nothing is the whole figure.
+    #[test]
+    fn msig_row_adds_its_slots() {
+        let m = sdk_gas_pins();
+        let pin = |k: &str| m[format!("verify_0x0120_{k}")].as_u64().unwrap();
+        assert_eq!(
+            (MSIG_MEMBER_BYTES, MSIG_MEMORY_DIVISOR),
+            (pin("member_bytes"), pin("memory_divisor"))
+        );
+        let t = GasTable::parse(reference_file()).unwrap();
+        let empty = GasRows {
+            base: vec![],
+            verify: vec![],
+        };
+        let by = |chain: &GasRows, t: &GasTable, slots: &[u16]| {
+            let unknown = std::cell::Cell::new(false);
+            let opt_in = [REFERENCE.to_string()];
+            let tables = std::slice::from_ref(t);
+            let g = msig_part(chain, &opt_in, tables, slots, None, &[0x0134], &unknown);
+            (g.map(|g| g.0), unknown.get())
+        };
+        let row = |k: u16| {
+            let v = t.rows.verify.iter().find(|v| v.signer == k).unwrap();
+            (v.gas + v.margin, v.sig_bytes)
+        };
+        let ((own, own_len), (eoa, eoa_len), (slh, slh_len)) =
+            (row(MSIG), row(NATIVE_EVM), row(0x0134));
+        let each = t.rows.verify.iter().find(|v| v.signer == MSIG);
+        let each = each.and_then(|v| v.per_item.as_ref()).unwrap().gas;
+        assert_eq!(
+            (own, each, own_len, eoa, eoa_len),
+            (15_000, 11_443, 32, 0, 96)
+        );
+        // two EOA members: 2 x (192 + 96) = 576 bytes, 576^2 / 32,768 = 10
+        let want = 15_000 + 2 * 11_443 + 64 * (32 + 576) + 10;
+        assert_eq!(by(&empty, &t, &[1, 1]), (Some(want), false));
+        // an EOA, a PQ member, an inner msig and its two EOA slots: five slots, two msig rows
+        let bytes = 5 * 192 + 3 * eoa_len + slh_len + own_len;
+        let want = 2 * own + 5 * each + slh + 64 * (own_len + bytes) + bytes * bytes / 32_768;
+        assert_eq!(
+            by(&empty, &t, &[1, 0x0134, MSIG, 1, 1]),
+            (Some(want), false)
+        );
+        for no_row in [2, 0x0121] {
+            assert_eq!(by(&empty, &t, &[1, no_row]), (None, false), "{no_row:#06x}");
+        }
+        assert_eq!(by(&empty, &t, &[]), (None, true), "the slots are not known");
+        let mut capped = t.clone();
+        let v = capped.rows.verify.iter_mut().find(|v| v.signer == MSIG);
+        v.unwrap().per_item.as_mut().unwrap().measured_max = Some(2);
+        assert!(by(&empty, &capped, &[1, 1]).0.is_some(), "at its bound");
+        assert_eq!(by(&empty, &capped, &[1, 1, 1]), (None, true), "above it");
+        let mut flat = verify_only(300_000);
+        flat.verify[0].signer = MSIG;
+        assert_eq!(by(&flat, &t, &[1, 2]), (Some(300_000), false));
+        assert_eq!(by(&flat, &t, &[]), (Some(300_000), false));
+    }
+
+    /// The bytes a self-relay's quote counted of an `msig`'s signature are its row's and its slots': what the signed calldata
+    /// takes above them is added after signing (G3), once.
+    #[test]
+    fn msig_quote_counts_its_slots_bytes() {
+        let t = GasTable::parse(reference_file()).unwrap();
+        let empty = GasRows {
+            base: vec![],
+            verify: vec![],
+        };
+        let by = |signer, slots: &[u16]| {
+            let (opt_in, tables) = ([REFERENCE.to_string()], std::slice::from_ref(&t));
+            let from = GasSources::both(GasFrom::Reference);
+            counted_bytes(
+                &empty,
+                &opt_in,
+                tables,
+                signer,
+                slots,
+                None,
+                &[],
+                Some(&from),
+                1_000,
+            )
+        };
+        assert_eq!(by(MSIG, &[1, 1]), 1_000 + 32 + 2 * (192 + 96));
+        assert_eq!(by(NATIVE_EVM, &[]), 1_000 + 96, "control: another signer");
     }
 
     /// bls-multi Task 17: an attached signature of unknown kind may be a `bls12381-multi` group's, whose n the SDK does not read:

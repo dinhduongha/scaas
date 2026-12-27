@@ -18,12 +18,11 @@
 //! secure-element row signs a slot through the external flow (M5): a dry run that only refuses, then the device asked for
 //! `uaMessage(kind, member, memberDigest(msig, uaMessage(msig, purpose, digest)))`, then `scaas-ua` verifies its answer.
 //! An exclusion from a pool goes the same way under its own checks ([`Check::Exclusion`]). UNAUDITED.
-use super::register::{
-    keep_signed, slot_signer, writes, writes_by, GasShape, Landed, RegistryWrite,
-};
+use super::register::{keep_signed, writes, writes_by, GasShape, Landed, RegistryWrite};
 use super::review::Blanks;
 use super::Account;
 use crate::line::{call_at, read_line, At, Line};
+use crate::op::gas::slot_signer;
 use crate::op::{evm, hex, key_opened, unhex, Key, KeyRef, MsigSlot};
 pub(crate) use crate::records::decode_structure;
 use crate::{Sdk, SdkError};
@@ -433,6 +432,45 @@ fn leaves<'a>(
         all.push((views.get(&id).ok_or(SdkError::Argument)?, leaves));
     }
     Ok(all)
+}
+
+/// The kind of every slot that signs `p` where an `msig` signs it, an inner `msig`'s own slots after them all, by the current
+/// structures: what its quote adds up. Empty: another signer.
+pub(crate) async fn signing_kinds(
+    sdk: &Sdk,
+    p: &crate::op::Prepared,
+) -> Result<Vec<u16>, SdkError> {
+    let (ua, slots) = match (p.signer(), &p.t.signed) {
+        (KeyRef::Msig { ua, slots }, _) => (ua, slots),
+        // an operation signed elsewhere: its signature names the slots
+        (KeyRef::Signed { signer }, Some((sig, MSIG))) => {
+            let members = sig.get("members").and_then(Value::as_array);
+            let slot = |m: &Value| {
+                let member = m.to_string();
+                let index = member_of(&member)?.index;
+                Ok(MsigSlot::Signed { index, member })
+            };
+            let slots = members.ok_or(SdkError::Argument)?.iter().map(slot);
+            (signer, slots.collect::<Result<Vec<_>, SdkError>>()?)
+        }
+        _ => return Ok(vec![]),
+    };
+    let ua = id32(&ua)?;
+    let (views, _) = views(sdk, &p.chain(), &[ua]).await?;
+    let kind = |s: &MsigStructure, i: u16| {
+        let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
+        Ok::<_, SdkError>(m.kind)
+    };
+    let outer = structure(&views.get(&ua).ok_or(SdkError::Internal)?.current)?;
+    let own = slots.iter().map(|s| kind(&outer, s.index()));
+    let mut kinds = own.collect::<Result<Vec<_>, _>>()?;
+    for (v, named) in leaves(&views, &outer, &slots)? {
+        let inner = structure(&v.current)?;
+        for i in named {
+            kinds.push(kind(&inner, i)?);
+        }
+    }
+    Ok(kinds)
 }
 
 /// Each `msig` slot's leaves enabled and accepted in that inner `msig`, `structure` the outer's (CTR-UA-0037: an inner names

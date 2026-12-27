@@ -71,6 +71,9 @@ pub(crate) struct Row {
     /// a `bls12381-multi` group signer's member count (bls-multi plan Task 17): the `members` count its `resend` quotes with
     #[serde(default)]
     pub members: Option<u64>,
+    /// the kinds of the slots an `msig` signed by ([`super::quote::msig_slots`]): what its `resend` quotes with
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slots: Vec<u16>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it
     #[serde(default)]
     pub ended_at: Option<u64>,

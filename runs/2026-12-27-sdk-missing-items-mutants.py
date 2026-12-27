@@ -4,7 +4,7 @@ DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kep
 2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof),
 NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request), DECOYS (ARCH-POS-0015: the decoy list is
 one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back), RESEND (an own transaction the
-chain knows, and a nonce that is not final, are no refusals).
+chain knows, and a nonce that is not final, are no refusals), QUOTE (what an `msig`'s quote counts).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -466,6 +466,55 @@ TASKS["RESEND"] = [
         [(_HANDOFF, "return Err(match spent {", "return Err(match false && spent {")],
         sdk("--test handoff", "import_refusals_in_order"),
         "PreparedStale",
+    ),
+]
+
+_GAS = "clients/scaas-sdk/src/op/gas.rs"
+_ROW = sdk("--lib", "op::gas::tests::msig_row_adds_its_slots")
+_KINDS = sdk("--lib", "account::msig::tests::msig_quote_counts_its_signing_slots")
+_PUSH = "        for i in named {\n            kinds.push(kind(&inner, i)?);\n        }\n"
+TASKS["QUOTE"] = [
+    (
+        "the-structures-members",
+        [
+            (
+                MSIG,
+                "let own = slots.iter().map(|s| kind(&outer, s.index()));",
+                "let own = (0u16..).take(outer.members.len()).map(|i| kind(&outer, i));",
+            )
+        ],
+        _KINDS,
+        "left",
+    ),
+    ("an-inner-ones-slots-forgotten", [(MSIG, _PUSH, "        let _ = (inner, named);\n")], _KINDS, "left"),
+    (
+        "the-row-forgets-them",
+        [(SUBMIT, "                    slots,\n", "                    slots: vec![],\n")],
+        _KINDS,
+        "left",
+    ),
+    (
+        "the-slots-own-rows-forgotten",
+        [(_GAS, "        gas = gas.saturating_add(g);\n", "        let _ = g;\n")],
+        _ROW,
+        "left",
+    ),
+    ("an-inner-ones-row-counted-per-item", [(_GAS, "MSIG => row(0)?,", "MSIG => row(1)?,")], _ROW, "left"),
+    ("the-memory-forgotten", [(_GAS, "bytes.saturating_mul(bytes) / MSIG_MEMORY_DIVISOR", "0")], _ROW, "left"),
+    (
+        "the-heads-forgotten",
+        [(_GAS, "saturating_add(heads.saturating_mul(all))", "saturating_add(heads)")],
+        _ROW,
+        "left",
+    ),
+    ("unknown-slots-quoted", [(_GAS, "if all > 0 && p.item", "if p.item")], _ROW, "not known"),
+    ("above-its-measure-quoted", [(_GAS, "p.measured_max.is_none_or(|m| all <= m)", "true")], _ROW, "above it"),
+    ("a-whole-figure-added-to", [(_GAS, "    if whole.get() {\n", "    if false {\n")], _ROW, "300000"),
+    (
+        "the-slots-bytes-not-counted",
+        [(_GAS, "own.unwrap_or(0).saturating_add(of.unwrap_or(0))", "own.unwrap_or(0)")],
+        sdk("--lib", "op::gas::tests::msig_quote_counts_its_slots_bytes"),
+        "left",
     ),
 ]
 

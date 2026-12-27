@@ -122,6 +122,7 @@ impl TaxForm {
             registry: chain.registry.as_deref(),
             precompiled,
             variant: None,
+            slots: &[],
         };
         let key = (
             self.entry,

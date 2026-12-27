@@ -19,6 +19,7 @@
 //! the proof stored, proven or not, as on a chain with no PoP verifier (owner 2026-11-19, S2), `kemKeyAt(…)`), whoever sent
 //! it: a registration is portable, its PoP binds no caller (CTR-UA-0007). UNAUDITED.
 use super::Account;
+use crate::op::gas::slot_signer;
 use crate::op::gas::{Figure, GasFrom, GasSources};
 use crate::op::quote::{check_caps, payer_address};
 use crate::op::state::{self, Row};
@@ -501,15 +502,6 @@ fn kem_hash_of(out: &[u8]) -> Option<[u8; 32]> {
     let off = word(out, 2).and_then(|w| usize::try_from(w).ok())?;
     let at = off.checked_add(96)?;
     out.get(at..at.checked_add(32)?)?.try_into().ok()
-}
-
-/// A verify row's signer of an `msig` slot of kind `kind`: an EOA member the native reference (0), any other its kind (a kind
-/// without a row leaves the write without a figure).
-pub(crate) fn slot_signer(kind: u16) -> u16 {
-    match kind {
-        1 => crate::op::gas::NATIVE_EVM,
-        k => k,
-    }
 }
 
 /// The rows a registry write's arguments name (controller call, owner auto-run 2026-11-19): the form's base row, then a KEM
@@ -1577,6 +1569,7 @@ impl Account {
                     path: "self".into(),
                     payer: Some(format!("{:#x}", payer_address(&sdk, &write.payer)?)),
                     members: None,
+                    slots: vec![],
                     from_block,
                     state: "signed".into(),
                     detail: "Signed".into(),

@@ -957,6 +957,7 @@ async fn signed_quote_never_lowers_the_regular_bound() {
                     &t.sdk,
                     "local",
                     gas::NATIVE_EVM,
+                    &[],
                     100,
                     &q,
                     alloy::primitives::Address::ZERO,
@@ -2403,7 +2404,7 @@ async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     let of = |signer: u16, extra: Value| {
         let (sdk, chain_profile) = (t.sdk.clone(), chain_profile.clone());
         async move {
-            super::gas::precompiled_for(&sdk, &chain_profile, signer, &extra, &Value::Null)
+            super::gas::precompiled_for(&sdk, &chain_profile, signer, &[], &extra, &Value::Null)
                 .await
                 .unwrap()
         }

@@ -1876,6 +1876,7 @@ impl AppCore {
             holder: false,
             registry: chain_profile.registry.as_deref(),
             precompiled: &precompiled,
+            slots: &[],
         };
         let app_kind = app_row_kind(class);
         match crate::op::gas::quoted(

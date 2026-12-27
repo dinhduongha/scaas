@@ -5,7 +5,7 @@
 //! above the total cap ([`above_caps`], ARCH-POS-0033) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
 //! The total cap's default is the block gas limit as the answering endpoint reports it (wave-2 review E-3): `strict_majority`
 //! or a `Limits::max_gas` pins it; the money caps are the configuration's.
-use super::gas::{Figure, GasFrom, GasSources};
+use super::gas::{Figure, GasFrom, GasSources, MSIG};
 use super::prepared::{envelope, Prepared};
 use super::{evm, key, sim, KeyRef, Op};
 use crate::{Sdk, SdkError};
@@ -21,9 +21,6 @@ const GET_L1_FEE: [u8; 4] = [0x49, 0x94, 0x8e, 0x0e];
 /// Arbitrum's `NodeInterface` (`0x…C8`) and its `gasEstimateL1Component(address,bool,bytes)` (T26 B2-1).
 const NODE_INTERFACE: Address = address!("00000000000000000000000000000000000000c8");
 const GAS_ESTIMATE_L1: [u8; 4] = [0x77, 0xd4, 0x88, 0xa2];
-
-/// The `msig` kind: an `msig` signer's verify row (spec §13.3).
-const MSIG: u16 = 0x0120;
 
 /// How an operation reaches the chain (spec §13.3).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -564,7 +561,7 @@ pub(crate) async fn quote_inputs(
     let fees = pool.fees(Purpose::Plain).await?;
     let null = serde_json::Value::Null;
     let precompiled =
-        super::gas::precompiled_for(sdk, &chain_profile, signer, &null, &null).await?;
+        super::gas::precompiled_for(sdk, &chain_profile, signer, &[], &null, &null).await?;
     let (a, b) = (probe(PROBE), probe(PROBE.saturating_mul(2)));
     let l1 = match chain_profile.l1_fee {
         Some(crate::L1Fee::OpStack) => Some((
@@ -729,6 +726,18 @@ pub(crate) async fn key_kind(
     })
 }
 
+/// The kind of every slot that signs `p` where an `msig` signs it ([`crate::account::msig::signing_kinds`]); empty: another
+/// signer, or a build without the module that signs as one.
+pub(crate) async fn msig_slots(sdk: &Sdk, p: &Prepared) -> Result<Vec<u16>, SdkError> {
+    #[cfg(feature = "account")]
+    return crate::account::msig::signing_kinds(sdk, p).await;
+    #[cfg(not(feature = "account"))]
+    {
+        let _ = (sdk, p);
+        Ok(vec![])
+    }
+}
+
 /// The amount an operation's relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4); "0" without an envelope.
 pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, SdkError> {
     Ok(match envelope(message) {
@@ -739,7 +748,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// unsigned calldata `unsigned` bytes, over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
+/// unsigned calldata `unsigned` bytes, a group signer's `members` and an `msig`'s `slots` ([`msig_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -752,6 +761,7 @@ pub(crate) fn figure(
     app: Option<u64>,
     unsigned: usize,
     members: Option<u64>,
+    slots: &[u16],
     precompiled: &[u16],
     variants: &[String],
 ) -> Result<Option<Figure>, SdkError> {
@@ -777,6 +787,7 @@ pub(crate) fn figure(
         registry: chain_profile.registry.as_deref(),
         // review X-1, KP-13: each PQ kind's verify row read on its own verifier's path
         precompiled,
+        slots,
     };
     super::gas::quoted_over(
         &chain_profile.gas,
@@ -790,7 +801,7 @@ pub(crate) fn figure(
     )
 }
 
-/// A self-relay quote `q` of an operation on `chain` by a signer of kind `signer`, whose unsigned calldata is `unsigned` bytes,
+/// A self-relay quote `q` of an operation on `chain` by a signer of kind `signer` (an `msig`'s `slots`: [`msig_slots`]), whose unsigned calldata is `unsigned` bytes,
 /// once signed into the calldata `signed` to `to` (owner 2026-11-19, G3 at `submit`, Q5 at a gateway operation's self-relay
 /// `resend`, from the row's stored signed calldata): its gas recomputed from the real signature's length, never below `q`'s
 /// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the regular or the total cap ([`above_caps`])
@@ -802,6 +813,7 @@ pub(crate) async fn signed_quote(
     sdk: &Sdk,
     chain: &str,
     signer: u16,
+    slots: &[u16],
     unsigned: usize,
     q: &SubmitQuote,
     to: Address,
@@ -833,6 +845,7 @@ pub(crate) async fn signed_quote(
         sdk,
         &c.chain_profile,
         signer,
+        slots,
         &serde_json::Value::Null,
         &serde_json::Value::Null,
     )
@@ -842,6 +855,7 @@ pub(crate) async fn signed_quote(
         &c.chain_profile.gas_opt_in,
         &sdk.gas_tables,
         signer,
+        slots,
         c.chain_profile.registry.as_deref(),
         &precompiled,
         gas_from.as_ref(),
@@ -958,6 +972,11 @@ impl Op {
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
+                // an `msig`'s: the kinds of the slots that sign; it signs no decrypting operation
+                let slots = match offline {
+                    Some(_) => vec![],
+                    None => msig_slots(&sdk, &prepared).await?,
+                };
                 // review X-1, KP-13: the chain's verify path of the signer's (and an attached signature's) PQ kind
                 let precompiled = match offline {
                     Some(o) => o.precompiled.clone(),
@@ -966,6 +985,7 @@ impl Op {
                             &sdk,
                             &chain.chain_profile,
                             signer,
+                            &slots,
                             &prepared.t.extra,
                             &prepared.t.message,
                         )
@@ -982,6 +1002,7 @@ impl Op {
                     app,
                     unsigned.calldata.len(),
                     members,
+                    &slots,
                     &precompiled,
                     variants.map_or(&[], Vec::as_slice),
                 )?;

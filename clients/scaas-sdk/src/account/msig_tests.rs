@@ -127,6 +127,12 @@ async fn setup_nodes(
         urls.push(serve(chain.clone()).await);
     }
     let url = urls[0].clone();
+    let gateways = vec![EndpointConfig {
+        url: url.clone(),
+        class: scaas_rpc::Class::Named,
+        label: None,
+        auth: None,
+    }];
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -142,7 +148,7 @@ async fn setup_nodes(
             })
             .collect(),
         rpc_policy: scaas_rpc::Policy::Failover,
-        gateways: vec![],
+        gateways,
         registry: Some(registry.into()),
         factory: None,
         router: None,
@@ -1688,4 +1694,106 @@ fn members_held_by_their_longest_signature() {
     assert!(g.signers.contains(&u16::MAX), "17 inner slots");
     let none = held_by("updateMsig", &s, 3, &HashMap::new(), &all, place);
     assert_eq!(code(none), "Argument");
+}
+
+/// The quote of an operation an `msig` signs counts the slots that sign it, by their kinds in the current structures (an inner
+/// `msig`'s after its own), however each is signed; an operation signed elsewhere names them in its signature. The row keeps
+/// them, so a gateway row's `resend` from an own account quotes the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn msig_quote_counts_its_signing_slots() {
+    use crate::op::{gas, quote, state, Draft, Op, SubmitPath};
+    let n = load("nested.json");
+    let kd = |name: &str| {
+        let r = n["registrations"].as_array().unwrap();
+        b(&r.iter().find(|r| r["name"] == name).unwrap()["keyData"])
+    };
+    let t = setup(REGISTRY, None).await;
+    let (inner, heavy, outer) = (
+        kd("msig-inner-pq"),
+        kd("msig-inner-heavy"),
+        kd("msig-nested-heavy-outer"),
+    );
+    for kd in [&inner, &heavy, &outer] {
+        record(&t, REGISTRY, kd, kd, 0, 0b11, 0b11);
+    }
+    let until = t.sdk.now() + 3600;
+    t.chain.lock().unwrap().timestamp = t.sdk.now();
+    let draft = |kd: &[u8], slots: Vec<MsigSlot>| {
+        let ua = hex(&scaas_ua::derive_ua(MSIG, kd, false).unwrap());
+        let zero = hex(&[0; 20]);
+        Draft {
+            chain: "local".into(),
+            name: "UACancelNonce",
+            kind: "token",
+            contract: crate::op::addr20(TOKEN).unwrap(),
+            message: json!({"from": ua, "lane": "5", "batch": "7", "validUntil": until.to_string(), "mode": 0,
+                "relayer": zero, "fee": "0", "feeRecipient": zero}),
+            extra: json!({}),
+            signer: KeyRef::Msig { ua, slots },
+            expect: None,
+            review: vec![],
+            touched: vec![],
+            opaque: false,
+            ids: false,
+            relay_call: None,
+            owner: None,
+            key_index: U256::ZERO,
+            target: None,
+        }
+    };
+    let leaf = |i: u16| MsigLeaf {
+        index: i,
+        key: ua_ref(&t, FNDSA512, u32::from(i)),
+    };
+    let nested = vec![MsigSlot::Msig {
+        index: 0,
+        members: vec![leaf(0), leaf(1)],
+    }];
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let by = || SubmitPath::SelfRelay {
+        payer: payer.clone(),
+    };
+    let op = t.sdk.op();
+    for (kd, slots, kinds) in [
+        (&heavy, vec![member(&t, 1, FNDSA512, 1)], vec![FNDSA512]),
+        (&outer, nested, vec![MSIG, FNDSA512, FNDSA512]),
+    ] {
+        let p = Op::prepare(&t.sdk, draft(kd, slots)).await.unwrap();
+        assert_eq!(quote::msig_slots(&t.sdk, &p).await.unwrap(), kinds);
+        let q = op.quote(p.clone(), by()).await.unwrap();
+        let c = t.sdk.chain("local").unwrap().chain_profile.clone();
+        let null = Value::Null;
+        let pre = gas::precompiled_for(&t.sdk, &c, MSIG, &kinds, &null, &null);
+        let pre = pre.await.unwrap();
+        let of = gas::OpGas {
+            slots: &kinds,
+            registry: c.registry.as_deref(),
+            precompiled: &pre,
+            ..gas::OpGas::PLAIN
+        };
+        let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+        let key = ("mtxCancelNonce", "token", MSIG, true);
+        let own = gas::quoted_over(
+            &c.gas,
+            &c.gas_opt_in,
+            &t.sdk.gas_tables,
+            None,
+            key,
+            &[],
+            len,
+            &of,
+        );
+        assert_eq!(q.gas, Some(own.unwrap().unwrap().gas), "{kinds:x?}");
+        let g = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        assert_eq!(g.gas, q.gas, "the figure is the operation's");
+        let id = op.submit(p, g).await.unwrap();
+        assert_eq!(state::row(&t.sdk, &id).await.unwrap().slots, kinds);
+        op.resend(id.clone(), q.clone()).await.unwrap();
+        let row = state::row(&t.sdk, &id).await.unwrap();
+        assert!(row.gas_limit.unwrap() >= q.gas_limit, "{row:?}");
+    }
 }
