@@ -1465,11 +1465,15 @@ from the user profile's kept rows and the chain, read by the same commands; the 
 never from the kept record, which may be lost. This task adds no command. A gateway's job ends at its settlement
 ([NODE-JOB-0030](../../decisions/NODE-JOB-0030.md)); the CLI learns of it only through the SDK's state.
 
-**Required properties**, each case two processes on one user profile, the second with the first's `--payment` id:
+**Required properties**, each case two processes on one user profile, the second with the first's `--payment` id
+(`PreparedStale` apart, below):
 
-- **Sent, not landed.** The review prints the SDK's warning with what may still land (`warning.live`, `live.<n>`)
-  and goes on; a build by the other route, from another account or of another token or chain is `LaneCommitted` by
-  name, nothing proven. `op state` and `op resume` on the id the first process printed give the SDK's state.
+- **Sent, not landed.** The review prints what the SDK gives of what may still land, and goes on. From a note it
+  names each live attempt (`live.<n>`). From a balance it prints `warning.live` only where a relayer's refusal
+  stands ([OPL-0010](../specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010) (2b)); without one it prints no
+  such line (corrected 2026-12-27 to the SDK's rule: this case read as if the warning were always printed). A build
+  by the other route, from another account or of another token or chain is `LaneCommitted` by name, nothing
+  proven. `op state` and `op resume` on the id the first process printed give the SDK's state.
 - **Landed.** The review and the build answer `PaymentLanded` by name, by either route, zero proofs and sends.
 - **Its nonce spent, not seen to land.** `PaymentNonceSpent`, with the SDK's meaning (whether it landed is not
   known); neither the text nor the exit code says "not paid" or "nothing sent".
@@ -1483,7 +1487,9 @@ never from the kept record, which may be lost. This task adds no command. A gate
   record, the case stays the SDK's own test and the task's record says so.
 - **Refused by the token, nothing of it in flight.** `TaxRefusalStands` at the build until a review reads anew; a
   review with `--reported` is one that does.
-- **Changed by another call meanwhile.** `PreparedStale`: review again.
+- **Changed by another build meanwhile.** `PreparedStale`: review again. Shown with two builds in one session, not
+  with two processes: a user profile is one process's at a time, so no other process can change a payment between
+  a build and its send (corrected 2026-12-27).
 - **The seller's side.** `zether-tax-credits --handled <n>` in a second process, `n` the first one's `handled`: no
   credit twice and none passed over across the two; `complete` as given.
 - **The payer's side after a restore.** On a user profile restored from its seed, with no row of the payment,
