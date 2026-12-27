@@ -46,6 +46,7 @@ fn digests(path: &[PqzPoolDigest]) -> Value {
     path.iter().map(one).collect()
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Admin {
     /// Prepares the exclusion of a deposit (PQP-0037); the path is the SDK's, `reference` stays the caller's. `Argument`: a token
     /// whose pool is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded, a zero reference, a fee, a key that is

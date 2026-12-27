@@ -83,6 +83,7 @@ pub enum PqzAnonCarrier {
 }
 
 /// `pqz_anon_withdraw`: a payout of a note, the rest its change.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdraw {
@@ -819,6 +820,7 @@ fn told(lines: &[&str]) -> Vec<ReviewField> {
     of.collect()
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// The relayers a withdraw from `token`'s PQZ pool may go through, each with its fees for the payout's form (`hidden`: a hidden
     /// one), for the person to confirm (PQP-0116's Change of 2026-12-09). `SubmitPathNone`: none.

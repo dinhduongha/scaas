@@ -230,6 +230,7 @@ fn verdict(t: &super::public::Terms, _built: &Value) -> Result<Option<Value>, Sd
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
     /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the

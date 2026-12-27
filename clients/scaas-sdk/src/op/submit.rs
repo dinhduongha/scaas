@@ -535,6 +535,7 @@ impl Op {
     /// [`Op::submit`] of a pool withdraw sent by the user's own account (ZAP-0059): `link` names the payer the display showed
     /// beside the withdrawal, else `ConfirmationMissing`, nothing written or sent. `Argument` for any other operation.
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
     pub async fn submit_linked(
         &self,
         prepared: Arc<Prepared>,
