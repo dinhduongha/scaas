@@ -920,6 +920,6 @@ chain, no text here.
 | [CTR-AS-0004](../../contracts/asset-suite.md#CTR-AS-0004) | the record stores `orderId`, an optional `documentHash` and `reasonRef` (PFS-0020, PFS-0021) |
 | [CTR-ZTH-0035](../../decisions/CTR-ZTH-0035.md), [CTR-PQZ-0006](../../decisions/CTR-PQZ-0006.md) (the shield) | a shield records its payer, and on Zether its amount and block; a PQZ slot's free bits hold the length of its list (PFS-0008, PFS-0009). The PQZ merge's rule does not change; T7 and the inline window's residual hold in substance, a second shield slot in one block being reachable only after 65,536 records |
 | [CTR-AS-0005](../../decisions/CTR-AS-0005.md), [CTR-AS-0006](../../decisions/CTR-AS-0006.md), [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); the operator transfer; `disableWrap` | the latest reference of each subject is kept beside its record (PFS-0023) |
-| The second auditor's spec (SAU-0034, SAU-0035, SAU-0038) | **at its next change, not here:** no credit index of its own (PFS-0001); the blob's `ref(32)` becomes the origin (PFS-0003); its Zether credit index is the owner's rule (F1), no longer a controller call |
+| The second auditor's spec (SAU-0034, SAU-0035, SAU-0038) | **taken in by its revision of 2026-12-27** (SAU-0034, SAU-0038, its §13): no credit index of its own (PFS-0001); the blob's `ref(32)` is the origin (PFS-0003); its Zether credit index is the owner's rule (F1), no longer a controller call |
 
 The component docs (`docs/contracts/`, `docs/clients/`) move with the built code.
