@@ -305,7 +305,8 @@ in `scaas-matrix`. Neither selects the backend here: 4.1.3 picks AVX-512 at run 
 compiler, and every build is on the stable toolchain of `rust-toolchain.toml`; 5.0.0 needs `--cfg curve25519_dalek_backend` or
 the `avx512ifma` / `avx512vl` target features, which nothing in the repository sets. The id is ignored, with that reason, in
 every `deny.toml` and `.cargo/audit.toml` that runs in CI (scaas-profile gets its first `.cargo/audit.toml`). Review
-2026-12-13: `scaas-matrix` moves to 5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
+2026-12-13 (looked at again on 2026-12-27, next 2027-01-15: the Change of that day below): `scaas-matrix` moves to
+5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
 move to 5.x.
 
 Change (owner: yes, 2026-12-07; status: BUILT on branch `id-pad4`): **a release that fixes a RustSec advisory is exempt from
@@ -427,3 +428,15 @@ only; every other lock that builds the crate stays under the Change of 2026-12-1
 hash is pinned (D5 of that plan, PLANNED; a TODO.md row), or earlier with the next Aerie pin, which re-decides every
 lock. Not taken: parity in the verifier's lock (eighteen packages lowered, `ua-rs`'s `zeroize` floor lowered, seven
 packages that only feature unification brings listed) and linking the `lib` stage's artefact through the C ABI.
+
+Change (controller's review, owner: no, 2026-12-27; the word on library bumps is the owner's, 2026-12-25; status: a
+review, no code): **RUSTSEC-2026-0620 was looked at again: its reason holds in every lock, next review 2027-01-15.** Of
+the committed locks outside `legacy/`, 35 hold `curve25519-dalek`: each holds 4.1.3, and five hold 5.0.0 beside it
+(`clients/scaas-matrix`, `smartcontracts/solana`, `smartcontracts/soroban` with its `spike` and
+`research/pqz-measure`); none holds 5.1.0. Every build is still on the stable toolchain of `rust-toolchain.toml`
+(1.100.1), so 4.1.3 does not compile its AVX-512 backend; and nothing tracked sets `--cfg curve25519_dalek_backend` or
+the `avx512ifma` / `avx512vl` target features for a Rust build, so 5.0.0 does not select it (the only
+`target-cpu` the tree names is `x86-64-v3`, in research notes and scripts, which has no AVX-512). By a search of the tracked files; nothing was
+built. The move of 5.0.0 to 5.1.0 that the Change of 2026-11-30 set for 2026-12-13 was not made and is not made by
+this review: **no library is bumped without the owner's word** (owner 2026-12-25). The ignores stay, with their
+reasons. Not judged here: the 3.2.0 that the Solana lock also holds, which the Change of 2026-11-30 does not name.
