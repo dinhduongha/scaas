@@ -1417,7 +1417,7 @@ is filled from a kept record; the words are read at the head.
 
 <a id="ZTX-0032"></a>**ZTX-0032 — An auditor reads a taxed payment made from a balance through the call that
 reads any balance entry, and that call returns the payment's tax parts** (controller call 2026-12-26; owner: no,
-the owner may override; SPECIFIED: the SDK has no such call). The call is
+the owner may override; BUILT, UNAUDITED: `zether_audit_read`). The call is
 [ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016)'s, one for an ordinary transfer and for a taxed payment:
 what its caller names, the block, the key and its version, a copy that does not open and the no-oracle rule are
 stated there and hold here unchanged. The pool's auditor keeps its own scan (ZAP-0074). For a taxed payment:

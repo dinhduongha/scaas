@@ -8,3 +8,4 @@
 # SDK's own test, branch sdk-missing-2).
 step | commit | rc | counts
 cli-e2e (cargo test --locked --features dev-chain-profiles --test e2e -- --ignored) | ea95fb03a + T17 | 0 | 2 passed (cli_pay_on_anvil, cli_zether_pool_on_anvil)
+library size (release cdylib of clients/scaas-sdk/ffi; both rows in the baseline file) | 62a8c6978 + T13 | 0 | 72,998,024 -> 88,415,976 B

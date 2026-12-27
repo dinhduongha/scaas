@@ -55,7 +55,7 @@ drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
 rule). Outside the view-key exception below, the only sealed exits are the backup and the device link
 ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
-a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
+a raw key, with one exception (the Zether pool's BUILT, UNAUDITED; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
 [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
@@ -504,7 +504,7 @@ A token without a list resolves to its shared auditor.
   Another count of decoys is another payment: `LaneCommitted` while the earlier one holds the nonce.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
-  `sign_zether_auditor_list_consent`. Their binding rows, and `zether_payment_auditors`'s, are PLANNED.
+  `sign_zether_auditor_list_consent`. Each, and `zether_payment_auditors`, has its binding row and its command.
 
 **The Zether payment with a hidden tax** (BUILT, UNAUDITED; [CTR-ZTH-0054](../decisions/CTR-ZTH-0054.md), rules ZTX-0003 to
 ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md); plan Tasks Z20 to Z22;
@@ -770,7 +770,7 @@ send of the node's plain job (not specified: the direct row is a namespace's job
 open point 3 for the owner).
 
 <a id="CLI-SDK-0039"></a>**CLI-SDK-0039** — **The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet,
-a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT on branch `zether-pool-l4-build` as this
+a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT as this
 paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's own:
 [ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077) (calls and refusals),
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
@@ -811,7 +811,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   - The reference gas table has 78 of its forms: on two routes, the cheapest circuit (`all.lineage.no-link.no-delivery.bundle`) and
     the dearest (`derived.creator.link.delivery-memo.bundle`), each pair of legs and bounds (13) with 0, 1 and 2 envelopes, the
     auditor's copies on; a form without a row (another route, no copies) has no figure, and nothing of it is refused for a limit.
-  - Not built: its command and binding rows (PLANNED with the pool's others).
+  - Its commands and binding rows are BUILT with the pool's others
+    ([ZAP-0082, ZAP-0086](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md)).
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
   `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no

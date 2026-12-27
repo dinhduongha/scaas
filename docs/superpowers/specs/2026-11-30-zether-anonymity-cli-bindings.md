@@ -1,6 +1,7 @@
 # Zether anonymity: L6, CLI and bindings
 
-**Status:** SPECIFIED; §23.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
+**Status:** BUILT on branch `zether-pool-l6-c` ([the L6 plan](../plans/2026-12-09-zether-anonymity-l6.md)), but for the
+web build with the pool, which is PLANNED (§23.10), and §23.12's open questions. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
 2026-12-08): this file adds no rule id. Reviewed twice by Fable (2026-12-08); revision 3 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview,
@@ -63,10 +64,9 @@ added.
 
 ## 23. CLI and bindings (part of §23)
 
-### 23.8 What exists today, and what L6 adds (BUILT, without the pool)
+### 23.8 What holds the CLI and the bindings to the SDK (BUILT)
 
-L6 holds no logic. Its two parts are built for the SDK's calls of today, and the pool's calls enter both by the same
-means:
+L6 holds no logic. Its two parts are built for every call of the SDK, the pool's by the same means as the others:
 
 | Part | Where | What holds it to the SDK |
 |---|---|---|
@@ -74,13 +74,12 @@ means:
 | The bindings' surface | one list, `clients/scaas-sdk/src/binding_list.rs` (`binding_list!`), read by UniFFI (`src/binding.rs`), wasm-bindgen (`src/wasm.rs`) and `flutter_rust_bridge` (`src/frb.rs`) | `clients/scaas-sdk/tests/binding.rs`: `every_async_call_has_a_blocking_twin`, `every_typed_entry_point_is_listed`, `every_sync_call_is_exported`, `wasm_exports_every_binding_call`, with its two Rust-only lists |
 | The libraries | `clients/scaas-sdk/ffi` (native), `clients/scaas-sdk/bindings/js` (wasm32); the languages on in `clients/scaas-sdk/bindings/langs` | the load check (`AbiMismatch`; `the_opening_runs_the_load_check`) |
 
-Both libraries and the CLI link the SDK's `zether` feature today. The pool's calls are behind the SDK's feature
-`zether-anon` (ZAP-0077: a build without it has none of these calls), which none of the three links yet. Once a build
-links it, a pool call on the SDK's `Confidential` or `Admin` object fails those tests until it has a command or an
-`EXCLUDED` row, and a list entry or a Rust-only row. What L6 builds for the pool is that feature in the three builds,
-those rows and the tests of §23.11.
+Both libraries and the CLI link the SDK's `zether` feature. The pool's calls are behind the SDK's feature `zether-anon`
+(ZAP-0077: a build without it has none of these calls). The CLI and the native library link it; the JS build does not
+yet (§23.12 question 8). A pool call on the SDK's `Confidential` or `Admin` object fails those tests until it has a
+command or an `EXCLUDED` row, and a list entry or a Rust-only row.
 
-### 23.9 The CLI (SPECIFIED)
+### 23.9 The CLI (BUILT)
 
 <a id="ZAP-0082"></a>**ZAP-0082 — The CLI.** One command per SDK call of ZAP-0077, named after it, its options the
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
@@ -117,8 +116,7 @@ the SDK's "spendable using an older root" with its line (ZAP-0026). A file the c
 an `EXCLUDED` row.
 
 **The taxed payment and the auditor list** (controller call 2026-12-26; owner: no, the owner may override;
-SPECIFIED, but for the balance route's six commands and their list rows, which are built and have no test of their
-own through the binary). ZAP-0082 and ZAP-0086 hold unchanged for the SDK calls that ZAP-0077's table does not list:
+BUILT). ZAP-0082 and ZAP-0086 hold unchanged for the SDK calls that ZAP-0077's table does not list:
 the taxed payment from a balance and its seller's reads
 ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)), the taxed payment from the pool
 ([ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)) and the auditor list
@@ -156,7 +154,7 @@ How the CLI's existing rules read for the pool's commands; none of this is new:
 | The send: the command waits at most 30 s for the SDK's state and prints it; an operation ends only on a chain fact; `op state` and `op resume` follow it (scaas-cli §2, [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) | a pool operation ends on ZAP-0077's facts and has no cancel; the command prints the SDK's state, never "failed" for a row that may still land |
 | Nothing decrypts for another party and lets it learn the result ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)) | the result of `zether-anon-import-opening` goes to the command's own output and exit code; the CLI makes no request that depends on it |
 
-### 23.10 Bindings (SPECIFIED)
+### 23.10 Bindings (BUILT; the web build with the pool PLANNED)
 
 <a id="ZAP-0086"></a>**ZAP-0086 — Bindings** (split from ZAP-0083, 2026-12-01). Every call of ZAP-0077 is bound by the
 SDK's generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012)) or named in
@@ -182,7 +180,7 @@ The pool runs through `ua-rs` compiled to wasm for JS and for Dart through `dart
 sealed transfer for ZAP-0087's confirmed export to a watching device. Each device holds its own opaque
 handle and computes its own `check`. This test applies regardless of the open question about proving time.
 
-### 23.11 Tests (SPECIFIED)
+### 23.11 Tests (BUILT)
 
 Each negative has its positive control and is run once with its guard removed, through `scripts/mutant_guard.py`
 (AGENTS.md "Security").

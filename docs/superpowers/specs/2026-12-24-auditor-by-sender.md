@@ -464,14 +464,13 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   are built and signed by `ua-rs` like `mtxSetAuditorUA`. Byte formats and vectors change in every client at
   once.
 - **PLANNED, not specified here:** the app cores' and the app's screens for the choice, the CLI and the binding
-  rows, and the catalogue release that carries the changed kinds. Each follows its own spec once this one is
+  rows of the PQZ route (the Zether route's are BUILT, the Zether L6 plan's Tasks 13 and 22), and the catalogue release that carries the changed kinds. Each follows its own spec once this one is
   reviewed; nothing here depends on them.
 
 <a id="ABS-0016"></a>**ABS-0016 — An auditor reads a Zether balance entry through one SDK call, which opens the
 auditor copies of the entry it was named, under the auditor that entry recorded, and nothing else** (controller
-call 2026-12-26; owner: no, the owner may override; SPECIFIED: the SDK has no such call; `ua-rs` has the reader of
-one leg's auditor copy, which refuses another auditor's entry before the key is used, serves an ordinary entry's leg
-alone and also makes a third-party opening: the call needs the read-only reader of the Zether L6 plan's Task 25a).
+call 2026-12-26; owner: no, the owner may override; BUILT, UNAUDITED: `zether_audit_read`, over the read-only reader of the
+Zether L6 plan's Task 25a).
 One call serves every
 balance entry an auditor is named for: an ordinary transfer, single or multi-recipient, and a taxed payment
 (kinds 2, 3, 10 and 11 of ABS-0011), with the tax parts where the entry has them

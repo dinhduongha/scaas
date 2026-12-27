@@ -3,7 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09); brought to the built SDK on 2026-12-26, read at `0cafbfc68` (the L4
+**Status:** BUILT on branch `zether-pool-l6-c` (2026-12-27), UNAUDITED, but for Task 16 Step 2 (the web build with the
+pool, open point 3) and the round's end (Task 18). The plan is of 2026-12-09; brought to the built SDK on 2026-12-26, read at `0cafbfc68` (the L4
 head on branch `zether-l4-fix`). **L4 is in `dev`** since 2026-12-26 (PR #182, `67e74fe59`): from `0cafbfc68` to it
 no public call of the SDK and no command of the CLI changed (the names a rebuild opens on moved into
 `src/op/row.rs`, the bindings were generated again), so what follows holds at `dev`.
