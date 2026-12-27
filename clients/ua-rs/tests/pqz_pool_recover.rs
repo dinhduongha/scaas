@@ -638,6 +638,28 @@ mod lines {
         }
     }
 
+    /// The payee's merged hidden spend of a note passed to it holds up no line of the creator's: its amount is not the creator's to
+    /// read, so its payout words are not waited for.
+    #[test]
+    fn another_owners_hidden_payout_not_waited_for() {
+        let mut s = sim(true);
+        let a = s.public(V);
+        let b = s.mine(&a, 100, How::Public, Change::Passed);
+        let c = s.theirs(&b, 30);
+        let x = s.spends.last_mut().unwrap();
+        (x.kind, x.w, x.hidden) = (1, 0, true);
+        let r = s.read();
+        for l in [
+            s.me.pool_recover(&r.all()).unwrap(),
+            s.full.pool_recover(&r.all()).unwrap(),
+        ] {
+            let l = &l.lines[0];
+            assert_eq!(l.end, Live, "goes on");
+            assert_eq!(values(l), [Some(V), Some(b.v), Some(c.v)]);
+            assert_eq!(spent(l), [(Some(100), true), (None, false)]);
+        }
+    }
+
     /// A kept line and a passed one, each of more spends than several runs: every run from the head before it equals the whole run.
     #[test]
     fn line_longer_than_several_runs() {

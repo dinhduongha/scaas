@@ -25,12 +25,16 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus,
+};
 use crate::addresses::near as near_id;
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::{LocalSigner, Signer};
+use crate::typed::Bound;
 
 pub use super::aptos::{meta_pay_id, pay_lane};
 
@@ -1837,12 +1841,76 @@ impl std::fmt::Display for RpcError {
 
 impl std::error::Error for RpcError {}
 
+/// nearcore's `InvalidTxError`s that stay true for the same bytes. Not here: `NotEnoughBalance`, `LackBalanceForState`,
+/// `ShardCongested`, `ShardStuck`, `StorageError`, `InvalidChain`, and any this list does not know.
+const NEVER_PASSES: [&str; 10] = [
+    "InvalidNonce",
+    "Expired",
+    "InvalidSignature",
+    "InvalidSignerId",
+    "InvalidReceiverId",
+    "InvalidTransactionVersion",
+    "InvalidNonceIndex",
+    "ActionsValidation",
+    "TransactionSizeExceeded",
+    "CostOverflow",
+];
+
+/// The `InvalidTxError` an `INVALID_TRANSACTION` answer names: a string, or an object's one key.
+fn invalid_tx(error: &Value) -> Option<&str> {
+    let e = error.pointer("/data/TxExecutionError/InvalidTxError")?;
+    e.as_str()
+        .or_else(|| e.as_object()?.keys().next().map(String::as_str))
+}
+
 fn cause_of(e: &anyhow::Error) -> Option<&str> {
     e.downcast_ref::<RpcError>().map(|r| r.cause.as_str())
 }
 
 fn transport(e: anyhow::Error) -> SimError {
     SimError::Transport(format!("{e:#}"))
+}
+
+/// A `call_function` answer's bytes.
+fn view_bytes(method: &str, v: &Value) -> Result<Vec<u8>> {
+    if let Some(e) = v.get("error").and_then(Value::as_str) {
+        return Err(RpcError {
+            cause: "CONTRACT_EXECUTION_ERROR".into(),
+            body: json!(e),
+        }
+        .into());
+    }
+    v["result"]
+        .as_array()
+        .ok_or_else(|| anyhow!("view {method}: no result"))?
+        .iter()
+        .map(|x| {
+            x.as_u64()
+                .and_then(|n| u8::try_from(n).ok())
+                .ok_or_else(|| anyhow!("view {method}: bad result byte"))
+        })
+        .collect()
+}
+
+/// The causes by which the chain itself answers a view: the contract's own refusal, no account, no contract on it, no such view.
+const NO_VIEW: [&str; 4] = [
+    "CONTRACT_EXECUTION_ERROR",
+    "UNKNOWN_ACCOUNT",
+    "INVALID_ACCOUNT",
+    "NO_CONTRACT_CODE",
+];
+
+/// `lane_nonce`'s arguments of the op's payer and lane, and its answer.
+fn lane_args(op: &MetaOp) -> Vec<u8> {
+    let mut args = Vec::new();
+    op.from.write(&mut args);
+    args.extend_from_slice(&op.lane);
+    args
+}
+
+fn u64_of(b: Vec<u8>) -> Result<u64> {
+    let b = b.try_into().map_err(|_| anyhow!("bad lane_nonce result"))?;
+    Ok(u64::from_le_bytes(b))
 }
 
 /// A view's own failure (the contract panicked) kills the job; anything else is retried.
@@ -2059,9 +2127,6 @@ impl NearAdapter {
         let w = self
             .work(job)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
-        if w.op.valid_until <= now() {
-            return Err(SimError::Revert("payload expired".into()));
-        }
         let lane_id = self
             .lanes
             .get(lane)
@@ -2278,6 +2343,43 @@ impl NearAdapter {
     }
 
     /// A view on the first endpoint only (`first`: F3, the follow-ups, the start checks) or failed over (`build`).
+    /// The query of a lane key's nonce at the block `at` names.
+    fn access_key(&self, lane: usize, mut at: Value) -> Result<Value> {
+        let pk = self
+            .pks
+            .get(lane)
+            .ok_or_else(|| anyhow!("no lane {lane}"))?;
+        at["request_type"] = json!("view_access_key");
+        at["account_id"] = json!(self.lanes[lane].address);
+        at["public_key"] = json!(format!("ed25519:{}", bs58::encode(pk).into_string()));
+        Ok(at)
+    }
+
+    /// `lane_nonce` of the op's lane, by the contract the op names, on the first endpoint and in the state `at` names: the query's
+    /// result. That contract may be anyone's, so its answer is read to a bound ([`crate::adapter::view_first`]).
+    async fn lane_view(&self, op: &MetaOp, mut at: Value) -> Result<Value> {
+        at["request_type"] = json!("call_function");
+        at["account_id"] = json!(op.contract);
+        at["method_name"] = json!("lane_nonce");
+        at["args_base64"] = json!(b64(&lane_args(op)));
+        let q = json!({"jsonrpc": "2.0", "id": 1, "method": "query", "params": at});
+        let (client, probe) = (&self.net.client, &self.net);
+        let (status, mut v) = crate::adapter::view_first(client, probe, "", Some(q)).await?;
+        if status >= 500 {
+            bail!("query: HTTP {status}");
+        }
+        if !v["error"].is_null() {
+            return Err(near_error(scaas_rpc::family::FamilyError::Rpc {
+                method: "query".into(),
+                error: v["error"].take(),
+            }));
+        }
+        match v.get_mut("result") {
+            Some(r) => Ok(r.take()),
+            None => bail!("query: no result"),
+        }
+    }
+
     async fn view_at(
         &self,
         first: bool,
@@ -2292,23 +2394,7 @@ impl NearAdapter {
         } else {
             self.read("query", q).await?
         };
-        if let Some(e) = v.get("error").and_then(Value::as_str) {
-            return Err(RpcError {
-                cause: "CONTRACT_EXECUTION_ERROR".into(),
-                body: json!(e),
-            }
-            .into());
-        }
-        v["result"]
-            .as_array()
-            .ok_or_else(|| anyhow!("view {method}: no result"))?
-            .iter()
-            .map(|x| {
-                x.as_u64()
-                    .and_then(|n| u8::try_from(n).ok())
-                    .ok_or_else(|| anyhow!("view {method}: bad result byte"))
-            })
-            .collect()
+        view_bytes(method, &v)
     }
 
     /// `None` = no such account; `Some(code deployed)`.
@@ -2879,21 +2965,80 @@ impl ChainAdapter for NearAdapter {
         &self.lanes
     }
 
-    /// R80: the payer's lane `(from, lane)` has passed the op's nonce (every NEAR job kind consumes a lane).
+    /// R80: the payer's lane `(from, lane)` has passed the op's nonce (every NEAR job kind consumes a lane). A job this node refuses
+    /// may name any contract: one view of it, and what it answers instead of a nonce is [`NoReading`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         let Ok(w) = self.work(job) else {
-            return Ok(None);
+            let op = signed_op(job, MetaOp::decode, |op, _| {
+                (op.op != OP_PAY || op.network != self.network)
+                    .then_some("its payload is no pay of this chain")
+            })?;
+            let next = match self.lane_view(&op, json!({"finality": "final"})).await {
+                Err(e) if cause_of(&e).is_none_or(|c| !NO_VIEW.contains(&c)) => return Err(e),
+                r => r.and_then(|v| u64_of(view_bytes("lane_nonce", &v)?)),
+            };
+            let next = next.map_err(|e| NoReading::new(format!("lane_nonce: {e:#}")))?;
+            return Ok(Some(next > op.nonce));
         };
         // fix 1 I1: relay_hold spends the payment lane even when the escrow refunds: the outcome is the escrow's
         if matches!(w.entry, Entry::FeeRouter { .. }) {
-            return Ok(None);
+            return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());
         }
-        let mut args = Vec::new();
-        w.op.from.write(&mut args);
-        args.extend_from_slice(&w.op.lane);
-        let b = self.view(&w.op.contract, "lane_nonce", &args).await?;
-        let next = u64::from_le_bytes(b.try_into().map_err(|_| anyhow!("bad lane_nonce result"))?);
-        Ok(Some(next > w.op.nonce))
+        let v = self.lane_view(&w.op, json!({"finality": "final"})).await?;
+        Ok(Some(u64_of(view_bytes("lane_nonce", &v)?)? > w.op.nonce))
+    }
+
+    /// A transaction names a final block and lives the chain's own `transaction_validity_period` after it, in blocks: read, never
+    /// assumed (customer chains set it).
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let q = json!({"finality": "final"});
+        let pc = self.read("EXPERIMENTAL_protocol_config", q.clone()).await?;
+        let limit = pc["transaction_validity_period"].as_u64();
+        let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;
+        Ok((header(&self.rpc("block", q).await?)?.0, limit))
+    }
+
+    /// NODE-LANE-0009: the newest final block's time, then the lane in the state of that block, named by its hash. A lane is never
+    /// removed.
+    async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
+        let w = self.work(job)?;
+        let b = self.rpc("block", json!({"finality": "final"})).await?;
+        let (hash, ns) = (&b["header"]["hash"], &b["header"]["timestamp"]);
+        let (Some(hash), Some(ns)) = (hash.as_str(), ns.as_u64()) else {
+            bail!("a final block without hash or time");
+        };
+        let t = ns / 1_000_000_000;
+        // a router job's outcome is its escrow's: no lane tells it, the lane key's nonce may
+        if matches!(w.entry, Entry::FeeRouter { .. }) {
+            let q = self.access_key(lane, json!({"block_id": hash}))?;
+            let v = self.rpc("query", q).await?;
+            let next = v["nonce"].as_u64().map(|n| n + 1);
+            let next = next.filter(|_| v["block_hash"] == *hash);
+            let until = w.op.valid_until;
+            return Ok(Expiry::NoRead(Bound::Time(until), t > until, next, None));
+        }
+        let v = self.lane_view(&w.op, json!({"block_id": hash})).await?;
+        if v["block_hash"] != *hash {
+            bail!("the lane was not read at block {hash}: {}", v["block_hash"]);
+        }
+        let next = u64_of(view_bytes("lane_nonce", &v)?)?;
+        Ok(Expiry::at(next > w.op.nonce, w.op.valid_until, None, t))
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job).map_or(0, |w| w.op.valid_until)
+    }
+
+    /// The token's "expired" is the op's; an order's and a mandate's say whose they are.
+    fn says_expired(&self, reason: &str) -> bool {
+        reason.contains("expired")
+            && !reason.contains("order expired")
+            && !reason.contains("mandate expired")
     }
 
     /// The §5 checks, then the entry's `*_check` view as the lane (`Revert` = the job dies with the contract's reason),
@@ -2935,7 +3080,9 @@ impl ChainAdapter for NearAdapter {
         })
     }
 
-    /// `INVALID_TRANSACTION` (nonce, balance, expired block hash, signature…): the same bytes never pass ⇒ `Rejected`.
+    /// `INVALID_TRANSACTION`: nearcore checks the bytes again on every round of its wait, so the answer does not tell whether they are in
+    /// the pool. `Rejected` only for a cause that stays true for them ([`NEVER_PASSES`]); any other may pass while they wait there:
+    /// the same bytes again, the job `broadcast` under `SEND_NOT_TAKEN` and the cause.
     /// T19: `wait_until = INCLUDED` (one block): with `NONE` the RPC accepts a stale nonce and drops the transaction
     /// silently (near-sandbox 2.14), so `Rejected` never comes and the lane waits for the payload to expire.
     async fn submit(&self, signed: &Signed) -> Result<()> {
@@ -2947,10 +3094,16 @@ impl ChainAdapter for NearAdapter {
             .await
         {
             Ok(_) => Ok(()),
-            Err(e) if cause_of(&e) == Some("INVALID_TRANSACTION") => {
-                Err(Rejected(format!("{e:#}")).into())
-            }
-            Err(e) => Err(e),
+            Err(e) => Err(match e.downcast_ref::<RpcError>() {
+                Some(r) if r.cause == "INVALID_TRANSACTION" => match invalid_tx(&r.body) {
+                    Some(why) if NEVER_PASSES.contains(&why) => Rejected(format!("{e:#}")).into(),
+                    why => {
+                        let why = why.unwrap_or("no cause named");
+                        anyhow!("{}: {why}: {e:#}", crate::guard::SEND_NOT_TAKEN)
+                    }
+                },
+                _ => e,
+            }),
         }
     }
 
@@ -3000,12 +3153,8 @@ impl ChainAdapter for NearAdapter {
 
     /// The lane's next nonce: its access key's nonce + 1.
     async fn sequence(&self, lane: usize) -> Result<u64> {
-        let pk = self
-            .pks
-            .get(lane)
-            .ok_or_else(|| anyhow!("no lane {lane}"))?;
-        let v = self.rpc("query", json!({"request_type": "view_access_key", "finality": "optimistic",
-            "account_id": self.lanes[lane].address, "public_key": format!("ed25519:{}", bs58::encode(pk).into_string())})).await?;
+        let q = self.access_key(lane, json!({"finality": "optimistic"}))?;
+        let v = self.rpc("query", q).await?;
         v["nonce"]
             .as_u64()
             .and_then(|n| n.checked_add(1))
@@ -3251,7 +3400,7 @@ impl ChainAdapter for NearAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
     use std::sync::{Arc, Mutex};
@@ -3509,6 +3658,8 @@ mod tests {
         txs: HashMap<String, Value>,
         blocks: Vec<Value>,
         chunks: HashMap<String, Value>,
+        /// The block a query's answer names; `None`: the one asked.
+        answers_at: Option<Value>,
         send_err: Option<Value>,
         calls: Vec<(String, Value)>,
         /// `status.sync_info.earliest_block_height` (the RPC's oldest kept block).
@@ -3521,6 +3672,8 @@ mod tests {
         auto_relay: bool,
         /// `EXPERIMENTAL_protocol_config` without `transaction_costs` (ruling B: the node must not start).
         no_fees: bool,
+        /// `transaction_validity_period` (`None`: not in the answer).
+        validity: Option<u64>,
         /// `create_account_cost.execution` (0 = protocol 88's 7.2 Tgas).
         create_exec: u64,
     }
@@ -3541,6 +3694,13 @@ mod tests {
         json!({"name": "HANDLER_ERROR", "cause": {"name": name, "info": {}}, "code": -32000, "message": "Server error"})
     }
 
+    /// nearcore's `INVALID_TRANSACTION` with its `InvalidTxError`.
+    fn invalid_tx_err(why: Value) -> Value {
+        let mut e = rpc_err("INVALID_TRANSACTION");
+        e["data"] = json!({"TxExecutionError": {"InvalidTxError": why}});
+        e
+    }
+
     fn answer(w: &mut World, method: &str, p: &Value) -> std::result::Result<Value, Value> {
         w.calls.push((method.to_string(), p.clone()));
         let s = |k: &str| p[k].as_str().unwrap_or_default().to_string();
@@ -3551,7 +3711,7 @@ mod tests {
                 Ok(json!({"runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string()}}))
             }
             "EXPERIMENTAL_protocol_config" => Ok(
-                json!({"runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string(),
+                json!({"transaction_validity_period": w.validity, "runtime_config": {"storage_amount_per_byte": w.byte_cost.to_string(),
                 "transaction_costs": {"action_receipt_creation_config": fee_item(PINNED.receipt),
                     "action_creation_config": {"function_call_cost": fee_item(PINNED.function_call),
                         "function_call_cost_per_byte": fee_item(PINNED.per_byte), "transfer_cost": fee_item(115_123_062_500),
@@ -3603,7 +3763,8 @@ mod tests {
                         json!({"keys": if k { json!([{"public_key": "ed25519:x", "access_key": {"nonce": 1, "permission": "FullAccess"}}]) } else { json!([]) }}),
                     )
                 }
-                "view_access_key" => Ok(json!({"nonce": w.nonce, "permission": "FullAccess"})),
+                "view_access_key" => Ok(json!({"nonce": w.nonce, "permission": "FullAccess",
+                    "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
                 "call_function" if w.auto_relay && s("method_name") == "relay_check" => {
                     let a = base64::engine::general_purpose::STANDARD
                         .decode(s("args_base64"))
@@ -3623,7 +3784,8 @@ mod tests {
                     )
                 }
                 "call_function" => match w.views.get(&(s("account_id"), s("method_name"))) {
-                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": 1})),
+                    Some(b) => Ok(json!({"result": b, "logs": [], "block_height": 1,
+                        "block_hash": w.answers_at.clone().unwrap_or(p["block_id"].clone())})),
                     None => Err(rpc_err("CONTRACT_EXECUTION_ERROR")),
                 },
                 _ => Err(rpc_err("UNKNOWN")),
@@ -3729,6 +3891,23 @@ mod tests {
             NearAdapter::new(&cfg(&url, relay_fee), &[lane0()]).unwrap(),
             w,
         )
+    }
+
+    /// The limit of a transaction this lane signed is the chain's own, in blocks; a node that does not tell it is unread.
+    #[tokio::test]
+    async fn the_unread_clock_takes_the_chains_validity_period() {
+        for validity in [Some(600), Some(86_400), None] {
+            let (a, _) = adapter(
+                World {
+                    validity,
+                    ..world()
+                },
+                "",
+            )
+            .await;
+            let r = a.unread_clock().await.ok();
+            assert_eq!(r, validity.map(|v| (100, v)));
+        }
     }
 
     /// A landed tx's fee; a tx not found is an `Err`, counted by the runner, never a silent zero.
@@ -4960,15 +5139,41 @@ mod tests {
             sequence: 0,
         };
         a.submit(&signed).await.unwrap();
-        w.lock().unwrap().send_err = Some(rpc_err("INVALID_TRANSACTION"));
-        assert!(
-            a.submit(&signed)
-                .await
-                .unwrap_err()
-                .downcast_ref::<Rejected>()
-                .is_some(),
-            "same bytes never pass"
-        );
+        // row M2: the answer is the same before and after the bytes were pooled, so only a cause that stays true refuses them
+        for (why, never) in [
+            (
+                json!({"InvalidNonce": {"tx_nonce": 1, "ak_nonce": 2}}),
+                true,
+            ),
+            (json!("Expired"), true),
+            (json!("InvalidSignature"), true),
+            (
+                json!({"NotEnoughBalance": {"signer_id": "r.near", "balance": "0", "cost": "1"}}),
+                false,
+            ),
+            (
+                json!({"LackBalanceForState": {"signer_id": "r.near", "amount": "1"}}),
+                false,
+            ),
+            (
+                json!({"ShardCongested": {"shard_id": 1, "congestion_level": 1.0}}),
+                false,
+            ),
+            (
+                json!({"ShardStuck": {"shard_id": 1, "missed_chunks": 9}}),
+                false,
+            ),
+            (json!({"StorageError": "x"}), false),
+            (json!("InvalidChain"), false),
+            (json!("AnotherOne"), false),
+            (Value::Null, false),
+        ] {
+            w.lock().unwrap().send_err = Some(invalid_tx_err(why.clone()));
+            let e = a.submit(&signed).await.unwrap_err();
+            assert_eq!(e.is::<Rejected>(), never, "{why}: {e:#}");
+            let named = e.to_string().starts_with(crate::guard::SEND_NOT_TAKEN);
+            assert_eq!(named, !never, "{why}: {e:#}");
+        }
         w.lock().unwrap().send_err = Some(rpc_err("TIMEOUT_ERROR"));
         assert!(
             a.submit(&signed)
@@ -5695,7 +5900,7 @@ mod tests {
     // ------------------------------------------------------------------------------------------------ fix 1
 
     /// I1 (review RV1): `relay_hold` spends the payment lane even when the escrow is refunded, so a router job's
-    /// outcome is the escrow's (`tx_status`), never "consumed"; a wrapper (atomic) or plain job keeps the lane answer.
+    /// outcome is the escrow's (`tx_status`), its lane no reading; a wrapper (atomic) or plain job keeps the lane answer.
     #[tokio::test]
     async fn refunded_router_job_is_not_consumed() {
         let mut w = world();
@@ -5705,7 +5910,8 @@ mod tests {
         );
         let (a, _) = adapter(w, &fee_cfg("1")).await;
         let (_, ro) = router_job("router_short", "30000000000000", "0");
-        assert_eq!(a.op_consumed(&job(ro)).await.unwrap(), None);
+        let e = a.op_consumed(&job(ro)).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
         let (_, wo) = wrapper_job("wrapper_add_key_real");
         assert_eq!(a.op_consumed(&job(wo)).await.unwrap(), Some(true));
         assert_eq!(
@@ -7616,6 +7822,106 @@ mod tests {
         (NearAdapter::new(&c, &[lane0()]).unwrap(), w)
     }
 
+    /// The vectors' pay with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        json!({"id": 5, "kind": "signed_op",
+               "op": o_op(&op, &auth_bytes(&row("pay")["auth"]), json!({}))})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (a, _) = adapter_after(pay_world(), &[]).await;
+        let pay = |network: [u8; 32]| MetaOp {
+            nonce: 0,
+            valid_until: crate::submit::now() + 600,
+            network,
+            ..op_of("pay")
+        };
+        let mut job = pay_of(pay(op_of("pay").network));
+        job["op"]["kind"] = json!("of a later release");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(pay([9; 32])), later]).await
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or of a contract that answers
+    /// none, is unknown; a token this node is not configured for is read all the same has no reading here.
+    #[tokio::test]
+    async fn a_refused_near_job_ends_by_its_nonce() {
+        const LONG: &str = "long.test.near";
+        let mut w = pay_world();
+        w.views
+            .insert((LONG.into(), "lane_nonce".into()), vec![0; 40_000]);
+        for token in [TOKEN, TOKENB] {
+            let next = 1u64.to_le_bytes().to_vec();
+            w.views.insert((token.into(), "lane_nonce".into()), next);
+        }
+        let (a, _) = adapter_after(w, &[]).await;
+        let (down, _) = adapter_after(pay_world(), &[DOWN]).await;
+        let on = |token: &str, nonce| {
+            let (contract, valid_until) = (token.to_string(), crate::submit::now() + 600);
+            pay_of(MetaOp {
+                nonce,
+                contract,
+                valid_until,
+                ..op_of("pay")
+            })
+        };
+        let job = |n| {
+            let mut job = on(TOKEN, n);
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = |n| on(TOKENB, n);
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &other, "not a configured token").await;
+        crate::adapter::tests::ends_without_a_reading(&a, &on("nobody.test.near", 1)).await;
+        // an answer longer than a nonce can be is the contract's own, not a failed endpoint
+        crate::adapter::tests::ends_without_a_reading(&a, &on(LONG, 0)).await;
+        let elsewhere = MetaOp {
+            nonce: 0,
+            network: [9; 32],
+            ..op_of("pay")
+        };
+        crate::adapter::tests::ends_without_a_reading(&a, &pay_of(elsewhere)).await;
+    }
+
+    /// NODE-LANE-0009: over the bound a contract's answer is no reading, and an error page of the endpoint is a failed read all the same.
+    #[tokio::test]
+    async fn a_near_error_page_is_not_the_contracts_answer() {
+        for (code, no_reading) in [(200, true), (429, false), (503, false)] {
+            let world = serve(Arc::new(Mutex::new(pay_world()))).await;
+            let page = json!("7".repeat(crate::adapter::VIEW_MAX));
+            let identity = |_: &str, b: &Value| b["method"] == "status";
+            let first = crate::adapters::testkit::refusing(&world, identity, code, page).await;
+            let (a, _) = adapter_after(pay_world(), &[&first]).await;
+            let e = a.op_consumed(&job(o_of("pay", json!({})))).await;
+            let e = e.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{code}: {e:#}");
+        }
+    }
+
+    /// NODE-LANE-0009: a router's relay fee that reads has no reading of its nonce: refused by its content or by its simulation it ends as
+    /// unknown, never `dead` with nothing read.
+    #[tokio::test]
+    async fn a_refused_router_job_is_never_dead() {
+        let (a, _) = adapter(router_world(0), &fee_cfg("1")).await;
+        let (mut op, o) = router_job("router_short", "30000000000000", "0");
+        op.valid_until = crate::submit::now() + 600;
+        let o = o_op(
+            &op,
+            &auth_bytes(&row("relay_fee_pay_router_short")["auth"]),
+            json!({"kind": "relay_fee", "ref": o["ref"], "extra": o["extra"]}),
+        );
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": o});
+        assert_eq!(
+            a.unreadable(&serde_json::from_value(job.clone()).unwrap(), 0),
+            None
+        );
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        job["payee_fee"] = json!("1");
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+    }
+
     /// The deposit test's world: the plain pay's check answers its storage.
     fn pay_world() -> World {
         let mut w = world();
@@ -7827,5 +8133,119 @@ mod tests {
             "1234567",
             "at the cap"
         );
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 1 and 4: the final block's hash names the state the lane (for a router job,
+    /// which has none, the lane key's nonce) is read in; an answer of another block, or that names none, is unread.
+    #[tokio::test]
+    async fn the_expiry_read_names_its_block_in_both_reads() {
+        const HASH: &str = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
+        let (router_op, router) = router_job("router_short", "50000000000000", "0");
+        for (o, op, routed) in [
+            (o_of("pay", json!({})), op_of("pay"), false),
+            (router, router_op, true),
+        ] {
+            let (job, d) = (job(o), op.valid_until);
+            let read = |t: u64, next: u64, at: Option<Value>| {
+                let mut w = world();
+                w.blocks = vec![
+                    json!({"header": {"height": 100, "hash": HASH, "timestamp": t * 1_000_000_000 + 999_999_999}}),
+                ];
+                w.views.insert(
+                    (op.contract.clone(), "lane_nonce".into()),
+                    next.to_le_bytes().to_vec(),
+                );
+                w.nonce = next;
+                w.answers_at = at;
+                let job = &job;
+                async move {
+                    let (a, w) = adapter(w, &sponsored_cfg()).await;
+                    assert_eq!(a.job_valid_until(job), d);
+                    let r = a.expiry(job, 0).await;
+                    let calls = w.lock().unwrap().calls.clone();
+                    // the endpoint's identity first
+                    let calls: Vec<_> = calls.into_iter().filter(|c| c.0 != "status").collect();
+                    assert_eq!(
+                        calls[0],
+                        ("block".to_string(), json!({"finality": "final"}))
+                    );
+                    assert_eq!(calls[1].1["block_id"], HASH);
+                    r
+                }
+            };
+            let until = Bound::Time(d);
+            for (t, next) in [(d + 1, op.nonce), (d, op.nonce), (d + 1, op.nonce + 1)] {
+                let want = match routed {
+                    true => Expiry::NoRead(until, t > d, Some(next + 1), None),
+                    false if next > op.nonce => Expiry::Spent,
+                    false => Expiry::Unspent(until, t > d),
+                };
+                assert_eq!(read(t, next, None).await.unwrap(), want, "{t} {next}");
+            }
+            for at in [json!("other"), json!(null)] {
+                let r = read(d + 1, op.nonce, Some(at)).await;
+                match routed {
+                    true => assert_eq!(r.unwrap(), Expiry::NoRead(until, true, None, None)),
+                    false => assert!(r.unwrap_err().to_string().contains("not read at block")),
+                }
+            }
+        }
+    }
+
+    /// submit-lanes.md#sent-before-refused-build: the margin before the deadline refuses the build by the node's clock while a transaction
+    /// sent before can still land: such a job is held until the chain is past the deadline, and the lane ends it then. Control: never
+    /// sent, `dead` at once.
+    #[tokio::test]
+    async fn a_sent_job_inside_the_margin_is_not_dead() {
+        use crate::guard::EXPIRY_NOT_PAST;
+        let until = crate::submit::now() + RELAY_EXPIRY_MARGIN_S / 2;
+        let op = MetaOp {
+            valid_until: until,
+            ..op_of("pay")
+        };
+        let o = o_op(&op, &auth_bytes(&row("pay")["auth"]), json!({}));
+        for (sent, t, next, state, why) in [
+            (true, until, op.nonce, "queued", EXPIRY_NOT_PAST),
+            (
+                true,
+                until + 1,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+            (true, until + 1, op.nonce + 1, "consumed", "unknown"),
+            (
+                false,
+                until,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+        ] {
+            let mut w = world();
+            w.blocks[0]["header"]["timestamp"] = json!(t * 1_000_000_000);
+            w.views.insert(
+                (op.contract.clone(), "lane_nonce".into()),
+                next.to_le_bytes().to_vec(),
+            );
+            let (a, _) = adapter(w, "").await;
+            let job = json!({"id": 5, "kind": "signed_op", "op": o, "sent": sent});
+            let (states, e) = crate::adapter::tests::claimed(&a, job, false).await;
+            assert_eq!(states, [state], "{sent} {t} {next}: {e}");
+            assert!(e.starts_with(why), "{sent} {t} {next}: {e}");
+        }
+    }
+
+    #[test]
+    fn only_the_tokens_own_expiry_starts_the_expiry_read() {
+        let a = NearAdapter::new(&cfg("http://r", &sponsored_cfg()), &[lane0()]).unwrap();
+        for (reason, own) in [
+            ("Smart contract panicked: expired", true),
+            ("order expired", false),
+            ("mandate expired", false),
+            ("lane nonce", false),
+        ] {
+            assert_eq!(a.says_expired(reason), own, "{reason}");
+        }
     }
 }

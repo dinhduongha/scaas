@@ -317,15 +317,15 @@ impl PqzPoolIncoming {
 }
 
 /// The parsed bytes; `secret` is the form's slot.
-struct Parsed {
-    tier: u8,
-    scope: u8,
+pub(crate) struct Parsed {
+    pub(super) tier: u8,
+    pub(super) scope: u8,
     ua: [u8; 32],
-    version: u64,
+    pub(super) version: u64,
     secret: Zeroizing<Vec<u8>>,
-    entries: Vec<Dedication>,
-    known: Option<Vec<u64>>,
-    check: [u8; 32],
+    pub(super) entries: Vec<Dedication>,
+    pub(super) known: Option<Vec<u64>>,
+    pub(super) check: [u8; 32],
 }
 
 /// The length a view key of these leading bytes has: fixed by the tier and scope and both counts, each count bounded
@@ -442,6 +442,8 @@ fn words_canonical(secret: &[u8]) -> Result<()> {
 
 /// `poolViewKeyImport(bytes, ua, chainUid)` into `store` (the importing wallet's arena; `lock()` revokes the handle). The handle
 /// serves the pools of `chain_uid` alone: another chain's token is `Argument` at each of its calls, and another import.
+/// `fits` is asked of the checked key and the versions rebuilt and outside before the arena takes the secret; refused, `None`
+/// and nothing kept (CLI-UAL-0005).
 ///
 /// **What it does not prove.** The registry read holds the KEM part alone; the address fields are tied to nothing, so a key with
 /// the genuine KEM part and another seed's address fields passes. PQP-0126's comparison of `check` on the two devices covers it.
@@ -453,7 +455,8 @@ pub(crate) fn view_import(
     ua: [u8; 32],
     chain_uid: [u8; 32],
     read: &PqzPoolKemRead<'_>,
-) -> Result<PqzPoolViewImported> {
+    fits: impl FnOnce(&Parsed, &[u64], &[u64]) -> bool,
+) -> Result<Option<PqzPoolViewImported>> {
     crate::facade::release_or_unlocked()?;
     pool_build()?;
     // PQP-0126: the registry bounds no count; the records are the caller's own reads, the bytes' length bounds the key
@@ -502,13 +505,18 @@ pub(crate) fn view_import(
         (_, 0) => Branch::Ivk,
         _ => Branch::IvkV(p.version),
     };
+    // a locked wallet is refused whatever fits
+    store.with_arena(|_| Ok(()))?;
+    if !fits(&p, &rebuilt, &outside) {
+        return Ok(None);
+    }
     let slot = Slot::of_bytes(store, ua, held, chain_uid, &p.secret)?;
     VIEWS.with(|n| n.set(n.get() + 1));
     let handle = match held {
         Branch::Fvk => PqzPoolViewHandle::Full(PqzPoolFull(slot)),
         _ => PqzPoolViewHandle::Incoming(PqzPoolIncoming(slot)),
     };
-    Ok(PqzPoolViewImported {
+    Ok(Some(PqzPoolViewImported {
         handle,
         tier: p.tier,
         scope: p.scope,
@@ -519,5 +527,5 @@ pub(crate) fn view_import(
         known_versions: p.known,
         rebuilt,
         outside,
-    })
+    }))
 }

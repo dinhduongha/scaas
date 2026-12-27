@@ -281,12 +281,12 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "read.rs",
         "pool_index_seal",
-        "store_seal::seal_index(&*l.record_key()?,&aad,plain)",
+        "store_seal::seal_index(&*l.record_key(scope)?,&aad,plain)",
     ),
     (
         "read.rs",
         "pool_index_open",
-        "store_seal::open_index(&*l.record_key()?,&aad,s)",
+        "store_seal::open_index(&*l.record_key(scope)?,&aad,s)",
     ),
     (
         "read.rs",

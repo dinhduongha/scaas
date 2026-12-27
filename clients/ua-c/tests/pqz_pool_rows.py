@@ -57,6 +57,9 @@ def _vectors():
         ("wallet_pqz_pool_spend", st, [P, u8, P]),
         ("pqz_pool_spend_free", None, [P]),
         ("vectors_pqz_pool_call", st, [P, P, u8, u8, P, P]),
+        ("wallet_lock", st, [P]),
+        ("pqz_pool_view_import", st, [P, u8, C.c_size_t, u8, P, P, P]),
+        ("pqz_pool_view_free", None, [P]),
     ]:
         f = getattr(lib, "scaas_ua_" + name)
         f.restype, f.argtypes = res, args

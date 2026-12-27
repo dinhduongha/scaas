@@ -2055,6 +2055,19 @@ pub fn pqz_pool_view_import(
     bytes: &[u8],
     json: &[u8],
 ) -> Result<(PqzPoolViewHandle, String)> {
+    let (handle, out) = pqz_pool_view_import_within(w, bytes, json, usize::MAX)?;
+    Ok((handle.ok_or(Error::InternalFault)?, out))
+}
+
+/// [`pqz_pool_view_import`] for a caller with room for `max` bytes of the JSON (ua-c's buffer): a longer answer comes without a
+/// handle, the arena unchanged (CLI-UAL-0005).
+#[doc(hidden)]
+pub fn pqz_pool_view_import_within(
+    w: &Wallet,
+    bytes: &[u8],
+    json: &[u8],
+    max: usize,
+) -> Result<(Option<PqzPoolViewHandle>, String)> {
     let (_, m) = read("poolViewKeyImport", json, FREE, &PqzPoolHandles::default())?;
     let f = F(&m);
     let records: Vec<PqzPoolKemRecord> = kem_records(&f, "records", POOL_VIEW_KNOWN_VERSIONS_MAX)?
@@ -2064,20 +2077,24 @@ pub fn pqz_pool_view_import(
             kem_pk_hash,
         })
         .collect();
-    let i = w.pqz_pool_view_import(
-        bytes,
-        f.word("ua")?,
-        f.word("chainUid")?,
-        &PqzPoolKemRead {
-            records: &records,
-            reads_agreed: f.bool("readsAgreed")?,
-        },
-    )?;
-    let out = json!({"tier": i.tier, "scope": i.scope, "version": i.version.map(n), "chainUid": hx(&i.chain_uid),
-        "check": hx(&i.check), "dedications": dedications_json(&i.dedications),
-        "knownVersions": i.known_versions.as_deref().map(versions_json), "rebuilt": versions_json(&i.rebuilt),
-        "outside": versions_json(&i.outside)});
-    Ok((i.handle, out.to_string()))
+    let chain_uid = f.word("chainUid")?;
+    let read = PqzPoolKemRead {
+        records: &records,
+        reads_agreed: f.bool("readsAgreed")?,
+    };
+    let mut out = String::new();
+    let ua = f.word("ua")?;
+    let i = w.pqz_pool_view_import_if(bytes, ua, chain_uid, &read, |k, rebuilt, outside| {
+        let version = (k.scope == 1).then(|| n(k.version));
+        let known = k.known.as_deref().map(versions_json);
+        out = json!({"tier": k.tier, "scope": k.scope, "version": version,
+            "chainUid": hx(&chain_uid), "check": hx(&k.check),
+            "dedications": dedications_json(&k.entries), "knownVersions": known,
+            "rebuilt": versions_json(rebuilt), "outside": versions_json(outside)})
+        .to_string();
+        out.len() <= max
+    })?;
+    Ok((i.map(|i| i.handle), out))
 }
 
 // --- the pool handles' doors ---

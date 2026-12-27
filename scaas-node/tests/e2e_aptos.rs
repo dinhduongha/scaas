@@ -22,8 +22,8 @@ use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
 use scaas_node::adapter::{
-    index_step, lane_step, recover_lane, Built, ChainAdapter, Family, Head, Lane, Rejected, Signed,
-    TxStatus,
+    index_step, lane_step, recover_lane, Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected,
+    Signed, TxStatus,
 };
 use scaas_node::adapters::aptos::{
     account_of, addr_hex, lane_address, object_address, parse_addr, sha3, Addr, MetaOp,
@@ -33,6 +33,7 @@ use scaas_node::config::{ChainCfg, ExternalPullCfg, FinalityCfg};
 use scaas_node::external_pull::{ExternalPull, Job};
 use scaas_node::keys::{lane_secret, Seed};
 use scaas_node::signer::{Curve, LocalSigner, Signer};
+use scaas_node::typed::Bound;
 use serde_json::{json, Value};
 
 const REST: &str = "http://127.0.0.1:32010/v1";
@@ -186,7 +187,7 @@ async fn fake(
         ("blockchain.chain", "node_config") => json!({
             "finality_mode": "instant", "finality_depth": 0, "finality_quorum": 1, "indexed_block": o.indexed_block,
             "tokens": o.tokens.iter().map(|a| json!({"address": a, "decimals": 6})).collect::<Vec<_>>(),
-            "journal_max_nonce": null, "inflight": std::mem::take(&mut o.inflight)}),
+            "journal_max_nonce": null, "relay_poll_sent": true, "inflight": std::mem::take(&mut o.inflight)}),
         ("blockchain.relay.job", "relay_poll") => json!(std::mem::take(&mut o.jobs)),
         ("blockchain.relay.job", "relay_claim") => {
             for id in body["job_ids"].as_array().unwrap() {
@@ -251,7 +252,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 /// Một `pay` của alice ký qua phong bì signMessage tối thiểu (ví seed R32) thành job `signed_op`.
@@ -319,6 +324,9 @@ impl ChainAdapter for Held {
     }
     fn lanes(&self) -> &[Lane] {
         self.inner.lanes()
+    }
+    fn unreadable(&self, job: &Job, lane: usize) -> Option<String> {
+        self.inner.unreadable(job, lane)
     }
     async fn build(&self, job: &Job, lane: usize) -> Result<Built, SimError> {
         self.inner.build(job, lane).await
@@ -529,12 +537,31 @@ async fn aptos_payments_relay_finalize_and_never_lock_each_other() {
     assert_eq!(x_tx["hash"], x_hash);
     assert_eq!(x_tx["success"], true);
     // Phát lại X: mô phỏng abort, nonce lane đã dùng ⇒ `consumed` (R80: có thể relayer khác đã đưa lên), không tốn gas.
+    let x_again = x.clone();
     let mut replay = x;
     replay["id"] = json!(3);
     assert_eq!(
         run_job(adapter.as_ref(), &external_pull, &state, 0, replay).await,
         ["consumed"]
     );
+
+    // NODE-LANE-0009 (submit-lanes.md#expiry-family-read, 2): the view's own headers are its height and time, on this node too
+    let t = now();
+    for (until, lane, past) in [(t - 5, 0xe1, true), (t + 300, 0xe2, false)] {
+        let (e, _) = job(20, &alice, &pkg_a, &busd, 10, 0xe0, lane, until);
+        let e: Job = serde_json::from_value(e).unwrap();
+        let want = Expiry::Unspent(Bound::Time(until), past);
+        assert_eq!(adapter.expiry(&e, 0).await.unwrap(), want);
+        if past {
+            let Err(SimError::Revert(why)) = adapter.build(&e, 0).await else {
+                panic!("an expired payload was not refused")
+            };
+            println!("GATE expired payload: {why}");
+            assert!(adapter.says_expired(&why), "{why}");
+        }
+    }
+    let spent: Job = serde_json::from_value(x_again).unwrap();
+    assert_eq!(adapter.expiry(&spent, 0).await.unwrap(), Expiry::Spent);
 
     // REJECTED: ký với sequence cũ ⇒ REST từ chối trước mempool.
     let (r6, _) = job(6, &alice, &pkg_a, &busd, 10, 0x66, 0xa6, vu);
@@ -566,6 +593,7 @@ async fn aptos_payments_relay_finalize_and_never_lock_each_other() {
     adapter.submit(&s7).await.unwrap();
     // B: job `signed` (journal) nhưng chưa gửi, payload sắp hết hạn ⇒ không bao giờ vào sổ ⇒ dead.
     let (b8, _) = job(8, &alice, &pkg_a, &busd, 80, 0x88, 0xa8, now() + 3);
+    let b8_row = b8.clone(); // the expiry read is of the payload's own lane and deadline
     let b8: Job = serde_json::from_value(b8).unwrap();
     let s8 = adapter
         .sign(
@@ -596,7 +624,7 @@ async fn aptos_payments_relay_finalize_and_never_lock_each_other() {
     assert_eq!(states_of(&state, 7), ["mined"]);
     state.lock().unwrap().inflight = vec![
         json!({"job_id": 8, "state": "signed", "tx_hash": s8.tx_id, "nonce": s8.sequence,
-        "payload": {"id": 8, "kind": "signed_op", "op": {"valid_until": s8.valid_until}}}),
+        "payload": b8_row}),
     ];
     tokio::time::timeout(
         Duration::from_secs(90),

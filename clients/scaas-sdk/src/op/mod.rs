@@ -377,7 +377,10 @@ pub(crate) async fn lane_nonce(
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(contract)
         .with_input(nonce_call(kind, from, batch, target));
-    let w = pool.call_tx(tx).await.map_err(sim)?;
+    let w = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     if w.len() != 32 {
         return Err(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
             last: None,

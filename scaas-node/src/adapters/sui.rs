@@ -9,12 +9,17 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Signed, TxStatus};
+use crate::adapter::{
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus,
+};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
+use crate::guard::LANE_JOURNAL_FULL;
 use crate::signer::{blake2b256, LocalSigner, Signer};
+use crate::typed::Bound;
 use scaas_rpc::family::FamilyError;
 
 pub type Addr = [u8; 32];
@@ -26,6 +31,10 @@ const FLAG_SECP256R1: u8 = 2;
 const FLAG_PASSKEY: u8 = 6;
 const DEFAULT_BUDGET: u64 = 50_000_000;
 const CLOCK_VERSION: u64 = 1;
+/// A dry run that failed, before the node's text for it.
+const DRY_RUN: &str = "DRY_RUN_REFUSED";
+/// How many of a lane's transactions may be unresolved at once; at this many it signs no more, under [`LANE_JOURNAL_FULL`], and drops none.
+const JOURNAL_MAX: usize = 16;
 /// Độ dài phần chữ ký lane (`0x00 ‖ sig64 ‖ pk32`) nối sau tx bytes trong `Signed::raw`.
 const LANE_SIG_LEN: usize = 97;
 
@@ -324,7 +333,8 @@ fn move_call(
     o
 }
 
-/// `TransactionData::V1(ProgrammableTransaction{inputs, commands})`, sender = gas owner, expiration None.
+/// `TransactionData::V1(ProgrammableTransaction{inputs, commands})`, sender = gas owner, valid to the end of
+/// epoch `expires` (NET-SUI-0010).
 fn tx_data(
     inputs: &[Vec<u8>],
     commands: &[Vec<u8>],
@@ -332,6 +342,7 @@ fn tx_data(
     gas: &ObjRef,
     price: u64,
     budget: u64,
+    expires: u64,
 ) -> Vec<u8> {
     let mut o = vec![0u8, 0u8]; // TransactionData::V1, TransactionKind::ProgrammableTransaction
     uleb(&mut o, inputs.len());
@@ -346,7 +357,8 @@ fn tx_data(
     o.extend_from_slice(sender); // gas owner
     o.extend_from_slice(&price.to_le_bytes());
     o.extend_from_slice(&budget.to_le_bytes());
-    o.push(0); // TransactionExpiration::None
+    o.push(1); // TransactionExpiration::Epoch
+    o.extend_from_slice(&expires.to_le_bytes());
     o
 }
 
@@ -354,7 +366,7 @@ fn auth_inputs(sig: &[u8], ad: &[u8], cd: &[u8]) -> [Vec<u8>; 3] {
     [pure_vec(sig), pure_vec(ad), pure_vec(cd)]
 }
 
-/// `TransactionData::V1(ProgrammableTransaction[auth::new, meta::relay_pay<T>])`, expiration None.
+/// `TransactionData::V1(ProgrammableTransaction[auth::new, meta::relay_pay<T>])`.
 #[allow(clippy::too_many_arguments)]
 pub fn pay_tx(
     package: &Addr,
@@ -366,6 +378,7 @@ pub fn pay_tx(
     gas: &ObjRef,
     price: u64,
     budget: u64,
+    expires: u64,
 ) -> Vec<u8> {
     let mut inputs =
         auth_inputs(&auth.sig, &auth.authenticator_data, &auth.client_data_json).to_vec(); // 0..2
@@ -401,7 +414,15 @@ pub fn pay_tx(
             input(12),
         ],
     );
-    tx_data(&inputs, &[auth_new, relay], sender, gas, price, budget)
+    tx_data(
+        &inputs,
+        &[auth_new, relay],
+        sender,
+        gas,
+        price,
+        budget,
+        expires,
+    )
 }
 
 /// CTR-MTX-0026: `[auth::new, meta::relay_pay_meta<T>(account, to, amount, salt, meta, valid_until, relayer, extra, auth,
@@ -419,6 +440,7 @@ pub fn pay_meta_tx(
     gas: &ObjRef,
     price: u64,
     budget: u64,
+    expires: u64,
 ) -> Vec<u8> {
     let mut inputs =
         auth_inputs(&auth.sig, &auth.authenticator_data, &auth.client_data_json).to_vec(); // 0..2
@@ -452,7 +474,15 @@ pub fn pay_meta_tx(
             input(11),
         ],
     );
-    tx_data(&inputs, &[auth_new, relay], sender, gas, price, budget)
+    tx_data(
+        &inputs,
+        &[auth_new, relay],
+        sender,
+        gas,
+        price,
+        budget,
+        expires,
+    )
 }
 
 // ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
@@ -738,6 +768,7 @@ pub fn fee_tx(
     gas: &ObjRef,
     price: u64,
     budget: u64,
+    expires: u64,
 ) -> Result<Vec<u8>> {
     let mut inputs =
         auth_inputs(&auth.sig, &auth.authenticator_data, &auth.client_data_json).to_vec();
@@ -838,7 +869,9 @@ pub fn fee_tx(
     }
     args.extend(pay);
     commands.push(move_call(package, "relayfee", function, &tags, &args));
-    Ok(tx_data(&inputs, &commands, sender, gas, price, budget))
+    Ok(tx_data(
+        &inputs, &commands, sender, gas, price, budget, expires,
+    ))
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27, owner may override): the configured router
@@ -1177,6 +1210,9 @@ struct Pending {
     digest: String,
     gas: String,
     gas_version: u64,
+    /// The last epoch the network takes it in; absent: an earlier build's, which signed none.
+    #[serde(default)]
+    expires: Option<u64>,
 }
 
 struct Work {
@@ -1256,9 +1292,27 @@ impl SuiAdapter {
         ))
     }
 
-    fn write_pending(&self, lane: usize, p: &Pending) -> Result<()> {
+    /// The lane's signed transactions not known final (NET-SUI-0010); a file of one entry is an earlier build's.
+    fn pending(&self, lane: usize) -> Result<Vec<Pending>> {
+        let path = self.journal_path(lane);
+        match std::fs::read(&path) {
+            Ok(b) => serde_json::from_slice(&b)
+                .or_else(|_| serde_json::from_slice(&b).map(|p| vec![p]))
+                .with_context(|| format!("lane journal {}", path.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn write_pending(&self, lane: usize, p: &[Pending]) -> Result<()> {
         use std::io::Write;
         let path = self.journal_path(lane);
+        if p.is_empty() {
+            return match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+                _ => Ok(()),
+            };
+        }
         let tmp = path.with_extension("tmp");
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(&serde_json::to_vec(p)?)?;
@@ -1267,40 +1321,46 @@ impl SuiAdapter {
         Ok(())
     }
 
-    /// Coin của tx đã ký trước đó mà CHƯA thể dùng lại (`None` = lane sạch). Tx đã vào sổ hoặc coin đã sang version
-    /// khác (tx đó không bao giờ chạy được nữa) ⇒ xoá journal. Còn treo ⇒ gửi lại đúng bytes cũ, giữ coin đó.
-    async fn previous_gas(&self, lane: usize) -> Result<Option<Addr>> {
-        let path = self.journal_path(lane);
-        let p: Pending = match std::fs::read(&path) {
-            Ok(b) => serde_json::from_slice(&b)
-                .with_context(|| format!("lane journal {}", path.display()))?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e.into()),
-        };
-        let gas = parse_addr(&p.gas)?;
-        let live = match self.tx_status(&p.digest).await? {
-            TxStatus::Mined { .. } | TxStatus::Reverted { .. } => false,
-            TxStatus::Pending => true,
-            TxStatus::Unknown => {
-                let o = self.rpc_first("sui_getObject", json!([p.gas, {}])).await?;
-                let v = o["data"]["version"]
-                    .as_str()
-                    .and_then(|v| v.parse().ok())
-                    .or_else(|| o["data"]["version"].as_u64());
-                let live = v == Some(p.gas_version);
-                if live {
-                    if let Err(e) = self.execute(&p.tx, &p.sig).await {
-                        tracing::warn!(chain = %self.key, lane, digest = %p.digest, "re-send of journaled tx: {e:#}");
+    /// The coins no new transaction may take: each belongs to a signed transaction of this lane that may still run, also one whose job
+    /// has ended (submit-lanes.md#expiry-family-read, 4); its same bytes are sent again. Only a transaction in the ledger, or one whose
+    /// coin is at a later version or deleted (it can never run), or whose epoch ended ([`Self::tx_status`]), leaves the journal: never
+    /// by the node's clock, and an endpoint that shows an earlier version or no coin is behind. At a restart one whose epoch ended
+    /// stays on record, not sent again, so that its job is told; the next `build` drops it.
+    async fn previous_gas(&self, lane: usize) -> Result<Vec<Addr>> {
+        let (mut live, mut coins) = (vec![], vec![]);
+        let all = self.pending(lane)?;
+        let before = all.len();
+        for p in all {
+            let keep = match self.tx_status(&p.digest).await {
+                Err(e) if e.downcast_ref::<Rejected>().is_some() => {
+                    if !building() {
+                        live.push(p);
                     }
+                    continue;
                 }
-                live
+                Err(e) => return Err(e),
+                Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => false,
+                Ok(TxStatus::Pending) => true,
+                Ok(TxStatus::Unknown) => {
+                    let (v, deleted) = self.coin_version(&p.gas).await?;
+                    let live = v.map_or(!deleted, |v| v <= p.gas_version);
+                    if live {
+                        if let Err(e) = self.execute(&p.tx, &p.sig).await {
+                            tracing::warn!(chain = %self.key, lane, digest = %p.digest, "re-send of journaled tx: {e:#}");
+                        }
+                    }
+                    live
+                }
+            };
+            if keep {
+                coins.push(parse_addr(&p.gas)?);
+                live.push(p);
             }
-        };
-        if live {
-            return Ok(Some(gas));
         }
-        std::fs::remove_file(&path)?;
-        Ok(None)
+        if live.len() != before {
+            self.write_pending(lane, &live)?;
+        }
+        Ok(coins)
     }
 
     async fn execute(&self, tx_b64: &str, sig_b64: &str) -> Result<()> {
@@ -1366,6 +1426,90 @@ impl SuiAdapter {
         }
     }
 
+    /// The latest checkpoint: the first endpoint's, or `build`'s, failed over.
+    async fn latest_checkpoint(&self, first: bool) -> Result<Value> {
+        let ask = |method, params| async move {
+            match first {
+                true => self.rpc_first(method, params).await,
+                false => self.rpc(method, params).await,
+            }
+        };
+        let n = ask("sui_getLatestCheckpointSequenceNumber", json!([])).await?;
+        ask("sui_getCheckpoint", json!([n])).await
+    }
+
+    /// The time (seconds) of the first endpoint's latest checkpoint.
+    async fn checkpoint_time(&self) -> Result<u64> {
+        let c = self.latest_checkpoint(true).await?;
+        let ms = str_or_num(&c["timestampMs"]).and_then(|t| t.parse::<u64>().ok());
+        Ok(ms.ok_or_else(|| anyhow!("a checkpoint without its time"))? / 1000)
+    }
+
+    /// The epoch of the latest checkpoint.
+    async fn epoch(&self, first: bool) -> Result<u64> {
+        let c = self.latest_checkpoint(first).await?;
+        let e = str_or_num(&c["epoch"]).and_then(|e| e.parse().ok());
+        e.ok_or_else(|| anyhow!("a checkpoint without its epoch"))
+    }
+
+    /// The first endpoint's answer for a transaction, whatever its epoch.
+    async fn status_once(&self, tx_id: &str) -> Result<TxStatus> {
+        let d = bs58::encode(parse_addr(tx_id)?).into_string();
+        let r = match self
+            .rpc_first("sui_getTransactionBlock", json!([d, {"showEffects": true}]))
+            .await
+        {
+            Ok(r) => r,
+            // T24.12: "not found" is the error object's invalid-params code (-32602), never a text search
+            Err(e)
+                if e.downcast_ref::<FamilyError>()
+                    .and_then(FamilyError::rpc_error)
+                    .is_some_and(|x| x["code"] == -32602) =>
+            {
+                return Ok(TxStatus::Unknown)
+            }
+            Err(e) => return Err(e),
+        };
+        let height = r["checkpoint"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .or_else(|| r["checkpoint"].as_u64());
+        Ok(match (r["effects"]["status"]["status"].as_str(), height) {
+            (Some("success"), Some(h)) => TxStatus::Mined {
+                height: h,
+                tx_hash: None,
+            },
+            (Some("failure"), _) => TxStatus::Reverted {
+                reason: r["effects"]["status"]["error"]
+                    .as_str()
+                    .unwrap_or("failure")
+                    .into(),
+            },
+            _ => TxStatus::Pending,
+        })
+    }
+
+    /// The version the first endpoint shows of a gas coin, and whether it says the coin is deleted.
+    async fn coin_version(&self, id: &str) -> Result<(Option<u64>, bool)> {
+        let o = self.rpc_first("sui_getObject", json!([id, {}])).await?;
+        let v = str_or_num(&o["data"]["version"]).and_then(|v| v.parse().ok());
+        Ok((v, o["error"]["code"] == "deleted"))
+    }
+
+    /// The journaled transaction `tx_id`, when the epoch it was signed for has ended on the first endpoint: no validator takes it.
+    async fn epoch_ended(&self, tx_id: &str) -> Result<Option<Pending>> {
+        for lane in 0..self.lanes.len() {
+            let mut all = self.pending(lane)?.into_iter();
+            if let Some(p) = all.find(|p| p.digest == tx_id) {
+                return Ok(match p.expires {
+                    Some(e) if self.epoch(true).await? > e => Some(p),
+                    _ => None,
+                });
+            }
+        }
+        Ok(None)
+    }
+
     async fn build_on(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
         let w = self
             .work(job)
@@ -1376,6 +1520,11 @@ impl SuiAdapter {
                 .map_err(|e| SimError::Revert(format!("{e:#}")))?;
         }
         let skip = self.previous_gas(lane).await.map_err(transport)?;
+        if skip.len() >= JOURNAL_MAX {
+            return Err(SimError::Transport(format!(
+                "{LANE_JOURNAL_FULL}: {JOURNAL_MAX} transactions of lane {lane} are unresolved"
+            )));
+        }
         let isv = self
             .shared_version(&w.op.contract)
             .await
@@ -1387,11 +1536,14 @@ impl SuiAdapter {
                 ))
             })?;
         let price = self.gas_price().await.map_err(transport)?;
-        let (gas, balance) = match self.gas_coin(&sender, skip).await {
+        // NET-SUI-0010: a transaction held back surfaces no later than the end of the next epoch
+        let expires = self.epoch(false).await.map_err(transport)?;
+        let expires = expires.saturating_add(1);
+        let (gas, balance) = match self.gas_coin(&sender, &skip).await {
             Ok(g) => g,
             Err(e) => {
                 // ponytail: runner trả job về hàng đợi rồi thử ngay — chậm lại khi chỉ chờ tx cũ của lane.
-                if skip.is_some() {
+                if !skip.is_empty() {
                     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
                 }
                 return Err(transport(e));
@@ -1437,6 +1589,7 @@ impl SuiAdapter {
                     &gas,
                     price,
                     budget,
+                    expires,
                 ),
                 (Entry::Fee { call, .. }, Some(objs)) => fee_tx(
                     &self.package,
@@ -1450,6 +1603,7 @@ impl SuiAdapter {
                     &gas,
                     price,
                     budget,
+                    expires,
                 )
                 .map_err(|e| SimError::Revert(format!("{e:#}")))?,
                 (Entry::Pay, _) => pay_tx(
@@ -1462,6 +1616,7 @@ impl SuiAdapter {
                     &gas,
                     price,
                     budget,
+                    expires,
                 ),
                 // unreachable (`objs` is `Some` for every `Fee`); never fall back to a plain `relay_pay`
                 (Entry::Fee { .. }, None) => {
@@ -1479,9 +1634,8 @@ impl SuiAdapter {
             .map_err(transport)?;
         let st = &dry["effects"]["status"];
         if st["status"].as_str() != Some("success") {
-            return Err(SimError::Revert(
-                st["error"].as_str().unwrap_or("dry run failed").to_string(),
-            ));
+            let text = st["error"].as_str().unwrap_or("dry run failed");
+            return Err(SimError::Revert(format!("{DRY_RUN}: {text}")));
         }
         let cost = |k: &str| {
             dry["effects"]["gasUsed"][k]
@@ -1492,7 +1646,7 @@ impl SuiAdapter {
         let used = cost("computationCost") + cost("storageCost");
         let budget = (used + used / 5).max(price * 1000).min(cap);
         let tx = make(budget)?;
-        let meta = json!({"budget": budget, "gas": addr_hex(&gas.id), "gas_version": gas.version});
+        let meta = json!({"budget": budget, "gas": addr_hex(&gas.id), "gas_version": gas.version, "expires": expires});
         Ok(Built {
             job_id: job.id,
             body: tx,
@@ -1570,8 +1724,8 @@ impl SuiAdapter {
     }
 
     /// Coin SUI lớn nhất của lane (đọc lại mỗi job — lane chỉ có một tx bay nên version luôn mới).
-    /// `skip` = coin của tx cũ còn treo (review M3).
-    async fn gas_coin(&self, owner: &Addr, skip: Option<Addr>) -> Result<(ObjRef, u64)> {
+    /// `skip` = coin của các tx cũ còn treo (review M3).
+    async fn gas_coin(&self, owner: &Addr, skip: &[Addr]) -> Result<(ObjRef, u64)> {
         let r = self
             .rpc(
                 "suix_getCoins",
@@ -1587,9 +1741,8 @@ impl SuiAdapter {
             if best.as_ref().is_some_and(|(_, b)| *b >= bal) {
                 continue;
             }
-            if skip.is_some_and(|g| {
-                c["coinObjectId"].as_str().and_then(|i| parse_addr(i).ok()) == Some(g)
-            }) {
+            let id = c["coinObjectId"].as_str().and_then(|i| parse_addr(i).ok());
+            if id.is_some_and(|i| skip.contains(&i)) {
                 continue;
             }
             let digest: [u8; 32] = bs58::decode(c["digest"].as_str().unwrap_or_default())
@@ -1610,9 +1763,15 @@ impl SuiAdapter {
             ));
         }
         best.ok_or_else(|| {
+            // the lane's state, not the job's: no attempt is counted while its coins are kept
+            let kept = match skip.is_empty() {
+                true => String::new(),
+                false => format!("{LANE_JOURNAL_FULL}: "),
+            };
             anyhow!(
-                "lane {} has no usable SUI for gas (previous tx still pending: {skip:?})",
-                addr_hex(owner)
+                "{kept}lane {} has no usable SUI for gas (coins of its transactions still pending: {:?})",
+                addr_hex(owner),
+                skip.iter().map(|c| addr_hex(c)).collect::<Vec<_>>()
             )
         })
     }
@@ -1677,35 +1836,95 @@ impl ChainAdapter for SuiAdapter {
 
     /// R80: `pay` ⇒ `Account.lanes[lane]` (Table, dynamic field; vắng = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job) else {
-            return Ok(None);
+        let op = signed_op(job, MetaOp::decode, |op, _| {
+            (op.op != OP_PAY).then_some("its payload is no pay")
+        })?;
+        // the job names the object, whose nesting is its publisher's: over the reader's bound it is no lane
+        let bounded = |e: anyhow::Error| {
+            let over = e.downcast_ref().and_then(crate::adapter::over_bound);
+            over.map_or(e, Into::into)
         };
         let a = self
             .rpc_first(
                 "sui_getObject",
-                json!([addr_hex(&w.op.contract), {"showContent": true}]),
+                json!([addr_hex(&op.contract), {"showContent": true}]),
             )
-            .await?;
-        let table = a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"]
-            .as_str()
-            .ok_or_else(|| anyhow!("account {} has no lanes table", addr_hex(&w.op.contract)))?;
+            .await
+            .map_err(bounded)?;
+        // the node does not know `Root.network`, so an Account that is not here may be another network's
+        if matches!(a["error"]["code"].as_str(), Some("notExists" | "deleted")) {
+            let what = format!("no account {} on this network", addr_hex(&op.contract));
+            return Err(NoReading::new(what).into());
+        }
+        let table = &a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"];
+        let Some(table) = table.as_str() else {
+            let what = format!("account {} has no lanes table", addr_hex(&op.contract));
+            return Err(match a["data"]["content"].is_object() {
+                true => NoReading::new(what).into(),
+                false => anyhow!(what),
+            });
+        };
         let f = self
             .rpc_first(
                 "suix_getDynamicFieldObject",
-                json!([table, {"type": "vector<u8>", "value": w.op.lane}]),
+                json!([table, {"type": "vector<u8>", "value": op.lane}]),
             )
-            .await?;
+            .await
+            .map_err(bounded)?;
         if f["error"]["code"] == "dynamicFieldNotFound" {
             return Ok(Some(false));
         }
         let next = str_or_num(&f["data"]["content"]["fields"]["value"])
             .and_then(|v| v.parse::<u64>().ok())
-            .ok_or_else(|| anyhow!("bad lane nonce {f}"))?;
-        Ok(Some(next > w.op.nonce))
+            .ok_or_else(|| match f["data"]["content"].is_object() {
+                true => NoReading::new(format!("bad lane nonce {f}")).into(),
+                false => anyhow!("bad lane nonce {f}"),
+            })?;
+        Ok(Some(next > op.nonce))
+    }
+
+    /// In epochs: a transaction signed before this one ended is valid in the next at most, so in the second after it none can land.
+    /// An earlier build's signed no epoch: its job ends, its bytes and their gas coin do not ([`Self::previous_gas`]).
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        Ok((self.epoch(true).await?, 2))
+    }
+
+    fn reserved_coins(&self, lane: usize) -> Vec<String> {
+        let all = self.pending(lane).unwrap_or_else(|e| {
+            tracing::warn!(chain = %self.key, lane, "lane journal: {e:#}");
+            vec![]
+        });
+        all.into_iter().map(|p| p.gas).collect()
     }
 
     /// [`SuiAdapter::build_on`], its reads failed over (scaas-rpc T20b, R4: a refusal read while a failover endpoint answered
     /// is no verdict).
+    /// submit-lanes.md#expiry-family-read, 2: an object read names no checkpoint, so past the deadline "not spent" proves nothing and
+    /// no lane read ends a job `dead` by time. The checkpoint is read first: the lane's state may be later, never held to be so.
+    async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
+        let until = self.job_valid_until(job);
+        let t = self.checkpoint_time().await?;
+        Ok(match self.op_consumed(job).await? {
+            Some(true) => Expiry::Spent,
+            _ if t > until => Expiry::OutOfReach,
+            _ => Expiry::Unspent(Bound::Time(until), false),
+        })
+    }
+
+    /// No parser of the node's abort text yet (its form is to be read on a local network), so none of its refusals names the module and
+    /// code that would tell an expiry or a used lane nonce from another abort.
+    fn unread_refusal(&self, reason: &str) -> bool {
+        reason.starts_with(DRY_RUN)
+    }
+
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
+    }
+
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job).map_or(0, |w| w.op.valid_until)
+    }
+
     async fn build(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
         let mark = self.failovers();
         match BUILDING.scope((), self.build_on(job, lane)).await {
@@ -1739,8 +1958,12 @@ impl ChainAdapter for SuiAdapter {
             gas_version: built.meta["gas_version"]
                 .as_u64()
                 .ok_or_else(|| anyhow!("built without gas version"))?,
+            expires: built.meta["expires"].as_u64(),
         };
-        self.write_pending(lane, &pending).context("lane journal")?;
+        let mut all = self.pending(lane)?;
+        all.retain(|p| p.digest != pending.digest);
+        all.push(pending);
+        self.write_pending(lane, &all).context("lane journal")?;
         Ok(Signed {
             job_id: built.job_id,
             tx_id,
@@ -1758,43 +1981,21 @@ impl ChainAdapter for SuiAdapter {
         self.execute(&B64.encode(tx), &B64.encode(sig)).await
     }
 
+    /// `Rejected`: the network never runs it (NET-SUI-0010). The first endpoint alone says so, in this order: the epoch it was signed
+    /// for has ended; it is not found; its gas coin is at the version it was signed on. Not found alone may be a pruned one that ran:
+    /// that one moved its coin, and stays `Unknown`.
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
-        let st: Result<TxStatus> = async {
-            let d = bs58::encode(parse_addr(tx_id)?).into_string();
-            let r = match self
-                .rpc_first("sui_getTransactionBlock", json!([d, {"showEffects": true}]))
-                .await
-            {
-                Ok(r) => r,
-                // T24.12: "not found" is the error object's invalid-params code (-32602), never a text search
-                Err(e)
-                    if e.downcast_ref::<FamilyError>()
-                        .and_then(FamilyError::rpc_error)
-                        .is_some_and(|x| x["code"] == -32602) =>
+        let mut st: Result<TxStatus> = self.status_once(tx_id).await;
+        if matches!(st, Ok(TxStatus::Unknown)) {
+            if let Some(p) = self.epoch_ended(tx_id).await? {
+                st = self.status_once(tx_id).await;
+                if matches!(st, Ok(TxStatus::Unknown))
+                    && self.coin_version(&p.gas).await?.0 == Some(p.gas_version)
                 {
-                    return Ok(TxStatus::Unknown)
+                    bail!(Rejected("the epoch it was signed for has ended".into()));
                 }
-                Err(e) => return Err(e),
-            };
-            let height = r["checkpoint"]
-                .as_str()
-                .and_then(|s| s.parse().ok())
-                .or_else(|| r["checkpoint"].as_u64());
-            Ok(match (r["effects"]["status"]["status"].as_str(), height) {
-                (Some("success"), Some(h)) => TxStatus::Mined {
-                    height: h,
-                    tx_hash: None,
-                },
-                (Some("failure"), _) => TxStatus::Reverted {
-                    reason: r["effects"]["status"]["error"]
-                        .as_str()
-                        .unwrap_or("failure")
-                        .into(),
-                },
-                _ => TxStatus::Pending,
-            })
+            }
         }
-        .await;
         // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
@@ -1893,7 +2094,7 @@ impl ChainAdapter for SuiAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
 
@@ -2085,11 +2286,19 @@ mod tests {
         );
     }
 
+    /// `tx` with its expiration, epoch `e`, taken back to `None`: the form the older pinned digests are of.
+    fn unbound(tx: &[u8], e: u64) -> Vec<u8> {
+        let (body, tail) = tx.split_at(tx.len() - 9);
+        assert_eq!(tail, [&[1][..], &e.to_le_bytes()].concat());
+        [body, &[0]].concat()
+    }
+
     /// Review L4: bytes `TransactionData` của `pay_tx` (vector cố định). Giải độc lập bằng
     /// `sui keytool decode-or-verify-tx --tx-bytes <TX_B64>` (Sui 1.81): ProgrammableTransaction 13 input
     /// (3 pure Auth, account shared mutable isv 3, 8 pure, Clock 0x6 shared immutable isv 1), MoveCall
     /// `0xb::auth::new(Input 0..2)`, MoveCall `0xb::meta::relay_pay<0x2::sui::SUI>(Input 3..11, Result 0, Input 12)`,
-    /// sender = gas owner = lane, gas 0xaa@7, giá 1000, budget 2000000, expiration None.
+    /// sender = gas owner = lane, gas 0xaa@7, giá 1000, budget 2000000, expiration None. The epoch rows: the same transaction under
+    /// `TransactionExpiration::Epoch`; Sui 1.81's decoder reads the epoch of each back, the digests are Python's `hashlib.blake2b`.
     #[test]
     fn pay_tx_bytes_vector() {
         let op = MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
@@ -2099,19 +2308,43 @@ mod tests {
             version: 7,
             digest: [7u8; 32],
         };
-        let tx = pay_tx(
-            &parse_addr("0xb").unwrap(),
-            &op,
-            &auth,
-            3,
-            &type_tag("0x2::sui::SUI").unwrap(),
-            &[0x1e; 32],
-            &gas,
-            1000,
-            2_000_000,
-        );
-        assert_eq!(B64.encode(&tx), TX_B64);
-        assert_eq!(addr_hex(&tx_digest(&tx)), TX_DIGEST);
+        let tx = |expires| {
+            pay_tx(
+                &parse_addr("0xb").unwrap(),
+                &op,
+                &auth,
+                3,
+                &type_tag("0x2::sui::SUI").unwrap(),
+                &[0x1e; 32],
+                &gas,
+                1000,
+                2_000_000,
+                expires,
+            )
+        };
+        for (epoch, tail, digest) in [
+            (
+                0,
+                "010000000000000000",
+                "0xedc425e5c5fc6d37f0d029404a45795c22ada3c6514537e825a9baf3bbf97185",
+            ),
+            (
+                413,
+                "019d01000000000000",
+                "0x9037e47654883461518b5795937cd982003a0736ca9dde2c290c09147295a357",
+            ),
+            (
+                u64::MAX,
+                "01ffffffffffffffff",
+                "0xfd76ae705f95a8ecb6c4924808e04e2062ba28e44c49c49875961675c0504492",
+            ),
+        ] {
+            let tx = tx(epoch);
+            assert_eq!(alloy::hex::encode(&tx[tx.len() - 9..]), tail);
+            assert_eq!(addr_hex(&tx_digest(&tx)), digest, "{epoch}");
+            assert_eq!(B64.encode(unbound(&tx, epoch)), TX_B64);
+            assert_eq!(addr_hex(&tx_digest(&unbound(&tx, epoch))), TX_DIGEST);
+        }
     }
 
     // ---------------------------------------------------------------- lane journal (review M3)
@@ -2130,6 +2363,23 @@ mod tests {
         dry_fail: bool,
         /// every request unanswered (503): the endpoint down
         down: bool,
+        /// the latest checkpoint's time, the lane's next nonce (`None`: no entry), the coins at an unmoved version beside 0xaa
+        time_ms: u64,
+        epoch: u64,
+        /// the transaction's status from this read on (`status_reads`): success
+        lands_at: u32,
+        /// the coin 0xaa is a version on from this status read on
+        moves_at: u32,
+        /// no checkpoint is answered (503)
+        no_checkpoint: bool,
+        lane_next: Option<u64>,
+        /// What the payer's Account answers in place of its lanes table.
+        account: Option<Value>,
+        unmoved: Vec<(Addr, u64)>,
+        /// the answer for 0xaa has no object, by this code
+        gas_error: Option<&'static str>,
+        /// The answer for the lane's field, in place of `lane_next`'s.
+        field: Option<Value>,
     }
     type FakeShared = std::sync::Arc<std::sync::Mutex<FakeSui>>;
 
@@ -2143,11 +2393,15 @@ mod tests {
                 return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
             let p = &b["params"];
-            let r = match b["method"].as_str().unwrap_or_default() {
+            let method = b["method"].as_str().unwrap_or_default();
+            if f.no_checkpoint && method.contains("Checkpoint") {
+                return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            let r = match method {
                 "sui_getChainIdentifier" => json!("4c78adac"),
                 "sui_getLatestCheckpointSequenceNumber" => json!("9"),
                 "sui_getCheckpoint" => {
-                    json!({"digest": bs58::encode([f.digest; 32]).into_string()})
+                    json!({"digest": bs58::encode([f.digest; 32]).into_string(), "timestampMs": f.time_ms.to_string(), "epoch": f.epoch.to_string()})
                 }
                 "sui_dryRunTransactionBlock" if f.dry_fail => {
                     f.dry_runs += 1;
@@ -2155,13 +2409,33 @@ mod tests {
                 }
                 "sui_getTransactionBlock" => {
                     f.status_reads += 1;
-                    match f.status {
+                    let landed = f.lands_at > 0 && f.status_reads >= f.lands_at;
+                    match f.status.or(landed.then_some("success")) {
                         None => return Json(json!({"error": {"code": -32602, "message": "Could not find the referenced transaction"}})).into_response(),
                         Some(st) => json!({"checkpoint": "9", "effects": {"status": {"status": st}}}),
                     }
                 }
+                "sui_getObject" if p[0] == addr_hex(&[0xaa; 32]) && f.gas_error.is_some() => {
+                    json!({"error": {"code": f.gas_error}})
+                }
                 "sui_getObject" if p[0] == addr_hex(&[0xaa; 32]) => {
-                    json!({"data": {"version": f.gas_version.to_string()}})
+                    let moved = f.moves_at > 0 && f.status_reads >= f.moves_at;
+                    json!({"data": {"version": (f.gas_version + u64::from(moved)).to_string()}})
+                }
+                "sui_getObject" if p[1]["showContent"] == true && f.account.is_some() => {
+                    f.account.clone().unwrap()
+                }
+                "sui_getObject" if p[1]["showContent"] == true => {
+                    json!({"data": {"content": {"fields": {"lanes": {"fields": {"id": {"id": "0x1a"}}}}}}})
+                }
+                "suix_getDynamicFieldObject" if f.field.is_some() => f.field.clone().unwrap(),
+                "suix_getDynamicFieldObject" => match f.lane_next {
+                    Some(n) => json!({"data": {"content": {"fields": {"value": n.to_string()}}}}),
+                    None => json!({"error": {"code": "dynamicFieldNotFound"}}),
+                },
+                "sui_getObject" if f.unmoved.iter().any(|c| p[0] == addr_hex(&c.0)) => {
+                    let c = f.unmoved.iter().find(|c| p[0] == addr_hex(&c.0)).unwrap();
+                    json!({"data": {"version": c.1.to_string()}})
                 }
                 "sui_getObject" => {
                     json!({"data": {"owner": {"Shared": {"initial_shared_version": 3}}}})
@@ -2225,7 +2499,7 @@ mod tests {
 
     /// Gas coin của tx trong `body` (`TransactionData` của `pay_tx`): đuôi = id ‖ version ‖ digest ‖ owner ‖ giá ‖ budget ‖ hạn.
     fn gas_of(body: &[u8]) -> Addr {
-        body[body.len() - 122..body.len() - 90].try_into().unwrap()
+        body[body.len() - 130..body.len() - 98].try_into().unwrap()
     }
 
     /// Ký một tx trên coin 0xaa@7 rồi "chết" trước khi gửi: tx đó nằm trong journal của lane.
@@ -2273,9 +2547,10 @@ mod tests {
         })
         .await;
         let a = journal_adapter(&url, &dir);
+        // the lane's state, so the job is put back without a counted attempt
         assert!(matches!(
             a.build(&pay_job(), 0).await,
-            Err(SimError::Transport(_))
+            Err(SimError::Transport(e)) if e.starts_with(LANE_JOURNAL_FULL)
         ));
         assert_eq!(f.lock().unwrap().dry_runs, 0);
     }
@@ -2302,6 +2577,568 @@ mod tests {
                 0,
                 "journal cleared"
             );
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 4: a job that ended with its transaction unseen leaves its coin to that transaction, over
+    /// every later job of the lane: B takes another coin, and C, with B's transaction unseen too, has none and waits.
+    #[tokio::test]
+    async fn an_ended_jobs_coin_is_not_signed_again() {
+        let dir = tmp_dir("ended");
+        let ended = crash_after_sign(&dir).await;
+        let (url, f) = fake_sui(FakeSui {
+            gas_version: 7,
+            unmoved: vec![([0xbb; 32], 2)],
+            coins: vec![
+                ([0xaa; 32], 7, 5_000_000_000),
+                ([0xbb; 32], 2, 1_000_000_000),
+            ],
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let b = a.build(&pay_job(), 0).await.unwrap();
+        assert_eq!(gas_of(&b.body), [0xbb; 32]);
+        a.sign(b.clone(), 0, 0).await.unwrap();
+        f.lock().unwrap().executed.clear();
+        let c = a.build(&pay_job(), 0).await;
+        assert!(
+            matches!(c, Err(SimError::Transport(_))),
+            "a coin signed twice: {c:?}"
+        );
+        assert_eq!(
+            f.lock().unwrap().executed,
+            [B64.encode(&ended), B64.encode(&b.body)],
+            "both transactions' same bytes, again"
+        );
+        // control: the ended job's transaction can never run once its coin moved, and the coin is free
+        f.lock().unwrap().gas_version = 8;
+        f.lock().unwrap().coins[0].1 = 8;
+        let c = a.build(&pay_job(), 0).await.unwrap();
+        assert_eq!(gas_of(&c.body), [0xaa; 32]);
+    }
+
+    /// The journal in `dir` as a build before the epoch expiration wrote it.
+    fn earlier_build(dir: &std::path::Path) {
+        let path = std::fs::read_dir(dir).unwrap().next().unwrap();
+        let path = path.unwrap().path();
+        let mut all: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(all[0].as_object_mut().unwrap().remove("expires").is_some());
+        std::fs::write(&path, serde_json::to_vec(&all).unwrap()).unwrap();
+    }
+
+    /// NET-SUI-0010: a transaction is signed for the epoch after the current one. Unseen while that epoch lasts it is sent again and
+    /// keeps its coin; once it ended the network never runs it: its job goes back to the queue, it is not sent again, and the next
+    /// build takes its coin. Controls: an earlier build's, which never expires; one that landed after the first look.
+    #[tokio::test]
+    async fn a_transaction_whose_epoch_ended_frees_its_coin_and_its_job() {
+        for (epoch, earlier, lands_at, back) in [
+            (1, false, 0, false),
+            (2, false, 0, true),
+            (2, true, 0, false),
+            (2, false, 2, false),
+        ] {
+            let case = format!("{epoch} {earlier} {lands_at}");
+            let dir = tmp_dir("epoch");
+            let old = crash_after_sign(&dir).await;
+            assert_eq!(old[old.len() - 9..], [1, 1, 0, 0, 0, 0, 0, 0, 0], "epoch 0");
+            if earlier {
+                earlier_build(&dir);
+            }
+            let (url, f) = fake_sui(FakeSui {
+                gas_version: 7,
+                epoch,
+                coins: vec![([0xaa; 32], 7, 5_000_000_000)],
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &dir);
+            a.resend_journaled(0).await.unwrap();
+            assert_eq!(
+                f.lock().unwrap().executed.is_empty(),
+                back || lands_at > 0,
+                "{case}: sent again"
+            );
+            assert_eq!(
+                a.pending(0).unwrap().len(),
+                1,
+                "{case}: on record for its job"
+            );
+            let tx = addr_hex(&tx_digest(&old));
+            {
+                let mut f = f.lock().unwrap();
+                f.lands_at = f.status_reads * u32::from(lands_at > 0) + lands_at;
+            }
+            match a.tx_status(&tx).await {
+                Err(e) if back => assert!(e.downcast_ref::<Rejected>().is_some(), "{case}: {e:#}"),
+                Ok(TxStatus::Mined { .. }) if lands_at > 0 => continue,
+                Ok(TxStatus::Unknown) if !back && lands_at == 0 => {}
+                r => panic!("{case}: {r:?}"),
+            }
+            match a.build(&pay_job(), 0).await {
+                Ok(b) if back => {
+                    assert_eq!(gas_of(&b.body), [0xaa; 32], "{case}");
+                    assert_eq!(b.body[b.body.len() - 9..], [1, 3, 0, 0, 0, 0, 0, 0, 0]);
+                    assert!(a.reserved_coins(0).is_empty(), "{case}");
+                }
+                Err(SimError::Transport(e)) if !back => {
+                    assert!(e.starts_with(LANE_JOURNAL_FULL), "{case}: {e}")
+                }
+                r => panic!("{case}: {r:?}"),
+            }
+        }
+    }
+
+    /// Not found after its epoch ended is no proof by itself: a pruned transaction that ran moved its coin, and an endpoint that shows
+    /// an earlier version, or no coin, is behind.
+    #[tokio::test]
+    async fn an_ended_transaction_never_ran_only_while_its_coin_stands() {
+        for (version, moves_at, gas_error, never) in [
+            (7, 0, None, true),
+            (8, 0, None, false),
+            (7, 2, None, false), // moved by the time of the second "not found"
+            (6, 0, None, false),
+            (7, 0, Some("notExists"), false),
+            (7, 0, Some("deleted"), false),
+        ] {
+            let dir = tmp_dir("epoch-coin");
+            let old = crash_after_sign(&dir).await;
+            let (url, _f) = fake_sui(FakeSui {
+                gas_version: version,
+                moves_at,
+                gas_error,
+                epoch: 2,
+                ..Default::default()
+            })
+            .await;
+            let tx = addr_hex(&tx_digest(&old));
+            match journal_adapter(&url, &dir).tx_status(&tx).await {
+                Err(e) if never => assert!(e.downcast_ref::<Rejected>().is_some(), "{e:#}"),
+                Ok(TxStatus::Unknown) if !never => {}
+                r => panic!("{version} {moves_at} {gas_error:?}: {r:?}"),
+            }
+        }
+    }
+
+    /// The epoch is the first endpoint's too: inside `build`, whose reads fail over, another endpoint's later epoch frees no coin.
+    #[tokio::test]
+    async fn another_endpoints_epoch_ends_no_transaction() {
+        for (no_checkpoint, freed) in [(true, false), (false, true)] {
+            let dir = tmp_dir("epoch-other");
+            crash_after_sign(&dir).await;
+            let at = |no_checkpoint| FakeSui {
+                gas_version: 7,
+                epoch: 2,
+                no_checkpoint,
+                coins: vec![([0xaa; 32], 7, 5_000_000_000)],
+                ..Default::default()
+            };
+            let ((one, _f), (two, _g)) =
+                (fake_sui(at(no_checkpoint)).await, fake_sui(at(false)).await);
+            let a = adapter_on(&[one, two], &dir);
+            assert_eq!(a.build(&pay_job(), 0).await.is_ok(), freed);
+            assert_eq!(a.pending(0).unwrap().is_empty(), freed);
+        }
+    }
+
+    /// The same over a restart, by the runner: the job of a transaction whose epoch ended is `queued`, never left `broadcast`.
+    #[tokio::test]
+    async fn a_job_whose_transactions_epoch_ended_is_queued_at_the_restart() {
+        let dir = tmp_dir("epoch-restart");
+        crash_after_sign(&dir).await;
+        let (url, _f) = fake_sui(FakeSui {
+            gas_version: 7,
+            epoch: 2,
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let tx = a.pending(0).unwrap()[0].digest.clone();
+        let job = pay_job();
+        let fake = crate::adapter::tests::Fake {
+            inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 0,
+                "payload": {"id": 5, "kind": "signed_op", "op": job.op}}]),
+            tokens: json!([]),
+            ..Default::default()
+        };
+        let (pull, o) = crate::adapter::tests::fake_external_pull(fake).await;
+        let recover = crate::adapter::recover_lane(&a, &pull, 0, "n#0");
+        let done = tokio::time::timeout(std::time::Duration::from_secs(10), recover).await;
+        assert!(done.expect("still open").unwrap().is_empty());
+        assert_eq!(o.lock().unwrap().reports[0]["chain_state"], "queued");
+    }
+
+    /// NODE-LANE-0014: an unreadable job of an earlier process ends when the epoch after the one it was first unseen in ends. Signed by
+    /// a build that set no epoch, its bytes never expire: its coin stays with them, by name in the lane's health, over a restart too,
+    /// until the coin's version moved.
+    #[tokio::test]
+    async fn an_ended_unreadable_jobs_coin_stays_reserved() {
+        let dir = tmp_dir("unread");
+        crash_after_sign(&dir).await;
+        earlier_build(&dir);
+        let (url, f) = fake_sui(FakeSui {
+            gas_version: 7,
+            epoch: 412,
+            unmoved: vec![([0xbb; 32], 2)],
+            coins: vec![
+                ([0xaa; 32], 7, 5_000_000_000),
+                ([0xbb; 32], 2, 1_000_000_000),
+            ],
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let tx = a.pending(0).unwrap()[0].digest.clone();
+        let fake = crate::adapter::tests::Fake {
+            inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 0,
+                "payload": {"id": 5, "kind": "signed_op", "op": {"payload": "0x00"}}}]),
+            tokens: json!([]),
+            ..Default::default()
+        };
+        let (pull, o) = crate::adapter::tests::fake_external_pull(fake).await;
+        let beside = crate::adapter::recover_lane(&a, &pull, 0, "n#0");
+        let beside = beside.await.unwrap();
+        let later = async {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            f.lock().unwrap().epoch = 413;
+            tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+            assert!(o.lock().unwrap().reports.is_empty(), "the next epoch");
+            f.lock().unwrap().epoch = 414;
+        };
+        let ends = async { tokio::join!(crate::adapter::rejoin(&a, &pull, 0, &beside[0]), later) };
+        let ends = tokio::time::timeout(std::time::Duration::from_secs(10), ends).await;
+        assert!(ends.is_ok(), "still open");
+        assert_eq!(o.lock().unwrap().reports[0]["chain_state"], "consumed");
+        for a in [a, journal_adapter(&url, &dir)] {
+            assert_eq!(a.reserved_coins(0), [addr_hex(&[0xaa; 32])]);
+            let b = a.build(&pay_job(), 0).await.unwrap();
+            assert_eq!(gas_of(&b.body), [0xbb; 32], "its coin is signed again");
+        }
+        // control: the coin's version moved, so its transaction can run no more
+        f.lock().unwrap().gas_version = 8;
+        f.lock().unwrap().coins[0].1 = 8;
+        let a = journal_adapter(&url, &dir);
+        let b = a.build(&pay_job(), 0).await.unwrap();
+        assert_eq!(gas_of(&b.body), [0xaa; 32]);
+        assert!(a.reserved_coins(0).is_empty());
+    }
+
+    /// NET-SUI-0010: an endpoint behind (an earlier version of the coin, or no coin yet) frees no coin; a deleted one can pay no more.
+    /// A lane with too many unresolved transactions signs no more, by name, and drops none.
+    #[tokio::test]
+    async fn a_journal_entry_leaves_only_when_it_can_run_no_more() {
+        for (version, gas_error, kept) in [
+            (7, None, 1),
+            (6, None, 1),
+            (8, None, 0),
+            (0, Some("notExists"), 1),
+            (0, Some("deleted"), 0),
+        ] {
+            let dir = tmp_dir("leaves");
+            crash_after_sign(&dir).await;
+            let (url, _f) = fake_sui(FakeSui {
+                gas_version: version,
+                gas_error,
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &dir);
+            a.resend_journaled(0).await.unwrap();
+            let left = a.pending(0).unwrap().len();
+            assert_eq!(left, kept, "{version} {gas_error:?}");
+        }
+        let dir = tmp_dir("full");
+        crash_after_sign(&dir).await;
+        let (url, f) = fake_sui(FakeSui {
+            gas_version: 7,
+            coins: vec![([0xbb; 32], 2, 1_000_000_000)],
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let one = std::fs::read(a.journal_path(0)).unwrap();
+        let one: Vec<Value> = serde_json::from_slice(&one).unwrap();
+        for (n, full) in [(JOURNAL_MAX - 1, false), (JOURNAL_MAX, true)] {
+            let mut all = vec![];
+            for i in 0..n {
+                let mut p = one[0].clone();
+                p["digest"] = json!(addr_hex(&[i as u8; 32]));
+                all.push(p);
+            }
+            std::fs::write(a.journal_path(0), serde_json::to_vec(&all).unwrap()).unwrap();
+            f.lock().unwrap().dry_runs = 0;
+            match a.build(&pay_job(), 0).await {
+                Err(SimError::Transport(e)) if full => {
+                    assert!(e.starts_with(LANE_JOURNAL_FULL), "{e}")
+                }
+                Ok(_) if !full => {}
+                r => panic!("{n}: {r:?}"),
+            }
+            assert_eq!(a.pending(0).unwrap().len(), n, "none dropped");
+            assert_eq!(f.lock().unwrap().dry_runs == 0, full);
+        }
+    }
+
+    /// NODE-LANE-0014: a job in front of a full journal signs nothing, so it counts no attempt however often it is tried (the cap is 5):
+    /// still `queued`, by name, and sent once the entries leave.
+    #[tokio::test]
+    async fn a_full_journal_ends_no_job_and_counts_no_attempt() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        use crate::external_pull::tests::{own_job, own_store};
+        use crate::store::State;
+        let dir = tmp_dir("rounds");
+        crash_after_sign(&dir).await;
+        let (url, f) = fake_sui(FakeSui {
+            gas_version: 7,
+            coins: vec![([0xbb; 32], 2, 1_000_000_000)],
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &dir);
+        let one: Vec<Value> =
+            serde_json::from_slice(&std::fs::read(a.journal_path(0)).unwrap()).unwrap();
+        let all: Vec<Value> = (0..JOURNAL_MAX)
+            .map(|i| {
+                let mut p = one[0].clone();
+                p["digest"] = json!(addr_hex(&[i as u8; 32]));
+                p
+            })
+            .collect();
+        std::fs::write(a.journal_path(0), serde_json::to_vec(&all).unwrap()).unwrap();
+
+        let mut op = pay_job().op.unwrap();
+        let mut signed = MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
+        signed.valid_until = 4_000_000_000;
+        op["payload"] = json!(alloy::hex::encode(signed.encode()));
+        let st = own_store("sui:localnet", "sui", "lane").await;
+        let uid = own_job(&st, "sui:localnet", 7, op).await;
+        let (pull, _o) = fake_external_pull(Fake {
+            tokens: json!([]),
+            ..Default::default()
+        })
+        .await;
+        let pull = pull.with_queue(crate::external_pull::OwnQueue {
+            store: st.clone(),
+            chain_key: "sui:localnet".into(),
+            labels: [("n#0".to_string(), "lane".to_string())].into(),
+            mem: Default::default(),
+        });
+        for round in 0..8 {
+            let worked = crate::adapter::lane_step(&a, &pull, 0, "n#0").await;
+            worked.unwrap();
+            let row = st.job(uid).await.unwrap().unwrap();
+            assert_eq!(
+                (row.state, row.attempt_count),
+                (State::Queued, 0),
+                "{round}"
+            );
+            let why = row.last_error.unwrap();
+            assert!(why.starts_with(LANE_JOURNAL_FULL), "{why}");
+        }
+        assert_eq!(f.lock().unwrap().dry_runs, 0);
+        // the old transactions are seen in the ledger: their entries leave
+        f.lock().unwrap().status = Some("success");
+        crate::adapter::lane_step(&a, &pull, 0, "n#0")
+            .await
+            .unwrap();
+        let row = st.job(uid).await.unwrap().unwrap();
+        assert_eq!((row.state, row.attempt_count), (State::Mined, 1));
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: a dry run's abort whose module and code are not read may be the used lane nonce or the passed
+    /// deadline of an op that landed: `consumed`, `unknown`. Control: the node's own refusal of a job is `dead` by name.
+    #[tokio::test]
+    async fn an_abort_that_is_not_recognised_is_never_dead() {
+        use crate::guard::Verdict;
+        let (url, _f) = fake_sui(FakeSui {
+            coins: vec![([0xaa; 32], 7, 5_000_000_000)],
+            dry_fail: true,
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &tmp_dir("abort"));
+        let job = pay_job();
+        let Err(SimError::Revert(r)) = a.build(&job, 0).await else {
+            panic!("not refused")
+        };
+        match a.revert_verdict(&job, r).await {
+            Verdict::Consumed(Some(e)) => {
+                assert!(e.starts_with("unknown: ") && e.contains("MoveAbort"), "{e}")
+            }
+            v => panic!("{v:?}"),
+        }
+        let mut bad = pay_job();
+        bad.op.as_mut().unwrap()["contract"] = json!(addr_hex(&[1; 32]));
+        let Err(SimError::Revert(r)) = a.build(&bad, 0).await else {
+            panic!("not refused")
+        };
+        match a.revert_verdict(&job, r).await {
+            Verdict::Dead(e) => assert!(e.contains("bad payload"), "{e}"),
+            v => panic!("{v:?}"),
+        }
+    }
+
+    /// submit-lanes.md#expiry-family-read, 2: a Sui object read names no checkpoint. Past the deadline an unspent lane is out of reach
+    /// (`consumed`, `unknown`), never `dead`; a spent lane is spent at any time.
+    #[tokio::test]
+    async fn a_lane_read_never_ends_a_job_dead() {
+        let job = pay_job();
+        let d = MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
+        let (d, n) = (d.valid_until, d.nonce);
+        for (time_ms, next, want) in [
+            (d * 1000 + 999, None, Expiry::Unspent(Bound::Time(d), false)),
+            ((d + 1) * 1000, None, Expiry::OutOfReach),
+            ((d + 1) * 1000, Some(n), Expiry::OutOfReach),
+            ((d + 1) * 1000, Some(n + 1), Expiry::Spent),
+            (0, Some(n + 1), Expiry::Spent),
+        ] {
+            let (url, _f) = fake_sui(FakeSui {
+                time_ms,
+                lane_next: next,
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir("expiry"));
+            assert_eq!(a.job_valid_until(&job), d);
+            assert_eq!(a.expiry(&job, 0).await.unwrap(), want, "{time_ms} {next:?}");
+        }
+    }
+
+    /// submit-lanes.md#expiry-hold: no Account at the address, or a deleted one, is no reading of a lane: the node does not know the network
+    /// that the bytes sign, so the Account may be another network's. The same of an object that is no Account; an answer with
+    /// neither is unread.
+    #[tokio::test]
+    async fn a_missing_account_is_no_reading() {
+        let error = |code: &str| json!({"error": {"code": code}});
+        let time_ms =
+            (1 + journal_adapter("http://r", &tmp_dir("none")).job_valid_until(&pay_job())) * 1000;
+        for (account, no_reading) in [
+            (error("notExists"), true),
+            (error("deleted"), true),
+            (json!({"data": {"content": {"dataType": "package"}}}), true),
+            (error("displayError"), false),
+            (json!({}), false),
+        ] {
+            let (url, _f) = fake_sui(FakeSui {
+                time_ms,
+                account: Some(account.clone()),
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir("missing"));
+            let (op, read) = (
+                a.op_consumed(&pay_job()).await,
+                a.expiry(&pay_job(), 0).await,
+            );
+            for e in [op.unwrap_err(), read.unwrap_err()] {
+                assert_eq!(e.is::<NoReading>(), no_reading, "{account}: {e:#}");
+            }
+        }
+    }
+
+    /// [`pay_job`] with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+        job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+        job
+    }
+
+    fn base() -> MetaOp {
+        MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap()
+    }
+
+    /// NODE-LANE-0009: the sender names the object, and may have published its type: one nested over the reader's depth is no lane, never a
+    /// failed endpoint.
+    #[tokio::test]
+    async fn a_sui_object_holds_no_job_by_its_nesting() {
+        let deep = (0..80).fold(json!(1), |v, _| json!([v]));
+        let deep = json!({"data": {"content": {"fields": deep}}});
+        for (i, (account, field)) in [(Some(deep.clone()), None), (None, Some(deep))]
+            .into_iter()
+            .enumerate()
+        {
+            let (url, _f) = fake_sui(FakeSui {
+                account,
+                field,
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir(&format!("nested-{i}")));
+            let mut job = pay_of(MetaOp { nonce: 0, ..base() });
+            job["op"]["kind"] = json!("of a later release");
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (url, _f) = fake_sui(FakeSui {
+            lane_next: Some(0),
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &tmp_dir("refused-ends"));
+        let mut job = pay_of(MetaOp { nonce: 0, ..base() });
+        job["op"]["kind"] = json!("of a later release");
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
+        let (url, _g) = fake_sui(FakeSui {
+            account: Some(json!({"error": {"code": "notExists"}})),
+            ..Default::default()
+        })
+        .await;
+        let b = journal_adapter(&url, &tmp_dir("refused-ends-absent"));
+        let jobs = [job.clone(), undecodable, job.clone(), later];
+        let mut ends = crate::adapter::tests::ends_of(&a, jobs).await;
+        // this chain does not name its network in what the node reads: the Account is not there
+        ends[2] = crate::adapter::tests::claimed(&b, job, false).await;
+        ends
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another entry than `pay` has no reading here.
+    #[tokio::test]
+    async fn a_refused_sui_job_ends_by_its_nonce() {
+        let lane = |down| FakeSui {
+            lane_next: Some(1),
+            down,
+            ..Default::default()
+        };
+        let ((url, _f), (dead, _g)) = (fake_sui(lane(false)).await, fake_sui(lane(true)).await);
+        let a = journal_adapter(&url, &tmp_dir("refused"));
+        let down = journal_adapter(&dead, &tmp_dir("refused-down"));
+        let job = |nonce| {
+            let mut job = pay_of(MetaOp { nonce, ..base() });
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = MetaOp {
+            nonce: 0,
+            op: OP_PAY + 1,
+            ..base()
+        };
+        crate::adapter::tests::ends_without_a_reading(&a, &pay_of(other)).await;
+    }
+
+    /// Row N4: a lane's field that was answered and holds no number reads no nonce, so it holds nothing. Control: an answer without it.
+    #[tokio::test]
+    async fn a_lane_value_that_is_no_number_is_no_reading() {
+        for (field, no_reading) in [
+            (
+                json!({"data": {"content": {"fields": {"value": "none"}}}}),
+                true,
+            ),
+            (json!({"data": {"content": {"fields": {}}}}), true),
+            (json!({"data": null}), false),
+            (json!({"error": {"code": "displayError"}}), false),
+        ] {
+            let (url, _f) = fake_sui(FakeSui {
+                field: Some(field.clone()),
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir("field"));
+            let e = a.op_consumed(&pay_job()).await.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{field}: {e:#}");
         }
     }
 
@@ -2458,9 +3295,10 @@ mod tests {
             &gas(),
             1000,
             2_000_000,
+            413,
         );
         assert_eq!(
-            addr_hex(&tx_digest(&tx)),
+            addr_hex(&tx_digest(&unbound(&tx, 413))),
             "0x5b8b16ae6d289904d4621dccd0a95068989981cc752a27e0197e6881826bc4fa",
             "{}",
             B64.encode(&tx)
@@ -2598,10 +3436,11 @@ mod tests {
             &gas(),
             1000,
             2_000_000,
+            413,
         )
         .unwrap();
         assert_eq!(
-            addr_hex(&tx_digest(&tx)),
+            addr_hex(&tx_digest(&unbound(&tx, 413))),
             "0x706178c47a4f92e4d319d4d7e4f5b9f7e5b736270fb36bc862a4ce979f4385ff",
             "{}",
             B64.encode(&tx)
@@ -2778,7 +3617,8 @@ mod tests {
                     &[0x1e; 32],
                     &gas(),
                     1000,
-                    2_000_000
+                    2_000_000,
+                    413
                 )
                 .is_ok(),
                 "{name}"
@@ -2800,7 +3640,8 @@ mod tests {
                     &[0x1e; 32],
                     &gas(),
                     1000,
-                    2_000_000
+                    2_000_000,
+                    413
                 )
                 .is_err(),
                 "{name}"

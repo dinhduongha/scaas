@@ -2999,30 +2999,54 @@ mod recovered {
     use scaas_ua::facade::pqz_pool::{
         PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolEntry, PqzPoolLineEnd, PqzPoolOwnDeposit,
         PqzPoolPaidWords, PqzPoolPayoutKeys, PqzPoolRecoverRead, PqzPoolRecovered,
-        PqzPoolSpendWords, POOL_ENTRY_HEAD, POOL_ENTRY_HEAD_UNKNOWN,
+        PqzPoolSpendWords, PqzPoolWaits, POOL_ENTRY_HEAD, POOL_ENTRY_HEAD_UNKNOWN,
     };
 
     fn key_of(b: &PqzPoolWithdrawBuilt) -> [u8; 32] {
         let n = &b.op["nullifier"];
         keccak256(&[h(&n["w0"]), h(&n["w1"])].concat())
     }
+    type Call<'a> = &'a dyn Fn(&PqzPoolRecoverRead) -> Result<PqzPoolRecovered, Error>;
     fn recover(
         w: &World,
         b: &PqzPoolWithdrawBuilt,
         creator: bool,
         paid: Option<PqzPoolPaidWords>,
     ) -> PqzPoolRecovered {
+        let r = recover_by(&|p| w.h.pool_recover(p), w, b, creator, paid, false, None);
+        let full = w.h.full_view().unwrap();
+        let f = recover_by(&|p| full.pool_recover(p), w, b, creator, paid, false, None);
+        assert_eq!(r.lines[0].notes, f.lines[0].notes, "the full handle's");
+        r
+    }
+    /// [`recover`] by one handle; `unknown`: the note's deposit was a hidden one, its value in no word handed; `from`: an earlier
+    /// call's entry in the place of the root.
+    fn recover_by(
+        on: Call,
+        w: &World,
+        b: &PqzPoolWithdrawBuilt,
+        creator: bool,
+        paid: Option<PqzPoolPaidWords>,
+        unknown: bool,
+        from: Option<&str>,
+    ) -> PqzPoolRecovered {
         let change = digest(&b.op["changeLeaf"]);
         let leaves = [[1; 8], [2; 8], [3; 8], w.tree.path.leaf, [5; 8], change];
         let rho = rho_of(&w.h, &w.t, &SALT);
         let a = w.h.address(w.t.set, w.t.matrix, 0, 0).unwrap();
+        let pre = H(w.t).two(7, &[], &a, &rho);
         let rec = PqzPoolDepositWords {
-            commitment: H(w.t).two(7, &[], &a, &rho),
+            commitment: if unknown {
+                H(w.t).two(11, &[], &pre, &[0; 8])
+            } else {
+                pre
+            },
             leaf_index: 3,
-            source: 2,
+            source: if unknown { 1 } else { 2 },
             status: 2,
         };
         let deposits = [(u64::from(NO), rec)];
+        let from: Vec<&str> = from.into_iter().collect();
         let own = [PqzPoolOwnDeposit {
             deposit_no: NO.into(),
             salt: SALT,
@@ -3068,18 +3092,15 @@ mod recovered {
             leaves: &[],
             deposits: &deposits,
             sinks: &[],
-            own: &own,
+            own: if from.is_empty() { &own } else { &[] },
             spends: &spends,
             deliveries: &delivery[..n],
             first_delivery: Some(0),
             delivery_count: Some(n as u64),
             carries: &[],
-            entries: &[],
+            entries: &from,
         };
-        let r = w.h.pool_recover(&read).unwrap();
-        let f = w.h.full_view().unwrap().pool_recover(&read).unwrap();
-        assert_eq!(r.lines[0].notes, f.lines[0].notes, "the full handle's");
-        r
+        on(&read).unwrap()
     }
     /// The tree after `b`, the path of its change.
     fn change_tree(w: &World, b: &PqzPoolWithdrawBuilt) -> Tree {
@@ -3180,6 +3201,98 @@ mod recovered {
             matches!(l.end, PqzPoolLineEnd::Waiting { position: 5, .. }),
             "no words: waiting"
         );
+    }
+
+    /// The hidden withdraw of the note under `rules`, and the keys of its payout.
+    fn merged_hidden(w: &World, rules: PqzPoolRules) -> (PqzPoolWithdrawBuilt, PqzPoolPayoutKeys) {
+        let r = w.request(3, Some(1));
+        let b =
+            w.h.prove_withdraw_hidden(&w.own(rules), &pay(&r), None, W)
+                .unwrap();
+        let keys = json!({"recipient": hx(&PAYEE_UA), "keyVersion": hx(&3u64.to_be_bytes()), "pqzKey": hx(&w.pk_r)});
+        (b, PqzPoolPayoutKeys::read(&keys).unwrap())
+    }
+    fn paid_of<'a>(
+        b: &'a PqzPoolWithdrawBuilt,
+        keys: &'a PqzPoolPayoutKeys,
+    ) -> Option<PqzPoolPaidWords<'a>> {
+        let o = b.out.as_ref().unwrap();
+        Some(PqzPoolPaidWords {
+            keys,
+            u: &o.u,
+            v_recipient: &o.v_recipient,
+        })
+    }
+
+    /// The overview's "known disclosures" (3): a payout's `w` on a line of unknown value is unverified, on every handle; on a line of
+    /// known value it is verified (the control).
+    #[test]
+    fn merged_hidden_w_unverified_on_a_line_of_unknown_value() {
+        let w = world(PoolMatrix::Mds);
+        let full = w.h.full_view().unwrap();
+        let (b, keys) = merged_hidden(&w, MERGED);
+        let by: [(&str, Call); 2] = [
+            ("spend", &|p| w.h.pool_recover(p)),
+            ("full", &|p| full.pool_recover(p)),
+        ];
+        for (tier, on) in by {
+            for unknown in [false, true] {
+                let paid = paid_of(&b, &keys);
+                let l = recover_by(on, &w, &b, false, paid, unknown, None)
+                    .lines
+                    .remove(0);
+                let s = l.notes[0].spent.unwrap();
+                assert_eq!(l.notes[0].v, (!unknown).then_some(V), "{tier}");
+                assert_eq!(
+                    (s.w, s.w_verified),
+                    (Some(W), !unknown),
+                    "{tier}, unknown {unknown}: the flag"
+                );
+            }
+        }
+    }
+
+    /// PQP-0112's Change of 2026-12-22 (5): an own merged hidden spend whose payout words are not given is waited for, whatever the
+    /// note's value and the association rule; a second call with them, from the first one's entry, answers what one whole call does.
+    #[test]
+    fn merged_hidden_payout_without_its_words_waited_for() {
+        let w = world(PoolMatrix::Mds);
+        let full = w.h.full_view().unwrap();
+        let by: [(&str, Call); 2] = [
+            ("spend", &|p| w.h.pool_recover(p)),
+            ("full", &|p| full.pool_recover(p)),
+        ];
+        for rules in [MERGED, CREATOR] {
+            let (b, keys) = merged_hidden(&w, rules);
+            for ((tier, on), unknown) in by.iter().flat_map(|x| [(x, false), (x, true)]) {
+                let ctx = format!("creator {}, {tier}, unknown {unknown}", rules.creator);
+                let run = |paid, from: Option<&str>| {
+                    let mut r = recover_by(on, &w, &b, rules.creator, paid, unknown, from);
+                    assert_eq!((r.lines.len(), r.unmatched.len()), (1, 0), "{ctx}");
+                    r.lines.remove(0)
+                };
+                let first = run(None, None);
+                let waits = PqzPoolLineEnd::Waiting {
+                    position: 5,
+                    on: PqzPoolWaits::Payout,
+                };
+                assert_eq!(first.end, waits, "{ctx}: no words");
+                assert!(first.notes.len() == 1 && first.notes[0].spent.is_none());
+                let whole = run(paid_of(&b, &keys), None);
+                assert_eq!(
+                    (whole.end, whole.notes[0].spent.unwrap().w),
+                    (PqzPoolLineEnd::Live, Some(W)),
+                    "{ctx}: one call"
+                );
+                let head = first.entry.expect("the note's entry").entry;
+                let second = run(paid_of(&b, &keys), Some(&head));
+                assert_eq!(
+                    (second.notes, second.end, second.nullifier),
+                    (whole.notes, whole.end, whole.nullifier),
+                    "{ctx}: two calls"
+                );
+            }
+        }
     }
 
     /// The depositor's ragequit under `CREATOR` of the note it passed to another owner, from the head its recovery gave (PQP-0033;

@@ -61,8 +61,8 @@ TASKS["seal"] = [
         [
             (
                 _READ,
-                "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))\n            .map_err(one_refusal)",
-                "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))",
+                "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key(scope)?, &aad, s))\n            .map_err(one_refusal)",
+                "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key(scope)?, &aad, s))",
             )
         ],
         _FORM,

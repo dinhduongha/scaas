@@ -37,7 +37,7 @@ Uint8List tag(int kind) => _k([_utf8(kindTagString(kind))]);
 
 /// Throws ArgumentError for a group outside the table (a programming error; the table is closed).
 String groupTagString(String group) {
-  if (!groups.contains(group)) throw ArgumentError('unknown keyHash group $group');
+  if (!groups.contains(group)) throw ArgumentError('unknown keyHash group');
   return 'scaas.ua.group.$group.v1';
 }
 
@@ -46,7 +46,7 @@ Uint8List groupTag(String group) => _k([_utf8(groupTagString(group))]);
 /// The tag of a purpose version: every purpose is v1, `pop` is also v2 (UA-8: the portable PoP).
 Uint8List purposeTag(String purpose, [int version = 1]) {
   if (!purposes.contains(purpose) || !(version == 1 || (purpose == 'pop' && version == 2))) {
-    throw UAError('UAPurposeUnknown', purpose);
+    throw UAError('UAPurposeUnknown');
   }
   return _k([_utf8('scaas.ua.purpose.$purpose.v$version')]);
 }
@@ -211,7 +211,7 @@ const portableTypes = {
 };
 
 Uint8List portableTypehash(String name) =>
-    _k([_utf8(portableTypes[name] ?? (throw ArgumentError('not a portable struct: $name')))]);
+    _k([_utf8(portableTypes[name] ?? (throw ArgumentError('not a portable struct')))]);
 
 /// `keccak256(typehash(name) ‖ words)`: every portable field is a 32-byte word or a nested struct hash.
 Uint8List hashStruct(String name, List<Uint8List> words) =>
@@ -637,7 +637,7 @@ final _idPattern = RegExp(r'^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$');
 String canonicalId(String text) {
   // `$` in Dart matches only at the end (not before a trailing \n) unless multiLine is set.
   final m = _idPattern.firstMatch(text);
-  if (m == null) throw UAError('UAIdFormat', text);
+  if (m == null) throw UAError('UAIdFormat');
   final h = m.group(1)!.toLowerCase();
   return '0x${h.length == 64 && h.startsWith('0' * 24) ? h.substring(24) : h}';
 }
@@ -649,7 +649,7 @@ final _id32Pattern = RegExp(r'^0x([0-9a-fA-F]{64})$');
 /// registry kind (0 = none known: refused, never an address). [id] is `0x` + 64 hex digits.
 String idDisplay(String id, int kind) {
   final m = _id32Pattern.firstMatch(id);
-  if (m == null) throw UAError('UAIdFormat', id);
+  if (m == null) throw UAError('UAIdFormat');
   final h = m.group(1)!.toLowerCase();
   if (h.startsWith('0' * 24)) {
     final a = h.substring(24);
@@ -910,7 +910,7 @@ int registryCalldataLength(String entry, Map<String, Object?> a) {
       4 + 160 + 96 + _tail(k['groupKey']) + 32 + rest,
       (n, m) => n + 32 + 96 + _bytesArr(m['commitments']) + _tail(m['r']),
     ),
-    _ => throw ArgumentError('no calldata length for $entry'),
+    _ => throw ArgumentError('no calldata length for this entry'),
   };
 }
 

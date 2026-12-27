@@ -615,13 +615,22 @@ fn record_aad(kind: u8, scope: &PqzPoolRecordScope) -> Vec<u8> {
 }
 
 impl Leased<'_> {
-    fn record_key(&self) -> Result<Zeroizing<[u8; 32]>> {
+    /// The box key for a record of `scope`: a pool's on another chain than an imported handle's is `Argument`, no key used.
+    fn record_key(&self, scope: &PqzPoolRecordScope) -> Result<Zeroizing<[u8; 32]>> {
+        if let PqzPoolRecordScope::Pool { chain_uid, .. } = scope {
+            self.of_chain(chain_uid)?;
+        }
         self.box_key(self.held())
     }
 
     fn record_seal(&self, kind: u8, scope: &PqzPoolRecordScope, plain: &[u8]) -> Result<String> {
         let iv = store_seal::fresh_iv()?;
-        store_seal::seal_form(&*self.record_key()?, &record_aad(kind, scope), plain, &iv)
+        store_seal::seal_form(
+            &*self.record_key(scope)?,
+            &record_aad(kind, scope),
+            plain,
+            &iv,
+        )
     }
 
     fn record_open(
@@ -633,7 +642,7 @@ impl Leased<'_> {
     ) -> Result<Zeroizing<Vec<u8>>> {
         let p = aead_open(
             Alg::Aes256Gcm,
-            &*self.record_key()?,
+            &*self.record_key(scope)?,
             iv,
             &record_aad(kind, scope),
             ct,
@@ -676,7 +685,7 @@ macro_rules! reader {
             }
 
             /// The SDK's own record `plain` of type `kind` and scope `scope`, sealed under this handle's box key (A-4).
-            /// `Argument` past [`POOL_RECORD_MAX`] and for [`POOL_INDEX_RECORD`].
+            /// `Argument` past [`POOL_RECORD_MAX`], for [`POOL_INDEX_RECORD`] and for a pool of another chain than an imported handle's.
             pub fn pool_record_seal(
                 &self,
                 kind: u8,
@@ -715,7 +724,7 @@ impl PqzPoolSpend {
     pub fn pool_index_seal(&self, scope: &PqzPoolRecordScope, plain: &[u8]) -> Result<String> {
         let aad = record_aad(POOL_INDEX_RECORD, scope);
         self.0
-            .leased(|l| store_seal::seal_index(&*l.record_key()?, &aad, plain))
+            .leased(|l| store_seal::seal_index(&*l.record_key(scope)?, &aad, plain))
     }
 
     /// The plaintext of an index [`Self::pool_index_seal`] sealed: one refusal (`Argument`) for any other (another wallet, UA
@@ -727,7 +736,7 @@ impl PqzPoolSpend {
     ) -> Result<Zeroizing<Vec<u8>>> {
         let aad = record_aad(POOL_INDEX_RECORD, scope);
         self.0
-            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))
+            .leased(|l| store_seal::open_index(&*l.record_key(scope)?, &aad, s))
             .map_err(one_refusal)
     }
 

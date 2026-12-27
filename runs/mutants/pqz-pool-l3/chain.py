@@ -9,4 +9,5 @@ TASKS["chain"] = [
     ("open-any-chain", [(f"{_FC}/delivery.rs", "        self.of_chain(&at.chain_uid)?;\n", "")], _CHAIN, "another chain: call 1 of tier 1"),
     ("memo-any-chain", [(f"{_FC}/delivery.rs", "        self.of_chain(chain_uid)?;\n", "")], _CHAIN, "another chain: call 2 of tier 2"),
     ("payout-seed-any-chain", [(f"{_FC}/prove.rs", "        self.of_chain(&t.chain_uid)?;\n", "")], _CHAIN, "another chain: call 3 of tier 2"),
+    ("record-any-chain", [(f"{_FC}/read.rs", "            self.of_chain(chain_uid)?;\n        }\n        self.box_key(", "            let _ = chain_uid;\n        }\n        self.box_key(")], _CHAIN, "another chain: a record of tier 1"),
 ]

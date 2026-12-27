@@ -40,14 +40,15 @@ use scaas_node::dex::venue::Venue;
 use scaas_node::dex::{
     cancel_digest, canon, dex_order_hash, domain, trade_order_hash, ua_invalidate_digest, WireOrder,
 };
-use scaas_node::external_pull::ExternalPull;
+use scaas_node::external_pull::{ExternalPull, OwnQueue};
 use scaas_node::gateway::{router, AppState, GwChain};
 use scaas_node::metatx::{Domain, UaMtx, MODE_RESTRICT_RELAYER};
-use scaas_node::submit::{work_from_job, Submitter, Work, BUMP_SKIPPED_CONSUMED};
+use scaas_node::submit::{work_from_job, Submitter, BUMP_SKIPPED_CONSUMED};
 use serde_json::{json, Value};
-use tokio::sync::mpsc;
 
 mod fork_gate;
+mod own_queue;
+use own_queue::own_queue;
 
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 /// Address of `DEPLOYER`: forge needs `--sender` when a script links libraries and deploys by CREATE2.
@@ -264,7 +265,9 @@ async fn fake(
             "evm_chain_number": body["evm_chain_number"], "finality_mode": "depth", "finality_depth": 0,
             "finality_quorum": 1, "indexed_block": o.indexed_block,
             "tokens": o.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<_>>(),
-            "journal_max_nonce": null, "inflight": [], "receiving_addresses": o.receiving}),
+            "journal_max_nonce": null, "inflight": [], "receiving_addresses": o.receiving,
+            // no row of this source was sent before
+            "relay_poll_sent": true}),
         ("blockchain.chain", "balance_report") => {
             let stale = body["height"].as_u64() != Some(o.indexed_block);
             o.balance_reports.push(body.clone());
@@ -423,7 +426,11 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
         relay_api_key_env: String::new(),
         indexer_api_key_env: String::new(),
     };
-    ExternalPull::with_key(&cfg, "k".into()).unwrap()
+    let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+    // what its `node_config` declares, for a test that runs a lane without that read
+    pull.says_sent
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pull
 }
 
 async fn balance(rpc: &str, token: Address, who: Address) -> U256 {
@@ -745,6 +752,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         json!(format!("{:#x}", payer.address())),
         json!(format!("{shop:#x}")),
     );
+    old["nonce"] = json!("1"); // the first is used
     jobs.push(json!({"id": 44, "token": format!("{token:#x}"), "digest": "0x", "struct": kind, "metatx": old,
         "signature": format!("0x{}", "11".repeat(65))}));
     state.lock().unwrap().jobs.extend(jobs);
@@ -763,29 +771,10 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
             .unwrap()
             .clone()
     };
-    assert_eq!(of(3)["chain_state"], "dead");
-    assert!(
-        of(3)["error"]
-            .as_str()
-            .unwrap()
-            .contains("HEX_DATA_REFUSED"),
-        "{}",
-        of(3)
-    );
-    assert!(
-        of(33)["error"].as_str().unwrap().contains("UNKNOWN_ENTRY"),
-        "{}",
-        of(33)
-    );
-    assert_eq!(of(4)["chain_state"], "dead");
-    assert!(
-        of(4)["error"]
-            .as_str()
-            .unwrap()
-            .starts_with("TOKEN_NOT_SERVED"),
-        "{}",
-        of(4)
-    );
+    unreadable(&of(3), "HEX_DATA_REFUSED");
+    unreadable(&of(33), "UNKNOWN_ENTRY");
+    // no contract there to read the nonce
+    unreadable(&of(4), "TOKEN_NOT_SERVED");
     assert_eq!(of(44)["chain_state"], "dead");
     assert!(
         of(44)["error"]
@@ -1351,10 +1340,8 @@ async fn send(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) {
     assert!(r.get_receipt().await.unwrap().status());
 }
 
-async fn drain(s: &mut Submitter, rx: &mut mpsc::Receiver<Work>) {
-    while let Ok(w) = rx.try_recv() {
-        s.submit(w).await;
-    }
+/// The lane takes what the doors queued, and tracks it to its end.
+async fn drain(s: &mut Submitter) {
     s.poll_outbox().await;
     for _ in 0..50 {
         s.track().await;
@@ -1541,7 +1528,9 @@ async fn dex_order_with_a_ua_trade_order_leg() {
 
     let relayer = key(RELAYER);
     let lane = relayer.address();
-    let cfg = chain_cfg(chain_id, &rpc, Some(dex));
+    let fee_wallet = Address::repeat_byte(0xfa);
+    let mut cfg = chain_cfg(chain_id, &rpc, Some(dex));
+    cfg.fee_recipient = Some(fee_wallet);
     let state = Arc::new(Mutex::new(FakeExternalPull {
         tokens: vec![format!("{token_a:#x}"), format!("{token_b:#x}")],
         dex: format!("{dex:#x}"),
@@ -1553,7 +1542,8 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         ],
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let queue = own_queue(&cfg, "e2e", lane).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let mut s = Submitter::start(
         Chain::with_signer(&cfg, relayer.clone()).unwrap(),
         external_pull.clone(),
@@ -1577,13 +1567,11 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         2,
         "both markets listed on the DEX, B SCaaS and USDC outside"
     );
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
-    let fee_wallet = Address::repeat_byte(0xfa);
     let tokens = Arc::new(RwLock::new(vec![token_a, token_b]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: shared.clone(),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: Some(venue.clone()),
         breaker: None,
@@ -1636,7 +1624,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     )
     .await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         (
             balance(&rpc, token_a, fee_wallet).await,
@@ -1737,9 +1725,9 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         (202, Some("filled")),
         "{body}"
     );
-    drain(&mut s, &mut rx).await; // the mtxSettle job went through the client outbox
-                                  // the maker gets 120 B less its fee ceil(120e6 × 1000 / 1e6); the taker 60 A less ceil(60e6 × 2000 / 1e6);
-                                  // half of each fee to the lane that submitted, half to the treasury
+    drain(&mut s).await; // the mtxSettle job went through the client outbox
+                         // the maker gets 120 B less its fee ceil(120e6 × 1000 / 1e6); the taker 60 A less ceil(60e6 × 2000 / 1e6);
+                         // half of each fee to the lane that submitted, half to the treasury
     assert_eq!(
         balance(&rpc, token_b, alice.address()).await,
         alice_b0 + U256::from(120_000_000u64 - 120_000)
@@ -1825,7 +1813,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     assert_eq!(st, 202, "{body}");
     assert!(venue.rows().await.is_empty());
     venue.sync_once().await.unwrap();
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let pulled = |token: Address, h: B256| {
         let rpc = rpc.clone();
         async move {
@@ -1901,7 +1889,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         venue.rows().await.is_empty(),
         "both sides traded again; nothing rests crossed"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         balance(&rpc, token_b, alice.address()).await,
         alice_b0 + U256::from(119_880_000u64 + 20_000_000 - 20_000)
@@ -1964,7 +1952,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     assert_eq!((st, body["orders"].as_u64()), (202, Some(1)), "{body}");
     assert!(venue.rows().await.is_empty());
     venue.sync_once().await.unwrap();
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let min = IToken::minNonceCall {
         from: alice.address().into_word(),
@@ -2024,7 +2012,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     );
     let take = order(&alice, usdc, 100_000_000, 200_000_000, 0, 31, lane, dex);
     assert_eq!(place(token_a, take, &alice).await.1["status"], "filled");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         balance(&rpc, usdc, alice.address()).await,
         U256::from(200_000_000u64)
@@ -2116,7 +2104,8 @@ async fn dex_fill_below_half_settles_on_anvil() {
         ],
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let queue = own_queue(&cfg, "e2e", lane).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let mut s = Submitter::start(
         Chain::with_signer(&cfg, relayer.clone()).unwrap(),
         external_pull.clone(),
@@ -2135,12 +2124,11 @@ async fn dex_fill_below_half_settles_on_anvil() {
     )
     .await
     .unwrap();
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
     let tokens = Arc::new(RwLock::new(vec![token_a, token_b]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: shared.clone(),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: Some(venue.clone()),
         breaker: None,
@@ -2200,7 +2188,7 @@ async fn dex_fill_below_half_settles_on_anvil() {
         .await["status"],
         "filled"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let stored = state.lock().unwrap().orders[&ask_hash].clone();
     assert_eq!(
         (stored["state"].as_str(), stored["remaining"].as_str()),
@@ -2225,7 +2213,7 @@ async fn dex_fill_below_half_settles_on_anvil() {
         .await["status"],
         "filled"
     );
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     let stored = state.lock().unwrap().orders[&ask_hash].clone();
     assert_eq!(
         (stored["state"].as_str(), stored["remaining"].as_str()),
@@ -2588,6 +2576,14 @@ async fn tx_fees(rpc: &str, hash: &str) -> (u64, u128) {
         .unwrap()
         .expect("a signed tx");
     (tx.gas_limit(), tx.max_fee_per_gas())
+}
+
+/// `r` ends a job that the node cannot read, or whose nonce it cannot (NODE-LANE-0009): never `dead`, for it may have landed elsewhere.
+fn unreadable(r: &Value, code: &str) {
+    let e = r["error"].as_str().unwrap_or_default();
+    assert_eq!(r["chain_state"], "consumed", "{r}");
+    assert!(e.starts_with("unknown: ") && e.contains(code), "{r}");
+    assert!(e.ends_with("; not sent by this node"), "{r}");
 }
 
 /// One outbox poll, then track until every sent job settles.
@@ -3928,22 +3924,39 @@ async fn outbox(
     rpc: &str,
     tokens: &[Address],
 ) -> (Arc<Mutex<FakeExternalPull>>, ExternalPull, Submitter) {
+    let (state, external_pull, s, _) = outbox_and_door(chain_id, rpc, tokens).await;
+    (state, external_pull, s)
+}
+
+/// [`outbox`] and the own queue its lane reads, for a gateway's doors.
+async fn outbox_and_door(
+    chain_id: u64,
+    rpc: &str,
+    tokens: &[Address],
+) -> (
+    Arc<Mutex<FakeExternalPull>>,
+    ExternalPull,
+    Submitter,
+    Arc<OwnQueue>,
+) {
     let state = Arc::new(Mutex::new(FakeExternalPull {
         tokens: tokens.iter().map(|t| format!("{t:#x}")).collect(),
         ..Default::default()
     }));
-    let external_pull = external_pull_at(start_fake(state.clone()).await);
     let cfg = chain_cfg(chain_id, rpc, None);
+    let worker = format!("e2e-{chain_id}");
+    let queue = own_queue(&cfg, &worker, key(RELAYER).address()).await;
+    let external_pull = external_pull_at(start_fake(state.clone()).await).with_queue(queue.clone());
     let s = Submitter::start(
         Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
         external_pull.clone(),
         cfg,
-        format!("e2e-{chain_id}"),
+        worker,
         Default::default(),
     )
     .await
     .unwrap();
-    (state, external_pull, s)
+    (state, external_pull, s, queue)
 }
 
 /// Spec §8 invariant 4, R1 / C: an EOA's `UAMetaTransfer` at fee 0 (mode `NONE`, open relayer) on a token whose `registry()` is
@@ -4312,14 +4325,13 @@ async fn gateway_doors_end_to_end() {
     let payer = small_key(0xEE0D);
     let dep = deploy(&rpc, chain_id, payer.address());
     let token: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
-    let (_state, _external_pull, mut s) = outbox(chain_id, &rpc, &[token]).await;
+    let (_state, _external_pull, mut s, queue) = outbox_and_door(chain_id, &rpc, &[token]).await;
     let cfg = chain_cfg(chain_id, &rpc, None);
-    let (tx, mut rx) = mpsc::channel::<Work>(16);
     let tokens = Arc::new(RwLock::new(vec![token]));
     let guard = Arc::new(scaas_node::guard::Guard::new(&cfg, tokens.clone()).unwrap());
     let gw = GwChain {
         chain: Arc::new(Chain::with_signer(&cfg, key(RELAYER)).unwrap()),
-        tx,
+        queue: queue.clone(),
         tokens,
         dex: None,
         breaker: None,
@@ -4378,12 +4390,12 @@ async fn gateway_doors_end_to_end() {
     // the UA door
     let (st, body) = post("/v1/ua-metatx", json!({"chain": chain_id, "token": token, "struct": kind, "m": wire, "auth": sign(&payer, &d, &m)})).await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(balance(&rpc, token, shop).await, U256::from(1_234u64));
     // door A: a named merged entry
     let (st, body) = post("/v1/op", json!({"chain": chain_id, "op": signed_op(&payer, cancel_op(payer.address(), token, 41, 42), chain_id, d.salt)})).await;
     assert_eq!(st, 202, "{body}");
-    drain(&mut s, &mut rx).await;
+    drain(&mut s).await;
     assert_eq!(
         view(
             &rpc,
@@ -4587,10 +4599,7 @@ async fn mandate_payment_relayed_by_an_eoa_delegate() {
         .push(json!({"id": 4, "kind": "metatx", "op": flat}));
     run_outbox(&mut s).await;
     let r4 = report(&state, 4);
-    assert!(
-        r4["chain_state"] == "dead" && r4["error"].as_str().unwrap().contains("UNKNOWN_ENTRY"),
-        "{r4}"
-    );
+    unreadable(&r4, "UNKNOWN_ENTRY");
     assert_eq!(
         p.get_transaction_count(key(RELAYER).address())
             .await
@@ -4640,22 +4649,15 @@ fn zether_cli(cmd: &str, req: &Value) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-/// CTR-ZTH-0051 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
-/// (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the payer's padded id), relayed as the named merged entry `mtxUnshield(UAEnvelope, …,
-/// UASig)` (`UAZetherUnshield`) in a `ua_metatx` job at fee 0: the payer signs with its own key, the proof is the Zether UA's.
-/// The binding the client computes equals the token's `envelopeBinding`; the node's digest equals `zether-cli namedCall`'s.
-#[tokio::test]
-#[ignore]
-async fn relayed_zether_proof_under_the_ua_tag() {
-    let chain_id = 31913;
-    let (_anvil, rpc) = start_anvil(chain_id, 31913).await;
-    let deployer = key(DEPLOYER);
-    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
-    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
-    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
-    let registry: Address = dep["zether_registry"].as_str().unwrap().parse().unwrap();
-    // the Zether UA of a test key x (< r), its portable PoP from clientkeys, registered by the deployer
-    let mut x = keccak256(b"scaas.e2e.node.zether.x");
+/// A Zether UA of the test key keccak256(`seed`) (its top byte 0: < r), its portable PoP from clientkeys, registered by
+/// `deployer`: the key, the UA, the public key's 128 bytes in hex.
+async fn zether_ua(
+    rpc: &str,
+    registry: Address,
+    deployer: &PrivateKeySigner,
+    seed: &[u8],
+) -> (B256, B256, String) {
+    let mut x = keccak256(seed);
     x.0[0] = 0;
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let js = format!("import {{ zetherPop }} from '{root}/clients/clientkeys/src/zether.js'; import {{ fromHex }} from '{root}/clients/clientkeys/src/bytes.js';\
@@ -4675,8 +4677,8 @@ async fn relayed_zether_proof_under_the_ua_tag() {
     };
     let ua: B256 = p["UA"].as_str().unwrap().parse().unwrap();
     send(
-        &rpc,
-        &deployer,
+        rpc,
+        deployer,
         registry,
         registerCall {
             kind: 0x0141,
@@ -4698,6 +4700,24 @@ async fn relayed_zether_proof_under_the_ua_tag() {
         .abi_encode(),
     )
     .await;
+    (x, ua, p["Y"].as_str().unwrap().to_string())
+}
+
+/// CTR-ZTH-0051 (R35) through the node: a classical Zether unshield proof bound to the UA binding of an EOA's envelope
+/// (`SCAAS-ZETHER-UA-ENVELOPE-V1`, `from` the payer's padded id), relayed as the named merged entry `mtxUnshield(UAEnvelope, …,
+/// UASig)` (`UAZetherUnshield`) in a `ua_metatx` job at fee 0: the payer signs with its own key, the proof is the Zether UA's.
+/// The binding the client computes equals the token's `envelopeBinding`; the node's digest equals `zether-cli namedCall`'s.
+#[tokio::test]
+#[ignore]
+async fn relayed_zether_proof_under_the_ua_tag() {
+    let chain_id = 31913;
+    let (_anvil, rpc) = start_anvil(chain_id, 31913).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let registry: Address = dep["zether_registry"].as_str().unwrap().parse().unwrap();
+    let (x, ua, _) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.node.zether.x").await;
     // a NORMAL_ZETHER token (BUNDLE, no auditor, scale 1), 1234 shielded to the UA and rolled over
     let c = TokenConfig {
         name: "Zether Node E2E".into(),
@@ -5519,6 +5539,7 @@ mod pqz3f {
         function setConfTaxClass(uint8 taxClass, uint8 taxMode, uint32 rateMinPpm, uint32 rateMaxPpm, bool capped, uint64 floor,
             bytes32 chainUid_) external;
         function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
+        function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
         // group 3h (T58, T63): the debit record's view
         struct DebitRecordView { address prevBlob; uint64 p; uint16 deltaP; uint8 proofStore; uint64 shieldIn; uint64 keyVersion;
             uint64 prevCounter; bool hasPrev; }
@@ -6957,6 +6978,241 @@ async fn pqz_taxed_payment_on_anvil() {
     assert_eq!(paid().await, U256::from(2 * VF));
 }
 
+/// ZTX-0021, ZTX-0031 on a real token of kind 10, with a real proof: a taxed Zether payment with a hidden fee is priced by its
+/// public floor for the node whose `hidden_fee_ua` is the UA the registry gave the fee leg's key. The same job is refused by a
+/// node that names another UA and by one whose quote the floor does not reach, nothing sent; then it is mined, and that key opens
+/// the hidden fee. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn zether_taxed_payment_on_anvil() {
+    let chain_id = 31966;
+    let (_anvil, rpc) = start_anvil(chain_id, 31966).await;
+    let deployer = key(DEPLOYER);
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let admin = Address::repeat_byte(0xad); // a contract (CTR-GOV-0023)
+    let _: Value = pr
+        .raw_request("anvil_setCode".into(), (admin, "0x00"))
+        .await
+        .unwrap();
+    let admin = format!("{:#x}", admin.into_word());
+    let dep = deploy_env(
+        &rpc,
+        chain_id,
+        deployer.address(),
+        true,
+        &[("DEPLOY_REGULATED", "true"), ("COMPLIANCE_ADMIN", &admin)],
+    );
+    let at = |k: &str| -> Address { dep[k].as_str().unwrap().parse().unwrap() };
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let registry = at("zether_registry");
+    let (x, from, _) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.from").await;
+    let (_, net, y_net) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.net").await;
+    let (_, tax, y_tax) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.tax").await;
+    let (x_fee, fee, y_fee) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.ztax.fee").await;
+    let own = deployer.address().into_word();
+    let c = TokenConfig {
+        name: "Zether Tax E2E".into(),
+        symbol: "zTAX".into(),
+        decimals: 6,
+        // PAYABLE, TAX (23), RELAY_FEE_MIN (33), TAX_ACCOUNT (34)
+        features: U256::from(1u64 | 1 << 23 | 1 << 33 | 1 << 34),
+        owner: own,
+        roles: Roles {
+            issuer: own,
+            ..Default::default()
+        },
+        reg: RegulatedParams {
+            termsHash: B256::repeat_byte(0x7e),
+            taxRecipient: Address::repeat_byte(0x7a).into_word(),
+            ..Default::default()
+        },
+        initialSupply: U256::from(1_000_000u64),
+        initialHolder: deployer.address(),
+        conf: ConfidentialConfig {
+            shieldScale: U256::from(1u8),
+            maxShielded: U256::from(1u64 << 40),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let t = create(
+        &rpc,
+        &deployer,
+        at("token_factory"),
+        createTokenCall {
+            kind: 10,
+            version: 1,
+            initArgs: c.abi_encode().into(),
+            salt: B256::repeat_byte(0x5a),
+        }
+        .abi_encode(),
+    )
+    .await;
+    for data in [
+        pqz3f::setConfTaxAccountCall {
+            account: tax,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfTaxClassCall {
+            taxClass: 1,
+            taxMode: 1,
+            rateMinPpm: 80_000,
+            rateMaxPpm: 0,
+            capped: false,
+            floor: 0,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfMinAmtCall {
+            minAmt: 10,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::grantRoleCall {
+            bit: 33,
+            holder: own,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        pqz3f::setConfFeeFloorsCall {
+            feeRatePpm: 0,
+            feeFloor: 5,
+            chainUid_: uid,
+        }
+        .abi_encode(),
+        mtxShieldCall {
+            toUA: from,
+            amount: U256::from(1_000u64),
+        }
+        .abi_encode(),
+        mtxRollOverCall {
+            ua: from,
+            n: U256::from(1u8),
+        }
+        .abi_encode(),
+    ] {
+        send(&rpc, &deployer, t, data).await;
+    }
+    // the payment: 500, its tax of 8 %, a hidden fee of 7 over the floor of 5; signed by an EOA, proven by the Zether key
+    let payer = small_key(0xEE10);
+    let st = view(&rpc, t, accountStateCall { ua: from }).await;
+    let until = U256::from(now() + 3_600);
+    let m = ZetherEnvelope {
+        from: payer.address().into_word(),
+        data: Bytes::new(),
+        batch: U256::ZERO,
+        nonce: U256::ZERO,
+        validUntil: until,
+        mode: 0,
+        relayer: Address::ZERO,
+        fee: U256::ZERO,
+        feeRecipient: Address::ZERO,
+    };
+    let binding = view(&rpc, t, envelopeBindingCall { m }).await;
+    let last_block = pr.get_block_number().await.unwrap() + 100_000;
+    let hx = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
+    let leg = |ua: B256, y: &str, amount: u64| json!({"ua": format!("{ua:#x}"), "yTo": y, "amount": amount.to_string()});
+    let b = zether_cli(
+        "proveTax",
+        &json!({"curve": "bls12381", "key": {"x": format!("{x:#x}")}, "chainId": chain_id, "chainUid": format!("{uid:#x}"),
+        "token": format!("{t:#x}"), "envelopeBinding": format!("{binding:#x}"), "sendCounter": st.sendCounter, "accSeq": st.accSeq,
+        "validUntilBlock": last_block, "acc": {"C": hx(&st.accC), "D": hx(&st.accD)}, "balance": "1000", "taxClass": 1,
+        "terms": {"taxRateLo": "80000", "taxFloor": "0", "taxRateHi": "80000", "taxCap": "0", "minAmt": "10", "feeRateLo": "0",
+            "feeFloor": "5"},
+        "net": leg(net, &y_net, 500), "tax": leg(tax, &y_tax, 40), "relayFee": leg(fee, &y_fee, 7), "auditor": false}),
+    );
+    let g1 = |v: &Value| {
+        let w = &v.as_str().unwrap()[2..];
+        assert_eq!(w.len(), 256, "a point is four words");
+        json!({"x0": format!("0x{}", &w[..64]), "x1": format!("0x{}", &w[64..128]), "y0": format!("0x{}", &w[128..192]),
+            "y1": format!("0x{}", &w[192..])})
+    };
+    let sent = |j: usize| {
+        let l = &b["legs"][j];
+        json!({"yTo": g1(&l["yTo"]), "cOut": g1(&l["cOut"]), "cAud": g1(&l["cAud"]), "dAud": g1(&l["dAud"])})
+    };
+    let z = format!("{:#x}", B256::ZERO);
+    let a0 = format!("{:#x}", Address::ZERO);
+    let args = json!({"accSeq": st.accSeq.to_string(), "sendCounter": st.sendCounter.to_string(),
+        "validUntilBlock": last_block.to_string(), "salt": b["salt"], "beneficiaryUA": z, "yFrom": g1(&b["yFrom"]),
+        "dOut": g1(&b["dOut"]), "cDeb": g1(&b["cDeb"]), "sealedMemo": format!("0x{}", &b["memo"].as_str().unwrap()[34..]),
+        "net": sent(0), "tax": sent(1), "relayFee": sent(2), "taxClass": 1, "taxRateLo": 80_000, "taxFloor": "0", "taxRateHi": 80_000,
+        "taxCap": "0", "minAmt": "10", "feeRateLo": 0, "feeFloor": "5", "payId": z, "envelopePayee": "0x", "kemVersionPayee": "0",
+        "envelopeTax": "0x", "kemVersionTax": "0"});
+    let op = json!({"entry": "mtxConfidentialPayWithTax", "contract": "zether", "token": format!("{t:#x}"),
+        "envelope": {"from": format!("{:#x}", payer.address().into_word()), "batch": "0", "nonce": "0", "validUntil": until.to_string(),
+            "mode": 0, "relayer": a0, "fee": "0", "feeRecipient": a0},
+        "args": {"args": args, "auditorUA": z, "auditorCheck": 0, "proof": b["proof"]}});
+    let op = signed_op(&payer, op, chain_id, uid);
+    // the job on a node of its own, which converts at `rate` wei per base unit and names `hidden` as its UA
+    let node = |hidden: B256, rate: u128| {
+        let (rpc, op) = (rpc.clone(), op.clone());
+        let router = dep["relay_fee_router"].clone();
+        async move {
+            let state = Arc::new(Mutex::new(FakeExternalPull {
+                tokens: vec![format!("{t:#x}")],
+                jobs: vec![json!({"id": 1, "kind": "ua_metatx", "op": op})],
+                ..Default::default()
+            }));
+            let external_pull = external_pull_at(start_fake(state.clone()).await);
+            let mut cfg = chain_cfg(chain_id, &rpc, None);
+            cfg.max_gas_per_tx = 16_000_000;
+            cfg.params = toml::toml! { relay_fee = {} };
+            let rf = cfg.params["relay_fee"].as_table_mut().unwrap();
+            rf.insert("router".into(), router.as_str().unwrap().into());
+            let rule = toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), rate.to_string().into()),
+                ("hidden_fee_ua".to_string(), format!("{hidden:#x}").into()),
+            ]);
+            rf.insert(format!("{t:#x}"), rule.into());
+            let mut s = Submitter::start(
+                Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
+                external_pull,
+                cfg,
+                format!("e2e-ztax-{rate}-{hidden:#x}"),
+                Default::default(),
+            )
+            .await
+            .unwrap();
+            run_outbox(&mut s).await;
+            report(&state, 1)
+        }
+    };
+    let relayer = key(RELAYER).address();
+    let n0 = pr.get_transaction_count(relayer).await.unwrap();
+    const RICH: u128 = 1_000_000_000_000_000_000; // the floor of 5 is worth 5 coins
+    for (hidden, rate, why) in [
+        (net, RICH, "not to this node's hidden_fee_ua"),
+        (fee, 1, "fee 5 x rate 1/1 wei is below the quote"),
+    ] {
+        let r = node(hidden, rate).await;
+        assert!(r["tx_hash"].is_null(), "{why}: {r}");
+        let e = r["error"].as_str().unwrap();
+        assert!(e.contains("RELAY_FEE_REFUSED") && e.contains(why), "{r}");
+    }
+    assert_eq!(
+        pr.get_transaction_count(relayer).await.unwrap(),
+        n0,
+        "nothing sent"
+    );
+    let r = node(fee, RICH).await;
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    let got = view(&rpc, t, accountStateCall { ua: fee }).await;
+    let opened = zether_cli(
+        "decrypt",
+        &json!({"curve": "bls12381", "key": {"x": format!("{x_fee:#x}")},
+        "ct": {"C": hx(&got.pendingC), "D": hx(&got.pendingD)}, "tableBits": 18, "boundBits": 32}),
+    );
+    assert_eq!(
+        opened["amount"].to_string().trim_matches('"'),
+        "7",
+        "the operator's key opens its fee"
+    );
+}
+
 /// Group 3h (pqz-proof-path spec §3.2, §10, T63), on anvil (the 3f `OFFCHAIN` stack: no PQZ precompile here): a PQZ debit job
 /// naming a non-zero `ownTag` goes through the node and is mined; the op blob's tail is `ownTag ‖ kv ‖ u8(n)` with that tag and
 /// the receiver's version 0; the token is on `NONE` and the debit's record is a narrow first one; no `PqzDebitProof` log is
@@ -8220,7 +8476,7 @@ impl VaultMember {
 /// signatures, never decrypts) create a chain-bound vault (mode 1: `DS_B(instance)`, `requireAuthorized` under `P_V`), write an
 /// item, edit it, write a batch of two, each a `call` job of named fields relayed at fee 0; then every byte is read back from
 /// the views alone (`vaultsOf`, `latestEpoch`, `itemsOf`, `latestRange`, `versionAt`). A job naming a record as hex is
-/// `HEX_ARGS_REFUSED`, `dead` with nothing sent. Fable code review F11: the same in mode 0 (`DS_V`, `requirePortableApp`
+/// `HEX_ARGS_REFUSED`, `consumed` as unknown with nothing sent. Fable code review F11: the same in mode 0 (`DS_V`, `requirePortableApp`
 /// under PqVault's app id), the default of every client.
 #[tokio::test]
 #[ignore]
@@ -8429,15 +8685,7 @@ async fn pqvault_flow(mode: u8, chain_id: u64) {
     hexed["v"] = json!(format!("0x{}", "00".repeat(64)));
     let bad = job("createVault", hexed);
     run_outbox(&mut s).await;
-    assert_eq!(last(bad)["chain_state"], "dead", "{}", last(bad));
-    assert!(
-        last(bad)["error"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("HEX_ARGS_REFUSED"),
-        "{}",
-        last(bad)
-    );
+    unreadable(&last(bad), "HEX_ARGS_REFUSED");
     for (entry, args) in [
         ("createVault", v_args),
         ("createItem", item_args),

@@ -44,8 +44,8 @@ mod wire;
 mod withdraw;
 
 pub use cmd::{
-    pqz_pool_call, pqz_pool_commands_json, pqz_pool_view_import, PqzPoolCommand, PqzPoolHandles,
-    PQZ_POOL_COMMANDS,
+    pqz_pool_call, pqz_pool_commands_json, pqz_pool_view_import, pqz_pool_view_import_within,
+    PqzPoolCommand, PqzPoolHandles, PQZ_POOL_COMMANDS,
 };
 #[cfg(feature = "vectors")]
 pub use cmd::{vectors_pqz_pool_call, vectors_pqz_pool_dispatched};
@@ -141,9 +141,9 @@ pub use verdict::{
 };
 #[cfg(feature = "vectors")]
 pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};
-pub(crate) use viewkey::view_import;
 #[cfg(feature = "vectors")]
 pub use viewkey::{vectors_pqz_pool_view_parses, vectors_pqz_pool_views};
+pub(crate) use viewkey::{view_import, Parsed};
 pub use viewkey::{
     Dedication, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolViewExport, PqzPoolViewHandle,
     PqzPoolViewImported, PqzPoolViewTerms, ViewKeyAsk, POOL_VIEW_DEDICATIONS_MAX,

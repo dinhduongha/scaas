@@ -14,21 +14,106 @@ mod soroban_common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use scaas_node::adapter::{index_step, lane_step, recover_lane, ChainAdapter};
+use scaas_node::adapter::{index_step, lane_step, recover_lane, ChainAdapter, Expiry};
 use scaas_node::adapters::soroban::SorobanAdapter;
+use scaas_node::external_pull::Job;
 use scaas_node::signer::LocalSigner;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use soroban_common::*;
 use stellar_xdr::{
-    Int128Parts, InvokeContractArgs, Limits, ScSymbol, ScVal, SorobanAuthorizedFunction,
-    SorobanAuthorizedInvocation, WriteXdr,
+    ContractDataDurability, Int128Parts, InvokeContractArgs, LedgerKey, LedgerKeyContractData,
+    Limits, ScNonceKey, ScSymbol, ScVal, SorobanAuthorizedFunction, SorobanAuthorizedInvocation,
+    WriteXdr,
 };
 
 /// Đúng phép dựng của ExternalPull `fam_soroban.build_terms` (vector chéo ghim ở ba phía).
 struct Signed {
     job: Value,
     digest: String,
+}
+
+/// The host's nonce entry of (`subject`, `nonce`) at the RPC's newest ledger: that ledger, and the entry's last one.
+async fn nonce_entry(subject: &LocalSigner, nonce: i64) -> (u64, Option<u64>) {
+    let key = LedgerKey::ContractData(LedgerKeyContractData {
+        contract: g(subject).parse().unwrap(),
+        key: ScVal::LedgerKeyNonce(ScNonceKey { nonce }),
+        durability: ContractDataDurability::Temporary,
+    });
+    let key = key.to_xdr_base64(Limits::none()).unwrap();
+    let r = rpc("getLedgerEntries", json!({"keys": [key]})).await;
+    let last = r["entries"][0]["liveUntilLedgerSeq"].as_u64();
+    (r["latestLedger"].as_u64().unwrap(), last)
+}
+
+/// submit-lanes.md#expiry-retention: the host keeps a spent nonce's entry to the auth entry's `signatureExpirationLedger`, and not
+/// after it. So "absent" up to that ledger says "not spent", and later says nothing.
+#[tokio::test]
+#[ignore]
+async fn soroban_nonce_entry_is_kept_to_its_expiration_ledger() {
+    let (lane, deployer, payee, subject) = (key(0), key(7), key(8), key(9));
+    for k in [&lane, &deployer, &subject] {
+        fund(&g(k)).await;
+    }
+    let token = deploy_token(&secret(7), &g(&deployer), None);
+    let (id, admin, to) = (token.as_str(), secret(7), g(&subject));
+    cli(&[
+        "contract",
+        "invoke",
+        "--id",
+        id,
+        "--source-account",
+        &admin,
+        "--",
+        "mint",
+        "--to",
+        &to,
+        "--amount",
+        "1000000",
+    ]);
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![token.clone()],
+        ..Default::default()
+    }));
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let adapter = SorobanAdapter::new(&chain_cfg(false), &[key(0)]).unwrap();
+    recover_lane(&adapter, &external_pull, 0, "n#0")
+        .await
+        .unwrap();
+    let nonce = now() as i64;
+    let exp = latest_ledger().await + 40;
+    let mut pay_ref = [0xE1; 32];
+    pay_ref[..8].copy_from_slice(&nonce.to_be_bytes());
+    let x = sign_pay(
+        &subject,
+        &token,
+        &g(&payee),
+        10,
+        pay_ref,
+        nonce,
+        exp as u32,
+        1,
+    );
+    let job: Job = serde_json::from_value(x.job.clone()).unwrap();
+    let before = adapter.expiry(&job, 0).await.unwrap();
+    assert!(matches!(before, Expiry::Unspent(_, false)), "{before:?}");
+    state.lock().unwrap().jobs.push(x.job);
+    assert!(lane_step(&adapter, &external_pull, 0, "n#0").await.unwrap());
+    assert_eq!(last_state(&state.lock().unwrap(), 1), "mined");
+    let (mut seen, mut at) = (0, 0);
+    while at < exp + 3 {
+        let (ledger, last) = nonce_entry(&subject, nonce).await;
+        if ledger != at {
+            println!("GATE ledger {ledger}: the nonce entry's last ledger {last:?}, signed {exp}");
+            assert_eq!(last, (ledger <= exp).then_some(exp), "at ledger {ledger}");
+            seen += u32::from(ledger <= exp);
+            at = ledger;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    assert!(seen > 0, "read before its last ledger");
+    // the payment's ref still answers
+    assert_eq!(adapter.expiry(&job, 0).await.unwrap(), Expiry::Spent);
 }
 
 #[allow(clippy::too_many_arguments)]
