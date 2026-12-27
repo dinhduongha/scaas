@@ -3,7 +3,9 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, Withdraw, H};
+use crate::{
+    handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Pool, Receive, Withdraw, H,
+};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::zether_anon::*;
@@ -1057,15 +1059,15 @@ calls! { cx;
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
     "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-request" "Confidential::zether_anon_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_request(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-publish-request" "Confidential::zether_anon_publish_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_request(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-receive-quote" "Confidential::zether_anon_receive_quote" {plan: H<Arc<AnonReceive>>} => match sdk(cx)?.confidential().zether_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
     // the terms are the plan's own, as this confirm shows them
@@ -1080,7 +1082,7 @@ calls! { cx;
     "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
     "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
         let next = sdk(cx)?.confidential().zether_anon_receive_next(req.clone(), group).await?;
-        next.map(|plan| Receive { plan, req, owed: true })
+        next.map(|plan| Receive { pool: Pool::Zether, plan, req, owed: true })
     };
     "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
         let owed = sdk(cx)?.confidential().zether_anon_receive_owed(req.clone()).await?;
@@ -1089,11 +1091,12 @@ calls! { cx;
         let did = sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?;
         match did { Some(did) => cx.received(did).await, None => js(Value::Null) }
     };
-    "zether-anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
-    "zether-anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());
-    "zether-anon-receive steps" "AnonReceive::steps" {plan: H<Arc<AnonReceive>>} => named("steps", plan.0.steps());
-    "zether-anon-receive terms" "AnonReceive::terms" {plan: H<Arc<AnonReceive>>} => named("terms", plan.0.terms());
-    "zether-anon-receive review" "AnonReceive::review" {plan: H<Arc<AnonReceive>>} => named("review", review(&plan.0.review()));
+    // the plan of either pool
+    "anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
+    "anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());
+    "anon-receive steps" "AnonReceive::steps" {plan: H<Arc<AnonReceive>>} => named("steps", plan.0.steps());
+    "anon-receive terms" "AnonReceive::terms" {plan: H<Arc<AnonReceive>>} => named("terms", plan.0.terms());
+    "anon-receive review" "AnonReceive::review" {plan: H<Arc<AnonReceive>>} => named("review", review(&plan.0.review()));
     // the view key (ZAP-0082, ZAP-0087): its bytes go to a new file of the owner's alone and come from a file or a descriptor
     "confidential zether-anon-view-key-terms" "Confidential::zether_anon_view_key_terms" {scope: ZetherAnonViewScope, from: Option<H<Arc<ZetherAnonViewKey>>>} =>
         js(sdk(cx)?.confidential().zether_anon_view_key_terms(scope, from.map(|f| f.0)).await?);
@@ -1252,6 +1255,45 @@ calls! { cx;
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
         js(sdk(cx)?.confidential().zether_anon_dedications_confirm(req, entries).await?)
+    };
+    // ---- the PQZ pool (PQP-0116, PQP-0122): the receive (its plan's own rows are `anon-receive`'s)
+    "confidential pqz-anon-publish-kem" "Confidential::pqz_anon_publish_kem" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_publish_kem(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-request" "Confidential::pqz_anon_request" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_request(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-publish-request" "Confidential::pqz_anon_publish_request" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_publish_request(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-receive-quote" "Confidential::pqz_anon_receive_quote" {plan: H<Arc<AnonReceive>>} => match sdk(cx)?.confidential().pqz_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
+    "confidential pqz-anon-receive-submit" "Confidential::pqz_anon_receive_submit" {plan: H<Arc<AnonReceive>>, quote: Option<H<SubmitQuote>>} @sign => {
+        let (mut shown, quote) = (crate::plan_shown(&plan.0), quote.map(|q| q.0));
+        crate::set(&mut shown, "quote", json!(quote));
+        cx.confirm(shown)?;
+        let terms = plan.0.terms();
+        let did = sdk(cx)?.confidential().pqz_anon_receive_submit(plan.0, quote, terms).await?;
+        cx.received(did).await
+    };
+    "confidential pqz-anon-receive-owed" "Confidential::pqz_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().pqz_anon_receive_owed(r).await?);
+    "confidential pqz-anon-receive-next" "Confidential::pqz_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
+        let next = sdk(cx)?.confidential().pqz_anon_receive_next(req.clone(), group).await?;
+        next.map(|plan| Receive { pool: Pool::Pqz, plan, req, owed: true })
+    };
+    "confidential pqz-anon-receive-resume" "Confidential::pqz_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
+        let owed = sdk(cx)?.confidential().pqz_anon_receive_owed(req.clone()).await?;
+        cx.ask(json!({"owed": owed.iter().find(|o| o.group == group),
+            "note": "the step is signed and sent on the confirmation this process holds of its call: `confidential pqz-anon-receive-next` shows it with its terms and quote first"}), "this step was not signed or sent")?;
+        let did = sdk(cx)?.confidential().pqz_anon_receive_resume(req, group).await?;
+        match did { Some(did) => cx.received(did).await, None => js(Value::Null) }
+    };
+    "confidential pqz-anon-dedications-confirm" "Confidential::pqz_anon_dedications_confirm" {req: AnonReceiveRequest, entries: Vec<AnonDedication>} @sign => {
+        cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries,
+            "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
+        js(sdk(cx)?.confidential().pqz_anon_dedications_confirm(req, entries).await?)
     };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);

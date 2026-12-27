@@ -358,31 +358,22 @@ fn every_answer_that_holds_a_salt_has_a_sink() {
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,
 /// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [&str; 43] = [
+const PQZ_POOL_UNTIL_L6: [&str; 34] = [
     "Admin::pqz_anon_exclude",
     "Admin::pqz_anon_post_asp_root",
     "Confidential::pqz_anon_audit_export",
     "Confidential::pqz_anon_audit_scan",
     "Confidential::pqz_anon_availability",
-    "Confidential::pqz_anon_dedications_confirm",
     "Confidential::pqz_anon_deposit_complete",
     "Confidential::pqz_anon_deposit_hidden",
     "Confidential::pqz_anon_deposit_public",
     "Confidential::pqz_anon_import_opening",
     "Confidential::pqz_anon_notes",
     "Confidential::pqz_anon_payee_terms",
-    "Confidential::pqz_anon_publish_kem",
-    "Confidential::pqz_anon_publish_request",
     "Confidential::pqz_anon_published_request",
     "Confidential::pqz_anon_ragequit",
     "Confidential::pqz_anon_ragequit_prove",
-    "Confidential::pqz_anon_receive_next",
-    "Confidential::pqz_anon_receive_owed",
-    "Confidential::pqz_anon_receive_quote",
-    "Confidential::pqz_anon_receive_resume",
-    "Confidential::pqz_anon_receive_submit",
     "Confidential::pqz_anon_replay",
-    "Confidential::pqz_anon_request",
     "Confidential::pqz_anon_scan",
     "Confidential::pqz_anon_versions",
     "Confidential::pqz_anon_view_dedications_confirm",
@@ -4035,6 +4026,19 @@ fn every_signing_command_asks_first() {
                 }
                 "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
                     json!({"req": zero::<scaas_sdk::confidential::receive::AnonReceiveRequest>(), "entries": []})),
+                "confidential pqz-anon-receive-submit" => {
+                    let plan = json!(["--as", "r", "confidential", "pqz-anon-publish-kem", "--seed", seed, "--key", ua, "--chain", "local",
+                        "--token", token, "--version", "1", "--payer", nk]);
+                    let quote = json!(["--as", "q", "confidential", "pqz-anon-receive-quote", "--plan", "r"]);
+                    Run::Session(vec![plan, quote], json!(["confidential", "pqz-anon-receive-submit", "--plan", "r", "--quote", "q"]))
+                }
+                "confidential pqz-anon-receive-resume" => {
+                    let req = json!({"seed": seed, "key": ua_key, "chain": "local", "token": token, "version": 1});
+                    Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "confidential", "pqz-anon-receive-resume", "--req", &req.to_string(),
+                        "--group", "g"]))
+                }
+                "confidential pqz-anon-dedications-confirm" => zf(&["confidential", "pqz-anon-dedications-confirm"],
+                    json!({"req": zero::<scaas_sdk::confidential::receive::AnonReceiveRequest>(), "entries": []})),
                 // asked before the file is opened
                 "confidential zether-anon-view-key-import" => zf(&["confidential", "zether-anon-view-key-import"],
                     json!({"scope": {"seed": seed, "ua": ua_id, "chain": "local", "token": token, "tier": "Incoming"}, "file": "none"})),
@@ -4790,6 +4794,12 @@ mod pool_tax_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_receive_tests.rs"]
+mod pqz_receive_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_world.rs"]
+mod pqz_world;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/read_tests.rs"]
 mod read_tests;

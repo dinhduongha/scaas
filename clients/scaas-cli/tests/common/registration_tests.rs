@@ -112,6 +112,10 @@ fn registration_switches_default_as_the_sdks() {
         families(r#"{"pqz_key":false,"kem":false,"payment_kem":{"zether_pool":false}}"#),
         ["2"]
     );
+    assert_eq!(
+        families(r#"{"pqz_key":false,"kem":false,"payment_kem":{"pqz_pool":false}}"#),
+        ["1"]
+    );
     assert_eq!(families(POP_ONLY), [""; 0]);
 }
 

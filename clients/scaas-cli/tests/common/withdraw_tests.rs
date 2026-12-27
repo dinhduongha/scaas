@@ -504,7 +504,7 @@ fn a_revision_names_its_operation_and_its_way_on() {
 }
 
 /// The value under the key `k` anywhere in `v`.
-fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
+pub fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
     match v {
         Value::Object(m) => m.get(k).or_else(|| m.values().find_map(|x| found(x, k))),
         Value::Array(a) => a.iter().find_map(|x| found(x, k)),

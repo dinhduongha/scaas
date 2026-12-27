@@ -26,6 +26,7 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
+use scaas_sdk::confidential::Confidential;
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
 };
@@ -1135,9 +1136,63 @@ async fn register(
     Ok(json!({"ops": r.sent}))
 }
 
-/// A receive planned (`confidential zether-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
+/// The pool a receive is of: the calls its steps go by. A plan is its own pool's.
+#[derive(Clone, Copy)]
+pub enum Pool {
+    Zether,
+    Pqz,
+}
+
+impl Pool {
+    async fn quote(
+        self,
+        c: &Confidential,
+        plan: Arc<AnonReceive>,
+    ) -> Result<Option<SubmitQuote>, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_quote(plan).await,
+            Pool::Pqz => c.pqz_anon_receive_quote(plan).await,
+        }
+    }
+
+    async fn submit(
+        self,
+        c: &Confidential,
+        plan: Arc<AnonReceive>,
+        quote: Option<SubmitQuote>,
+        terms: Vec<AnonReceiveTerm>,
+    ) -> Result<AnonReceived, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_submit(plan, quote, terms).await,
+            Pool::Pqz => c.pqz_anon_receive_submit(plan, quote, terms).await,
+        }
+    }
+
+    async fn next(
+        self,
+        c: &Confidential,
+        req: AnonReceiveRequest,
+        group: String,
+    ) -> Result<Option<Arc<AnonReceive>>, SdkError> {
+        match self {
+            Pool::Zether => c.zether_anon_receive_next(req, group).await,
+            Pool::Pqz => c.pqz_anon_receive_next(req, group).await,
+        }
+    }
+
+    /// The command that plans a step left owed.
+    fn owed_next(self) -> &'static str {
+        match self {
+            Pool::Zether => "`confidential zether-anon-receive-next` plans the step owed",
+            Pool::Pqz => "`confidential pqz-anon-receive-next` plans the step owed",
+        }
+    }
+}
+
+/// A receive planned (`confidential <pool>-anon-publish-kem`, `-request`, `-publish-request`, `-receive-next`), with the request
 /// its later steps are planned from.
 pub struct Receive {
+    pub pool: Pool,
     pub plan: Arc<AnonReceive>,
     pub req: AnonReceiveRequest,
     /// an owed step: its call signed and sent something before
@@ -1188,9 +1243,6 @@ fn notice(terms: &[AnonReceiveTerm], signed: bool) -> Option<Value> {
     Some(v)
 }
 
-/// The command that plans a receive's step left owed.
-const OWED_NEXT: &str = "`confidential zether-anon-receive-next` plans the step owed";
-
 /// A receive's steps: the first shown with its terms and its quote, asked, and submitted on the terms shown; the next one
 /// planned, shown and asked again once the write before it landed, else it stays owed. A write that did not land refuses the call as
 /// a registration's does; the last one may land on its own time.
@@ -1205,7 +1257,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
                 &json!({"receive": {"step": step, "ended": how, "sent": sent, "notice": notice(&terms, false)}}),
             )
         };
-        let quote = match c.zether_anon_receive_quote(r.plan.clone()).await {
+        let quote = match r.pool.quote(&c, r.plan.clone()).await {
             Ok(q) => q,
             Err(e) => {
                 stop(cx, &sent, e.code().into())?;
@@ -1222,8 +1274,8 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
             stop(cx, &sent, "declined".into())?;
             return Err(f);
         }
-        let did = c
-            .zether_anon_receive_submit(r.plan.clone(), quote, terms.clone())
+        let did = (r.pool)
+            .submit(&c, r.plan.clone(), quote, terms.clone())
             .await;
         let did = match did {
             Ok(d) => d,
@@ -1251,7 +1303,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
                 let mut v = json!({"step": step, "ended": how, "sent": sent, "notice": notice(&terms, request)});
                 if did.owed.is_some() {
                     set(&mut v, "owed", json!(did.owed));
-                    set(&mut v, "next", OWED_NEXT.into());
+                    set(&mut v, "next", r.pool.owed_next().into());
                 }
                 print_out(&cx.g, &json!({ "receive": v }))?;
                 let entry = match request {
@@ -1262,7 +1314,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
             }
         }
         if let (true, Some(group)) = (landed, &did.owed) {
-            let next = c.zether_anon_receive_next(r.req.clone(), group.clone());
+            let next = r.pool.next(&c, r.req.clone(), group.clone());
             match next.await {
                 Ok(Some(plan)) => {
                     r.plan = plan;
@@ -1277,7 +1329,7 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
         }
         let mut v = json!({"sent": sent, "request": did.request, "owed": did.owed});
         if did.owed.is_some() {
-            set(&mut v, "next", OWED_NEXT.into());
+            set(&mut v, "next", r.pool.owed_next().into());
         }
         return Ok(v);
     }

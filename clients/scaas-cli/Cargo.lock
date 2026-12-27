@@ -4273,6 +4273,7 @@ name = "scaas-cli"
 version = "0.1.0"
 dependencies = [
  "alloy",
+ "pqz-ffi",
  "rpassword",
  "scaas-rpc",
  "scaas-sdk",
