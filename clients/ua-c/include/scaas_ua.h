@@ -704,6 +704,21 @@ typedef struct {
  */
 #define SCAAS_UA_ERR_PROOF_NOT_VALID 58
 
+/**
+ * "UAPaymentKemFamily": a payment record of a family the registry does not list (1 and 2 are) (ZAP-0054: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PAYMENT_KEM_FAMILY 59
+
+/**
+ * "UAPaymentRequestToken": a payment request for the zero token (ZAP-0054: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN 60
+
+/**
+ * "UAPaymentRequestLength": a payment request whose `aK` is not of its family's length (32 B family 1, 64 B family 2) (ZAP-0054: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH 61
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus

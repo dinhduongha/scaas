@@ -1519,6 +1519,9 @@ STATUS = {
             "PqzSinkCreditNeeded",
             "HandoffMismatch",
             "ProofNotValid",
+            "PaymentKemFamily",
+            "PaymentRequestToken",
+            "PaymentRequestLength",
         ],
         21,
     )
@@ -1795,11 +1798,12 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(59).decode(), "UAStatusUnknown"
+            L.status_name(62).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
         # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
         # UAPqzSealerUnusable appended); T22: 54 -> 56 (UAPqzOpeningUnsupported, UAPqzScopedKeyUnsupported appended);
-        # 56 -> 57 (UAPqzSinkCreditNeeded appended, owner 2026-12-24); 57 -> 59 (UAHandoffMismatch, UAProofNotValid appended, PQP-0104)
+        # 56 -> 57 (UAPqzSinkCreditNeeded appended, owner 2026-12-24); 57 -> 59 (UAHandoffMismatch, UAProofNotValid appended, PQP-0104);
+        # 59 -> 62 (UAPaymentKemFamily, UAPaymentRequestToken, UAPaymentRequestLength appended, ZAP-0054)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -4479,6 +4483,14 @@ class PoolPayment(PoolRows):
             rec = {**r["record"], "kemPkHash": hx(kk(b(r["record"]["kemPk"])))}
             st_, o = self.free_call("poolPaymentKemRecord", {"record": rec})
             self.assertEqual((st_, o["digest"]), ("", r["digest"]))
+        # each refusal of a record keeps its name through the door, never UAInternal
+        good = p["rows"][0]["record"]
+        for edit, name in (
+            ({"family": 3}, "UAPaymentKemFamily"),
+            ({"token": hx(bytes(20))}, "UAPaymentRequestToken"),
+            ({"aK": hx(bytes(31))}, "UAPaymentRequestLength"),
+        ):
+            self.assertEqual(self.free_call("poolPaymentRequestRecord", {"record": {**good, **edit}})[0], name)
 
     def test_published_request_rows(self):
         s = json.loads((VEC.parent / "ua" / "payment_request_state.json").read_text())
