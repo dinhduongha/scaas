@@ -81,6 +81,14 @@ checks; `A = 1` when it is present. A payment with C always has C's copy.
 - **C may stand alone.** C is the parties' matter and the state's copy the token's; neither implies the other. With
   `A = 1` every rule of the auditor-by-sender spec applies to the state's auditor unchanged (the list, the key
   version, the check flag, the record); with `A = 0` every auditor field of the state is 0.
+- **A payment with `A = 0` is an opt-out, whoever C is** (also when C is the shared auditor or a listed one,
+  [SAU-0006](#SAU-0006)): it is marked as the built entry marks a payment that left the auditor out, every auditor
+  field of the state is 0, and `auditorCheck` must be 0 (`BadPayload` otherwise). A sender under an assignment
+  that names its assigned auditor as C with `A = 0` has opted out of the state's copy in public; nothing records
+  that payment as audited.
+- **A payment to one payee has no decoys.** At `M = 1` `decoyFee` must be 0 (`DecoyFeeOutOfRange` otherwise) and
+  `minDecoyFee` does not apply, so the one-payee payment with C pays no public amount the single transfer does not;
+  from `M = 2` the built rule holds.
 - **An entry of this spec with `secondAuditorUA = 0` is refused** (`SecondAuditorRequired()`): a payment without C has
   one way in, the built entry.
 - **On a pool payout** the state's copy follows the pool's own rule (the shared auditor of the recorded epoch whenever
@@ -91,7 +99,10 @@ checks; `A = 1` when it is present. A payment with C always has C's copy.
 change, from public state only, in this order after the built entry's own first step (on PQZ the pull of `shieldIn`):
 
 1. `secondAuditorUA ≠ 0`, else `SecondAuditorRequired()`.
-2. C holds a usable key of the token's scheme, class and scope: on Zether a registered Zether UA; on PQZ the checks a
+2. C holds a usable key of the token's scheme, class and scope: on Zether a key with a proof of possession, found
+   in this order: the registry's Zether key of that UA; else the key of the token's auditor-list entry of that UA,
+   whose enrolment proved possession (ABS-0011), also when the entry is disabled or waiting; else the shared line's
+   key when the UA is `toUA` of it. This read finds a key and checks no listing. On PQZ the checks a
    transfer makes on its state's auditor ([CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043): a key of
    the token's class and scope, on an opening token the opening KEM key of its record, `proven` where the registry has
    the `0x0142` verifier). Else `SecondAuditorKeyMissing(secondAuditorUA)`.
@@ -105,20 +116,23 @@ change, from public state only, in this order after the built entry's own first 
 There is no check of C against the token's auditor list ([SAU-0006](#SAU-0006)). Then the state's auditor's checks of ABS-0001 when `A = 1`, then the proof. A refusal moves nothing, stores nothing,
 holds nothing for later and decrypts nothing.
 
-- **Why each equality is refused.** C equal to A or to B reads nothing they do not hold. C equal to the tax account,
-  the fee payee or the state's auditor puts two ciphertexts under one key into one randomness group: on Zether under
-  one `s` or one `t_j` their difference opens the difference of two amounts in public (review C0-1); on PQZ one key
+- **Why each equality is refused.** C equal to A or to B reads nothing they do not hold. On PQZ, C equal to
+  the tax account, the fee payee or the state's auditor puts one key twice into one randomness group, and one key
   twice at one window cancels the mask (finding F-4,
-  [CTR-PQZ-0004](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0004)). One rule for every party is simpler than the
-  list of the pairs that are harmless.
+  [CTR-PQZ-0004](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0004)). On Zether only the state's auditor shares
+  `t_j` with C, and with equal keys the two copies are the same bytes; C equal to another party shares no
+  randomness with that party's ciphertext, and is refused there for one rule on both schemes and every party.
 - **This is a rule about keys in one payment, not about the list.** It names the state's auditor *of this payment*
   and the parties, nobody else.
-- **Which refusal is final.** Steps 2 and 4 are not (the same bytes may land later while valid); only
-  `SecondAuditorKeyMoved` with the signed version below the current one is, as ABS-0007 states for the state's
-  auditor.
+- **Which refusals are final**, that is, can never land with the same signed bytes: `SecondAuditorRequired`;
+  `SecondAuditorAsParty` (every party and C are signed); `BadPayload`, `OpUnsupported`, `RecordModeUnsupported` and
+  `DecoyFeeOutOfRange` at `M = 1`; `SecondAuditorKeyMoved` with the signed version below the current one. Not final,
+  the same bytes may land later while valid: `SecondAuditorKeyMissing`, `KeyReused`, and `SecondAuditorKeyMoved`
+  with the signed version above the current one.
 
 <a id="SAU-0006"></a>**SAU-0006 — An auditor on the token's list may be C; as C it is only C** (owner 2026-12-27).
-No entry of this spec reads the token's auditor list for C, at the landing or in a pool's step A. The shared auditor
+No entry of this spec checks C against the token's auditor list, at the landing or in a pool's step A; on Zether the
+list is read only as one source of C's key (SAU-0004 step 2). The shared auditor
 or an enrolled auditor may be named as C on any payment of which it is not the state's auditor: with the state's copy
 left out (`OPTIONAL`), on a `NONE` token, or beside another listed auditor as the state's.
 
@@ -129,8 +143,12 @@ left out (`OPTIONAL`), on a `NONE` token, or beside another listed auditor as th
 - **It counts for nothing of the token's audit.** C's copy is not the state's copy: `FULL` still refuses `A = 0`
   whoever C is; a check flag and an assignment are held against `auditorUA` alone; no list check, consent, delay or
   epoch applies to C; a disabled or replaced auditor may still be named as C.
-- **The reader of the state's auditor is unchanged**, with its three required inputs (ABS-0008). An entry it is given
-  with `A = 0` has no state's copy, as a payment that left the auditor out today.
+- **The reader of the state's auditor keeps its rule and its three inputs (ABS-0008) and gains the fourth every
+  reader gains**, the entry's second-auditor words ([SAU-0038](#SAU-0038)). An entry with `A = 0` has no state's
+  copy and it refuses it before its secret is used, as a payment that left the auditor out.
+- **Pools.** A listed auditor named as C on a pool payout is the public mark of SAU-0005 like any C. The SDK and the
+  wallet never fill C by themselves, from an assignment, a list or a default: C is what the payer chose or what a
+  request named and the payer saw.
 - **One organisation in both roles reads through two readers,** and neither can take an entry for the other's:
 
 | | Reader of the state's auditor | C's reader |
@@ -141,8 +159,9 @@ left out (`OPTIONAL`), on a `NONE` token, or beside another listed auditor as th
 | Disclosure kind | `AUDITOR` | `SECOND_AUDITOR` (SAU-0050) |
 
   Each reader takes the role as part of what it is asked, reads only the copy of that role from the stored form by
-  the entry's layout, and refuses an entry whose record of that role is absent or names another UA, before any
-  secret is used. A copy cannot be moved from one place to the other: the proof binds each copy to its key at its
+  the entry's layout, and refuses an entry whose record of that role is absent or names another UA, before any secret is used. A reader
+  asked for a role that both records, or neither, give to its UA on one entry refuses: step 4 makes "both"
+  impossible on chain, so it is a fault of the source. A copy cannot be moved from one place to the other: the proof binds each copy to its key at its
   place, and the two keys of one payment differ (step 4). So the same UA as the state's auditor of one payment and
   as C of another finds the first only through the audit record and the second only through C's list.
 
@@ -187,17 +206,27 @@ C_aud2_j = [v_j]G + [t_j]Y_c                         (new: C's copy, the leg's o
   non-zero in every form of `Z_TX2`, also with `A = 0`, where it is the randomness point of C's copy alone.
 - **Statement.** The multi statement with `Y_c` after `Y_a` and `C_aud2_j` after `D_aud_j` in each leg, and one word
   `payId` ([SAU-0041](#SAU-0041)) after the header: `header(16 words) ‖ payId ‖ Y_f ‖ Y_a ‖ Y_c ‖ C_acc ‖ D_acc ‖
-  D_out ‖ C_deb ‖ be32(M) ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j ‖ C_aud2_j)_j`. `Y_a = O` exactly when `A = 0`, and
-  then every `C_aud_j = O`; a mix is refused.
+  D_out ‖ C_deb ‖ be32(M) ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j ‖ C_aud2_j)_j`. `Y_a = O` exactly when `A = 0`, and then every `C_aud_j = O` and every `A_aud_j = O`, so that no proof byte is
+  free; a mix, and `Y_a = O` with a non-zero `C_aud_j`, is refused by the verifier.
 - **Proof.** One more commitment `A_aud2_j = [k_vj]G + [k_tj]Y_c` per leg and one more verifier line
   `E6″_j: [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j`, sharing `z_vj` and `z_tj` with E6_j and E6′_j. No new
   response scalar. With `A = 0` the lines E6_j are skipped and E6′_j and E6″_j stay.
+- **Proof layout and transcript.** The built multi proof with `A_aud2_j` after `A_Daud_j` in each leg:
+  `V_b A_y A_D A_deb A_bal A_Vb (V_vj A_out_j A_aud_j A_Daud_j A_aud2_j A_Vvj)_j z_x z_s z_b z_gb (z_vj z_gvj z_tj)_j
+  BP…`. `T.absorb("statement", statement)`; `T.absorb("sigma.commit", V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj
+  ‖ A_out_j ‖ A_aud_j ‖ A_Daud_j ‖ A_aud2_j ‖ A_Vvj)_j)`; `c = T.challenge("sigma.c")`; the range proofs as built.
+  Every new commitment is absorbed before `c`; a commitment left out of the absorb lets a copy of any amount verify
+  (the class of review C0-4).
+- **The hedged salt.** The prover's `salt_context` ([CTR-ZTH-0030](../../contracts/zether.md#CTR-ZTH-0030)) gains
+  `Y_c` after `Y_a` and `payId` after the legs, so a stuck or repeated RNG still repeats a salt only for a
+  byte-identical build.
 - **Why not the shared `s` for the one-payee form.** `C_aud2 = [v]G + [s]Y_c` under the single format's `s` is sound
   on the same grounds (distinct keys, each with a proof of possession) and one point cheaper. It is not built: it
   would be a second relation, verifier and entry for a saving of about 0.1 M regular and 0.4 M state gas
   ([§8](#8-gas-size-and-fit--specified)), on kinds with little size left. Recorded as the alternative.
-- **Ids.** `proofSystemIdAud2 = keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3/aud2")`; op tag
-  `keccak256("SCAAS-ZETHER-OP-TRANSFER-AUD2-V1")`. The transcript absorbs the statement, so the tag and the id
+- **Ids.** `proofSystemIdAud2 = keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3/aud2")`; op tags
+  `keccak256("SCAAS-ZETHER-OP-TRANSFER-AUD2-V1/HASH")` and `keccak256("…-AUD2-V1/BUNDLE")`, by the record mode, as
+  the built multi-recipient tags carry it: the proof binds the mode, relayed and direct. The transcript absorbs the statement, so the tag and the id
   separate every challenge from the built forms'. The verifier of `Z_TX2` accepts no other id and no built verifier
   accepts this one.
 
@@ -212,18 +241,27 @@ secret. The verifier refuses, beside the built checks, `Y_c = O`, `Y_c = Y_f`, `
 ([ZTX-0010](2026-12-22-zether-taxed-payment.md#ZTX-0010)) with `Y_c` in the statement and one copy `C_aud2_0 =
 [N]G + [t_0]Y_c` on leg 0, the payee's. Legs 1 and 2 have none. The rule block, the range proofs and every other
 line are unchanged; `payId` is already a block word. With `A = 0` leg 0 still publishes `D_aud_0`. Id
-`keccak256("…/v3/tax/aud2")`, op tag `keccak256("SCAAS-ZETHER-OP-TRANSFER-TAX-AUD2-V1")`. The key checks of SAU-0011
+`keccak256("…/v3/tax/aud2")`, op tag `keccak256("SCAAS-ZETHER-OP-TRANSFER-TAX-AUD2-V1/HASH")` (one record mode, as the built taxed payment). `A_aud2_0` sits after
+`A_Daud_0` in the proof and in `sigma.commit`. The key checks of SAU-0011
 run over the payee, the tax account and the fee payee.
 
 <a id="SAU-0013"></a>**SAU-0013 — The pool's hidden withdraw with C.** The credit of a hidden withdraw is proven by a
 Σ link outside the pool's circuit ([ZAP-0065](2026-11-30-zether-anonymity-core.md#ZAP-0065)): `cW`, `dW` to the
-payee, `cWa = [w]G + [t]Y_a`, `dWa = [t]G` to the auditor, tied to the circuit's value by the commitment `cCpW`. With
-C the credit gains `cWa2 = [w]G + [t]Y_c` under the same `t`, the link one commitment and one line of the shape of
-its auditor line, and the link's statement `Y_c`. The circuit, its public inputs' shape and its proving key do not
-change. `dWa` is published and non-zero also with the state's copy absent. The link's challenge absorbs a new tag
-`SCAAS-ZETHER-POOL-CREDIT-AUD2-V1`, `Y_c`, `cWa2` and `ctx`, and `ctx` is the hash of the withdraw struct that names
-`secondAuditorUA` and `payId` ([SAU-0033](#SAU-0033)); so a credit link made for one C, or for none, verifies for no
-other. Key checks as SAU-0011 over the payee and the state's auditor.
+payee, `cWa = [w]G + [t_w]Y_a`, `dWa = [t_w]G` to the auditor, tied to the circuit's value by the commitment `cCpW`.
+
+- **The credit** gains `cWa2 = [w]G + [t_w]Y_c` under the same `t_w`. `dWa` is published and non-zero also with the
+  state's copy absent.
+- **The link** gains `a6 = k_w·G + k_t·Y_c` and the line `zW·G + zT·Y_c == a6 + e·cWa2`; no new response. With the
+  state's copy absent `cWa = O` and `a4 = O` and its line is skipped, while `a3`, `dWa`, `zT` and the line `zT·G ==
+  a3 + e·dWa` stay.
+- **Transcript.** Initialised with `"SCAAS-ZETHER-POOL-CREDIT-AUD2-V1"`, absorbing ZAP-0065's list with `Y_c` and
+  `secondAuditorUA` after `keyEpoch` and `cWa2` after `dWa`, then `a1..a6`: `chainUid`, `chainid`, the token, the
+  statement digest, `G`, `Y_rcpt`, the recipient UA, `Y_a` (or `O`), `keyEpoch`, `Y_c`, `secondAuditorUA`, `B_1^w`,
+  `B_2`, `B_3`, `cW`, `dW`, `cWa`, `dWa`, `cWa2`, `cCpW`, `a1 … a6`. The statement digest is over the withdraw
+  struct that names `secondAuditorUA` and `payId` ([SAU-0033](#SAU-0033)). So a link made for one C, or for none,
+  verifies for no other.
+- The circuit, its public inputs' shape and its proving key do not change. Key checks as SAU-0011 over the payee and
+  the state's auditor.
 
 ## 4. PQZ — SPECIFIED
 
@@ -275,8 +313,10 @@ s⌉`, `g(j) = ⌊j / s⌋`, `w_j = j mod s`, `v_f` in group 0. A form is `(M, A
   Header word 14 `auditorOn` is `A`. The decoder reads `(M, A)` from the words and then requires the exact length,
   as built.
 - **Derivation.** `e2_{c,j}` is drawn from the group's stream after the state's auditor's copies, in leg order
-  ([CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)); nothing drawn before it moves, so the payee's
-  and the state's ciphertexts of a build are the bytes they would be without C.
+  ([CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)); nothing drawn before it in a group moves. Where the
+  grouping is the built one (`A = 0`, or `M ≤ S_AUD2`) the payee's and the state's ciphertexts are therefore the
+  bytes they would be without C; with `A = 1` and `M > S_AUD2` the groups are smaller than the built ones and the
+  later legs' ciphertexts differ.
 - **The equal-key guard.** `enc_multi` refuses any two equal keys of one statement, C's included, before any
   ciphertext leaves the wallet (the built KV-9 rule, widened by one key).
 
@@ -287,10 +327,19 @@ own `(r_f, e1_f)`, the leg under its own `(r, e1)` whose seed is sealed to each 
 
 - **`R_TXS2`**, one payee only (`M = 1`; op 7 stays unsupported there): `R_TXS` with `pk_c` and `v_c` as SAU-0020 at
   window 0. Forms `(A)`.
-- **A third sealed opening**, role 2, to C's opening KEM key: CTR-PQZ-0040's construction with `role = 2` in the
-  coins and the `kek`, under new labels `SCAAS-PQZ-OPEN-AUD2-COINS-V1` and `SCAAS-PQZ-OPEN-AUD2-KEK-V1` for every
-  opening of a payment with C, so no opening of a built payment is an opening here or the reverse. `memoHash` covers
-  the three openings in blob order (payee, state's auditor when on, C).
+- **A third sealed opening**, to C's opening KEM key. **Every** opening of a payment with C (roles 0 the payee, 1
+  the state's auditor, 2 C) is CTR-PQZ-0040's with these two preimages, the rest unchanged, so no opening of a
+  built payment is an opening here or the reverse:
+
+  ```text
+  coins = SHAKE256("SCAAS-PQZ-OPEN-AUD2-COINS-V1" ‖ seed_leg ‖ u8(role) ‖ keccak256(kemPk))[0..64)
+  kek   = HKDF-SHA256(ikm = ss, salt = ∅, info = "SCAAS-PQZ-OPEN-AUD2-KEK-V1" ‖ u8(role))
+  aad   = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))     the reader's ua, version and v
+  ```
+
+  For C: `ua = secondAuditorUA`, `keyVersion = secondAuditorKeyVersion`, `v = v_c`, `kemPk` the opening KEM key of
+  C's scoped record at that version. The role is in the `kek` here, which the built label does not have, because
+  three readers share one seed. `memoHash` covers the openings in blob order (payee, state's auditor when on, C).
 - **The seal guard** is CTR-PQZ-0040's per credit with C added to the fingerprint (its UA, key hash, key version,
   opening KEM key hash and `P(v_c)`), in the same table as every other seed.
 - **What C checks, without its PQZ secret:** it unseals the seed with its KEM key, re-derives the leg, re-encrypts
@@ -307,12 +356,18 @@ window 0 of the payment group. Forms `(S, F, A)` as built, each with C. Nothing 
 rule block, rows L, U, M and F, and the fee group.
 
 - `S = 0`: the payment group gains one `v`; hints as SAU-0021.
-- `S = 1`: C is a reader of the **payment group's** seed `seed_grp(1)`, by one more sealed opening under the labels
-  of SAU-0023 with the leg index of [PTX-0022](2026-12-22-pqz-taxed-payment.md#PTX-0022). A holder of that seed
+- `S = 1`: C is a reader of the **payment group's** seed `seed_grp(1)`, by one more sealed opening. Every
+  opening of a taxed payment with C is [PTX-0022](2026-12-22-pqz-taxed-payment.md#PTX-0022)'s with the labels
+  `SCAAS-PQZ-OPEN-TAX-AUD2-COINS-V1` and `SCAAS-PQZ-OPEN-TAX-AUD2-KEK-V1`: `coins = SHAKE256(label ‖ seed_grp(g) ‖
+  u8(role) ‖ u8(leg) ‖ keccak256(kemPk))[0..64)`, `kek = HKDF-SHA256(ikm = ss, salt = ∅, info = label ‖ u8(role) ‖
+  u8(leg))`. For C `role = 2` and `leg = 1`, the payment group's number, as the auditor's `leg` is its group's
+  number; its `aad` is PTX-0022's with C's UA and key version and the ciphertext hash over `P(u_pay)` and
+  `P(v_{c,N})`. A holder of that seed
   reads both legs of the group, so C reads the tax too. C is no reader of the fee group.
 - **The sealed reference** of an opening token ([PTX-0016](2026-12-22-pqz-taxed-payment.md#PTX-0016)) is under a key
-  from `seed_grp(1)`, so C reads `payNo` there. Its `ctx` gains `secondAuditorUA` and its label becomes
-  `SCAAS-PQZ-TAX-AUD2-PAYREF-V1`, so a reference of a built payment is none here.
+  from `seed_grp(1)`, so C reads `payNo` there. Its `ctx` is `chainUid ‖ token(20) ‖ payee ‖ taxAccount ‖
+  auditorUA` (0 when off) `‖ secondAuditorUA ‖ payId` and its label `SCAAS-PQZ-TAX-AUD2-PAYREF-V1`, so a reference
+  of a built payment is none here.
 - **The payment's seal guard** gains C in its fingerprint as in SAU-0023.
 - No envelope is sealed to C on a token without the opening: C gets `payNo` and its salt off chain
   ([SAU-0041](#SAU-0041)).
@@ -330,8 +385,9 @@ hash is written by hand.
   (`…-TRANSFER-TAX-AUD2-V1`), 20 the pool's note-out with C (`…-POOL-NOTE-OUT-AUD2-V1`), 21 the pool's merged
   hidden withdraw with C (`…-POOL-WITHDRAW-HIDDEN-AUD2-V1`). Each has its own price row
   ([CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)) and each form its own ABDLOP code, assigned by
-  the generator and distinct from every existing code. `pqz-core/stmt`'s test that uses 18 as its unknown op moves
-  to a free number.
+  the generator and distinct from every existing code. `pqz-core/stmt`'s test that uses 18 as its unknown op moves to a free number. C's
+  disclosure has no op of its own: it is the built disclosure op of `R_DR` with its own op tag, under
+  `PQZL_AUD2_ID` ([SAU-0050](#SAU-0050)).
 - Every existing id refuses every form of this spec and each id above refuses every built form
   (`ProofSystemId`). The ids of a set are pairwise distinct. The built ids, statements, vectors and `id-digests.json`
   rows do not move ([CTR-PQZ-0009](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0009)).
@@ -348,7 +404,11 @@ blob layout with `vAuditor`, proven inside the pool's circuit
 (SAU-0020 at window 0 of the payout's `(r, e1)`) and the circuit the row that ties `v_c` to the payout's digits: a
 new circuit form under the ids of SAU-0025, in both pool hashes. The merged withdraw (op 21) and step B (op 20) each
 take it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). On an opening token
-the payout gains C's sealed opening as SAU-0023. 48 hints with both auditors (SAU-0021).
+the payout gains C's sealed opening as SAU-0023. 48 hints with both auditors (SAU-0021). The payout's
+parent seed ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)) is taken under its own label with C added to
+what it is over: `… ‖ keccak256(pk_a) ‖ be64(kv_a) ‖ secondAuditorUA ‖ keccak256(pk_c) ‖ be64(kv_c)`, and on an
+opening token the hash of C's opening KEM key, so the seed stays over every key and version the payout encrypts
+to.
 
 <a id="SAU-0027"></a>**SAU-0027 — C's key: class, versions, rotation.** C's key is of the token's class and scope
 ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)): the registry key on a `PRECOMPILE` token; the
@@ -376,8 +436,20 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
   vSecondAuditor`; Zether `G1 cAud2`); on an opening token `PqzOpening openingSecondAuditor`; on the transfer and the
   pool payouts `bytes32 payId`; the state's auditor's three fields as on the built twin. A ciphertext, an opening, a
   key and a proof stay `bytes`; nothing else is packed.
-- **The record mode** of the transfer (full record or commit-reveal) is a named field `uint8 recordMode` of the one
-  entry, signed and folded into the binding as the built entries fold their mode, instead of a second entry per mode.
+- **The PQZ transfer entry, in full** (D-4). One entry serves `R_TXM2` and, on an opening token, `R_TXS2`. It takes
+  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them as named parameters: `bytes[]
+  vSecondAuditor`, one per leg in leg order, its length `M`; and the split fields `bytes uFrom`, `PqzOpening
+  openingTo`, `PqzOpening openingAuditor`, `PqzOpening openingSecondAuditor`. On an opening token `M = 1` and the
+  split fields are required (`openingAuditor` exactly when `A = 1`); on any other token each of them must be empty;
+  both are `BadPayload` otherwise. Its statement view takes the same parameters. One entry and not two, because a
+  declared entry costs about 170 to 260 B on kinds with 51 to 65 B left ([SAU-0037](#SAU-0037)), and every field is
+  still named and typed, so the explicit-parameters rule holds. `openingsHash` in `memoHash` binds the three
+  openings into what the payer signs.
+- **The record mode** of the transfer (0 commit-reveal, 1 full record) is a named field `uint8 recordMode` of the
+  one entry instead of a second entry per mode. It is bound by the proof on both schemes: on PQZ folded into the
+  statement's binding word as the built entries fold their mode and a word of the auth struct; on Zether by the op
+  tag (SAU-0010). A value above 1, and the full record on a `COMPACT` token, are refused
+  `RecordModeUnsupported(recordMode)`: the new entry aliases nothing.
 - **Relayable, fee 0 or more.** The transfer and the taxed entry have a UA-signed twin under the built fee rules of
   their one-auditor twins, and are on `mtxSelectors()` and `_uaAllowed` with their node rows
   ([SAU-0072](#SAU-0072)). The pool entries are as the built pool payouts: unsigned, bound by `ctx`, sent by anyone
@@ -393,63 +465,124 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
   on the transfer `bytes32 payId` and `uint8 recordMode`. `PqzAuth` and `PqzTaxAuth` and their pins do not move. The
   statement binds `pk_c` and the copies through `bodyHash`, and `payId` as a statement word. A signature over one
   struct is none over another: the type strings differ, and `op`, `opTag` and `psid` are words of each.
-- **Zether, relayed.** `secondAuditorUA` and `payId` are words of the typed envelope of the new entry
+- **Zether, relayed.** `secondAuditorUA`, `payId` and `recordMode` are words of the typed envelope of the new entry
   (`UAZetherTransferSecondAuditor`, `UAZetherPayWithTaxSecondAuditor`), beside the state's `auditorUA` and
   `auditorCheck`. The proof binds `Y_c` and `payId` in the statement, so the envelope signer cannot swap them either;
   `auditorCheck` stays bound by the envelope alone, the limit ABS-0011 states.
 - **Zether, direct.** `envelopeBinding` is ABS-0011's tagged digest of `(auditorUA, auditorCheck)` under a new tag
   `SCAAS-ZETHER-AUDITOR2-V1`, also with `A = 0` (both fields 0): a direct call of this entry never has binding 0, so
-  no direct proof of a built entry is one here. `Y_c` and `payId` are bound by the statement.
+  no direct proof of a built entry is one here. `Y_c` and `payId` are bound by the statement and `recordMode` by the op tag.
+
 - Every digest a client reproduces zeroes the unbound `relayer` and `feeRecipient` as `MetaTxLib.canon` does.
 
 <a id="SAU-0032"></a>**SAU-0032 — Checks, in order.** The built twin's order with the steps of
 [SAU-0004](#SAU-0004) placed where the state's auditor's checks stand today, before them; cheap first; every refusal
 before the proof and before any state change. Named errors of this spec: `SecondAuditorRequired()`,
 `SecondAuditorKeyMissing(bytes32)`, `SecondAuditorKeyMoved(bytes32, uint64, uint64)`, `SecondAuditorAsParty(bytes32)`,
-`PoolStepForm()`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
+`PoolStepForm()`, `RecordModeUnsupported(uint8)`, `EntryForm()`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
 opening), `OpUnsupported()` (several payees on an opening token; the form not generated at the set), and every
 refusal of the built twin. On an `OFFCHAIN` token the verdict's checks are the built ones with the id of SAU-0025.
 
 <a id="SAU-0033"></a>**SAU-0033 — Pool payouts bind C through `ctx`.** The structs of the new pool entries are the
-built ones' fields plus `secondAuditorUA`, on PQZ `secondAuditorKeyVersion`, and `payId`; `ctx` is their
-`hashStruct`, a public input of the pool's proof. So the spender fixed C when it proved, and nobody who sees the
-pending payout can add, change or strip C.
+built ones' fields plus `secondAuditorUA`, `payId` and, where the built struct names the payee's key version (the
+merged payout and step B), `secondAuditorKeyVersion` on PQZ; `ctx` is their `hashStruct`, a public input of the
+pool's proof. So the spender fixed C when it proved, and nobody who sees the pending payout can add, change or strip
+C.
 
-- **Two steps (PQZ).** Step A with C runs the checks of SAU-0004 and records `secondAuditorUA` and the key version
-  in the step-A record. Step B with C reads them from the record, loads C's key **at the recorded version**, as it
-  loads the payee's, and repeats none of step A's checks: a change of C's key after step A
-  cannot leave a spent note without its payout. Step B with C refuses a record made without C and the built step B
-  refuses a record made with C (`PoolStepForm()`).
-- The Zether link's challenge absorbs `ctx` ([SAU-0013](#SAU-0013)).
+- **Step A with C (PQZ)** runs steps 1, 2 and 4 of SAU-0004 on UAs (the state's auditor is the shared one of the
+  epoch the record keeps) and writes, beside the built step-A record, one appended word
+  `poolStepASecondAuditor[key] = secondAuditorUA`. It writes no second-auditor record, list entry or event: C sees
+  nothing between the steps, and a step A without its step B is no payment for C.
+- **Step B with C** reads C from that word. Its own struct names `recipientKeyVersion`, as built, and
+  `secondAuditorKeyVersion`; both must be current at step B (the built `StaleKeyVersion`;
+  `SecondAuditorKeyMoved`), and the byte distinctness over the keys it loads, the payee's, the state's auditor's and
+  C's, runs at step B as built (`KeyReused`). It then writes the second-auditor words, the list entry and the event
+  ([SAU-0034](#SAU-0034)).
+- **The way out.** A step B refused for a moved version or for `KeyReused` consumes nothing: the step-A record
+  stays, and the spender proves step B again for the versions then current, as it does today when the payee's
+  version moved. A change of C's key therefore delays a payout and cannot strand a spent note; a case that could
+  (C and the payee holding equal key bytes for good) is the built case of the payee and the auditor, with one key
+  more in the comparison.
+- **Every consumer of a step-A record refuses the other form** (`PoolStepForm()`): step B with C a record without
+  the word; the built step B and the built taxed step B (`mtxPoolPayWithTax`) a record with it. So no record made
+  with C is ever paid out without C's copy.
+- The Zether link's transcript absorbs the statement digest (SAU-0013).
 
-<a id="SAU-0034"></a>**SAU-0034 — Every ciphertext stays in contract state; the record names C.**
+<a id="SAU-0034"></a>**SAU-0034 — Every ciphertext stays in contract state; two words record C.**
 
 - **Ciphertexts.** C's copies and C's opening are stored in the entry's blob (PQZ) or record (Zether) in contract
   state, under the same storage mode as the state's auditor's copy of that entry, never as a hash with calldata or
-  an event. The blob's `kv` tail gains C's key version (8 B).
-- **Record.** One word per entry, `entrySecondAuditor[ref] = secondAuditorUA`, appended to the layout; written by
-  every entry of this spec and by no other. `ref` is the entry reference of a payment from a balance and the
-  payout's reference of the pool (on PQZ the payout credit's entry reference, on Zether the nullifier under which
-  `poolCredit` answers).
+  an event. The stored layouts are in [SAU-0038](#SAU-0038).
+- **Record, two words per entry,** appended to the layout, written by every entry of this spec at its landing (a
+  two-step payout: at step B) and by no other:
+  - `entrySecondAuditor[ref] = secondAuditorUA`, never 0 for an entry of this spec and 0 for every other entry;
+  - `entrySecondAuditorMeta[ref]`: `index` (the entry's place in C's list, 64 bits), `stateCopy` (`A`, 1 bit),
+    `pool` (1 bit), `legs` (`M`, 8 bits), `form` (8 bits: 1 transfer, 2 transfer on an opening token, 3 taxed, 4
+    pool payout).
+
+  `ref` is the entry reference of a payment from a balance and the payout's reference of the pool (on PQZ the
+  payout credit's entry reference, on Zether the nullifier under which the credit answers).
 - **The list per C, in state.** `secondAuditorEntries[secondAuditorUA]`: a count and one word per index holding
-  `ref`, appended at each landing; a second list of the same shape for pool payouts. This is what lets C find its
-  payments from state alone ([SAU-0035](#SAU-0035)). It costs one new slot and one count update per payment. A
-  party that names C a million times pays for a million slots and C reads past them; the list is never trimmed.
+  `ref`, appended at each landing; payments from a balance and pool payouts in the one list, told apart by `pool`.
+  This is what lets C find its payments from state alone ([SAU-0035](#SAU-0035)). A party that names C a million
+  times pays for a million slots and C reads past them; the list is never trimmed.
+- **Cost:** three new slots and one count update per payment.
 - **Layout.** New words are appended after the last slot of each layout; the layout pins gain rows and no existing
   row moves.
 
 <a id="SAU-0035"></a>**SAU-0035 — Views and events.**
 
-- **Views** (state only, named fields): `secondAuditorOf(ref)` (the UA and, on PQZ, the key version);
-  `secondAuditorEntryCount(secondAuditorUA)`, `secondAuditorEntryAt(secondAuditorUA, index)`, and the same pair for
-  pool payouts; the copy itself through the built views of the entry (`pqzEntryBlob`, `transferEntry`, `poolCredit`
-  and their twins for the new forms), which return C's copy and opening with the rest; `secondAuditorPsid()`,
+- **Views** (state only, named fields): `secondAuditorOf(ref)` (the UA, the meta word's named fields `index`, `stateCopy`,
+  `pool`, `legs`, `form`, and on PQZ the key version; all zero for an entry without C);
+  `secondAuditorEntryCount(secondAuditorUA)`, `secondAuditorEntryAt(secondAuditorUA, index)`, and the paged
+  `secondAuditorEntries(secondAuditorUA, offset, limit)` (at most 100 a call); the stored entry through `pqzEntryBlob` and `transferEntry`, which return its bytes whole, and the named fields,
+  C's copy and opening among them, through the twin views of SAU-0038; `secondAuditorPsid()`,
   `poolSecondAuditorPsid()` on PQZ; one statement view per entry.
 - **C finds its payments without an index:** read the count at a final block, read the new indexes, and for each
   `ref` the record and the copy, all by state reads under the node-list rule
-  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). No event and no indexer is needed or trusted.
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). No event and no indexer is needed or trusted, with one exception stated
+  in SAU-0040: on the excepted key class C also needs the payment's proof, which is never in state.
 - **Events** (an index aid; every value is also in state): the built twin's events, and `SecondAuditorNamed(bytes32
   indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool)`.
+
+<a id="SAU-0038"></a>**SAU-0038 — Stored layouts per form; no reader tells a layout from a length.** The built
+readers take a blob's or a record's shape from its length, and a payment with C can have the length of a built
+entry (PQZ: one payee with C alone has two `v` and two key versions, as a built audited transfer; Zether: five legs
+with C are as long as six built legs). Read as a built entry, C's copy would be handed to the state's auditor's
+reader, which would apply its secret to a ciphertext made for another key
+([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+
+- **First guard: the second-auditor words are a required input of every reader of an entry**, built ones too: the
+  state's auditor's reader, the payee's, the sender's recovery, C's reader, the disclosure views and contracts
+  (every kind of the new `ZetherDisclosure`, the PQZ disclosure), the node's index and the verifier service. A
+  reader takes `entrySecondAuditor[ref]` and `entrySecondAuditorMeta[ref]` beside ABS-0008's inputs, read with the
+  entry under the same node-list rule; it refuses, before any secret is used, when they were not supplied. With the
+  UA word 0 it reads the built layout; with it non-zero it reads the layout below that `form`, `legs`, `stateCopy`
+  and the token's opening flag name, and requires the stored length to be exactly that layout's. No reader
+  derives `form`, `M`, `A` or the presence of C from a length. A reader of the state's auditor refuses an entry
+  with the UA word non-zero and `stateCopy = 0`: it has no copy there.
+- **PQZ layouts** (`P(·)` the packed form, `n` the number of key versions):
+
+| `form` | Op blob |
+|---|---|
+| 1 transfer | `R2 ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ u8(0x80 ∣ n)`, `R2 = salt(16) ‖ P(u_0 … u_{G−1}) ‖ (P(v_j) ‖ [P(v_{a,j})] ‖ P(v_{c,j}) ‖ toUA_j)_{j<M}`, `n = M + A + 1`: the payees' versions in leg order, the state's auditor's when `A = 1`, C's last |
+| 2 transfer, opening token | `R2 ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ O_c ‖ ownTag(32) ‖ kv(8·n) ‖ u8(0x80 ∣ n)`, `M = 1` |
+| 3 taxed | the built taxed blobs ([PTX-0034](2026-12-22-pqz-taxed-payment.md#PTX-0034)) with `P(v_{c,N})` after the payment group's state copies, `O_c` after the payment group's auditor opening on an opening token, and C's key version last in the tail, its count byte `0x80 ∣ n` |
+| 4 pool payout | form 1 or 2 with `M = 1` and the pool payout's zero `u_f`, `v_f`, as the built payout uses the single transfer's layout |
+
+- **Zether layouts.** Transfer: `R2 = salt(16) ‖ 0x02 ‖ B2_1 ‖ … ‖ B2_M`, `B2_j = Y_tj ‖ C_out_j ‖ D_out ‖ C_aud_j ‖
+  D_aud_j ‖ C_aud2_j` (six points a leg), stored inline or by SSTORE2 by the record mode, as built. The taxed payment and the
+  pool credit are typed records, as built: each form of this spec has a record struct of its own (the built fields
+  and `cAud2`, `cWa2`) in a mapping of its own, so nothing is parsed and a built view finds no record there.
+- **Second guard, not the first: the stored forms are ones the built length tests refuse by themselves.** PQZ: the
+  tail's count byte has its top bit set; a reader of today takes it as 129 or more key versions, while a built `R`
+  has at most 9, so its test of the count against the shape fails on every blob of this spec. Zether: `17 + 768·M` is odd and a built
+  record's `16 + 640·k` is even. A reader that was never updated therefore stops at its own
+  length test instead of cutting wrong legs; the first guard is what a correct reader relies on.
+- **Views.** `pqzEntryBlob` and `transferEntry` return the stored bytes of any entry as they are; the views of named fields
+  of a built form (`taxedEntry`, `taxedBlob`, `taxedCreditAt`, `poolCredit`) revert `EntryForm()` for an entry of
+  this spec, whose named fields, C's copy and opening among them, come from the twin views
+  `secondAuditorEntry(ref)`, `secondAuditorLeg(ref, leg)` and `poolCreditSecondAuditor(ref)`.
 
 <a id="SAU-0036"></a>**SAU-0036 — Governance: a token cannot forbid C.** There is no switch, role or list for C.
 
@@ -474,11 +607,11 @@ the entries of this spec, which is the owner's call
 <a id="SAU-0040"></a>**SAU-0040 — C's reader acts only on a ciphertext that cannot ask a question about its key.**
 C's action (a ship leaves port) is a public reaction to a decryption, exactly what
 [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md) guards. For every scheme and class, C's reader (`ua-rs` and its
-equals) takes as required inputs the token, `ref`, the record word and the copy, read from chain state at a **final**
+equals) takes as required inputs the token, `ref`, the two second-auditor words ([SAU-0038](#SAU-0038)) and the stored entry, read from chain state at a **final**
 block under the node-list rule for a read that feeds a decryption (a discovered node only under the majority option
 with at least three nodes). It refuses, before any secret is used: an input not supplied; a record word that is
-absent or not the reader's own UA; on PQZ a recorded key version it holds no secret for; an entry whose `ref` is not
-in C's list in state. Nothing about the result is returned or signalled to the source of the bytes. There is no
+absent or not the reader's own UA; on PQZ a recorded key version it holds no secret for; an entry whose `index` in the meta word does not answer `ref` in C's list in state (one read of
+`secondAuditorEntryAt`); a stored length that is not its form's. Nothing about the result is returned or signalled to the source of the bytes. There is no
 bare-ciphertext entry.
 
 | Scheme and key class | Why C may decrypt and act | The check that carries it |
@@ -489,9 +622,16 @@ bare-ciphertext entry.
 | PQZ `offchain-token` without the opening | **not inside the rule; the rule's one excepted class.** The token's verifier, not a proof on chain, admitted `v_c`. A verifier that cheats can plant crafted copies, and C's public action answers each; 288 answers recover C's key of that token at `n2304-kmax4096` | C accepted it by registering a key for that token ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)); the loss is confined to that key: every amount encrypted to C in that token |
 
 - **On the excepted class** the payer's wallet and C's tool both say so before use, and C's tool there acts only on
-  an entry whose proof it has itself verified with `pqz-ffi` against the statement view: then the ciphertext is well
-  formed whatever the verifier signed, and the exposure closes for that entry. This check is mandatory for an action
-  and is the difference from a plain holder, who has no public reaction.
+  an entry whose proof it has itself verified with `pqz-ffi`: then the ciphertext is well formed whatever the
+  verifier signed, and the exposure closes for that entry. This check is mandatory for an action and is the
+  difference from a plain holder, who has no public reaction. **Where the proof comes from:** a proof is never in
+  state ([CTR-PQZ-0035](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0035)); C's tool takes it from the token's
+  `LOG` proof store (the event) or from the payer, who hands it over, and trusts neither: it rebuilds the statement
+  from state (the stored entry, the keys at their recorded versions, the header words) and verifies the proof
+  against that. Without a proof that verifies, the outcome is `ProofUnavailable`: C does not act and does not
+  decrypt, and the outcome is told apart from "unpaid". The payment itself is not refused on a token whose proof
+  store is `NONE`; the payer is told before it proves that C will need the proof from it. The pool forms are the
+  same.
 - **An `msig` as C.** Zether: C's key is a threshold key split off chain
   ([CTR-ZTH-0041](../../decisions/CTR-ZTH-0041.md)); a quorum decrypts only an entry that passed the reader's
   checks, and no member is given a decryption of anything else. PQZ: where an `msig` may hold a key of the token's
@@ -533,15 +673,21 @@ from a party and checks them against the word; on an opening token's taxed payme
 <a id="SAU-0050"></a>**SAU-0050 — C can prove the amount of its own copy; every built opening stays.**
 
 - **Zether.** A fifth opening kind, `SECOND_AUDITOR` (4): the equality proof of the `AUDITOR` kind with `K = Y_c`,
-  `B = D_aud_j`, `M = C_aud2_j − [v]G` ([CTR-ZTH-0040](../../contracts/zether.md#CTR-ZTH-0040)); for a pool credit
-  `B = dWa`, `M = cWa2 − [v]G`. The challenge already holds the kind byte, the leg and the statement points, so an
+  `B = D_aud_j`, `M = C_aud2_j − [v]G` ([CTR-ZTH-0040](../../contracts/zether.md#CTR-ZTH-0040)); `j` and `entryRef` as for the `AUDITOR` kind. A pool credit has no path in
+  `ZetherDisclosure`, which is keyed by entry reference, as built: C's opening of a pool credit stays off chain, the
+  same equality proof over `K = Y_c`, `B = dWa`, `M = cWa2 − [v]G`, checked against the credit's record by whoever
+  receives it, as the built openings of a credit are. The challenge already holds the kind byte, the leg and the statement points, so an
   opening of one kind verifies for no other. It is served by a new stateless `ZetherDisclosure` deployment named by
-  each new release's `disclosure()`, which reads `secondAuditorOf(ref)` and C's key from the registry; the four built
+  each new release's `disclosure()`, which reads `secondAuditorOf(ref)` for every kind to pick the record's layout (SAU-0038) and takes C's key by
+  SAU-0004 step 2; the four built
   kinds answer byte for byte as today.
 - **PQZ, a token without the opening.** A fourth kind, `SECOND_AUDITOR` (3): the `AUDITOR` relation `R_DR` on `pk_c`
   and `v_{c,j}` at the copy's window ([CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)), under its
-  own op tag `keccak256("SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1")` and the id of SAU-0025; the contract loads `pk_c` at
-  the recorded version from the registry, never from the opening.
+  own op tag `keccak256("SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1")` and the id of SAU-0025, on the built disclosure op of `R_DR`. The window is `w = j mod s` with `s = S_AUD2` when the
+  entry's `stateCopy` is 1 and `S_AUD` when it is 0, read from the meta word; the statement's `kind` word is `3 +
+  256·w`, and the codec's check that ties the low byte to the form admits 3 under `PQZL_AUD2_ID` only and still
+  refuses it under every built id. The contract loads `pk_c` at the recorded version from the registry, never from
+  the opening.
 - **PQZ, an opening token.** One kind as built, `SENDER_S`, proven by any holder of the leg's seed; C is one. It
   proves the encrypted amount, not receipt, as built.
 - **Openings to C that need no second copy** stay as they are and are the cheap way where a party delivers the
@@ -555,27 +701,29 @@ from a party and checks them against the word; on an opening token's taxed payme
 <a id="SAU-0060"></a>**SAU-0060 — Estimates from the built tables; nothing is measured.** A transaction is included
 only if its regular gas is at most 2^24 = 16,777,216 and regular plus state gas is at most the block limit
 ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)); 60 M is the reference block. State gas is 1,530 per stored byte
-and 97,920 per new slot. Every payment with C adds the record word and the list word (two slots, about 0.2 M) and
+and 97,920 per new slot. Every payment with C adds two record words and the list word (three slots, about 0.3 M) and
 one count update. Sources of the "today" column: the pins in `smartcontracts/evm/test/as/confidential/PqzTaxGas.t.sol`,
-`test/vectors/sdk_gas/`, `test/vectors/pqz-pool-gas/`, `runs/2026-12-26-zether-gas-probe.txt`, and
+`test/vectors/sdk_gas/`, `test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt` (tracked; its rows
+`bls12381 direct bundle on M=1` and `M=8`), the
+pins of `ZetherTaxGas.t.sol` and `test/vectors/sdk_gas/ZetherToken.json` for the taxed and the pool rows, and
 [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §9.3 and §9.6.
 
 | Form with C | Today (its one-auditor twin), regular + state | C adds, about | Fit at 60 M |
 |---|---|---|---|
-| Zether, one payee (`M = 1`, full record) | 2.80 M + 3.82 M | one point (128 B), 3 MSM points, two slots: 0.05 M + 0.4 M | fits |
-| Zether, eight payees, full record | 9.47 M + 25.07 M | eight points: 0.2 M + 1.8 M | fits; the built largest `M` per record mode to be measured again |
-| Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.4 M | fits |
-| Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.4 M | fits |
-| PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, two slots: 0.3 to 0.7 M + 0.35 M | fits |
-| PQZ, one payee, opening token, both | 7.12 M + 47.22 M = 54.34 M | 1,748 B stored, two slots: 0.15 M + 2.87 M | about 57.4 M: fits, about 2.6 M left |
-| PQZ, one payee, opening token, C alone | 51.54 M with no auditor | the same | about 54.6 M: fits |
-| PQZ, taxed, no opening, no hidden fee, both | 7.70 M + 22.49 M | 0.3 M + 0.35 M | fits |
-| PQZ, taxed, no opening, hidden fee, two envelopes, both | 10.32 M + 48.76 M = 59.09 M | 0.1 M + 0.35 M | about 59.5 M: fits by about 0.5 M |
-| PQZ, taxed, opening token, no hidden fee, both | 7.41 M + 50.33 M = 57.74 M | 0.15 M + 2.87 M | **about 60.8 M: over 60 M** |
-| PQZ, taxed, opening token, no hidden fee, C alone | 54.75 M with no auditor | the same | about 57.8 M: fits |
-| PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.8 M | about 53.2 M: fits |
+| Zether, one payee (`M = 1`, full record) | 2.80 M + 3.82 M | one point (128 B), 3 MSM points, three slots: 0.05 M + 0.5 M | fits |
+| Zether, eight payees, full record | 9.47 M + 25.07 M | eight points: 0.2 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
+| Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.5 M | fits |
+| Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.5 M | fits |
+| PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, three slots: 0.3 to 0.7 M + 0.45 M | fits |
+| PQZ, one payee, opening token, both | 7.12 M + 47.22 M = 54.34 M | 1,748 B stored, three slots: 0.15 M + 2.97 M | about 57.5 M: fits, about 2.5 M left |
+| PQZ, one payee, opening token, C alone | 51.54 M with no auditor | the same | about 54.7 M: fits |
+| PQZ, taxed, no opening, no hidden fee, both | 7.70 M + 22.49 M | 0.3 M + 0.45 M | fits |
+| PQZ, taxed, no opening, hidden fee, two envelopes, both | 10.32 M + 48.76 M = 59.09 M | 0.1 M + 0.45 M | about 59.6 M: fits by about 0.4 M |
+| PQZ, taxed, opening token, no hidden fee, both | 7.41 M + 50.33 M = 57.74 M | 0.15 M + 2.97 M | **about 60.9 M: over 60 M** |
+| PQZ, taxed, opening token, no hidden fee, C alone | 54.75 M with no auditor | the same | about 57.9 M: fits |
+| PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.9 M | about 53.3 M: fits |
 | PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | does not fit 60 M; the proof nears `MAX_PROOF` 98,304 B (80,289 B today, about 15,266 B more per group) |
-| PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.35 M state | to measure; 2.7 M regular left |
+| PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.45 M state | to measure; 2.7 M regular left |
 | PQZ pool, merged hidden payout | 16,325,528 regular: 451,688 under 2^24 | the same; the room is about 7,000 B of calldata in all | **to measure; may not fit 2^24** |
 | PQZ `n2560-kmax16384`, `n2816-kmax65536`, opening token | 63.40 M and 73.32 M today | the same bytes | over 60 M today; those sets are for larger blocks |
 
@@ -614,8 +762,11 @@ by default. With it the SDK calls the entry of this spec, takes C's key and its 
 build read with the other keys (ARCH-POS-0015), refuses before proving what the contract would refuse (the steps of
 SAU-0004, the form not generated at the set, several payees on an opening token) and what does not fit the chain
 (SAU-0061), and returns the statements the payer must see (SAU-0040). After a refusal at the landing it reads and
-builds again on the same nonce, zero sends in between, as OPL-0005 states for the state's auditor. For C: `list` (the
-count and the new entries from state, from a given index) and `read` (one entry through the reader), and `disclose`.
+builds again on the same nonce, zero sends in between, as OPL-0005 states for the state's auditor. The SDK never fills C by itself, from an assignment, the
+token's list or a default. For the payee: a read of a received payment that returns its second auditor and whether
+the state's copy is present, from the two words in state, so B checks which C a payment named against its own
+request before it delivers. For C: `list` (the count and the new entries from state, from a given index) and `read`
+(one entry through the reader), and `disclose`.
 No gas figure in code: the rows are data (SAU-0074).
 
 <a id="SAU-0071"></a>**SAU-0071 — The payment request, the app cores, the CLI and the clients (PLANNED).** A payee
@@ -645,11 +796,29 @@ inputs. It refuses what the contract refuses, by the same names. A verdict under
 <a id="SAU-0074"></a>**SAU-0074 — Vectors, deployment and gas rows.** Known answers are generated, then checked, and
 read by every language: `smartcontracts/vectors/pqz/<set>/` and `pqz-pool/<set>/` (statements, proofs, openings with
 role 2, the seal guard's fingerprints, `id-digests.json` rows of the new ids), `zether/` and `zether-pool/`,
-`typed/typed_ops.json` (the new structs, with a non-zero unbound `relayer` and `feeRecipient`). No existing row
+`typed/typed_ops.json` (the new structs, with a non-zero unbound `relayer` and `feeRecipient`); disclosure vectors
+of the two new kinds; the `AUD2` sealed reference; the stored layouts of SAU-0038 per form, with the built
+readers' refusal of each. No existing row
 changes; a check proves the existing files byte-identical. Deployment: the new libraries and any new module enter the
 link closure, the env pins and the catalogue as a new release of each kind; every deployed contract is verified on
 the chain's explorer. Gas rows: one measured row per entry and form in `test/vectors/sdk_gas/`, the SDK's reference
 table and the per-chain fit table; the deploy's fit rows for the pool forms.
+
+<a id="SAU-0075"></a>**SAU-0075 — Order against the work in flight.** The contract freeze fixes entries, typehashes
+and storage, so L0 to L2 of both schemes land before it; the plan orders the tasks, this rule fixes what waits for
+what.
+
+- Bottom-up, each scheme apart: the cores first, with the PQZ full gate once on the final core tree (every later
+  core edit, the gate's relation counts among them, pulled forward); then the contracts, after the size probe of
+  SAU-0037 and the owner's word on it; then signers, SDK and node.
+- "As its twin" rests on parts of the auditor-by-sender spec that are SPECIFIED and not built (its Tasks 3 to 7:
+  node verdicts and routes, readers, SDK). The node rows, the readers and the SDK option of this spec are built on
+  those, not before them.
+- C's Zether reader is built on the Zether auditor reader, which exists only in the Zether pool's CLI layer; it
+  waits until that layer is in `dev`.
+- The PQZ SDK part and the verifier-service rows wait for the PQZ pool's second SDK part, which changes the same
+  verifier files, to be in `dev`.
+- L5 to L7 are frames and wait for nothing here.
 
 ## 10. The other families — PLANNED
 
@@ -698,7 +867,8 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
 8. **Modes.** Every row of SAU-0003 on a token of each mode, lands or is refused as the table says; `FULL` with
    `A = 0` refused; with `A = 1` every test of the auditor-by-sender spec's list, version and flag still passes at
    the new entry.
-9. **Record, list and views.** Every landing writes the record word and appends to C's list exactly once; no built
+9. **Record, list and views.** Every landing writes the two record words and appends to C's list exactly once,
+   the `index` in the meta word answering `ref` in the list; no built
    entry writes either; the count and the indexes are dense and in landing order; C's copy and opening are read
    back from state alone after the transaction's calldata and logs are discarded (never lose ciphertext); the
    layout pins.
@@ -718,7 +888,36 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
     no form is silently absent.
 14. **Verifier service.** A payment with C passes with C's key at its version; refused with another key or version;
     a verdict of a built id refused at the new entry.
-15. **Pins.** Typehashes, selectors, storage layout, link closure, size gate, op prices, vectors read by every
+15. **Layouts and the required input** (SAU-0038). For each form: the stored bytes equal the layout; every reader
+    refuses, before its secret (a spy on the key object), when the second-auditor words are not supplied; **a built
+    reader, unchanged, given an entry of this spec** refuses at its own length test, on PQZ at one payee with C
+    alone (the built audited shape) and on Zether at `M = 5` (the length of six built legs without the form byte:
+    the control shows the collision, the stored form does not collide); the state's auditor's reader refuses an
+    entry with `stateCopy = 0`; a reader that derives the form from a length turns a case red; the named-field
+    views of a built form revert `EntryForm()` on an entry of this spec; every kind of the new `ZetherDisclosure`
+    answers a built entry as today and an entry with C by its layout.
+16. **Record mode.** Zether: the mode flipped on a pending direct call and by a relayer fails the proof; PQZ: the
+    same fails the signature and the binding; a value above 1 and the full record on a `COMPACT` token refused
+    `RecordModeUnsupported`. `M = 1` with a non-zero `decoyFee` refused, with 0 landed on a token whose
+    `minDecoyFee` is not 0.
+17. **Transcripts.** Mutants "commitment not absorbed" for `A_aud2_j`, for `a6` and for the opening kind's `A1`,
+    `A2`: each lets a copy or an opening of another amount verify and must turn a case red. The verifier refuses
+    `Y_a = O` with a non-zero `C_aud_j`, and a non-zero `A_aud_j` or `a4` with `A = 0`. The reference verifier of
+    `zether-prover` agrees with the Solidity one on every vector and every negative. PQZ: `(M, A)` are read from the
+    statement's words before the length is compared.
+18. **Seeds and guards.** `SeedReused` on one seed with another C, another C key version and another C opening
+    KEM key; the payout's parent seed differs when only C or its version differs; a repeated RNG repeats a Zether
+    salt only for a byte-identical build, `Y_c` and `payId` included.
+19. **Two steps.** Step B after C's key moved, and after the payee's: refused, nothing consumed, landed when proved
+    again for the current versions; `KeyReused` at step B over the three keys; the built step B and the built taxed
+    step B on a record with C, and step B with C on a record without: `PoolStepForm()`; no second-auditor word,
+    list entry or event after step A alone, all three after step B.
+20. **The excepted class.** With no proof available C's tool returns `ProofUnavailable` and uses no secret; with a
+    proof from the log or from the payer that verifies against the statement rebuilt from state it reads; with a
+    proof for another statement it refuses; the payment lands on a token whose proof store is `NONE`.
+21. **Opt-out marks.** A payment with `A = 0` on an `OPTIONAL` token is marked by the new entry exactly as by the
+    built one, also when C is the shared auditor; `auditorCheck ≠ 0` with `A = 0` refused.
+22. **Pins.** Typehashes, selectors, storage layout, link closure, size gate, op prices, vectors read by every
     client.
 
 ## 12. Threats
@@ -736,6 +935,9 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
 | C is flooded with entries it never agreed to | the sender pays a slot each; C reads past them; an entry obliges C to nothing (SAU-0034) |
 | A named C breaks a pool payer's anonymity | stated to the payer before it proves; the private way offered (SAU-0005) |
 | C reads more than its payment | one C per payment and only its copies; never the list, the balance or another entry. On several payees it reads the decoys, on an opening token's taxed payment the tax: stated (SAU-0002) |
+| A reader takes an entry with C for a built entry, or C's copy for the state's | the second-auditor words a required input of every reader; layouts per form; stored forms the built length tests refuse (SAU-0038); two readers by role (SAU-0006) |
+| The record mode is flipped on a pending payment | bound by the proof on both schemes (SAU-0010, SAU-0030) |
+| A step-A record made with C is paid out without C's copy | every consumer of a step-A record refuses the other form (SAU-0033) |
 | A reorganisation takes the payment back after C acted | C acts on a final block only (SAU-0042) |
 | A forced transfer after the payment | public state C reads itself; not shown as an amount to C (SAU-0042) |
 
@@ -766,8 +968,18 @@ and not one of its parties (SAU-0004 step 4, SAU-0006).
      the alternative (SAU-0010).
   2. The taxed payment gives C the payee's leg only (SAU-0002); on an opening token C still reads the tax, because
      it holds the group's seed (SAU-0024).
-  3. A list per C in state, one slot a payment (SAU-0034).
-  4. The record mode as a signed named field of one entry (SAU-0030).
+  3. A list per C in state and two record words, three slots a payment (SAU-0034).
+  4. The record mode as a named field of one entry, bound by the proof (SAU-0030); on Zether by an op tag per
+     mode, as built.
+  5. One PQZ transfer entry for tokens with and without the opening, its split fields named and refused where they
+     do not belong, instead of two entries: size (SAU-0030).
+  6. Stored forms that the built length tests refuse (a count byte with its top bit set; a form byte after the
+     Zether salt), as the second guard beside the required record words (SAU-0038).
+  7. On Zether C's key is taken from the registry, else from the token's list entry of that UA, else from the
+     shared line (SAU-0004 step 2), so that a listed auditor can be C.
+  8. A payment to one payee takes no decoy fee (SAU-0003).
+  9. On a token whose proof store is `NONE` a payment with C on the excepted key class still lands; C needs the
+     proof from the payer (SAU-0040).
 - One C per payment with a copy of every leg on several payees; C may stand alone; no token switch against C
   (SAU-0036); `S_AUD2` = 1 / 2 / 2 / 2 from the accepted hint counts, and no taxed form with both auditors at
   `n2048-kmax1024` (SAU-0021); no auditor link and no payer for C on a pool payout (SAU-0005); no envelope to C; the
@@ -777,7 +989,7 @@ and not one of its parties (SAU-0004 step 4, SAU-0006).
 
 ## 14. Open questions for the owner
 
-1. **The taxed payment on an opening token with both auditors is about 60.8 M at the default set, over a 60 M block**
+1. **The taxed payment on an opening token with both auditors is about 60.9 M at the default set, over a 60 M block**
    (SAU-0060); with C alone it fits. Recommended: build it and refuse it by name where the chain's block is too
    small, as the form with a hidden fee is today; the measured figure comes back before the freeze.
 2. **The merged pool payout has 451,688 gas under 2^24 today.** Recommended: measure with C first; if it does not
