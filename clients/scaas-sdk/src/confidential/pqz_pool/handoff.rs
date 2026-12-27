@@ -240,6 +240,7 @@ pub(crate) async fn request_auth(
     })
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Authorizes the verifier request of an own hidden deposit's step 2 that a submitter holds as a job without one (`handoff`, off
     /// the node; PQP-0104), for `req.signer`, the depositor: the five fields the submitter attaches. No job is read or sent here and

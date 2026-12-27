@@ -33,7 +33,6 @@ use crate::*;
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
 use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
-use scaas_sdk::account::smart::*;
 use scaas_sdk::account::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::confidential::*;
@@ -23241,6 +23240,7 @@ const _: fn() = || {
         let _: Option<scaas_sdk::config::L1Fee> = ChainProfile.l1_fee;
         let _: Vec<String> = ChainProfile.disabled_kinds;
         let _: bool = ChainProfile.pinned_reads;
+        let _: Vec<scaas_sdk::config::PqzSignerConfig> = ChainProfile.pqz_signers;
     }
     {
         let CheckedInvoice = None::<scaas_sdk::tax::invoice::CheckedInvoice>.unwrap();
@@ -23401,6 +23401,19 @@ const _: fn() = || {
             let _: String = account;
             let _: String = chain;
             let _: Vec<scaas_sdk::wallet::HistoryItem> = items;
+        }
+        scaas_sdk::events::Event::PqzAnonNoteChanged {
+            account,
+            chain,
+            token,
+            note,
+            change,
+        } => {
+            let _: String = account;
+            let _: String = chain;
+            let _: String = token;
+            let _: scaas_sdk::confidential::PqzAnonNoteId = note;
+            let _: scaas_sdk::events::PqzAnonNoteChange = change;
         }
         scaas_sdk::events::Event::StateChanged { rev } => {
             let _: u64 = rev;
@@ -24124,6 +24137,14 @@ const _: fn() = || {
         let _: String = PqzAccountOp.value;
         let _: scaas_sdk::wallet::Envelope = PqzAccountOp.envelope;
     }
+    match None::<scaas_sdk::confidential::PqzAnonNoteId>.unwrap() {
+        scaas_sdk::confidential::PqzAnonNoteId::Deposit { deposit_no } => {
+            let _: u64 = deposit_no;
+        }
+        scaas_sdk::confidential::PqzAnonNoteId::Leaf { index } => {
+            let _: u32 = index;
+        }
+    }
     {
         let PqzBalance = None::<scaas_sdk::confidential::PqzBalance>.unwrap();
         let _: String = PqzBalance.amount;
@@ -24162,6 +24183,14 @@ const _: fn() = || {
         let _: String = PqzShield.to_ua;
         let _: String = PqzShield.amount;
         let _: scaas_sdk::wallet::Envelope = PqzShield.envelope;
+    }
+    {
+        let PqzSignerConfig = None::<scaas_sdk::config::PqzSignerConfig>.unwrap();
+        let _: String = PqzSignerConfig.ua;
+        let _: Vec<scaas_sdk::config::EndpointConfig> = PqzSignerConfig.endpoints;
+        let _: Option<u32> = PqzSignerConfig.sig_max;
+        let _: Option<u64> = PqzSignerConfig.request_max_secs;
+        let _: Option<u64> = PqzSignerConfig.valid_max_secs;
     }
     {
         let PqzTaxChange = None::<scaas_sdk::confidential::PqzTaxChange>.unwrap();
@@ -24275,6 +24304,7 @@ const _: fn() = || {
         let _: String = PqzTransfer.amount;
         let _: u64 = PqzTransfer.valid_until_block;
         let _: scaas_sdk::wallet::Envelope = PqzTransfer.envelope;
+        let _: Option<String> = PqzTransfer.rebuilds;
     }
     {
         let PqzTransferMulti = None::<scaas_sdk::confidential::PqzTransferMulti>.unwrap();
@@ -24288,6 +24318,7 @@ const _: fn() = || {
         let _: String = PqzTransferMulti.decoy_fee;
         let _: u64 = PqzTransferMulti.valid_until_block;
         let _: scaas_sdk::wallet::Envelope = PqzTransferMulti.envelope;
+        let _: Option<String> = PqzTransferMulti.rebuilds;
     }
     {
         let PqzUnshield = None::<scaas_sdk::confidential::PqzUnshield>.unwrap();
@@ -27740,6 +27771,8 @@ impl SseDecode for scaas_sdk::config::ChainProfile {
         let mut var_l1Fee = <Option<scaas_sdk::config::L1Fee>>::sse_decode(deserializer);
         let mut var_disabledKinds = <Vec<String>>::sse_decode(deserializer);
         let mut var_pinnedReads = <bool>::sse_decode(deserializer);
+        let mut var_pqzSigners =
+            <Vec<scaas_sdk::config::PqzSignerConfig>>::sse_decode(deserializer);
         return scaas_sdk::config::ChainProfile {
             key: var_key,
             family: var_family,
@@ -27765,6 +27798,7 @@ impl SseDecode for scaas_sdk::config::ChainProfile {
             l1_fee: var_l1Fee,
             disabled_kinds: var_disabledKinds,
             pinned_reads: var_pinnedReads,
+            pqz_signers: var_pqzSigners,
         };
     }
 }
@@ -28127,19 +28161,35 @@ impl SseDecode for scaas_sdk::events::Event {
                 };
             }
             10 => {
+                let mut var_account = <String>::sse_decode(deserializer);
+                let mut var_chain = <String>::sse_decode(deserializer);
+                let mut var_token = <String>::sse_decode(deserializer);
+                let mut var_note =
+                    <scaas_sdk::confidential::PqzAnonNoteId>::sse_decode(deserializer);
+                let mut var_change =
+                    <scaas_sdk::events::PqzAnonNoteChange>::sse_decode(deserializer);
+                return scaas_sdk::events::Event::PqzAnonNoteChanged {
+                    account: var_account,
+                    chain: var_chain,
+                    token: var_token,
+                    note: var_note,
+                    change: var_change,
+                };
+            }
+            11 => {
                 let mut var_rev = <u64>::sse_decode(deserializer);
                 return scaas_sdk::events::Event::StateChanged { rev: var_rev };
             }
-            11 => {
+            12 => {
                 return scaas_sdk::events::Event::ProfileIndexMismatch;
             }
-            12 => {
+            13 => {
                 return scaas_sdk::events::Event::ProfileRollback;
             }
-            13 => {
+            14 => {
                 return scaas_sdk::events::Event::ProfileDamaged;
             }
-            14 => {
+            15 => {
                 return scaas_sdk::events::Event::ProfileKeychainStale;
             }
             _ => {
@@ -29399,6 +29449,20 @@ impl SseDecode for Vec<scaas_sdk::confidential::PqzLeg> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<scaas_sdk::confidential::PqzLeg>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<scaas_sdk::config::PqzSignerConfig> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<scaas_sdk::config::PqzSignerConfig>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -31052,6 +31116,41 @@ impl SseDecode for scaas_sdk::confidential::PqzAccountOp {
     }
 }
 
+impl SseDecode for scaas_sdk::events::PqzAnonNoteChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => scaas_sdk::events::PqzAnonNoteChange::Received,
+            1 => scaas_sdk::events::PqzAnonNoteChange::Revoked,
+            2 => scaas_sdk::events::PqzAnonNoteChange::Excluded,
+            _ => unreachable!("Invalid variant for PqzAnonNoteChange: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::confidential::PqzAnonNoteId {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_depositNo = <u64>::sse_decode(deserializer);
+                return scaas_sdk::confidential::PqzAnonNoteId::Deposit {
+                    deposit_no: var_depositNo,
+                };
+            }
+            1 => {
+                let mut var_index = <u32>::sse_decode(deserializer);
+                return scaas_sdk::confidential::PqzAnonNoteId::Leaf { index: var_index };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for scaas_sdk::confidential::PqzBalance {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -31138,6 +31237,24 @@ impl SseDecode for scaas_sdk::confidential::PqzShield {
             to_ua: var_toUa,
             amount: var_amount,
             envelope: var_envelope,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::config::PqzSignerConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_ua = <String>::sse_decode(deserializer);
+        let mut var_endpoints = <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
+        let mut var_sigMax = <Option<u32>>::sse_decode(deserializer);
+        let mut var_requestMaxSecs = <Option<u64>>::sse_decode(deserializer);
+        let mut var_validMaxSecs = <Option<u64>>::sse_decode(deserializer);
+        return scaas_sdk::config::PqzSignerConfig {
+            ua: var_ua,
+            endpoints: var_endpoints,
+            sig_max: var_sigMax,
+            request_max_secs: var_requestMaxSecs,
+            valid_max_secs: var_validMaxSecs,
         };
     }
 }
@@ -31395,6 +31512,7 @@ impl SseDecode for scaas_sdk::confidential::PqzTransfer {
         let mut var_amount = <String>::sse_decode(deserializer);
         let mut var_validUntilBlock = <u64>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
+        let mut var_rebuilds = <Option<String>>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzTransfer {
             signer: var_signer,
             chain: var_chain,
@@ -31405,6 +31523,7 @@ impl SseDecode for scaas_sdk::confidential::PqzTransfer {
             amount: var_amount,
             valid_until_block: var_validUntilBlock,
             envelope: var_envelope,
+            rebuilds: var_rebuilds,
         };
     }
 }
@@ -31422,6 +31541,7 @@ impl SseDecode for scaas_sdk::confidential::PqzTransferMulti {
         let mut var_decoyFee = <String>::sse_decode(deserializer);
         let mut var_validUntilBlock = <u64>::sse_decode(deserializer);
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
+        let mut var_rebuilds = <Option<String>>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzTransferMulti {
             signer: var_signer,
             chain: var_chain,
@@ -31433,6 +31553,7 @@ impl SseDecode for scaas_sdk::confidential::PqzTransferMulti {
             decoy_fee: var_decoyFee,
             valid_until_block: var_validUntilBlock,
             envelope: var_envelope,
+            rebuilds: var_rebuilds,
         };
     }
 }
@@ -38726,6 +38847,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::ChainProfil
             self.0.l1_fee.into_into_dart().into_dart(),
             self.0.disabled_kinds.into_into_dart().into_dart(),
             self.0.pinned_reads.into_into_dart().into_dart(),
+            self.0.pqz_signers.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -39282,13 +39404,28 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::Event> {
                 items.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            scaas_sdk::events::Event::PqzAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note,
+                change,
+            } => [
+                10.into_dart(),
+                account.into_into_dart().into_dart(),
+                chain.into_into_dart().into_dart(),
+                token.into_into_dart().into_dart(),
+                note.into_into_dart().into_dart(),
+                change.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             scaas_sdk::events::Event::StateChanged { rev } => {
-                [10.into_dart(), rev.into_into_dart().into_dart()].into_dart()
+                [11.into_dart(), rev.into_into_dart().into_dart()].into_dart()
             }
-            scaas_sdk::events::Event::ProfileIndexMismatch => [11.into_dart()].into_dart(),
-            scaas_sdk::events::Event::ProfileRollback => [12.into_dart()].into_dart(),
-            scaas_sdk::events::Event::ProfileDamaged => [13.into_dart()].into_dart(),
-            scaas_sdk::events::Event::ProfileKeychainStale => [14.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileIndexMismatch => [12.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileRollback => [13.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileDamaged => [14.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileKeychainStale => [15.into_dart()].into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -41445,6 +41582,55 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::PqzAc
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::PqzAnonNoteChange> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::events::PqzAnonNoteChange::Received => 0.into_dart(),
+            scaas_sdk::events::PqzAnonNoteChange::Revoked => 1.into_dart(),
+            scaas_sdk::events::PqzAnonNoteChange::Excluded => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::events::PqzAnonNoteChange>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::events::PqzAnonNoteChange>>
+    for scaas_sdk::events::PqzAnonNoteChange
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::events::PqzAnonNoteChange> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzAnonNoteId> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::confidential::PqzAnonNoteId::Deposit { deposit_no } => {
+                [0.into_dart(), deposit_no.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::confidential::PqzAnonNoteId::Leaf { index } => {
+                [1.into_dart(), index.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::confidential::PqzAnonNoteId>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::PqzAnonNoteId>>
+    for scaas_sdk::confidential::PqzAnonNoteId
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::PqzAnonNoteId> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzBalance> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -41576,6 +41762,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::PqzSh
     for scaas_sdk::confidential::PqzShield
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::PqzShield> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::PqzSignerConfig> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.ua.into_into_dart().into_dart(),
+            self.0.endpoints.into_into_dart().into_dart(),
+            self.0.sig_max.into_into_dart().into_dart(),
+            self.0.request_max_secs.into_into_dart().into_dart(),
+            self.0.valid_max_secs.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::config::PqzSignerConfig>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::config::PqzSignerConfig>>
+    for scaas_sdk::config::PqzSignerConfig
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::config::PqzSignerConfig> {
         self.into()
     }
 }
@@ -41898,6 +42108,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzTr
             self.0.amount.into_into_dart().into_dart(),
             self.0.valid_until_block.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
+            self.0.rebuilds.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -41927,6 +42138,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzTr
             self.0.decoy_fee.into_into_dart().into_dart(),
             self.0.valid_until_block.into_into_dart().into_dart(),
             self.0.envelope.into_into_dart().into_dart(),
+            self.0.rebuilds.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -47854,6 +48066,7 @@ impl SseEncode for scaas_sdk::config::ChainProfile {
         <Option<scaas_sdk::config::L1Fee>>::sse_encode(self.l1_fee, serializer);
         <Vec<String>>::sse_encode(self.disabled_kinds, serializer);
         <bool>::sse_encode(self.pinned_reads, serializer);
+        <Vec<scaas_sdk::config::PqzSignerConfig>>::sse_encode(self.pqz_signers, serializer);
     }
 }
 
@@ -48139,21 +48352,35 @@ impl SseEncode for scaas_sdk::events::Event {
                 <String>::sse_encode(chain, serializer);
                 <Vec<scaas_sdk::wallet::HistoryItem>>::sse_encode(items, serializer);
             }
-            scaas_sdk::events::Event::StateChanged { rev } => {
+            scaas_sdk::events::Event::PqzAnonNoteChanged {
+                account,
+                chain,
+                token,
+                note,
+                change,
+            } => {
                 <i32>::sse_encode(10, serializer);
+                <String>::sse_encode(account, serializer);
+                <String>::sse_encode(chain, serializer);
+                <String>::sse_encode(token, serializer);
+                <scaas_sdk::confidential::PqzAnonNoteId>::sse_encode(note, serializer);
+                <scaas_sdk::events::PqzAnonNoteChange>::sse_encode(change, serializer);
+            }
+            scaas_sdk::events::Event::StateChanged { rev } => {
+                <i32>::sse_encode(11, serializer);
                 <u64>::sse_encode(rev, serializer);
             }
             scaas_sdk::events::Event::ProfileIndexMismatch => {
-                <i32>::sse_encode(11, serializer);
-            }
-            scaas_sdk::events::Event::ProfileRollback => {
                 <i32>::sse_encode(12, serializer);
             }
-            scaas_sdk::events::Event::ProfileDamaged => {
+            scaas_sdk::events::Event::ProfileRollback => {
                 <i32>::sse_encode(13, serializer);
             }
-            scaas_sdk::events::Event::ProfileKeychainStale => {
+            scaas_sdk::events::Event::ProfileDamaged => {
                 <i32>::sse_encode(14, serializer);
+            }
+            scaas_sdk::events::Event::ProfileKeychainStale => {
+                <i32>::sse_encode(15, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -49123,6 +49350,16 @@ impl SseEncode for Vec<scaas_sdk::confidential::PqzLeg> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <scaas_sdk::confidential::PqzLeg>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<scaas_sdk::config::PqzSignerConfig> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <scaas_sdk::config::PqzSignerConfig>::sse_encode(item, serializer);
         }
     }
 }
@@ -50372,6 +50609,42 @@ impl SseEncode for scaas_sdk::confidential::PqzAccountOp {
     }
 }
 
+impl SseEncode for scaas_sdk::events::PqzAnonNoteChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                scaas_sdk::events::PqzAnonNoteChange::Received => 0,
+                scaas_sdk::events::PqzAnonNoteChange::Revoked => 1,
+                scaas_sdk::events::PqzAnonNoteChange::Excluded => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for scaas_sdk::confidential::PqzAnonNoteId {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::confidential::PqzAnonNoteId::Deposit { deposit_no } => {
+                <i32>::sse_encode(0, serializer);
+                <u64>::sse_encode(deposit_no, serializer);
+            }
+            scaas_sdk::confidential::PqzAnonNoteId::Leaf { index } => {
+                <i32>::sse_encode(1, serializer);
+                <u32>::sse_encode(index, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for scaas_sdk::confidential::PqzBalance {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -50426,6 +50699,17 @@ impl SseEncode for scaas_sdk::confidential::PqzShield {
         <String>::sse_encode(self.to_ua, serializer);
         <String>::sse_encode(self.amount, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::config::PqzSignerConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.ua, serializer);
+        <Vec<scaas_sdk::config::EndpointConfig>>::sse_encode(self.endpoints, serializer);
+        <Option<u32>>::sse_encode(self.sig_max, serializer);
+        <Option<u64>>::sse_encode(self.request_max_secs, serializer);
+        <Option<u64>>::sse_encode(self.valid_max_secs, serializer);
     }
 }
 
@@ -50600,6 +50884,7 @@ impl SseEncode for scaas_sdk::confidential::PqzTransfer {
         <String>::sse_encode(self.amount, serializer);
         <u64>::sse_encode(self.valid_until_block, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+        <Option<String>>::sse_encode(self.rebuilds, serializer);
     }
 }
 
@@ -50616,6 +50901,7 @@ impl SseEncode for scaas_sdk::confidential::PqzTransferMulti {
         <String>::sse_encode(self.decoy_fee, serializer);
         <u64>::sse_encode(self.valid_until_block, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+        <Option<String>>::sse_encode(self.rebuilds, serializer);
     }
 }
 
@@ -53441,7 +53727,6 @@ mod io {
     };
     use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
-    use scaas_sdk::account::smart::*;
     use scaas_sdk::account::*;
     use scaas_sdk::admin::*;
     use scaas_sdk::confidential::*;
@@ -53856,7 +54141,6 @@ mod web {
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
     use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
-    use scaas_sdk::account::smart::*;
     use scaas_sdk::account::*;
     use scaas_sdk::admin::*;
     use scaas_sdk::confidential::*;

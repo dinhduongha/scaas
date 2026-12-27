@@ -72,6 +72,7 @@ fn kind_of(kind: u8) -> Result<Kind, SdkError> {
     Kind::of(kind).ok_or(SdkError::Internal)
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Receives for Pqz {
     const FAMILY: u8 = FAMILY;
     const PENDING: u8 = Kind::Published as u8;
@@ -265,6 +266,7 @@ async fn index(
 }
 
 /// A UA's payment KEM versions and what each is for on one chain.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonVersions {
@@ -389,6 +391,7 @@ async fn view_request(
     Ok(out)
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
     /// on a UA without it; with a published or pending request of the token under another version, its republication. Nothing is

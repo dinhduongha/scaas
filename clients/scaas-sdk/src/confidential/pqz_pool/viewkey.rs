@@ -318,6 +318,7 @@ pub enum PqzAnonVersionUse {
 }
 
 /// A registered version and its use.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -377,6 +378,7 @@ impl std::fmt::Debug for PqzAnonViewKey {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl PqzAnonViewKey {
     pub fn scope(&self) -> PqzAnonViewScope {
         self.scope.clone()
@@ -586,6 +588,7 @@ async fn confirm(sdk: &Sdk, v: &PqzAnonViewKey, check: &str) -> Result<(), SdkEr
     Ok(())
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
     /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,

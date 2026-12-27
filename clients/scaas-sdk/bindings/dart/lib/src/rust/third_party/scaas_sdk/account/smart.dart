@@ -28,9 +28,6 @@ Future<String> smartAccountAddress({
   guardian: guardian,
 );
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Prepared >>>
-abstract class ArcPrepared implements RustOpaqueInterface {}
-
 @freezed
 sealed class SmartCall with _$SmartCall {
   const SmartCall._();

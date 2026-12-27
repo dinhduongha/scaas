@@ -62,6 +62,7 @@ pub(crate) struct Publishes<'a> {
 }
 
 /// What a pool's receiving calls do their own way.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub(crate) trait Receives:
     Family<Name: Send + Sync, Key: Send + Sync> + Send + Sync + Sized
 {
@@ -511,6 +512,7 @@ pub(crate) struct Me<'a, F: Receives> {
     pub pool_at: Shelf<'a, F>,
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl<'a, F: Receives> Me<'a, F> {
     pub(crate) async fn of(
         sdk: &'a Arc<Sdk>,

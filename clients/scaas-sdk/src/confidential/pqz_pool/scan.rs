@@ -90,6 +90,7 @@ pub enum PqzAnonAmount {
 }
 
 /// A note's identity in its pool (PQP-0112): its deposit's number, or a change's leaf index.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -163,6 +164,7 @@ pub enum PqzAnonOwes {
 }
 
 /// A spend on a note's line.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -176,6 +178,7 @@ pub struct PqzAnonSpend {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -1303,6 +1306,7 @@ pub(crate) async fn notes(on: &On<'_>) -> Result<PqzAnonNotes, SdkError> {
     })
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Scans the PQZ pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (PQP-0116's scanning
     /// row, PQP-0092): the notes and their states (PQP-0117). `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`,
