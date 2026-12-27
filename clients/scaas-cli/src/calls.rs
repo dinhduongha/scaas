@@ -375,11 +375,20 @@ pub const OWN: &[(&str, &[&str])] = &[
     ("admin zether-anon-set-asp-root", &["own_account"]),
 ];
 
-/// The other flags of those commands whose value names a payment.
-const PAYMENT_FLAGS: &[(&str, &[&str])] = &[(
-    "confidential zether-tax-invoice",
-    &["amount", "tax_amount", "pay_no"],
-)];
+/// The other flags whose value names a payment, or an amount the pool hides.
+const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
+    (
+        "confidential zether-tax-invoice",
+        &["amount", "tax_amount", "pay_no"],
+    ),
+    ("confidential zether-anon-deposit-hidden", &["amount"]),
+    ("confidential zether-anon-withdraw", &["change"]),
+    (
+        "confidential zether-anon-withdraw-hidden",
+        &["amount", "change"],
+    ),
+    ("op revise", &["change", "payout"]),
+];
 
 /// The commands whose answer's type holds an invoice's `salt`: written to a new file (`--out-file <file>`) or, asked for by
 /// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt.

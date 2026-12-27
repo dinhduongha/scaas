@@ -50,7 +50,7 @@ const SIM_REFUSED: OpState = OpState::InFlight {
 };
 /// How long a command waits for its operation's send to be reported (as CLI-TUI-0009's bounded wait at quit).
 const SEND_WAIT_MS: u64 = 30_000;
-/// What `scaas commands` says of a flag whose value names a payment.
+/// What `scaas commands` says of a flag whose value names a payment or a hidden amount.
 const PROCESS_LIST: &str =
     "the machine's process list shows this flag's value while the command runs";
 /// What stands where a review's salt would.

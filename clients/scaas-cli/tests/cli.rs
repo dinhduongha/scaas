@@ -4593,6 +4593,11 @@ fn amount_flags_name_the_process_list() {
             "zether_tax_match" => vec!["credit", "meant"],
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
+            // the amounts the pool hides; a withdraw's own amount is public
+            "zether_anon_deposit_hidden" => vec!["amount"],
+            "zether_anon_withdraw_hidden" => vec!["amount", "change"],
+            "zether_anon_withdraw" => vec!["change"],
+            _ if sdk == "Op::revise" => vec!["change", "payout"],
             _ => vec![],
         }
     };
@@ -4611,12 +4616,13 @@ fn amount_flags_name_the_process_list() {
             assert!(flags.contains(&f.as_str()), "{sdk}: no flag {f}");
             assert!(note.as_str().unwrap().contains("process list"), "{sdk}");
             let file = format!("{f}_file");
-            let record = sdk != "Confidential::zether_tax_invoice";
+            let record =
+                !["change", "payout", "amount", "pay_no", "tax_amount"].contains(&f.as_str());
             assert_eq!(flags.contains(&file.as_str()), record, "{sdk}: {file}");
             noted += 1;
         }
     }
-    assert_eq!(noted, 10);
+    assert_eq!(noted, 16);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
