@@ -171,6 +171,7 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 162 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
             case 163 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
             case 164 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 165 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -674,6 +675,9 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             }
             case SdkException.Rpc x -> {
                 buf.putInt(164);
+            }
+            case SdkException.PayEnvelopeNoKey x -> {
+                buf.putInt(165);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

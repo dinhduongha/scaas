@@ -18,8 +18,18 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `ua-rs`'s record type of the list (ZAP-0074), under the UA's scope
 pub(super) const KIND: u8 = 4;
 
+/// A listed payment KEM version and what it is for this wallet.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ZetherAnonVersion {
+    pub version: u64,
+    pub used: ZetherAnonVersionUse,
+}
+
 /// What a listed version is for this wallet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonVersionUse {
     /// to this token of the chain; `point` the block its key landed at (absent when the logs are not served) and `earlier`
     /// the shared versions listed before it, under which the token may have received: display data alone
@@ -259,14 +269,14 @@ impl Held {
     }
 
     /// What each version `listed` on `chain_uid` is.
-    pub(crate) fn uses(&self, chain_uid: &W, listed: &Listed) -> Vec<(u64, ZetherAnonVersionUse)> {
+    pub(crate) fn uses(&self, chain_uid: &W, listed: &Listed) -> Vec<ZetherAnonVersion> {
         listed
             .versions
             .iter()
             .map(|v| {
                 let mut rows = self.rows.iter().filter(|r| r.version == *v).peekable();
                 let any = rows.peek().is_some();
-                let what = match rows.find(|r| r.chain_uid == *chain_uid) {
+                let used = match rows.find(|r| r.chain_uid == *chain_uid) {
                     Some(r) => ZetherAnonVersionUse::Dedicated {
                         token: hex(&r.token),
                         point: r.point,
@@ -278,7 +288,7 @@ impl Held {
                     }
                     None => ZetherAnonVersionUse::Unconfirmed,
                 };
-                (*v, what)
+                ZetherAnonVersion { version: *v, used }
             })
             .collect()
     }

@@ -48,6 +48,11 @@
 //!   (`taxedCredit`, read by [`taxed_credit`]) is named by its own `pendingSeq`: `indexWords` is the one word of
 //!   `taxedCredits[ua][pendingSeq]`, the `entryRef` everything else is checked against, 0 for any other credit (then no more
 //!   words). The sender's payment (`taxedSent`, read by [`taxed_sent`]) is named by its `sendCounter`, as `recoverTransfer`.
+//! - an auditor's read of an entry (`auditorRead`; ABS-0016, ZTX-0032), ordinary or taxed: the entry with its two auditor words
+//!   and the key they name as above, and `taxWords` the three words of `taxedEntries[entryRef]`, always given: three zeros for
+//!   an ordinary transfer. A tax record is held to the entry (its reference, `fromUA`, `sendCounter`, its form), and the key
+//!   the entry records to this reader's, before any key use. The answer is every leg's amount or that it is above the
+//!   caller's bound, the recorded auditor and the tax record's public parts; no opening and no proof is made.
 //! - a taxed payment from the pool (ZPX-0012; [`POOL_TAX_LAYOUT`]), named by its `nf`: `creditWords` the word of
 //!   `poolTaxCredits[nf]`, `blob` its code (one `R_w` per leg), `taxWords` the six words of `poolTaxRecords[nf]`, `envelopeBlob`
 //!   when it has an envelope. `poolTaxed`: the reader's own leg, or none ([`Prepared::pool_taxed`] holds the public record alone);
@@ -218,6 +223,7 @@ pub const COMMANDS: &[&str] = &[
     "taxedSent",
     "poolTaxed",
     "poolTaxedCopies",
+    "auditorRead",
 ];
 
 const LOC: &[&str] = &[
@@ -335,6 +341,7 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
                 || has(&["nf", "creditWords", "blob", "taxWords", "envelopeBlob"])
                 || has(&["modes", "auditorKeyWords"])
         }
+        "auditorRead" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || field == "taxWords",
         "openDisclosure" => {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
         }
@@ -1134,9 +1141,8 @@ pub struct Taxed {
     leg: usize,
 }
 
-/// `taxedEntries[entry_ref]` from `taxWords` and `envelopeBlob`, against its entry `R`: the form and the auditor's flag are the
-/// record's own.
-fn taxed(v: &Value, entry_ref: &W, e: impl FnOnce(&TaxedEntry) -> R<Entry>) -> R<(Taxed, Entry)> {
+/// The three words of `taxedEntries[entry_ref]`, each at its slot.
+fn tax_words(v: &Value, entry_ref: &W) -> R<[W; 3]> {
     let base = map_slot(entry_ref, &ns("taxedEntries[V].envelopes")?);
     let words = slot_words(v, "taxWords")?;
     let [(s0, w), (s1, from), (s2, pay_id)] = words.as_slice() else {
@@ -1145,13 +1151,18 @@ fn taxed(v: &Value, entry_ref: &W, e: impl FnOnce(&TaxedEntry) -> R<Entry>) -> R
     if [*s0, *s1, *s2] != [base, add(&base, 1), add(&base, 2)] {
         return Err("`taxWords` start at taxedEntries[entryRef]".into());
     }
+    Ok([*w, *from, *pay_id])
+}
+
+/// The tax record of [`tax_words`].
+fn tax_record([w, from, pay_id]: &[W; 3]) -> R<TaxedEntry> {
     let tax_class = field_u64(w, "taxedEntries[V].taxClass")? as u8;
     let flags = field_u64(w, "taxedEntries[V].flags")?;
     if !(1..=MAX_TAX_CLASS).contains(&tax_class) || flags > 15 || w[..2] != [0; 2] {
         return Err("not a taxed payment's record".into());
     }
     let on = |f: u64| flags & f != 0;
-    let entry = TaxedEntry {
+    Ok(TaxedEntry {
         from_ua: *from,
         send_counter: field_u64(w, "taxedEntries[V].sendCounter")?,
         tax_class,
@@ -1160,17 +1171,34 @@ fn taxed(v: &Value, entry_ref: &W, e: impl FnOnce(&TaxedEntry) -> R<Entry>) -> R
         envelope_payee: on(4),
         envelope_tax: on(8),
         pay_id: *pay_id,
-    };
-    let e = e(&entry)?;
-    if e.entry_ref != *entry_ref || e.single || e.m != 2 + usize::from(entry.fee_leg) {
+    })
+}
+
+/// The record `t` at `entry_ref` is the entry `e`'s: its form and its auditor's flag.
+fn tax_record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
+    if e.entry_ref != *entry_ref || e.single || e.m != 2 + usize::from(t.fee_leg) {
         return Err("the record is not this taxed payment's".into());
     }
     for j in 0..e.m {
-        if (e.leg(j)?[3] != G::<B>::default()) != entry.auditor_on {
+        if (e.leg(j)?[3] != G::<B>::default()) != t.auditor_on {
             return Err("the record's copies are not its flag's".into());
         }
     }
-    let envelopes = envelopes_of(v, &w[12..], [entry.envelope_payee, entry.envelope_tax])?;
+    Ok(())
+}
+
+/// `taxedEntries[entry_ref]` from `taxWords` and `envelopeBlob`, against its entry `R`: the form and the auditor's flag are the
+/// record's own.
+fn taxed(v: &Value, entry_ref: &W, e: impl FnOnce(&TaxedEntry) -> R<Entry>) -> R<(Taxed, Entry)> {
+    let words = tax_words(v, entry_ref)?;
+    let entry = tax_record(&words)?;
+    let e = e(&entry)?;
+    tax_record_of(&entry, entry_ref, &e)?;
+    let envelopes = envelopes_of(
+        v,
+        &words[0][12..],
+        [entry.envelope_payee, entry.envelope_tax],
+    )?;
     let leg = 0;
     let t = Taxed {
         entry,
@@ -1178,6 +1206,47 @@ fn taxed(v: &Value, entry_ref: &W, e: impl FnOnce(&TaxedEntry) -> R<Entry>) -> R
         leg,
     };
     Ok((t, e))
+}
+
+/// Who an entry's record names, once it is the reader (`auditorRead`).
+#[derive(Clone)]
+struct ReadBy {
+    /// The shared auditor's epoch; none of a listed auditor.
+    epoch: Option<u64>,
+    /// The tax record, none of an ordinary transfer.
+    tax: Option<TaxedEntry>,
+}
+
+/// `auditorRead`'s checks of `e` for the reader `y`: the entry records this key, every leg has its copy, and the tax record,
+/// when there is one, is this entry's. Public data only.
+fn read_by(v: &Value, e: &Entry, y: &G<B>) -> R<ReadBy> {
+    let auditor = entry_auditor_key(v, e)?;
+    if field_u64(&wordf(v, "modes")?, "auditorMode")? == 0 || auditor != *y {
+        return Err("not the auditor of this entry".into());
+    }
+    for j in 0..e.m {
+        if e.leg(j)?[3] == G::<B>::default() {
+            return Err("a leg without the auditor's copy".into());
+        }
+    }
+    let words = tax_words(v, &e.entry_ref)?;
+    let tax = if words == [[0; 32]; 3] {
+        None
+    } else {
+        let t = tax_record(&words)?;
+        tax_record_of(&t, &e.entry_ref, e)?;
+        if (t.from_ua, t.send_counter) != (e.from, e.send_counter) {
+            return Err("the tax record is another payment's".into());
+        }
+        Some(t)
+    };
+    let epoch = if wordf(v, "entryAuditorUA")? == [0; 32] {
+        let meta = wordf(v, "entryAuditorMeta")?;
+        Some(field_u64(&meta, "entryAuditorEpoch[V]")?)
+    } else {
+        None
+    };
+    Ok(ReadBy { epoch, tax })
 }
 
 /// A receiver's credit by its `pendingSeq`: `None` when the index holds no taxed payment there.
@@ -1231,6 +1300,7 @@ pub struct Prepared {
     deposit: Option<PoolDeposit>,
     taxed: Option<Taxed>,
     pool_taxed: Option<PoolTaxed>,
+    read_by: Option<ReadBy>,
     /// `kemPkPayee`, `kemPkTax`: the recipients' KEM keys at the recorded versions, as `paymentKemAt` gives them.
     kem_pks: [Option<Vec<u8>>; 2],
     y_aud: G<B>,
@@ -1328,6 +1398,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         deposit: None,
         taxed: None,
         pool_taxed: None,
+        read_by: None,
         kem_pks: [None, None],
         y_aud: G::<B>::default(),
     };
@@ -1372,6 +1443,11 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
                     _ => return Err("not the receiver of this leg".into()),
                 }
             }
+            p.entry = Some(e);
+        }
+        "auditorRead" => {
+            let e = entry(v, chain_id, &chain_uid, &token)?;
+            p.read_by = Some(read_by(v, &e, y)?);
             p.entry = Some(e);
         }
         "taxedCredit" => {
@@ -1423,6 +1499,31 @@ fn bounded(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<Value> {
         Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"aboveBound": true})),
         Err(e) => Err(e),
     }
+}
+
+/// `auditorRead`'s answer: every leg's amount from its auditor copy, or that it is above the bound; a leg is never filled from
+/// another or from the tax rule. A leg's `toUA` is its stored key's; null for the leg of a hidden deposit into the pool.
+fn auditor_read(p: &Prepared, by: &ReadBy, k: &ZetherKey<B>, f: &Value) -> R<Value> {
+    let e = p.entry.as_ref().ok_or("no words")?;
+    let sink = crate::pool::h_pool(&p.chain_uid, &p.token);
+    let (mut uas, mut legs) = (Vec::new(), Vec::new());
+    for j in 0..e.m {
+        let [y_t, _, _, c, d] = e.leg(j)?;
+        // a hidden deposit's one leg pays the token's pool, which is no account
+        let ua = (y_t != sink).then(|| hx(&ua_of::<B>(&y_t)));
+        let mut leg = bounded(&Ciphertext { c, d }, k, f)?;
+        leg["toUA"] = json!(ua);
+        uas.push(ua);
+        legs.push(leg);
+    }
+    let tax = by.tax.as_ref().map(|t| {
+        json!({"taxClass": t.tax_class, "payer": hx(&t.from_ua), "payee": uas.first(), "taxAccount": uas.get(1),
+            "feePayee": uas.get(2), "payId": hx(&t.pay_id)})
+    });
+    Ok(
+        json!({"entryRef": hx(&e.entry_ref), "fromUA": hx(&e.from), "sendCounter": e.send_counter, "single": e.single,
+        "auditor": {"ua": hx(&k.ua()), "epoch": by.epoch}, "legs": legs, "tax": tax}),
+    )
 }
 
 /// [`prepare`]'s command with the key `k` (the holder's or the auditor's): its JSON answer.
@@ -1519,6 +1620,9 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
         return Err("a taxed credit is read by `taxed_credit`".into());
     }
     let e = p.entry.as_ref().ok_or("no words")?;
+    if let Some(by) = &p.read_by {
+        return auditor_read(p, by, k, &f);
+    }
     let mut m = Map::new();
     chain(&mut m);
     m.insert("entry".into(), json!(hx(&e.record)));

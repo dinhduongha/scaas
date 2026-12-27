@@ -330,33 +330,6 @@ fn zether_token(rpc: &str, factory: &str, holder: &str) -> String {
     zether_token_of(rpc, factory, holder, ["2", "1", &z, &z, &off, &reg])
 }
 
-/// As [`zether_token`], of `[kind, features, admin, issuer, zetherPool, regulated]`.
-#[cfg(feature = "zether")]
-fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) -> String {
-    let [kind, features, admin, issuer, pool, reg] = of;
-    let z = format!("0x{}", "00".repeat(32));
-    let a = format!("0x{}", "00".repeat(20));
-    let cfg = format!(
-        "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
-         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
-         {pool}),0,{a},0,0,{reg})"
-    );
-    let init = cast(&[
-        "abi-encode",
-        "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,address,\
-         (address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,bytes32,bool,\
-         uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
-         (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,bytes32)))",
-        &cfg,
-    ]);
-    let sig = "createToken(uint8,uint64,bytes,bytes32)";
-    let salt = format!("0x{}", "5a".repeat(32));
-    let base = ["--rpc-url", rpc, factory, sig, kind, "1", &init, &salt];
-    let t = cast(&[&["call", "--from", DEPLOYER_ADDRESS][..], &base[..]].concat());
-    cast(&[&["send", "--private-key", DEPLOYER][..], &base[..]].concat());
-    format!("0x{}", &t[t.len() - 40..]).to_ascii_lowercase()
-}
-
 /// Plan T15's e2e (spec §9.1, §9.4): on `anvil` with the Zether stack (`DEPLOY_ZETHER=1`), the seed's Zether UAs of accounts
 /// 0 and 1 registered first through the SDK (plan T13; owner-approved T16-d), a `NORMAL_ZETHER` token created through the factory; the seed's EVM key shields 1234 to account
 /// 0's Zether UA and rolls it over, the Zether UA transfers 100 to account 1's (the proof over the reading layer's words,
@@ -3242,6 +3215,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
+        group: None,
+        attestation: None,
     };
     let value = |v: &str| ZetherAnonAmount::Value { amount: v.into() };
 
@@ -3290,6 +3265,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     pool_self_relay(&sdk, &seed, roll.await.unwrap(), 3_000_000).await;
     let doors = conf.zether_anon_relayers("anvil".into(), token.clone());
     let p = conf.zether_anon_deposit_hidden(ZetherAnonDepositHidden {
+        own_account: None,
+        own_link: None,
         seed: seed.clone(),
         account: 0,
         chain: "anvil".into(),
@@ -3299,7 +3276,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
-        relayer: doors.await.unwrap().remove(0),
+        relayer: Some(doors.await.unwrap().remove(0)),
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
@@ -3343,6 +3320,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     let doors = doors.await.unwrap();
     assert_eq!(doors[0].fee, PoolGate::FEE);
     let spend = |ua: &str, root, leg, to: &str, v: &str| ZetherAnonWithdraw {
+        own_account: None,
+        own_link: None,
         scan: scan_of(ua, None),
         note: ZetherAnonNoteRef::Root { root },
         position: root,
@@ -3384,6 +3363,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     // a hidden amount of the hidden deposit, read by its recipient alone
     let doors = conf.zether_anon_withdraw_relayers("anvil".into(), token.clone(), true);
     let p = conf.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
+        own_account: None,
+        own_link: None,
         scan: scan_of(&ua0, Some(0)),
         note: ZetherAnonNoteRef::Root {
             root: hidden[0].root,
@@ -3408,9 +3389,11 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     // the other own note taken back whole
     let before = units(&holder);
     let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        own_account: None,
         scan: scan_of(&me, None),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: mine[1].root },
+        value: "100".into(),
         valid_until_block: block() + 1000,
     });
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
@@ -3551,6 +3534,8 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         confirmed: None,
         valid_until_block: block() + 1000,
         dummy: false,
+        group: None,
+        attestation: None,
     });
     gate.lands(&sdk, "mtxPoolDepositPublic", p.await.unwrap())
         .await;
@@ -3597,9 +3582,11 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         (note.label, ZetherAnonNoteState::Excluded)
     );
     let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        own_account: None,
         scan: scan(),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: note.root },
+        value: "100".into(),
         valid_until_block: block() + 1000,
     });
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;

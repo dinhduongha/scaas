@@ -12,7 +12,7 @@
 //! attempt's is the operation's. No row holds the chosen change, a hidden payout or the wallet's UA. UNAUDITED.
 use super::pool::{free, json_bytes, open_set, spend, Door as _};
 use super::pool_deposit::{confirmed, strip, text, units, At, ZetherAnonRelayer, NAMED_ASP};
-use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_gas::PoolEntry;
 use super::pool_notes::{
     keep_paid, open, scanned_with_head, seal, Now, Paid, ZetherAnonNoteRef, ZetherAnonScanRequest,
 };
@@ -26,13 +26,15 @@ use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::line::{receiver_accepted, Receiver};
 use crate::op::follow;
-use crate::op::pool_door::{intent_id, relayers, status, Door, Job, Priced};
+use crate::op::pool_door::{intent_id, linked, own, relayers, status, Job, Priced, Way};
 use crate::op::row::{Ends, PoolAttempt, PoolRow};
 use crate::op::state::{self, Row};
 use crate::op::{
-    evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, KeyRef, Op, Prepared,
+    ReviewField, Source,
 };
 use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::wallet::ZetherPoolSpend;
 use serde_json::{json, Value};
@@ -48,6 +50,7 @@ crate::text::name_only!(ZetherAnonWithdraw, ZetherAnonWithdrawHidden, Choice);
 
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonLeg {
     /// public units to the recipient's public balance
     Public,
@@ -57,6 +60,7 @@ pub enum ZetherAnonLeg {
 
 /// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
@@ -71,7 +75,15 @@ pub struct ZetherAnonWithdraw {
     pub amount: String,
     /// the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
     /// attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+    #[serde(default)]
     pub relayers: Vec<ZetherAnonRelayer>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// under `CREATOR`: whom the change pays; none: the wallet itself
     #[serde(default)]
     pub payee: Option<AnonPayee>,
@@ -86,6 +98,7 @@ pub struct ZetherAnonWithdraw {
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
@@ -97,7 +110,15 @@ pub struct ZetherAnonWithdrawHidden {
     /// `Y_rcpt`, `0x` + 256 hex
     pub y_rcpt: String,
     pub amount: String,
+    #[serde(default)]
     pub relayers: Vec<ZetherAnonRelayer>,
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    #[serde(default)]
+    pub own_account: Option<String>,
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    #[serde(default)]
+    pub own_link: Option<ConfirmPayerLink>,
     /// the auditor's copy; absent, the token's mode decides
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
@@ -112,6 +133,7 @@ pub struct ZetherAnonWithdrawHidden {
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAttempt {
     /// the operation id its `submit` answered
@@ -146,6 +168,7 @@ impl core::fmt::Debug for ZetherAnonAttempt {
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawState {
     pub group: String,
@@ -491,11 +514,13 @@ struct Spend {
     association: Value,
 }
 
-/// Builds one attempt of the withdraw `c`: the first (`group` none), or the next of its group.
+/// Builds one attempt of the withdraw `c`: the first (`group` none), or the next of its group; for the user's `own` account where the
+/// person chose it, then no gateway is asked.
 async fn build(
     sdk: &Arc<Sdk>,
     mut c: Choice,
     group: Option<String>,
+    own: Option<Address>,
 ) -> Result<Arc<Prepared>, SdkError> {
     super::pool_srs::ready()?;
     if !offsets(sdk, &c.scan.chain)?.contains(&c.valid_blocks) {
@@ -542,7 +567,10 @@ async fn build(
         }
         None => None,
     };
-    let doors = relayers(sdk, at.chain, &at.token, priced).await?;
+    let doors = match own {
+        Some(_) => vec![],
+        None => relayers(sdk, at.chain, &at.token, priced).await?,
+    };
     let signer = KeyRef::Signed {
         signer: c.recipient.clone(),
     };
@@ -550,6 +578,27 @@ async fn build(
         .await?
         .with_quote(sdk, at.chain, &signer, at.token)
         .await?;
+    // CLI-SDK-0042: an entry no block takes is refused before the scan opens anything
+    let (delivery, link) = (c.request.is_some(), aud.link);
+    let (name, entry) = match &c.payout {
+        Payout::Hidden { .. } => (
+            "ZetherPoolWithdrawHiddenCtx",
+            PoolEntry::WithdrawHidden { delivery, link },
+        ),
+        Payout::Public(leg) => {
+            let zether = *leg == ZetherAnonLeg::Zether;
+            let entry = PoolEntry::Withdraw {
+                zether,
+                delivery,
+                link,
+            };
+            ("ZetherPoolWithdrawCtx", entry)
+        }
+        Payout::Taxed => return Err(SdkError::Argument),
+    };
+    let variants = entry.variants(&t.facts())?;
+    let op = (name, "zether");
+    reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;
     let (h, mut now) = scanned_with_head(sdk, &scan).await?;
     // --- and nothing asked from here: the head was read before the scan matched anything, whatever the note ---
     let mut head = now.head.take().ok_or(SdkError::Internal)?;
@@ -563,12 +612,18 @@ async fn build(
     // a store another scan moved on since: the head's read does not start where these pages end
     let follow = head.follow(&now.kept.leaves, position, deposit);
     follow.map_err(|_| SdkError::VaultFormat)?;
-    let door = match &group {
-        None => confirmed(doors, c.relayers.first().ok_or(SdkError::Argument)?)?,
-        Some(g) => doors
-            .into_iter()
-            .find(|d| g.free(&d.source, &head))
-            .ok_or(SdkError::NoFreeRelayer)?,
+    let way = match (own, &group) {
+        (Some(a), _) => Way::Own(a),
+        (None, None) => {
+            let first = c.relayers.first().ok_or(SdkError::Argument)?;
+            Way::Gateway(confirmed(doors, first)?)
+        }
+        (None, Some(g)) => Way::Gateway(
+            doors
+                .into_iter()
+                .find(|d| g.free(&d.source, &head))
+                .ok_or(SdkError::NoFreeRelayer)?,
+        ),
     };
     let live = live?;
     if c.position.is_some_and(|p| p != live.position) {
@@ -582,7 +637,7 @@ async fn build(
     let ((opening, v), None) = (own.next().ok_or(SdkError::Argument)?, own.next()) else {
         return Err(SdkError::Argument);
     };
-    let rest = c.amount.checked_add(door.fee);
+    let rest = c.amount.checked_add(way.fee());
     let rest = rest
         .and_then(|s| v.checked_sub(s))
         .ok_or(SdkError::Argument)?;
@@ -607,7 +662,7 @@ async fn build(
         &at,
         h,
         (&now, &head, &aud, copy),
-        (&c, &s, &door),
+        (&c, &s, &way),
         t.creator,
         until,
     )
@@ -628,20 +683,13 @@ async fn build(
         now,
         out,
         until,
-        door,
+        way,
         reads,
         signer,
         link: aud.link,
         copy,
         others,
-        facts: PoolFacts {
-            association: t.association,
-            creator: t.creator,
-            proof_system: t.proof_system,
-            compact: t.compact,
-            next_index: t.next_index,
-            deposit_count: t.deposit_count,
-        },
+        variants,
         group,
     })
 }
@@ -665,7 +713,7 @@ async fn prove(
     at: &At<'_>,
     h: ZetherPoolSpend,
     (now, head, aud, copy): (&Now, &HeadRoots, &Audited, Option<bool>),
-    (c, s, door): (&Choice, &Spend, &Door),
+    (c, s, way): (&Choice, &Spend, &Way),
     creator: bool,
     until: u64,
 ) -> Result<Value, SdkError> {
@@ -697,7 +745,7 @@ async fn prove(
         "args": {"domain": at.domain(), "creator": creator, "auditorLink": aud.link, "auditor": auditor,
             "index": s.position, "from": from, "pages": pages, "path": path.iter().map(|w| hex(w)).collect::<Vec<_>>(),
             "opening": s.opening, "association": s.association, "payout": payout, "recipient": c.recipient,
-            "amount": c.amount, "relayer": hex(&door.relayer), "fee": door.fee, "validUntilBlock": until,
+            "amount": c.amount, "relayer": hex(&way.relayer()), "fee": way.fee(), "validUntilBlock": until,
             "payee": c.request},
         "shown": shown,
     }));
@@ -720,7 +768,7 @@ struct Built<'a> {
     now: Now,
     out: Value,
     until: u64,
-    door: Door,
+    way: Way,
     reads: crate::op::Reads,
     signer: KeyRef,
     link: bool,
@@ -728,7 +776,7 @@ struct Built<'a> {
     copy: Option<bool>,
     /// the rows of other operations over this note that may still land
     others: Vec<Row>,
-    facts: PoolFacts,
+    variants: Vec<String>,
     group: Option<Group>,
 }
 
@@ -769,31 +817,21 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         key_index: alloy::primitives::U256::ZERO,
         target: None,
     };
-    let paid = (hex(&b.door.relayer), b.door.fee);
-    let relayer = ZetherAnonRelayer {
-        gateway: b.door.gateway,
-        relayer: paid.0.clone(),
-        fee: paid.1.to_string(),
+    let paid = (hex(&b.way.relayer()), b.way.fee());
+    let relayer = match &b.way {
+        Way::Gateway(d) => Some(ZetherAnonRelayer {
+            gateway: d.gateway,
+            relayer: paid.0.clone(),
+            fee: paid.1.to_string(),
+        }),
+        Way::Own(_) => None,
     };
     let none = Some((Value::Null, crate::op::NATIVE_EVM));
-    let p = Op::build(b.at.sdk, d, none, b.reads.with_door(b.door), None)?;
+    let p = Op::build(b.at.sdk, d, none, b.reads.by(b.way), None)?;
     let id = intent_id(&typed)?;
     if p.id() != id || text(v("/out")?, "digest")? != id {
         return Err(SdkError::Internal);
     }
-    let entry = match &b.c.payout {
-        Payout::Hidden { .. } => PoolEntry::WithdrawHidden {
-            delivery,
-            link: b.link,
-        },
-        Payout::Public(leg) => PoolEntry::Withdraw {
-            zether: *leg == ZetherAnonLeg::Zether,
-            delivery,
-            link: b.link,
-        },
-        Payout::Taxed => return Err(SdkError::Internal),
-    };
-    let variants = entry.variants(&b.facts)?;
     let of = |k: &str| Ok::<_, SdkError>(text(v("/out")?, k)?.to_owned());
     let (nf, leaf) = (of("nf")?, of("changeLeaf")?);
     let credit = match &b.c.payout {
@@ -830,9 +868,11 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
             n: u32::try_from(n).map_err(|_| SdkError::Internal)?,
             deliveries: b.now.cursor.delivery,
             roots: (of("root")?, of("aspRoot")?),
-            variants: variants.clone(),
+            variants: b.variants.clone(),
             dead: false,
         }),
+        signer: None,
+        variants: vec![],
     };
     let paid = match &b.c.request {
         Some(request) => Some((
@@ -847,8 +887,8 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         None => None,
     };
     let mut choice = b.c;
-    if !choice.relayers.contains(&relayer) {
-        choice.relayers.push(relayer);
+    if let Some(r) = relayer.filter(|r| !choice.relayers.contains(r)) {
+        choice.relayers.push(r);
     }
     choice.scan.asp = None;
     let kept = Kept {
@@ -857,7 +897,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         paid,
         tax: None,
     };
-    let set = p.t.gas_variants.set(variants).is_ok()
+    let set = p.t.gas_variants.set(b.variants).is_ok()
         && p.t.pool.set(row).is_ok()
         && p.t.choice.set(kept).is_ok();
     set.then_some(p).ok_or(SdkError::Internal)
@@ -865,20 +905,27 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
 
 /// The review's lines beside the statement's own fields: ZAP-0059's fee and links, ZAP-0052's warnings, ZAP-0075's payee.
 fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
-    let (c, d) = (&b.c, &b.door);
-    let fee = d.fee.to_string();
-    let covered = c.relayers.iter().any(|r| {
-        r.relayer.eq_ignore_ascii_case(&hex(&d.relayer)) && units(&r.fee).ok() == Some(d.fee)
-    });
-    let mut out = vec![
-        line("fee", &fee),
-        line(
-            "relayer.confirmation",
-            match covered {
-                true => "this relayer at this fee was confirmed",
-                false => "another relayer or another fee than the confirmed ones: confirm it again",
-            },
-        ),
+    let c = &b.c;
+    let mut out = vec![line("fee", &b.way.fee().to_string())];
+    match &b.way {
+        Way::Gateway(d) => {
+            let covered = c.relayers.iter().any(|r| {
+                r.relayer.eq_ignore_ascii_case(&hex(&d.relayer))
+                    && units(&r.fee).ok() == Some(d.fee)
+            });
+            out.push(line(
+                "relayer.confirmation",
+                match covered {
+                    true => "this relayer at this fee was confirmed",
+                    false => {
+                        "another relayer or another fee than the confirmed ones: confirm it again"
+                    }
+                },
+            ));
+        }
+        own => out.extend(own.lines(OWN_LINK)),
+    }
+    out.extend([
         field(
             "request.amount",
             &c.amount.to_string(),
@@ -893,11 +940,13 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
                 false => "the recipient, the amount, the relayer, the fee and the time",
             },
         ),
-        line(
+    ]);
+    if matches!(b.way, Way::Gateway(_)) {
+        out.push(line(
             "self-relay",
             "an own account that sends it is public: the chain ties that account to this withdrawal",
-        ),
-    ];
+        ));
+    }
     if let Some(copy) = b.copy {
         out.push(line("auditor", if copy { "include" } else { "omit" }));
     }
@@ -927,7 +976,7 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
             "the recipient made this note's deposit: the withdrawal ties the two",
         ));
     }
-    let whole = !hidden && c.amount.checked_add(d.fee) == Some(b.s.v);
+    let whole = !hidden && c.amount.checked_add(b.way.fee()) == Some(b.s.v);
     let source = match (whole, depositor) {
         (true, Some(_)) => b.now.label_source(&b.at.chain_uid, &b.at.token, &b.s.label),
         _ => None,
@@ -944,14 +993,29 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
     // one note, one nullifier: at most one of them and this one lands
     let others = others.map(|(i, r)| (format!("live.other.{i}"), r));
     for (name, r) in live.chain(others) {
-        let paid = r.pool.as_ref().and_then(|p| p.paid.as_ref());
-        let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
-        out.push(line(
-            &name,
-            &format!("still able to land: relayer {relayer}, fee {fee}"),
-        ));
+        out.push(line(&name, &able(r)?));
     }
     Ok(out)
+}
+
+/// What an own account's withdraw ties to it.
+const OWN_LINK: &str =
+    "this account sends it: the chain shows it beside this withdrawal, its nullifier and its payout, for good";
+
+/// The line of an attempt that may still land: whom it pays and how much, or the own account that sent it. One nullifier: a gateway
+/// given another attempt sees that account beside its client's.
+pub(super) fn able(r: &Row) -> Result<String, SdkError> {
+    let paid = r.pool.as_ref().and_then(|p| p.paid.as_ref());
+    let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
+    let paid = format!("still able to land: relayer {relayer}, fee {fee}");
+    let Some(who) = r.payer.as_deref().filter(|_| r.path == "self") else {
+        return Ok(paid);
+    };
+    let ties = "a gateway given another attempt can tie its client to that account";
+    Ok(match r.door {
+        Some(_) => format!("{paid}, sent by the own account {who}: {ties}"),
+        None => format!("still able to land: sent by the own account {who}, fee {fee}: {ties}"),
+    })
 }
 
 /// Adds to the review of a later attempt what each earlier live one pays and leaves, as sealed with it.
@@ -975,6 +1039,7 @@ pub(crate) async fn again(
     sdk: &Arc<Sdk>,
     op: &str,
     revise: Option<(Option<String>, Option<String>)>,
+    own: Option<Address>,
 ) -> Result<Arc<Prepared>, SdkError> {
     let row = state::row(sdk, op).await?;
     let group = attempt(&row).ok_or(SdkError::Argument)?.group.clone();
@@ -996,7 +1061,7 @@ pub(crate) async fn again(
             c.amount = units(&w)?;
         }
     }
-    let p = Box::pin(build(sdk, c, Some(group.clone()))).await?;
+    let p = Box::pin(build(sdk, c, Some(group.clone()), own)).await?;
     earlier(sdk, &group, &p).await?;
     Ok(p)
 }
@@ -1071,6 +1136,8 @@ struct First {
     recipient: String,
     amount: String,
     relayers: Vec<ZetherAnonRelayer>,
+    own_account: Option<String>,
+    own_link: Option<ConfirmPayerLink>,
     payee: Option<AnonPayee>,
     confirmed: Option<AnonPayeeTerms>,
     change: Option<String>,
@@ -1078,6 +1145,8 @@ struct First {
 }
 
 async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
+    let own = own(r.own_account.as_ref(), !r.relayers.is_empty())?;
+    linked(own, r.own_link.as_ref())?;
     let recipient = hex(&word(&r.recipient)?);
     let change = r.change.as_deref().map(units).transpose()?;
     if change.is_some() && r.payee.is_none() {
@@ -1103,7 +1172,7 @@ async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
         rest: 0,
         scan: r.scan,
     };
-    Box::pin(build(sdk, c, None)).await
+    Box::pin(build(sdk, c, None, own)).await
 }
 
 impl super::Confidential {
@@ -1139,10 +1208,13 @@ impl super::Confidential {
     /// Prepares a withdraw (ZAP-0077), proved here for the first of the confirmed relayers once every read is made; the
     /// reference string must be loaded (`PoolTranscript`). The amount is the caller's, neither rounded nor split: the review
     /// warns (ZAP-0052). `submit` sends it to that gateway; `Op::submit_linked` from the user's own account, on the
-    /// confirmation that names it. `Argument`: no such live note, one with no witness at the head (its state is the scan's), a
+    /// confirmation that names it, the fee still that gateway's. With `own_account` it is built for that account, at no relayer and no
+    /// fee, once `own_link` names it (`ConfirmationMissing`: nothing read of the pool or proved), and `submit` sends it from there
+    /// alone. `Argument`: no such live note, one with no witness at the head (its state is the scan's), a
     /// `valid_blocks` that is none of the chain's offsets, another relayer or fee than the gateway's, an amount the note does
     /// not cover, a change payee without `CREATOR`, a chosen change that is not what the amount and the fee leave; the
-    /// payee's refusals ([`Self::zether_anon_payee_terms`]); `SubmitPathNone`.
+    /// payee's refusals ([`Self::zether_anon_payee_terms`]); an own account beside a relayer; `SubmitPathNone`: no gateway takes it and
+    /// no own account was chosen, the two ways it has.
     pub async fn zether_anon_withdraw(
         &self,
         req: ZetherAnonWithdraw,
@@ -1157,6 +1229,8 @@ impl super::Confidential {
             recipient: req.recipient,
             amount: req.amount,
             relayers: req.relayers,
+            own_account: req.own_account,
+            own_link: req.own_link,
             payee: req.payee,
             confirmed: req.confirmed,
             change: req.change,
@@ -1191,6 +1265,8 @@ impl super::Confidential {
                     recipient: req.recipient,
                     amount: req.amount,
                     relayers: req.relayers,
+                    own_account: req.own_account,
+                    own_link: req.own_link,
                     payee: req.payee,
                     confirmed: req.confirmed,
                     change: req.change,
@@ -1203,15 +1279,23 @@ impl super::Confidential {
 
     /// Prepares the next attempt of the withdraw `op` is an attempt of (ZAP-0059, ZAP-0060): the choice kept with it proved
     /// again at the head for the first gateway of the list that holds no job of it, its relayer and fee in the review beside
-    /// every earlier attempt that can still land; sent by `submit` like the first. `NoFreeRelayer`: every gateway holds one;
+    /// every earlier attempt that can still land; sent by `submit` like the first. With `own_account`, confirmed by `own_link`, for that
+    /// account in place of a gateway, at no fee, also where every gateway holds one. `NoFreeRelayer`: every gateway does;
     /// `Argument`: a job of it read `dead`, or it ended (a new withdraw is a new call), a chosen change the new fee does not
     /// leave ([`Op::revise`]), a taxed payment, whose next attempt is [`Self::zether_anon_tax_pay`]'s, no witness at the head; `WalletLocked`: the wallet's pool was not opened in this session. In each
     /// of them nothing is proved or posted and the sent attempts are followed on.
-    pub async fn zether_anon_withdraw_next(&self, op: String) -> Result<Arc<Prepared>, SdkError> {
+    pub async fn zether_anon_withdraw_next(
+        &self,
+        op: String,
+        own_account: Option<String>,
+        own_link: Option<ConfirmPayerLink>,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let own = own(own_account.as_ref(), false)?;
+        linked(own, own_link.as_ref())?;
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { again(&sdk, &op, None).await })
+            .spawn(async move { again(&sdk, &op, None, own).await })
             .await
     }
 

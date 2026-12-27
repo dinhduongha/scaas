@@ -47,6 +47,10 @@ names; a controller call), Z-9's twin (§28.12 question 5 marked answered). No r
 
 **Revision 7 (2026-12-13).** After the third Codex re-review and the owner's ruling of 2026-12-13 (the user sees the review and the quote first, then decides to sign). §28.9, §28.11: the registration command prints the unsigned registration `review_register` built, every write with its quote, asks, and `prepare_register` signs that value unchanged; round 3's plan comparison is withdrawn (P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6); a session's handles carry the registration; the import's recorded registry read is asserted (Z5-5's twin). No rule id is added.
 
+**Revision 8 (2026-12-27).** §28.9 and §28.12 question 3, on the controller's ruling of that day: the two
+dedication confirms are commands, not `EXCLUDED` rows (a list is one flag repeated, one entry an argument). No rule id
+is added.
+
 ## 28. CLI and bindings (part of §28)
 
 ### 28.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -85,9 +89,13 @@ excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
 at most 1 MiB (`OutputTooLarge`, nothing printed). A handoff with one proof at the design set is 186,808 to 202,856 B,
 373,616 to 405,712 hex characters; a three-job group's is 1,185,040 hex characters
-([job-api.md](../../node/job-api.md#NODE-JOB-0032)). A call is an `EXCLUDED` row when a value its rule allows cannot
-pass a limit and no file form below carries it (the handoff calls; the dedications), so the list is the same in every
-build.
+([job-api.md](../../node/job-api.md#NODE-JOB-0032)). A call is an `EXCLUDED` row when a single value its rule allows
+cannot pass a limit and no file form below carries it (the handoff calls), so the list is the same in every build.
+**The dedication calls are not among them** (controller call 2026-12-27, the owner may override; was: excluded, on
+the premise that a list of 1,024 entries passes as one argument). The CLI takes a list as one flag repeated, one
+entry an argument (`flex.rs`), so an entry is held to the limit and the list is not: both dedication confirms are
+commands. Without them a wallet restored through the CLI could never confirm its dedications, and every request of
+it would stay `KemDedicationsUnconfirmed`.
 
 **The ASP lists** (controller call 2026-12-13, the owner may override; review P-7; question 3 of §28.12 for this
 value). The SDK fetches no `NAMED_ASP` list and takes each posted root's leaf list from its caller (PQP-0092's
@@ -168,7 +176,9 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    root's leaf list and 1,024 dedication entries can fail §28.9's two limits, and a call whose rule allows such a value
    is an `EXCLUDED` row until this is answered. The CLI has no file form for a public value today. Add one?
    **Answered for the ASP root's leaf list** (controller call 2026-12-13, the owner may override; review P-7): §28.9's
-   "The ASP lists". The handoffs and the dedications keep their `EXCLUDED` rows while the rest stays open.
+   "The ASP lists". **Answered for the dedications** (controller call 2026-12-27, the owner may override): they need
+   no file form, a list being one flag repeated (§28.9's limits), and their two calls are commands. The handoffs keep
+   their `EXCLUDED` rows while the rest stays open.
 4. **The view key's file**: PQP-0122 creates it new and refuses an existing path and a symlink (review P-1). Should
    an explicit option allow overwriting an existing file?
 5. **The wrappers without PQZ key code.** Which wrappers cover the pool? **Answered** (owner 2026-12-09

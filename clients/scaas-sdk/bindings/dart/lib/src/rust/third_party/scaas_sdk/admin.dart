@@ -6,6 +6,8 @@
 import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'admin/delay.dart';
+import 'admin/exclusion.dart';
+import 'admin/zether_anon.dart';
 import 'error.dart';
 import 'op.dart';
 
@@ -320,6 +322,18 @@ abstract class Admin implements RustOpaqueInterface {
   Future<String> signZetherAuditorListConsent({
     required AuditorListConsent req,
   });
+
+  /// Prepares the exclusion of a label (ZAP-0077's issuer row); the 32 siblings are the SDK's, `reference` stays the
+  /// caller's. `Argument`: a token whose pool is not `CHAIN_DERIVED`, a label it does not hold or already excluded, a zero
+  /// reference, a fee, a key that is neither a native EVM one, a UA's nor an `msig`'s; `SubmitPathNone`: a UA's on a chain profile
+  /// without a router.
+  Future<AnonExclusion> zetherAnonExclude({required ZetherAnonExclude req});
+
+  /// Prepares the ASP's post of `root` as its `seq`-th (ZAP-0077's ASP row), signed here over the confirmed terms and
+  /// released at `submit`, to the gateways that list the entry for this token. `Argument`: a pool that is not `NAMED_ASP`,
+  /// a key that is not a UA's; `SubmitPathNone`: no gateway lists it and no own account was chosen. With `own_account` no gateway is
+  /// asked, and that account sends it by `Op::submit_linked`.
+  Future<ArcPrepared> zetherAnonSetAspRoot({required ZetherAnonSetAspRoot req});
 }
 
 /// The new auditor's consent to a set-auditor (spec 2026-11-18 set-auditor §5.2): `AuditorConsent(token, auditor, epoch,

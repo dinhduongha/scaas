@@ -85,6 +85,12 @@ fn member(
     Ok((k, i as u8))
 }
 
+/// The member key `r` is open and its group lists it (`Argument`).
+#[cfg(feature = "zether-anon")]
+pub(crate) fn listed(sdk: &crate::Sdk, r: &KeyRef) -> Result<(), SdkError> {
+    member(sdk, r, &key_data(r)?).map(drop)
+}
+
 fn part_bytes(p: &BlsMultiPart) -> Result<(u8, [u8; 128]), SdkError> {
     Ok((
         p.index,
@@ -225,6 +231,23 @@ impl Op {
                 super::submit::fresh(&sdk, &prepared).await?;
                 let d = key_data(&prepared.signer())?;
                 let (k, index) = self::member(&sdk, &member, &d)?;
+                // a pool's structs are signed by `ua-rs`'s checked calls alone
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_deposit::PUBLIC {
+                    let s = crate::confidential::pool_deposit::partial(&sdk, &prepared, &k, &d)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&s),
+                    });
+                }
+                #[cfg(feature = "zether-anon")]
+                if prepared.t.name == crate::confidential::pool_ragequit::STRUCT {
+                    let c = crate::confidential::pool_ragequit::Cosign::of(&sdk, &prepared)?;
+                    return Ok(BlsMultiPart {
+                        index,
+                        signature: hex(&c.partial(&k, &d)?),
+                    });
+                }
                 let s = scaas_ua::wallet::sign_scaas_bls_multi(
                     &k,
                     &d,
@@ -268,6 +291,25 @@ impl Op {
             None,
         )
         .await
+    }
+
+    /// [`Op::submit_bls_multi`] of a Zether pool entry sent by the user's own account (ZAP-0059): `link` as [`Op::submit_linked`]'s.
+    /// `Argument` for any other operation.
+    #[cfg(feature = "zether-anon")]
+    pub async fn submit_bls_multi_linked(
+        &self,
+        prepared: Arc<Prepared>,
+        quote: SubmitQuote,
+        parts: Vec<BlsMultiPart>,
+        surplus: bool,
+        link: super::ConfirmPayerLink,
+    ) -> Result<String, SdkError> {
+        let e = super::pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+        if prepared.t.kind != "zether" || e.is_none() {
+            return Err(SdkError::Argument);
+        }
+        let how = super::submit::Signing::BlsMulti(parts, surplus);
+        self.submit_with(prepared, quote, how, Some(link)).await
     }
 
     /// Member `member`'s PoP part for its group's registration (spec §4: over `popMsg` derived from the key data, N5).

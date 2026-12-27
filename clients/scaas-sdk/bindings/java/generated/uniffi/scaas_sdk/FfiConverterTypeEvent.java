@@ -31,18 +31,24 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterSequenceTypeHistoryItem.INSTANCE.read(buf)
           );
-        case 11 -> new Event.PqzAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
+        case 11 -> new Event.ZetherAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
+          FfiConverterString.INSTANCE.read(buf),
+          FfiConverterString.INSTANCE.read(buf),
+          FfiConverterLong.INSTANCE.read(buf),
+          FfiConverterTypeZetherAnonNoteChange.INSTANCE.read(buf)
+          );
+        case 12 -> new Event.PqzAnonNoteChanged(FfiConverterString.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterTypePqzAnonNoteId.INSTANCE.read(buf),
           FfiConverterTypePqzAnonNoteChange.INSTANCE.read(buf)
           );
-        case 12 -> new Event.StateChanged(FfiConverterLong.INSTANCE.read(buf)
+        case 13 -> new Event.StateChanged(FfiConverterLong.INSTANCE.read(buf)
           );
-        case 13 -> new Event.ProfileIndexMismatch();
-        case 14 -> new Event.ProfileRollback();
-        case 15 -> new Event.ProfileDamaged();
-        case 16 -> new Event.ProfileKeychainStale();
+        case 14 -> new Event.ProfileIndexMismatch();
+        case 15 -> new Event.ProfileRollback();
+        case 16 -> new Event.ProfileDamaged();
+        case 17 -> new Event.ProfileKeychainStale();
         default ->
           throw new java.lang.RuntimeException("invalid enum value, something is very wrong!");
       };
@@ -85,6 +91,13 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
             + FfiConverterString.INSTANCE.allocationSize(account)
             + FfiConverterString.INSTANCE.allocationSize(chain)
             + FfiConverterSequenceTypeHistoryItem.INSTANCE.allocationSize(items));
+          case Event.ZetherAnonNoteChanged(var account, var chain, var token, var root, var change) ->
+            (4L
+            + FfiConverterString.INSTANCE.allocationSize(account)
+            + FfiConverterString.INSTANCE.allocationSize(chain)
+            + FfiConverterString.INSTANCE.allocationSize(token)
+            + FfiConverterLong.INSTANCE.allocationSize(root)
+            + FfiConverterTypeZetherAnonNoteChange.INSTANCE.allocationSize(change));
           case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) ->
             (4L
             + FfiConverterString.INSTANCE.allocationSize(account)
@@ -153,8 +166,16 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterString.INSTANCE.write(chain, buf);
           FfiConverterSequenceTypeHistoryItem.INSTANCE.write(items, buf);
         }
-        case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) -> {
+        case Event.ZetherAnonNoteChanged(var account, var chain, var token, var root, var change) -> {
           buf.putInt(11);
+          FfiConverterString.INSTANCE.write(account, buf);
+          FfiConverterString.INSTANCE.write(chain, buf);
+          FfiConverterString.INSTANCE.write(token, buf);
+          FfiConverterLong.INSTANCE.write(root, buf);
+          FfiConverterTypeZetherAnonNoteChange.INSTANCE.write(change, buf);
+        }
+        case Event.PqzAnonNoteChanged(var account, var chain, var token, var note, var change) -> {
+          buf.putInt(12);
           FfiConverterString.INSTANCE.write(account, buf);
           FfiConverterString.INSTANCE.write(chain, buf);
           FfiConverterString.INSTANCE.write(token, buf);
@@ -162,20 +183,20 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           FfiConverterTypePqzAnonNoteChange.INSTANCE.write(change, buf);
         }
         case Event.StateChanged(var rev) -> {
-          buf.putInt(12);
+          buf.putInt(13);
           FfiConverterLong.INSTANCE.write(rev, buf);
         }
         case Event.ProfileIndexMismatch() -> {
-          buf.putInt(13);
-        }
-        case Event.ProfileRollback() -> {
           buf.putInt(14);
         }
-        case Event.ProfileDamaged() -> {
+        case Event.ProfileRollback() -> {
           buf.putInt(15);
         }
-        case Event.ProfileKeychainStale() -> {
+        case Event.ProfileDamaged() -> {
           buf.putInt(16);
+        }
+        case Event.ProfileKeychainStale() -> {
+          buf.putInt(17);
         }
       };
     }

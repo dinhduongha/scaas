@@ -31,7 +31,8 @@ const MSIG: u16 = 0x0120;
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum SubmitPath {
     /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-    /// given, else `SubmitPathNone`
+    /// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+    /// (ZAP-0059 "The own account")
     Auto { payer: Option<KeyRef> },
     /// the chain profile's gateways, the same body to each
     Gateway,
@@ -523,6 +524,9 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
 /// `Linea` chain profile's fees raised for the calldata are that price's only).
 #[derive(Clone, Debug)]
 pub(crate) struct QuoteInputs {
+    /// the kind of the key they were read for
+    #[cfg_attr(not(any(feature = "zether", feature = "pqz")), allow(dead_code))]
+    pub(super) signer: u16,
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
@@ -573,6 +577,7 @@ pub(crate) async fn quote_inputs(
         _ => None,
     };
     Ok(QuoteInputs {
+        signer,
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
@@ -974,6 +979,8 @@ impl Op {
                 if offline.is_none() {
                     super::submit::fresh(&sdk, &prepared).await?;
                 }
+                // a pool entry's own account is only ever chosen (ZAP-0059)
+                super::pool_door::has_path(&sdk, &prepared, &path)?;
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
                 // a pool entry's envelope names none: its relayer's is the one confirmed with it
@@ -1105,6 +1112,7 @@ mod quote_inputs_tests {
     #[test]
     fn l1_of_bounds_by_the_probes() {
         let o = |l1| QuoteInputs {
+            signer: 0,
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),

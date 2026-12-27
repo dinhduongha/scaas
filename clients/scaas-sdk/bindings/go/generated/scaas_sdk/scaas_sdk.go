@@ -1188,6 +1188,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor()
+		})
+		if checksum != 54451 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature()
 		})
 		if checksum != 61764 {
@@ -1206,11 +1215,29 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor()
+		})
+		if checksum != 45069 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature()
 		})
 		if checksum != 57431 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key()
+		})
+		if checksum != 42102 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -1539,6 +1566,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor()
+		})
+		if checksum != 32379 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider()
 		})
 		if checksum != 55021 {
@@ -1625,6 +1661,24 @@ func uniffiCheckChecksums() {
 		if checksum != 56306 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor()
+		})
+		if checksum != 40856 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group()
+		})
+		if checksum != 13502 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -1733,6 +1787,33 @@ func uniffiCheckChecksums() {
 		if checksum != 37655 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent()
+		})
+		if checksum != 46214 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude()
+		})
+		if checksum != 51172 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root()
+		})
+		if checksum != 46000 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2052,6 +2133,420 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan()
+		})
+		if checksum != 13850 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest()
+		})
+		if checksum != 19616 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check()
+		})
+		if checksum != 36021 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm()
+		})
+		if checksum != 53612 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden()
+		})
+		if checksum != 44251 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose()
+		})
+		if checksum != 47329 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public()
+		})
+		if checksum != 14501 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening()
+		})
+		if checksum != 9480 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference()
+		})
+		if checksum != 48021 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes()
+		})
+		if checksum != 4097 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms()
+		})
+		if checksum != 18194 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem()
+		})
+		if checksum != 60388 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request()
+		})
+		if checksum != 18422 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request()
+		})
+		if checksum != 4913 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit()
+		})
+		if checksum != 45057 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove()
+		})
+		if checksum != 32397 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign()
+		})
+		if checksum != 37131 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready()
+		})
+		if checksum != 24964 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next()
+		})
+		if checksum != 29911 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed()
+		})
+		if checksum != 27838 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote()
+		})
+		if checksum != 52516 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume()
+		})
+		if checksum != 46026 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit()
+		})
+		if checksum != 36363 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers()
+		})
+		if checksum != 26284 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay()
+		})
+		if checksum != 56100 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request()
+		})
+		if checksum != 56527 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening()
+		})
+		if checksum != 32591 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan()
+		})
+		if checksum != 49064 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay()
+		})
+		if checksum != 25101 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review()
+		})
+		if checksum != 41881 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions()
+		})
+		if checksum != 63788 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm()
+		})
+		if checksum != 2041 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening()
+		})
+		if checksum != 64941 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm()
+		})
+		if checksum != 13289 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export()
+		})
+		if checksum != 11707 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import()
+		})
+		if checksum != 1946 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms()
+		})
+		if checksum != 25667 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes()
+		})
+		if checksum != 61010 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request()
+		})
+		if checksum != 40784 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan()
+		})
+		if checksum != 50101 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw()
+		})
+		if checksum != 105 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden()
+		})
+		if checksum != 26667 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next()
+		})
+		if checksum != 1674 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers()
+		})
+		if checksum != 12441 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state()
+		})
+		if checksum != 30375 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read()
+		})
+		if checksum != 56561 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_balance()
 		})
 		if checksum != 55337 {
@@ -2066,6 +2561,15 @@ func uniffiCheckChecksums() {
 		if checksum != 57834 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_key: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors()
+		})
+		if checksum != 56561 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2493,11 +2997,29 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_resend_linked()
+		})
+		if checksum != 19030 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_resend_linked: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_resume()
 		})
 		if checksum != 6435 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_resume: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_revise()
+		})
+		if checksum != 3330 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_revise: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2525,6 +3047,24 @@ func uniffiCheckChecksums() {
 		if checksum != 27762 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_submit_bls_multi: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked()
+		})
+		if checksum != 41697 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_submit_linked()
+		})
+		if checksum != 2880 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_submit_linked: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -3146,6 +3686,69 @@ func uniffiCheckChecksums() {
 		if checksum != 2224 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_wallet_tokens: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope()
+		})
+		if checksum != 7907 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown()
+		})
+		if checksum != 36359 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_anonreceive_call()
+		})
+		if checksum != 19512 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_anonreceive_call: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_anonreceive_group()
+		})
+		if checksum != 34186 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_anonreceive_group: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_anonreceive_review()
+		})
+		if checksum != 39511 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_anonreceive_review: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_anonreceive_steps()
+		})
+		if checksum != 27998 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_anonreceive_steps: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_anonreceive_terms()
+		})
+		if checksum != 51900 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_anonreceive_terms: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -5315,9 +5918,12 @@ type AdminInterface interface {
 	AdminUaDeprecateDex(req UaDeprecateDex) (*Prepared, error)
 	AdminUaDeprecateRelease(req UaDeprecateRelease) (*Prepared, error)
 	AdminUaDeprecateToken(req UaDeprecateToken) (*Prepared, error)
+	AdminUaDisableAuditor(req UaDisableAuditor) (*Prepared, error)
 	AdminUaDisableFeature(req UaDisableFeature) (*Prepared, error)
 	AdminUaDisableWrap(req UaDisableWrap) (*Prepared, error)
+	AdminUaEnableAuditor(req UaEnableAuditor) (*Prepared, error)
 	AdminUaEnableFeature(req UaEnableFeature) (*Prepared, error)
+	AdminUaEnrolAuditorKey(req UaEnrolAuditorKey) (*Prepared, error)
 	AdminUaExecuteRate(req UaExecuteRate) (*Prepared, error)
 	AdminUaForceTransfer(req UaForceTransfer) (*Prepared, error)
 	AdminUaFreeze(req UaFreeze) (*Prepared, error)
@@ -5354,6 +5960,7 @@ type AdminInterface interface {
 	AdminUaSetExchangeTarget(req UaSetExchangeTarget) (*Prepared, error)
 	AdminUaSetFeeSplit(req UaSetFeeSplit) (*Prepared, error)
 	AdminUaSetGrant(req UaSetGrant) (*Prepared, error)
+	AdminUaSetGroupAuditor(req UaSetGroupAuditor) (*Prepared, error)
 	AdminUaSetKycProvider(req UaSetKycProvider) (*Prepared, error)
 	AdminUaSetListedOnly(req UaSetListedOnly) (*Prepared, error)
 	AdminUaSetMarket(req UaSetMarket) (*Prepared, error)
@@ -5364,6 +5971,8 @@ type AdminInterface interface {
 	AdminUaSetTaxRate(req UaSetTaxRate) (*Prepared, error)
 	AdminUaSetTaxRecipient(req UaSetTaxRecipient) (*Prepared, error)
 	AdminUaSetTokenKindEnabled(req UaSetTokenKindEnabled) (*Prepared, error)
+	AdminUaSetUaAuditor(req UaSetUaAuditor) (*Prepared, error)
+	AdminUaSetUaAuditorGroup(req UaSetUaAuditorGroup) (*Prepared, error)
 	AdminUaSetVerifierFee(req UaSetVerifierFee) (*Prepared, error)
 	AdminUaSetWrapLimits(req UaSetWrapLimits) (*Prepared, error)
 	AdminUaSetWrapMember(req UaSetWrapMember) (*Prepared, error)
@@ -5377,6 +5986,9 @@ type AdminInterface interface {
 	SignPqzAuditorConsent(req AuditorConsent) (string, error)
 	SignRescueVault(req RescueVault) (SignedRescue, error)
 	SignZetherAuditorConsent(req AuditorConsent) (string, error)
+	SignZetherAuditorListConsent(req AuditorListConsent) (string, error)
+	ZetherAnonExclude(req ZetherAnonExclude) (AnonExclusion, error)
+	ZetherAnonSetAspRoot(req ZetherAnonSetAspRoot) (*Prepared, error)
 }
 
 // Governance and admin rows (spec §11).
@@ -5846,6 +6458,39 @@ func (_self *Admin) AdminUaDeprecateToken(req UaDeprecateToken) (*Prepared, erro
 	return res, err
 }
 
+func (_self *Admin) AdminUaDisableAuditor(req UaDisableAuditor) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_disable_auditor(
+			_pointer, FfiConverterUaDisableAuditorINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) AdminUaDisableFeature(req UaDisableFeature) (*Prepared, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -5912,6 +6557,39 @@ func (_self *Admin) AdminUaDisableWrap(req UaDisableWrap) (*Prepared, error) {
 	return res, err
 }
 
+func (_self *Admin) AdminUaEnableAuditor(req UaEnableAuditor) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_auditor(
+			_pointer, FfiConverterUaEnableAuditorINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) AdminUaEnableFeature(req UaEnableFeature) (*Prepared, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -5928,6 +6606,39 @@ func (_self *Admin) AdminUaEnableFeature(req UaEnableFeature) (*Prepared, error)
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_feature(
 			_pointer, FfiConverterUaEnableFeatureINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaEnrolAuditorKey(req UaEnrolAuditorKey) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_enrol_auditor_key(
+			_pointer, FfiConverterUaEnrolAuditorKeyINSTANCE.Lower(req)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
@@ -7133,6 +7844,39 @@ func (_self *Admin) AdminUaSetGrant(req UaSetGrant) (*Prepared, error) {
 	return res, err
 }
 
+func (_self *Admin) AdminUaSetGroupAuditor(req UaSetGroupAuditor) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_group_auditor(
+			_pointer, FfiConverterUaSetGroupAuditorINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) AdminUaSetKycProvider(req UaSetKycProvider) (*Prepared, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -7446,6 +8190,72 @@ func (_self *Admin) AdminUaSetTokenKindEnabled(req UaSetTokenKindEnabled) (*Prep
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_token_kind_enabled(
 			_pointer, FfiConverterUaSetTokenKindEnabledINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetUaAuditor(req UaSetUaAuditor) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor(
+			_pointer, FfiConverterUaSetUaAuditorINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetUaAuditorGroup(req UaSetUaAuditorGroup) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor_group(
+			_pointer, FfiConverterUaSetUaAuditorGroupINSTANCE.Lower(req)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
@@ -7853,6 +8663,109 @@ func (_self *Admin) SignZetherAuditorConsent(req AuditorConsent) (string, error)
 
 	return res, err
 }
+
+func (_self *Admin) SignZetherAuditorListConsent(req AuditorListConsent) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(
+			_pointer, FfiConverterAuditorListConsentINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) ZetherAnonExclude(req ZetherAnonExclude) (AnonExclusion, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonExclusion {
+			return FfiConverterTypeAnonExclusionINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_zether_anon_exclude(
+			_pointer, FfiConverterZetherAnonExcludeINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) ZetherAnonSetAspRoot(req ZetherAnonSetAspRoot) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_zether_anon_set_asp_root(
+			_pointer, FfiConverterZetherAnonSetAspRootINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
 func (object *Admin) Destroy() {
 	runtime.SetFinalizer(object, nil)
 	object.ffiObject.destroy()
@@ -7909,6 +8822,136 @@ func (_ FfiDestroyerAdmin) Destroy(value *Admin) {
 	value.Destroy()
 }
 
+// A receive call planned and not signed: an opaque value of this process, submitted once.
+type AnonReceiveInterface interface {
+	Call() AnonReceiveCall
+	// The id its steps' owed record is kept under.
+	Group() string
+	// The rows of the registry write the first step sends.
+	Review() []ReviewField
+	// The steps left, the first the one a submit signs.
+	Steps() []AnonReceiveStep
+	Terms() []AnonReceiveTerm
+}
+
+// A receive call planned and not signed: an opaque value of this process, submitted once.
+type AnonReceive struct {
+	ffiObject FfiObject
+}
+
+func (_self *AnonReceive) Call() AnonReceiveCall {
+	_pointer := _self.ffiObject.incrementPointer("*AnonReceive")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterAnonReceiveCallINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_anonreceive_call(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The id its steps' owed record is kept under.
+func (_self *AnonReceive) Group() string {
+	_pointer := _self.ffiObject.incrementPointer("*AnonReceive")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_anonreceive_group(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The rows of the registry write the first step sends.
+func (_self *AnonReceive) Review() []ReviewField {
+	_pointer := _self.ffiObject.incrementPointer("*AnonReceive")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceReviewFieldINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_anonreceive_review(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The steps left, the first the one a submit signs.
+func (_self *AnonReceive) Steps() []AnonReceiveStep {
+	_pointer := _self.ffiObject.incrementPointer("*AnonReceive")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceAnonReceiveStepINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_anonreceive_steps(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+func (_self *AnonReceive) Terms() []AnonReceiveTerm {
+	_pointer := _self.ffiObject.incrementPointer("*AnonReceive")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceAnonReceiveTermINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_anonreceive_terms(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+func (object *AnonReceive) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterAnonReceive struct{}
+
+var FfiConverterAnonReceiveINSTANCE = FfiConverterAnonReceive{}
+
+func (c FfiConverterAnonReceive) Lift(handle C.uint64_t) *AnonReceive {
+	result := &AnonReceive{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_anonreceive(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_anonreceive(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*AnonReceive).Destroy)
+	return result
+}
+
+func (c FfiConverterAnonReceive) Read(reader io.Reader) *AnonReceive {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterAnonReceive) Lower(value *AnonReceive) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*AnonReceive")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterAnonReceive) Write(writer io.Writer, value *AnonReceive) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalAnonReceive(handle uint64) *AnonReceive {
+	return FfiConverterAnonReceiveINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalAnonReceive(value *AnonReceive) uint64 {
+	return uint64(FfiConverterAnonReceiveINSTANCE.Lower(value))
+}
+
+type FfiDestroyerAnonReceive struct{}
+
+func (_ FfiDestroyerAnonReceive) Destroy(value *AnonReceive) {
+	value.Destroy()
+}
+
 // Zether and PQZ (spec §9).
 type ConfidentialInterface interface {
 	PqzBalance(r PqzBalanceRequest) (PqzBalance, error)
@@ -7946,8 +8989,55 @@ type ConfidentialInterface interface {
 	PrepareZetherUnshieldUnwrap(r ZetherUnshieldUnwrap) (*Prepared, error)
 	PrepareZetherWrapShield(r ZetherWrapShield) (*Prepared, error)
 	RequestVerdict(r PqzVerdictRequest) (Value, error)
+	ZetherAnonAuditScan(r ZetherAnonAuditRequest) (ZetherAnonAudit, error)
+	ZetherAnonCustodyAttest(req ZetherAnonCustodyAttest, from **ZetherAnonViewKey) (ZetherAnonCustodyAttested, error)
+	ZetherAnonCustodyCheck(req ZetherAnonCustodyCheck, from **ZetherAnonViewKey) (ZetherAnonCustody, error)
+	ZetherAnonDedicationsConfirm(req AnonReceiveRequest, entries []AnonDedication) (ZetherAnonVersions, error)
+	ZetherAnonDepositHidden(req ZetherAnonDepositHidden) (*Prepared, error)
+	ZetherAnonDepositPropose(req ZetherAnonDepositPublic, builder *string, told bool, from **ZetherAnonViewKey) (ZetherAnonGroupDeposit, error)
+	ZetherAnonDepositPublic(req ZetherAnonDepositPublic) (*Prepared, error)
+	ZetherAnonImportOpening(req ZetherAnonScanRequest, opening string) (ZetherAnonNote, error)
+	ZetherAnonLoadReference(chain string) error
+	ZetherAnonNotes(req ZetherAnonScanRequest) (ZetherAnonNotes, error)
+	ZetherAnonPayeeTerms(chain string, token string, payee AnonPayee) (AnonPayeeTerms, error)
+	ZetherAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error)
+	ZetherAnonPublishRequest(req AnonReceiveRequest) (*AnonReceive, error)
+	ZetherAnonPublishedRequest(chain string, payee string, token string) (string, error)
+	ZetherAnonRagequit(req ZetherAnonRagequit) (*Prepared, error)
+	ZetherAnonRagequitProve(req ZetherAnonRagequitProve) (ZetherAnonRagequitHandoff, error)
+	ZetherAnonRagequitSign(req ZetherAnonRagequitSign) (*Prepared, error)
+	ZetherAnonReady() bool
+	ZetherAnonReceiveNext(req AnonReceiveRequest, group string) (**AnonReceive, error)
+	ZetherAnonReceiveOwed(req AnonReceiveRequest) ([]AnonOwed, error)
+	ZetherAnonReceiveQuote(plan *AnonReceive) (*SubmitQuote, error)
+	ZetherAnonReceiveResume(req AnonReceiveRequest, group string) (*AnonReceived, error)
+	ZetherAnonReceiveSubmit(plan *AnonReceive, quote *SubmitQuote, terms []AnonReceiveTerm) (AnonReceived, error)
+	ZetherAnonRelayers(chain string, token string) ([]ZetherAnonRelayer, error)
+	ZetherAnonReplay(req ZetherAnonScanRequest) (ZetherAnonNotes, error)
+	ZetherAnonRequest(req AnonReceiveRequest) (*AnonReceive, error)
+	ZetherAnonResendOpening(req ZetherAnonScanRequest, position uint64) (string, error)
+	ZetherAnonScan(req ZetherAnonScanRequest) (ZetherAnonNotes, error)
+	ZetherAnonTaxPay(r ZetherAnonTaxPay, confirm string) (*Prepared, error)
+	ZetherAnonTaxReview(r ZetherAnonTaxPay, reported *string) (ZetherTaxReview, error)
+	ZetherAnonVersions(req AnonReceiveRequest) (ZetherAnonVersions, error)
+	ZetherAnonViewDedicationsConfirm(view *ZetherAnonViewKey, entries []AnonDedication) error
+	ZetherAnonViewImportOpening(view *ZetherAnonViewKey, opening string) (ZetherAnonNote, error)
+	ZetherAnonViewKeyCheckConfirm(view *ZetherAnonViewKey, check string) error
+	ZetherAnonViewKeyExport(scope ZetherAnonViewScope, from **ZetherAnonViewKey, check string) (*SecretBytes, error)
+	ZetherAnonViewKeyImport(bytes *SecretBytes, scope ZetherAnonViewScope, told bool) (*ZetherAnonViewKey, error)
+	ZetherAnonViewKeyTerms(scope ZetherAnonViewScope, from **ZetherAnonViewKey) (ZetherAnonViewExport, error)
+	ZetherAnonViewNotes(view *ZetherAnonViewKey) (ZetherAnonNotes, error)
+	ZetherAnonViewRequest(view *ZetherAnonViewKey, version uint64, k *uint32, notOwnSeed bool) (string, error)
+	ZetherAnonViewScan(view *ZetherAnonViewKey) (ZetherAnonNotes, error)
+	ZetherAnonWithdraw(req ZetherAnonWithdraw) (*Prepared, error)
+	ZetherAnonWithdrawHidden(req ZetherAnonWithdrawHidden) (*Prepared, error)
+	ZetherAnonWithdrawNext(op string, ownAccount *string, ownLink *ConfirmPayerLink) (*Prepared, error)
+	ZetherAnonWithdrawRelayers(chain string, token string, hidden bool) ([]ZetherAnonRelayer, error)
+	ZetherAnonWithdrawState(op string) (ZetherAnonWithdrawState, error)
+	ZetherAuditRead(r ZetherAuditReadRequest) (ZetherAuditRead, error)
 	ZetherBalance(req ZetherBalanceRequest) (ZetherBalance, error)
 	ZetherKey(seed string, account uint32) (ZetherKeyInfo, error)
+	ZetherPaymentAuditors(r ZetherPaymentAuditors) ([]ZetherPaymentAuditor, error)
 	ZetherTaxCredits(r ZetherTaxCreditsRequest) (ZetherTaxCredits, error)
 	ZetherTaxInvoice(r ZetherTaxInvoiceRequest) (IssuedInvoice, error)
 	ZetherTaxInvoiceCheck(chain string, i IssuedInvoice) (CheckedInvoice, error)
@@ -9132,6 +10222,1532 @@ func (_self *Confidential) RequestVerdict(r PqzVerdictRequest) (Value, error) {
 	return res, err
 }
 
+func (_self *Confidential) ZetherAnonAuditScan(r ZetherAnonAuditRequest) (ZetherAnonAudit, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonAudit {
+			return FfiConverterZetherAnonAuditINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_audit_scan(
+			_pointer, FfiConverterZetherAnonAuditRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonCustodyAttest(req ZetherAnonCustodyAttest, from **ZetherAnonViewKey) (ZetherAnonCustodyAttested, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonCustodyAttested {
+			return FfiConverterZetherAnonCustodyAttestedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_attest(
+			_pointer, FfiConverterZetherAnonCustodyAttestINSTANCE.Lower(req), FfiConverterOptionalZetherAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonCustodyCheck(req ZetherAnonCustodyCheck, from **ZetherAnonViewKey) (ZetherAnonCustody, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonCustody {
+			return FfiConverterZetherAnonCustodyINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_check(
+			_pointer, FfiConverterZetherAnonCustodyCheckINSTANCE.Lower(req), FfiConverterOptionalZetherAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonDedicationsConfirm(req AnonReceiveRequest, entries []AnonDedication) (ZetherAnonVersions, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonVersions {
+			return FfiConverterZetherAnonVersionsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_dedications_confirm(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterSequenceAnonDedicationINSTANCE.Lower(entries)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonDepositHidden(req ZetherAnonDepositHidden) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_hidden(
+			_pointer, FfiConverterZetherAnonDepositHiddenINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonDepositPropose(req ZetherAnonDepositPublic, builder *string, told bool, from **ZetherAnonViewKey) (ZetherAnonGroupDeposit, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonGroupDeposit {
+			return FfiConverterZetherAnonGroupDepositINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_propose(
+			_pointer, FfiConverterZetherAnonDepositPublicINSTANCE.Lower(req), FfiConverterOptionalStringINSTANCE.Lower(builder), FfiConverterBoolINSTANCE.Lower(told), FfiConverterOptionalZetherAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonDepositPublic(req ZetherAnonDepositPublic) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_public(
+			_pointer, FfiConverterZetherAnonDepositPublicINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonImportOpening(req ZetherAnonScanRequest, opening string) (ZetherAnonNote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNote {
+			return FfiConverterZetherAnonNoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_import_opening(
+			_pointer, FfiConverterZetherAnonScanRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(opening)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonLoadReference(chain string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_load_reference(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) ZetherAnonNotes(req ZetherAnonScanRequest) (ZetherAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNotes {
+			return FfiConverterZetherAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_notes(
+			_pointer, FfiConverterZetherAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonPayeeTerms(chain string, token string, payee AnonPayee) (AnonPayeeTerms, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonPayeeTerms {
+			return FfiConverterAnonPayeeTermsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_payee_terms(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterAnonPayeeINSTANCE.Lower(payee)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_kem(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonPublishRequest(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_request(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonPublishedRequest(chain string, payee string, token string) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_published_request(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(payee), FfiConverterStringINSTANCE.Lower(token)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonRagequit(req ZetherAnonRagequit) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit(
+			_pointer, FfiConverterZetherAnonRagequitINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonRagequitProve(req ZetherAnonRagequitProve) (ZetherAnonRagequitHandoff, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonRagequitHandoff {
+			return FfiConverterZetherAnonRagequitHandoffINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_prove(
+			_pointer, FfiConverterZetherAnonRagequitProveINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonRagequitSign(req ZetherAnonRagequitSign) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_sign(
+			_pointer, FfiConverterZetherAnonRagequitSignINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReady() bool {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterBoolINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.int8_t {
+		return C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ready(
+			_pointer, _uniffiStatus)
+	}))
+}
+
+func (_self *Confidential) ZetherAnonReceiveNext(req AnonReceiveRequest, group string) (**AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) **AnonReceive {
+			return FfiConverterOptionalAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_next(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(group)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReceiveOwed(req AnonReceiveRequest) ([]AnonOwed, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []AnonOwed {
+			return FfiConverterSequenceAnonOwedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_owed(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReceiveQuote(plan *AnonReceive) (*SubmitQuote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *SubmitQuote {
+			return FfiConverterOptionalSubmitQuoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_quote(
+			_pointer, FfiConverterAnonReceiveINSTANCE.Lower(plan)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReceiveResume(req AnonReceiveRequest, group string) (*AnonReceived, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *AnonReceived {
+			return FfiConverterOptionalAnonReceivedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_resume(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(group)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReceiveSubmit(plan *AnonReceive, quote *SubmitQuote, terms []AnonReceiveTerm) (AnonReceived, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonReceived {
+			return FfiConverterAnonReceivedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_submit(
+			_pointer, FfiConverterAnonReceiveINSTANCE.Lower(plan), FfiConverterOptionalSubmitQuoteINSTANCE.Lower(quote), FfiConverterSequenceAnonReceiveTermINSTANCE.Lower(terms)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonRelayers(chain string, token string) ([]ZetherAnonRelayer, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []ZetherAnonRelayer {
+			return FfiConverterSequenceZetherAnonRelayerINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_relayers(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonReplay(req ZetherAnonScanRequest) (ZetherAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNotes {
+			return FfiConverterZetherAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_replay(
+			_pointer, FfiConverterZetherAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonRequest(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_request(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonResendOpening(req ZetherAnonScanRequest, position uint64) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_resend_opening(
+			_pointer, FfiConverterZetherAnonScanRequestINSTANCE.Lower(req), FfiConverterUint64INSTANCE.Lower(position)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonScan(req ZetherAnonScanRequest) (ZetherAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNotes {
+			return FfiConverterZetherAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_scan(
+			_pointer, FfiConverterZetherAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonTaxPay(r ZetherAnonTaxPay, confirm string) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_pay(
+			_pointer, FfiConverterZetherAnonTaxPayINSTANCE.Lower(r), FfiConverterStringINSTANCE.Lower(confirm)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonTaxReview(r ZetherAnonTaxPay, reported *string) (ZetherTaxReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherTaxReview {
+			return FfiConverterZetherTaxReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_review(
+			_pointer, FfiConverterZetherAnonTaxPayINSTANCE.Lower(r), FfiConverterOptionalStringINSTANCE.Lower(reported)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonVersions(req AnonReceiveRequest) (ZetherAnonVersions, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonVersions {
+			return FfiConverterZetherAnonVersionsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_versions(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewDedicationsConfirm(view *ZetherAnonViewKey, entries []AnonDedication) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_dedications_confirm(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view), FfiConverterSequenceAnonDedicationINSTANCE.Lower(entries)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) ZetherAnonViewImportOpening(view *ZetherAnonViewKey, opening string) (ZetherAnonNote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNote {
+			return FfiConverterZetherAnonNoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_import_opening(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(opening)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewKeyCheckConfirm(view *ZetherAnonViewKey, check string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, _uniffiErr := rustCallWithError[*SdkError](FfiConverterSdkError{}, func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_check_confirm(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(check), _uniffiStatus)
+		return false
+	})
+	return _uniffiErr.AsError()
+}
+
+func (_self *Confidential) ZetherAnonViewKeyExport(scope ZetherAnonViewScope, from **ZetherAnonViewKey, check string) (*SecretBytes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *SecretBytes {
+			return FfiConverterSecretBytesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_export(
+			_pointer, FfiConverterZetherAnonViewScopeINSTANCE.Lower(scope), FfiConverterOptionalZetherAnonViewKeyINSTANCE.Lower(from), FfiConverterStringINSTANCE.Lower(check)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewKeyImport(bytes *SecretBytes, scope ZetherAnonViewScope, told bool) (*ZetherAnonViewKey, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *ZetherAnonViewKey {
+			return FfiConverterZetherAnonViewKeyINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(bytes), FfiConverterZetherAnonViewScopeINSTANCE.Lower(scope), FfiConverterBoolINSTANCE.Lower(told)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewKeyTerms(scope ZetherAnonViewScope, from **ZetherAnonViewKey) (ZetherAnonViewExport, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonViewExport {
+			return FfiConverterZetherAnonViewExportINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_terms(
+			_pointer, FfiConverterZetherAnonViewScopeINSTANCE.Lower(scope), FfiConverterOptionalZetherAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewNotes(view *ZetherAnonViewKey) (ZetherAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNotes {
+			return FfiConverterZetherAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_notes(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewRequest(view *ZetherAnonViewKey, version uint64, k *uint32, notOwnSeed bool) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_request(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view), FfiConverterUint64INSTANCE.Lower(version), FfiConverterOptionalUint32INSTANCE.Lower(k), FfiConverterBoolINSTANCE.Lower(notOwnSeed)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonViewScan(view *ZetherAnonViewKey) (ZetherAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonNotes {
+			return FfiConverterZetherAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_scan(
+			_pointer, FfiConverterZetherAnonViewKeyINSTANCE.Lower(view)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonWithdraw(req ZetherAnonWithdraw) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw(
+			_pointer, FfiConverterZetherAnonWithdrawINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonWithdrawHidden(req ZetherAnonWithdrawHidden) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden(
+			_pointer, FfiConverterZetherAnonWithdrawHiddenINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonWithdrawNext(op string, ownAccount *string, ownLink *ConfirmPayerLink) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterOptionalStringINSTANCE.Lower(ownAccount), FfiConverterOptionalConfirmPayerLinkINSTANCE.Lower(ownLink)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonWithdrawRelayers(chain string, token string, hidden bool) ([]ZetherAnonRelayer, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []ZetherAnonRelayer {
+			return FfiConverterSequenceZetherAnonRelayerINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterBoolINSTANCE.Lower(hidden)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAnonWithdrawState(op string) (ZetherAnonWithdrawState, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAnonWithdrawState {
+			return FfiConverterZetherAnonWithdrawStateINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_state(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherAuditRead(r ZetherAuditReadRequest) (ZetherAuditRead, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ZetherAuditRead {
+			return FfiConverterZetherAuditReadINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_audit_read(
+			_pointer, FfiConverterZetherAuditReadRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Confidential) ZetherBalance(req ZetherBalanceRequest) (ZetherBalance, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
@@ -9185,6 +11801,41 @@ func (_self *Confidential) ZetherKey(seed string, account uint32) (ZetherKeyInfo
 		},
 		C.uniffi_scaas_sdk_fn_method_confidential_zether_key(
 			_pointer, FfiConverterStringINSTANCE.Lower(seed), FfiConverterUint32INSTANCE.Lower(account)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) ZetherPaymentAuditors(r ZetherPaymentAuditors) ([]ZetherPaymentAuditor, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []ZetherPaymentAuditor {
+			return FfiConverterSequenceZetherPaymentAuditorINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(
+			_pointer, FfiConverterZetherPaymentAuditorsINSTANCE.Lower(r)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -11394,10 +14045,14 @@ type OpInterface interface {
 	RegisterBlsMulti(chain string, keyData string, parts []BlsMultiPart, quote SubmitQuote) (string, error)
 	Resend(op string, quote SubmitQuote) error
 	ResendImported(op string, quote SubmitQuote, confirm ConfirmImportedResign) error
+	ResendLinked(op string, quote SubmitQuote, link ConfirmPayerLink, imported *ConfirmImportedResign) error
 	Resume() (uint32, error)
+	Revise(op string, change *string, payout *string, ownAccount *string, ownLink *ConfirmPayerLink) (*Prepared, error)
 	State(op string) (OpState, error)
 	Submit(prepared *Prepared, quote SubmitQuote) (string, error)
 	SubmitBlsMulti(prepared *Prepared, quote SubmitQuote, parts []BlsMultiPart, surplus bool) (string, error)
+	SubmitBlsMultiLinked(prepared *Prepared, quote SubmitQuote, parts []BlsMultiPart, surplus bool, link ConfirmPayerLink) (string, error)
+	SubmitLinked(prepared *Prepared, quote SubmitQuote, link ConfirmPayerLink) (string, error)
 }
 
 // Operations: quote, submit, follow (spec §13).
@@ -11926,6 +14581,37 @@ func (_self *Op) ResendImported(op string, quote SubmitQuote, confirm ConfirmImp
 	return err
 }
 
+func (_self *Op) ResendLinked(op string, quote SubmitQuote, link ConfirmPayerLink, imported *ConfirmImportedResign) error {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_op_resend_linked(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterSubmitQuoteINSTANCE.Lower(quote), FfiConverterConfirmPayerLinkINSTANCE.Lower(link), FfiConverterOptionalConfirmImportedResignINSTANCE.Lower(imported)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
 func (_self *Op) Resume() (uint32, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Op")
 	defer _self.ffiObject.decrementPointer()
@@ -11949,6 +14635,39 @@ func (_self *Op) Resume() (uint32, error) {
 		// freeFn
 		func(handle C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_free_u32(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Op) Revise(op string, change *string, payout *string, ownAccount *string, ownLink *ConfirmPayerLink) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_revise(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterOptionalStringINSTANCE.Lower(change), FfiConverterOptionalStringINSTANCE.Lower(payout), FfiConverterOptionalStringINSTANCE.Lower(ownAccount), FfiConverterOptionalConfirmPayerLinkINSTANCE.Lower(ownLink)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
 		},
 	)
 
@@ -12047,6 +14766,76 @@ func (_self *Op) SubmitBlsMulti(prepared *Prepared, quote SubmitQuote, parts []B
 		},
 		C.uniffi_scaas_sdk_fn_method_op_submit_bls_multi(
 			_pointer, FfiConverterPreparedINSTANCE.Lower(prepared), FfiConverterSubmitQuoteINSTANCE.Lower(quote), FfiConverterSequenceBlsMultiPartINSTANCE.Lower(parts), FfiConverterBoolINSTANCE.Lower(surplus)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Op) SubmitBlsMultiLinked(prepared *Prepared, quote SubmitQuote, parts []BlsMultiPart, surplus bool, link ConfirmPayerLink) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_submit_bls_multi_linked(
+			_pointer, FfiConverterPreparedINSTANCE.Lower(prepared), FfiConverterSubmitQuoteINSTANCE.Lower(quote), FfiConverterSequenceBlsMultiPartINSTANCE.Lower(parts), FfiConverterBoolINSTANCE.Lower(surplus), FfiConverterConfirmPayerLinkINSTANCE.Lower(link)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Op) SubmitLinked(prepared *Prepared, quote SubmitQuote, link ConfirmPayerLink) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_submit_linked(
+			_pointer, FfiConverterPreparedINSTANCE.Lower(prepared), FfiConverterSubmitQuoteINSTANCE.Lower(quote), FfiConverterConfirmPayerLinkINSTANCE.Lower(link)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -16635,6 +19424,96 @@ func (_ FfiDestroyerWallet) Destroy(value *Wallet) {
 	value.Destroy()
 }
 
+// An imported view handle (opaque, of this process).
+type ZetherAnonViewKeyInterface interface {
+	Scope() ZetherAnonViewScope
+	// What the import shows, the `check` to compare with the exporting device among it.
+	Shown() ZetherAnonViewImport
+}
+
+// An imported view handle (opaque, of this process).
+type ZetherAnonViewKey struct {
+	ffiObject FfiObject
+}
+
+func (_self *ZetherAnonViewKey) Scope() ZetherAnonViewScope {
+	_pointer := _self.ffiObject.incrementPointer("*ZetherAnonViewKey")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterZetherAnonViewScopeINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_zetheranonviewkey_scope(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// What the import shows, the `check` to compare with the exporting device among it.
+func (_self *ZetherAnonViewKey) Shown() ZetherAnonViewImport {
+	_pointer := _self.ffiObject.incrementPointer("*ZetherAnonViewKey")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterZetherAnonViewImportINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_zetheranonviewkey_shown(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+func (object *ZetherAnonViewKey) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterZetherAnonViewKey struct{}
+
+var FfiConverterZetherAnonViewKeyINSTANCE = FfiConverterZetherAnonViewKey{}
+
+func (c FfiConverterZetherAnonViewKey) Lift(handle C.uint64_t) *ZetherAnonViewKey {
+	result := &ZetherAnonViewKey{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_zetheranonviewkey(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_zetheranonviewkey(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*ZetherAnonViewKey).Destroy)
+	return result
+}
+
+func (c FfiConverterZetherAnonViewKey) Read(reader io.Reader) *ZetherAnonViewKey {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterZetherAnonViewKey) Lower(value *ZetherAnonViewKey) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*ZetherAnonViewKey")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterZetherAnonViewKey) Write(writer io.Writer, value *ZetherAnonViewKey) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalZetherAnonViewKey(handle uint64) *ZetherAnonViewKey {
+	return FfiConverterZetherAnonViewKeyINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalZetherAnonViewKey(value *ZetherAnonViewKey) uint64 {
+	return uint64(FfiConverterZetherAnonViewKeyINSTANCE.Lower(value))
+}
+
+type FfiDestroyerZetherAnonViewKey struct{}
+
+func (_ FfiDestroyerZetherAnonViewKey) Destroy(value *ZetherAnonViewKey) {
+	value.Destroy()
+}
+
 // `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 type AcceptMembership struct {
 	Chain string
@@ -17053,6 +19932,326 @@ func (c FfiConverterAnonDedication) Write(writer io.Writer, value AnonDedication
 type FfiDestroyerAnonDedication struct{}
 
 func (_ FfiDestroyerAnonDedication) Destroy(value AnonDedication) {
+	value.Destroy()
+}
+
+// A call whose later steps wait (ZAP-0078's owed-step record).
+type AnonOwed struct {
+	Group   string
+	Call    AnonReceiveCall
+	Chain   string
+	Token   string
+	Version uint64
+	// the version whose record the next step waits for
+	WaitsFor uint64
+	// this process holds the user's confirmation: the next step needs no new one
+	Confirmed bool
+}
+
+func (r *AnonOwed) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Group)
+	FfiDestroyerAnonReceiveCall{}.Destroy(r.Call)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.Version)
+	FfiDestroyerUint64{}.Destroy(r.WaitsFor)
+	FfiDestroyerBool{}.Destroy(r.Confirmed)
+}
+
+type FfiConverterAnonOwed struct{}
+
+var FfiConverterAnonOwedINSTANCE = FfiConverterAnonOwed{}
+
+func (c FfiConverterAnonOwed) Lift(rb RustBufferI) AnonOwed {
+	return LiftFromRustBuffer[AnonOwed](c, rb)
+}
+
+func (c FfiConverterAnonOwed) Read(reader io.Reader) AnonOwed {
+	return AnonOwed{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterAnonReceiveCallINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAnonOwed) Lower(value AnonOwed) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonOwed](c, value)
+}
+
+func (c FfiConverterAnonOwed) LowerExternal(value AnonOwed) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonOwed](c, value))
+}
+
+func (c FfiConverterAnonOwed) Write(writer io.Writer, value AnonOwed) {
+	FfiConverterStringINSTANCE.Write(writer, value.Group)
+	FfiConverterAnonReceiveCallINSTANCE.Write(writer, value.Call)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.Version)
+	FfiConverterUint64INSTANCE.Write(writer, value.WaitsFor)
+	FfiConverterBoolINSTANCE.Write(writer, value.Confirmed)
+}
+
+type FfiDestroyerAnonOwed struct{}
+
+func (_ FfiDestroyerAnonOwed) Destroy(value AnonOwed) {
+	value.Destroy()
+}
+
+// A payee's terms as the person confirms them (ZAP-0075, PQP-0114).
+type AnonPayeeTerms struct {
+	// the recipient UA
+	Recipient  string
+	KemVersion uint64
+	KemPkHash  string
+	K          uint32
+	AK         string
+}
+
+func (r *AnonPayeeTerms) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Recipient)
+	FfiDestroyerUint64{}.Destroy(r.KemVersion)
+	FfiDestroyerString{}.Destroy(r.KemPkHash)
+	FfiDestroyerUint32{}.Destroy(r.K)
+	FfiDestroyerString{}.Destroy(r.AK)
+}
+
+type FfiConverterAnonPayeeTerms struct{}
+
+var FfiConverterAnonPayeeTermsINSTANCE = FfiConverterAnonPayeeTerms{}
+
+func (c FfiConverterAnonPayeeTerms) Lift(rb RustBufferI) AnonPayeeTerms {
+	return LiftFromRustBuffer[AnonPayeeTerms](c, rb)
+}
+
+func (c FfiConverterAnonPayeeTerms) Read(reader io.Reader) AnonPayeeTerms {
+	return AnonPayeeTerms{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAnonPayeeTerms) Lower(value AnonPayeeTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonPayeeTerms](c, value)
+}
+
+func (c FfiConverterAnonPayeeTerms) LowerExternal(value AnonPayeeTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonPayeeTerms](c, value))
+}
+
+func (c FfiConverterAnonPayeeTerms) Write(writer io.Writer, value AnonPayeeTerms) {
+	FfiConverterStringINSTANCE.Write(writer, value.Recipient)
+	FfiConverterUint64INSTANCE.Write(writer, value.KemVersion)
+	FfiConverterStringINSTANCE.Write(writer, value.KemPkHash)
+	FfiConverterUint32INSTANCE.Write(writer, value.K)
+	FfiConverterStringINSTANCE.Write(writer, value.AK)
+}
+
+type FfiDestroyerAnonPayeeTerms struct{}
+
+func (_ FfiDestroyerAnonPayeeTerms) Destroy(value AnonPayeeTerms) {
+	value.Destroy()
+}
+
+// The notice of payment by UA beside a late dedication (ARCH-POS-0031 "Payment by UA after a late dedication").
+type AnonPaymentNotice struct {
+	// the version of the token's latest published request, the one payers by UA use; none: no request is published and
+	// payment by UA is unavailable
+	Published *uint64
+	// a signed request that did not land yet: anyone may land it
+	Pending bool
+}
+
+func (r *AnonPaymentNotice) Destroy() {
+	FfiDestroyerOptionalUint64{}.Destroy(r.Published)
+	FfiDestroyerBool{}.Destroy(r.Pending)
+}
+
+type FfiConverterAnonPaymentNotice struct{}
+
+var FfiConverterAnonPaymentNoticeINSTANCE = FfiConverterAnonPaymentNotice{}
+
+func (c FfiConverterAnonPaymentNotice) Lift(rb RustBufferI) AnonPaymentNotice {
+	return LiftFromRustBuffer[AnonPaymentNotice](c, rb)
+}
+
+func (c FfiConverterAnonPaymentNotice) Read(reader io.Reader) AnonPaymentNotice {
+	return AnonPaymentNotice{
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAnonPaymentNotice) Lower(value AnonPaymentNotice) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonPaymentNotice](c, value)
+}
+
+func (c FfiConverterAnonPaymentNotice) LowerExternal(value AnonPaymentNotice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonPaymentNotice](c, value))
+}
+
+func (c FfiConverterAnonPaymentNotice) Write(writer io.Writer, value AnonPaymentNotice) {
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Published)
+	FfiConverterBoolINSTANCE.Write(writer, value.Pending)
+}
+
+type FfiDestroyerAnonPaymentNotice struct{}
+
+func (_ FfiDestroyerAnonPaymentNotice) Destroy(value AnonPaymentNotice) {
+	value.Destroy()
+}
+
+// What one receive call is asked for.
+type AnonReceiveRequest struct {
+	// the open set whose pool keys receive
+	Seed string
+	// the UA's own key: it names the UA and signs its registry records
+	Key   KeyRef
+	Chain string
+	// the token, `0x` + 40 hex
+	Token string
+	// the payment KEM version (1: the shared one)
+	Version uint64
+	// the request's index; none: one above every index of the version issued here or used by a scanned note (a PQZ pool's also
+	// above every one the UA published)
+	K *uint32
+	// dedicates `version` to `token`. Each entry is another chain's token the version is dedicated to as well, chosen by the
+	// user (one key on every chain links them; ZAP-0087); empty: this token alone, the only form a PQZ pool takes
+	// (PQP-0126). None: no new dedication
+	Dedicate *[]AnonDedication
+	// a published request that names no key (`kemPkHash` zero): a payment made on it can be undeliverable (ZAP-0054)
+	UnnamedKey bool
+	// a late dedication without the republication of the token's request: payers by UA then keep the old version
+	NoRepublication bool
+	// the native payer of the registry writes (no gateway takes them); none: `SubmitPathNone` once one is due
+	Payer *KeyRef
+	// an off-chain request that offers a payout to the UA's PQZ account, amounts hidden: its current keys go with it
+	// (PQP-0092). A PQZ pool's alone: `Argument` on another, and on a published request
+	HiddenPayout bool
+}
+
+func (r *AnonReceiveRequest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.Version)
+	FfiDestroyerOptionalUint32{}.Destroy(r.K)
+	FfiDestroyerOptionalSequenceAnonDedication{}.Destroy(r.Dedicate)
+	FfiDestroyerBool{}.Destroy(r.UnnamedKey)
+	FfiDestroyerBool{}.Destroy(r.NoRepublication)
+	FfiDestroyerOptionalKeyRef{}.Destroy(r.Payer)
+	FfiDestroyerBool{}.Destroy(r.HiddenPayout)
+}
+
+type FfiConverterAnonReceiveRequest struct{}
+
+var FfiConverterAnonReceiveRequestINSTANCE = FfiConverterAnonReceiveRequest{}
+
+func (c FfiConverterAnonReceiveRequest) Lift(rb RustBufferI) AnonReceiveRequest {
+	return LiftFromRustBuffer[AnonReceiveRequest](c, rb)
+}
+
+func (c FfiConverterAnonReceiveRequest) Read(reader io.Reader) AnonReceiveRequest {
+	return AnonReceiveRequest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalSequenceAnonDedicationINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalKeyRefINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAnonReceiveRequest) Lower(value AnonReceiveRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonReceiveRequest](c, value)
+}
+
+func (c FfiConverterAnonReceiveRequest) LowerExternal(value AnonReceiveRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonReceiveRequest](c, value))
+}
+
+func (c FfiConverterAnonReceiveRequest) Write(writer io.Writer, value AnonReceiveRequest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.Version)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.K)
+	FfiConverterOptionalSequenceAnonDedicationINSTANCE.Write(writer, value.Dedicate)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnnamedKey)
+	FfiConverterBoolINSTANCE.Write(writer, value.NoRepublication)
+	FfiConverterOptionalKeyRefINSTANCE.Write(writer, value.Payer)
+	FfiConverterBoolINSTANCE.Write(writer, value.HiddenPayout)
+}
+
+type FfiDestroyerAnonReceiveRequest struct{}
+
+func (_ FfiDestroyerAnonReceiveRequest) Destroy(value AnonReceiveRequest) {
+	value.Destroy()
+}
+
+// What a submit did.
+type AnonReceived struct {
+	// the operation of the registry write sent
+	Op *string
+	// the payment request issued (ZAP-0055's or PQP-0092's named fields as JSON text), for the payer over any channel
+	Request *string
+	// the group id its later steps are owed under; none: nothing is left
+	Owed *string
+}
+
+func (r *AnonReceived) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(r.Op)
+	FfiDestroyerOptionalString{}.Destroy(r.Request)
+	FfiDestroyerOptionalString{}.Destroy(r.Owed)
+}
+
+type FfiConverterAnonReceived struct{}
+
+var FfiConverterAnonReceivedINSTANCE = FfiConverterAnonReceived{}
+
+func (c FfiConverterAnonReceived) Lift(rb RustBufferI) AnonReceived {
+	return LiftFromRustBuffer[AnonReceived](c, rb)
+}
+
+func (c FfiConverterAnonReceived) Read(reader io.Reader) AnonReceived {
+	return AnonReceived{
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAnonReceived) Lower(value AnonReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonReceived](c, value)
+}
+
+func (c FfiConverterAnonReceived) LowerExternal(value AnonReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonReceived](c, value))
+}
+
+func (c FfiConverterAnonReceived) Write(writer io.Writer, value AnonReceived) {
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Op)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Request)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Owed)
+}
+
+type FfiDestroyerAnonReceived struct{}
+
+func (_ FfiDestroyerAnonReceived) Destroy(value AnonReceived) {
 	value.Destroy()
 }
 
@@ -17891,6 +21090,8 @@ type ChainProfile struct {
 	// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
 	// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 	PinnedReads bool
+	// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+	ZetherPool *ZetherPoolRelease
 	// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
 	// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
 	// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
@@ -17922,6 +21123,7 @@ func (r *ChainProfile) Destroy() {
 	FfiDestroyerOptionalL1Fee{}.Destroy(r.L1Fee)
 	FfiDestroyerSequenceString{}.Destroy(r.DisabledKinds)
 	FfiDestroyerBool{}.Destroy(r.PinnedReads)
+	FfiDestroyerOptionalZetherPoolRelease{}.Destroy(r.ZetherPool)
 	FfiDestroyerSequencePqzSignerConfig{}.Destroy(r.PqzSigners)
 }
 
@@ -17959,6 +21161,7 @@ func (c FfiConverterChainProfile) Read(reader io.Reader) ChainProfile {
 		FfiConverterOptionalL1FeeINSTANCE.Read(reader),
 		FfiConverterSequenceStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalZetherPoolReleaseINSTANCE.Read(reader),
 		FfiConverterSequencePqzSignerConfigINSTANCE.Read(reader),
 	}
 }
@@ -17996,6 +21199,7 @@ func (c FfiConverterChainProfile) Write(writer io.Writer, value ChainProfile) {
 	FfiConverterOptionalL1FeeINSTANCE.Write(writer, value.L1Fee)
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.DisabledKinds)
 	FfiConverterBoolINSTANCE.Write(writer, value.PinnedReads)
+	FfiConverterOptionalZetherPoolReleaseINSTANCE.Write(writer, value.ZetherPool)
 	FfiConverterSequencePqzSignerConfigINSTANCE.Write(writer, value.PqzSigners)
 }
 
@@ -18264,8 +21468,8 @@ func (_ FfiDestroyerConfirmMigratedSeeds) Destroy(value ConfirmMigratedSeeds) {
 	value.Destroy()
 }
 
-// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
-// the withdrawal. The account is public, so the chain ties it to the withdrawal.
+// The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+// the entry. The account is public, so the chain ties it to the entry.
 type ConfirmPayerLink struct {
 	// the payer's address
 	Payer string
@@ -20737,6 +23941,9 @@ type Limits struct {
 	// smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
 	// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
 	MaxNativeCost []NativeCap
+	// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+	// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+	PoolValidBlocks []uint64
 	// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
 	// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
 	VerdictMarginSecs uint64
@@ -20754,6 +23961,7 @@ func (r *Limits) Destroy() {
 	FfiDestroyerUint32{}.Destroy(r.EventQueue)
 	FfiDestroyerUint64{}.Destroy(r.StateRetentionSecs)
 	FfiDestroyerSequenceNativeCap{}.Destroy(r.MaxNativeCost)
+	FfiDestroyerSequenceUint64{}.Destroy(r.PoolValidBlocks)
 	FfiDestroyerUint64{}.Destroy(r.VerdictMarginSecs)
 }
 
@@ -20778,6 +23986,7 @@ func (c FfiConverterLimits) Read(reader io.Reader) Limits {
 		FfiConverterUint32INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterSequenceNativeCapINSTANCE.Read(reader),
+		FfiConverterSequenceUint64INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 	}
 }
@@ -20802,6 +24011,7 @@ func (c FfiConverterLimits) Write(writer io.Writer, value Limits) {
 	FfiConverterUint32INSTANCE.Write(writer, value.EventQueue)
 	FfiConverterUint64INSTANCE.Write(writer, value.StateRetentionSecs)
 	FfiConverterSequenceNativeCapINSTANCE.Write(writer, value.MaxNativeCost)
+	FfiConverterSequenceUint64INSTANCE.Write(writer, value.PoolValidBlocks)
 	FfiConverterUint64INSTANCE.Write(writer, value.VerdictMarginSecs)
 }
 
@@ -34381,6 +37591,2989 @@ func (_ FfiDestroyerWrapToUa) Destroy(value WrapToUa) {
 	value.Destroy()
 }
 
+// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
+type ZetherAnonAspLists struct {
+	// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+	Limit uint64
+	// each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+	Lists []string
+}
+
+func (r *ZetherAnonAspLists) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Limit)
+	FfiDestroyerSequenceString{}.Destroy(r.Lists)
+}
+
+type FfiConverterZetherAnonAspLists struct{}
+
+var FfiConverterZetherAnonAspListsINSTANCE = FfiConverterZetherAnonAspLists{}
+
+func (c FfiConverterZetherAnonAspLists) Lift(rb RustBufferI) ZetherAnonAspLists {
+	return LiftFromRustBuffer[ZetherAnonAspLists](c, rb)
+}
+
+func (c FfiConverterZetherAnonAspLists) Read(reader io.Reader) ZetherAnonAspLists {
+	return ZetherAnonAspLists{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAspLists) Lower(value ZetherAnonAspLists) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAspLists](c, value)
+}
+
+func (c FfiConverterZetherAnonAspLists) LowerExternal(value ZetherAnonAspLists) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAspLists](c, value))
+}
+
+func (c FfiConverterZetherAnonAspLists) Write(writer io.Writer, value ZetherAnonAspLists) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Limit)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Lists)
+}
+
+type FfiDestroyerZetherAnonAspLists struct{}
+
+func (_ FfiDestroyerZetherAnonAspLists) Destroy(value ZetherAnonAspLists) {
+	value.Destroy()
+}
+
+// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
+type ZetherAnonAttempt struct {
+	// the operation id its `submit` answered
+	Op string
+	// by a chain fact alone: whatever its relayer answers, it may land until its last block
+	State           OpState
+	Relayer         string
+	Fee             string
+	ValidUntilBlock uint64
+	// what its gateway reports of the job, its words: a hint that ends nothing
+	Job       *string
+	JobReason *string
+	// the payout and the change it was confirmed with; none while the wallet that keeps them is not open
+	Amount *string
+	Change *string
+}
+
+func (r *ZetherAnonAttempt) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Op)
+	FfiDestroyerOpState{}.Destroy(r.State)
+	FfiDestroyerString{}.Destroy(r.Relayer)
+	FfiDestroyerString{}.Destroy(r.Fee)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerOptionalString{}.Destroy(r.Job)
+	FfiDestroyerOptionalString{}.Destroy(r.JobReason)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+}
+
+type FfiConverterZetherAnonAttempt struct{}
+
+var FfiConverterZetherAnonAttemptINSTANCE = FfiConverterZetherAnonAttempt{}
+
+func (c FfiConverterZetherAnonAttempt) Lift(rb RustBufferI) ZetherAnonAttempt {
+	return LiftFromRustBuffer[ZetherAnonAttempt](c, rb)
+}
+
+func (c FfiConverterZetherAnonAttempt) Read(reader io.Reader) ZetherAnonAttempt {
+	return ZetherAnonAttempt{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOpStateINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAttempt) Lower(value ZetherAnonAttempt) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAttempt](c, value)
+}
+
+func (c FfiConverterZetherAnonAttempt) LowerExternal(value ZetherAnonAttempt) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAttempt](c, value))
+}
+
+func (c FfiConverterZetherAnonAttempt) Write(writer io.Writer, value ZetherAnonAttempt) {
+	FfiConverterStringINSTANCE.Write(writer, value.Op)
+	FfiConverterOpStateINSTANCE.Write(writer, value.State)
+	FfiConverterStringINSTANCE.Write(writer, value.Relayer)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Job)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.JobReason)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+}
+
+type FfiDestroyerZetherAnonAttempt struct{}
+
+func (_ FfiDestroyerZetherAnonAttempt) Destroy(value ZetherAnonAttempt) {
+	value.Destroy()
+}
+
+// What [`Confidential::zether_anon_audit_scan`] returns, in the pool's order.
+type ZetherAnonAudit struct {
+	// the final block the scan's last pages were read at
+	Block    uint64
+	Deposits []ZetherAnonAuditDeposit
+	Spends   []ZetherAnonAuditSpend
+}
+
+func (r *ZetherAnonAudit) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerSequenceZetherAnonAuditDeposit{}.Destroy(r.Deposits)
+	FfiDestroyerSequenceZetherAnonAuditSpend{}.Destroy(r.Spends)
+}
+
+type FfiConverterZetherAnonAudit struct{}
+
+var FfiConverterZetherAnonAuditINSTANCE = FfiConverterZetherAnonAudit{}
+
+func (c FfiConverterZetherAnonAudit) Lift(rb RustBufferI) ZetherAnonAudit {
+	return LiftFromRustBuffer[ZetherAnonAudit](c, rb)
+}
+
+func (c FfiConverterZetherAnonAudit) Read(reader io.Reader) ZetherAnonAudit {
+	return ZetherAnonAudit{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonAuditDepositINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonAuditSpendINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAudit) Lower(value ZetherAnonAudit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAudit](c, value)
+}
+
+func (c FfiConverterZetherAnonAudit) LowerExternal(value ZetherAnonAudit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAudit](c, value))
+}
+
+func (c FfiConverterZetherAnonAudit) Write(writer io.Writer, value ZetherAnonAudit) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterSequenceZetherAnonAuditDepositINSTANCE.Write(writer, value.Deposits)
+	FfiConverterSequenceZetherAnonAuditSpendINSTANCE.Write(writer, value.Spends)
+}
+
+type FfiDestroyerZetherAnonAudit struct{}
+
+func (_ FfiDestroyerZetherAnonAudit) Destroy(value ZetherAnonAudit) {
+	value.Destroy()
+}
+
+// A deposit at its position in `poolDeposits`.
+type ZetherAnonAuditDeposit struct {
+	Position  uint64
+	Label     string
+	Depositor string
+	LeafIndex uint64
+	Excluded  bool
+	Amount    ZetherAnonAuditAmount
+}
+
+func (r *ZetherAnonAuditDeposit) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Position)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerString{}.Destroy(r.Depositor)
+	FfiDestroyerUint64{}.Destroy(r.LeafIndex)
+	FfiDestroyerBool{}.Destroy(r.Excluded)
+	FfiDestroyerZetherAnonAuditAmount{}.Destroy(r.Amount)
+}
+
+type FfiConverterZetherAnonAuditDeposit struct{}
+
+var FfiConverterZetherAnonAuditDepositINSTANCE = FfiConverterZetherAnonAuditDeposit{}
+
+func (c FfiConverterZetherAnonAuditDeposit) Lift(rb RustBufferI) ZetherAnonAuditDeposit {
+	return LiftFromRustBuffer[ZetherAnonAuditDeposit](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditDeposit) Read(reader io.Reader) ZetherAnonAuditDeposit {
+	return ZetherAnonAuditDeposit{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterZetherAnonAuditAmountINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAuditDeposit) Lower(value ZetherAnonAuditDeposit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditDeposit](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditDeposit) LowerExternal(value ZetherAnonAuditDeposit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditDeposit](c, value))
+}
+
+func (c FfiConverterZetherAnonAuditDeposit) Write(writer io.Writer, value ZetherAnonAuditDeposit) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Position)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
+	FfiConverterUint64INSTANCE.Write(writer, value.LeafIndex)
+	FfiConverterBoolINSTANCE.Write(writer, value.Excluded)
+	FfiConverterZetherAnonAuditAmountINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerZetherAnonAuditDeposit struct{}
+
+func (_ FfiDestroyerZetherAnonAuditDeposit) Destroy(value ZetherAnonAuditDeposit) {
+	value.Destroy()
+}
+
+// One leg of a taxed payment as the auditor sees it, as `ZetherAnonAuditLeg`.
+type ZetherAnonAuditLegValue struct {
+	// the account it is paid to, `0x` + 64 hex
+	To     string
+	Amount ZetherAnonAuditLegAmount
+}
+
+func (r *ZetherAnonAuditLegValue) Destroy() {
+	FfiDestroyerString{}.Destroy(r.To)
+	FfiDestroyerZetherAnonAuditLegAmount{}.Destroy(r.Amount)
+}
+
+type FfiConverterZetherAnonAuditLegValue struct{}
+
+var FfiConverterZetherAnonAuditLegValueINSTANCE = FfiConverterZetherAnonAuditLegValue{}
+
+func (c FfiConverterZetherAnonAuditLegValue) Lift(rb RustBufferI) ZetherAnonAuditLegValue {
+	return LiftFromRustBuffer[ZetherAnonAuditLegValue](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditLegValue) Read(reader io.Reader) ZetherAnonAuditLegValue {
+	return ZetherAnonAuditLegValue{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAuditLegAmountINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAuditLegValue) Lower(value ZetherAnonAuditLegValue) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditLegValue](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditLegValue) LowerExternal(value ZetherAnonAuditLegValue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditLegValue](c, value))
+}
+
+func (c FfiConverterZetherAnonAuditLegValue) Write(writer io.Writer, value ZetherAnonAuditLegValue) {
+	FfiConverterStringINSTANCE.Write(writer, value.To)
+	FfiConverterZetherAnonAuditLegAmountINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerZetherAnonAuditLegValue struct{}
+
+func (_ FfiDestroyerZetherAnonAuditLegValue) Destroy(value ZetherAnonAuditLegValue) {
+	value.Destroy()
+}
+
+// The auditor's scan of one pool.
+type ZetherAnonAuditRequest struct {
+	// the open set and its Zether account whose key is the auditor's
+	Seed    string
+	Account uint32
+	Chain   string
+	// the Zether token, `0x` + 40 hex
+	Token string
+	// the device's discrete-log table and bound, as `zether_balance`'s (none: the prover's)
+	TableBits *uint32
+	BoundBits *uint32
+}
+
+func (r *ZetherAnonAuditRequest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerUint32{}.Destroy(r.Account)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
+	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+}
+
+type FfiConverterZetherAnonAuditRequest struct{}
+
+var FfiConverterZetherAnonAuditRequestINSTANCE = FfiConverterZetherAnonAuditRequest{}
+
+func (c FfiConverterZetherAnonAuditRequest) Lift(rb RustBufferI) ZetherAnonAuditRequest {
+	return LiftFromRustBuffer[ZetherAnonAuditRequest](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditRequest) Read(reader io.Reader) ZetherAnonAuditRequest {
+	return ZetherAnonAuditRequest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAuditRequest) Lower(value ZetherAnonAuditRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditRequest](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditRequest) LowerExternal(value ZetherAnonAuditRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditRequest](c, value))
+}
+
+func (c FfiConverterZetherAnonAuditRequest) Write(writer io.Writer, value ZetherAnonAuditRequest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterUint32INSTANCE.Write(writer, value.Account)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+}
+
+type FfiDestroyerZetherAnonAuditRequest struct{}
+
+func (_ FfiDestroyerZetherAnonAuditRequest) Destroy(value ZetherAnonAuditRequest) {
+	value.Destroy()
+}
+
+// A spend at its position in `poolSpends`.
+type ZetherAnonAuditSpend struct {
+	Position uint64
+	Nf       string
+	// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+	Kind uint8
+	// the token fee, decimal
+	Fee    string
+	Payout ZetherAnonAuditAmount
+	Link   ZetherAnonAuditLink
+}
+
+func (r *ZetherAnonAuditSpend) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Position)
+	FfiDestroyerString{}.Destroy(r.Nf)
+	FfiDestroyerUint8{}.Destroy(r.Kind)
+	FfiDestroyerString{}.Destroy(r.Fee)
+	FfiDestroyerZetherAnonAuditAmount{}.Destroy(r.Payout)
+	FfiDestroyerZetherAnonAuditLink{}.Destroy(r.Link)
+}
+
+type FfiConverterZetherAnonAuditSpend struct{}
+
+var FfiConverterZetherAnonAuditSpendINSTANCE = FfiConverterZetherAnonAuditSpend{}
+
+func (c FfiConverterZetherAnonAuditSpend) Lift(rb RustBufferI) ZetherAnonAuditSpend {
+	return LiftFromRustBuffer[ZetherAnonAuditSpend](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditSpend) Read(reader io.Reader) ZetherAnonAuditSpend {
+	return ZetherAnonAuditSpend{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAuditAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonAuditLinkINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonAuditSpend) Lower(value ZetherAnonAuditSpend) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditSpend](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditSpend) LowerExternal(value ZetherAnonAuditSpend) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditSpend](c, value))
+}
+
+func (c FfiConverterZetherAnonAuditSpend) Write(writer io.Writer, value ZetherAnonAuditSpend) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Position)
+	FfiConverterStringINSTANCE.Write(writer, value.Nf)
+	FfiConverterUint8INSTANCE.Write(writer, value.Kind)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+	FfiConverterZetherAnonAuditAmountINSTANCE.Write(writer, value.Payout)
+	FfiConverterZetherAnonAuditLinkINSTANCE.Write(writer, value.Link)
+}
+
+type FfiDestroyerZetherAnonAuditSpend struct{}
+
+func (_ FfiDestroyerZetherAnonAuditSpend) Destroy(value ZetherAnonAuditSpend) {
+	value.Destroy()
+}
+
+// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
+// `poolCredits[nf]` with the Zether account's key.
+type ZetherAnonCredit struct {
+	// `0x` + 64 hex
+	Nf     string
+	Amount ZetherAnonAmount
+}
+
+func (r *ZetherAnonCredit) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Nf)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Amount)
+}
+
+type FfiConverterZetherAnonCredit struct{}
+
+var FfiConverterZetherAnonCreditINSTANCE = FfiConverterZetherAnonCredit{}
+
+func (c FfiConverterZetherAnonCredit) Lift(rb RustBufferI) ZetherAnonCredit {
+	return LiftFromRustBuffer[ZetherAnonCredit](c, rb)
+}
+
+func (c FfiConverterZetherAnonCredit) Read(reader io.Reader) ZetherAnonCredit {
+	return ZetherAnonCredit{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCredit) Lower(value ZetherAnonCredit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCredit](c, value)
+}
+
+func (c FfiConverterZetherAnonCredit) LowerExternal(value ZetherAnonCredit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCredit](c, value))
+}
+
+func (c FfiConverterZetherAnonCredit) Write(writer io.Writer, value ZetherAnonCredit) {
+	FfiConverterStringINSTANCE.Write(writer, value.Nf)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerZetherAnonCredit struct{}
+
+func (_ FfiDestroyerZetherAnonCredit) Destroy(value ZetherAnonCredit) {
+	value.Destroy()
+}
+
+// What a cosigner is shown before it approves.
+type ZetherAnonCustody struct {
+	Role uint8
+	// the attested member's id. None: the version's member is not verified, and nothing may be approved
+	Member *string
+	// of a deposit: the payee the member attested; none: the group itself
+	Payee     *string
+	Spends    ZetherAnonCustodian
+	Recovers  ZetherAnonCustodian
+	Ragequits ZetherAnonCustodian
+}
+
+func (r *ZetherAnonCustody) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.Role)
+	FfiDestroyerOptionalString{}.Destroy(r.Member)
+	FfiDestroyerOptionalString{}.Destroy(r.Payee)
+	FfiDestroyerZetherAnonCustodian{}.Destroy(r.Spends)
+	FfiDestroyerZetherAnonCustodian{}.Destroy(r.Recovers)
+	FfiDestroyerZetherAnonCustodian{}.Destroy(r.Ragequits)
+}
+
+type FfiConverterZetherAnonCustody struct{}
+
+var FfiConverterZetherAnonCustodyINSTANCE = FfiConverterZetherAnonCustody{}
+
+func (c FfiConverterZetherAnonCustody) Lift(rb RustBufferI) ZetherAnonCustody {
+	return LiftFromRustBuffer[ZetherAnonCustody](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustody) Read(reader io.Reader) ZetherAnonCustody {
+	return ZetherAnonCustody{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodianINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodianINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodianINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustody) Lower(value ZetherAnonCustody) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustody](c, value)
+}
+
+func (c FfiConverterZetherAnonCustody) LowerExternal(value ZetherAnonCustody) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustody](c, value))
+}
+
+func (c FfiConverterZetherAnonCustody) Write(writer io.Writer, value ZetherAnonCustody) {
+	FfiConverterUint8INSTANCE.Write(writer, value.Role)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Member)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterZetherAnonCustodianINSTANCE.Write(writer, value.Spends)
+	FfiConverterZetherAnonCustodianINSTANCE.Write(writer, value.Recovers)
+	FfiConverterZetherAnonCustodianINSTANCE.Write(writer, value.Ragequits)
+}
+
+type FfiDestroyerZetherAnonCustody struct{}
+
+func (_ FfiDestroyerZetherAnonCustody) Destroy(value ZetherAnonCustody) {
+	value.Destroy()
+}
+
+// `zether_anon_custody_attest`.
+type ZetherAnonCustodyAttest struct {
+	// the open set that built the record
+	Seed string
+	// the member's own key: a UA's or a native EVM one, of the same seed
+	Key    KeyRef
+	Chain  string
+	Token  string
+	Msig   string
+	Record ZetherAnonCustodyRecord
+	// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+	Confirmed *string
+}
+
+func (r *ZetherAnonCustodyAttest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerZetherAnonCustodyRecord{}.Destroy(r.Record)
+	FfiDestroyerOptionalString{}.Destroy(r.Confirmed)
+}
+
+type FfiConverterZetherAnonCustodyAttest struct{}
+
+var FfiConverterZetherAnonCustodyAttestINSTANCE = FfiConverterZetherAnonCustodyAttest{}
+
+func (c FfiConverterZetherAnonCustodyAttest) Lift(rb RustBufferI) ZetherAnonCustodyAttest {
+	return LiftFromRustBuffer[ZetherAnonCustodyAttest](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyAttest) Read(reader io.Reader) ZetherAnonCustodyAttest {
+	return ZetherAnonCustodyAttest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodyRecordINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustodyAttest) Lower(value ZetherAnonCustodyAttest) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyAttest](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyAttest) LowerExternal(value ZetherAnonCustodyAttest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyAttest](c, value))
+}
+
+func (c FfiConverterZetherAnonCustodyAttest) Write(writer io.Writer, value ZetherAnonCustodyAttest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterZetherAnonCustodyRecordINSTANCE.Write(writer, value.Record)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Confirmed)
+}
+
+type FfiDestroyerZetherAnonCustodyAttest struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyAttest) Destroy(value ZetherAnonCustodyAttest) {
+	value.Destroy()
+}
+
+// `ZetherPoolCustody` and the member's signature (ZAP-0053): off-chain evidence of who built a record.
+type ZetherAnonCustodyAttestation struct {
+	Msig         string
+	Member       string
+	Role         uint8
+	RecordDigest string
+	Signature    string
+}
+
+func (r *ZetherAnonCustodyAttestation) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerString{}.Destroy(r.Member)
+	FfiDestroyerUint8{}.Destroy(r.Role)
+	FfiDestroyerString{}.Destroy(r.RecordDigest)
+	FfiDestroyerString{}.Destroy(r.Signature)
+}
+
+type FfiConverterZetherAnonCustodyAttestation struct{}
+
+var FfiConverterZetherAnonCustodyAttestationINSTANCE = FfiConverterZetherAnonCustodyAttestation{}
+
+func (c FfiConverterZetherAnonCustodyAttestation) Lift(rb RustBufferI) ZetherAnonCustodyAttestation {
+	return LiftFromRustBuffer[ZetherAnonCustodyAttestation](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyAttestation) Read(reader io.Reader) ZetherAnonCustodyAttestation {
+	return ZetherAnonCustodyAttestation{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustodyAttestation) Lower(value ZetherAnonCustodyAttestation) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyAttestation](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyAttestation) LowerExternal(value ZetherAnonCustodyAttestation) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyAttestation](c, value))
+}
+
+func (c FfiConverterZetherAnonCustodyAttestation) Write(writer io.Writer, value ZetherAnonCustodyAttestation) {
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterStringINSTANCE.Write(writer, value.Member)
+	FfiConverterUint8INSTANCE.Write(writer, value.Role)
+	FfiConverterStringINSTANCE.Write(writer, value.RecordDigest)
+	FfiConverterStringINSTANCE.Write(writer, value.Signature)
+}
+
+type FfiDestroyerZetherAnonCustodyAttestation struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyAttestation) Destroy(value ZetherAnonCustodyAttestation) {
+	value.Destroy()
+}
+
+// What [`super::Confidential::zether_anon_custody_attest`] answers.
+type ZetherAnonCustodyAttested struct {
+	// JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
+	Shown string
+	// once `confirmed` was that text
+	Attestation *ZetherAnonCustodyAttestation
+}
+
+func (r *ZetherAnonCustodyAttested) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Shown)
+	FfiDestroyerOptionalZetherAnonCustodyAttestation{}.Destroy(r.Attestation)
+}
+
+type FfiConverterZetherAnonCustodyAttested struct{}
+
+var FfiConverterZetherAnonCustodyAttestedINSTANCE = FfiConverterZetherAnonCustodyAttested{}
+
+func (c FfiConverterZetherAnonCustodyAttested) Lift(rb RustBufferI) ZetherAnonCustodyAttested {
+	return LiftFromRustBuffer[ZetherAnonCustodyAttested](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyAttested) Read(reader io.Reader) ZetherAnonCustodyAttested {
+	return ZetherAnonCustodyAttested{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonCustodyAttestationINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustodyAttested) Lower(value ZetherAnonCustodyAttested) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyAttested](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyAttested) LowerExternal(value ZetherAnonCustodyAttested) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyAttested](c, value))
+}
+
+func (c FfiConverterZetherAnonCustodyAttested) Write(writer io.Writer, value ZetherAnonCustodyAttested) {
+	FfiConverterStringINSTANCE.Write(writer, value.Shown)
+	FfiConverterOptionalZetherAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+}
+
+type FfiDestroyerZetherAnonCustodyAttested struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyAttested) Destroy(value ZetherAnonCustodyAttested) {
+	value.Destroy()
+}
+
+// `zether_anon_custody_check`.
+type ZetherAnonCustodyCheck struct {
+	Seed  string
+	Chain string
+	Token string
+	Msig  string
+	// the record this device is asked to approve
+	Record      ZetherAnonCustodyRecord
+	Attestation ZetherAnonCustodyAttestation
+	// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+	// request of the version is held to
+	Approve bool
+}
+
+func (r *ZetherAnonCustodyCheck) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerZetherAnonCustodyRecord{}.Destroy(r.Record)
+	FfiDestroyerZetherAnonCustodyAttestation{}.Destroy(r.Attestation)
+	FfiDestroyerBool{}.Destroy(r.Approve)
+}
+
+type FfiConverterZetherAnonCustodyCheck struct{}
+
+var FfiConverterZetherAnonCustodyCheckINSTANCE = FfiConverterZetherAnonCustodyCheck{}
+
+func (c FfiConverterZetherAnonCustodyCheck) Lift(rb RustBufferI) ZetherAnonCustodyCheck {
+	return LiftFromRustBuffer[ZetherAnonCustodyCheck](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyCheck) Read(reader io.Reader) ZetherAnonCustodyCheck {
+	return ZetherAnonCustodyCheck{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodyRecordINSTANCE.Read(reader),
+		FfiConverterZetherAnonCustodyAttestationINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustodyCheck) Lower(value ZetherAnonCustodyCheck) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyCheck](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyCheck) LowerExternal(value ZetherAnonCustodyCheck) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyCheck](c, value))
+}
+
+func (c FfiConverterZetherAnonCustodyCheck) Write(writer io.Writer, value ZetherAnonCustodyCheck) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterZetherAnonCustodyRecordINSTANCE.Write(writer, value.Record)
+	FfiConverterZetherAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+	FfiConverterBoolINSTANCE.Write(writer, value.Approve)
+}
+
+type FfiDestroyerZetherAnonCustodyCheck struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyCheck) Destroy(value ZetherAnonCustodyCheck) {
+	value.Destroy()
+}
+
+// A public deposit of the `msig` as its cosigners are asked to sign it.
+type ZetherAnonCustodyDeposit struct {
+	Denomination string
+	// the payee's five terms, as this device shows them; none: the `msig` itself
+	Payee           *AnonPayeeTerms
+	ValidUntilBlock uint64
+	// what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
+	Built ZetherAnonGroupDeposit
+}
+
+func (r *ZetherAnonCustodyDeposit) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Denomination)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Payee)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerZetherAnonGroupDeposit{}.Destroy(r.Built)
+}
+
+type FfiConverterZetherAnonCustodyDeposit struct{}
+
+var FfiConverterZetherAnonCustodyDepositINSTANCE = FfiConverterZetherAnonCustodyDeposit{}
+
+func (c FfiConverterZetherAnonCustodyDeposit) Lift(rb RustBufferI) ZetherAnonCustodyDeposit {
+	return LiftFromRustBuffer[ZetherAnonCustodyDeposit](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyDeposit) Read(reader io.Reader) ZetherAnonCustodyDeposit {
+	return ZetherAnonCustodyDeposit{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterZetherAnonGroupDepositINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonCustodyDeposit) Lower(value ZetherAnonCustodyDeposit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyDeposit](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyDeposit) LowerExternal(value ZetherAnonCustodyDeposit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyDeposit](c, value))
+}
+
+func (c FfiConverterZetherAnonCustodyDeposit) Write(writer io.Writer, value ZetherAnonCustodyDeposit) {
+	FfiConverterStringINSTANCE.Write(writer, value.Denomination)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Payee)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterZetherAnonGroupDepositINSTANCE.Write(writer, value.Built)
+}
+
+type FfiDestroyerZetherAnonCustodyDeposit struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyDeposit) Destroy(value ZetherAnonCustodyDeposit) {
+	value.Destroy()
+}
+
+// A deposit's delivery record (ZAP-0055), its named fields; every one empty and `kem_scheme` 0: none is written.
+type ZetherAnonDelivery struct {
+	KemScheme   uint8
+	KemCt       string
+	SealedNote  string
+	CreatorMemo string
+}
+
+func (r *ZetherAnonDelivery) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.KemScheme)
+	FfiDestroyerString{}.Destroy(r.KemCt)
+	FfiDestroyerString{}.Destroy(r.SealedNote)
+	FfiDestroyerString{}.Destroy(r.CreatorMemo)
+}
+
+type FfiConverterZetherAnonDelivery struct{}
+
+var FfiConverterZetherAnonDeliveryINSTANCE = FfiConverterZetherAnonDelivery{}
+
+func (c FfiConverterZetherAnonDelivery) Lift(rb RustBufferI) ZetherAnonDelivery {
+	return LiftFromRustBuffer[ZetherAnonDelivery](c, rb)
+}
+
+func (c FfiConverterZetherAnonDelivery) Read(reader io.Reader) ZetherAnonDelivery {
+	return ZetherAnonDelivery{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonDelivery) Lower(value ZetherAnonDelivery) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonDelivery](c, value)
+}
+
+func (c FfiConverterZetherAnonDelivery) LowerExternal(value ZetherAnonDelivery) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonDelivery](c, value))
+}
+
+func (c FfiConverterZetherAnonDelivery) Write(writer io.Writer, value ZetherAnonDelivery) {
+	FfiConverterUint8INSTANCE.Write(writer, value.KemScheme)
+	FfiConverterStringINSTANCE.Write(writer, value.KemCt)
+	FfiConverterStringINSTANCE.Write(writer, value.SealedNote)
+	FfiConverterStringINSTANCE.Write(writer, value.CreatorMemo)
+}
+
+type FfiDestroyerZetherAnonDelivery struct{}
+
+func (_ FfiDestroyerZetherAnonDelivery) Destroy(value ZetherAnonDelivery) {
+	value.Destroy()
+}
+
+// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
+type ZetherAnonDepositHidden struct {
+	Seed            string
+	Account         uint32
+	Chain           string
+	Token           string
+	Amount          string
+	Payee           *AnonPayee
+	Confirmed       *AnonPayeeTerms
+	ValidUntilBlock uint64
+	Dummy           bool
+	// the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+	Relayer *ZetherAnonRelayer
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+	// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+	OwnAccount *string
+	// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+	OwnLink *ConfirmPayerLink
+	// the nested transfer's auditor copy; absent, the token's mode decides
+	Auditor *ZetherAuditorChoice
+	// the BSGS bits of the balance the proof needs, as `zether_transfer`'s
+	TableBits *uint32
+	BoundBits *uint32
+}
+
+func (r *ZetherAnonDepositHidden) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerUint32{}.Destroy(r.Account)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerBool{}.Destroy(r.Dummy)
+	FfiDestroyerOptionalZetherAnonRelayer{}.Destroy(r.Relayer)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+	FfiDestroyerOptionalZetherAuditorChoice{}.Destroy(r.Auditor)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
+	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+}
+
+type FfiConverterZetherAnonDepositHidden struct{}
+
+var FfiConverterZetherAnonDepositHiddenINSTANCE = FfiConverterZetherAnonDepositHidden{}
+
+func (c FfiConverterZetherAnonDepositHidden) Lift(rb RustBufferI) ZetherAnonDepositHidden {
+	return LiftFromRustBuffer[ZetherAnonDepositHidden](c, rb)
+}
+
+func (c FfiConverterZetherAnonDepositHidden) Read(reader io.Reader) ZetherAnonDepositHidden {
+	return ZetherAnonDepositHidden{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonRelayerINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditorChoiceINSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonDepositHidden) Lower(value ZetherAnonDepositHidden) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonDepositHidden](c, value)
+}
+
+func (c FfiConverterZetherAnonDepositHidden) LowerExternal(value ZetherAnonDepositHidden) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonDepositHidden](c, value))
+}
+
+func (c FfiConverterZetherAnonDepositHidden) Write(writer io.Writer, value ZetherAnonDepositHidden) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterUint32INSTANCE.Write(writer, value.Account)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterBoolINSTANCE.Write(writer, value.Dummy)
+	FfiConverterOptionalZetherAnonRelayerINSTANCE.Write(writer, value.Relayer)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+	FfiConverterOptionalZetherAuditorChoiceINSTANCE.Write(writer, value.Auditor)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+}
+
+type FfiDestroyerZetherAnonDepositHidden struct{}
+
+func (_ FfiDestroyerZetherAnonDepositHidden) Destroy(value ZetherAnonDepositHidden) {
+	value.Destroy()
+}
+
+// `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+type ZetherAnonDepositPublic struct {
+	// the open set whose pool keys the note is of
+	Seed string
+	// the depositor's key: a UA's or a native EVM one, or a group's (`KeyRef::Msig`, `KeyRef::BlsMulti`)
+	Key          KeyRef
+	Chain        string
+	Token        string
+	Denomination string
+	// none: a deposit for oneself
+	Payee *AnonPayee
+	// the payee's terms the person confirmed; with a payee alone
+	Confirmed       *AnonPayeeTerms
+	ValidUntilBlock uint64
+	// writes a dummy delivery record, so a deposit for oneself looks like a payment
+	Dummy bool
+	// of a group's deposit: what its builder's wallet made of these same fields
+	Group *ZetherAnonGroupDeposit
+	// of an `msig`'s deposit: the building member's attestation of it (role 1)
+	Attestation *ZetherAnonCustodyAttestation
+}
+
+func (r *ZetherAnonDepositPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Denomination)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerBool{}.Destroy(r.Dummy)
+	FfiDestroyerOptionalZetherAnonGroupDeposit{}.Destroy(r.Group)
+	FfiDestroyerOptionalZetherAnonCustodyAttestation{}.Destroy(r.Attestation)
+}
+
+type FfiConverterZetherAnonDepositPublic struct{}
+
+var FfiConverterZetherAnonDepositPublicINSTANCE = FfiConverterZetherAnonDepositPublic{}
+
+func (c FfiConverterZetherAnonDepositPublic) Lift(rb RustBufferI) ZetherAnonDepositPublic {
+	return LiftFromRustBuffer[ZetherAnonDepositPublic](c, rb)
+}
+
+func (c FfiConverterZetherAnonDepositPublic) Read(reader io.Reader) ZetherAnonDepositPublic {
+	return ZetherAnonDepositPublic{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonGroupDepositINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonCustodyAttestationINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonDepositPublic) Lower(value ZetherAnonDepositPublic) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonDepositPublic](c, value)
+}
+
+func (c FfiConverterZetherAnonDepositPublic) LowerExternal(value ZetherAnonDepositPublic) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonDepositPublic](c, value))
+}
+
+func (c FfiConverterZetherAnonDepositPublic) Write(writer io.Writer, value ZetherAnonDepositPublic) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Denomination)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterBoolINSTANCE.Write(writer, value.Dummy)
+	FfiConverterOptionalZetherAnonGroupDepositINSTANCE.Write(writer, value.Group)
+	FfiConverterOptionalZetherAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+}
+
+type FfiDestroyerZetherAnonDepositPublic struct{}
+
+func (_ FfiDestroyerZetherAnonDepositPublic) Destroy(value ZetherAnonDepositPublic) {
+	value.Destroy()
+}
+
+// `zether_anon_exclude`: a deposit's label taken out of the association set, for good.
+type ZetherAnonExclude struct {
+	// the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+	// which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+	// contract, or a contract alone); the chain refuses a key that does not hold it
+	Key   KeyRef
+	Chain string
+	Token string
+	// `0x` + 64 hex
+	Label string
+	// the issuer's own case reference, `0x` + 64 hex, not zero
+	Reference string
+	// the router's lane, decimal; of no use to a native holder, as is `envelope`
+	Batch string
+	// no fee: `fee` is 0
+	Envelope Envelope
+}
+
+func (r *ZetherAnonExclude) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerString{}.Destroy(r.Reference)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterZetherAnonExclude struct{}
+
+var FfiConverterZetherAnonExcludeINSTANCE = FfiConverterZetherAnonExclude{}
+
+func (c FfiConverterZetherAnonExclude) Lift(rb RustBufferI) ZetherAnonExclude {
+	return LiftFromRustBuffer[ZetherAnonExclude](c, rb)
+}
+
+func (c FfiConverterZetherAnonExclude) Read(reader io.Reader) ZetherAnonExclude {
+	return ZetherAnonExclude{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonExclude) Lower(value ZetherAnonExclude) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonExclude](c, value)
+}
+
+func (c FfiConverterZetherAnonExclude) LowerExternal(value ZetherAnonExclude) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonExclude](c, value))
+}
+
+func (c FfiConverterZetherAnonExclude) Write(writer io.Writer, value ZetherAnonExclude) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterStringINSTANCE.Write(writer, value.Reference)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerZetherAnonExclude struct{}
+
+func (_ FfiDestroyerZetherAnonExclude) Destroy(value ZetherAnonExclude) {
+	value.Destroy()
+}
+
+// What one member's wallet made of a group's public deposit ([`super::Confidential::zether_anon_deposit_propose`]): with the
+// fields of the request it was built from, all another signer needs to prepare the same one. It is handed to the group's
+// members over their own transport. Before the deposit lands a stranger who holds it can link the group to the coming
+// deposit: `right_pair`, `salt`, `label`, `leaf` and `delivery` are the very words the chain then shows, `nonce` counts the group's
+// public deposits, and `builder` names a person or a device. It holds no opening and no secret, and it is not the
+// attestation: it proves nothing of who built it or whom it pays.
+type ZetherAnonGroupDeposit struct {
+	// the depositor's `poolNonce` it was built at
+	Nonce     uint64
+	RightPair string
+	Salt      string
+	Delivery  ZetherAnonDelivery
+	// the deposit's label and the note's leaf as the builder states them; every call derives both again from the public
+	// fields and refuses another of either (`LeafMismatch`)
+	Label string
+	Leaf  string
+	// on a group-key UA, how the builder calls itself: shown as a statement that is not verified. None on an `msig`, whose
+	// builder the attestation names
+	Builder *string
+}
+
+func (r *ZetherAnonGroupDeposit) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Nonce)
+	FfiDestroyerString{}.Destroy(r.RightPair)
+	FfiDestroyerString{}.Destroy(r.Salt)
+	FfiDestroyerZetherAnonDelivery{}.Destroy(r.Delivery)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerString{}.Destroy(r.Leaf)
+	FfiDestroyerOptionalString{}.Destroy(r.Builder)
+}
+
+type FfiConverterZetherAnonGroupDeposit struct{}
+
+var FfiConverterZetherAnonGroupDepositINSTANCE = FfiConverterZetherAnonGroupDeposit{}
+
+func (c FfiConverterZetherAnonGroupDeposit) Lift(rb RustBufferI) ZetherAnonGroupDeposit {
+	return LiftFromRustBuffer[ZetherAnonGroupDeposit](c, rb)
+}
+
+func (c FfiConverterZetherAnonGroupDeposit) Read(reader io.Reader) ZetherAnonGroupDeposit {
+	return ZetherAnonGroupDeposit{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonDeliveryINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonGroupDeposit) Lower(value ZetherAnonGroupDeposit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonGroupDeposit](c, value)
+}
+
+func (c FfiConverterZetherAnonGroupDeposit) LowerExternal(value ZetherAnonGroupDeposit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonGroupDeposit](c, value))
+}
+
+func (c FfiConverterZetherAnonGroupDeposit) Write(writer io.Writer, value ZetherAnonGroupDeposit) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Nonce)
+	FfiConverterStringINSTANCE.Write(writer, value.RightPair)
+	FfiConverterStringINSTANCE.Write(writer, value.Salt)
+	FfiConverterZetherAnonDeliveryINSTANCE.Write(writer, value.Delivery)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterStringINSTANCE.Write(writer, value.Leaf)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Builder)
+}
+
+type FfiDestroyerZetherAnonGroupDeposit struct{}
+
+func (_ FfiDestroyerZetherAnonGroupDeposit) Destroy(value ZetherAnonGroupDeposit) {
+	value.Destroy()
+}
+
+// One line of the pool: its root, its live note (if any) and its state.
+type ZetherAnonNote struct {
+	// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
+	Root uint64
+	// the live note's position (none when the line ended or is not followed)
+	Position *uint64
+	// the root deposit's label
+	Label string
+	// that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+	// paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+	Depositor *string
+	// the root's value and the live note's
+	Value     ZetherAnonAmount
+	LiveValue ZetherAnonAmount
+	State     ZetherAnonNoteState
+	Exit      *ZetherAnonExit
+	// the payment KEM version a received note was delivered under
+	KemVersion *uint64
+}
+
+func (r *ZetherAnonNote) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Root)
+	FfiDestroyerOptionalUint64{}.Destroy(r.Position)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerOptionalString{}.Destroy(r.Depositor)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Value)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.LiveValue)
+	FfiDestroyerZetherAnonNoteState{}.Destroy(r.State)
+	FfiDestroyerOptionalZetherAnonExit{}.Destroy(r.Exit)
+	FfiDestroyerOptionalUint64{}.Destroy(r.KemVersion)
+}
+
+type FfiConverterZetherAnonNote struct{}
+
+var FfiConverterZetherAnonNoteINSTANCE = FfiConverterZetherAnonNote{}
+
+func (c FfiConverterZetherAnonNote) Lift(rb RustBufferI) ZetherAnonNote {
+	return LiftFromRustBuffer[ZetherAnonNote](c, rb)
+}
+
+func (c FfiConverterZetherAnonNote) Read(reader io.Reader) ZetherAnonNote {
+	return ZetherAnonNote{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteStateINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonExitINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonNote) Lower(value ZetherAnonNote) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonNote](c, value)
+}
+
+func (c FfiConverterZetherAnonNote) LowerExternal(value ZetherAnonNote) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonNote](c, value))
+}
+
+func (c FfiConverterZetherAnonNote) Write(writer io.Writer, value ZetherAnonNote) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Root)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Position)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Depositor)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Value)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.LiveValue)
+	FfiConverterZetherAnonNoteStateINSTANCE.Write(writer, value.State)
+	FfiConverterOptionalZetherAnonExitINSTANCE.Write(writer, value.Exit)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.KemVersion)
+}
+
+type FfiDestroyerZetherAnonNote struct{}
+
+func (_ FfiDestroyerZetherAnonNote) Destroy(value ZetherAnonNote) {
+	value.Destroy()
+}
+
+// The pool's notes as of a final block.
+type ZetherAnonNotes struct {
+	// the final block of the last scan (none before the first)
+	Block *uint64
+	// the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+	// can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+	PausedUntil *uint64
+	Notes       []ZetherAnonNote
+	// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+	Credits []ZetherAnonCredit
+	// the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+	Taxed []ZetherAnonTaxCredit
+	// the taxed payments made from these notes, by line
+	Paid []ZetherAnonTaxPayment
+	// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+	// limit, or of no root of the ASP's window); their evidence is taken as not held
+	AspRefused []uint32
+}
+
+func (r *ZetherAnonNotes) Destroy() {
+	FfiDestroyerOptionalUint64{}.Destroy(r.Block)
+	FfiDestroyerOptionalUint64{}.Destroy(r.PausedUntil)
+	FfiDestroyerSequenceZetherAnonNote{}.Destroy(r.Notes)
+	FfiDestroyerSequenceZetherAnonCredit{}.Destroy(r.Credits)
+	FfiDestroyerSequenceZetherAnonTaxCredit{}.Destroy(r.Taxed)
+	FfiDestroyerSequenceZetherAnonTaxPayment{}.Destroy(r.Paid)
+	FfiDestroyerSequenceUint32{}.Destroy(r.AspRefused)
+}
+
+type FfiConverterZetherAnonNotes struct{}
+
+var FfiConverterZetherAnonNotesINSTANCE = FfiConverterZetherAnonNotes{}
+
+func (c FfiConverterZetherAnonNotes) Lift(rb RustBufferI) ZetherAnonNotes {
+	return LiftFromRustBuffer[ZetherAnonNotes](c, rb)
+}
+
+func (c FfiConverterZetherAnonNotes) Read(reader io.Reader) ZetherAnonNotes {
+	return ZetherAnonNotes{
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonNoteINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonCreditINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonTaxCreditINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonTaxPaymentINSTANCE.Read(reader),
+		FfiConverterSequenceUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonNotes) Lower(value ZetherAnonNotes) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonNotes](c, value)
+}
+
+func (c FfiConverterZetherAnonNotes) LowerExternal(value ZetherAnonNotes) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonNotes](c, value))
+}
+
+func (c FfiConverterZetherAnonNotes) Write(writer io.Writer, value ZetherAnonNotes) {
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.PausedUntil)
+	FfiConverterSequenceZetherAnonNoteINSTANCE.Write(writer, value.Notes)
+	FfiConverterSequenceZetherAnonCreditINSTANCE.Write(writer, value.Credits)
+	FfiConverterSequenceZetherAnonTaxCreditINSTANCE.Write(writer, value.Taxed)
+	FfiConverterSequenceZetherAnonTaxPaymentINSTANCE.Write(writer, value.Paid)
+	FfiConverterSequenceUint32INSTANCE.Write(writer, value.AspRefused)
+}
+
+type FfiDestroyerZetherAnonNotes struct{}
+
+func (_ FfiDestroyerZetherAnonNotes) Destroy(value ZetherAnonNotes) {
+	value.Destroy()
+}
+
+// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
+type ZetherAnonRagequit struct {
+	// the pool, the UA whose note it is and how it is scanned
+	Scan ZetherAnonScanRequest
+	// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+	Key  KeyRef
+	Note ZetherAnonNoteRef
+	// the note's value the person confirmed
+	Value string
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+	// asked, and `submit` takes that account's path alone
+	OwnAccount      *string
+	ValidUntilBlock uint64
+}
+
+func (r *ZetherAnonRagequit) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(r.Note)
+	FfiDestroyerString{}.Destroy(r.Value)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterZetherAnonRagequit struct{}
+
+var FfiConverterZetherAnonRagequitINSTANCE = FfiConverterZetherAnonRagequit{}
+
+func (c FfiConverterZetherAnonRagequit) Lift(rb RustBufferI) ZetherAnonRagequit {
+	return LiftFromRustBuffer[ZetherAnonRagequit](c, rb)
+}
+
+func (c FfiConverterZetherAnonRagequit) Read(reader io.Reader) ZetherAnonRagequit {
+	return ZetherAnonRagequit{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRagequit) Lower(value ZetherAnonRagequit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRagequit](c, value)
+}
+
+func (c FfiConverterZetherAnonRagequit) LowerExternal(value ZetherAnonRagequit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRagequit](c, value))
+}
+
+func (c FfiConverterZetherAnonRagequit) Write(writer io.Writer, value ZetherAnonRagequit) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, value.Note)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerZetherAnonRagequit struct{}
+
+func (_ FfiDestroyerZetherAnonRagequit) Destroy(value ZetherAnonRagequit) {
+	value.Destroy()
+}
+
+// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
+type ZetherAnonRagequitHandoff struct {
+	Label           string
+	LeafIndex       uint64
+	Amount          uint64
+	Nullifier       string
+	ValidUntilBlock uint64
+	// `0x` + hex
+	Proof string
+}
+
+func (r *ZetherAnonRagequitHandoff) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerUint64{}.Destroy(r.LeafIndex)
+	FfiDestroyerUint64{}.Destroy(r.Amount)
+	FfiDestroyerString{}.Destroy(r.Nullifier)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerString{}.Destroy(r.Proof)
+}
+
+type FfiConverterZetherAnonRagequitHandoff struct{}
+
+var FfiConverterZetherAnonRagequitHandoffINSTANCE = FfiConverterZetherAnonRagequitHandoff{}
+
+func (c FfiConverterZetherAnonRagequitHandoff) Lift(rb RustBufferI) ZetherAnonRagequitHandoff {
+	return LiftFromRustBuffer[ZetherAnonRagequitHandoff](c, rb)
+}
+
+func (c FfiConverterZetherAnonRagequitHandoff) Read(reader io.Reader) ZetherAnonRagequitHandoff {
+	return ZetherAnonRagequitHandoff{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRagequitHandoff) Lower(value ZetherAnonRagequitHandoff) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRagequitHandoff](c, value)
+}
+
+func (c FfiConverterZetherAnonRagequitHandoff) LowerExternal(value ZetherAnonRagequitHandoff) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRagequitHandoff](c, value))
+}
+
+func (c FfiConverterZetherAnonRagequitHandoff) Write(writer io.Writer, value ZetherAnonRagequitHandoff) {
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterUint64INSTANCE.Write(writer, value.LeafIndex)
+	FfiConverterUint64INSTANCE.Write(writer, value.Amount)
+	FfiConverterStringINSTANCE.Write(writer, value.Nullifier)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterStringINSTANCE.Write(writer, value.Proof)
+}
+
+type FfiDestroyerZetherAnonRagequitHandoff struct{}
+
+func (_ FfiDestroyerZetherAnonRagequitHandoff) Destroy(value ZetherAnonRagequitHandoff) {
+	value.Destroy()
+}
+
+// `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
+type ZetherAnonRagequitProve struct {
+	Scan            ZetherAnonScanRequest
+	Note            ZetherAnonNoteRef
+	Confirmed       ZetherAnonRagequitTerms
+	ValidUntilBlock uint64
+}
+
+func (r *ZetherAnonRagequitProve) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(r.Note)
+	FfiDestroyerZetherAnonRagequitTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterZetherAnonRagequitProve struct{}
+
+var FfiConverterZetherAnonRagequitProveINSTANCE = FfiConverterZetherAnonRagequitProve{}
+
+func (c FfiConverterZetherAnonRagequitProve) Lift(rb RustBufferI) ZetherAnonRagequitProve {
+	return LiftFromRustBuffer[ZetherAnonRagequitProve](c, rb)
+}
+
+func (c FfiConverterZetherAnonRagequitProve) Read(reader io.Reader) ZetherAnonRagequitProve {
+	return ZetherAnonRagequitProve{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
+		FfiConverterZetherAnonRagequitTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRagequitProve) Lower(value ZetherAnonRagequitProve) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRagequitProve](c, value)
+}
+
+func (c FfiConverterZetherAnonRagequitProve) LowerExternal(value ZetherAnonRagequitProve) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRagequitProve](c, value))
+}
+
+func (c FfiConverterZetherAnonRagequitProve) Write(writer io.Writer, value ZetherAnonRagequitProve) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, value.Note)
+	FfiConverterZetherAnonRagequitTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerZetherAnonRagequitProve struct{}
+
+func (_ FfiDestroyerZetherAnonRagequitProve) Destroy(value ZetherAnonRagequitProve) {
+	value.Destroy()
+}
+
+// `zether_anon_ragequit_sign`: the depositor's half.
+type ZetherAnonRagequitSign struct {
+	// the pool and the depositor's UA
+	Scan    ZetherAnonScanRequest
+	Key     KeyRef
+	Handoff ZetherAnonRagequitHandoff
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+	// asked, and `submit` takes that account's path alone
+	OwnAccount *string
+	// the value the depositor confirmed
+	Value string
+}
+
+func (r *ZetherAnonRagequitSign) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerZetherAnonRagequitHandoff{}.Destroy(r.Handoff)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerString{}.Destroy(r.Value)
+}
+
+type FfiConverterZetherAnonRagequitSign struct{}
+
+var FfiConverterZetherAnonRagequitSignINSTANCE = FfiConverterZetherAnonRagequitSign{}
+
+func (c FfiConverterZetherAnonRagequitSign) Lift(rb RustBufferI) ZetherAnonRagequitSign {
+	return LiftFromRustBuffer[ZetherAnonRagequitSign](c, rb)
+}
+
+func (c FfiConverterZetherAnonRagequitSign) Read(reader io.Reader) ZetherAnonRagequitSign {
+	return ZetherAnonRagequitSign{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterZetherAnonRagequitHandoffINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRagequitSign) Lower(value ZetherAnonRagequitSign) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRagequitSign](c, value)
+}
+
+func (c FfiConverterZetherAnonRagequitSign) LowerExternal(value ZetherAnonRagequitSign) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRagequitSign](c, value))
+}
+
+func (c FfiConverterZetherAnonRagequitSign) Write(writer io.Writer, value ZetherAnonRagequitSign) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterZetherAnonRagequitHandoffINSTANCE.Write(writer, value.Handoff)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+}
+
+type FfiDestroyerZetherAnonRagequitSign struct{}
+
+func (_ FfiDestroyerZetherAnonRagequitSign) Destroy(value ZetherAnonRagequitSign) {
+	value.Destroy()
+}
+
+// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
+type ZetherAnonRagequitTerms struct {
+	// the label's depositor, `0x` + 64 hex
+	Depositor string
+	Value     string
+}
+
+func (r *ZetherAnonRagequitTerms) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Depositor)
+	FfiDestroyerString{}.Destroy(r.Value)
+}
+
+type FfiConverterZetherAnonRagequitTerms struct{}
+
+var FfiConverterZetherAnonRagequitTermsINSTANCE = FfiConverterZetherAnonRagequitTerms{}
+
+func (c FfiConverterZetherAnonRagequitTerms) Lift(rb RustBufferI) ZetherAnonRagequitTerms {
+	return LiftFromRustBuffer[ZetherAnonRagequitTerms](c, rb)
+}
+
+func (c FfiConverterZetherAnonRagequitTerms) Read(reader io.Reader) ZetherAnonRagequitTerms {
+	return ZetherAnonRagequitTerms{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRagequitTerms) Lower(value ZetherAnonRagequitTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRagequitTerms](c, value)
+}
+
+func (c FfiConverterZetherAnonRagequitTerms) LowerExternal(value ZetherAnonRagequitTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRagequitTerms](c, value))
+}
+
+func (c FfiConverterZetherAnonRagequitTerms) Write(writer io.Writer, value ZetherAnonRagequitTerms) {
+	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+}
+
+type FfiDestroyerZetherAnonRagequitTerms struct{}
+
+func (_ FfiDestroyerZetherAnonRagequitTerms) Destroy(value ZetherAnonRagequitTerms) {
+	value.Destroy()
+}
+
+// A gateway a relayer-bound pool entry may go through, as it announces itself now.
+type ZetherAnonRelayer struct {
+	// its index in the chain profile's list
+	Gateway uint32
+	// the native id it is paid at (`0x` + 64 hex; zero: it takes no fee)
+	Relayer string
+	Fee     string
+}
+
+func (r *ZetherAnonRelayer) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Gateway)
+	FfiDestroyerString{}.Destroy(r.Relayer)
+	FfiDestroyerString{}.Destroy(r.Fee)
+}
+
+type FfiConverterZetherAnonRelayer struct{}
+
+var FfiConverterZetherAnonRelayerINSTANCE = FfiConverterZetherAnonRelayer{}
+
+func (c FfiConverterZetherAnonRelayer) Lift(rb RustBufferI) ZetherAnonRelayer {
+	return LiftFromRustBuffer[ZetherAnonRelayer](c, rb)
+}
+
+func (c FfiConverterZetherAnonRelayer) Read(reader io.Reader) ZetherAnonRelayer {
+	return ZetherAnonRelayer{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonRelayer) Lower(value ZetherAnonRelayer) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonRelayer](c, value)
+}
+
+func (c FfiConverterZetherAnonRelayer) LowerExternal(value ZetherAnonRelayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonRelayer](c, value))
+}
+
+func (c FfiConverterZetherAnonRelayer) Write(writer io.Writer, value ZetherAnonRelayer) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Gateway)
+	FfiConverterStringINSTANCE.Write(writer, value.Relayer)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+}
+
+type FfiDestroyerZetherAnonRelayer struct{}
+
+func (_ FfiDestroyerZetherAnonRelayer) Destroy(value ZetherAnonRelayer) {
+	value.Destroy()
+}
+
+// A scan or a notes read of one pool on a spend handle.
+type ZetherAnonScanRequest struct {
+	// the open set (a seed's main set or a hidden set of this session)
+	Seed string
+	// the UA whose pool notes these are, `0x` + 64 hex
+	Ua    string
+	Chain string
+	// the Zether token, `0x` + 40 hex
+	Token string
+	// the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+	// and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+	// no credit is read
+	Account *uint32
+	// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+	// with no memory for the table refuses the scan (`InternalFault`): give a smaller one
+	TableBits *uint32
+	BoundBits *uint32
+	// under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+	Asp *ZetherAnonAspLists
+}
+
+func (r *ZetherAnonScanRequest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerString{}.Destroy(r.Ua)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerOptionalUint32{}.Destroy(r.Account)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
+	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+	FfiDestroyerOptionalZetherAnonAspLists{}.Destroy(r.Asp)
+}
+
+type FfiConverterZetherAnonScanRequest struct{}
+
+var FfiConverterZetherAnonScanRequestINSTANCE = FfiConverterZetherAnonScanRequest{}
+
+func (c FfiConverterZetherAnonScanRequest) Lift(rb RustBufferI) ZetherAnonScanRequest {
+	return LiftFromRustBuffer[ZetherAnonScanRequest](c, rb)
+}
+
+func (c FfiConverterZetherAnonScanRequest) Read(reader io.Reader) ZetherAnonScanRequest {
+	return ZetherAnonScanRequest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonAspListsINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonScanRequest) Lower(value ZetherAnonScanRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonScanRequest](c, value)
+}
+
+func (c FfiConverterZetherAnonScanRequest) LowerExternal(value ZetherAnonScanRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonScanRequest](c, value))
+}
+
+func (c FfiConverterZetherAnonScanRequest) Write(writer io.Writer, value ZetherAnonScanRequest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterStringINSTANCE.Write(writer, value.Ua)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.Account)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+	FfiConverterOptionalZetherAnonAspListsINSTANCE.Write(writer, value.Asp)
+}
+
+type FfiDestroyerZetherAnonScanRequest struct{}
+
+func (_ FfiDestroyerZetherAnonScanRequest) Destroy(value ZetherAnonScanRequest) {
+	value.Destroy()
+}
+
+// `zether_anon_set_asp_root`: the ASP's `seq`-th root.
+type ZetherAnonSetAspRoot struct {
+	// the pool's `aspUA`: a UA's key
+	Key   KeyRef
+	Chain string
+	Token string
+	// `0x` + 64 hex
+	Root string
+	Seq  uint64
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+	// asked, and `submit` takes that account's path alone
+	OwnAccount      *string
+	ValidUntilBlock uint64
+}
+
+func (r *ZetherAnonSetAspRoot) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Root)
+	FfiDestroyerUint64{}.Destroy(r.Seq)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterZetherAnonSetAspRoot struct{}
+
+var FfiConverterZetherAnonSetAspRootINSTANCE = FfiConverterZetherAnonSetAspRoot{}
+
+func (c FfiConverterZetherAnonSetAspRoot) Lift(rb RustBufferI) ZetherAnonSetAspRoot {
+	return LiftFromRustBuffer[ZetherAnonSetAspRoot](c, rb)
+}
+
+func (c FfiConverterZetherAnonSetAspRoot) Read(reader io.Reader) ZetherAnonSetAspRoot {
+	return ZetherAnonSetAspRoot{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonSetAspRoot) Lower(value ZetherAnonSetAspRoot) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonSetAspRoot](c, value)
+}
+
+func (c FfiConverterZetherAnonSetAspRoot) LowerExternal(value ZetherAnonSetAspRoot) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonSetAspRoot](c, value))
+}
+
+func (c FfiConverterZetherAnonSetAspRoot) Write(writer io.Writer, value ZetherAnonSetAspRoot) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Root)
+	FfiConverterUint64INSTANCE.Write(writer, value.Seq)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerZetherAnonSetAspRoot struct{}
+
+func (_ FfiDestroyerZetherAnonSetAspRoot) Destroy(value ZetherAnonSetAspRoot) {
+	value.Destroy()
+}
+
+// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
+type ZetherAnonTaxCredit struct {
+	// the payment's nullifier, `0x` + 64 hex
+	Nf       string
+	Receiver ZetherTaxReceiver
+	// `unknown` without the Zether account's key
+	Amount     ZetherAnonAmount
+	Payee      string
+	TaxAccount string
+	// the class of the payment's record, which the payer named
+	TaxClass uint8
+	PayId    string
+	// out of the envelope sealed to this account; `None` without one it can open
+	Reference *InvoiceReference
+}
+
+func (r *ZetherAnonTaxCredit) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Nf)
+	FfiDestroyerZetherTaxReceiver{}.Destroy(r.Receiver)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Amount)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerOptionalInvoiceReference{}.Destroy(r.Reference)
+}
+
+type FfiConverterZetherAnonTaxCredit struct{}
+
+var FfiConverterZetherAnonTaxCreditINSTANCE = FfiConverterZetherAnonTaxCredit{}
+
+func (c FfiConverterZetherAnonTaxCredit) Lift(rb RustBufferI) ZetherAnonTaxCredit {
+	return LiftFromRustBuffer[ZetherAnonTaxCredit](c, rb)
+}
+
+func (c FfiConverterZetherAnonTaxCredit) Read(reader io.Reader) ZetherAnonTaxCredit {
+	return ZetherAnonTaxCredit{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherTaxReceiverINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalInvoiceReferenceINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonTaxCredit) Lower(value ZetherAnonTaxCredit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTaxCredit](c, value)
+}
+
+func (c FfiConverterZetherAnonTaxCredit) LowerExternal(value ZetherAnonTaxCredit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTaxCredit](c, value))
+}
+
+func (c FfiConverterZetherAnonTaxCredit) Write(writer io.Writer, value ZetherAnonTaxCredit) {
+	FfiConverterStringINSTANCE.Write(writer, value.Nf)
+	FfiConverterZetherTaxReceiverINSTANCE.Write(writer, value.Receiver)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Amount)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterOptionalInvoiceReferenceINSTANCE.Write(writer, value.Reference)
+}
+
+type FfiDestroyerZetherAnonTaxCredit struct{}
+
+func (_ FfiDestroyerZetherAnonTaxCredit) Destroy(value ZetherAnonTaxCredit) {
+	value.Destroy()
+}
+
+// What its payer recovers of a taxed payment from the pool's pages and its seed.
+type ZetherAnonTaxDetail struct {
+	Nf         string
+	Payee      string
+	TaxAccount string
+	FeePayee   *string
+	TaxClass   uint8
+	PayId      string
+	// the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
+	Net       ZetherAnonAmount
+	Tax       ZetherAnonAmount
+	HiddenFee ZetherAnonAmount
+	// what the envelopes to the payee and to the tax account hold
+	PayeeReference ZetherAnonTaxReference
+	TaxReference   ZetherAnonTaxReference
+}
+
+func (r *ZetherAnonTaxDetail) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Nf)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerOptionalString{}.Destroy(r.FeePayee)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Net)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Tax)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.HiddenFee)
+	FfiDestroyerZetherAnonTaxReference{}.Destroy(r.PayeeReference)
+	FfiDestroyerZetherAnonTaxReference{}.Destroy(r.TaxReference)
+}
+
+type FfiConverterZetherAnonTaxDetail struct{}
+
+var FfiConverterZetherAnonTaxDetailINSTANCE = FfiConverterZetherAnonTaxDetail{}
+
+func (c FfiConverterZetherAnonTaxDetail) Lift(rb RustBufferI) ZetherAnonTaxDetail {
+	return LiftFromRustBuffer[ZetherAnonTaxDetail](c, rb)
+}
+
+func (c FfiConverterZetherAnonTaxDetail) Read(reader io.Reader) ZetherAnonTaxDetail {
+	return ZetherAnonTaxDetail{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterZetherAnonTaxReferenceINSTANCE.Read(reader),
+		FfiConverterZetherAnonTaxReferenceINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonTaxDetail) Lower(value ZetherAnonTaxDetail) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTaxDetail](c, value)
+}
+
+func (c FfiConverterZetherAnonTaxDetail) LowerExternal(value ZetherAnonTaxDetail) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTaxDetail](c, value))
+}
+
+func (c FfiConverterZetherAnonTaxDetail) Write(writer io.Writer, value ZetherAnonTaxDetail) {
+	FfiConverterStringINSTANCE.Write(writer, value.Nf)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeePayee)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Net)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Tax)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.HiddenFee)
+	FfiConverterZetherAnonTaxReferenceINSTANCE.Write(writer, value.PayeeReference)
+	FfiConverterZetherAnonTaxReferenceINSTANCE.Write(writer, value.TaxReference)
+}
+
+type FfiDestroyerZetherAnonTaxDetail struct{}
+
+func (_ FfiDestroyerZetherAnonTaxDetail) Destroy(value ZetherAnonTaxDetail) {
+	value.Destroy()
+}
+
+// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
+type ZetherAnonTaxPay struct {
+	// the pool, the UA whose note it is and how it is scanned
+	Scan ZetherAnonScanRequest
+	Note ZetherAnonNoteRef
+	// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+	Payment string
+	Pay     ZetherTaxPay
+	// a fee paid to the gateway inside the payment, its amount hidden: decimal shielded units. What the token's floor makes
+	// certain of it lowers the public fee; its payee is the account the gateway names. `None`, 0: no such fee
+	HiddenFee *string
+	// the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
+	Gateway *uint32
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+	// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+	OwnAccount *string
+	// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+	OwnLink *ConfirmPayerLink
+	// give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
+	Auditor   *ZetherAuditorChoice
+	Reference ZetherTaxReference
+	// under `CREATOR`: whom the change pays; none: the wallet itself
+	Payee     *AnonPayee
+	Confirmed *AnonPayeeTerms
+	// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+	ValidBlocks uint64
+	// other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+	// of them is paid
+	ReadWith []string
+	// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+	LeastDeposits *uint64
+}
+
+func (r *ZetherAnonTaxPay) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(r.Note)
+	FfiDestroyerString{}.Destroy(r.Payment)
+	FfiDestroyerZetherTaxPay{}.Destroy(r.Pay)
+	FfiDestroyerOptionalString{}.Destroy(r.HiddenFee)
+	FfiDestroyerOptionalUint32{}.Destroy(r.Gateway)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+	FfiDestroyerOptionalZetherAuditorChoice{}.Destroy(r.Auditor)
+	FfiDestroyerZetherTaxReference{}.Destroy(r.Reference)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+	FfiDestroyerSequenceString{}.Destroy(r.ReadWith)
+	FfiDestroyerOptionalUint64{}.Destroy(r.LeastDeposits)
+}
+
+type FfiConverterZetherAnonTaxPay struct{}
+
+var FfiConverterZetherAnonTaxPayINSTANCE = FfiConverterZetherAnonTaxPay{}
+
+func (c FfiConverterZetherAnonTaxPay) Lift(rb RustBufferI) ZetherAnonTaxPay {
+	return LiftFromRustBuffer[ZetherAnonTaxPay](c, rb)
+}
+
+func (c FfiConverterZetherAnonTaxPay) Read(reader io.Reader) ZetherAnonTaxPay {
+	return ZetherAnonTaxPay{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherTaxPayINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditorChoiceINSTANCE.Read(reader),
+		FfiConverterZetherTaxReferenceINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonTaxPay) Lower(value ZetherAnonTaxPay) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTaxPay](c, value)
+}
+
+func (c FfiConverterZetherAnonTaxPay) LowerExternal(value ZetherAnonTaxPay) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTaxPay](c, value))
+}
+
+func (c FfiConverterZetherAnonTaxPay) Write(writer io.Writer, value ZetherAnonTaxPay) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, value.Note)
+	FfiConverterStringINSTANCE.Write(writer, value.Payment)
+	FfiConverterZetherTaxPayINSTANCE.Write(writer, value.Pay)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.HiddenFee)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.Gateway)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+	FfiConverterOptionalZetherAuditorChoiceINSTANCE.Write(writer, value.Auditor)
+	FfiConverterZetherTaxReferenceINSTANCE.Write(writer, value.Reference)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.ReadWith)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.LeastDeposits)
+}
+
+type FfiDestroyerZetherAnonTaxPay struct{}
+
+func (_ FfiDestroyerZetherAnonTaxPay) Destroy(value ZetherAnonTaxPay) {
+	value.Destroy()
+}
+
+// A taxed payment made from a note of these lines.
+type ZetherAnonTaxPayment struct {
+	// the line it was paid from
+	Root uint64
+	Nf   string
+	// the net, the tax and the hidden fee together
+	Total ZetherAnonAmount
+	// the public fee
+	Fee string
+	// `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+	Detail *ZetherAnonTaxDetail
+}
+
+func (r *ZetherAnonTaxPayment) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Root)
+	FfiDestroyerString{}.Destroy(r.Nf)
+	FfiDestroyerZetherAnonAmount{}.Destroy(r.Total)
+	FfiDestroyerString{}.Destroy(r.Fee)
+	FfiDestroyerOptionalZetherAnonTaxDetail{}.Destroy(r.Detail)
+}
+
+type FfiConverterZetherAnonTaxPayment struct{}
+
+var FfiConverterZetherAnonTaxPaymentINSTANCE = FfiConverterZetherAnonTaxPayment{}
+
+func (c FfiConverterZetherAnonTaxPayment) Lift(rb RustBufferI) ZetherAnonTaxPayment {
+	return LiftFromRustBuffer[ZetherAnonTaxPayment](c, rb)
+}
+
+func (c FfiConverterZetherAnonTaxPayment) Read(reader io.Reader) ZetherAnonTaxPayment {
+	return ZetherAnonTaxPayment{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonAmountINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAnonTaxDetailINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonTaxPayment) Lower(value ZetherAnonTaxPayment) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTaxPayment](c, value)
+}
+
+func (c FfiConverterZetherAnonTaxPayment) LowerExternal(value ZetherAnonTaxPayment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTaxPayment](c, value))
+}
+
+func (c FfiConverterZetherAnonTaxPayment) Write(writer io.Writer, value ZetherAnonTaxPayment) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Root)
+	FfiConverterStringINSTANCE.Write(writer, value.Nf)
+	FfiConverterZetherAnonAmountINSTANCE.Write(writer, value.Total)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+	FfiConverterOptionalZetherAnonTaxDetailINSTANCE.Write(writer, value.Detail)
+}
+
+type FfiDestroyerZetherAnonTaxPayment struct{}
+
+func (_ FfiDestroyerZetherAnonTaxPayment) Destroy(value ZetherAnonTaxPayment) {
+	value.Destroy()
+}
+
+// A listed payment KEM version and what it is for this wallet.
+type ZetherAnonVersion struct {
+	Version uint64
+	Used    ZetherAnonVersionUse
+}
+
+func (r *ZetherAnonVersion) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Version)
+	FfiDestroyerZetherAnonVersionUse{}.Destroy(r.Used)
+}
+
+type FfiConverterZetherAnonVersion struct{}
+
+var FfiConverterZetherAnonVersionINSTANCE = FfiConverterZetherAnonVersion{}
+
+func (c FfiConverterZetherAnonVersion) Lift(rb RustBufferI) ZetherAnonVersion {
+	return LiftFromRustBuffer[ZetherAnonVersion](c, rb)
+}
+
+func (c FfiConverterZetherAnonVersion) Read(reader io.Reader) ZetherAnonVersion {
+	return ZetherAnonVersion{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterZetherAnonVersionUseINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonVersion) Lower(value ZetherAnonVersion) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonVersion](c, value)
+}
+
+func (c FfiConverterZetherAnonVersion) LowerExternal(value ZetherAnonVersion) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonVersion](c, value))
+}
+
+func (c FfiConverterZetherAnonVersion) Write(writer io.Writer, value ZetherAnonVersion) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Version)
+	FfiConverterZetherAnonVersionUseINSTANCE.Write(writer, value.Used)
+}
+
+type FfiDestroyerZetherAnonVersion struct{}
+
+func (_ FfiDestroyerZetherAnonVersion) Destroy(value ZetherAnonVersion) {
+	value.Destroy()
+}
+
+// A UA's versions and what each is for on one chain.
+type ZetherAnonVersions struct {
+	Versions []ZetherAnonVersion
+	Notice   AnonPaymentNotice
+	// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+	// given its key also reads `payNo` in the envelopes of taxed payments on every other token
+	TaxedEnvelopes *uint64
+}
+
+func (r *ZetherAnonVersions) Destroy() {
+	FfiDestroyerSequenceZetherAnonVersion{}.Destroy(r.Versions)
+	FfiDestroyerAnonPaymentNotice{}.Destroy(r.Notice)
+	FfiDestroyerOptionalUint64{}.Destroy(r.TaxedEnvelopes)
+}
+
+type FfiConverterZetherAnonVersions struct{}
+
+var FfiConverterZetherAnonVersionsINSTANCE = FfiConverterZetherAnonVersions{}
+
+func (c FfiConverterZetherAnonVersions) Lift(rb RustBufferI) ZetherAnonVersions {
+	return LiftFromRustBuffer[ZetherAnonVersions](c, rb)
+}
+
+func (c FfiConverterZetherAnonVersions) Read(reader io.Reader) ZetherAnonVersions {
+	return ZetherAnonVersions{
+		FfiConverterSequenceZetherAnonVersionINSTANCE.Read(reader),
+		FfiConverterAnonPaymentNoticeINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonVersions) Lower(value ZetherAnonVersions) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonVersions](c, value)
+}
+
+func (c FfiConverterZetherAnonVersions) LowerExternal(value ZetherAnonVersions) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonVersions](c, value))
+}
+
+func (c FfiConverterZetherAnonVersions) Write(writer io.Writer, value ZetherAnonVersions) {
+	FfiConverterSequenceZetherAnonVersionINSTANCE.Write(writer, value.Versions)
+	FfiConverterAnonPaymentNoticeINSTANCE.Write(writer, value.Notice)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.TaxedEnvelopes)
+}
+
+type FfiDestroyerZetherAnonVersions struct{}
+
+func (_ FfiDestroyerZetherAnonVersions) Destroy(value ZetherAnonVersions) {
+	value.Destroy()
+}
+
+// What the user is shown of an export before its bytes are given out (ZAP-0075's view-key row).
+type ZetherAnonViewExport struct {
+	Scope ZetherAnonViewScope
+	// all 32 bytes, which the importing device shows too
+	Check string
+	// the importing device may issue payment requests; false: it watches alone
+	Issues bool
+	// what each registered version is for, a shared or a full key's (none for one version's)
+	Versions []ZetherAnonVersion
+	// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+	// this UA on every other token, until another version is published after it
+	TaxedEnvelopes bool
+}
+
+func (r *ZetherAnonViewExport) Destroy() {
+	FfiDestroyerZetherAnonViewScope{}.Destroy(r.Scope)
+	FfiDestroyerString{}.Destroy(r.Check)
+	FfiDestroyerBool{}.Destroy(r.Issues)
+	FfiDestroyerSequenceZetherAnonVersion{}.Destroy(r.Versions)
+	FfiDestroyerBool{}.Destroy(r.TaxedEnvelopes)
+}
+
+type FfiConverterZetherAnonViewExport struct{}
+
+var FfiConverterZetherAnonViewExportINSTANCE = FfiConverterZetherAnonViewExport{}
+
+func (c FfiConverterZetherAnonViewExport) Lift(rb RustBufferI) ZetherAnonViewExport {
+	return LiftFromRustBuffer[ZetherAnonViewExport](c, rb)
+}
+
+func (c FfiConverterZetherAnonViewExport) Read(reader io.Reader) ZetherAnonViewExport {
+	return ZetherAnonViewExport{
+		FfiConverterZetherAnonViewScopeINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonVersionINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonViewExport) Lower(value ZetherAnonViewExport) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonViewExport](c, value)
+}
+
+func (c FfiConverterZetherAnonViewExport) LowerExternal(value ZetherAnonViewExport) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonViewExport](c, value))
+}
+
+func (c FfiConverterZetherAnonViewExport) Write(writer io.Writer, value ZetherAnonViewExport) {
+	FfiConverterZetherAnonViewScopeINSTANCE.Write(writer, value.Scope)
+	FfiConverterStringINSTANCE.Write(writer, value.Check)
+	FfiConverterBoolINSTANCE.Write(writer, value.Issues)
+	FfiConverterSequenceZetherAnonVersionINSTANCE.Write(writer, value.Versions)
+	FfiConverterBoolINSTANCE.Write(writer, value.TaxedEnvelopes)
+}
+
+type FfiDestroyerZetherAnonViewExport struct{}
+
+func (_ FfiDestroyerZetherAnonViewExport) Destroy(value ZetherAnonViewExport) {
+	value.Destroy()
+}
+
+// What the user is shown of an import.
+type ZetherAnonViewImport struct {
+	// the value to compare with the exporting device's
+	Check  string
+	Issues bool
+	// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
+	Versions []ZetherAnonVersion
+	// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+	// envelope sent under it opens here
+	Outside []uint64
+	// the key is the pool key of the set it is imported beside
+	OwnSeed bool
+}
+
+func (r *ZetherAnonViewImport) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Check)
+	FfiDestroyerBool{}.Destroy(r.Issues)
+	FfiDestroyerSequenceZetherAnonVersion{}.Destroy(r.Versions)
+	FfiDestroyerSequenceUint64{}.Destroy(r.Outside)
+	FfiDestroyerBool{}.Destroy(r.OwnSeed)
+}
+
+type FfiConverterZetherAnonViewImport struct{}
+
+var FfiConverterZetherAnonViewImportINSTANCE = FfiConverterZetherAnonViewImport{}
+
+func (c FfiConverterZetherAnonViewImport) Lift(rb RustBufferI) ZetherAnonViewImport {
+	return LiftFromRustBuffer[ZetherAnonViewImport](c, rb)
+}
+
+func (c FfiConverterZetherAnonViewImport) Read(reader io.Reader) ZetherAnonViewImport {
+	return ZetherAnonViewImport{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonVersionINSTANCE.Read(reader),
+		FfiConverterSequenceUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonViewImport) Lower(value ZetherAnonViewImport) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonViewImport](c, value)
+}
+
+func (c FfiConverterZetherAnonViewImport) LowerExternal(value ZetherAnonViewImport) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonViewImport](c, value))
+}
+
+func (c FfiConverterZetherAnonViewImport) Write(writer io.Writer, value ZetherAnonViewImport) {
+	FfiConverterStringINSTANCE.Write(writer, value.Check)
+	FfiConverterBoolINSTANCE.Write(writer, value.Issues)
+	FfiConverterSequenceZetherAnonVersionINSTANCE.Write(writer, value.Versions)
+	FfiConverterSequenceUint64INSTANCE.Write(writer, value.Outside)
+	FfiConverterBoolINSTANCE.Write(writer, value.OwnSeed)
+}
+
+type FfiDestroyerZetherAnonViewImport struct{}
+
+func (_ FfiDestroyerZetherAnonViewImport) Destroy(value ZetherAnonViewImport) {
+	value.Destroy()
+}
+
+// The pool and the key a view-key call names.
+type ZetherAnonViewScope struct {
+	// the open set: whose pool keys are exported, or beside which an import is kept
+	Seed string
+	// the UA, `0x` + 64 hex
+	Ua    string
+	Chain string
+	Token string
+	Tier  ZetherAnonTier
+	// one payment KEM version's incoming key; none: the shared key, or the full one
+	Version *uint64
+}
+
+func (r *ZetherAnonViewScope) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerString{}.Destroy(r.Ua)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerZetherAnonTier{}.Destroy(r.Tier)
+	FfiDestroyerOptionalUint64{}.Destroy(r.Version)
+}
+
+type FfiConverterZetherAnonViewScope struct{}
+
+var FfiConverterZetherAnonViewScopeINSTANCE = FfiConverterZetherAnonViewScope{}
+
+func (c FfiConverterZetherAnonViewScope) Lift(rb RustBufferI) ZetherAnonViewScope {
+	return LiftFromRustBuffer[ZetherAnonViewScope](c, rb)
+}
+
+func (c FfiConverterZetherAnonViewScope) Read(reader io.Reader) ZetherAnonViewScope {
+	return ZetherAnonViewScope{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAnonTierINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonViewScope) Lower(value ZetherAnonViewScope) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonViewScope](c, value)
+}
+
+func (c FfiConverterZetherAnonViewScope) LowerExternal(value ZetherAnonViewScope) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonViewScope](c, value))
+}
+
+func (c FfiConverterZetherAnonViewScope) Write(writer io.Writer, value ZetherAnonViewScope) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterStringINSTANCE.Write(writer, value.Ua)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterZetherAnonTierINSTANCE.Write(writer, value.Tier)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Version)
+}
+
+type FfiDestroyerZetherAnonViewScope struct{}
+
+func (_ FfiDestroyerZetherAnonViewScope) Destroy(value ZetherAnonViewScope) {
+	value.Destroy()
+}
+
+// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
+type ZetherAnonWithdraw struct {
+	// the pool, the UA whose note it is and how it is scanned
+	Scan ZetherAnonScanRequest
+	Note ZetherAnonNoteRef
+	// the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+	// a second payment from its change (ZAP-0060)
+	Position uint64
+	Leg      ZetherAnonLeg
+	// `0x` + 64 hex
+	Recipient string
+	Amount    string
+	// the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
+	// attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+	Relayers []ZetherAnonRelayer
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+	// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+	OwnAccount *string
+	// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+	OwnLink *ConfirmPayerLink
+	// under `CREATOR`: whom the change pays; none: the wallet itself
+	Payee     *AnonPayee
+	Confirmed *AnonPayeeTerms
+	// the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
+	Change *string
+	// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+	ValidBlocks uint64
+}
+
+func (r *ZetherAnonWithdraw) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(r.Note)
+	FfiDestroyerUint64{}.Destroy(r.Position)
+	FfiDestroyerZetherAnonLeg{}.Destroy(r.Leg)
+	FfiDestroyerString{}.Destroy(r.Recipient)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerSequenceZetherAnonRelayer{}.Destroy(r.Relayers)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+}
+
+type FfiConverterZetherAnonWithdraw struct{}
+
+var FfiConverterZetherAnonWithdrawINSTANCE = FfiConverterZetherAnonWithdraw{}
+
+func (c FfiConverterZetherAnonWithdraw) Lift(rb RustBufferI) ZetherAnonWithdraw {
+	return LiftFromRustBuffer[ZetherAnonWithdraw](c, rb)
+}
+
+func (c FfiConverterZetherAnonWithdraw) Read(reader io.Reader) ZetherAnonWithdraw {
+	return ZetherAnonWithdraw{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterZetherAnonLegINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonRelayerINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonWithdraw) Lower(value ZetherAnonWithdraw) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonWithdraw](c, value)
+}
+
+func (c FfiConverterZetherAnonWithdraw) LowerExternal(value ZetherAnonWithdraw) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonWithdraw](c, value))
+}
+
+func (c FfiConverterZetherAnonWithdraw) Write(writer io.Writer, value ZetherAnonWithdraw) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, value.Note)
+	FfiConverterUint64INSTANCE.Write(writer, value.Position)
+	FfiConverterZetherAnonLegINSTANCE.Write(writer, value.Leg)
+	FfiConverterStringINSTANCE.Write(writer, value.Recipient)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterSequenceZetherAnonRelayerINSTANCE.Write(writer, value.Relayers)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+}
+
+type FfiDestroyerZetherAnonWithdraw struct{}
+
+func (_ FfiDestroyerZetherAnonWithdraw) Destroy(value ZetherAnonWithdraw) {
+	value.Destroy()
+}
+
+// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
+type ZetherAnonWithdrawHidden struct {
+	Scan ZetherAnonScanRequest
+	Note ZetherAnonNoteRef
+	// as [`ZetherAnonWithdraw::position`]
+	Position uint64
+	// the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
+	Recipient string
+	// `Y_rcpt`, `0x` + 256 hex
+	YRcpt    string
+	Amount   string
+	Relayers []ZetherAnonRelayer
+	// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+	// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+	OwnAccount *string
+	// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+	OwnLink *ConfirmPayerLink
+	// the auditor's copy; absent, the token's mode decides
+	Auditor     *ZetherAuditorChoice
+	Payee       *AnonPayee
+	Confirmed   *AnonPayeeTerms
+	Change      *string
+	ValidBlocks uint64
+}
+
+func (r *ZetherAnonWithdrawHidden) Destroy() {
+	FfiDestroyerZetherAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerZetherAnonNoteRef{}.Destroy(r.Note)
+	FfiDestroyerUint64{}.Destroy(r.Position)
+	FfiDestroyerString{}.Destroy(r.Recipient)
+	FfiDestroyerString{}.Destroy(r.YRcpt)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerSequenceZetherAnonRelayer{}.Destroy(r.Relayers)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+	FfiDestroyerOptionalZetherAuditorChoice{}.Destroy(r.Auditor)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+}
+
+type FfiConverterZetherAnonWithdrawHidden struct{}
+
+var FfiConverterZetherAnonWithdrawHiddenINSTANCE = FfiConverterZetherAnonWithdrawHidden{}
+
+func (c FfiConverterZetherAnonWithdrawHidden) Lift(rb RustBufferI) ZetherAnonWithdrawHidden {
+	return LiftFromRustBuffer[ZetherAnonWithdrawHidden](c, rb)
+}
+
+func (c FfiConverterZetherAnonWithdrawHidden) Read(reader io.Reader) ZetherAnonWithdrawHidden {
+	return ZetherAnonWithdrawHidden{
+		FfiConverterZetherAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterZetherAnonNoteRefINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonRelayerINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditorChoiceINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonWithdrawHidden) Lower(value ZetherAnonWithdrawHidden) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonWithdrawHidden](c, value)
+}
+
+func (c FfiConverterZetherAnonWithdrawHidden) LowerExternal(value ZetherAnonWithdrawHidden) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonWithdrawHidden](c, value))
+}
+
+func (c FfiConverterZetherAnonWithdrawHidden) Write(writer io.Writer, value ZetherAnonWithdrawHidden) {
+	FfiConverterZetherAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterZetherAnonNoteRefINSTANCE.Write(writer, value.Note)
+	FfiConverterUint64INSTANCE.Write(writer, value.Position)
+	FfiConverterStringINSTANCE.Write(writer, value.Recipient)
+	FfiConverterStringINSTANCE.Write(writer, value.YRcpt)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterSequenceZetherAnonRelayerINSTANCE.Write(writer, value.Relayers)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+	FfiConverterOptionalZetherAuditorChoiceINSTANCE.Write(writer, value.Auditor)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+}
+
+type FfiDestroyerZetherAnonWithdrawHidden struct{}
+
+func (_ FfiDestroyerZetherAnonWithdrawHidden) Destroy(value ZetherAnonWithdrawHidden) {
+	value.Destroy()
+}
+
+// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
+type ZetherAnonWithdrawState struct {
+	Group string
+	State OpState
+	// in the order they were made
+	Attempts []ZetherAnonAttempt
+	// the attempts the landed record matches in every public field; more than one: the state does not say which relayer was
+	// paid
+	Landed []string
+	// the record names who was paid: a hidden payout's alone does
+	PayoutProven bool
+	// the landed record's delivery is this change payee's
+	ChangeProven bool
+	// a job of it read `dead`: nothing more is built for it, a new withdraw is a new call (ZAP-0060)
+	Dead bool
+}
+
+func (r *ZetherAnonWithdrawState) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Group)
+	FfiDestroyerOpState{}.Destroy(r.State)
+	FfiDestroyerSequenceZetherAnonAttempt{}.Destroy(r.Attempts)
+	FfiDestroyerSequenceString{}.Destroy(r.Landed)
+	FfiDestroyerBool{}.Destroy(r.PayoutProven)
+	FfiDestroyerBool{}.Destroy(r.ChangeProven)
+	FfiDestroyerBool{}.Destroy(r.Dead)
+}
+
+type FfiConverterZetherAnonWithdrawState struct{}
+
+var FfiConverterZetherAnonWithdrawStateINSTANCE = FfiConverterZetherAnonWithdrawState{}
+
+func (c FfiConverterZetherAnonWithdrawState) Lift(rb RustBufferI) ZetherAnonWithdrawState {
+	return LiftFromRustBuffer[ZetherAnonWithdrawState](c, rb)
+}
+
+func (c FfiConverterZetherAnonWithdrawState) Read(reader io.Reader) ZetherAnonWithdrawState {
+	return ZetherAnonWithdrawState{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOpStateINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAnonAttemptINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAnonWithdrawState) Lower(value ZetherAnonWithdrawState) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonWithdrawState](c, value)
+}
+
+func (c FfiConverterZetherAnonWithdrawState) LowerExternal(value ZetherAnonWithdrawState) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonWithdrawState](c, value))
+}
+
+func (c FfiConverterZetherAnonWithdrawState) Write(writer io.Writer, value ZetherAnonWithdrawState) {
+	FfiConverterStringINSTANCE.Write(writer, value.Group)
+	FfiConverterOpStateINSTANCE.Write(writer, value.State)
+	FfiConverterSequenceZetherAnonAttemptINSTANCE.Write(writer, value.Attempts)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Landed)
+	FfiConverterBoolINSTANCE.Write(writer, value.PayoutProven)
+	FfiConverterBoolINSTANCE.Write(writer, value.ChangeProven)
+	FfiConverterBoolINSTANCE.Write(writer, value.Dead)
+}
+
+type FfiDestroyerZetherAnonWithdrawState struct{}
+
+func (_ FfiDestroyerZetherAnonWithdrawState) Destroy(value ZetherAnonWithdrawState) {
+	value.Destroy()
+}
+
+// One leg of an entry.
+type ZetherAuditLeg struct {
+	To ZetherAuditPaid
+	// decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+	Amount *string
+}
+
+func (r *ZetherAuditLeg) Destroy() {
+	FfiDestroyerZetherAuditPaid{}.Destroy(r.To)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+}
+
+type FfiConverterZetherAuditLeg struct{}
+
+var FfiConverterZetherAuditLegINSTANCE = FfiConverterZetherAuditLeg{}
+
+func (c FfiConverterZetherAuditLeg) Lift(rb RustBufferI) ZetherAuditLeg {
+	return LiftFromRustBuffer[ZetherAuditLeg](c, rb)
+}
+
+func (c FfiConverterZetherAuditLeg) Read(reader io.Reader) ZetherAuditLeg {
+	return ZetherAuditLeg{
+		FfiConverterZetherAuditPaidINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAuditLeg) Lower(value ZetherAuditLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditLeg](c, value)
+}
+
+func (c FfiConverterZetherAuditLeg) LowerExternal(value ZetherAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditLeg](c, value))
+}
+
+func (c FfiConverterZetherAuditLeg) Write(writer io.Writer, value ZetherAuditLeg) {
+	FfiConverterZetherAuditPaidINSTANCE.Write(writer, value.To)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerZetherAuditLeg struct{}
+
+func (_ FfiDestroyerZetherAuditLeg) Destroy(value ZetherAuditLeg) {
+	value.Destroy()
+}
+
+// One balance entry as its recorded auditor reads it.
+type ZetherAuditRead struct {
+	EntryRef    string
+	FromUa      string
+	SendCounter uint64
+	Entry       ZetherAuditEntry
+	// the auditor the entry records, which is this key's account, and the line it stood on
+	Auditor string
+	Line    ZetherAuditLine
+	Legs    []ZetherAuditLeg
+	// of a taxed payment alone
+	Tax *ZetherAuditTax
+	// the final block all of it was read at
+	Block     uint64
+	BlockHash string
+}
+
+func (r *ZetherAuditRead) Destroy() {
+	FfiDestroyerString{}.Destroy(r.EntryRef)
+	FfiDestroyerString{}.Destroy(r.FromUa)
+	FfiDestroyerUint64{}.Destroy(r.SendCounter)
+	FfiDestroyerZetherAuditEntry{}.Destroy(r.Entry)
+	FfiDestroyerString{}.Destroy(r.Auditor)
+	FfiDestroyerZetherAuditLine{}.Destroy(r.Line)
+	FfiDestroyerSequenceZetherAuditLeg{}.Destroy(r.Legs)
+	FfiDestroyerOptionalZetherAuditTax{}.Destroy(r.Tax)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerString{}.Destroy(r.BlockHash)
+}
+
+type FfiConverterZetherAuditRead struct{}
+
+var FfiConverterZetherAuditReadINSTANCE = FfiConverterZetherAuditRead{}
+
+func (c FfiConverterZetherAuditRead) Lift(rb RustBufferI) ZetherAuditRead {
+	return LiftFromRustBuffer[ZetherAuditRead](c, rb)
+}
+
+func (c FfiConverterZetherAuditRead) Read(reader io.Reader) ZetherAuditRead {
+	return ZetherAuditRead{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterZetherAuditEntryINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterZetherAuditLineINSTANCE.Read(reader),
+		FfiConverterSequenceZetherAuditLegINSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditTaxINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAuditRead) Lower(value ZetherAuditRead) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditRead](c, value)
+}
+
+func (c FfiConverterZetherAuditRead) LowerExternal(value ZetherAuditRead) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditRead](c, value))
+}
+
+func (c FfiConverterZetherAuditRead) Write(writer io.Writer, value ZetherAuditRead) {
+	FfiConverterStringINSTANCE.Write(writer, value.EntryRef)
+	FfiConverterStringINSTANCE.Write(writer, value.FromUa)
+	FfiConverterUint64INSTANCE.Write(writer, value.SendCounter)
+	FfiConverterZetherAuditEntryINSTANCE.Write(writer, value.Entry)
+	FfiConverterStringINSTANCE.Write(writer, value.Auditor)
+	FfiConverterZetherAuditLineINSTANCE.Write(writer, value.Line)
+	FfiConverterSequenceZetherAuditLegINSTANCE.Write(writer, value.Legs)
+	FfiConverterOptionalZetherAuditTaxINSTANCE.Write(writer, value.Tax)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterStringINSTANCE.Write(writer, value.BlockHash)
+}
+
+type FfiDestroyerZetherAuditRead struct{}
+
+func (_ FfiDestroyerZetherAuditRead) Destroy(value ZetherAuditRead) {
+	value.Destroy()
+}
+
+// One balance entry for its auditor to read, by its place alone.
+type ZetherAuditReadRequest struct {
+	// the seed and its Zether account whose key is the auditor's
+	Seed    string
+	Account uint32
+	Chain   string
+	Token   string
+	// the account that made the entry, and its send counter then
+	FromUa      string
+	SendCounter uint64
+	// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+	TableBits *uint32
+	BoundBits *uint32
+}
+
+func (r *ZetherAuditReadRequest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerUint32{}.Destroy(r.Account)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.FromUa)
+	FfiDestroyerUint64{}.Destroy(r.SendCounter)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
+	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+}
+
+type FfiConverterZetherAuditReadRequest struct{}
+
+var FfiConverterZetherAuditReadRequestINSTANCE = FfiConverterZetherAuditReadRequest{}
+
+func (c FfiConverterZetherAuditReadRequest) Lift(rb RustBufferI) ZetherAuditReadRequest {
+	return LiftFromRustBuffer[ZetherAuditReadRequest](c, rb)
+}
+
+func (c FfiConverterZetherAuditReadRequest) Read(reader io.Reader) ZetherAuditReadRequest {
+	return ZetherAuditReadRequest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAuditReadRequest) Lower(value ZetherAuditReadRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditReadRequest](c, value)
+}
+
+func (c FfiConverterZetherAuditReadRequest) LowerExternal(value ZetherAuditReadRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditReadRequest](c, value))
+}
+
+func (c FfiConverterZetherAuditReadRequest) Write(writer io.Writer, value ZetherAuditReadRequest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterUint32INSTANCE.Write(writer, value.Account)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.FromUa)
+	FfiConverterUint64INSTANCE.Write(writer, value.SendCounter)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+}
+
+type FfiDestroyerZetherAuditReadRequest struct{}
+
+func (_ FfiDestroyerZetherAuditReadRequest) Destroy(value ZetherAuditReadRequest) {
+	value.Destroy()
+}
+
+// The tax record's public parts. The legs are the net, the tax and, with a fee payee, the hidden fee, in this order.
+type ZetherAuditTax struct {
+	TaxClass   uint8
+	Payee      string
+	TaxAccount string
+	// `None`: no hidden fee
+	FeePayee *string
+	PayId    string
+}
+
+func (r *ZetherAuditTax) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerOptionalString{}.Destroy(r.FeePayee)
+	FfiDestroyerString{}.Destroy(r.PayId)
+}
+
+type FfiConverterZetherAuditTax struct{}
+
+var FfiConverterZetherAuditTaxINSTANCE = FfiConverterZetherAuditTax{}
+
+func (c FfiConverterZetherAuditTax) Lift(rb RustBufferI) ZetherAuditTax {
+	return LiftFromRustBuffer[ZetherAuditTax](c, rb)
+}
+
+func (c FfiConverterZetherAuditTax) Read(reader io.Reader) ZetherAuditTax {
+	return ZetherAuditTax{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherAuditTax) Lower(value ZetherAuditTax) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditTax](c, value)
+}
+
+func (c FfiConverterZetherAuditTax) LowerExternal(value ZetherAuditTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditTax](c, value))
+}
+
+func (c FfiConverterZetherAuditTax) Write(writer io.Writer, value ZetherAuditTax) {
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeePayee)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+}
+
+type FfiDestroyerZetherAuditTax struct{}
+
+func (_ FfiDestroyerZetherAuditTax) Destroy(value ZetherAuditTax) {
+	value.Destroy()
+}
+
 // A decrypted balance, for the holder only.
 type ZetherBalance struct {
 	// the smallest unit, decimal
@@ -34868,6 +41061,59 @@ func (c FfiConverterZetherPaymentAuditors) Write(writer io.Writer, value ZetherP
 type FfiDestroyerZetherPaymentAuditors struct{}
 
 func (_ FfiDestroyerZetherPaymentAuditors) Destroy(value ZetherPaymentAuditors) {
+	value.Destroy()
+}
+
+// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+type ZetherPoolRelease struct {
+	// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+	Transcript []EndpointConfig
+	// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+	TranscriptSha256 string
+	// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+	// `Limits::pool_valid_blocks`
+	ValidBlocks *[]uint64
+}
+
+func (r *ZetherPoolRelease) Destroy() {
+	FfiDestroyerSequenceEndpointConfig{}.Destroy(r.Transcript)
+	FfiDestroyerString{}.Destroy(r.TranscriptSha256)
+	FfiDestroyerOptionalSequenceUint64{}.Destroy(r.ValidBlocks)
+}
+
+type FfiConverterZetherPoolRelease struct{}
+
+var FfiConverterZetherPoolReleaseINSTANCE = FfiConverterZetherPoolRelease{}
+
+func (c FfiConverterZetherPoolRelease) Lift(rb RustBufferI) ZetherPoolRelease {
+	return LiftFromRustBuffer[ZetherPoolRelease](c, rb)
+}
+
+func (c FfiConverterZetherPoolRelease) Read(reader io.Reader) ZetherPoolRelease {
+	return ZetherPoolRelease{
+		FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalSequenceUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterZetherPoolRelease) Lower(value ZetherPoolRelease) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherPoolRelease](c, value)
+}
+
+func (c FfiConverterZetherPoolRelease) LowerExternal(value ZetherPoolRelease) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherPoolRelease](c, value))
+}
+
+func (c FfiConverterZetherPoolRelease) Write(writer io.Writer, value ZetherPoolRelease) {
+	FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, value.Transcript)
+	FfiConverterStringINSTANCE.Write(writer, value.TranscriptSha256)
+	FfiConverterOptionalSequenceUint64INSTANCE.Write(writer, value.ValidBlocks)
+}
+
+type FfiDestroyerZetherPoolRelease struct{}
+
+func (_ FfiDestroyerZetherPoolRelease) Destroy(value ZetherPoolRelease) {
 	value.Destroy()
 }
 
@@ -36596,6 +42842,402 @@ func (_ FfiDestroyerAccountRow) Destroy(value AccountRow) {
 	value.Destroy()
 }
 
+// An exclusion as the holder confirms it, as `AnonExclusion`.
+type AnonExclusionValue interface {
+	Destroy()
+}
+
+// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
+type AnonExclusionValueDirect struct {
+	Review []ReviewField
+	Quote  NativeQuote
+}
+
+func (e AnonExclusionValueDirect) Destroy() {
+	FfiDestroyerSequenceReviewField{}.Destroy(e.Review)
+	FfiDestroyerNativeQuote{}.Destroy(e.Quote)
+}
+
+// the router's entry: `Op::quote` and `Op::submit`
+type AnonExclusionValueRouter struct {
+	Field0 *Prepared
+}
+
+func (e AnonExclusionValueRouter) Destroy() {
+	FfiDestroyerPrepared{}.Destroy(e.Field0)
+}
+
+type FfiConverterAnonExclusionValue struct{}
+
+var FfiConverterAnonExclusionValueINSTANCE = FfiConverterAnonExclusionValue{}
+
+func (c FfiConverterAnonExclusionValue) Lift(rb RustBufferI) AnonExclusionValue {
+	return LiftFromRustBuffer[AnonExclusionValue](c, rb)
+}
+
+func (c FfiConverterAnonExclusionValue) Lower(value AnonExclusionValue) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonExclusionValue](c, value)
+}
+
+func (c FfiConverterAnonExclusionValue) LowerExternal(value AnonExclusionValue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonExclusionValue](c, value))
+}
+func (FfiConverterAnonExclusionValue) Read(reader io.Reader) AnonExclusionValue {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return AnonExclusionValueDirect{
+			FfiConverterSequenceReviewFieldINSTANCE.Read(reader),
+			FfiConverterNativeQuoteINSTANCE.Read(reader),
+		}
+	case 2:
+		return AnonExclusionValueRouter{
+			FfiConverterPreparedINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterAnonExclusionValue.Read()", id))
+	}
+}
+
+func (FfiConverterAnonExclusionValue) Write(writer io.Writer, value AnonExclusionValue) {
+	switch variant_value := value.(type) {
+	case AnonExclusionValueDirect:
+		writeInt32(writer, 1)
+		FfiConverterSequenceReviewFieldINSTANCE.Write(writer, variant_value.Review)
+		FfiConverterNativeQuoteINSTANCE.Write(writer, variant_value.Quote)
+	case AnonExclusionValueRouter:
+		writeInt32(writer, 2)
+		FfiConverterPreparedINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterAnonExclusionValue.Write", value))
+	}
+}
+
+type FfiDestroyerAnonExclusionValue struct{}
+
+func (_ FfiDestroyerAnonExclusionValue) Destroy(value AnonExclusionValue) {
+	value.Destroy()
+}
+
+// Whom a deposit pays.
+type AnonPayee interface {
+	Destroy()
+}
+
+// a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
+type AnonPayeeRequest struct {
+	Request string
+}
+
+func (e AnonPayeeRequest) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Request)
+}
+
+// the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
+type AnonPayeePublished struct {
+	Ua string
+}
+
+func (e AnonPayeePublished) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Ua)
+}
+
+type FfiConverterAnonPayee struct{}
+
+var FfiConverterAnonPayeeINSTANCE = FfiConverterAnonPayee{}
+
+func (c FfiConverterAnonPayee) Lift(rb RustBufferI) AnonPayee {
+	return LiftFromRustBuffer[AnonPayee](c, rb)
+}
+
+func (c FfiConverterAnonPayee) Lower(value AnonPayee) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonPayee](c, value)
+}
+
+func (c FfiConverterAnonPayee) LowerExternal(value AnonPayee) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonPayee](c, value))
+}
+func (FfiConverterAnonPayee) Read(reader io.Reader) AnonPayee {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return AnonPayeeRequest{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return AnonPayeePublished{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterAnonPayee.Read()", id))
+	}
+}
+
+func (FfiConverterAnonPayee) Write(writer io.Writer, value AnonPayee) {
+	switch variant_value := value.(type) {
+	case AnonPayeeRequest:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Request)
+	case AnonPayeePublished:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Ua)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterAnonPayee.Write", value))
+	}
+}
+
+type FfiDestroyerAnonPayee struct{}
+
+func (_ FfiDestroyerAnonPayee) Destroy(value AnonPayee) {
+	value.Destroy()
+}
+
+// Which call a plan is of.
+type AnonReceiveCall uint
+
+const (
+	AnonReceiveCallPublishKem     AnonReceiveCall = 1
+	AnonReceiveCallRequest        AnonReceiveCall = 2
+	AnonReceiveCallPublishRequest AnonReceiveCall = 3
+)
+
+type FfiConverterAnonReceiveCall struct{}
+
+var FfiConverterAnonReceiveCallINSTANCE = FfiConverterAnonReceiveCall{}
+
+func (c FfiConverterAnonReceiveCall) Lift(rb RustBufferI) AnonReceiveCall {
+	return LiftFromRustBuffer[AnonReceiveCall](c, rb)
+}
+
+func (c FfiConverterAnonReceiveCall) Lower(value AnonReceiveCall) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonReceiveCall](c, value)
+}
+
+func (c FfiConverterAnonReceiveCall) LowerExternal(value AnonReceiveCall) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonReceiveCall](c, value))
+}
+func (FfiConverterAnonReceiveCall) Read(reader io.Reader) AnonReceiveCall {
+	id := readInt32(reader)
+	return AnonReceiveCall(id)
+}
+
+func (FfiConverterAnonReceiveCall) Write(writer io.Writer, value AnonReceiveCall) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerAnonReceiveCall struct{}
+
+func (_ FfiDestroyerAnonReceiveCall) Destroy(value AnonReceiveCall) {
+}
+
+// A step of a receive call, in the order it must land.
+type AnonReceiveStep interface {
+	Destroy()
+}
+
+// the registry's `setPaymentKemKey` of the version
+type AnonReceiveStepPublishKem struct {
+	Version   uint64
+	KemPkHash string
+}
+
+func (e AnonReceiveStepPublishKem) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+}
+
+// the request given to the payer off chain; nothing sent
+type AnonReceiveStepRequest struct {
+	Version uint64
+	K       uint32
+}
+
+func (e AnonReceiveStepRequest) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerUint32{}.Destroy(e.K)
+}
+
+// the registry's `setPaymentRequest` under the version; `kem_pk_hash` zero for one that names no key
+type AnonReceiveStepPublishRequest struct {
+	Version   uint64
+	K         uint32
+	KemPkHash string
+}
+
+func (e AnonReceiveStepPublishRequest) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerUint32{}.Destroy(e.K)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+}
+
+type FfiConverterAnonReceiveStep struct{}
+
+var FfiConverterAnonReceiveStepINSTANCE = FfiConverterAnonReceiveStep{}
+
+func (c FfiConverterAnonReceiveStep) Lift(rb RustBufferI) AnonReceiveStep {
+	return LiftFromRustBuffer[AnonReceiveStep](c, rb)
+}
+
+func (c FfiConverterAnonReceiveStep) Lower(value AnonReceiveStep) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonReceiveStep](c, value)
+}
+
+func (c FfiConverterAnonReceiveStep) LowerExternal(value AnonReceiveStep) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonReceiveStep](c, value))
+}
+func (FfiConverterAnonReceiveStep) Read(reader io.Reader) AnonReceiveStep {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return AnonReceiveStepPublishKem{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return AnonReceiveStepRequest{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+		}
+	case 3:
+		return AnonReceiveStepPublishRequest{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterAnonReceiveStep.Read()", id))
+	}
+}
+
+func (FfiConverterAnonReceiveStep) Write(writer io.Writer, value AnonReceiveStep) {
+	switch variant_value := value.(type) {
+	case AnonReceiveStepPublishKem:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+	case AnonReceiveStepRequest:
+		writeInt32(writer, 2)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.K)
+	case AnonReceiveStepPublishRequest:
+		writeInt32(writer, 3)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.K)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterAnonReceiveStep.Write", value))
+	}
+}
+
+type FfiDestroyerAnonReceiveStep struct{}
+
+func (_ FfiDestroyerAnonReceiveStep) Destroy(value AnonReceiveStep) {
+	value.Destroy()
+}
+
+// What the user confirms before anything is signed or given out (ZAP-0075).
+type AnonReceiveTerm interface {
+	Destroy()
+}
+
+// the version receives for these tokens alone, every pair named
+type AnonReceiveTermDedicated struct {
+	Version uint64
+	Tokens  []AnonDedication
+}
+
+func (e AnonReceiveTermDedicated) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerSequenceAnonDedication{}.Destroy(e.Tokens)
+}
+
+// the request names no key: a payment made on it can be undeliverable
+type AnonReceiveTermKeyUnnamed struct {
+}
+
+func (e AnonReceiveTermKeyUnnamed) Destroy() {
+}
+
+// anyone may land the signed request once it left this wallet
+type AnonReceiveTermAnyoneMayLand struct {
+}
+
+func (e AnonReceiveTermAnyoneMayLand) Destroy() {
+}
+
+// payers by UA use this until a new request lands (ARCH-POS-0031)
+type AnonReceiveTermNotice struct {
+	Field0 AnonPaymentNotice
+}
+
+func (e AnonReceiveTermNotice) Destroy() {
+	FfiDestroyerAnonPaymentNotice{}.Destroy(e.Field0)
+}
+
+type FfiConverterAnonReceiveTerm struct{}
+
+var FfiConverterAnonReceiveTermINSTANCE = FfiConverterAnonReceiveTerm{}
+
+func (c FfiConverterAnonReceiveTerm) Lift(rb RustBufferI) AnonReceiveTerm {
+	return LiftFromRustBuffer[AnonReceiveTerm](c, rb)
+}
+
+func (c FfiConverterAnonReceiveTerm) Lower(value AnonReceiveTerm) C.RustBuffer {
+	return LowerIntoRustBuffer[AnonReceiveTerm](c, value)
+}
+
+func (c FfiConverterAnonReceiveTerm) LowerExternal(value AnonReceiveTerm) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AnonReceiveTerm](c, value))
+}
+func (FfiConverterAnonReceiveTerm) Read(reader io.Reader) AnonReceiveTerm {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return AnonReceiveTermDedicated{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterSequenceAnonDedicationINSTANCE.Read(reader),
+		}
+	case 2:
+		return AnonReceiveTermKeyUnnamed{}
+	case 3:
+		return AnonReceiveTermAnyoneMayLand{}
+	case 4:
+		return AnonReceiveTermNotice{
+			FfiConverterAnonPaymentNoticeINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterAnonReceiveTerm.Read()", id))
+	}
+}
+
+func (FfiConverterAnonReceiveTerm) Write(writer io.Writer, value AnonReceiveTerm) {
+	switch variant_value := value.(type) {
+	case AnonReceiveTermDedicated:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterSequenceAnonDedicationINSTANCE.Write(writer, variant_value.Tokens)
+	case AnonReceiveTermKeyUnnamed:
+		writeInt32(writer, 2)
+	case AnonReceiveTermAnyoneMayLand:
+		writeInt32(writer, 3)
+	case AnonReceiveTermNotice:
+		writeInt32(writer, 4)
+		FfiConverterAnonPaymentNoticeINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterAnonReceiveTerm.Write", value))
+	}
+}
+
+type FfiDestroyerAnonReceiveTerm struct{}
+
+func (_ FfiDestroyerAnonReceiveTerm) Destroy(value AnonReceiveTerm) {
+	value.Destroy()
+}
+
 // An authenticator's failure; `Unexpected` is a foreign exception inside the app's implementation.
 type AuthError struct {
 	err error
@@ -37250,6 +43892,25 @@ func (e EventHistoryAdded) Destroy() {
 	FfiDestroyerSequenceHistoryItem{}.Destroy(e.Items)
 }
 
+// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+// scan that reads the pool again from its first record repeats the events of what it finds.
+type EventZetherAnonNoteChanged struct {
+	Account string
+	Chain   string
+	Token   string
+	Root    uint64
+	Change  ZetherAnonNoteChange
+}
+
+func (e EventZetherAnonNoteChanged) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Account)
+	FfiDestroyerString{}.Destroy(e.Chain)
+	FfiDestroyerString{}.Destroy(e.Token)
+	FfiDestroyerUint64{}.Destroy(e.Root)
+	FfiDestroyerZetherAnonNoteChange{}.Destroy(e.Change)
+}
+
 // A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
 // Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
 type EventPqzAnonNoteChanged struct {
@@ -37368,6 +44029,14 @@ func (FfiConverterEvent) Read(reader io.Reader) Event {
 			FfiConverterSequenceHistoryItemINSTANCE.Read(reader),
 		}
 	case 11:
+		return EventZetherAnonNoteChanged{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterZetherAnonNoteChangeINSTANCE.Read(reader),
+		}
+	case 12:
 		return EventPqzAnonNoteChanged{
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
@@ -37375,17 +44044,17 @@ func (FfiConverterEvent) Read(reader io.Reader) Event {
 			FfiConverterPqzAnonNoteIdINSTANCE.Read(reader),
 			FfiConverterPqzAnonNoteChangeINSTANCE.Read(reader),
 		}
-	case 12:
+	case 13:
 		return EventStateChanged{
 			FfiConverterUint64INSTANCE.Read(reader),
 		}
-	case 13:
-		return EventProfileIndexMismatch{}
 	case 14:
-		return EventProfileRollback{}
+		return EventProfileIndexMismatch{}
 	case 15:
-		return EventProfileDamaged{}
+		return EventProfileRollback{}
 	case 16:
+		return EventProfileDamaged{}
+	case 17:
 		return EventProfileKeychainStale{}
 	default:
 		panic(fmt.Sprintf("invalid enum value %v in FfiConverterEvent.Read()", id))
@@ -37428,24 +44097,31 @@ func (FfiConverterEvent) Write(writer io.Writer, value Event) {
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
 		FfiConverterSequenceHistoryItemINSTANCE.Write(writer, variant_value.Items)
-	case EventPqzAnonNoteChanged:
+	case EventZetherAnonNoteChanged:
 		writeInt32(writer, 11)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Token)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Root)
+		FfiConverterZetherAnonNoteChangeINSTANCE.Write(writer, variant_value.Change)
+	case EventPqzAnonNoteChanged:
+		writeInt32(writer, 12)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Token)
 		FfiConverterPqzAnonNoteIdINSTANCE.Write(writer, variant_value.Note)
 		FfiConverterPqzAnonNoteChangeINSTANCE.Write(writer, variant_value.Change)
 	case EventStateChanged:
-		writeInt32(writer, 12)
+		writeInt32(writer, 13)
 		FfiConverterUint64INSTANCE.Write(writer, variant_value.Rev)
 	case EventProfileIndexMismatch:
-		writeInt32(writer, 13)
-	case EventProfileRollback:
 		writeInt32(writer, 14)
-	case EventProfileDamaged:
+	case EventProfileRollback:
 		writeInt32(writer, 15)
-	case EventProfileKeychainStale:
+	case EventProfileDamaged:
 		writeInt32(writer, 16)
+	case EventProfileKeychainStale:
+		writeInt32(writer, 17)
 	default:
 		_ = variant_value
 		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterEvent.Write", value))
@@ -40579,6 +47255,7 @@ var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
+var ErrSdkErrorPayEnvelopeNoKey = fmt.Errorf("SdkErrorPayEnvelopeNoKey")
 
 // Variant structs
 // A malformed input or configuration (the meaning `scaas-ua` and `scaas-rpc` give the same name).
@@ -41079,10 +47756,14 @@ func (self SdkErrorPayerDelegated) Is(target error) bool {
 	return target == ErrSdkErrorPayerDelegated
 }
 
+// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+// account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
 type SdkErrorSubmitPathNone struct {
 	message string
 }
 
+// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+// account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
 func NewSdkErrorSubmitPathNone() *SdkError {
 	return &SdkError{err: &SdkErrorSubmitPathNone{}}
 }
@@ -43951,6 +50632,27 @@ func (self SdkErrorRpc) Is(target error) bool {
 	return target == ErrSdkErrorRpc
 }
 
+// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+type SdkErrorPayEnvelopeNoKey struct {
+	message string
+}
+
+// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+func NewSdkErrorPayEnvelopeNoKey() *SdkError {
+	return &SdkError{err: &SdkErrorPayEnvelopeNoKey{}}
+}
+
+func (e SdkErrorPayEnvelopeNoKey) destroy() {
+}
+
+func (err SdkErrorPayEnvelopeNoKey) Error() string {
+	return fmt.Sprintf("PayEnvelopeNoKey: %s", err.message)
+}
+
+func (self SdkErrorPayEnvelopeNoKey) Is(target error) bool {
+	return target == ErrSdkErrorPayEnvelopeNoKey
+}
+
 type FfiConverterSdkError struct{}
 
 var FfiConverterSdkErrorINSTANCE = FfiConverterSdkError{}
@@ -44300,6 +51002,8 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 		return &SdkError{&SdkErrorUa{message}}
 	case 164:
 		return &SdkError{&SdkErrorRpc{message}}
+	case 165:
+		return &SdkError{&SdkErrorPayEnvelopeNoKey{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
 	}
@@ -44636,6 +51340,8 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 163)
 	case *SdkErrorRpc:
 		writeInt32(writer, 164)
+	case *SdkErrorPayEnvelopeNoKey:
+		writeInt32(writer, 165)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -44973,6 +51679,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorUa:
 		variantValue.destroy()
 	case SdkErrorRpc:
+		variantValue.destroy()
+	case SdkErrorPayEnvelopeNoKey:
 		variantValue.destroy()
 	default:
 		_ = variantValue
@@ -45850,7 +52558,8 @@ type SubmitPath interface {
 }
 
 // a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-// given, else `SubmitPathNone`
+// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+// (ZAP-0059 "The own account")
 type SubmitPathAuto struct {
 	Payer *KeyRef
 }
@@ -46381,6 +53090,1229 @@ func (FfiConverterWrapKind) Write(writer io.Writer, value WrapKind) {
 type FfiDestroyerWrapKind struct{}
 
 func (_ FfiDestroyerWrapKind) Destroy(value WrapKind) {
+}
+
+// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
+// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
+// payment's total, [`ZetherAnonTaxDetail`]).
+type ZetherAnonAmount interface {
+	Destroy()
+}
+type ZetherAnonAmountValue struct {
+	Amount string
+}
+
+func (e ZetherAnonAmountValue) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+type ZetherAnonAmountUnknown struct {
+}
+
+func (e ZetherAnonAmountUnknown) Destroy() {
+}
+
+type ZetherAnonAmountAboveBound struct {
+}
+
+func (e ZetherAnonAmountAboveBound) Destroy() {
+}
+
+type ZetherAnonAmountUnverified struct {
+	Amount string
+}
+
+func (e ZetherAnonAmountUnverified) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+type FfiConverterZetherAnonAmount struct{}
+
+var FfiConverterZetherAnonAmountINSTANCE = FfiConverterZetherAnonAmount{}
+
+func (c FfiConverterZetherAnonAmount) Lift(rb RustBufferI) ZetherAnonAmount {
+	return LiftFromRustBuffer[ZetherAnonAmount](c, rb)
+}
+
+func (c FfiConverterZetherAnonAmount) Lower(value ZetherAnonAmount) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAmount](c, value)
+}
+
+func (c FfiConverterZetherAnonAmount) LowerExternal(value ZetherAnonAmount) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAmount](c, value))
+}
+func (FfiConverterZetherAnonAmount) Read(reader io.Reader) ZetherAnonAmount {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonAmountValue{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonAmountUnknown{}
+	case 3:
+		return ZetherAnonAmountAboveBound{}
+	case 4:
+		return ZetherAnonAmountUnverified{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonAmount.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonAmount) Write(writer io.Writer, value ZetherAnonAmount) {
+	switch variant_value := value.(type) {
+	case ZetherAnonAmountValue:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	case ZetherAnonAmountUnknown:
+		writeInt32(writer, 2)
+	case ZetherAnonAmountAboveBound:
+		writeInt32(writer, 3)
+	case ZetherAnonAmountUnverified:
+		writeInt32(writer, 4)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonAmount.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonAmount struct{}
+
+func (_ FfiDestroyerZetherAnonAmount) Destroy(value ZetherAnonAmount) {
+	value.Destroy()
+}
+
+// An amount as the auditor sees it.
+type ZetherAnonAuditAmount interface {
+	Destroy()
+}
+
+// public on chain: a public deposit's denomination, a public payout or ragequit
+type ZetherAnonAuditAmountPublic struct {
+	Amount string
+}
+
+func (e ZetherAnonAuditAmountPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+// the auditor's copy, a genuine 0 too
+type ZetherAnonAuditAmountValue struct {
+	Amount string
+}
+
+func (e ZetherAnonAuditAmountValue) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+// the record has no copy for an auditor (never a 0)
+type ZetherAnonAuditAmountAbsent struct {
+}
+
+func (e ZetherAnonAuditAmountAbsent) Destroy() {
+}
+
+// a taxed payment's: its legs in order, the net, the tax and with a hidden fee that fee, each to its own account
+type ZetherAnonAuditAmountTaxed struct {
+	Legs []ZetherAnonAuditLeg
+}
+
+func (e ZetherAnonAuditAmountTaxed) Destroy() {
+	FfiDestroyerSequenceTypeZetherAnonAuditLeg{}.Destroy(e.Legs)
+}
+
+// a copy above the device's bound
+type ZetherAnonAuditAmountAboveBound struct {
+}
+
+func (e ZetherAnonAuditAmountAboveBound) Destroy() {
+}
+
+// not this auditor's record, or one whose words do not hold together: the reason is not told
+type ZetherAnonAuditAmountRefused struct {
+}
+
+func (e ZetherAnonAuditAmountRefused) Destroy() {
+}
+
+type FfiConverterZetherAnonAuditAmount struct{}
+
+var FfiConverterZetherAnonAuditAmountINSTANCE = FfiConverterZetherAnonAuditAmount{}
+
+func (c FfiConverterZetherAnonAuditAmount) Lift(rb RustBufferI) ZetherAnonAuditAmount {
+	return LiftFromRustBuffer[ZetherAnonAuditAmount](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditAmount) Lower(value ZetherAnonAuditAmount) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditAmount](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditAmount) LowerExternal(value ZetherAnonAuditAmount) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditAmount](c, value))
+}
+func (FfiConverterZetherAnonAuditAmount) Read(reader io.Reader) ZetherAnonAuditAmount {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonAuditAmountPublic{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonAuditAmountValue{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return ZetherAnonAuditAmountAbsent{}
+	case 4:
+		return ZetherAnonAuditAmountTaxed{
+			FfiConverterSequenceTypeZetherAnonAuditLegINSTANCE.Read(reader),
+		}
+	case 5:
+		return ZetherAnonAuditAmountAboveBound{}
+	case 6:
+		return ZetherAnonAuditAmountRefused{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonAuditAmount.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonAuditAmount) Write(writer io.Writer, value ZetherAnonAuditAmount) {
+	switch variant_value := value.(type) {
+	case ZetherAnonAuditAmountPublic:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	case ZetherAnonAuditAmountValue:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	case ZetherAnonAuditAmountAbsent:
+		writeInt32(writer, 3)
+	case ZetherAnonAuditAmountTaxed:
+		writeInt32(writer, 4)
+		FfiConverterSequenceTypeZetherAnonAuditLegINSTANCE.Write(writer, variant_value.Legs)
+	case ZetherAnonAuditAmountAboveBound:
+		writeInt32(writer, 5)
+	case ZetherAnonAuditAmountRefused:
+		writeInt32(writer, 6)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonAuditAmount.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonAuditAmount struct{}
+
+func (_ FfiDestroyerZetherAnonAuditAmount) Destroy(value ZetherAnonAuditAmount) {
+	value.Destroy()
+}
+
+// A leg's amount, as `ZetherAnonAuditAmount` without the legs.
+type ZetherAnonAuditLegAmount interface {
+	Destroy()
+}
+
+// public on chain
+type ZetherAnonAuditLegAmountPublic struct {
+	Amount string
+}
+
+func (e ZetherAnonAuditLegAmountPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+// the auditor's copy, a genuine 0 too
+type ZetherAnonAuditLegAmountValue struct {
+	Amount string
+}
+
+func (e ZetherAnonAuditLegAmountValue) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Amount)
+}
+
+// the record has no copy for an auditor (never a 0)
+type ZetherAnonAuditLegAmountAbsent struct {
+}
+
+func (e ZetherAnonAuditLegAmountAbsent) Destroy() {
+}
+
+// a copy above the device's bound
+type ZetherAnonAuditLegAmountAboveBound struct {
+}
+
+func (e ZetherAnonAuditLegAmountAboveBound) Destroy() {
+}
+
+// not this auditor's record, or one whose words do not hold together: the reason is not told
+type ZetherAnonAuditLegAmountRefused struct {
+}
+
+func (e ZetherAnonAuditLegAmountRefused) Destroy() {
+}
+
+type FfiConverterZetherAnonAuditLegAmount struct{}
+
+var FfiConverterZetherAnonAuditLegAmountINSTANCE = FfiConverterZetherAnonAuditLegAmount{}
+
+func (c FfiConverterZetherAnonAuditLegAmount) Lift(rb RustBufferI) ZetherAnonAuditLegAmount {
+	return LiftFromRustBuffer[ZetherAnonAuditLegAmount](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditLegAmount) Lower(value ZetherAnonAuditLegAmount) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditLegAmount](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditLegAmount) LowerExternal(value ZetherAnonAuditLegAmount) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditLegAmount](c, value))
+}
+func (FfiConverterZetherAnonAuditLegAmount) Read(reader io.Reader) ZetherAnonAuditLegAmount {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonAuditLegAmountPublic{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonAuditLegAmountValue{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return ZetherAnonAuditLegAmountAbsent{}
+	case 4:
+		return ZetherAnonAuditLegAmountAboveBound{}
+	case 5:
+		return ZetherAnonAuditLegAmountRefused{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonAuditLegAmount.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonAuditLegAmount) Write(writer io.Writer, value ZetherAnonAuditLegAmount) {
+	switch variant_value := value.(type) {
+	case ZetherAnonAuditLegAmountPublic:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	case ZetherAnonAuditLegAmountValue:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Amount)
+	case ZetherAnonAuditLegAmountAbsent:
+		writeInt32(writer, 3)
+	case ZetherAnonAuditLegAmountAboveBound:
+		writeInt32(writer, 4)
+	case ZetherAnonAuditLegAmountRefused:
+		writeInt32(writer, 5)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonAuditLegAmount.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonAuditLegAmount struct{}
+
+func (_ FfiDestroyerZetherAnonAuditLegAmount) Destroy(value ZetherAnonAuditLegAmount) {
+	value.Destroy()
+}
+
+// A spend's auditor link.
+type ZetherAnonAuditLink interface {
+	Destroy()
+}
+
+// the spend's deposit, `0x` + 64 hex
+type ZetherAnonAuditLinkLabel struct {
+	Label string
+}
+
+func (e ZetherAnonAuditLinkLabel) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Label)
+}
+
+// a link to none of the pool's labels
+type ZetherAnonAuditLinkUnlisted struct {
+}
+
+func (e ZetherAnonAuditLinkUnlisted) Destroy() {
+}
+
+// the spend carries no link
+type ZetherAnonAuditLinkAbsent struct {
+}
+
+func (e ZetherAnonAuditLinkAbsent) Destroy() {
+}
+
+// as [`ZetherAnonAuditAmount::Refused`]
+type ZetherAnonAuditLinkRefused struct {
+}
+
+func (e ZetherAnonAuditLinkRefused) Destroy() {
+}
+
+type FfiConverterZetherAnonAuditLink struct{}
+
+var FfiConverterZetherAnonAuditLinkINSTANCE = FfiConverterZetherAnonAuditLink{}
+
+func (c FfiConverterZetherAnonAuditLink) Lift(rb RustBufferI) ZetherAnonAuditLink {
+	return LiftFromRustBuffer[ZetherAnonAuditLink](c, rb)
+}
+
+func (c FfiConverterZetherAnonAuditLink) Lower(value ZetherAnonAuditLink) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonAuditLink](c, value)
+}
+
+func (c FfiConverterZetherAnonAuditLink) LowerExternal(value ZetherAnonAuditLink) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonAuditLink](c, value))
+}
+func (FfiConverterZetherAnonAuditLink) Read(reader io.Reader) ZetherAnonAuditLink {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonAuditLinkLabel{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonAuditLinkUnlisted{}
+	case 3:
+		return ZetherAnonAuditLinkAbsent{}
+	case 4:
+		return ZetherAnonAuditLinkRefused{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonAuditLink.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonAuditLink) Write(writer io.Writer, value ZetherAnonAuditLink) {
+	switch variant_value := value.(type) {
+	case ZetherAnonAuditLinkLabel:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Label)
+	case ZetherAnonAuditLinkUnlisted:
+		writeInt32(writer, 2)
+	case ZetherAnonAuditLinkAbsent:
+		writeInt32(writer, 3)
+	case ZetherAnonAuditLinkRefused:
+		writeInt32(writer, 4)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonAuditLink.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonAuditLink struct{}
+
+func (_ FfiDestroyerZetherAnonAuditLink) Destroy(value ZetherAnonAuditLink) {
+	value.Destroy()
+}
+
+// Who a verified role lets do what, as its display states it.
+type ZetherAnonCustodian uint
+
+const (
+	// the attested member alone, with its own seed
+	ZetherAnonCustodianMember ZetherAnonCustodian = 1
+	// the payee of the deposit
+	ZetherAnonCustodianPayee ZetherAnonCustodian = 2
+	// the `msig`, by its threshold
+	ZetherAnonCustodianGroup ZetherAnonCustodian = 3
+	// no one yet: the record is no deposit
+	ZetherAnonCustodianNobody ZetherAnonCustodian = 4
+)
+
+type FfiConverterZetherAnonCustodian struct{}
+
+var FfiConverterZetherAnonCustodianINSTANCE = FfiConverterZetherAnonCustodian{}
+
+func (c FfiConverterZetherAnonCustodian) Lift(rb RustBufferI) ZetherAnonCustodian {
+	return LiftFromRustBuffer[ZetherAnonCustodian](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodian) Lower(value ZetherAnonCustodian) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodian](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodian) LowerExternal(value ZetherAnonCustodian) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodian](c, value))
+}
+func (FfiConverterZetherAnonCustodian) Read(reader io.Reader) ZetherAnonCustodian {
+	id := readInt32(reader)
+	return ZetherAnonCustodian(id)
+}
+
+func (FfiConverterZetherAnonCustodian) Write(writer io.Writer, value ZetherAnonCustodian) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonCustodian struct{}
+
+func (_ FfiDestroyerZetherAnonCustodian) Destroy(value ZetherAnonCustodian) {
+}
+
+// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version,
+// 3 a published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+type ZetherAnonCustodyRecord interface {
+	Destroy()
+}
+type ZetherAnonCustodyRecordDeposit struct {
+	Deposit ZetherAnonCustodyDeposit
+}
+
+func (e ZetherAnonCustodyRecordDeposit) Destroy() {
+	FfiDestroyerZetherAnonCustodyDeposit{}.Destroy(e.Deposit)
+}
+
+type ZetherAnonCustodyRecordKemVersion struct {
+	Version   uint64
+	KemPk     string
+	KemPkHash string
+}
+
+func (e ZetherAnonCustodyRecordKemVersion) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerString{}.Destroy(e.KemPk)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+}
+
+type ZetherAnonCustodyRecordRequest struct {
+	Seq        uint32
+	KemVersion uint64
+	KemPkHash  string
+	K          uint32
+	AK         string
+}
+
+func (e ZetherAnonCustodyRecordRequest) Destroy() {
+	FfiDestroyerUint32{}.Destroy(e.Seq)
+	FfiDestroyerUint64{}.Destroy(e.KemVersion)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+	FfiDestroyerUint32{}.Destroy(e.K)
+	FfiDestroyerString{}.Destroy(e.AK)
+}
+
+type FfiConverterZetherAnonCustodyRecord struct{}
+
+var FfiConverterZetherAnonCustodyRecordINSTANCE = FfiConverterZetherAnonCustodyRecord{}
+
+func (c FfiConverterZetherAnonCustodyRecord) Lift(rb RustBufferI) ZetherAnonCustodyRecord {
+	return LiftFromRustBuffer[ZetherAnonCustodyRecord](c, rb)
+}
+
+func (c FfiConverterZetherAnonCustodyRecord) Lower(value ZetherAnonCustodyRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonCustodyRecord](c, value)
+}
+
+func (c FfiConverterZetherAnonCustodyRecord) LowerExternal(value ZetherAnonCustodyRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonCustodyRecord](c, value))
+}
+func (FfiConverterZetherAnonCustodyRecord) Read(reader io.Reader) ZetherAnonCustodyRecord {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonCustodyRecordDeposit{
+			FfiConverterZetherAnonCustodyDepositINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonCustodyRecordKemVersion{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return ZetherAnonCustodyRecordRequest{
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonCustodyRecord.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonCustodyRecord) Write(writer io.Writer, value ZetherAnonCustodyRecord) {
+	switch variant_value := value.(type) {
+	case ZetherAnonCustodyRecordDeposit:
+		writeInt32(writer, 1)
+		FfiConverterZetherAnonCustodyDepositINSTANCE.Write(writer, variant_value.Deposit)
+	case ZetherAnonCustodyRecordKemVersion:
+		writeInt32(writer, 2)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPk)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+	case ZetherAnonCustodyRecordRequest:
+		writeInt32(writer, 3)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.Seq)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.KemVersion)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.K)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.AK)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonCustodyRecord.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonCustodyRecord struct{}
+
+func (_ FfiDestroyerZetherAnonCustodyRecord) Destroy(value ZetherAnonCustodyRecord) {
+	value.Destroy()
+}
+
+// The exit a note's state names (ZAP-0078).
+type ZetherAnonExit uint
+
+const (
+	ZetherAnonExitRagequit    ZetherAnonExit = 1
+	ZetherAnonExitCooperative ZetherAnonExit = 2
+)
+
+type FfiConverterZetherAnonExit struct{}
+
+var FfiConverterZetherAnonExitINSTANCE = FfiConverterZetherAnonExit{}
+
+func (c FfiConverterZetherAnonExit) Lift(rb RustBufferI) ZetherAnonExit {
+	return LiftFromRustBuffer[ZetherAnonExit](c, rb)
+}
+
+func (c FfiConverterZetherAnonExit) Lower(value ZetherAnonExit) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonExit](c, value)
+}
+
+func (c FfiConverterZetherAnonExit) LowerExternal(value ZetherAnonExit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonExit](c, value))
+}
+func (FfiConverterZetherAnonExit) Read(reader io.Reader) ZetherAnonExit {
+	id := readInt32(reader)
+	return ZetherAnonExit(id)
+}
+
+func (FfiConverterZetherAnonExit) Write(writer io.Writer, value ZetherAnonExit) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonExit struct{}
+
+func (_ FfiDestroyerZetherAnonExit) Destroy(value ZetherAnonExit) {
+}
+
+// Where a public-amount withdraw pays.
+type ZetherAnonLeg uint
+
+const (
+	// public units to the recipient's public balance
+	ZetherAnonLegPublic ZetherAnonLeg = 1
+	// a credit of the recipient's Zether account
+	ZetherAnonLegZether ZetherAnonLeg = 2
+)
+
+type FfiConverterZetherAnonLeg struct{}
+
+var FfiConverterZetherAnonLegINSTANCE = FfiConverterZetherAnonLeg{}
+
+func (c FfiConverterZetherAnonLeg) Lift(rb RustBufferI) ZetherAnonLeg {
+	return LiftFromRustBuffer[ZetherAnonLeg](c, rb)
+}
+
+func (c FfiConverterZetherAnonLeg) Lower(value ZetherAnonLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonLeg](c, value)
+}
+
+func (c FfiConverterZetherAnonLeg) LowerExternal(value ZetherAnonLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonLeg](c, value))
+}
+func (FfiConverterZetherAnonLeg) Read(reader io.Reader) ZetherAnonLeg {
+	id := readInt32(reader)
+	return ZetherAnonLeg(id)
+}
+
+func (FfiConverterZetherAnonLeg) Write(writer io.Writer, value ZetherAnonLeg) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonLeg struct{}
+
+func (_ FfiDestroyerZetherAnonLeg) Destroy(value ZetherAnonLeg) {
+}
+
+// What happened to a received note of a Zether pool.
+type ZetherAnonNoteChange uint
+
+const (
+	// a delivery opened to a note of this account
+	ZetherAnonNoteChangeReceived ZetherAnonNoteChange = 1
+	// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+	ZetherAnonNoteChangeRevoked ZetherAnonNoteChange = 2
+	// its label left the association set, or every held list of the window
+	ZetherAnonNoteChangeExcluded ZetherAnonNoteChange = 3
+)
+
+type FfiConverterZetherAnonNoteChange struct{}
+
+var FfiConverterZetherAnonNoteChangeINSTANCE = FfiConverterZetherAnonNoteChange{}
+
+func (c FfiConverterZetherAnonNoteChange) Lift(rb RustBufferI) ZetherAnonNoteChange {
+	return LiftFromRustBuffer[ZetherAnonNoteChange](c, rb)
+}
+
+func (c FfiConverterZetherAnonNoteChange) Lower(value ZetherAnonNoteChange) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonNoteChange](c, value)
+}
+
+func (c FfiConverterZetherAnonNoteChange) LowerExternal(value ZetherAnonNoteChange) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonNoteChange](c, value))
+}
+func (FfiConverterZetherAnonNoteChange) Read(reader io.Reader) ZetherAnonNoteChange {
+	id := readInt32(reader)
+	return ZetherAnonNoteChange(id)
+}
+
+func (FfiConverterZetherAnonNoteChange) Write(writer io.Writer, value ZetherAnonNoteChange) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonNoteChange struct{}
+
+func (_ FfiDestroyerZetherAnonNoteChange) Destroy(value ZetherAnonNoteChange) {
+}
+
+// Which live note a call means.
+type ZetherAnonNoteRef interface {
+	Destroy()
+}
+
+// [`ZetherAnonNote::root`]
+type ZetherAnonNoteRefRoot struct {
+	Root uint64
+}
+
+func (e ZetherAnonNoteRefRoot) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Root)
+}
+
+// the only live note of a label, `0x` + 64 hex
+type ZetherAnonNoteRefLabel struct {
+	Label string
+}
+
+func (e ZetherAnonNoteRefLabel) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Label)
+}
+
+type FfiConverterZetherAnonNoteRef struct{}
+
+var FfiConverterZetherAnonNoteRefINSTANCE = FfiConverterZetherAnonNoteRef{}
+
+func (c FfiConverterZetherAnonNoteRef) Lift(rb RustBufferI) ZetherAnonNoteRef {
+	return LiftFromRustBuffer[ZetherAnonNoteRef](c, rb)
+}
+
+func (c FfiConverterZetherAnonNoteRef) Lower(value ZetherAnonNoteRef) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonNoteRef](c, value)
+}
+
+func (c FfiConverterZetherAnonNoteRef) LowerExternal(value ZetherAnonNoteRef) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonNoteRef](c, value))
+}
+func (FfiConverterZetherAnonNoteRef) Read(reader io.Reader) ZetherAnonNoteRef {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonNoteRefRoot{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonNoteRefLabel{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonNoteRef.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonNoteRef) Write(writer io.Writer, value ZetherAnonNoteRef) {
+	switch variant_value := value.(type) {
+	case ZetherAnonNoteRefRoot:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Root)
+	case ZetherAnonNoteRefLabel:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Label)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonNoteRef.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonNoteRef struct{}
+
+func (_ FfiDestroyerZetherAnonNoteRef) Destroy(value ZetherAnonNoteRef) {
+	value.Destroy()
+}
+
+// A note's state (ZAP-0078 "Note states", the scanning row of ZAP-0077), each shown under its name.
+type ZetherAnonNoteState uint
+
+const (
+	// live, its label's exit open
+	ZetherAnonNoteStateSpendable ZetherAnonNoteState = 1
+	// under `NAMED_ASP`, live and at risk: a verified older root's list includes its label, a newer one omits it or is not
+	// held; spend before newer posts push that root out (ZAP-0026)
+	ZetherAnonNoteStateSpendableOlderRoot ZetherAnonNoteState = 2
+	// what a full view handle shows of a note the spend handle would show spendable
+	ZetherAnonNoteStateWatched ZetherAnonNoteState = 3
+	// what an incoming view handle shows of a received note: it does not report the spend status, so never a balance
+	ZetherAnonNoteStateReceived ZetherAnonNoteState = 4
+	// its label excluded (`CHAIN_DERIVED`), or in no list of the window, every one held (`NAMED_ASP`): the exit is the ragequit (ZAP-0026)
+	ZetherAnonNoteStateExcluded ZetherAnonNoteState = 5
+	// under `NAMED_ASP`, no held list rebuilds a root of the ring for its label (ZAP-0026; Task 8's lists)
+	ZetherAnonNoteStateNoVerifiedWitness ZetherAnonNoteState = 6
+	// under `CREATOR`, received: revocable by the label's depositor until withdrawn (ZAP-0033)
+	ZetherAnonNoteStateRevocable ZetherAnonNoteState = 7
+	// received under `LINEAGE`, its label excluded (ZAP-0046) or the tree full (ZAP-0069): the ragequit pays the
+	// depositor's line, the cooperative exit
+	ZetherAnonNoteStateLockedForAnotherOwner ZetherAnonNoteState = 8
+	// a deposit for another owner (ZAP-0053 "An outgoing deposit")
+	ZetherAnonNoteStateOutgoing ZetherAnonNoteState = 9
+	// a group UA's deposit this seed neither rebuilds nor holds a record of: never counted (ZAP-0053)
+	ZetherAnonNoteStateUnattributed ZetherAnonNoteState = 10
+	// own or outgoing, undetermined: the handle lacks the value for the leaf comparison (ZAP-0053)
+	ZetherAnonNoteStateUndetermined ZetherAnonNoteState = 11
+	// under `CREATOR`, the successor of a spend whose change took another seed's `ρ′_free` (ZAP-0053 (2))
+	ZetherAnonNoteStateNotFollowed ZetherAnonNoteState = 12
+	// its nullifier not yet compared with every spend record from its floor, or the change of the line's last spend not
+	// yet settled (ZAP-0078's Change of 2026-12-22; L3 Task 22's `waiting`), or the record of its spend does not read (the
+	// Change of 2026-12-27: one name for each); no live value is shown
+	ZetherAnonNoteStateWaiting ZetherAnonNoteState = 13
+	// under `CREATOR`, a delivered note whose leaf carries `passed = 0` (ZAP-0033)
+	ZetherAnonNoteStateUnpassed ZetherAnonNoteState = 14
+)
+
+type FfiConverterZetherAnonNoteState struct{}
+
+var FfiConverterZetherAnonNoteStateINSTANCE = FfiConverterZetherAnonNoteState{}
+
+func (c FfiConverterZetherAnonNoteState) Lift(rb RustBufferI) ZetherAnonNoteState {
+	return LiftFromRustBuffer[ZetherAnonNoteState](c, rb)
+}
+
+func (c FfiConverterZetherAnonNoteState) Lower(value ZetherAnonNoteState) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonNoteState](c, value)
+}
+
+func (c FfiConverterZetherAnonNoteState) LowerExternal(value ZetherAnonNoteState) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonNoteState](c, value))
+}
+func (FfiConverterZetherAnonNoteState) Read(reader io.Reader) ZetherAnonNoteState {
+	id := readInt32(reader)
+	return ZetherAnonNoteState(id)
+}
+
+func (FfiConverterZetherAnonNoteState) Write(writer io.Writer, value ZetherAnonNoteState) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonNoteState struct{}
+
+func (_ FfiDestroyerZetherAnonNoteState) Destroy(value ZetherAnonNoteState) {
+}
+
+// A sent envelope, opened again by its payer.
+type ZetherAnonTaxReference interface {
+	Destroy()
+}
+
+// the payment has none
+type ZetherAnonTaxReferenceNoEnvelope struct {
+}
+
+func (e ZetherAnonTaxReferenceNoEnvelope) Destroy() {
+}
+
+// it does not open again: its recipient's key of that version was not read, or is another
+type ZetherAnonTaxReferenceUnavailable struct {
+}
+
+func (e ZetherAnonTaxReferenceUnavailable) Destroy() {
+}
+
+type ZetherAnonTaxReferenceOpened struct {
+	Reference InvoiceReference
+}
+
+func (e ZetherAnonTaxReferenceOpened) Destroy() {
+	FfiDestroyerInvoiceReference{}.Destroy(e.Reference)
+}
+
+type FfiConverterZetherAnonTaxReference struct{}
+
+var FfiConverterZetherAnonTaxReferenceINSTANCE = FfiConverterZetherAnonTaxReference{}
+
+func (c FfiConverterZetherAnonTaxReference) Lift(rb RustBufferI) ZetherAnonTaxReference {
+	return LiftFromRustBuffer[ZetherAnonTaxReference](c, rb)
+}
+
+func (c FfiConverterZetherAnonTaxReference) Lower(value ZetherAnonTaxReference) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTaxReference](c, value)
+}
+
+func (c FfiConverterZetherAnonTaxReference) LowerExternal(value ZetherAnonTaxReference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTaxReference](c, value))
+}
+func (FfiConverterZetherAnonTaxReference) Read(reader io.Reader) ZetherAnonTaxReference {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonTaxReferenceNoEnvelope{}
+	case 2:
+		return ZetherAnonTaxReferenceUnavailable{}
+	case 3:
+		return ZetherAnonTaxReferenceOpened{
+			FfiConverterInvoiceReferenceINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonTaxReference.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonTaxReference) Write(writer io.Writer, value ZetherAnonTaxReference) {
+	switch variant_value := value.(type) {
+	case ZetherAnonTaxReferenceNoEnvelope:
+		writeInt32(writer, 1)
+	case ZetherAnonTaxReferenceUnavailable:
+		writeInt32(writer, 2)
+	case ZetherAnonTaxReferenceOpened:
+		writeInt32(writer, 3)
+		FfiConverterInvoiceReferenceINSTANCE.Write(writer, variant_value.Reference)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonTaxReference.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonTaxReference struct{}
+
+func (_ FfiDestroyerZetherAnonTaxReference) Destroy(value ZetherAnonTaxReference) {
+	value.Destroy()
+}
+
+// A view key's tier (ZAP-0087).
+type ZetherAnonTier uint
+
+const (
+	// every note and spend, watched
+	ZetherAnonTierFull ZetherAnonTier = 1
+	// the received notes alone, every version's or one version's
+	ZetherAnonTierIncoming ZetherAnonTier = 2
+)
+
+type FfiConverterZetherAnonTier struct{}
+
+var FfiConverterZetherAnonTierINSTANCE = FfiConverterZetherAnonTier{}
+
+func (c FfiConverterZetherAnonTier) Lift(rb RustBufferI) ZetherAnonTier {
+	return LiftFromRustBuffer[ZetherAnonTier](c, rb)
+}
+
+func (c FfiConverterZetherAnonTier) Lower(value ZetherAnonTier) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonTier](c, value)
+}
+
+func (c FfiConverterZetherAnonTier) LowerExternal(value ZetherAnonTier) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonTier](c, value))
+}
+func (FfiConverterZetherAnonTier) Read(reader io.Reader) ZetherAnonTier {
+	id := readInt32(reader)
+	return ZetherAnonTier(id)
+}
+
+func (FfiConverterZetherAnonTier) Write(writer io.Writer, value ZetherAnonTier) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAnonTier struct{}
+
+func (_ FfiDestroyerZetherAnonTier) Destroy(value ZetherAnonTier) {
+}
+
+// What a listed version is for this wallet.
+type ZetherAnonVersionUse interface {
+	Destroy()
+}
+
+// to this token of the chain; `point` the block its key landed at (absent when the logs are not served) and `earlier`
+// the shared versions listed before it, under which the token may have received: display data alone
+type ZetherAnonVersionUseDedicated struct {
+	Token   string
+	Point   *uint64
+	Earlier []uint64
+}
+
+func (e ZetherAnonVersionUseDedicated) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Token)
+	FfiDestroyerOptionalUint64{}.Destroy(e.Point)
+	FfiDestroyerSequenceUint64{}.Destroy(e.Earlier)
+}
+
+// to a token of another chain alone
+type ZetherAnonVersionUseDedicatedElsewhere struct {
+}
+
+func (e ZetherAnonVersionUseDedicatedElsewhere) Destroy() {
+}
+
+// every token no dedication names
+type ZetherAnonVersionUseShared struct {
+}
+
+func (e ZetherAnonVersionUseShared) Destroy() {
+}
+
+// not confirmed here
+type ZetherAnonVersionUseUnconfirmed struct {
+}
+
+func (e ZetherAnonVersionUseUnconfirmed) Destroy() {
+}
+
+type FfiConverterZetherAnonVersionUse struct{}
+
+var FfiConverterZetherAnonVersionUseINSTANCE = FfiConverterZetherAnonVersionUse{}
+
+func (c FfiConverterZetherAnonVersionUse) Lift(rb RustBufferI) ZetherAnonVersionUse {
+	return LiftFromRustBuffer[ZetherAnonVersionUse](c, rb)
+}
+
+func (c FfiConverterZetherAnonVersionUse) Lower(value ZetherAnonVersionUse) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAnonVersionUse](c, value)
+}
+
+func (c FfiConverterZetherAnonVersionUse) LowerExternal(value ZetherAnonVersionUse) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAnonVersionUse](c, value))
+}
+func (FfiConverterZetherAnonVersionUse) Read(reader io.Reader) ZetherAnonVersionUse {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAnonVersionUseDedicated{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterOptionalUint64INSTANCE.Read(reader),
+			FfiConverterSequenceUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAnonVersionUseDedicatedElsewhere{}
+	case 3:
+		return ZetherAnonVersionUseShared{}
+	case 4:
+		return ZetherAnonVersionUseUnconfirmed{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAnonVersionUse.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAnonVersionUse) Write(writer io.Writer, value ZetherAnonVersionUse) {
+	switch variant_value := value.(type) {
+	case ZetherAnonVersionUseDedicated:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Token)
+		FfiConverterOptionalUint64INSTANCE.Write(writer, variant_value.Point)
+		FfiConverterSequenceUint64INSTANCE.Write(writer, variant_value.Earlier)
+	case ZetherAnonVersionUseDedicatedElsewhere:
+		writeInt32(writer, 2)
+	case ZetherAnonVersionUseShared:
+		writeInt32(writer, 3)
+	case ZetherAnonVersionUseUnconfirmed:
+		writeInt32(writer, 4)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAnonVersionUse.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAnonVersionUse struct{}
+
+func (_ FfiDestroyerZetherAnonVersionUse) Destroy(value ZetherAnonVersionUse) {
+	value.Destroy()
+}
+
+// What an entry is.
+type ZetherAuditEntry uint
+
+const (
+	// a transfer in the single format
+	ZetherAuditEntrySingle ZetherAuditEntry = 1
+	// a transfer in the format of several recipients, decoys among them
+	ZetherAuditEntryMulti ZetherAuditEntry = 2
+	// a payment with tax
+	ZetherAuditEntryTaxed ZetherAuditEntry = 3
+)
+
+type FfiConverterZetherAuditEntry struct{}
+
+var FfiConverterZetherAuditEntryINSTANCE = FfiConverterZetherAuditEntry{}
+
+func (c FfiConverterZetherAuditEntry) Lift(rb RustBufferI) ZetherAuditEntry {
+	return LiftFromRustBuffer[ZetherAuditEntry](c, rb)
+}
+
+func (c FfiConverterZetherAuditEntry) Lower(value ZetherAuditEntry) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditEntry](c, value)
+}
+
+func (c FfiConverterZetherAuditEntry) LowerExternal(value ZetherAuditEntry) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditEntry](c, value))
+}
+func (FfiConverterZetherAuditEntry) Read(reader io.Reader) ZetherAuditEntry {
+	id := readInt32(reader)
+	return ZetherAuditEntry(id)
+}
+
+func (FfiConverterZetherAuditEntry) Write(writer io.Writer, value ZetherAuditEntry) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAuditEntry struct{}
+
+func (_ FfiDestroyerZetherAuditEntry) Destroy(value ZetherAuditEntry) {
+}
+
+// The line of the token's auditors an entry was made to.
+type ZetherAuditLine interface {
+	Destroy()
+}
+
+// the token's shared auditor of this epoch
+type ZetherAuditLineShared struct {
+	Epoch uint64
+}
+
+func (e ZetherAuditLineShared) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Epoch)
+}
+
+// an entry of the token's auditor list
+type ZetherAuditLineListed struct {
+}
+
+func (e ZetherAuditLineListed) Destroy() {
+}
+
+type FfiConverterZetherAuditLine struct{}
+
+var FfiConverterZetherAuditLineINSTANCE = FfiConverterZetherAuditLine{}
+
+func (c FfiConverterZetherAuditLine) Lift(rb RustBufferI) ZetherAuditLine {
+	return LiftFromRustBuffer[ZetherAuditLine](c, rb)
+}
+
+func (c FfiConverterZetherAuditLine) Lower(value ZetherAuditLine) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditLine](c, value)
+}
+
+func (c FfiConverterZetherAuditLine) LowerExternal(value ZetherAuditLine) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditLine](c, value))
+}
+func (FfiConverterZetherAuditLine) Read(reader io.Reader) ZetherAuditLine {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAuditLineShared{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAuditLineListed{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAuditLine.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAuditLine) Write(writer io.Writer, value ZetherAuditLine) {
+	switch variant_value := value.(type) {
+	case ZetherAuditLineShared:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Epoch)
+	case ZetherAuditLineListed:
+		writeInt32(writer, 2)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAuditLine.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAuditLine struct{}
+
+func (_ FfiDestroyerZetherAuditLine) Destroy(value ZetherAuditLine) {
+	value.Destroy()
+}
+
+// Who a leg pays.
+type ZetherAuditPaid interface {
+	Destroy()
+}
+
+// the account of the key the leg is stored under
+type ZetherAuditPaidAccount struct {
+	Ua string
+}
+
+func (e ZetherAuditPaidAccount) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Ua)
+}
+
+// the token's pool, by a hidden deposit: its key is no account's
+type ZetherAuditPaidPool struct {
+}
+
+func (e ZetherAuditPaidPool) Destroy() {
+}
+
+type FfiConverterZetherAuditPaid struct{}
+
+var FfiConverterZetherAuditPaidINSTANCE = FfiConverterZetherAuditPaid{}
+
+func (c FfiConverterZetherAuditPaid) Lift(rb RustBufferI) ZetherAuditPaid {
+	return LiftFromRustBuffer[ZetherAuditPaid](c, rb)
+}
+
+func (c FfiConverterZetherAuditPaid) Lower(value ZetherAuditPaid) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditPaid](c, value)
+}
+
+func (c FfiConverterZetherAuditPaid) LowerExternal(value ZetherAuditPaid) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditPaid](c, value))
+}
+func (FfiConverterZetherAuditPaid) Read(reader io.Reader) ZetherAuditPaid {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ZetherAuditPaidAccount{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ZetherAuditPaidPool{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterZetherAuditPaid.Read()", id))
+	}
+}
+
+func (FfiConverterZetherAuditPaid) Write(writer io.Writer, value ZetherAuditPaid) {
+	switch variant_value := value.(type) {
+	case ZetherAuditPaidAccount:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Ua)
+	case ZetherAuditPaidPool:
+		writeInt32(writer, 2)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterZetherAuditPaid.Write", value))
+	}
+}
+
+type FfiDestroyerZetherAuditPaid struct{}
+
+func (_ FfiDestroyerZetherAuditPaid) Destroy(value ZetherAuditPaid) {
+	value.Destroy()
 }
 
 // The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
@@ -46961,6 +54893,47 @@ func (_ FfiDestroyerOptionalBytes) Destroy(value *[]byte) {
 	}
 }
 
+type FfiConverterOptionalAnonReceive struct{}
+
+var FfiConverterOptionalAnonReceiveINSTANCE = FfiConverterOptionalAnonReceive{}
+
+func (c FfiConverterOptionalAnonReceive) Lift(rb RustBufferI) **AnonReceive {
+	return LiftFromRustBuffer[**AnonReceive](c, rb)
+}
+
+func (_ FfiConverterOptionalAnonReceive) Read(reader io.Reader) **AnonReceive {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAnonReceiveINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAnonReceive) Lower(value **AnonReceive) C.RustBuffer {
+	return LowerIntoRustBuffer[**AnonReceive](c, value)
+}
+
+func (c FfiConverterOptionalAnonReceive) LowerExternal(value **AnonReceive) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[**AnonReceive](c, value))
+}
+
+func (_ FfiConverterOptionalAnonReceive) Write(writer io.Writer, value **AnonReceive) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAnonReceiveINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAnonReceive struct{}
+
+func (_ FfiDestroyerOptionalAnonReceive) Destroy(value **AnonReceive) {
+	if value != nil {
+		FfiDestroyerAnonReceive{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalForeignAuthenticator struct{}
 
 var FfiConverterOptionalForeignAuthenticatorINSTANCE = FfiConverterOptionalForeignAuthenticator{}
@@ -47125,6 +55098,170 @@ func (_ FfiDestroyerOptionalSecretBytes) Destroy(value **SecretBytes) {
 	}
 }
 
+type FfiConverterOptionalZetherAnonViewKey struct{}
+
+var FfiConverterOptionalZetherAnonViewKeyINSTANCE = FfiConverterOptionalZetherAnonViewKey{}
+
+func (c FfiConverterOptionalZetherAnonViewKey) Lift(rb RustBufferI) **ZetherAnonViewKey {
+	return LiftFromRustBuffer[**ZetherAnonViewKey](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonViewKey) Read(reader io.Reader) **ZetherAnonViewKey {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonViewKeyINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonViewKey) Lower(value **ZetherAnonViewKey) C.RustBuffer {
+	return LowerIntoRustBuffer[**ZetherAnonViewKey](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonViewKey) LowerExternal(value **ZetherAnonViewKey) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[**ZetherAnonViewKey](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonViewKey) Write(writer io.Writer, value **ZetherAnonViewKey) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonViewKeyINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonViewKey struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonViewKey) Destroy(value **ZetherAnonViewKey) {
+	if value != nil {
+		FfiDestroyerZetherAnonViewKey{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalAnonPayeeTerms struct{}
+
+var FfiConverterOptionalAnonPayeeTermsINSTANCE = FfiConverterOptionalAnonPayeeTerms{}
+
+func (c FfiConverterOptionalAnonPayeeTerms) Lift(rb RustBufferI) *AnonPayeeTerms {
+	return LiftFromRustBuffer[*AnonPayeeTerms](c, rb)
+}
+
+func (_ FfiConverterOptionalAnonPayeeTerms) Read(reader io.Reader) *AnonPayeeTerms {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAnonPayeeTermsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAnonPayeeTerms) Lower(value *AnonPayeeTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[*AnonPayeeTerms](c, value)
+}
+
+func (c FfiConverterOptionalAnonPayeeTerms) LowerExternal(value *AnonPayeeTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*AnonPayeeTerms](c, value))
+}
+
+func (_ FfiConverterOptionalAnonPayeeTerms) Write(writer io.Writer, value *AnonPayeeTerms) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAnonPayeeTermsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAnonPayeeTerms struct{}
+
+func (_ FfiDestroyerOptionalAnonPayeeTerms) Destroy(value *AnonPayeeTerms) {
+	if value != nil {
+		FfiDestroyerAnonPayeeTerms{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalAnonReceived struct{}
+
+var FfiConverterOptionalAnonReceivedINSTANCE = FfiConverterOptionalAnonReceived{}
+
+func (c FfiConverterOptionalAnonReceived) Lift(rb RustBufferI) *AnonReceived {
+	return LiftFromRustBuffer[*AnonReceived](c, rb)
+}
+
+func (_ FfiConverterOptionalAnonReceived) Read(reader io.Reader) *AnonReceived {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAnonReceivedINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAnonReceived) Lower(value *AnonReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[*AnonReceived](c, value)
+}
+
+func (c FfiConverterOptionalAnonReceived) LowerExternal(value *AnonReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*AnonReceived](c, value))
+}
+
+func (_ FfiConverterOptionalAnonReceived) Write(writer io.Writer, value *AnonReceived) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAnonReceivedINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAnonReceived struct{}
+
+func (_ FfiDestroyerOptionalAnonReceived) Destroy(value *AnonReceived) {
+	if value != nil {
+		FfiDestroyerAnonReceived{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalConfirmImportedResign struct{}
+
+var FfiConverterOptionalConfirmImportedResignINSTANCE = FfiConverterOptionalConfirmImportedResign{}
+
+func (c FfiConverterOptionalConfirmImportedResign) Lift(rb RustBufferI) *ConfirmImportedResign {
+	return LiftFromRustBuffer[*ConfirmImportedResign](c, rb)
+}
+
+func (_ FfiConverterOptionalConfirmImportedResign) Read(reader io.Reader) *ConfirmImportedResign {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterConfirmImportedResignINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalConfirmImportedResign) Lower(value *ConfirmImportedResign) C.RustBuffer {
+	return LowerIntoRustBuffer[*ConfirmImportedResign](c, value)
+}
+
+func (c FfiConverterOptionalConfirmImportedResign) LowerExternal(value *ConfirmImportedResign) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ConfirmImportedResign](c, value))
+}
+
+func (_ FfiConverterOptionalConfirmImportedResign) Write(writer io.Writer, value *ConfirmImportedResign) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterConfirmImportedResignINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalConfirmImportedResign struct{}
+
+func (_ FfiDestroyerOptionalConfirmImportedResign) Destroy(value *ConfirmImportedResign) {
+	if value != nil {
+		FfiDestroyerConfirmImportedResign{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalConfirmMigratedSeeds struct{}
 
 var FfiConverterOptionalConfirmMigratedSeedsINSTANCE = FfiConverterOptionalConfirmMigratedSeeds{}
@@ -47163,6 +55300,47 @@ type FfiDestroyerOptionalConfirmMigratedSeeds struct{}
 func (_ FfiDestroyerOptionalConfirmMigratedSeeds) Destroy(value *ConfirmMigratedSeeds) {
 	if value != nil {
 		FfiDestroyerConfirmMigratedSeeds{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalConfirmPayerLink struct{}
+
+var FfiConverterOptionalConfirmPayerLinkINSTANCE = FfiConverterOptionalConfirmPayerLink{}
+
+func (c FfiConverterOptionalConfirmPayerLink) Lift(rb RustBufferI) *ConfirmPayerLink {
+	return LiftFromRustBuffer[*ConfirmPayerLink](c, rb)
+}
+
+func (_ FfiConverterOptionalConfirmPayerLink) Read(reader io.Reader) *ConfirmPayerLink {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterConfirmPayerLinkINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalConfirmPayerLink) Lower(value *ConfirmPayerLink) C.RustBuffer {
+	return LowerIntoRustBuffer[*ConfirmPayerLink](c, value)
+}
+
+func (c FfiConverterOptionalConfirmPayerLink) LowerExternal(value *ConfirmPayerLink) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ConfirmPayerLink](c, value))
+}
+
+func (_ FfiConverterOptionalConfirmPayerLink) Write(writer io.Writer, value *ConfirmPayerLink) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterConfirmPayerLinkINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalConfirmPayerLink struct{}
+
+func (_ FfiDestroyerOptionalConfirmPayerLink) Destroy(value *ConfirmPayerLink) {
+	if value != nil {
+		FfiDestroyerConfirmPayerLink{}.Destroy(*value)
 	}
 }
 
@@ -48068,6 +56246,252 @@ func (_ FfiDestroyerOptionalWebAuthnArgs) Destroy(value *WebAuthnArgs) {
 	}
 }
 
+type FfiConverterOptionalZetherAnonAspLists struct{}
+
+var FfiConverterOptionalZetherAnonAspListsINSTANCE = FfiConverterOptionalZetherAnonAspLists{}
+
+func (c FfiConverterOptionalZetherAnonAspLists) Lift(rb RustBufferI) *ZetherAnonAspLists {
+	return LiftFromRustBuffer[*ZetherAnonAspLists](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonAspLists) Read(reader io.Reader) *ZetherAnonAspLists {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonAspListsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonAspLists) Lower(value *ZetherAnonAspLists) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonAspLists](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonAspLists) LowerExternal(value *ZetherAnonAspLists) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonAspLists](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonAspLists) Write(writer io.Writer, value *ZetherAnonAspLists) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonAspListsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonAspLists struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonAspLists) Destroy(value *ZetherAnonAspLists) {
+	if value != nil {
+		FfiDestroyerZetherAnonAspLists{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAnonCustodyAttestation struct{}
+
+var FfiConverterOptionalZetherAnonCustodyAttestationINSTANCE = FfiConverterOptionalZetherAnonCustodyAttestation{}
+
+func (c FfiConverterOptionalZetherAnonCustodyAttestation) Lift(rb RustBufferI) *ZetherAnonCustodyAttestation {
+	return LiftFromRustBuffer[*ZetherAnonCustodyAttestation](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonCustodyAttestation) Read(reader io.Reader) *ZetherAnonCustodyAttestation {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonCustodyAttestationINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonCustodyAttestation) Lower(value *ZetherAnonCustodyAttestation) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonCustodyAttestation](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonCustodyAttestation) LowerExternal(value *ZetherAnonCustodyAttestation) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonCustodyAttestation](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonCustodyAttestation) Write(writer io.Writer, value *ZetherAnonCustodyAttestation) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonCustodyAttestationINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonCustodyAttestation struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonCustodyAttestation) Destroy(value *ZetherAnonCustodyAttestation) {
+	if value != nil {
+		FfiDestroyerZetherAnonCustodyAttestation{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAnonGroupDeposit struct{}
+
+var FfiConverterOptionalZetherAnonGroupDepositINSTANCE = FfiConverterOptionalZetherAnonGroupDeposit{}
+
+func (c FfiConverterOptionalZetherAnonGroupDeposit) Lift(rb RustBufferI) *ZetherAnonGroupDeposit {
+	return LiftFromRustBuffer[*ZetherAnonGroupDeposit](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonGroupDeposit) Read(reader io.Reader) *ZetherAnonGroupDeposit {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonGroupDepositINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonGroupDeposit) Lower(value *ZetherAnonGroupDeposit) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonGroupDeposit](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonGroupDeposit) LowerExternal(value *ZetherAnonGroupDeposit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonGroupDeposit](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonGroupDeposit) Write(writer io.Writer, value *ZetherAnonGroupDeposit) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonGroupDepositINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonGroupDeposit struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonGroupDeposit) Destroy(value *ZetherAnonGroupDeposit) {
+	if value != nil {
+		FfiDestroyerZetherAnonGroupDeposit{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAnonRelayer struct{}
+
+var FfiConverterOptionalZetherAnonRelayerINSTANCE = FfiConverterOptionalZetherAnonRelayer{}
+
+func (c FfiConverterOptionalZetherAnonRelayer) Lift(rb RustBufferI) *ZetherAnonRelayer {
+	return LiftFromRustBuffer[*ZetherAnonRelayer](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonRelayer) Read(reader io.Reader) *ZetherAnonRelayer {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonRelayerINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonRelayer) Lower(value *ZetherAnonRelayer) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonRelayer](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonRelayer) LowerExternal(value *ZetherAnonRelayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonRelayer](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonRelayer) Write(writer io.Writer, value *ZetherAnonRelayer) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonRelayerINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonRelayer struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonRelayer) Destroy(value *ZetherAnonRelayer) {
+	if value != nil {
+		FfiDestroyerZetherAnonRelayer{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAnonTaxDetail struct{}
+
+var FfiConverterOptionalZetherAnonTaxDetailINSTANCE = FfiConverterOptionalZetherAnonTaxDetail{}
+
+func (c FfiConverterOptionalZetherAnonTaxDetail) Lift(rb RustBufferI) *ZetherAnonTaxDetail {
+	return LiftFromRustBuffer[*ZetherAnonTaxDetail](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonTaxDetail) Read(reader io.Reader) *ZetherAnonTaxDetail {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonTaxDetailINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonTaxDetail) Lower(value *ZetherAnonTaxDetail) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonTaxDetail](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonTaxDetail) LowerExternal(value *ZetherAnonTaxDetail) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonTaxDetail](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonTaxDetail) Write(writer io.Writer, value *ZetherAnonTaxDetail) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonTaxDetailINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonTaxDetail struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonTaxDetail) Destroy(value *ZetherAnonTaxDetail) {
+	if value != nil {
+		FfiDestroyerZetherAnonTaxDetail{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAuditTax struct{}
+
+var FfiConverterOptionalZetherAuditTaxINSTANCE = FfiConverterOptionalZetherAuditTax{}
+
+func (c FfiConverterOptionalZetherAuditTax) Lift(rb RustBufferI) *ZetherAuditTax {
+	return LiftFromRustBuffer[*ZetherAuditTax](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAuditTax) Read(reader io.Reader) *ZetherAuditTax {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAuditTaxINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAuditTax) Lower(value *ZetherAuditTax) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAuditTax](c, value)
+}
+
+func (c FfiConverterOptionalZetherAuditTax) LowerExternal(value *ZetherAuditTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAuditTax](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAuditTax) Write(writer io.Writer, value *ZetherAuditTax) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAuditTaxINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAuditTax struct{}
+
+func (_ FfiDestroyerOptionalZetherAuditTax) Destroy(value *ZetherAuditTax) {
+	if value != nil {
+		FfiDestroyerZetherAuditTax{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalZetherHiddenFee struct{}
 
 var FfiConverterOptionalZetherHiddenFeeINSTANCE = FfiConverterOptionalZetherHiddenFee{}
@@ -48106,6 +56530,88 @@ type FfiDestroyerOptionalZetherHiddenFee struct{}
 func (_ FfiDestroyerOptionalZetherHiddenFee) Destroy(value *ZetherHiddenFee) {
 	if value != nil {
 		FfiDestroyerZetherHiddenFee{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherPoolRelease struct{}
+
+var FfiConverterOptionalZetherPoolReleaseINSTANCE = FfiConverterOptionalZetherPoolRelease{}
+
+func (c FfiConverterOptionalZetherPoolRelease) Lift(rb RustBufferI) *ZetherPoolRelease {
+	return LiftFromRustBuffer[*ZetherPoolRelease](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherPoolRelease) Read(reader io.Reader) *ZetherPoolRelease {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherPoolReleaseINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherPoolRelease) Lower(value *ZetherPoolRelease) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherPoolRelease](c, value)
+}
+
+func (c FfiConverterOptionalZetherPoolRelease) LowerExternal(value *ZetherPoolRelease) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherPoolRelease](c, value))
+}
+
+func (_ FfiConverterOptionalZetherPoolRelease) Write(writer io.Writer, value *ZetherPoolRelease) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherPoolReleaseINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherPoolRelease struct{}
+
+func (_ FfiDestroyerOptionalZetherPoolRelease) Destroy(value *ZetherPoolRelease) {
+	if value != nil {
+		FfiDestroyerZetherPoolRelease{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalAnonPayee struct{}
+
+var FfiConverterOptionalAnonPayeeINSTANCE = FfiConverterOptionalAnonPayee{}
+
+func (c FfiConverterOptionalAnonPayee) Lift(rb RustBufferI) *AnonPayee {
+	return LiftFromRustBuffer[*AnonPayee](c, rb)
+}
+
+func (_ FfiConverterOptionalAnonPayee) Read(reader io.Reader) *AnonPayee {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAnonPayeeINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAnonPayee) Lower(value *AnonPayee) C.RustBuffer {
+	return LowerIntoRustBuffer[*AnonPayee](c, value)
+}
+
+func (c FfiConverterOptionalAnonPayee) LowerExternal(value *AnonPayee) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*AnonPayee](c, value))
+}
+
+func (_ FfiConverterOptionalAnonPayee) Write(writer io.Writer, value *AnonPayee) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAnonPayeeINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAnonPayee struct{}
+
+func (_ FfiDestroyerOptionalAnonPayee) Destroy(value *AnonPayee) {
+	if value != nil {
+		FfiDestroyerAnonPayee{}.Destroy(*value)
 	}
 }
 
@@ -48560,6 +57066,47 @@ func (_ FfiDestroyerOptionalTaxChoice) Destroy(value *TaxChoice) {
 	}
 }
 
+type FfiConverterOptionalZetherAnonExit struct{}
+
+var FfiConverterOptionalZetherAnonExitINSTANCE = FfiConverterOptionalZetherAnonExit{}
+
+func (c FfiConverterOptionalZetherAnonExit) Lift(rb RustBufferI) *ZetherAnonExit {
+	return LiftFromRustBuffer[*ZetherAnonExit](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAnonExit) Read(reader io.Reader) *ZetherAnonExit {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAnonExitINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAnonExit) Lower(value *ZetherAnonExit) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAnonExit](c, value)
+}
+
+func (c FfiConverterOptionalZetherAnonExit) LowerExternal(value *ZetherAnonExit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAnonExit](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAnonExit) Write(writer io.Writer, value *ZetherAnonExit) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAnonExitINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAnonExit struct{}
+
+func (_ FfiDestroyerOptionalZetherAnonExit) Destroy(value *ZetherAnonExit) {
+	if value != nil {
+		FfiDestroyerZetherAnonExit{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalZetherAuditorChoice struct{}
 
 var FfiConverterOptionalZetherAuditorChoiceINSTANCE = FfiConverterOptionalZetherAuditorChoice{}
@@ -48639,6 +57186,88 @@ type FfiDestroyerOptionalZetherAuditorOf struct{}
 func (_ FfiDestroyerOptionalZetherAuditorOf) Destroy(value *ZetherAuditorOf) {
 	if value != nil {
 		FfiDestroyerZetherAuditorOf{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalSequenceUint64 struct{}
+
+var FfiConverterOptionalSequenceUint64INSTANCE = FfiConverterOptionalSequenceUint64{}
+
+func (c FfiConverterOptionalSequenceUint64) Lift(rb RustBufferI) *[]uint64 {
+	return LiftFromRustBuffer[*[]uint64](c, rb)
+}
+
+func (_ FfiConverterOptionalSequenceUint64) Read(reader io.Reader) *[]uint64 {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterSequenceUint64INSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalSequenceUint64) Lower(value *[]uint64) C.RustBuffer {
+	return LowerIntoRustBuffer[*[]uint64](c, value)
+}
+
+func (c FfiConverterOptionalSequenceUint64) LowerExternal(value *[]uint64) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*[]uint64](c, value))
+}
+
+func (_ FfiConverterOptionalSequenceUint64) Write(writer io.Writer, value *[]uint64) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterSequenceUint64INSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalSequenceUint64 struct{}
+
+func (_ FfiDestroyerOptionalSequenceUint64) Destroy(value *[]uint64) {
+	if value != nil {
+		FfiDestroyerSequenceUint64{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalSequenceAnonDedication struct{}
+
+var FfiConverterOptionalSequenceAnonDedicationINSTANCE = FfiConverterOptionalSequenceAnonDedication{}
+
+func (c FfiConverterOptionalSequenceAnonDedication) Lift(rb RustBufferI) *[]AnonDedication {
+	return LiftFromRustBuffer[*[]AnonDedication](c, rb)
+}
+
+func (_ FfiConverterOptionalSequenceAnonDedication) Read(reader io.Reader) *[]AnonDedication {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterSequenceAnonDedicationINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalSequenceAnonDedication) Lower(value *[]AnonDedication) C.RustBuffer {
+	return LowerIntoRustBuffer[*[]AnonDedication](c, value)
+}
+
+func (c FfiConverterOptionalSequenceAnonDedication) LowerExternal(value *[]AnonDedication) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*[]AnonDedication](c, value))
+}
+
+func (_ FfiConverterOptionalSequenceAnonDedication) Write(writer io.Writer, value *[]AnonDedication) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterSequenceAnonDedicationINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalSequenceAnonDedication struct{}
+
+func (_ FfiDestroyerOptionalSequenceAnonDedication) Destroy(value *[]AnonDedication) {
+	if value != nil {
+		FfiDestroyerSequenceAnonDedication{}.Destroy(*value)
 	}
 }
 
@@ -49097,6 +57726,53 @@ type FfiDestroyerSequenceAnonDedication struct{}
 func (FfiDestroyerSequenceAnonDedication) Destroy(sequence []AnonDedication) {
 	for _, value := range sequence {
 		FfiDestroyerAnonDedication{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceAnonOwed struct{}
+
+var FfiConverterSequenceAnonOwedINSTANCE = FfiConverterSequenceAnonOwed{}
+
+func (c FfiConverterSequenceAnonOwed) Lift(rb RustBufferI) []AnonOwed {
+	return LiftFromRustBuffer[[]AnonOwed](c, rb)
+}
+
+func (c FfiConverterSequenceAnonOwed) Read(reader io.Reader) []AnonOwed {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]AnonOwed, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterAnonOwedINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceAnonOwed) Lower(value []AnonOwed) C.RustBuffer {
+	return LowerIntoRustBuffer[[]AnonOwed](c, value)
+}
+
+func (c FfiConverterSequenceAnonOwed) LowerExternal(value []AnonOwed) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]AnonOwed](c, value))
+}
+
+func (c FfiConverterSequenceAnonOwed) Write(writer io.Writer, value []AnonOwed) {
+	if len(value) > math.MaxInt32 {
+		panic("[]AnonOwed is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterAnonOwedINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceAnonOwed struct{}
+
+func (FfiDestroyerSequenceAnonOwed) Destroy(sequence []AnonOwed) {
+	for _, value := range sequence {
+		FfiDestroyerAnonOwed{}.Destroy(value)
 	}
 }
 
@@ -51027,6 +59703,476 @@ func (FfiDestroyerSequenceUserProfileInfo) Destroy(sequence []UserProfileInfo) {
 	}
 }
 
+type FfiConverterSequenceZetherAnonAttempt struct{}
+
+var FfiConverterSequenceZetherAnonAttemptINSTANCE = FfiConverterSequenceZetherAnonAttempt{}
+
+func (c FfiConverterSequenceZetherAnonAttempt) Lift(rb RustBufferI) []ZetherAnonAttempt {
+	return LiftFromRustBuffer[[]ZetherAnonAttempt](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonAttempt) Read(reader io.Reader) []ZetherAnonAttempt {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonAttempt, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonAttemptINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonAttempt) Lower(value []ZetherAnonAttempt) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonAttempt](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonAttempt) LowerExternal(value []ZetherAnonAttempt) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonAttempt](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonAttempt) Write(writer io.Writer, value []ZetherAnonAttempt) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonAttempt is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonAttemptINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonAttempt struct{}
+
+func (FfiDestroyerSequenceZetherAnonAttempt) Destroy(sequence []ZetherAnonAttempt) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonAttempt{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonAuditDeposit struct{}
+
+var FfiConverterSequenceZetherAnonAuditDepositINSTANCE = FfiConverterSequenceZetherAnonAuditDeposit{}
+
+func (c FfiConverterSequenceZetherAnonAuditDeposit) Lift(rb RustBufferI) []ZetherAnonAuditDeposit {
+	return LiftFromRustBuffer[[]ZetherAnonAuditDeposit](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonAuditDeposit) Read(reader io.Reader) []ZetherAnonAuditDeposit {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonAuditDeposit, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonAuditDepositINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonAuditDeposit) Lower(value []ZetherAnonAuditDeposit) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonAuditDeposit](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonAuditDeposit) LowerExternal(value []ZetherAnonAuditDeposit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonAuditDeposit](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonAuditDeposit) Write(writer io.Writer, value []ZetherAnonAuditDeposit) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonAuditDeposit is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonAuditDepositINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonAuditDeposit struct{}
+
+func (FfiDestroyerSequenceZetherAnonAuditDeposit) Destroy(sequence []ZetherAnonAuditDeposit) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonAuditDeposit{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonAuditSpend struct{}
+
+var FfiConverterSequenceZetherAnonAuditSpendINSTANCE = FfiConverterSequenceZetherAnonAuditSpend{}
+
+func (c FfiConverterSequenceZetherAnonAuditSpend) Lift(rb RustBufferI) []ZetherAnonAuditSpend {
+	return LiftFromRustBuffer[[]ZetherAnonAuditSpend](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonAuditSpend) Read(reader io.Reader) []ZetherAnonAuditSpend {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonAuditSpend, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonAuditSpendINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonAuditSpend) Lower(value []ZetherAnonAuditSpend) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonAuditSpend](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonAuditSpend) LowerExternal(value []ZetherAnonAuditSpend) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonAuditSpend](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonAuditSpend) Write(writer io.Writer, value []ZetherAnonAuditSpend) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonAuditSpend is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonAuditSpendINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonAuditSpend struct{}
+
+func (FfiDestroyerSequenceZetherAnonAuditSpend) Destroy(sequence []ZetherAnonAuditSpend) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonAuditSpend{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonCredit struct{}
+
+var FfiConverterSequenceZetherAnonCreditINSTANCE = FfiConverterSequenceZetherAnonCredit{}
+
+func (c FfiConverterSequenceZetherAnonCredit) Lift(rb RustBufferI) []ZetherAnonCredit {
+	return LiftFromRustBuffer[[]ZetherAnonCredit](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonCredit) Read(reader io.Reader) []ZetherAnonCredit {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonCredit, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonCreditINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonCredit) Lower(value []ZetherAnonCredit) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonCredit](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonCredit) LowerExternal(value []ZetherAnonCredit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonCredit](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonCredit) Write(writer io.Writer, value []ZetherAnonCredit) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonCredit is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonCreditINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonCredit struct{}
+
+func (FfiDestroyerSequenceZetherAnonCredit) Destroy(sequence []ZetherAnonCredit) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonCredit{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonNote struct{}
+
+var FfiConverterSequenceZetherAnonNoteINSTANCE = FfiConverterSequenceZetherAnonNote{}
+
+func (c FfiConverterSequenceZetherAnonNote) Lift(rb RustBufferI) []ZetherAnonNote {
+	return LiftFromRustBuffer[[]ZetherAnonNote](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonNote) Read(reader io.Reader) []ZetherAnonNote {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonNote, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonNoteINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonNote) Lower(value []ZetherAnonNote) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonNote](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonNote) LowerExternal(value []ZetherAnonNote) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonNote](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonNote) Write(writer io.Writer, value []ZetherAnonNote) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonNote is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonNoteINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonNote struct{}
+
+func (FfiDestroyerSequenceZetherAnonNote) Destroy(sequence []ZetherAnonNote) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonNote{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonRelayer struct{}
+
+var FfiConverterSequenceZetherAnonRelayerINSTANCE = FfiConverterSequenceZetherAnonRelayer{}
+
+func (c FfiConverterSequenceZetherAnonRelayer) Lift(rb RustBufferI) []ZetherAnonRelayer {
+	return LiftFromRustBuffer[[]ZetherAnonRelayer](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonRelayer) Read(reader io.Reader) []ZetherAnonRelayer {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonRelayer, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonRelayerINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonRelayer) Lower(value []ZetherAnonRelayer) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonRelayer](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonRelayer) LowerExternal(value []ZetherAnonRelayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonRelayer](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonRelayer) Write(writer io.Writer, value []ZetherAnonRelayer) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonRelayer is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonRelayerINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonRelayer struct{}
+
+func (FfiDestroyerSequenceZetherAnonRelayer) Destroy(sequence []ZetherAnonRelayer) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonRelayer{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonTaxCredit struct{}
+
+var FfiConverterSequenceZetherAnonTaxCreditINSTANCE = FfiConverterSequenceZetherAnonTaxCredit{}
+
+func (c FfiConverterSequenceZetherAnonTaxCredit) Lift(rb RustBufferI) []ZetherAnonTaxCredit {
+	return LiftFromRustBuffer[[]ZetherAnonTaxCredit](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonTaxCredit) Read(reader io.Reader) []ZetherAnonTaxCredit {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonTaxCredit, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonTaxCreditINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonTaxCredit) Lower(value []ZetherAnonTaxCredit) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonTaxCredit](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonTaxCredit) LowerExternal(value []ZetherAnonTaxCredit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonTaxCredit](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonTaxCredit) Write(writer io.Writer, value []ZetherAnonTaxCredit) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonTaxCredit is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonTaxCreditINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonTaxCredit struct{}
+
+func (FfiDestroyerSequenceZetherAnonTaxCredit) Destroy(sequence []ZetherAnonTaxCredit) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonTaxCredit{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonTaxPayment struct{}
+
+var FfiConverterSequenceZetherAnonTaxPaymentINSTANCE = FfiConverterSequenceZetherAnonTaxPayment{}
+
+func (c FfiConverterSequenceZetherAnonTaxPayment) Lift(rb RustBufferI) []ZetherAnonTaxPayment {
+	return LiftFromRustBuffer[[]ZetherAnonTaxPayment](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonTaxPayment) Read(reader io.Reader) []ZetherAnonTaxPayment {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonTaxPayment, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonTaxPaymentINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonTaxPayment) Lower(value []ZetherAnonTaxPayment) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonTaxPayment](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonTaxPayment) LowerExternal(value []ZetherAnonTaxPayment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonTaxPayment](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonTaxPayment) Write(writer io.Writer, value []ZetherAnonTaxPayment) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonTaxPayment is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonTaxPaymentINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonTaxPayment struct{}
+
+func (FfiDestroyerSequenceZetherAnonTaxPayment) Destroy(sequence []ZetherAnonTaxPayment) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonTaxPayment{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAnonVersion struct{}
+
+var FfiConverterSequenceZetherAnonVersionINSTANCE = FfiConverterSequenceZetherAnonVersion{}
+
+func (c FfiConverterSequenceZetherAnonVersion) Lift(rb RustBufferI) []ZetherAnonVersion {
+	return LiftFromRustBuffer[[]ZetherAnonVersion](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAnonVersion) Read(reader io.Reader) []ZetherAnonVersion {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonVersion, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAnonVersionINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAnonVersion) Lower(value []ZetherAnonVersion) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonVersion](c, value)
+}
+
+func (c FfiConverterSequenceZetherAnonVersion) LowerExternal(value []ZetherAnonVersion) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonVersion](c, value))
+}
+
+func (c FfiConverterSequenceZetherAnonVersion) Write(writer io.Writer, value []ZetherAnonVersion) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonVersion is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAnonVersionINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAnonVersion struct{}
+
+func (FfiDestroyerSequenceZetherAnonVersion) Destroy(sequence []ZetherAnonVersion) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAnonVersion{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherAuditLeg struct{}
+
+var FfiConverterSequenceZetherAuditLegINSTANCE = FfiConverterSequenceZetherAuditLeg{}
+
+func (c FfiConverterSequenceZetherAuditLeg) Lift(rb RustBufferI) []ZetherAuditLeg {
+	return LiftFromRustBuffer[[]ZetherAuditLeg](c, rb)
+}
+
+func (c FfiConverterSequenceZetherAuditLeg) Read(reader io.Reader) []ZetherAuditLeg {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAuditLeg, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherAuditLegINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherAuditLeg) Lower(value []ZetherAuditLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAuditLeg](c, value)
+}
+
+func (c FfiConverterSequenceZetherAuditLeg) LowerExternal(value []ZetherAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAuditLeg](c, value))
+}
+
+func (c FfiConverterSequenceZetherAuditLeg) Write(writer io.Writer, value []ZetherAuditLeg) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAuditLeg is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherAuditLegINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherAuditLeg struct{}
+
+func (FfiDestroyerSequenceZetherAuditLeg) Destroy(sequence []ZetherAuditLeg) {
+	for _, value := range sequence {
+		FfiDestroyerZetherAuditLeg{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceZetherLeg struct{}
 
 var FfiConverterSequenceZetherLegINSTANCE = FfiConverterSequenceZetherLeg{}
@@ -51071,6 +60217,53 @@ type FfiDestroyerSequenceZetherLeg struct{}
 func (FfiDestroyerSequenceZetherLeg) Destroy(sequence []ZetherLeg) {
 	for _, value := range sequence {
 		FfiDestroyerZetherLeg{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceZetherPaymentAuditor struct{}
+
+var FfiConverterSequenceZetherPaymentAuditorINSTANCE = FfiConverterSequenceZetherPaymentAuditor{}
+
+func (c FfiConverterSequenceZetherPaymentAuditor) Lift(rb RustBufferI) []ZetherPaymentAuditor {
+	return LiftFromRustBuffer[[]ZetherPaymentAuditor](c, rb)
+}
+
+func (c FfiConverterSequenceZetherPaymentAuditor) Read(reader io.Reader) []ZetherPaymentAuditor {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherPaymentAuditor, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterZetherPaymentAuditorINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceZetherPaymentAuditor) Lower(value []ZetherPaymentAuditor) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherPaymentAuditor](c, value)
+}
+
+func (c FfiConverterSequenceZetherPaymentAuditor) LowerExternal(value []ZetherPaymentAuditor) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherPaymentAuditor](c, value))
+}
+
+func (c FfiConverterSequenceZetherPaymentAuditor) Write(writer io.Writer, value []ZetherPaymentAuditor) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherPaymentAuditor is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterZetherPaymentAuditorINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceZetherPaymentAuditor struct{}
+
+func (FfiDestroyerSequenceZetherPaymentAuditor) Destroy(sequence []ZetherPaymentAuditor) {
+	for _, value := range sequence {
+		FfiDestroyerZetherPaymentAuditor{}.Destroy(value)
 	}
 }
 
@@ -51259,6 +60452,100 @@ type FfiDestroyerSequenceAccountRow struct{}
 func (FfiDestroyerSequenceAccountRow) Destroy(sequence []AccountRow) {
 	for _, value := range sequence {
 		FfiDestroyerAccountRow{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceAnonReceiveStep struct{}
+
+var FfiConverterSequenceAnonReceiveStepINSTANCE = FfiConverterSequenceAnonReceiveStep{}
+
+func (c FfiConverterSequenceAnonReceiveStep) Lift(rb RustBufferI) []AnonReceiveStep {
+	return LiftFromRustBuffer[[]AnonReceiveStep](c, rb)
+}
+
+func (c FfiConverterSequenceAnonReceiveStep) Read(reader io.Reader) []AnonReceiveStep {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]AnonReceiveStep, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterAnonReceiveStepINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceAnonReceiveStep) Lower(value []AnonReceiveStep) C.RustBuffer {
+	return LowerIntoRustBuffer[[]AnonReceiveStep](c, value)
+}
+
+func (c FfiConverterSequenceAnonReceiveStep) LowerExternal(value []AnonReceiveStep) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]AnonReceiveStep](c, value))
+}
+
+func (c FfiConverterSequenceAnonReceiveStep) Write(writer io.Writer, value []AnonReceiveStep) {
+	if len(value) > math.MaxInt32 {
+		panic("[]AnonReceiveStep is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterAnonReceiveStepINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceAnonReceiveStep struct{}
+
+func (FfiDestroyerSequenceAnonReceiveStep) Destroy(sequence []AnonReceiveStep) {
+	for _, value := range sequence {
+		FfiDestroyerAnonReceiveStep{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceAnonReceiveTerm struct{}
+
+var FfiConverterSequenceAnonReceiveTermINSTANCE = FfiConverterSequenceAnonReceiveTerm{}
+
+func (c FfiConverterSequenceAnonReceiveTerm) Lift(rb RustBufferI) []AnonReceiveTerm {
+	return LiftFromRustBuffer[[]AnonReceiveTerm](c, rb)
+}
+
+func (c FfiConverterSequenceAnonReceiveTerm) Read(reader io.Reader) []AnonReceiveTerm {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]AnonReceiveTerm, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterAnonReceiveTermINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceAnonReceiveTerm) Lower(value []AnonReceiveTerm) C.RustBuffer {
+	return LowerIntoRustBuffer[[]AnonReceiveTerm](c, value)
+}
+
+func (c FfiConverterSequenceAnonReceiveTerm) LowerExternal(value []AnonReceiveTerm) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]AnonReceiveTerm](c, value))
+}
+
+func (c FfiConverterSequenceAnonReceiveTerm) Write(writer io.Writer, value []AnonReceiveTerm) {
+	if len(value) > math.MaxInt32 {
+		panic("[]AnonReceiveTerm is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterAnonReceiveTermINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceAnonReceiveTerm struct{}
+
+func (FfiDestroyerSequenceAnonReceiveTerm) Destroy(sequence []AnonReceiveTerm) {
+	for _, value := range sequence {
+		FfiDestroyerAnonReceiveTerm{}.Destroy(value)
 	}
 }
 
@@ -51544,6 +60831,53 @@ func (FfiDestroyerSequenceTypeMsigSlot) Destroy(sequence []MsigSlot) {
 	}
 }
 
+type FfiConverterSequenceTypeZetherAnonAuditLeg struct{}
+
+var FfiConverterSequenceTypeZetherAnonAuditLegINSTANCE = FfiConverterSequenceTypeZetherAnonAuditLeg{}
+
+func (c FfiConverterSequenceTypeZetherAnonAuditLeg) Lift(rb RustBufferI) []ZetherAnonAuditLeg {
+	return LiftFromRustBuffer[[]ZetherAnonAuditLeg](c, rb)
+}
+
+func (c FfiConverterSequenceTypeZetherAnonAuditLeg) Read(reader io.Reader) []ZetherAnonAuditLeg {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ZetherAnonAuditLeg, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTypeZetherAnonAuditLegINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTypeZetherAnonAuditLeg) Lower(value []ZetherAnonAuditLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ZetherAnonAuditLeg](c, value)
+}
+
+func (c FfiConverterSequenceTypeZetherAnonAuditLeg) LowerExternal(value []ZetherAnonAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ZetherAnonAuditLeg](c, value))
+}
+
+func (c FfiConverterSequenceTypeZetherAnonAuditLeg) Write(writer io.Writer, value []ZetherAnonAuditLeg) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ZetherAnonAuditLeg is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTypeZetherAnonAuditLegINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTypeZetherAnonAuditLeg struct{}
+
+func (FfiDestroyerSequenceTypeZetherAnonAuditLeg) Destroy(sequence []ZetherAnonAuditLeg) {
+	for _, value := range sequence {
+		FfiDestroyerTypeZetherAnonAuditLeg{}.Destroy(value)
+	}
+}
+
 type FfiConverterMapStringChainSettings struct{}
 
 var FfiConverterMapStringChainSettingsINSTANCE = FfiConverterMapStringChainSettings{}
@@ -51614,6 +60948,25 @@ func LiftFromExternalTypeAllowOpaqueCall(value bool) AllowOpaqueCall {
 
 func LowerToExternalTypeAllowOpaqueCall(value AllowOpaqueCall) bool {
 	return FfiConverterTypeAllowOpaqueCallINSTANCE.Lower(value) != 0
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type AnonExclusion = AnonExclusionValue
+type FfiConverterTypeAnonExclusion = FfiConverterAnonExclusionValue
+type FfiDestroyerTypeAnonExclusion = FfiDestroyerAnonExclusionValue
+
+var FfiConverterTypeAnonExclusionINSTANCE = FfiConverterAnonExclusionValue{}
+
+func LiftFromExternalTypeAnonExclusion(value ExternalCRustBuffer) AnonExclusion {
+	return FfiConverterTypeAnonExclusionINSTANCE.Lift(RustBufferFromExternal(value))
+}
+
+func LowerToExternalTypeAnonExclusion(value AnonExclusion) ExternalCRustBuffer {
+	return RustBufferFromC(FfiConverterTypeAnonExclusionINSTANCE.Lower(value))
 }
 
 /**
@@ -51786,6 +61139,25 @@ func LiftFromExternalTypeValue(value ExternalCRustBuffer) Value {
 
 func LowerToExternalTypeValue(value Value) ExternalCRustBuffer {
 	return RustBufferFromC(FfiConverterTypeValueINSTANCE.Lower(value))
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ZetherAnonAuditLeg = ZetherAnonAuditLegValue
+type FfiConverterTypeZetherAnonAuditLeg = FfiConverterZetherAnonAuditLegValue
+type FfiDestroyerTypeZetherAnonAuditLeg = FfiDestroyerZetherAnonAuditLegValue
+
+var FfiConverterTypeZetherAnonAuditLegINSTANCE = FfiConverterZetherAnonAuditLegValue{}
+
+func LiftFromExternalTypeZetherAnonAuditLeg(value ExternalCRustBuffer) ZetherAnonAuditLeg {
+	return FfiConverterTypeZetherAnonAuditLegINSTANCE.Lift(RustBufferFromExternal(value))
+}
+
+func LowerToExternalTypeZetherAnonAuditLeg(value ZetherAnonAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(FfiConverterTypeZetherAnonAuditLegINSTANCE.Lower(value))
 }
 
 const (

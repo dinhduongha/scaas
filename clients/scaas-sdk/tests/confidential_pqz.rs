@@ -3954,6 +3954,122 @@ async fn pending_state_names_drop_unsent_and_deadline() {
     assert_eq!(code(s.op().deadline(op).await), "Argument");
 }
 
+/// The multi transfer's row of the two tests below: with one leg, no byte and no margin counted, `GAS` whole and `REG` regular.
+fn leg_row(b: &mut scaas_sdk::GasBase) {
+    if b.entry == "mtxConfidentialTransfer" {
+        b.regular = Some(50_000);
+        b.per_item = Some(scaas_sdk::GasPerItem {
+            item: "legs".into(),
+            gas: 1_000_000,
+            regular: Some(400_000),
+            measured_max: None,
+        });
+    }
+}
+const GAS: u64 = 100_000 + 1_000_000 + 21_000;
+const REG: u64 = 50_000 + 400_000 + 21_000;
+
+/// [`debit_setup`] on [`leg_row`]'s table, the chain profile edited by `edit`, the block's limit out of the way.
+async fn capped_setup(
+    edit: impl FnOnce(&mut ChainProfile),
+) -> (Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    let (c, mut pr) = debit_chain(false, None).await;
+    pr.tx_gas_cap = None;
+    pr.gas.base.iter_mut().for_each(leg_row);
+    edit(&mut pr);
+    let (s, seed, c, a, _, store) = debit_on(c, pr, false).await;
+    c.lock().unwrap().block_gas_limit = 200_000_000;
+    // the pool's first contact (its chain pin) is a session's, not an operation's
+    let _ = debit(&s, &seed, &a, 2, "258").await;
+    (s, seed, c, a, store)
+}
+
+/// CLI-SDK-0042: a PQZ multi transfer whose row is above the chain's regular cap or its block gas limit is refused in `prepare`,
+/// with gateways and without. Nothing was decrypted or proved: an amount the holder has not (258 of 257) gets the same
+/// answer, where the facade says `Argument`. Nothing is kept, and the requests are those of a `prepare` that proves. At the
+/// limit itself the proof is made; the bytes built then carry it above, which the self-relay's quote says by the same name.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_multi_above_a_cap_refused_before_the_proof() {
+    let relay = |seed: &str| scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(seed),
+    };
+    for gateways in [true, false] {
+        let doors = |pr: &mut ChainProfile| {
+            if !gateways {
+                pr.gateways.clear();
+            }
+        };
+        // the regular cap
+        let below = |pr: &mut ChainProfile| {
+            doors(pr);
+            pr.tx_gas_cap = Some(REG - 1);
+        };
+        let (s, seed, c, a, store) = capped_setup(below).await;
+        for amount in ["100", "258"] {
+            let (e, _, _) = traced(&c, debit(&s, &seed, &a, 7, amount)).await;
+            assert_eq!(e, "GasAboveTxCap", "regular, {amount}, {gateways}");
+        }
+        assert!(rows(&store).await.is_empty());
+        // the block's limit, regular and state together
+        let (s, seed, c, a, store) = capped_setup(doors).await;
+        let block = |n| c.lock().unwrap().block_gas_limit = n;
+        block(GAS - 1);
+        let mut refused = vec![];
+        for amount in ["100", "258"] {
+            let (e, t, _) = traced(&c, debit(&s, &seed, &a, 7, amount)).await;
+            assert_eq!(e, "GasAboveTxCap", "block, {amount}, {gateways}");
+            refused.push(t);
+        }
+        assert!(rows(&store).await.is_empty());
+        block(GAS);
+        let (e, proved, _) = traced(&c, debit(&s, &seed, &a, 7, "100")).await;
+        assert_eq!(e, "Ok", "at the limit");
+        assert!(refused.iter().all(|t| *t == proved), "the same requests");
+        let (e, _, _) = traced(&c, debit(&s, &seed, &a, 7, "258")).await;
+        assert_eq!(e, "Argument", "control: the facade is asked");
+        let p = debit(&s, &seed, &a, 7, "100").await.unwrap();
+        let q = s.op().quote(p, relay(&seed)).await;
+        assert_eq!(code(q), "GasAboveTxCap", "its built bytes");
+        // what `prepare` compares is never above the quote's own figures
+        block(200_000_000);
+        let p = debit(&s, &seed, &a, 7, "100").await.unwrap();
+        let q = s.op().quote(p, relay(&seed)).await.unwrap();
+        assert!(q.gas_limit > GAS && q.regular_gas > REG, "{q:?}");
+    }
+    let at = |pr: &mut ChainProfile| pr.tx_gas_cap = Some(REG);
+    let (s, seed, _, a, _) = capped_setup(at).await;
+    assert_eq!(code(debit(&s, &seed, &a, 7, "100").await), "Ok");
+}
+
+/// CLI-SDK-0042: without a row of the shape nothing is refused before the proof, whatever the limits; the quote decides as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_multi_without_a_row_goes_on_to_its_quote() {
+    for (what, want) in [("no row", "GasUnquoted"), ("count", "GasCountUnknown")] {
+        let edit = |pr: &mut ChainProfile| {
+            pr.tx_gas_cap = Some(1);
+            let multi = |b: &scaas_sdk::GasBase| b.entry == "mtxConfidentialTransfer";
+            if what == "no row" {
+                pr.gas.base.retain(|b| !multi(b));
+            }
+            for b in pr.gas.base.iter_mut().filter(|b| multi(b)) {
+                b.per_item.as_mut().unwrap().measured_max = Some(0);
+            }
+        };
+        let (s, seed, _, a, _) = capped_setup(edit).await;
+        let p = debit(&s, &seed, &a, 7, "100").await.expect(what);
+        let path = scaas_sdk::op::SubmitPath::SelfRelay {
+            payer: payer_of(&seed),
+        };
+        assert_eq!(code(s.op().quote(p, path).await), want, "{what}");
+        // control: the row of another entry still refuses
+        assert_eq!(
+            code(debit(&s, &seed, &a, 2, "100").await),
+            "GasAboveTxCap",
+            "{what}"
+        );
+    }
+}
+
 // --- OPL-0005's Change with ABS-0007: a payment built again on its nonce after a refusal the token names ---
 
 /// Every gateway refuses with the token's error `name`.
@@ -4204,6 +4320,56 @@ async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
     row_at(&store, &third, "sent", "Queued").await;
     c.lock().unwrap().nonces.insert(TOKEN.into(), 2);
     assert_eq!(code(again(&third).await), "PaymentNonceSpent");
+}
+
+/// OPL-0005 with CLI-SDK-0042: the rebuild of a refused payment that no block takes any more is refused before the decryption and the
+/// proof. A balance that fell below the amount since gets the same answer, where the facade says `Argument`.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, store) = capped_setup(|_| {}).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    row_at(&store, &first, "sent", "Queued").await;
+    let q = ops_quote(&s, &seed, &a).await;
+    refuse(&c, "AuditorNotListed(bytes32)");
+    s.op().resend(first.clone(), q).await.unwrap();
+    refused(&s, &first, "AuditorNotListed").await;
+    let again = async |block: u64| {
+        c.lock().unwrap().block_gas_limit = block;
+        let leg = PqzLeg {
+            to_ua: hx(&a),
+            amount: "100".into(),
+        };
+        let m = PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![leg],
+            decoys: 0,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            rebuilds: Some(first.clone()),
+        };
+        code(s.confidential().prepare_pqz_transfer_multi(m).await)
+    };
+    assert_eq!(again(GAS).await, "Ok", "control: the nonce is open to it");
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap");
+    // the credit of 250 is one of 7 now, beside the other of 7
+    let r = row("B:");
+    let (q, b) = (&r["request"], ua_of(&s, &seed, 1).await);
+    let v = q["keyVersion"].as_u64().unwrap();
+    let pending = add(&map(&be(v), &map(&b, &add(&root(), 8))), 4);
+    put(
+        &c,
+        TOKEN,
+        &map(&be(0), &pending),
+        &w(&q["pending"][1]["word"]),
+    );
+    assert_eq!(again(GAS - 1).await, "GasAboveTxCap", "nothing decrypted");
+    assert_eq!(again(GAS).await, "Argument", "control: the facade is asked");
 }
 
 /// A gateway quote of a debit of 100 on another lane: what [`scaas_sdk::op::Op::resend`] is asked with.

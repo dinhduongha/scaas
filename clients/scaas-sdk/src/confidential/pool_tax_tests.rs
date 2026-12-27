@@ -652,6 +652,51 @@ async fn zpool_tax_recovery_trace_equal() {
     assert_eq!(t.kem_calls(), calls);
 }
 
+/// ZAP-0078's Change of 2026-12-27: the records of a taxed payment the recovery refuses (its payee is not the key the credit
+/// record names), which only the payer's match hands to it, are the line's own state: the scan commits, the note waits with no
+/// live value, and the next scan starts at the checkpoint. That one matches the spend again by the three words kept, as for a
+/// note found late: its change is followed, its payment shown without its details. Before, the payer's scan alone ended with
+/// nothing kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_refused_record_waits() {
+    let t = T::new().await;
+    let own = t.d.scan_of(&t.d.r.ua);
+    t.scan(&own).await;
+    let h = t.handle(t.d.r.ua);
+    let one = t.pay(&h, t.note().await, (500, 50, 5), true, false);
+    t.land(&one);
+    let base = keyed("poolTaxRecords[V].taxClass", &one.out.nf);
+    let payee = add(&base, 1);
+    let mut w = t.get(&payee);
+    w[31] ^= 1;
+    put_word(&t.d.r.c, &t.token(), &payee, &w);
+    let first = keyed("spends[U]", &be(0));
+    for n in 0..2 {
+        forget(&t.d.r.c);
+        let got = t.scan(&own).await;
+        let [note] = got.notes.as_slice() else {
+            panic!("scan {n}: {got:?}")
+        };
+        if n == 0 {
+            assert_eq!(
+                note.state,
+                crate::confidential::ZetherAnonNoteState::Waiting
+            );
+            assert_eq!(note.live_value, ZetherAnonAmount::Unknown);
+            assert!(got.paid.is_empty(), "{got:?}");
+        } else {
+            assert_eq!(note.live_value, value(V - 560));
+            assert_eq!((got.paid.len(), &got.paid[0].detail), (1, &None));
+        }
+        let (read, _) = token_slots(&t.d.r.c, &t.token());
+        assert!(
+            !read.contains(&hex(&first)),
+            "scan {n}: from the checkpoint"
+        );
+        t.d.later();
+    }
+}
+
 /// ZPX-0012 "Below a checkpoint": a note found after its taxed spend was passed is followed by the three words kept, its payment
 /// shown without its details, and nothing is read for it; the replay the person asks for recovers them, as a fresh wallet does.
 #[tokio::test(flavor = "multi_thread")]
@@ -787,6 +832,8 @@ async fn zpool_tax_landed_predicate() {
         from: (0, 0),
         until: 1 << 40,
         attempt: None,
+        signer: None,
+        variants: vec![],
     };
     let (_, _, pool) = crate::op::evm(&t.d.r.s, "local").unwrap();
     let look = |p: PoolRow| {

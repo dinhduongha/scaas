@@ -124,6 +124,12 @@ the order document, kept off chain; both only in the event). `issuer` may force-
 record, (b) **from the recorded subject while it is frozen**, (c) **to the recorded beneficiary**, (d) cumulatively ≤
 `maxAmount`. There is **no court-ordered burn** (no `courtOrderBurn`): a burn is a forced transfer to a beneficiary
 that burns (tier 1) or unwraps (wrapper tiers) itself — one power fewer, one audit path fewer, no capability lost.
+**Changed (owner 2026-12-27; SPECIFIED, nothing built):** the record stores `orderId`, `documentHash` when one was
+given (0 means none given and is no longer refused; `orderId` stays required) and the `reasonRef` of its
+revocation, and `order(recordId)` returns them
+([PFS-0020](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0020),
+[PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021),
+[ARCH-POS-0049](../decisions/ARCH-POS-0049.md)). Until that is built the text above describes the contract.
 
 <a id="freeze"></a>
 <a id="CTR-AS-0005"></a>**CTR-AS-0005** — **Freeze semantics.** A frozen account cannot send (transfer, `transferFrom`,

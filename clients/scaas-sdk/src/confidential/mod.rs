@@ -65,7 +65,6 @@ pub use pool_notes::{
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) mod pool_shelf;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod receive;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub use receive::{
@@ -137,6 +136,8 @@ pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;
 #[cfg(feature = "zether")]
+mod zether_audit;
+#[cfg(feature = "zether")]
 mod zether_tax;
 #[cfg(feature = "zether")]
 mod zether_tax_fit;
@@ -172,6 +173,8 @@ pub use verdict::PqzVerdictRequest;
 #[cfg(feature = "zether")]
 pub use zether::*;
 #[cfg(feature = "zether")]
+pub use zether_audit::*;
+#[cfg(feature = "zether")]
 pub use zether_tax::*;
 #[cfg(feature = "zether")]
 pub use zether_tax_read::ZetherTaxChange;
@@ -183,12 +186,14 @@ pub use zether_tax_sent::*;
 #[cfg(feature = "zether")]
 use crate::vault::OpenSeed;
 use crate::Sdk;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::SdkError;
 #[cfg(feature = "zether")]
 use scaas_ua::facade::zether::{ZetherKey, USE_CONF};
 #[cfg(feature = "zether")]
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use serde_json::Value;
 use std::sync::Arc;
 
 /// The UA kind `zether-bls12381`.
@@ -280,7 +285,7 @@ pub(crate) fn at<'a>(v: &'a Value, path: &[&str]) -> Result<&'a Value, SdkError>
         .try_fold(v, |v, k| v.get(*k).ok_or(SdkError::Internal))
 }
 
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 /// `v`'s field `k` set to `x` (`Internal`: not an object).
 pub(crate) fn set(v: &mut Value, k: &str, x: Value) -> Result<(), SdkError> {
     v.as_object_mut()
@@ -458,9 +463,10 @@ mod order {
         ("pool_deposit.rs", include_str!("pool_deposit.rs")),
         ("pool_ragequit.rs", include_str!("pool_ragequit.rs")),
     ];
-    const POOL_FACADE: [&str; 8] = [
+    const POOL_FACADE: [&str; 9] = [
+        "= on_handle(",
         "= roots_on(",
-        "match advance(",
+        " advance(",
         "in credits_of(",
         ".door(\"",
         "by.sign(",

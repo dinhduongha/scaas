@@ -115,6 +115,9 @@ pub(crate) struct Typed {
     /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
     /// on every other operation
     pub door: Option<super::pool_door::Door>,
+    /// the user's own account a pool entry is built for in place of a gateway (ZAP-0059 "The own account"); `None`: any other operation,
+    /// a public deposit too, whose path alone is the choice
+    pub own: Option<Address>,
     /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
@@ -136,6 +139,10 @@ pub(crate) struct Typed {
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
+    /// of an `msig`'s deposit into a Zether pool: its building member's attestation, checked again before a slot signs
+    #[cfg(feature = "zether-anon")]
+    pub attestation:
+        std::sync::OnceLock<crate::confidential::pool_custody::ZetherAnonCustodyAttestation>,
     /// the choice a pool withdraw seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub choice: std::sync::OnceLock<crate::confidential::pool_withdraw::Kept>,
@@ -553,6 +560,15 @@ pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
     }
 }
 
+/// The entry of the struct `name` on a contract of domain kind `kind`.
+fn entry_named(name: &str, kind: &str) -> Option<&'static str> {
+    unsigned_entry_of(name).or_else(|| {
+        let mut rows = entry_rows().into_iter();
+        rows.find(|r| r.name == name && r.kinds.contains(&kind))
+            .map(|r| r.entry)
+    })
+}
+
 /// Whether the entry of the struct `name` takes a signature among its arguments.
 #[cfg(feature = "pqz")]
 fn carries_signature(name: &str) -> bool {
@@ -669,6 +685,7 @@ pub(crate) struct Reads {
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
     door: Option<super::pool_door::Door>,
+    own: Option<Address>,
     listing: Option<Vec<u32>>,
     /// the confidential operations past their commitment point on this lane and nonce (OPL-0005): the attempts of one payment
     committed: Vec<super::state::Row>,
@@ -692,9 +709,19 @@ impl Reads {
     }
 
     /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
-    #[cfg(feature = "zether-anon")]
+    #[cfg(all(test, feature = "zether-anon"))]
     pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
         self.door = Some(door);
+        self
+    }
+
+    /// With the path a relayer-bound pool entry is built for ([`super::pool_door::Way`]).
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn by(mut self, way: super::pool_door::Way) -> Self {
+        match way {
+            super::pool_door::Way::Gateway(d) => self.door = Some(d),
+            super::pool_door::Way::Own(a) => self.own = Some(a),
+        }
         self
     }
 
@@ -768,6 +795,54 @@ impl Reads {
         let kind = super::quote::key_kind(sdk, signer, none).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
+    }
+
+    /// Holds the operation `name` to the chain's two caps before anything is decrypted or proved (CLI-SDK-0042): the quote's
+    /// own figure over the limits [`Self::with_quote`] read, with no request. `shape` is what its message shows in public
+    /// before the proof: the envelope's `mode` and `fee`, a public `amount`, one element of `args.legs` a leg; `variants` a
+    /// pool entry's. The bytes not built yet count as none, so the figure is never above the quote's. No row for the shape:
+    /// nothing is refused. `GasAboveTxCap`.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn fits(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, kind): (&str, &str),
+        signer: &KeyRef,
+        shape: &Value,
+        variants: &[String],
+    ) -> Result<(), SdkError> {
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        let l = q.limits(sdk, &chain_profile);
+        let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
+        // a pool entry's rows are each a fresh lane's, as the quote reads them
+        let fresh = !variants.is_empty() || self.nonce.is_some_and(|n| n.is_zero());
+        // a fee the envelope's check will refuse adds nothing here
+        let fee = scaas_ua::wallet::fee_due(name, shape).unwrap_or_else(|_| "0".into());
+        let f = super::quote::figure(
+            sdk,
+            &chain_profile,
+            (entry, kind, q.signer, fresh),
+            &Value::Null,
+            shape,
+            &fee,
+            None,
+            super::gas::Calldata::Unsigned(0),
+            super::bls_multi::members(signer),
+            &l.precompiled,
+            variants,
+        );
+        match f {
+            Ok(Some(f)) => {
+                let c = &chain_profile;
+                super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)
+                    .map(drop)
+            }
+            // a count past the row's largest measured one is no row of this shape either: the quote names it
+            Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -849,6 +924,7 @@ impl Op {
             now,
             quote: None,
             door: None,
+            own: None,
             listing: None,
             committed,
             lane: None,
@@ -890,7 +966,7 @@ impl Op {
             lane = Some((from.to_vec(), *batch, nonce));
         }
         let now = r.now;
-        let (quote, door, listing) = (r.quote, r.door, r.listing);
+        let (quote, door, own, listing) = (r.quote, r.door, r.own, r.listing);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = match d.name {
@@ -1054,14 +1130,9 @@ impl Op {
         let entry = match d.ids {
             true if d.name == "UAMetaTransfer" => "mtxExecuteTransfer".to_string(),
             true => return Err(SdkError::Argument),
-            false if unsigned_entry_of(d.name).is_some() => {
-                unsigned_entry_of(d.name).unwrap_or_default().to_string()
-            }
-            false => entry_rows()
-                .into_iter()
-                .find(|r| r.name == d.name && r.kinds.contains(&d.kind))
-                .map(|r| r.entry.to_string())
-                .ok_or(SdkError::Argument)?,
+            false => entry_named(d.name, d.kind)
+                .ok_or(SdkError::Argument)?
+                .to_string(),
         };
         // an order row ends on its order's event, not an executed event (the token's and the DEX's trade events, R18)
         let order_hash = |ty: &str, m: &Value| -> Result<[u8; 32], SdkError> {
@@ -1138,8 +1209,11 @@ impl Op {
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
+                attestation: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
                 choice: std::sync::OnceLock::new(),
                 door,
+                own,
                 listing,
                 pool: std::sync::OnceLock::new(),
                 #[cfg(feature = "pqz")]

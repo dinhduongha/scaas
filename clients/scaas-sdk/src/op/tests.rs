@@ -2692,6 +2692,11 @@ async fn terminal_rows_pruned_after_retention() {
         state::row(&t.sdk, &ended).await.unwrap().ended_at,
         Some(1_800_000_000)
     );
+    // a decided row keeps no bytes to send, one that may land does
+    for (op, empty) in [(&ended, true), (&open_op, false)] {
+        let r = state::row(&t.sdk, op).await.unwrap();
+        assert_eq!((r.calldata.is_empty(), r.op_json.is_null()), (empty, empty));
+    }
     // 90 days less a second later: kept; 90 days later: pruned at the next write; the open row stays
     let day = 86_400;
     let soon = open_at(
@@ -5452,13 +5457,16 @@ async fn refused_cells_write_and_request_nothing() {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
         state::force(&t.sdk, &r).await.unwrap();
+        // a decided one is stored without its proof and calldata
+        let stored = state::row(&t.sdk, "row").await.unwrap();
+        assert_eq!((&stored.state, &stored.detail), (&r.state, &r.detail));
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {
             let again = t.sdk.op().resend("row".into(), q.clone()).await;
             assert_eq!(code(again), "Argument", "resend {state}");
         }
-        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
+        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), stored, "{state}");
     }
     assert_eq!(reads(&t), before, "no request");
     let p = pending(&base, "waits");

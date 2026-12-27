@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// scaas-sdk plan T20g: the JS / TS binding (spec §16.4) in Node, through wasm-bindgen's output (pkg/, built by ../run.sh).
+// scaas-sdk plan T20g: the JS / TS binding (spec §16.4) in Node, through wasm-bindgen's output (pkg/node/, built by ../run.sh).
 // Rows: smartcontracts/vectors/keystore/keystore.json, each container the JS store's `keystore`: valid rows list their seeds
 // and every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a JS
 // authenticator's PRF through the copy call (passkey unlock), `next` on the subscription, a JS exception in the store and in
@@ -9,9 +9,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { capture, inMemory } from "./probe.mjs";
 
 const require = createRequire(import.meta.url);
-const sdk = require("../pkg/scaas_sdk_js.js");
+let sdk;
+const { instance } = await capture(() => {
+  sdk = require("../pkg/node/scaas_sdk_js.js");
+});
 const rows = JSON.parse(
   readFileSync(new URL("../../../../../smartcontracts/vectors/keystore/keystore.json", import.meta.url), "utf8"),
 );
@@ -134,13 +138,10 @@ test("copy calls: a backup revealed and read, nothing left in wasm memory", asyn
   const out = new Uint8Array(marker.length);
   sdk.secret_read(h, out);
   assert.deepEqual(out, marker);
+  const tail = marker.subarray(marker.length - 64);
+  assert.ok(inMemory(instance, tail), "the control: the probe finds the live marker");
   assert.ok(sdk.release(h));
-  const mem = new Uint8Array(sdk.wasm_memory().buffer);
-  assert.equal(
-    Buffer.from(mem).indexOf(Buffer.from(marker.subarray(marker.length - 64))),
-    -1,
-    "no plaintext left in wasm memory",
-  );
+  assert.ok(!inMemory(instance, tail), "no plaintext left in wasm memory");
   // an opaque call without the marker: OpaqueCallRefused, as on every binding (review B2)
   const call = { Opaque: { target: "0x" + "11".repeat(20), value: "0", data: "0x", allow: false } };
   const env = { valid_until: 0n, mode: 0, relayer: null, fee: "0", fee_recipient: null };

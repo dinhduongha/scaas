@@ -283,6 +283,51 @@ fn openings_for_the_receiver_and_the_auditor_verify() {
     assert_eq!(opened, (3, 3), "bob's three legs, the three audited legs");
 }
 
+/// ABS-0016, ZTX-0032: the auditor's read of a whole entry over the forge rows, ordinary and taxed, to the shared auditor and to
+/// a listed one: the amounts paid, the recorded auditor and the tax record's public parts, with one use of the key and no
+/// opening beside them. A refused row leaves the key unused, and the row it differs from is accepted.
+#[test]
+fn auditor_read_answers_or_refuses_its_rows() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let by = |r: &Value| handle(&w, r["key"].as_str().unwrap());
+    let accepted = rows["auditorRead"].as_array().unwrap();
+    for r in accepted {
+        let before = key_uses();
+        let o = call(&by(r), "auditorRead", &r["request"]).unwrap();
+        assert_eq!(o, r["answer"], "{}", r["name"]);
+        if cfg!(feature = "vectors") {
+            assert_eq!(key_uses(), before + 1);
+        }
+    }
+    let taxed = |r: &&Value| !r["answer"]["tax"].is_null();
+    let listed = |r: &&Value| r["answer"]["auditor"]["epoch"].is_null();
+    assert_eq!(accepted.iter().filter(taxed).count(), 4);
+    assert_eq!(accepted.iter().filter(listed).count(), 4);
+    let refusals = rows["auditorReadRefused"].as_array().unwrap();
+    assert_eq!(refusals.len(), 8);
+    for r in refusals {
+        assert!(accepted.iter().any(|a| a["name"] == r["twin"]), "its twin");
+        assert_eq!(r["error"], "UAArgument");
+        let what = r["name"].as_str().unwrap();
+        refused(what, &by(r), "auditorRead", &r["request"]);
+    }
+}
+
+/// ABS-0016: a leg above the caller's bound is reported beside the ones that open, and has no amount.
+#[test]
+fn auditor_read_reports_a_leg_above_the_bound() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let r = rows["auditorRead"].as_array().unwrap();
+    let r = r.iter().find(|r| !r["answer"]["tax"].is_null()).unwrap();
+    let low = with(r["request"].clone(), json!({"boundBits": 9})); // the net is 1000
+    let o = call(&handle(&w, "auditor"), "auditorRead", &low).unwrap();
+    let mut want = r["answer"].clone();
+    want["legs"][0] = json!({"toUA": want["legs"][0]["toUA"], "aboveBound": true});
+    assert_eq!(o, want);
+}
+
 /// The holder's sealed balance-cache box (`seal_balance_cache`) of its one entry `<UA>:<token>` (T15l, Fable P3-1).
 fn cache_box(k: &ZetherKey, rows: &Value, balance: u64, acc_seq: u64) -> Value {
     let id = format!(
