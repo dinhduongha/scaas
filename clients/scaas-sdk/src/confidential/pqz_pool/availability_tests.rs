@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PQZ anonymity L4 Task 32: the ragequit's fit per depositor kind, against the rows of L2's run on a real chain. UNAUDITED.
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 use super::super::world::{low, World, TOKEN};
 use super::*;
 use crate::op::gas::{reference_file, with_tx};

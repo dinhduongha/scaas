@@ -216,7 +216,7 @@ TASKS["36ZC"] = [
         "S4-03-the-first-runs-block-is-not-kept",
         f"{_P}/facts.rs",
         "            first: self.first,\n",
-        "            first: other.first,\n",
+        "            first: next.first,\n",
         "a_long_wait_is_read_in_runs",
     ),
     _lib(
@@ -352,7 +352,7 @@ TASKS["36ZC"] = [
         "        if its(&set)? || true {\n",
         _REGISTERED,
     ),
-    _lib("C2-2-no-version-is-outside", f"{_P}/viewkey.rs", "outside: outside.contains(&version),", "outside: outside.contains(&u64::MAX),", "viewkey::tests"),
+    _lib("C2-2-no-version-is-outside", f"{_P}/viewkey.rs", "outside: outside.contains(&version),", "outside: outside.contains(&u64::MAX),", "a_view_keys_export_waits_for_its_check_and_its_versions"),
     _lib(
         "C2-2-the-wallets-list-has-none-outside",
         f"{_P}/receive.rs",
@@ -387,6 +387,14 @@ TASKS["36ZC"] = [
         ".and_then(|b| b.try_into().ok())\n",
         '.and_then(|b| b.get(..64).and_then(|b| b.try_into().ok()))\n',
         "a_handoff_names_its_nullifier_in_whole",
+    ),
+    # the own key read at a head of its own, as before the fix
+    _lib(
+        "C1-03-the-own-key-is-read-at-another-head",
+        f"{_P}/pages.rs",
+        "true => super::keys::current(pool, at, &space, self.ua).await?,",
+        "true => { let (space, ua) = (&space, self.ua); pool.read_at_block(BlockChoice::Latest, PURPOSE, |b| async move { super::keys::current(pool, &b, space, ua).await }).await.map_err(|_| malformed(at, \"no head\"))?.value },",
+        "unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call",
     ),
     # --- the requests' forms ---
     _36c_ua("C3-4-a-form-beside-an-empty-binding", '"pqzAuth" && p.signed()? => {', '"pqzAuth" => {', "form_refusals"),

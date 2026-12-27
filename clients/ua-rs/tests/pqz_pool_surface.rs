@@ -474,6 +474,7 @@ mod pool {
             pqz: (k == PQZ).then_some(&a.pqz),
             auditor: (k == AUDITOR).then_some(&a.auditor),
             payment_kem: (k == KEM).then_some(&a.kem),
+            verified: None,
         };
         for c in PQZ_POOL_COMMANDS
             .iter()
