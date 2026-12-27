@@ -15,6 +15,15 @@ holds the role signs an exclusion by its members (Task 10); both exception lists
 pairs). `ZetherTaxMatch` is four booleans and holds no `salt` (Part E's frame, Task 20). What waits for code that is
 not in that tree is marked "waits" where it stands: the `waiting` line of
 [ZAP-0078](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27 (Task 4).
+**Changed on 2026-12-27** (controller calls of that day, the owner may override each; found while Task 24 was built):
+a third call beside the custody attestation and its check, `zether_anon_deposit_propose` (Task 24; its command Task 6,
+its row Task 13), for an `msig` and a `bls12381-multi` group; a MuSig2 or FROST group is refused by name, the SDK
+having no signer for it in any operation;
+the two dedication calls are commands of class `sign`, not `EXCLUDED` rows (Tasks 3, 5, 9; §23.12's question 4 is
+answered); `Op::revise` is under the feature (Task 2); `cli-pool-command-without-bit` is killed at the SDK's feature
+cell (Task 1); Task 1's half for the reference library moves to Task 13; the taxed review and the build's confirm
+print every field but the `salt` (Part E's frame, Task 19); a group's ragequit is a task of this round (Task 24b, its
+command's line Task 8), through the two calls of the cooperative exit.
 [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
 balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
@@ -40,8 +49,8 @@ call but Part F's two (any other call the CLI or a binding lacks is an L4 findin
 Tasks 25 and 25b); no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
 controller call 2026-12-13) and the file of an input that holds a `salt` (Part E's frame), no reference string
 from a file. Browser work covers the list, Task 13's
-view-key transfer and custody tests, and Task 16's feature switch (§23.12's question 4 for the dedications,
-question 6 and the timing in question 8 remain open). Payment requests carried as PqChat messages or QR
+view-key transfer and custody tests, and Task 16's feature switch (§23.12's question 6 and the timing in
+question 8 remain open; question 4 is answered, 2026-12-27). Payment requests carried as PqChat messages or QR
 payloads are SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081)
 and fall outside this L6 plan. The PQZ pool has its own plan.
 
@@ -95,7 +104,7 @@ column says what a task needs **technically**; whether it may start before the m
 | `zether_anon_import_opening`, `zether_anon_resend_opening` | 9 | 4, 8 |
 | the registration's `payment_kem` switches on `RegisterAttrs` (a type the bindings export; L4's G-bind regenerated it) | 10 | 5, 13 |
 | `zether_anon_publish_kem`, the first receive; each receive call returns a plan, quoted and submitted by its own calls ([as built](#the-sdk-as-built)) | 11 | 5 |
-| `zether_anon_dedications_confirm` (at most 1,024 entries) | 12 | 3, 5 |
+| `zether_anon_dedications_confirm` (at most 1,024 entries, one flag repeated) | 12 | 3, 5 |
 | `zether_anon_request` | 13 | 5 |
 | `zether_anon_publish_request`, `zether_anon_published_request` | 14 | 4, 5 |
 | the custody attestation and its check: built below the SDK's public surface ([as built](#the-sdk-as-built)), made public by this plan's Task 24 | 15 | 24; then 4, 6, 8 |
@@ -104,7 +113,7 @@ column says what a task needs **technically**; whether it may start before the m
 | the reference string, fetched and checked by the SDK: `zether_anon_load_reference`, `zether_anon_ready` | 19 | 4 (each a command and a list row; §23.10: "L6 adds no second source or pin"; question 6) |
 | `zether_anon_deposit_public`, `zether_anon_deposit_hidden` | 20, 21 | 6 |
 | `zether_anon_withdraw`, `zether_anon_withdraw_hidden`; the self-relay's confirmation that names the link: `Op::submit_linked`, `Op::resend_linked` | 22, 23 | 7, 11 |
-| `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`; the handoff | 24 | 8 |
+| `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`; the handoff | 24 | 8; a group's: 24b |
 | the terminal facts (landed, consumed, expired), read by `Op`'s state calls | 25 | 11 |
 | `Admin::zether_anon_exclude`, `Admin::zether_anon_set_asp_root` (`src/admin/zether_anon.rs`) | 26 | 10 |
 | `zether_anon_audit_scan` | 27 | 4 |
@@ -165,7 +174,7 @@ task needs and the tree lacks is a row for the controller, never a call the task
   `confidential/pool_custody.rs`, called by its own tests alone); an auditor's read of a balance entry, an ordinary
   transfer's or a taxed payment's (no call at all). Both are this round's by the controller's rulings of 2026-12-26
   (open points 7 and 10):
-  Part F's Tasks 24 and 25, in lane S, with Task 25a below the SDK before 25 (the reader Task 25 needs; review
+  Part F's Tasks 24, 24b and 25, in lane S, with Task 25a below the SDK before 25 (the reader Task 25 needs; review
   row ZL-2). Their commands are in Tasks 4, 8 and 22, their list rows in Task 13.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
@@ -261,7 +270,7 @@ every pin it moves; the full matrix runs once, at the round's end. No PQZ gate a
 - **G-bind** (Tasks 13, 16): for every language of `clients/scaas-sdk/bindings/langs`, `SCAAS_GEN=<lang> bash
   clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check`; a surface that moved is regenerated in the same
   commit; that language's own test line as CI's `scaas-sdk-bindings` cell runs it.
-- **G-ffi** (Tasks 1, 13): in `clients/scaas-sdk/ffi`, clippy with `--features sync-api` and with `--features
+- **G-ffi** (Task 13): in `clients/scaas-sdk/ffi`, clippy with `--features sync-api` and with `--features
   uniffi`, and the build, as CI's lines.
 - **G-deps** (Task 1, and any task that moves a lock): `cargo deny --locked check` and `cargo audit` for the crates
   whose lock moved; `python3 scripts/deps_current.py`; `python3 scripts/check_test_features.py`.
@@ -303,7 +312,7 @@ Roles are the spec's; names are controller call 1.
 
 | Path | Responsibility | Task |
 |---|---|---|
-| `clients/scaas-cli/Cargo.toml`, `Cargo.lock`; `clients/scaas-sdk/ffi/Cargo.toml`, its lock; `clients/scaas-sdk/bindings/js/Cargo.toml`, its lock | feature `zether-anon` in the three builds | 1 (the JS build: 16) |
+| `clients/scaas-cli/Cargo.toml`, `Cargo.lock`; `clients/scaas-sdk/ffi/Cargo.toml`, its lock; `clients/scaas-sdk/bindings/js/Cargo.toml`, its lock | feature `zether-anon` in the three builds | 1 (the reference library: 13; the JS build: 16) |
 | `clients/scaas-cli/src/calls.rs` | the pool's rows of `calls!` and of `EXCLUDED`; the pool's taxed pair; the auditor list's rows; the signed invoice's class; the file form of an input that holds a `salt` | 2–10, 19 and 20 (Step 0), 21, 22 |
 | `clients/scaas-cli/src/main.rs`, `src/config.rs`, `src/flex.rs` | only what a pool or a taxed command needs of the shared path: the view key's file, a receive plan's confirm, the linked submit, an input read from a file or standard input | 5, 7, 9, 19 (Step 0) |
 | `clients/scaas-cli/tests/cli.rs` | §23.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands; `salt_never_in_a_flag` | 1–12, 15, 19 and 20 (Step 0), 21, 22 |
@@ -356,18 +365,21 @@ Who owns which file while the round runs: [§ Lanes](#lanes).
 
 ### Task 1: Baseline: `zether-anon` in the builds, and the two scans (§23.8; §23.11 "The feature")
 
-**Files:** Modify `clients/scaas-cli/Cargo.toml`, `clients/scaas-sdk/ffi/Cargo.toml`, their locks,
-`clients/scaas-cli/tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs`; Create
+**Files:** Modify `clients/scaas-cli/Cargo.toml`, its lock, `clients/scaas-cli/src/config.rs` (the profile's
+`zether_pool` row), `clients/scaas-cli/tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs`; Create
 `runs/2026-12-09-zether-pool-l6-baseline.txt`
 
 **Waits for:** L4 Task 1; open point 1 for how the CLI has a build without the feature.
 
-**Required properties:** the CLI and the reference library link the SDK's `zether-anon`, and the load check's
-feature bits include its bit (a library built without it is refused `AbiMismatch` when the caller asks for the
-bit); a build without `zether-anon` lists no pool command (`scaas commands` names none, and a pool command's name
+**Required properties:** the CLI links the SDK's `zether-anon`. **The reference library's half is Task 13's** (changed
+2026-12-27, as found): the feature in `ffi/Cargo.toml`, the load check's bit (a library built without it is refused
+`AbiMismatch` when the caller asks for the bit) and the library's size pair. With `zether-anon` the generated
+`frb_generated.rs` lacks `ChainProfile`'s new field until the bindings are generated again, which Task 13 does, so the
+library cannot build with the feature before it. Here:
+a build without `zether-anon` lists no pool command (`scaas commands` names none, and a pool command's name
 answers `UnknownCommand`, exit 2) and exports no pool call (ZAP-0077); the baseline records, from the tree at L4's
 merge, the pool calls the two source scans see, what L4 left there to stay green (§ Prerequisites) and the size of
-the `scaas` binary and of the reference library before and after the feature (the method of
+the `scaas` binary before and after the feature (the method of
 `clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t42-evm-size.sh`), old → new.
 
 **As built (2026-12-26).** The bit is `ZETHER_ANON` (bit 35) of `scaas_sdk::features()`. The baseline lists the 56
@@ -378,11 +390,12 @@ before lane B starts ([§ Lanes](#lanes)).
 - [ ] **Step 1: tests:** the feature row of §23.11 in `tests/cli.rs` (the command list against
   `scaas_sdk::features()`'s bit, both ways) and in `feature_tree.rs` (L4 Task 1's row, read; extended only if it
   does not cover "exports a pool call"). Red: the CLI's build has no such bit.
-- [ ] **Steps 2–4:** the feature in the two manifests; green; G-cli, G-list, G-ffi, G-deps.
+- [ ] **Steps 2–4:** the feature in the CLI's manifest; green; G-cli, G-list, G-deps.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=1`): `cli-pool-command-without-bit` (one pool command's row left outside the
-  feature's guard), killed by the feature test in the cell without; `ffi-bit-not-asked` (the load check's asked bits
-  without the pool's), killed by the load-check test.
-- [ ] **Step 6: Commit** `zether-pool L6 T1: zether-anon in the CLI and the reference library, baseline`.
+  feature's guard), killed at the SDK's feature cell, the build without `zether-anon`, where the row names a call
+  that is not there (as found 2026-12-27: the CLI has no cell of its own without the feature). `ffi-bit-not-asked`
+  is Task 13's.
+- [ ] **Step 6: Commit** `zether-pool L6 T1: zether-anon in the CLI, baseline`.
 
 **Closes:** §23.8's last paragraph for the CLI and the native library; §23.11's feature row.
 
@@ -400,10 +413,11 @@ one; a call is a pool call by the SDK's source (its file under the feature), not
 holds under either naming of the L4 plan's open point 13; the test's existing floor counts move old → new in the
 commit; an `EXCLUDED` pool call is on a side too (its class is known when its command is added). What L4 left to keep
 `one_command_per_sdk_call_both_ways` green (`ZETHER_POOL_UNTIL_L6`, 56 names; as built) is removed name by name, by
-the task that gives a call its command or its `EXCLUDED` row. The shared `Op::revise` lives outside the pool
-sources, so the
-test names it on the confirm side with class `op`, once across both rounds (the first round to reach this task adds
-it); mutant `revise-class-not-op` (its class mark changed), killed by it (re-review 8, Codex L6-19).
+the task that gives a call its command or its `EXCLUDED` row. `Op::revise` is under the feature, in the pool's own
+source (`confidential/pool_withdraw.rs`; as found 2026-12-27, where the plan had it outside the pool's sources), so
+it is a
+pool call by the test's own rule and stands on the confirm side with class `op` like the rest, with no naming of
+its own; mutant `revise-class-not-op` (its class mark changed), killed by it (re-review 8, Codex L6-19).
 
 **Restated from the spec (round 2):** ZAP-0082 and §23.11 row 2 (round-2 reread Z2-3): `zether_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list. So is `zether_anon_view_key_import` (round-3 reread P3-2), and the mutant `class-pool-call-moved` is run for it too.
 
@@ -428,26 +442,31 @@ receive calls) is on the confirm side, as a call that sends on its first-receive
 
 ### Task 3: The two limits decide the `EXCLUDED` rows (§23.9 "Two fixed limits"; §23.12 question 4; review R2-6)
 
-**Files:** Modify `clients/scaas-cli/tests/cli.rs`, `clients/scaas-cli/src/calls.rs` (`EXCLUDED`)
+**Files:** Modify `clients/scaas-cli/tests/cli.rs`
 
 **Waits for:** L4 Task 12 (the bound the rule gives: 1,024 dedication entries); Task 2. An ASP root's leaf list is
 not among the values: the scan takes it from files (§23.9 "The ASP lists", Task 4).
 
-**Required properties:** one test decides, for every pool call, whether it is a command or an `EXCLUDED` row: a
-call is `EXCLUDED` when a value its rule allows cannot pass a limit (one command-line argument of 131,072 B; 1 MiB
-of output), and only then or for a reason `EXCLUDED` already uses for today's calls; the test computes each bounded
-input's largest allowed size from the rule's bound (the SDK's constant, not a number written in the test) and
-fails both ways: a call whose largest allowed value exceeds a limit has a command, or a call excluded "by the
-limit" whose values all fit. The list is the same in every build. An output with no rule's bound (a wallet's notes)
-is not a reason to exclude: it keeps `OutputTooLarge`, nothing printed. Each excluded row's reason names the value
-and question 4.
+**Required properties** (changed 2026-12-27, controller call): one test decides, for every pool call, whether it
+is a command or an `EXCLUDED` row: a call is `EXCLUDED` when a single value its rule allows cannot pass a limit (one
+command-line argument of 131,072 B; 1 MiB of output), and only then or for a reason `EXCLUDED` already uses for
+today's calls. A list is one flag repeated, one entry an argument (`flex.rs`), so the test holds **each entry's**
+largest size to the limit, computed from the rule's bound (the SDK's constant, not a number written in the test),
+and never the list's sum. It fails both ways: a call whose largest single value exceeds a limit has a command, or a
+call excluded "by the limit" whose values all fit. By it no pool call is excluded: the task adds **no exception
+row**, and the two dedication calls get their commands in Tasks 5 and 9. The list is the same in every build. An
+output with no rule's bound (a wallet's notes) is not a reason to exclude: it keeps `OutputTooLarge`, nothing
+printed.
 
-- [ ] **Step 1: test** as above, with its control (a bounded call that fits has its command). Red: the call
-  carrying the dedication entries is neither.
-- [ ] **Steps 2–4:** the rows; green; G-cli. The task's commit body lists the excluded calls and each value's
-  largest size, so the owner sees what question 4 costs (open point 2).
-- [ ] **Step 5: Mutants** (`ZPL6_TASK=3`): `limit-row-dropped` (one limit-excluded call given a command),
-  `limit-row-unneeded` (a fitting call excluded by the limit), each killed by the test.
+- [ ] **Step 1: test** as above, with two controls of its own: a made-up call whose single value exceeds the limit
+  (it must be excluded) and a bounded call that fits (it must have its command). Red: the dedication calls are
+  neither a command nor a row.
+- [ ] **Steps 2–4:** green with the commands of Tasks 5 and 9 (until then the names stay in `ZETHER_POOL_UNTIL_L6`);
+  G-cli. The task's commit body states the largest size of one dedication entry and of the whole list at 1,024
+  entries, as the test computes them.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=3`): `limit-row-dropped` (the made-up oversized call given a command),
+  `limit-row-unneeded` (a fitting call excluded by the limit), `limit-by-the-list` (the test measures the list's sum
+  against one argument's limit, which would exclude the dedications), each killed by the test.
 - [ ] **Step 6: Commit** `zether-pool L6 T3: the limits decide the excluded pool calls`.
 
 **Closes:** §23.9's limits paragraph; revision 3's row R2-6.
@@ -526,7 +545,8 @@ the next one on the same user profile, and both outputs of the second case hold 
 **Waits for:** L4 Tasks 10–14; Tasks 2, 3.
 
 **Required properties:** commands for `zether_anon_request`, `zether_anon_publish_request`,
-`zether_anon_publish_kem` and the dedications' confirm (unless Task 3 excluded it); the registration command that
+`zether_anon_publish_kem` and the dedications' confirm (class `sign`: it shows the entries and then keeps them; its
+entries one flag repeated, Task 3); the registration command that
 exists gains the two `payment_kem` switches as the struct's named fields, both on by default as the SDK's; the
 first-receive path of a request (a KEM record sent first) passes the confirm before anything is sent; answered `n`
 at a later confirm of that operation (after the KEM record was sent), the command prints the earlier operation's id
@@ -578,7 +598,9 @@ control; a next step in a second process: `receive-resume` refused with zero sen
 sent; in a session, the same step by `receive-resume` in the process that submitted the call: sent (the control).
 Mutants `receive-submit-other-terms` (the command passes terms it did not print) and `receive-resume-reconfirms-itself`
 (on the refusal the CLI plans the next step and submits it unasked), each killed by its test.
-`zether_anon_dedications_confirm` refuses 1,025 entries by `Argument`; Task 3's row is unchanged. The registration's
+`zether_anon_dedications_confirm` refuses 1,025 entries by `Argument`, passed as 1,025 flags; a wallet restored
+through the binary confirms its dedications and its next request is no longer `KemDedicationsUnconfirmed`. The
+registration's
 commands exist (`account review-register`, `account prepare-register`, `account quote-registry-write`, `account
 submit-registry-write`): this task reads the tree first and adds only what its tests show missing.
 
@@ -603,12 +625,21 @@ point 15: no line of the CLI's own); the payer's refusals (`AnonRequestForeign`,
 **As built (2026-12-26).** With the two deposits: `zether_anon_payee_terms` (the payee's terms for the person to
 confirm, which the deposit takes back as its `confirmed` input: other terms than the confirmed ones are `Argument`)
 and `zether_anon_relayers` (the gateways a hidden deposit may go through, each with its payee and what it is paid;
-`SubmitPathNone`: none), both reading commands. A group UA's and an `msig`'s deposit are built by Task 24
-(`Argument` before it). Tests through the binary, one process a step: an `msig`'s public deposit built by a member,
+`SubmitPathNone`: none), both reading commands. A group's deposit (an `msig`'s, a `bls12381-multi` group's) is built
+by Task 24 (`Argument` before it), through a proposal: `zether_anon_deposit_propose` has its command here, on the
+confirm side (its confirm tells the builder that its seed alone will hold and recover the note, and it seals the
+builder's outgoing record), printing the built public fields as the SDK returns them; every signer's `zether_anon_deposit_public`
+takes those fields as an ordinary value: the proposal's `salt` is a word the chain shows with the deposit, not a
+reference's salt, and Part E's frame does not cover it. A MuSig2 or FROST group's deposit is refused by name (Task
+24). Tests through the
+binary, one process a step: an `msig`'s public deposit built by a member,
 attested (Task 8's command), checked by a cosigner (Task 4's command) and approved with the `msig`'s built
 member-signature commands, landing once; the same with an attestation made for another deposit, where the check is
-`CustodyAttestationRefused` and the test makes no approval; a group-key UA's deposit, with the group's terms and
-the builder's name as not verified among the review's lines before the confirm. The CLI holds no order between the
+`CustodyAttestationRefused` and the test makes no approval; a proposal whose stated leaf was changed, refused by
+name by the second signer with nothing signed; a `bls12381-multi` group's deposit, its terms and its builder's name
+as not verified among the review's lines before the confirm; a MuSig2 or FROST group's deposit, refused by name with
+nothing built. The CLI
+holds no order between the
 check and an approval: the SDK's answer is what the cosigner reads. Mutant `deposit-terms-not-the-shown`
 (the command reads the terms again after the answer and passes those), killed by a payee whose published request
 changes between the two reads.
@@ -707,6 +738,13 @@ ordinary value; `HandoffMismatch` by name before anything is signed), `zether_an
 `zether_anon_custody_attest`; each on the confirm side; a handoff that passes one argument's limit is not excluded
 (Task 3's test covers it).
 
+**A group's exit** (changed 2026-12-27; waits for Task 24b joined, the rest of this task does not).
+`zether_anon_ragequit_sign`'s command takes a group's key as the deposit's command does (Task 6) and prints the
+review's lines as the SDK returns them, the bound and the blocks left among them, before the confirm. One test through
+the binary, one process a step: the exit of an `msig`'s deposit to itself, proved by the builder's command, prepared
+by two members from the same handoff, each signing with the `msig`'s built member-signature command, landing once; the
+same with one byte of the handoff's proof changed, `HandoffMismatch` by name with nothing signed.
+
 **As built (2026-12-26).** The attestation's command follows Task 24's call: on the confirm side (it signs as the
 member), it prints the record's decoded fields as the SDK returns them, then asks; `n` signs nothing; `Argument` for
 a record this seed did not build, `AnonTierRefused` on a view handle, both with nothing signed. Mutant
@@ -759,7 +797,8 @@ The import takes `told` (`ConfirmationMissing` without it): the command sets it 
 and from nothing else. An imported handle lives in its process: in a session it is kept under its name, and
 `ZetherAnonViewKey`'s `scope` and `shown` and the handle's own calls (`zether_anon_view_scan`,
 `zether_anon_view_notes`, `zether_anon_view_import_opening`, `zether_anon_view_request`,
-`zether_anon_view_dedications_confirm`) are commands that take that name; a one-shot import prints `shown` and keeps
+`zether_anon_view_dedications_confirm`, class `sign` as the spend handle's and its entries one flag repeated, Task
+3) are commands that take that name; a one-shot import prints `shown` and keeps
 nothing. `zether_anon_view_request` takes `not_own_seed`, the user's confirmation that the address is not one this
 wallet's own seed spends from: the command sets it from an answer to that question, never by default. No spend call
 takes a handle, so that half of the tier's refusal is the handle's type (a test over the command list: no spending
@@ -892,7 +931,8 @@ a second recorder.
 
 **Files:** Modify `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`,
 `src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/run.sh`, `bindings/js/test/smoke.test.mjs` and the
-test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
+test-only memory probe under `bindings/js/test/`; `clients/scaas-sdk/ffi/Cargo.toml` and its lock (the feature,
+moved here from Task 1). Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
 **Waits for:** L4 Tasks 7–16, 20–27, 30, 31; Task 1; lane S ended (Tasks 24, 25); open point 3 for the JS build.
 
@@ -933,8 +973,9 @@ task ends with it empty and deleted. Beyond the text above, the rows are every c
 [§ The SDK as built](#the-sdk-as-built): `Op::submit_linked`
 and `Op::resend_linked` with the payer's link as a named record; `ZetherAnonReceive` and `ZetherAnonViewKey` as
 objects with their methods; the pool's taxed pair; `zether_payment_auditors`,
-`Admin::sign_zether_auditor_list_consent` and the six holder entries of `admin.rs`; the two custody calls and the
-auditor's read of a balance entry (Tasks 24 and 25, whose names lane S added to the constant: 49 and those). The
+`Admin::sign_zether_auditor_list_consent` and the six holder entries of `admin.rs`; the two custody calls, the
+proposal of a group's deposit and the auditor's read of a balance entry (Tasks 24 and 25, whose names lane S added
+to the constant: 49 and those, 52 after Task 24). The
 exclusion's answer carries an
 operation object or a native quote: it crosses as a named type, or its call is a Rust-only row with that reason, by
 the test. The auditor list's pairs of `surface.rs` are moved by Task 22, with their commands: this task writes their
@@ -997,8 +1038,11 @@ both-ways test.
     Require the probe to find the live marker first and its last 64 bytes to be absent after release.
     Neither probe nor test build may ship.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
-  G-bind, G-ffi.
-- [ ] **Step 5: Mutants** (`ZPL6_TASK=13`): `list-pool-call-dropped` (one row removed), killed by
+  G-bind, G-ffi. **From Task 1** (2026-12-27): the reference library links `zether-anon` in the commit that
+  generates its surface again, the load check's asked bits include the pool's (a library built without it is
+  `AbiMismatch`), and the baseline record gains the library's size before and after, old → new.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=13`): `ffi-bit-not-asked` (the load check's asked bits without the pool's;
+  from Task 1), killed by the load-check test; `list-pool-call-dropped` (one row removed), killed by
   `every_async_call_has_a_blocking_twin`'s both-ways half; `list-twin-dropped`, killed by the same test;
   `wasm-pool-export-dropped`, killed by `wasm_exports_every_binding_call`; `viewkey-as-bytes` (the export's output
   typed as plain bytes), killed by a test that reads the list's types for the view-key rows.
@@ -1136,6 +1180,12 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
   answer type holds no `salt` prints as every other command. The two sink flags are the CLI's own, as a record's file
   form is: the flags' test lists them beside the SDK type's fields, for these commands alone. Task 20's Step 0 builds
   it and holds its tests and mutants.
+- **The review and the build's confirm carry a `salt` too** (controller call 2026-12-27; found while Task 19 was
+  built). The taxed review's `fields` hold `reference.salt` (`zether_tax.rs`), and the build's confirm shows those
+  fields again. The rule above covers both, with one difference, because a person has to read them: they print every
+  field but the salt and say that there is one. The whole answer, the salt in it, goes to the file the caller names by
+  the rule above, or to standard output only when the caller asks for that by name; with neither it is written
+  nowhere, which is no refusal. What is signed does not change. Task 19 holds its tests and mutants.
 - **Two spellings, neither changed by the CLI.** A command's flags and its `--json` answer carry the SDK's own
   field names (`tax_class`, `pay_id`, `from_ua` in a credit; `class` in the amounts). The job is the SDK's: the
   struct's names in Solidity's spelling (`taxClass`, `payId`) under `op.args.args`, and `auditorUA`, `auditorCheck`
@@ -1169,7 +1219,8 @@ comes from its file form (this part's frame); one by its amounts may stay inline
 text, what a relayer said its simulation refused the payment's last operation with. `--confirm` (the build alone):
 the word the review printed.
 
-**Required properties:** the review prints the SDK's `fields`, `changes` and `confirm` as given (the net, the tax
+**Required properties:** the review prints the SDK's `fields`, `changes` and `confirm` as given, but for
+`reference.salt` (this part's frame: every field but the salt, and a line that there is one) (the net, the tax
 and its class, the hidden fee, the tax account, the auditor, who can read the reference and under which key
 version, every warning) and signs, proves and sends nothing. The build takes the word from `--confirm` alone:
 without the word the review printed it is `TaxReadUnconfirmed` and nothing is proven, also under `--yes`, which
@@ -1209,7 +1260,10 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=19`): `tax-build-fetches-the-word` (the command calls the review itself and
   passes its word), killed by the test without `--confirm`; `tax-reported-dropped` (the input parsed, not passed),
   killed by the test in which the report makes the read; `tax-review-word-not-printed`, killed by the test that
-  builds from the printed word.
+  builds from the printed word; `review-prints-the-salt`, `confirm-prints-the-salt` and `review-salt-in-json` (the
+  salt left in the `--json` answer that names the file), each killed by a test that reads both outputs for the
+  salt's hex and finds it only in the sink asked for, with its control: the same review's digest and signed bytes
+  with a sink and without one are equal.
 - [ ] **Step 6: Commit** `zether-pool L6 T19: the taxed payment from a balance through the CLI`.
 
 **Bindings:** `zether_tax_review` and `prepare_zether_tax_payment` are rows today; Task 13 asserts them.
@@ -1479,13 +1533,17 @@ the registry read of an `msig` where `src` keeps such reads; the list line of th
 
 **Waits for:** nothing of this plan (L4 Task 15 built the module). Tasks 4, 6 and 8 wait for it.
 
-**Ruling.** A deposit by an `msig` and by a group-key UA is part of ZAP-0077, and
-[ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves no kind out: the `Argument` the built deposits answer
-for them ends here.
+**Ruling.** A deposit by a group is part of ZAP-0077, and [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves no
+kind out: the `Argument` the built deposit answers for it ends here for the two group kinds the SDK signs for, an
+`msig` and a `bls12381-multi` group. **Changed 2026-12-27** (controller calls, the owner may override): a MuSig2 or
+FROST group (kinds `0x0110` to `0x0113`) has no signer in the SDK in any operation, so its deposit is not built here.
+It is refused by name (`KindUnavailable`) in place of `Argument`, and the missing signer is an item of the SDK as a
+whole, a row for the controller and no task of this plan. A ragequit of a group's deposit answers `Argument` at this
+task's end: Task 24b builds it.
 
 **Required properties:**
 
-- **The two calls are public** under ZAP-0077's names, `zether_anon_custody_attest` and
+- **The custody calls are public** under ZAP-0077's names, `zether_anon_custody_attest` and
   `zether_anon_custody_check`, with that table's group-custody row as their contract
   ([ZAP-0077](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077)): the `msig`, the role (1 a deposit, 2 a payment
   KEM record, 3 a published request) and the record by its named fields, never its digest alone; for the check, the
@@ -1498,13 +1556,25 @@ for them ends here.
 - **The check reads the `msig` itself.** Its first structure, its current ones and its members' keys come from the
   registry at one final block, through the list of nodes ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The
   caller hands it no member set and no key.
-- **A group's deposit is built.** The public deposit, the one the custody row names, no longer answers `Argument`
-  for a depositor that is an `msig` or a group-key UA. An `msig`'s is built by one member, who attests it under
-  role 1, and is signed through the SDK's built calls for a group's signature, with no new signing path. A
-  group-key UA has no member key on chain and so no attestation: each participant is shown ZAP-0053's terms (whose
-  seed holds the note's opening and can withdraw it alone) and the builder's name as a statement that is not
-  verified, before it contributes (ZAP-0075). A UA whose key `ua-rs` does not hold (a passkey, a secure element)
-  keeps its `Argument`.
+- **A group's deposit is built, through a proposal.** The public deposit no longer answers `Argument` for a depositor
+  that is an `msig` or a `bls12381-multi` group. The deposit's salt and its delivery are random at each build, so
+  another device cannot rebuild it from its inputs: a third public call, `zether_anon_deposit_propose` (ZAP-0077's row
+  "a group's deposit, proposed", which names the returned fields), is the builder's. It answers `ConfirmationMissing`
+  before any read until the builder was told that its seed alone will hold and recover the note. It returns the built
+  deposit's public fields, and only after the builder's outgoing record is sealed; the fields hold no opening and no
+  secret. Every signer, the builder included, prepares from those fields with `zether_anon_deposit_public`, and the
+  deposit is signed through the SDK's built calls for that group's signature, with no new signing path. The proposal
+  is refused on a view handle (`AnonTierRefused`).
+- **An `msig`'s builder attests** the proposed deposit under role 1, and each cosigner checks it. **A `bls12381-multi`
+  group has no member key on chain and so no attestation:** each participant's review shows ZAP-0053's terms (the
+  builder's seed alone holds the note's opening and alone withdraws a deposit for the group itself), the builder's
+  name as a statement that is not verified and, where the deposit pays another, that no participant can check from it
+  whom it pays, before the participant contributes (ZAP-0075). A builder's name on an `msig`, or none on a
+  `bls12381-multi` group, is `Argument`.
+- **Each signer derives the leaf and the label itself** from the proposal's public fields, by a derivation of `ua-rs`
+  that takes no secret. A proposal that states another leaf or label is `LeafMismatch` before anything is signed.
+- **A MuSig2 or FROST group is refused by name** (`KindUnavailable`, the ruling above), nothing built and nothing
+  shown as a deposit. A UA whose key `ua-rs` does not hold (a passkey, a secure element) keeps its `Argument`.
 - **Negatives,** each `CustodyAttestationRefused` with nothing approved and nothing kept in the sealed store,
   beside the attestation that holds:
   - *false or foreign:* a signature that does not verify under the member's key (a UA member's registered key, a
@@ -1518,22 +1588,95 @@ for them ends here.
   - *another deposit:* a role-1 attestation offered with a deposit that differs in one field at a time: the
     denomination, the payee (another request; self), the delivery, and the same terms at the depositor's next
     `sendCounter`.
+- *a proposal:* two builds of the same inputs give different fields (the control that a rebuild cannot stand in for
+    the proposal); the fields returned before the outgoing record is sealed (a build that fails to seal returns
+    nothing); a second signer that prepares from the proposal signs the same record as the builder; a proposal with
+    its stated leaf changed, and one with its label changed, each `LeafMismatch` with nothing signed; the proposal on
+    a view handle; a builder that was not told, `ConfirmationMissing` with nothing read; a `bls12381-multi` group's
+    deposit, whose review holds the terms and the builder's name as not verified, signed by its participants and
+    landing once; a MuSig2 or FROST group of each of the four kinds, `KindUnavailable`.
 
 - [ ] **Step 1: tests** as above, through the public calls, with the kept cases of L4 Task 15 (role 3 against the
   kept role-2 attestation; a kept digest that is not the registered record's). Red: the calls are not reachable,
-  and both kinds of depositor are `Argument`.
+  and both kinds of depositor are `Argument`. The list line: 49 pairs to 52, three calls made public.
 - [ ] **Steps 2–4:** the code; green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=24`): `custody-members-from-an-earlier-read` (the check holds the attestation
   to a member set read before the `updateMsig`), `custody-foreign-msig-accepted` (the attestation's `msig` not
-  compared with the one asked), `custody-role-not-compared`, `group-deposit-terms-not-shown` (a group-key UA's
-  terms left out of what is shown), each killed by its test; L4 Task 15's six (`cust-digest-unbound`,
+  compared with the one asked), `custody-role-not-compared`, `proposal-leaf-taken-as-stated` (a signer signs the
+  leaf the proposal states), `proposal-before-the-record-is-sealed`, `proposal-on-a-view-handle`,
+  `group-key-deposit-as-argument` (the refusal's own name lost), `proposal-builder-not-told`,
+  `bls-multi-deposit-terms-not-shown` (the terms' line left out of a `bls12381-multi` group's review), each killed by
+  its test; L4 Task 15's six
+  (`cust-digest-unbound`,
   `cust-role1-payee-unchecked`, `cust-role3-member-unchecked`, `cust-unverified-approves`,
   `cust-attests-foreign-record`, `cust-ignores-registered-hash`) run again through the public calls, each still
   killed.
 - [ ] **Step 6: Commit** `zether-pool L6 T24: group custody public, a group's deposit`.
 
-**Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. Its commands: Tasks 4 and 8; a
+**Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. **Does not close:** a signer for
+the MuSig2 and FROST kinds, in any operation (a row for the controller); a group's ragequit (Task 24b). Its
+commands: Tasks 4 and 8; a
 group's deposit through the binary: Task 6; its list rows: Task 13.
+
+### Task 24b: A group's ragequit (ZAP-0022; ZAP-0053; ZAP-0077; ARCH-POS-0013; ARCH-POS-0018)
+
+**Files:** Modify `clients/scaas-sdk/src/confidential/pool_ragequit.rs` and its tests; where the group's key is
+resolved, Task 24's code, reused.
+
+**Waits for:** Task 24 (one lane; a group's deposit, which its tests exit). Task 8's group line waits for it.
+
+**Ruling** (controller call 2026-12-27, the owner may override). A group that can deposit can leave. The contract
+takes it already: `mtxPoolRagequit` asks the registry for the recorded depositor's signature over
+`ZetherPoolRagequit`, whatever the depositor's kind, and the proof may be another party's. At this task's base the SDK
+refuses it: the one-wallet call and the depositor's half both answer `Argument` for a key that is not a single one. No
+call is added. The cooperative exit has the shape: whoever holds the opening proves, the depositor signs; here the
+depositor is a group, and each of its signers runs the depositor's half on its own device. ZAP-0077's row "a group's
+ragequit" is this task's contract.
+
+**Required properties:**
+
+- **Who proves.** The wallet that holds the note's opening, with `zether_anon_ragequit_prove` as built: the builder's
+  for a deposit to the group itself, the payee's for one that pays another. The task changes nothing in that call; its
+  test shows that the builder's wallet, scanning at the group's UA, proves a note it built.
+- **Who signs.** `zether_anon_ragequit_sign` takes an `msig`'s and a `bls12381-multi` group's key. Every signer
+  prepares on its own device from the same handoff and the value it confirmed; the prepared operation is the same on
+  each (one id), unsigned, and is signed through the SDK's built calls for that group's signature, with no new signing
+  path and no attestation.
+- **Every signer checks first.** `HandoffMismatch` before anything is signed, as for a single depositor: a label the
+  group did not deposit, a leaf the tree does not have, a spent nullifier, another amount than the confirmed one, a
+  passed `validUntilBlock`, a proof that does not verify on this device. No signer signs on another's word.
+- **What a signer is shown.** The whole note, its value, goes back as public units to the account the deposit came
+  from, the group's own; the label; what the exit reveals; that the proof is another wallet's, checked here;
+  `validUntilBlock` and the blocks left at the head read.
+- **The block bound** is the prover's, under the proof and under what is signed, so one for all signers. Once it has
+  passed, a signer that has not prepared is `HandoffMismatch` and a late submit is the contract's `Expired`; nothing
+  is spent, the note stays live, and a new proof is a new handoff: no signature over the old one counts for it.
+- **Nothing is opened on a signer's device** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). Its checks read the
+  chain's pages and the proof. A signer whose seed holds no note of the pool gets the same answers, and what its
+  device asks of a node is the same for a handoff that holds and for one it refuses.
+- **A MuSig2 or FROST group is `KindUnavailable`** in the depositor's half too. `zether_anon_ragequit` keeps
+  `Argument` for a group's key, and a single depositor's exits are unchanged (L4 Task 24's tests stay green).
+
+- [ ] **Step 1: tests,** each over Task 24's deposits, the wallets sharing nothing: an `msig`'s deposit to itself,
+  proved by the builder, prepared by each member from the handoff, signed and landing once, the value back in the
+  group's public balance and the note no longer live; the same for a `bls12381-multi` group through its parts; an
+  `msig`'s deposit that pays another, proved by the payee; each field of the handoff changed in turn (label, amount,
+  nullifier, bound, one byte of the proof), `HandoffMismatch` on a member's device with nothing signed; two proofs of
+  one note give two operation ids, and a member's signature over one is not taken for the other; the bound passing
+  between the first signature and the last: the last member `HandoffMismatch`, a submit after it `Expired`, the note
+  live, and a new proof lands; the holder withdrawing the note between the handoff and the last signature:
+  `HandoffMismatch`; a member whose seed holds no note: the same answers, and its requests equal for a handoff that
+  holds and one refused; the four MuSig2 and FROST kinds, `KindUnavailable`; `zether_anon_ragequit` with a group's
+  key, `Argument`. Red: the depositor's half is `Argument` for a group.
+- [ ] **Steps 2–4:** the code; green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=24b`): `group-ragequit-still-argument`, `group-ragequit-proof-not-checked` (a
+  member's device prepares without verifying the proof), `group-ragequit-bound-not-shown`,
+  `group-ragequit-musig-as-argument` (the refusal's own name lost), `group-ragequit-record-not-the-groups` (the
+  label's recorded depositor not compared with the group), each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L6 T24b: a group's ragequit`.
+
+**Closes:** a group's exit at the SDK's surface, for the two group kinds the SDK signs for. Its command's line: Task
+8. No list row moves: no call is added.
 
 ### Task 25a: The read-only reader of an entry's auditor copies, below the SDK (ABS-0016; ZTX-0032; ARCH-POS-0013)
 
@@ -1549,7 +1692,7 @@ for an auditor, and a read through the built command would use the key for a sec
 rows in the same commit; `scripts/vector_refusals.py` and its self-test, for the file's line. Nothing under
 `clients/scaas-sdk`.
 
-**Waits for:** Task 24 (one lane). Task 25 waits for it.
+**Waits for:** Task 24b (one lane). Task 25 waits for it.
 
 **Required properties:**
 
@@ -1749,7 +1892,7 @@ No two tasks of one lane run at once.
 | **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 8, 6, 7, 9, 10, 21, 22; 11, 12, 15; 17 |
 | **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13, once lane S has ended; 16 Step 2 |
 | **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20 (each from its Step 1); 14 once L3's wrappers are merged; 23 |
-| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 25a, 25 |
+| **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 24b, 25a, 25 |
 
 Every task owns its own `runs/mutants/zether-pool-l6/<n>.py` and its record. Task 1 runs before lane B starts: it
 is the one task that writes in two lanes (the library's manifest and `tests/feature_tree.rs` with the CLI's). Task
@@ -1770,7 +1913,7 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 3 | C | 2 | 19, 20; 24, 25 |
 | 19 Step 0, 20 Step 0 | C | 3; 20's after 19's | 19, 20; 24, 25 |
 | 5, 9, 10 | C | 3; one at a time, in the lane's order | 19, 20, 14; 24, 25 or 13 |
-| 4, 8 | C | 3; 24 joined into lane C | 19, 20, 14; 25a, 25 or 13 |
+| 4, 8 | C | 3; 24 joined into lane C; 8's group line: 24b joined | 19, 20, 14; 25a, 25 or 13 |
 | 6 | C | 4 and 8 (its `msig` test uses their commands); 24 joined into lane C | 19, 20, 14; 25a, 25 or 13 |
 | 7 | C | 6 | 19, 20, 14; 25a, 25 or 13 |
 | 21 | C | 7; 19 Step 0 | 19, 20, 14; 25 or 13 |
@@ -1787,7 +1930,8 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 20 | T | 19 (one file); green on the invoice's confirm, its file and the file forms after its Step 0 is joined; its Step 5 after Task 1 is joined | the two other running lanes |
 | 23 | T | 19, 20; 21 joined; its Step 5 after Task 1 is joined | the two other running lanes |
 | 24 | S | nothing of this plan; its Step 5 after Task 1 is joined (the runner) | lanes C and T |
-| 25a | S | 24 (one lane) | lanes C and T |
+| 24b | S | 24 (one lane) | lanes C and T |
+| 25a | S | 24b (one lane) | lanes C and T |
 | 25 | S | 25a | lanes C and T |
 
 Every task waits for L4 in `dev` (ZAP-0071), which it is since PR #182 (`67e74fe59`): a task's base is `dev`, no
@@ -1815,7 +1959,8 @@ back, then the points the plan found.
 - **Q3 a token fee under `--yes`:** name the fee in the script, or accepted. Until answered: accepted, as built.
 - **Q4 values longer than one argument:** a file form for a public value. **Answered for the ASP lists**
   (controller call 2026-12-13, the owner may override; review Z-6): one file per posted root's whole leaf list,
-  Task 4. For the dedications: Task 3's `EXCLUDED` row until answered.
+  Task 4. **Answered for the dedications** (controller call 2026-12-27): no file form, their calls are commands
+  (Tasks 3, 5, 9).
 - **Q5 the view key's file:** ZAP-0082 now refuses an existing path and a symlink (review Z-1), built by Task 9;
   the question left is whether an explicit option may allow overwriting.
 - **Q6 the reference string without a network:** from a file for an air-gapped machine. Until answered: nothing
@@ -1834,8 +1979,9 @@ back, then the points the plan found.
    bit. Reading B: the CLI gains a pass-through feature, on by default, and CI gains a cell without it. Task 1
    waits.
 2. **§23.9's limits against a usable CLI.** Closed for the scan: it takes the ASP lists from files (§23.9 "The ASP
-   lists", controller call 2026-12-13; review Z-6). The dedications' call stays an `EXCLUDED` row, its cost stated
-   in Task 3's commit.
+   lists", controller call 2026-12-13; review Z-6). Closed for the dedications too (controller call 2026-12-27): a
+   list is one
+   flag repeated, so their two calls are commands.
 3. **§23.8 "the three builds" against Q8.** The JS binding is one of the three; Q8 asks whether the pool is left
    out of the web build until bridge mode. Reading A (planned, Task 16 Step 2 waits): the JS build links the
    feature only on the owner's answer to Q8; the list rows of Task 13 carry the feature's guard either way.
