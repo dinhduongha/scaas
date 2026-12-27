@@ -2,7 +2,8 @@
 """Mutants of the SDK items Zether L4 left open: OPENING (MOK-0003: an `msig`'s shield to its own UA on a token with the opening),
 DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kept with), TABLE (CTR-ZTH-0034, Change of
 2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof),
-NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request).
+NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request), DECOYS (ARCH-POS-0015: the decoy list is
+one read of one block).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -220,13 +221,19 @@ TASKS["NOTHING"] = [
         "a-false-head-shown-live",
         [(NOTES, "l.entry_name(root).filter(is_head)?;", "l.entry_name(root).filter(|_| false)?;")],
         HEAD,
-        "assertion `left == right` failed: 1",
+        "assertion `left == right` failed: 1, spent false",
     ),
     (
         "a-false-head-shown-live-by-the-next-scan",
         [(NOTES, "(l.at.is_some() || l.entry.is_some_and(|(at, _)| at >= c.next))", "l.entry.is_some_and(|(at, _)| at >= c.next)")],
         HEAD,
-        "assertion `left == right` failed: 2",
+        "assertion `left == right` failed: 2, spent false",
+    ),
+    (
+        "a-stale-head-matched-by-a-spend-shown-stale",
+        [(NOTES, "                Ok(None) if is_head(&n) => st.waits(root, i),\n", "")],
+        HEAD,
+        "assertion `left == right` failed: 1, spent true",
     ),
     (
         "a-waiting-line-keeps-its-live-value",
@@ -245,6 +252,22 @@ TASKS["NOTHING"] = [
         [(CONF + "pool_read.rs", "let mut above = from.tree.next.checked_sub(1);", "let mut above = None;")],
         ABOVE,
         "record 0 at 2: taken",
+    ),
+]
+
+LINE = "clients/scaas-sdk/src/line.rs"
+TASKS["DECOYS"] = [
+    (
+        "the-count-of-the-pending-block",
+        [
+            (
+                LINE,
+                "view_at(pool, &at, g, uaCountCall { kind: PQZ_MLWE }).await?",
+                'view(pool, g, uaCountCall { kind: PQZ_MLWE }).await.map_err(|_| malformed(&at, "count"))?',
+            )
+        ],
+        sdk("--test account", "decoys_over_the_line"),
+        "3 answers of the pool",
     ),
 ]
 

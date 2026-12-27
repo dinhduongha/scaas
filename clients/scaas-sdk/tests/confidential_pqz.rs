@@ -2818,7 +2818,8 @@ async fn offchain_shared_scope_or_opening_refused() {
 
 /// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy
 /// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first). The line's `0x0142` list holds the auditor
-/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before).
+/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before). The same with one
+/// more registration waiting in the pool, its key in no block yet.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_auditor_never_a_decoy() {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
@@ -2873,8 +2874,36 @@ async fn pqz_auditor_never_a_decoy() {
             ));
         }
     }
+    let late = [0x2d; 32];
+    let waiting = vec![
+        (
+            REGISTRY.into(),
+            sel("uaCount(uint16)"),
+            format!("0x{}", n(3)),
+        ),
+        (
+            REGISTRY.into(),
+            sel("uaPage(uint16,uint256,uint256)"),
+            format!(
+                "0x{}{}{}{}{}",
+                n(32),
+                n(3),
+                word(&aud),
+                word(&oth),
+                word(&late)
+            ),
+        ),
+        (
+            REGISTRY.into(),
+            format!("{}{}", sel("pqzKeyOf(bytes32)"), word(&late)),
+            format!("0x{}{}{}{}", n(1), n(0x0c), n(0), n(1)),
+        ),
+    ];
     let cf = s.confidential();
-    for i in 0..20 {
+    for i in 0..21 {
+        if i == 20 {
+            c.lock().unwrap().pending_answers = waiting.clone();
+        }
         let r = cf
             .prepare_pqz_transfer_multi(PqzTransferMulti {
                 signer: signer(&seed, 1),

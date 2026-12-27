@@ -104,6 +104,8 @@ pub struct Chain {
     pub answers: Vec<(String, String, String)>,
     /// `eth_call` answers above the finalized block only, read before `answers` (T26 A-10: a read at the head, not the final block)
     pub head_answers: Vec<(String, String, String)>,
+    /// `eth_call` answers at `pending` alone, read before the others: what a transaction not mined yet would change
+    pub pending_answers: Vec<(String, String, String)>,
     /// `linea_estimateGas`'s answer (T26 B2-1); `None`: the chain's own `gas`, base fee and priority fee
     pub linea: Option<Value>,
     /// `eth_getLogs` answers every log, whatever the filter and the range asked (T26 B2-4)
@@ -188,6 +190,7 @@ impl Default for Chain {
             storage: HashMap::new(),
             answers: vec![],
             head_answers: vec![],
+            pending_answers: vec![],
             linea: None,
             logs_unfiltered: false,
             logs_unranged: false,
@@ -490,8 +493,9 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
             } else {
                 &[]
             };
-            if let Some((_, _, out)) = head
-                .iter()
+            let pending = c.pending_answers.iter().filter(|_| p[1] == "pending");
+            if let Some((_, _, out)) = pending
+                .chain(head)
                 .chain(&c.answers)
                 .find(|(t, d, _)| *t == to && data.starts_with(d.as_str()))
             {
