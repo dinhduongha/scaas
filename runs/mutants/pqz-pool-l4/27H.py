@@ -12,7 +12,7 @@ def _m27h(name, old, new, test=_FIRST):
 TASKS["27H"] = [
     _m27h("step-one-without-a-path-for-step-two", "    paths(Class::StepTwo, STEP_TWO, &ways)?;\n", "    let _ = paths(Class::StepTwo, STEP_TWO, &ways);\n"),
     _m27h("unfit-step-two-goes-on", "    if matches!(later, Availability::Unavailable { .. }) {\n", "    if false && matches!(later, Availability::Unavailable { .. }) {\n"),
-    _m27h("payer-over-the-cap-is-a-path", "    above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;\n", "    let _ = above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block);\n"),
+    _m27h("payer-over-the-cap-is-a-path", "    let gas = above_caps(&sdk.limits, c, regular, whole, asked, block)?;\n", "    let gas = above_caps(&sdk.limits, c, regular, whole, asked, block).unwrap_or(asked);\n"),
     _m27h(
         "one-request-after-the-proof",
         "    let s = |k: &str| out.get(k).and_then(Value::as_str).ok_or(SdkError::Internal);\n",

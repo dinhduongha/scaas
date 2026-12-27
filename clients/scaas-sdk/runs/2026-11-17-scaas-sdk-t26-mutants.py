@@ -406,7 +406,7 @@ MUTANTS = [
     ),
     (
         "B2-9: a transfer skips the receiver check",
-        [(OPS, "                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;\n                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m", "                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m")],
+        [(OPS, "                payee(&sdk, &req.chain, &req.to).await?;\n                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m", "                let kind = kind_of(&sdk, &req.chain, \"UAMetaTransfer\", token).await?;\n                let mut m")],
         T + " --test account_ops pay_to_unregistered_derived_ua",
     ),
     (
@@ -531,12 +531,12 @@ MUTANTS = [
     ),
     (
         "B2-1: no transaction row still quoted",
-        [(GAS, "    let Some(tx) = tx_gas(chain, opt_in, tables) else {\n        return Ok(None);\n    };\n    let r = lookup_in", "    let tx = tx_gas(chain, opt_in, tables).unwrap_or(TxGas { intrinsic: 21_000, per_byte: 64, from: GasFrom::Chain });\n    let r = lookup_in")],
+        [(GAS, "    let Some(tx) = tx_gas(chain, opt_in, tables) else {\n        return Ok(None);\n    };\n    let n = len.bytes(", "    let tx = tx_gas(chain, opt_in, tables).unwrap_or(TxGas { intrinsic: 21_000, per_byte: 64, standard_byte: 64, from: GasFrom::Chain });\n    let n = len.bytes(")],
         T + " --lib op::tests::no_transaction_row_no_figure",
     ),
     (
         "B2-1: the L1 component not added",
-        [(QUO, "            q.gas_limit = own.saturating_add(super::gas::with_margin(l1));", "            q.gas_limit = own.max(l1 & 0);")],
+        [(QUO, "            let l1 = l1_gas(&pool, to, data).await?;", "            let l1 = l1_gas(&pool, to, data).await? & 0;")],
         T + " --lib op::tests::in_estimate_adds_the_l1_component",
     ),
     (
