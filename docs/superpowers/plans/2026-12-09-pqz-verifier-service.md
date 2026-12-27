@@ -312,10 +312,10 @@ already rerun the service when the core moves.
 
 Each is the reading this plan builds; the ones a spec leaves open are also open points, with the other reading.
 
-1. **The record store's first adapter is SQLite**, one file, through `sqlx` at the version and features
-   `scaas-node` already pins (bundled, no extension loading), behind the record-store interface. Create-if-absent,
-   finalise-once and claim-or-compare are one statement each. The endpoints of one signer share the file. Open
-   point 5.
+1. **The record store's first adapter is SQLite**, one file, through `sqlx` at the version and features `scaas-node`
+   already pins (bundled, no extension loading), behind the record-store interface. Create-if-absent, finalise-once
+   and claim-or-compare are one statement each. The endpoints of one signer share the file. Open point 5. **2026-12-27
+   (owner):** `sqlx` is a dependency of the service's crate at the node's version, SQLite only.
 2. **The store interface (VS-0036) is written once, in `clients/scaas-rpc`,** the crate the service, the SDK and the
    node already link, under a feature its wasm32 build does not take for the `dir` adapter. L4 Task 21's "the store
    interface of VS-0036 as a client" then consumes it instead of writing a second one. Open point 4. **2026-12-27
@@ -1225,7 +1225,8 @@ entries use the lean routes.
   (VS-0018: step 7, then step 8); it signs the time of its answer plus its configured validity (VS-0004: the request's
   `verdictValidUntil`); its depth bound is 4 and its body bound has no pool term (VS-0005); it keeps the key claims in
   memory, loses them at a restart and refuses new ones at 2^18, `KEY_RECORD_FULL` (VS-0011, VS-0023: durable).
-- Still open: the sink key's expansion for a release build (open point 10).
+- The sink key's expansion for a release build comes with the second auditor's round, its core task P5 (open point
+  10).
 - A difference the lean route ends (Tasks 6, 7): for a disclosure of a leg that a taxed record lacks the built code
   answers `UNKNOWN_ENTRY`; VS-0003 says `SUBJECT_MISMATCH` at step 4 for role 2 and `STATEMENT_VIEW_REVERTED` at step
   6 for the other roles.
@@ -1256,9 +1257,9 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
    changes). (b) The service keeps its own in its crate and each client writes its own. **Settled as a controller call
    (2026-12-27):** (a), as a second trait in `clients/scaas-rpc/src/verify.rs` with the built `VerifyStore` as its
    supertrait (controller call 2).
-5. **VS-0011, "one durable record store per signer": no backend is named.** (a) SQLite, one file, the endpoints of
-   a signer on one host or one shared volume. (b) A network database as the first adapter, so endpoints on several
-   hosts share it from the start.
+5. **VS-0011, "one durable record store per signer": no backend is named.** (a) SQLite, one file, the endpoints of a
+   signer on one host or one shared volume. (b) A network database as the first adapter, so endpoints on several hosts
+   share it from the start. **Settled (owner 2026-12-27):** (a), through `sqlx` at the node's version, SQLite only.
 6. **VS-0005 and VS-0080, "with two releases of two sets served".** The build verifies one set (core-l0 CPZ-7).
    (a) One set per build stays; that pin is not built and VS-0005's "served sets" is one set. (b) One process
    serves several sets, which needs a `pqz-ffi` build of several sets: a core change, with its gate.
@@ -1273,7 +1274,11 @@ Each names the rule and two readings. The plan builds reading (a) as a controlle
 10. **VS-0018 step 7, the sink key "recomputed from the chain's sink seed".** No Rust expansion is in the tree today.
     (a) The service links the one the core or L3 builds (Task 0 (d) names it). (b) The service carries its own, pinned
     to `derive.json`. **2026-12-27:** an expansion exists in `pqzh-ligero`'s pool fixture and reaches `pqz-ffi` only
-    under `test-hooks`; a production export is a core edit (reading (a)), with its affected gate steps.
+    under `test-hooks`; a production export is a core edit (reading (a)), with its affected gate steps. **Settled
+    (controller, 2026-12-27):** the export from `pqz-ffi` is a row of the second auditor's round, its core task P5
+    ([plan](2026-12-27-second-auditor.md)), which edits the core and runs the full gate anyway; that row also opens
+    the service's check. Until it is in `dev`, Task 14 builds everything but the sink key and reports
+    `KEY_SINK_MISMATCH` as not built.
 11. **VS-0007 and VS-0020 against the code, an unknown entry.** (a) The lean routes answer `BAD_REQUEST` 400 from the
     start and the old route follows at Task 17 (a wire change, with the file). (b) The spec gains `UNKNOWN_ENTRY` and
     the code stays. **Settled (2026-12-27): (b).** One name, `UNKNOWN_ENTRY`, status 400, in VS-0020's list, on the
