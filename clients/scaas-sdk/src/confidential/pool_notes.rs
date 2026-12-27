@@ -1497,9 +1497,11 @@ pub(crate) async fn resend_opening(
     // a change paid in the pool is kept under its leaf: its position is the chain's to say
     let leaf = {
         let items = stored(&on.at).await?;
-        let c = checkpoint(&on, &items)?.ok_or(SdkError::VaultFormat)?;
-        let names = items.names()?;
-        let pages = kept_pages(&items, &names, [c.next, c.spend, c.deposit]).await?;
+        // none before the first scan: a payment kept by its position is found without it
+        let pages = match checkpoint(&on, &items)? {
+            Some(c) => kept_pages(&items, &items.names()?, [c.next, c.spend, c.deposit]).await?,
+            None => None,
+        };
         let i = usize::try_from(at).map_err(|_| SdkError::Argument)?;
         pages.and_then(|p| p.leaves.get(i).map(|w| crate::text::hex(w)))
     };

@@ -1223,12 +1223,13 @@ the word the review printed.
 `reference.salt` (this part's frame: every field but the salt, and a line that there is one) (the net, the tax
 and its class, the hidden fee, the tax account, the auditor, who can read the reference and under which key
 version, every warning) and signs, proves and sends nothing. The build takes the word from `--confirm` alone:
-without the word the review printed it is `TaxReadUnconfirmed` and nothing is proven, also under `--yes`, which
-answers the operation's confirm and never stands for the word; with it, the operation's review and quote are
-printed and asked: `n` is `NotConfirmed` with zero sends, `y` sends once. `--reported` reaches the SDK unchanged:
-it can make a read, never a value. **A reference already paid** (as built at `41467b71c`): the review prints
-`warning.paid` with the operations it names, as given, and a build under that review's word is the only one that
-passes; another payment of the reference that the review did not name is `PreparedStale` at the submit, zero sends.
+without `--confirm` it is `Argument`, with a wrong or an empty word `TaxReadUnconfirmed`, and nothing is proven,
+also under `--yes`, which answers the operation's confirm and never stands for the word; with it, the operation's
+review and quote are printed and asked: `n` is `NotConfirmed` with zero sends, `y` sends once. `--reported` reaches
+the SDK unchanged: it can make a read, never a value. **A reference already paid** (as built at `41467b71c`): the
+review prints `warning.paid` with the operations it names, as given, and a build under that review's word is the only
+one that passes; another payment of the reference that the review did not name is `PreparedStale` at the submit, zero
+sends.
 Refusals by name through the binary, each beside a call that succeeds:
 `QrSignatureInvalid` (the RPC record empty: nothing is read before it), `TX_EXCEEDS_CHAIN_LIMIT`, one name each of
 the tax rule (`TAX_…`), of the invoice (`PAY_…`) and of the read (`Qr…`), `PreparedStale`, `AuditorNotListed`,

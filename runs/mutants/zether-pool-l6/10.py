@@ -8,8 +8,8 @@ TASKS["10"] = [
         [
             (
                 _MAIN,
-                "            cx.confirm_op(&p, &quote)?;\n            let op = cx.sdk()?.op().submit(p, quote).await?;\n",
-                "            cx.confirm_op(&p, &quote)?;\n"
+                "            cx.confirm_op(&p, &quote).await?;\n            let op = cx.sdk()?.op().submit(p, quote).await?;\n",
+                "            cx.confirm_op(&p, &quote).await?;\n"
                 "            let op = match cx.sdk()?.op().submit(p.clone(), quote).await {\n"
                 "                Err(SdkError::PreparedStale) => {\n"
                 "                    let rows = p.review();\n"

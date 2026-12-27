@@ -99,13 +99,13 @@ fn get(c: &Fake, at: &str, slot: &W) -> W {
         .map_or([0; 32], |w| unhex(w).try_into().unwrap())
 }
 
-fn put_bytes(c: &Fake, slot: &W, b: &[u8]) {
-    put(c, TOKEN, slot, &be(2 * b.len() as u64 + 1));
+fn put_bytes(c: &Fake, token: &str, slot: &W, b: &[u8]) {
+    put(c, token, slot, &be(2 * b.len() as u64 + 1));
     let d = scaas_ua::keccak256(slot);
     for (i, x) in b.chunks(32).enumerate() {
         let mut w = [0; 32];
         w[..x.len()].copy_from_slice(x);
-        put(c, TOKEN, &add(&d, i as u64), &w);
+        put(c, token, &add(&d, i as u64), &w);
     }
 }
 
@@ -113,25 +113,42 @@ fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
     let data = hex(&call.abi_encode());
     let mut c = c.lock().unwrap();
     c.answers.retain(|(t, d, _)| !(t == to && *d == data));
-    c.answers.push((to.into(), data, hex(&ret)));
+    c.answers.insert(0, (to.into(), data, hex(&ret)));
 }
 
 fn account(a: u32) -> W {
     map_slot(&ua(a), &add(&ROOT, 8))
 }
 
-/// Account `a` holds `amount`.
-fn fund(c: &Fake, a: u32, amount: u64) {
+/// Account `a` holds `amount` of `token`.
+fn fund(c: &Fake, token: &str, a: u32, amount: u64) {
     let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
     let ct: Value =
         serde_json::from_str(&zether_prover::api::call("encrypt", &q).unwrap()).unwrap();
     let base = account(a);
     for (i, k) in (0..).zip(["C", "D"]) {
-        put_bytes(c, &add(&base, i), &unhex(ct[k].as_str().unwrap()));
+        put_bytes(c, token, &add(&base, i), &unhex(ct[k].as_str().unwrap()));
     }
-    let mut w = get(c, TOKEN, &add(&base, 4));
+    let mut w = get(c, token, &add(&base, 4));
     w[31] += 1;
-    put(c, TOKEN, &add(&base, 4), &w);
+    put(c, token, &add(&base, 4), &w);
+}
+
+/// The buyer holds `amount` of a pool's `token`, whose every hidden entry names the auditor.
+pub fn holds(c: &Fake, token: &str, amount: u64) {
+    let psid = zether_prover::curve::proof_system_id::<zether_prover::curve::Bls12381>();
+    put(c, token, &add(&ROOT, 6), &psid);
+    put(c, token, &add(&ROOT, 3), &be(5));
+    put_bytes(c, token, &add(&ROOT, 5), &who(AUDITOR).1);
+    let mode = zether_prover::state::LAYOUT
+        .iter()
+        .find(|r| r.0 == "auditorMode")
+        .unwrap();
+    let mut modes = get(c, token, &add(&ROOT, mode.1));
+    modes[31 - mode.3] = 1;
+    put(c, token, &add(&ROOT, mode.1), &modes);
+    fund(c, token, BUYER, amount);
+    register(c, BUYER);
 }
 
 fn register(c: &Fake, a: u32) {
@@ -146,7 +163,7 @@ fn register(c: &Fake, a: u32) {
 }
 
 /// Account `a` published version 1 of its payment KEM key: in the views a build reads and in the storage the payer's list reads.
-fn publish(c: &Fake, a: u32) {
+pub fn publish(c: &Fake, a: u32) {
     let w = wallet();
     let own = w.payment_kem_key(ua(a), 1, 1).unwrap();
     let pk = own.kem_pk();
@@ -185,13 +202,16 @@ fn publish(c: &Fake, a: u32) {
     c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
 }
 
+/// Account `a` has published no payment key.
+pub fn unpublished(c: &Fake, a: u32) {
+    let ua = B256::from(ua(a));
+    let n = U256::ZERO.abi_encode();
+    answer(c, REGISTRY, paymentKemCountCall { ua, family: 1 }, n);
+}
+
 /// The whole state on `c`: class 1 exactly 10 %, a scale of 1, a shared auditor, the buyer holding 1,000, the seller and its tax
 /// account each with a payment KEM key.
 pub fn state(c: &Fake) {
-    let mut rec = [0u8; 32];
-    (rec[29], rec[31]) = (10, 1);
-    let slot = add(&map_slot(&pad(&addr(TOKEN)), &be(8)), 1);
-    put(c, FACTORY, &slot, &rec);
     let env = ChainEnv {
         chain_uid: unhex(&uid()).try_into().unwrap(),
         registry: addr(REGISTRY),
@@ -215,8 +235,17 @@ pub fn state(c: &Fake) {
     let mut modes = [0u8; 32];
     modes[31 - 21] = 1;
     put(c, TOKEN, &ROOT, &modes);
-    put_bytes(c, &add(&ROOT, 5), &who(AUDITOR).1);
-    fund(c, BUYER, 1_000);
+    fund(c, TOKEN, BUYER, 1_000);
+    taxed(c, TOKEN);
+}
+
+/// The tax terms of `token`, a regulated Zether kind, its shared auditor's key and the parties' own.
+pub fn taxed(c: &Fake, token: &str) {
+    let mut rec = [0u8; 32];
+    (rec[29], rec[31]) = (10, 1);
+    let slot = add(&map_slot(&pad(&addr(token)), &be(8)), 1);
+    put(c, FACTORY, &slot, &rec);
+    put_bytes(c, token, &add(&ROOT, 5), &who(AUDITOR).1);
     let none = TaxTerms {
         mode: 1,
         taxRateLo: 0,
@@ -235,14 +264,14 @@ pub fn state(c: &Fake) {
         eta: 0,
         retiresAt: 0,
     };
-    answer(c, TOKEN, confTaxClassesCall {}, vec![class].abi_encode());
-    answer(c, TOKEN, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
+    answer(c, token, confTaxClassesCall {}, vec![class].abi_encode());
+    answer(c, token, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
     let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
-    answer(c, TOKEN, confFeeFloorsCall {}, floors);
-    answer(c, TOKEN, shieldScaleCall {}, U256::from(1).abi_encode());
+    answer(c, token, confFeeFloorsCall {}, floors);
+    answer(c, token, shieldScaleCall {}, U256::from(1).abi_encode());
     let seller = B256::from(ua(SELLER));
     let r = B256::from(ua(TAX)).abi_encode();
-    answer(c, TOKEN, taxAccountOfCall { seller }, r);
+    answer(c, token, taxAccountOfCall { seller }, r);
     for a in [BUYER, SELLER, TAX, RELAYER] {
         register(c, a);
     }
@@ -331,7 +360,7 @@ pub fn land(c: &Fake, a: &Value, receivers: &[u32]) -> W {
     put(c, TOKEN, &add(&at, 2), &x(&a["payId"]).try_into().unwrap());
     put(c, TOKEN, &map_slot(&r, &add(&ROOT, 10)), &pad(&blob));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
-    put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
+    put_bytes(c, TOKEN, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
         let counters = add(&account(*who), 4);
         let mut w = get(c, TOKEN, &counters);
