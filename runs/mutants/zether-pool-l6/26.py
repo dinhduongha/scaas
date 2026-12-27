@@ -67,6 +67,12 @@ TASKS["26"] = [
         "left: \"ConfirmationMissing\"",
     ),
     (
+        "cli-own-account-off-the-path",
+        [(f"{CLI}/src/main.rs", "(Some(own), false) = (own, self.session)", "(Some(own), true) = (own, self.session)")],
+        cli_test(f"{_OWN}an_account_the_path_does_not_name_is_refused_first"),
+        "NotConfirmed",
+    ),
+    (
         "cli-own-account-on-none",
         [
             (

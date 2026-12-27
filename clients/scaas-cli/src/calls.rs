@@ -1156,7 +1156,7 @@ calls! { cx;
     "confidential zether-anon-relayers" "Confidential::zether_anon_relayers" {chain: String, token: String} => js(sdk(cx)?.confidential().zether_anon_relayers(chain, token).await?);
     "confidential zether-anon-deposit-public" "Confidential::zether_anon_deposit_public" (r: ZetherAnonDepositPublic) @op => sdk(cx)?.confidential().zether_anon_deposit_public(r).await?;
     "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (mut r: ZetherAnonDepositHidden) @op => {
-        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a hidden deposit")?;
+        r.own_link = cx.own_link(r.own_account.as_ref(), "a hidden deposit").await?;
         proves(cx, &r.chain).await?;
         sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await?
     };
@@ -1169,18 +1169,18 @@ calls! { cx;
     };
     "confidential zether-anon-withdraw-relayers" "Confidential::zether_anon_withdraw_relayers" {chain: String, token: String, hidden: bool} => js(sdk(cx)?.confidential().zether_anon_withdraw_relayers(chain, token, hidden).await?);
     "confidential zether-anon-withdraw" "Confidential::zether_anon_withdraw" (mut r: ZetherAnonWithdraw) @op => {
-        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a withdrawal")?;
+        r.own_link = cx.own_link(r.own_account.as_ref(), "a withdrawal").await?;
         proves(cx, &r.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw(r).await?, of: None }
     };
     "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (mut r: ZetherAnonWithdrawHidden) @op => {
-        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a withdrawal of a hidden amount")?;
+        r.own_link = cx.own_link(r.own_account.as_ref(), "a withdrawal of a hidden amount").await?;
         proves(cx, &r.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_hidden(r).await?, of: None }
     };
     // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
     "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String, own_account: Option<String>} @op => {
-        let link = cx.confirm_link(own_account.as_ref(), &op)?;
+        let link = cx.own_link(own_account.as_ref(), &op).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, link).await?, of: Some(op) }
     };
     // the taxed payment from the pool (ZPX-0012): the build takes the review's word from `--confirm` alone
@@ -1192,7 +1192,7 @@ calls! { cx;
     "confidential zether-anon-tax-pay" "Confidential::zether_anon_tax_pay" {req: ZetherAnonTaxPay, confirm: String, asp_file: Option<Vec<String>>} @op => {
         let (mut req, files) = AspFiles::of(req, asp_file)?;
         files.told(cx)?;
-        req.own_link = cx.confirm_link(req.own_account.as_ref(), "a payment with tax")?;
+        req.own_link = cx.own_link(req.own_account.as_ref(), "a payment with tax").await?;
         proves(cx, &req.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_tax_pay(req, confirm).await?, of: None }
     };

@@ -601,6 +601,25 @@ impl Cx {
         Ok(Some(ConfirmPayerLink { payer }))
     }
 
+    /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
+    /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
+    pub async fn own_link(
+        &mut self,
+        own: Option<&String>,
+        what: &str,
+    ) -> Result<Option<ConfirmPayerLink>, Fail> {
+        if let (Some(own), false) = (own, self.session) {
+            let path = self.path_account().await?;
+            if !path.is_some_and(|p| p.eq_ignore_ascii_case(own)) {
+                return Err(Fail::cli(
+                    "Argument",
+                    "--own-account: `--path` names no `SelfRelay` of this account",
+                ));
+            }
+        }
+        self.confirm_link(own, what)
+    }
+
     /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
     /// `None`: the path names none.
     pub async fn path_account(&self) -> Result<Option<String>, Fail> {
@@ -1273,7 +1292,7 @@ pub async fn revise(
     payout: Option<String>,
     own_account: Option<String>,
 ) -> Result<Withdraw, Fail> {
-    let link = cx.confirm_link(own_account.as_ref(), &op)?;
+    let link = cx.own_link(own_account.as_ref(), &op).await?;
     let of = cx.sdk()?.op();
     match of
         .revise(op.clone(), change, payout, own_account, link)

@@ -133,6 +133,43 @@ fn no_choice_is_no_path() {
     assert_eq!(p.sent(), 0);
 }
 
+/// The account chosen is the one `--path` names: another one, or a path that names none, is refused before the link is asked and
+/// anything is read or proved. The command that goes on is `each_entry_is_sent_by_the_account_printed`'s.
+#[test]
+fn an_account_the_path_does_not_name_is_refused_first() {
+    let (mut p, own) = alone("own-path");
+    let path = p.w.base.last().unwrap().clone();
+    let other = path.replace("\"index\":0", "\"index\":1");
+    assert_ne!(other, path);
+    let mut all: Vec<(&str, Value)> = entries(&p)
+        .into_iter()
+        .filter(|(.., carried)| *carried)
+        .map(|(call, mut r, _)| {
+            r["own_account"] = json!(own);
+            (call, r)
+        })
+        .collect();
+    let scan: Value = serde_json::from_str(&scan_req(&p.w, &p.token)).unwrap();
+    let r = json!({"scan": scan, "note": {"Root": {"root": 0}}, "payment": "p-1", "valid_blocks": 128, "own_account": own,
+        "pay": {"Amounts": {"payee": hex(&party(SELLER)), "net": "500", "tax": "50", "class": 1}},
+        "reference": {"pay_no": hex(&[9; 32]), "seal": "HandedOver", "without": false}});
+    all.push(("tax-pay", json!({"req": r, "confirm": "a word"})));
+    all.push(("withdraw-next", json!({"op": "x", "own_account": own})));
+    for named in ["Gateway", &other] {
+        *p.w.base.last_mut().unwrap() = named.into();
+        let first = |o: Output, call: &str| {
+            assert_eq!(code(&o), "Argument", "{call} {named}: {}", err(&o));
+            assert!(err(&o).contains("--path"), "{call} {named}: {}", err(&o));
+            assert!(linked(&o).is_empty(), "{call} {named}: asked");
+        };
+        for (call, r) in &all {
+            first(once(&p.w, call, r, "y\ny\n"), call);
+        }
+        let revise = ["op", "revise", "--op", "x", "--own-account", &own];
+        first(p.w.run(&revise, "y\ny\n"), "revise");
+    }
+}
+
 /// The next attempt from the account: chosen by its option, asked by its link before the build; without the option no attempt.
 #[test]
 fn the_next_attempt_is_the_accounts_when_chosen() {
