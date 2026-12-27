@@ -4880,6 +4880,42 @@ class PqzPool(PR.PqzPoolRows, WalletCase):
         self.assertEqual(L.pqz_pool_spend_view_key_export(s, b"{}", out, C.byref(n)), ERR_BUFFER)
         self.assertEqual(n.value, 78_342)
 
+    def test_view_import_without_room_keeps_nothing(self):
+        # CLI-UAL-0005: the room is checked before the secret goes into the wallet's arena, which keeps it until lock()
+        w, _ = self.vhandles()
+        lib = PR._V[0]
+        v = json.loads((VEC.parent / "pqz-pool" / "viewkeys.json").read_text())
+        key = b(next(r for r in v["viewKeys"] if r["name"] == "shared/default")["bytes"])
+        body = {"ua": v["ua"], "chainUid": PR.CHAIN, "records": v["kemRecords"], "readsAgreed": True}
+        body = json.dumps(body).encode()
+
+        def used():
+            return self.ok(PR.door("counters", {}, w))["arenaUsed"]
+
+        def run(out, cap):
+            h, n = P(), sz(cap)
+            e = lib.pqz_pool_view_import(w, key, len(key), body, C.byref(h), out, C.byref(n))
+            return lib.status_name(e).decode(), h, n.value
+
+        big = C.create_string_buffer(PQZ_OUT_MAX)
+        before = used()
+        e, h, need = run(None, 0)
+        self.assertEqual((e, h.value), ("UABuffer", None))
+        self.assertGreater(need, 128)
+        self.assertEqual(used(), before, "a size query keeps no slot")
+        for out, cap, want in ((big, need - 1, "UABuffer"), (None, PQZ_OUT_MAX, "UAArgument")):
+            e, h, n = run(out, cap)
+            self.assertEqual((e, h.value, n), (want, None, need))
+            self.assertEqual(used(), before, f"{want}: no slot kept")
+        e, h, n = run(big, need)
+        self.assertEqual((e, n, len(big.value) + 1), ("UAOk", need, need))
+        self.assertIsNotNone(h.value)
+        lib.pqz_pool_view_free(h)
+        self.assertGreater(used(), before, "control: the slot of an import that fits")
+        self.assertEqual(lib.wallet_lock(w), OK)
+        e, h, _ = run(None, 0)
+        self.assertEqual((e, h.value), ("UAWalletLocked", None))
+
     def test_free_null_is_a_noop_for_the_pool(self):
         for f in (L.pqz_pool_spend_free, L.pqz_pool_view_free, L.pqz_scoped_key_free):
             f(None)

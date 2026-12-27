@@ -8,6 +8,11 @@ def _t17(name):
     return ua_test(f"--features vectors --test pqz_pool_recover -- --exact lines::{name}")
 
 
+# Codex AN-1, AN-2: an own merged hidden payout's amount, over a built withdraw
+def _w17(name):
+    return ua_test(f"--features vectors --test pqz_pool_withdraw -- --exact recovered::{name}")
+
+
 TASKS["17"] = [
     (
         "recover-first-entry-of-a-line-kept",
@@ -38,5 +43,17 @@ TASKS["17"] = [
         [(_R17, "u64::from(s.change_index) >= next_index", "u64::from(s.change_index) > next_index")],
         _t17("followed_spend_change_past_the_leaf_count_refused"),
         "count Some(1)",
+    ),
+    (
+        "recover-payout-w-verified-on-an-unknown-value",
+        [(_R17, "Paid::Is(w, n.known)", "Paid::Is(w, true)")],
+        _w17("merged_hidden_w_unverified_on_a_line_of_unknown_value"),
+        "spend, unknown true: the flag",
+    ),
+    (
+        "recover-own-payout-stepped-over",
+        [(_R17, "return Ok(Paid::Wait);", "return Ok(Paid::No);")],
+        _w17("merged_hidden_payout_without_its_words_waited_for"),
+        "unknown false: no words",
     ),
 ]
