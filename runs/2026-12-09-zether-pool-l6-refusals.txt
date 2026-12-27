@@ -1,6 +1,6 @@
 # The refusals of the Zether pool's calls through the binary `scaas` (zether-anonymity L6 Task 15; CLI-CMD-0001, CLI-SDK-0013), from the
 # tests of the tree. The codes: ZAP-0077's last column and what else the built calls return, read from the SDK's code table
-# (clients/scaas-sdk/src/error.rs, its layers' own by scaas-ua and scaas-rpc) at fcf2217a4. UNAUDITED.
+# (clients/scaas-sdk/src/error.rs, its layers' own by scaas-ua and scaas-rpc) at 6951899d1. UNAUDITED.
 # A line: command | code | exit | test | its positive control. `scaas confidential` stands before every command that names no other group, and
 # `z-` is `zether-anon-`.
 # Tests: <module>::<test> is clients/scaas-cli/tests/common/<module>_tests.rs, in the target `cli`; tax:: is the target `zether_tax`
@@ -13,22 +13,21 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list (the wrappers' record, runs/2026-12-09-zether-pool-l6-wrappers.txt);
 # no line of RFP-0008's table is theirs. What a relayer reported goes to the SDK as it was given (tax::reported_makes_a_read_never_a_value).
-# A line marked [Task 15, second part] names a test that is not in the tree yet: its refusals are read from the SDK's code alone.
 # A line marked [Task 22] or [Task 25] is lane C's to fill.
 
 ## Receiving
 z-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_request_waits_for_its_dedications | after z-dedications-confirm
-z-request | KemKeyNotOwn | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the registry's own hash of the version
-z-request, z-publish-kem | KemVersionDedicated | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the token's own version 7
+z-request | KemKeyNotOwn | 1 | refusal::a_receivers_refusals_keep_their_names | the registry's own hash of the version
+z-request, z-publish-kem | KemVersionDedicated | 1 | refusal::a_receivers_refusals_keep_their_names | the token's own version 7
 z-request on a view handle | ViewKeyCheckUnconfirmed | 1 | view_key::every_view_confirm_shows_and_refuses | after z-view-key-check-confirm
 publishing on a view handle | AnonTierRefused | - | no command that publishes takes a view handle; z-view-key-export below shows the code, confidential/pool_view_tests first_receive_on_a_view_handle_refused holds the call | -
-z-dedications-confirm | Argument (a version the registry does not list) | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the version 7 it lists
+z-dedications-confirm | Argument (a version the registry does not list) | 1 | refusal::a_receivers_refusals_keep_their_names | the version 7 it lists
 z-published-request | AnonRequestNone | 1 | read::the_other_reads_answer_by_name | deposit::a_public_deposit_pays_the_confirmed_terms, a request given
-z-published-request | AnonRequestUnverified | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | pool_receive_tests published_request_read_and_verified (the fake registry of the CLI signs no record)
+z-published-request | AnonRequestUnverified | 1 | refusal::a_receivers_refusals_keep_their_names | pool_receive_tests published_request_read_and_verified (the fake registry of the CLI signs no record)
 z-receive-next | ConfirmationMissing | 1 | receive::an_owed_step_is_asked_again_in_a_new_process | the step confirmed
 z-receive-submit | PreparedUnknown, PreparedStale | 1 | receive::a_sessions_receive_goes_on_by_its_own_confirmation | the first submit
-account review-register | GasAboveBlockShare | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the same under a larger block
-account review-register | RegistryReleaseUnsupported | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the same with paymentKemFamilies()
+account review-register | GasAboveBlockShare | 1 | refusal::a_receivers_refusals_keep_their_names | the same under a larger block: whole, or in two writes
+account review-register | RegistryReleaseUnsupported | 1 | refusal::a_receivers_refusals_keep_their_names | the same with paymentKemFamilies()
 account prepare-register | GasAboveTxCap | - | as z-withdraw's below, by the same print; account/register_tests, account/review_sends_tests every_write_of_a_review_is_held_to_both_caps | -
 
 ## Deposits
@@ -70,7 +69,7 @@ z-resend-opening | Argument | 1 | exit::a_resend_asks_first | deposit::a_public_
 z-scan with --asp-file | AspListRefused | 1 | read::an_asp_list_file_is_refused_alone | the root's own list
 z-import-opening | OpeningRefused | 1 | read::an_import_asks_the_same_whatever_it_took, view_key::a_view_handle_scans_the_pool | an opening taken
 z-audit-scan | a record's own Refused, Absent (exit 0) | 0 | read::the_other_reads_answer_by_name | the records with an amount
-z-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | [Task 15, second part: not green yet] refusal::a_receivers_refusals_keep_their_names | the list as last written
+z-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | refusal::a_receivers_refusals_keep_their_names | the list as last written
 [Task 25] the read it adds | - | lane C adds its lines | |
 
 ## Custody and view keys

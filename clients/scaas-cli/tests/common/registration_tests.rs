@@ -43,7 +43,7 @@ fn call(w: &World, call: &str, kind: u16, attrs: &str) -> Vec<String> {
     .to_vec()
 }
 
-fn review(w: &World, kind: u16, attrs: &str) -> Output {
+pub fn review(w: &World, kind: u16, attrs: &str) -> Output {
     let a = call(w, "review-register", kind, attrs);
     w.run(&a.iter().map(String::as_str).collect::<Vec<_>>(), "")
 }
