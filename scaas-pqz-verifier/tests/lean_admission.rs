@@ -246,6 +246,7 @@ fn config_without_valid_max_secs_does_not_start() {
         "sig_max",
         "record_store",
         "key_claims_max",
+        "list_max",
     ] {
         let e = starts(&without(k)).unwrap_err();
         assert!(e.contains(k), "{e}");
@@ -272,6 +273,7 @@ fn config_out_of_range_refused() {
         ("request_max_secs", vec!["60"], vec!["59"]),
         ("sig_max", vec!["7856"], vec!["7855"]),
         ("key_claims_max", vec!["1"], vec!["0"]),
+        ("list_max", vec!["1"], vec!["0"]),
     ] {
         let with = |v: &str| {
             let rest = if k == "request_max_secs" {

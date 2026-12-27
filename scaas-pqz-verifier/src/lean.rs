@@ -994,6 +994,26 @@ const LEAN: &[&str] = &["/v1/pqz-verify"];
 const OLD: &[&str] = &["/v1/pqz-verdict"];
 const BOTH: &[&str] = &["/v1/pqz-verify", "/v1/pqz-verdict"];
 
+/// VS-0034's row of the result `result`, bytes as its record keeps them, in the record's encoding.
+pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: &[u8]) -> Vec<u8> {
+    match e {
+        Encoding::Json => {
+            let head = format!(
+                r#"{{"v": 1, "requestId": "{id}", "writer": "{writer}", "expiresAt": "{expires_at}", "result": "#
+            );
+            [head.as_bytes(), result, b"}"].concat()
+        }
+        Encoding::Abi => {
+            let n = |n: u64| B256::from(U256::from(n));
+            tuple(&[Part::Dynamic(tuple(&[
+                Part::Static([n(1), id, writer, n(expires_at)].concat()),
+                // a result alone stands behind an offset word
+                Part::Dynamic(result.get(32..).unwrap_or_default().to_vec()),
+            ]))])
+        }
+    }
+}
+
 /// VS-0018's codes with the status and the routes that write each as an error body (VS-0020's last paragraph). A code of steps 5 to 9
 /// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
 /// does not hold.

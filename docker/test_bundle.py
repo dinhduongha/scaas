@@ -862,7 +862,7 @@ class VerifierImage(unittest.TestCase):
                         'registry_generation = 1\nkey_kind = "mldsa65"\nkeystore = "/nonexistent/k.json"\n'
                         'keystore_password_env = "P"\nvalid_minutes = 5\nconcurrency = 2\nqueue = 8\nrate_per_minute = 1\n'
                         'entries = ["mtxUnshield"]\nvalid_max_secs = 1200\nsig_max = 7856\n'
-                        'record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"\nkey_claims_max = 1000\n'
+                        'record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"\nkey_claims_max = 1000\nlist_max = 100\n'
                         f'[releases]\n"0x5CA5000000000000000000000000000000000002" = "{rel}"\n'
                     )
                     cfg.chmod(0o644)

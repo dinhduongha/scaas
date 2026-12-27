@@ -113,11 +113,23 @@ impl Service {
         encoding: Encoding,
         created: &watch::Sender<bool>,
     ) -> Result<Record, Refusal> {
+        self.run_from(r, encoding, None, created).await
+    }
+
+    /// The same for a copy read from the store `from`, a destination of the record from its admission on (VS-0031).
+    pub(crate) async fn run_from(
+        &self,
+        r: &Request,
+        encoding: Encoding,
+        from: Option<&str>,
+        created: &watch::Sender<bool>,
+    ) -> Result<Record, Refusal> {
         self.admit(r)?;
         let run = Run {
             service: self,
             request: r,
             encoding,
+            from,
             created,
         };
         let end = match &self.strict {
@@ -479,6 +491,7 @@ struct Run<'r> {
     service: &'r Service,
     request: &'r Request,
     encoding: Encoding,
+    from: Option<&'r str>,
     created: &'r watch::Sender<bool>,
 }
 
@@ -522,10 +535,17 @@ impl Run<'_> {
         let (s, r) = (self.service, self.request);
         let until = r.verdict_valid_until.max(r.expires_at);
         let there = s.records.create(&r.id, self.encoding, until).await;
-        if let Some(record) = there.map_err(store_fault)? {
+        let there = there.map_err(store_fault)?;
+        if there.is_none() {
+            self.created.send_replace(true);
+        }
+        if let Some(store) = self.from {
+            let added = s.records.add_destination(&r.id, store).await;
+            added.map_err(store_fault)?;
+        }
+        if let Some(record) = there {
             return Ok(Some(End::Known(record)));
         }
-        self.created.send_replace(true);
         let Some(q) = &s.quota else { return Ok(None) };
         let Err(code) = q.quota(&r.subject, r, &r.id).await else {
             return Ok(None);

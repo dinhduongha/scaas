@@ -13,6 +13,7 @@ mod checks;
 pub mod http;
 mod key;
 pub mod lean;
+pub mod mailbox;
 pub mod records;
 #[cfg(test)]
 mod wire;
@@ -26,7 +27,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use alloy::primitives::hex;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::{Eip712Domain, SolCall, SolInterface, SolStruct, SolValue};
+use anyhow::Context;
 use pqz_ffi::stmt::{self, Form};
+use scaas_rpc::verify_store::{Dir, StoreLimits};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
@@ -192,6 +195,14 @@ pub struct Config {
     pub record_store: PathBuf,
     /// how many PQZ keys that store holds (VS-0011); at the bound a new key is `KEY_RECORD_FULL`
     pub key_claims_max: u64,
+    /// how many rows of one listing of a store are read (VS-0036); the ones over it wait
+    pub list_max: u32,
+    /// the pause between two passes over one store, and between two passes of the records (VS-0019)
+    #[serde(default = "default_poll_ms")]
+    pub poll_ms: u64,
+    /// the mailbox (VS-0030): each store by a name of its own, which the records keep as a destination; none by default
+    #[serde(default)]
+    pub mailbox: BTreeMap<String, MailboxConfig>,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
     /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
@@ -199,6 +210,14 @@ pub struct Config {
     /// block, by hash, before the proof is checked)
     #[serde(default)]
     pub rpc_policy: RpcPolicy,
+}
+
+/// A store by its adapter (VS-0036).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "adapter", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MailboxConfig {
+    /// rows as files in a directory local processes share: its permissions are its only credentials
+    Dir { path: PathBuf },
 }
 
 /// The chain reads' policy (CLI-RPC-0012).
@@ -224,6 +243,10 @@ fn default_sync_wait_ms() -> u64 {
 
 fn default_result_keep_secs() -> u64 {
     86_400
+}
+
+fn default_poll_ms() -> u64 {
+    2_000
 }
 
 fn default_password_env() -> String {
@@ -315,6 +338,26 @@ impl Config {
         }
     }
 
+    /// The stores of the mailbox, opened. A store takes a request row as far ahead as the service takes a request.
+    pub fn stores(&self) -> anyhow::Result<Vec<mailbox::Store>> {
+        let limits = StoreLimits {
+            request_json: lean::row_limit(lean::Encoding::Json, self.sig_max as usize),
+            request_abi: lean::row_limit(lean::Encoding::Abi, self.sig_max as usize),
+            request_max_secs: self.request_max_secs,
+            clock: Arc::new(system_clock),
+        };
+        let open = |(name, m): (&String, &MailboxConfig)| {
+            let MailboxConfig::Dir { path } = m;
+            let dir = Dir::open(path, limits.clone());
+            let dir = dir.with_context(|| format!("mailbox {name}: {}", path.display()))?;
+            Ok(mailbox::Store {
+                name: name.clone(),
+                at: Arc::new(dir),
+            })
+        };
+        self.mailbox.iter().map(open).collect()
+    }
+
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let c: Self = toml::from_str(s)?;
         // normal mode (VS-0014): checked here, before the key is read, any RPC asked or the listener bound
@@ -376,6 +419,8 @@ impl Config {
             lean::SIG_MAX_LEAST
         );
         anyhow::ensure!(c.key_claims_max >= 1, "key_claims_max: at least 1");
+        anyhow::ensure!(c.list_max >= 1, "list_max: at least 1");
+        anyhow::ensure!(c.poll_ms >= 1, "poll_ms: at least 1");
         Ok(c)
     }
 }
@@ -1286,6 +1331,9 @@ pub struct Service {
     key_claims_max: u64,
     result_keep_secs: u64,
     quota: Option<Arc<dyn Quota>>,
+    sig_max: usize,
+    list_max: usize,
+    stores: Vec<mailbox::Store>,
     answers: Mutex<checks::Answers>,
 }
 
@@ -1567,6 +1615,9 @@ impl Service {
             records: Arc::new(records::Sqlite::open(&cfg.record_store)),
             key_claims_max: cfg.key_claims_max,
             result_keep_secs: cfg.result_keep_secs,
+            sig_max: cfg.sig_max as usize,
+            list_max: cfg.list_max as usize,
+            stores: Vec::new(),
             quota: None,
             answers: Mutex::new(checks::Answers::new(CACHE_MAX)),
         })
@@ -1576,6 +1627,16 @@ impl Service {
     pub fn with_records(mut self, records: Arc<dyn records::RecordStore>) -> Self {
         self.records = records;
         self
+    }
+
+    /// The service with the stores `stores` as its mailbox.
+    pub fn with_stores(mut self, stores: Vec<mailbox::Store>) -> Self {
+        self.stores = stores;
+        self
+    }
+
+    pub fn stores(&self) -> &[mailbox::Store] {
+        &self.stores
     }
 
     /// The service with a quota; without one every request is admitted.
@@ -2426,7 +2487,7 @@ mod tests {
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
                  registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
-                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\nrecord_store = \"r.sqlite\"\nkey_claims_max = 1\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\nrecord_store = \"r.sqlite\"\nkey_claims_max = 1\nlist_max = 100\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)
             )

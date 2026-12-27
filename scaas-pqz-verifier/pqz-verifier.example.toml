@@ -82,8 +82,20 @@ record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"
 # required: how many PQZ keys the store holds. Nothing is evicted and a restart frees nothing: at the bound a request that
 # names a new key is KEY_RECORD_FULL and one that names known keys still passes; raise it to go on (about 100 B a key)
 key_claims_max = 1000000
+# required, whether or not a mailbox is configured: how many request rows of one listing of a store are read; the rows over it
+# wait until earlier ones expire or are deleted
+list_max = 100
+# the pause between two passes over one store, and between two passes of the records' own work (default 2000)
+poll_ms = 2000
 
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start
 [releases]
 "0x0000000000000000000000000000000000000000" = "n2304-kmax4096"
+
+# the mailbox (VS-0030), none by default: stores whose request rows this service answers, beside its direct routes. The name is
+# yours and stays: the record store keeps it for what it still owes the store. The one adapter built is `dir`: rows as files in a
+# directory that processes of this machine share, its permissions its only credentials
+# [mailbox.local]
+# adapter = "dir"
+# path = "/var/lib/scaas-pqz-mailbox"

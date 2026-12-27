@@ -468,6 +468,7 @@ def verifier_toml(st, port=8547, chain_id=None, release_set=None, host="0.0.0.0"
             "sig_max = 7856",
             'record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"',
             "key_claims_max = 1000",
+            "list_max = 100",
             "[releases]",
             f'"{rel}" = "{release_set or SET}"',
             "",

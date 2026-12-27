@@ -33,6 +33,7 @@ valid_max_secs = 1200
 sig_max = 7856
 record_store = "unused-in-tests.sqlite"
 key_claims_max = 1000
+list_max = 100
 {extra}
 [releases]
 "0x5CA5000000000000000000000000000000000002" = "{set}"

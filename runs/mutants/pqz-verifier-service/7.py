@@ -12,8 +12,8 @@ def _m(name, old, new, test, path=_C, target="lean_checks"):
 TASKS["7"] = [
     _m(
         "hook-called-on-a-repeat",
-        "        if let Some(record) = there.map_err(store_fault)? {\n",
-        "        if let Some(record) = there.map_err(store_fault)? {\n"
+        "        if let Some(record) = there {\n",
+        "        if let Some(record) = there {\n"
         "            if let Some(q) = &s.quota {\n"
         "                let _ = q.quota(&r.subject, r, &r.id).await;\n"
         "            }\n",
