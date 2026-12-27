@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The wasm-bindgen exports of feature `wasm` (spec §16.4): see the parent module.
 #![allow(clippy::too_many_arguments)]
+#[cfg(feature = "zether-anon")]
+use super::custody;
 #[cfg(feature = "account")]
 #[allow(unused_imports)]
 use crate::account::{msig::*, smart::*, *};
@@ -38,6 +40,8 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 #[allow(unused_imports)]
 use serde_json::Value;
+#[cfg(feature = "zether-anon")]
+use std::any::{Any, TypeId};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
@@ -141,6 +145,12 @@ pub trait LiftHandle {
 impl<T: 'static> LiftHandle for W<Arc<T>> {
     type Out = Arc<T>;
     fn lift(&self, v: JsValue) -> Result<Arc<T>, SdkError> {
+        // an imported view key is a pool handle (custody.rs), every other object a number of the table the copy calls read
+        #[cfg(feature = "zether-anon")]
+        if TypeId::of::<T>() == TypeId::of::<ZetherAnonViewKey>() {
+            let v: Box<dyn Any> = Box::new(custody::view(&from_js::<String>(v)?)?);
+            return v.downcast().map(|v| *v).map_err(|_| SdkError::Internal);
+        }
         super::get(from_js::<u32>(v)?).ok_or(SdkError::Argument)
     }
 }
@@ -175,6 +185,10 @@ pub trait LowerHandle {
 impl<T: 'static> LowerHandle for W<Arc<T>> {
     type In = Arc<T>;
     fn lower(&self, v: Arc<T>) -> Result<JsValue, JsValue> {
+        #[cfg(feature = "zether-anon")]
+        if let Some(v) = (&v as &dyn Any).downcast_ref::<Arc<ZetherAnonViewKey>>() {
+            return Ok(custody::put_view(v.clone()).map_err(err)?.into());
+        }
         Ok(super::put(v).into())
     }
 }
@@ -209,9 +223,30 @@ impl<T: Serialize> LowerSerde for &W<T> {
     }
 }
 
-/// A view key's bytes (CLI-SDK-0002).
+/// The list's name of a view key's bytes: here a pool handle (custody.rs), never the number of an ordinary secret, so no copy
+/// call takes it (CLI-SDK-0002).
 #[cfg(feature = "zether-anon")]
-pub type PoolKeyBytes = Arc<SecretBytes>;
+pub enum PoolKeyBytes {}
+#[cfg(feature = "zether-anon")]
+pub trait LiftPoolKey {
+    fn lift(&self, v: JsValue) -> Result<Arc<SecretBytes>, SdkError>;
+}
+#[cfg(feature = "zether-anon")]
+impl LiftPoolKey for W<PoolKeyBytes> {
+    fn lift(&self, v: JsValue) -> Result<Arc<SecretBytes>, SdkError> {
+        custody::key_bytes(&from_js::<String>(v)?)
+    }
+}
+#[cfg(feature = "zether-anon")]
+pub trait LowerPoolKey {
+    fn lower(&self, v: Arc<SecretBytes>) -> Result<JsValue, JsValue>;
+}
+#[cfg(feature = "zether-anon")]
+impl LowerPoolKey for W<PoolKeyBytes> {
+    fn lower(&self, v: Arc<SecretBytes>) -> Result<JsValue, JsValue> {
+        Ok(custody::put_export(v).map_err(err)?.into())
+    }
+}
 
 /// The module objects and their calls from the one list: each call a method returning a `Promise` (the page's event loop runs
 /// the SDK, spec §14), one `impl` block per call so that its `cfg` applies before wasm-bindgen reads it.
@@ -240,8 +275,8 @@ macro_rules! wasm_surface {
                     pub fn $f(&self, $($a: JsValue),*) -> Promise {
                         let m = self.m.clone();
                         future_to_promise(async move {
-                            $( let $a: $t = (&W::<$t>(PhantomData)).lift($a).map_err(err)?; )*
-                            let r: $r = m.$f($($a),*).await.map_err(err)?;
+                            $( let $a = (&W::<$t>(PhantomData)).lift($a).map_err(err)?; )*
+                            let r = m.$f($($a),*).await.map_err(err)?;
                             (&W::<$r>(PhantomData)).lower(r)
                         })
                     }
@@ -379,17 +414,88 @@ free! {
     fn seed_backup_verify(b: Arc<SeedBackup>, answers: Arc<SecretBytes>) -> bool = b.verify(answers);
 }
 
-/// The SDK's wasm linear memory (a page's script can read it anyway): for a check that a secret leaves no copy there, as the
-/// smoke does after `secret_read` (spec §16.4, review B3).
+/// Drops the binding's reference of a handle, a pool's among them (a secret's last one zeroes it); whether it was held.
 #[wasm_bindgen]
-pub fn wasm_memory() -> JsValue {
-    wasm_bindgen::memory()
+pub fn release(handle: JsValue) -> bool {
+    #[cfg(feature = "zether-anon")]
+    if let Some(id) = handle.as_string() {
+        return custody::release(&id);
+    }
+    from_js::<u32>(handle).is_ok_and(super::release_handle)
 }
 
-/// Drops the binding's reference of a handle (a secret's last one zeroes it); whether it was held.
+/// A JS object of `fields`; bytes are a `Uint8Array` of its own, never a view of the wasm memory.
+#[cfg(feature = "zether-anon")]
+fn record<const N: usize>(fields: [(&str, JsValue); N]) -> Result<JsValue, JsValue> {
+    let o = js_sys::Object::new();
+    for (k, v) in fields {
+        Reflect::set(&o, &JsValue::from_str(k), &v)?;
+    }
+    Ok(o.into())
+}
+
+/// Starts a single-use receive session for the view key of the pool `family` (`zether`): `{ session, kemPk }`, the public
+/// key for the exporting device to take from this device's screen (CLI-SDK-0002).
+#[cfg(feature = "zether-anon")]
 #[wasm_bindgen]
-pub fn release(handle: u32) -> bool {
-    super::release_handle(handle)
+pub fn pool_receive_start(family: &str) -> Result<JsValue, JsValue> {
+    let (session, kem_pk) = custody::receive(family).map_err(err)?;
+    let kem_pk = Uint8Array::from(kem_pk.as_slice());
+    record([("session", session.into()), ("kemPk", kem_pk.into())])
+}
+
+/// The user confirmed (`confirmed`) that the export `key` goes to the recipient `kem_pk` shown: the approval of one
+/// [`pool_seal`] of this pair. Declined: `Argument`.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+pub fn pool_export_approve(key: &str, kem_pk: &[u8], confirmed: bool) -> Result<String, JsValue> {
+    custody::approve(key, kem_pk, confirmed).map_err(err)
+}
+
+/// The export `key` sealed to `kem_pk` under `approval`, spent by this call: `{ version, scheme, mlkemCt, x25519Eph,
+/// ciphertext }`, all that is delivered. `Argument`: another export or recipient than the approval's, or a spent one.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+pub fn pool_seal(approval: &str, key: &str, kem_pk: &[u8]) -> Result<JsValue, JsValue> {
+    let s = custody::seal_export(approval, key, kem_pk).map_err(err)?;
+    let bytes = |b: &[u8]| JsValue::from(Uint8Array::from(b));
+    record([
+        ("version", s.version.into()),
+        ("scheme", s.scheme.into()),
+        ("mlkemCt", bytes(&s.mlkem_ct)),
+        ("x25519Eph", bytes(&s.x25519_eph)),
+        ("ciphertext", bytes(&s.ciphertext)),
+    ])
+}
+
+/// The most bytes a sealed view key's ciphertext has.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+pub fn pool_ciphertext_max() -> u32 {
+    u32::try_from(custody::CIPHERTEXT_MAX).unwrap_or(0)
+}
+
+/// Opens a seal on `session`, spent by this call: the handle the view-key import takes. The package's entry
+/// (bindings/js/web/index.js) puts its own call of this name, which checks every length before the glue copies a field, in
+/// front of this one.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+pub fn pool_receive_open(
+    session: &str,
+    version: u8,
+    scheme: u8,
+    mlkem_ct: &[u8],
+    x25519_eph: &[u8],
+    ciphertext: &[u8],
+) -> Result<String, JsValue> {
+    custody::open(session, version, scheme, mlkem_ct, x25519_eph, ciphertext).map_err(err)
+}
+
+/// Ends a receive session without an attempt; whether it was live.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+pub fn pool_receive_end(session: &str) -> bool {
+    custody::end(session)
 }
 
 /// The copy call in (spec §5, §16.4): `bytes` into secret `handle` (its length exactly), then `bytes` zeroed; `Argument`
