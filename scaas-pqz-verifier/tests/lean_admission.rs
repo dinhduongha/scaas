@@ -241,7 +241,12 @@ fn starts(config: &str) -> Result<Config, String> {
 #[test]
 fn config_without_valid_max_secs_does_not_start() {
     assert!(starts(&CONFIG).is_ok());
-    for k in ["valid_max_secs", "sig_max"] {
+    for k in [
+        "valid_max_secs",
+        "sig_max",
+        "record_store",
+        "key_claims_max",
+    ] {
         let e = starts(&without(k)).unwrap_err();
         assert!(e.contains(k), "{e}");
     }
@@ -266,6 +271,7 @@ fn config_out_of_range_refused() {
         ("valid_max_secs", vec!["60", "3600"], vec!["59", "3601"]),
         ("request_max_secs", vec!["60"], vec!["59"]),
         ("sig_max", vec!["7856"], vec!["7855"]),
+        ("key_claims_max", vec!["1"], vec!["0"]),
     ] {
         let with = |v: &str| {
             let rest = if k == "request_max_secs" {

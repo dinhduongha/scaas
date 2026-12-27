@@ -943,6 +943,8 @@ rate_per_minute = 1000
 entries = ["mtxUnshield"]
 valid_max_secs = 1200
 sig_max = 7856
+record_store = "unused-in-tests.sqlite"
+key_claims_max = 1000
 [releases]
 "{release}" = "{set}"
 "#,
@@ -1491,6 +1493,8 @@ rate_per_minute = {}
 entries = ["mtxUnshield"]
 valid_max_secs = 1200
 sig_max = 7856
+record_store = "unused-in-tests.sqlite"
+key_claims_max = 1000
 [releases]
 {releases}"#,
         c.bind,

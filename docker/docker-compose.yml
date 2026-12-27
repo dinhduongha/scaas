@@ -80,6 +80,8 @@ services:
         target: /etc/scaas-pqz-verifier/pqz-verifier.toml
         read_only: true
         bind: { create_host_path: false }
+      # record_store: the verifier's own volume, which outlives the container (VS-0011)
+      - verifier-store:/var/lib/scaas-pqz-verifier
     secrets:
       - verifier_keystore
       - verifier_password
@@ -122,6 +124,7 @@ secrets:
 
 volumes:
   node-store: {}
+  verifier-store: {}
 
 networks:
   bundle: {}

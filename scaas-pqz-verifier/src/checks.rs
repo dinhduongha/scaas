@@ -2,19 +2,22 @@
 //! The checks of VS-0018 on a request of the lean routes, in their order; the first failure answers its code. Lean (owner
 //! 2026-12-01): what the token's own entry refuses is not checked here. UNAUDITED.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::OnceLock;
 
-use alloy::primitives::{keccak256, Address, B256, U256};
+use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::{SolCall, SolError, SolValue};
 use pqz_ffi::stmt::{self, Form};
 
-use crate::abi::{known_revert, IPqzToken, IUARegistry, PqzVerifyConfig};
+use crate::abi::{known_revert, IPqzToken, IUARegistry, PqzVerdict, PqzVerifyConfig};
 use crate::chain::ChainError;
-use crate::lean::{not_served, Request};
+use crate::lean::{not_served, result_abi, result_json, Encoding, Outcome, Request};
+use crate::records::{Claim, Record};
 use crate::{
-    agree, chain_refusal, leg_owner, on_nodes, refuse, At, DisclosureArgs, Pass, Plan, Refusal,
-    Service, Token,
+    agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse, At,
+    DisclosureArgs, Pass, Plan, Refusal, Scope, Service, Token, Word, READS_DONE, VALID,
 };
 
 /// `expiresAt` is a multiple of this (VS-0004).
@@ -96,28 +99,61 @@ impl Service {
         Ok(())
     }
 
-    /// The checks in their order, as far as they are built: steps 2 to 4. One node at one block, named by its hash under both
-    /// policies.
-    pub async fn check(&self, r: &Request) -> Result<(), Refusal> {
+    /// The nine checks of VS-0018 after the decode, and the record they end in. `Err`: refused at steps 2 to 4, or unable to reach
+    /// step 5, and kept nowhere. `Ok`: the request's record, final; still pending only when another run of the signer works on it.
+    pub async fn run(&self, r: &Request, encoding: Encoding) -> Result<Record, Refusal> {
         self.admit(r)?;
-        match &self.strict {
-            None => on_nodes(&*self.chain, true, |at| self.admitted(at, r)).await,
-            Some(pool) => agree(&*self.chain, pool, self.registry, &OnLean(self, r)).await,
+        let run = Run {
+            service: self,
+            request: r,
+            encoding,
+            created: OnceLock::new(),
+        };
+        let end = match &self.strict {
+            None => on_nodes(&*self.chain, true, |at| run.pass(at)).await,
+            Some(pool) => agree(&*self.chain, pool, self.registry, &run).await,
+        };
+        let outcome = match end {
+            Ok(End::Known(record)) => return Ok(record),
+            Ok(End::Final(outcome)) => outcome,
+            Err(e) if run.created.get().is_none() => return Err(e),
+            Err(e) => Outcome::refusal(e.error, &e.detail),
+        };
+        self.finalise(r.id, encoding, &outcome).await?;
+        let record = self.records.get(&r.id).await.map_err(store_fault)?;
+        record.ok_or_else(|| refuse("VERIFIER_FAULT", "the record store: the record is gone"))
+    }
+
+    /// Makes the record `id` final, unless it is: a final record never changes.
+    async fn finalise(&self, id: B256, encoding: Encoding, o: &Outcome) -> Result<(), Refusal> {
+        let mut result = written(encoding, id, self.ua, o);
+        if result.len() > RESULT_MAX {
+            let too_large = Outcome::refusal("RESULT_TOO_LARGE", "over 64 KiB in its encoding");
+            result = written(encoding, id, self.ua, &too_large);
         }
+        let done = self.records.finalise(&id, &result).await;
+        done.map(|_| ()).map_err(store_fault)
     }
 
-    async fn admitted(&self, at: At<'_>, r: &Request) -> Result<(), Refusal> {
-        self.steps(at, r).await.map_err(node_fault)
+    /// The records' own work (VS-0023): a record still pending at the later of its request's expiries is `VERIFIER_FAULT`, whoever
+    /// created it; a final one past its retention is deleted.
+    pub async fn upkeep(&self) -> anyhow::Result<()> {
+        let now = (self.clock)();
+        for (id, encoding) in self.records.overdue(now).await? {
+            let lost = Outcome::refusal("VERIFIER_FAULT", "its work did not end in time");
+            let result = written(encoding, id, self.ua, &lost);
+            self.records.finalise(&id, &result).await?;
+        }
+        self.records.expire(now, self.result_keep_secs).await
     }
 
-    async fn steps(&self, at: At<'_>, r: &Request) -> Result<(), Refusal> {
-        let (token, cfg) = self.released(at, r).await?;
-        self.party(at, r, &token, &cfg).await?;
-        self.authorized(at, r).await
+    /// The record of `id`, whoever asks (VS-0021).
+    pub async fn record(&self, id: &B256) -> Result<Option<Record>, Refusal> {
+        self.records.get(id).await.map_err(store_fault)
     }
 
     /// Step 3: the token, a proxy of a configured release over the pinned registry; its class; the entry's proof system.
-    async fn released(&self, at: At<'_>, r: &Request) -> Result<(Token, PqzVerifyConfig), Refusal> {
+    async fn released(&self, at: At<'_>, r: &Request) -> Result<Released, Refusal> {
         let (st, tax) = (&r.statement[..], r.op.plan.tax());
         let token = self.token(at, r.token).await?;
         let cfg = self
@@ -136,7 +172,7 @@ impl Service {
         }
         // a token without the taxed payment has no tax id: its revert is the request's, which named the entry
         let id = self.proof_system(at, &token, &cfg, tax).await;
-        let (_, want) = if tax {
+        let (psid, want) = if tax {
             id.map_err(by_request("PROOF_SYSTEM"))?
         } else {
             id?
@@ -145,19 +181,13 @@ impl Service {
             let what = "word 1 of the statement is not the token's tax id";
             return Err(refuse("PROOF_SYSTEM", what));
         }
-        Ok((token, cfg))
+        Ok(Released { token, cfg, psid })
     }
 
     /// Step 4, first half: the subject is the entry's party (VS-0003), read from the statement or from the chain, never believed.
-    async fn party(
-        &self,
-        at: At<'_>,
-        r: &Request,
-        t: &Token,
-        cfg: &PqzVerifyConfig,
-    ) -> Result<(), Refusal> {
+    async fn party(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
         let party = match &r.op.plan {
-            Plan::Disclose(d) => self.discloser(at, r, t, cfg.pqzOpening, d).await?,
+            Plan::Disclose(d) => self.discloser(at, r, t, d).await?,
             p if p.debit() => Some(B256::from_slice(&r.statement[160..192])),
             _ => return Err(not_served(r.op.entry)),
         };
@@ -174,11 +204,10 @@ impl Service {
         &self,
         at: At<'_>,
         r: &Request,
-        t: &Token,
-        opening: bool,
+        t: &Released,
         d: &DisclosureArgs,
     ) -> Result<Option<B256>, Refusal> {
-        let role = r.op.subject_role;
+        let (role, opening, t) = (r.op.subject_role, t.cfg.pqzOpening, &t.token);
         // an opening token has one kind, `SENDER_S`, which every holder of the leg's seed proves
         let fits = if opening {
             d.kind == 0
@@ -247,6 +276,117 @@ impl Service {
             Err(e) => Err(chain_refusal("requireAuthorized", e)),
         }
     }
+
+    /// Step 6: the token's own view builds the statement from `op` at the pinned block, byte for byte the request's. For a payment the
+    /// view first runs the landing's checks of the named auditor, and its refusal there is answered by the contract's name.
+    async fn rebuilt(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
+        let view = r.op.plan.view(r.op.binding);
+        let asked = at.chain.call(at.node, at.block, t.token.at, view.into());
+        let out = asked.await.map_err(|e| match e {
+            ChainError::Revert(d) => {
+                let named = r.op.plan.named().and_then(|_| auditor_refusal(&d));
+                named.unwrap_or_else(|| refuse("STATEMENT_VIEW_REVERTED", d.to_string()))
+            }
+            e => chain_refusal("statement view", e),
+        })?;
+        let rebuilt = Bytes::abi_decode(&out)
+            .map_err(|e| refuse("CHAIN_READ_FAILED", format!("statement view: {e}")))?;
+        if rebuilt != r.statement {
+            let what = "the token's view builds other bytes at the pinned block";
+            return Err(refuse("STATEMENT_MISMATCH", what));
+        }
+        Ok(())
+    }
+
+    /// Step 7: every key the statement names is its owner's, proven (CTR-PQZ-0030), and claimed for that owner and version in the
+    /// signer's record store before anything is signed.
+    async fn keys_held(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
+        let (st, plan) = (&r.statement[..], &r.op.plan);
+        let scope = Some(t.scope());
+        let named = by_request("KEY_NOT_STORED");
+        let keys = self.named_keys(at, plan, st, &t.token, scope, t.cfg.pqzOpening);
+        let keys = keys.await.map_err(|e| match e.error {
+            // the view answered for a leg or a copy that the entry's own bytes lack
+            "UNKNOWN_ENTRY" => refuse("STATEMENT_VIEW_REVERTED", e.detail),
+            _ => named(e),
+        })?;
+        for (ua, version, offset) in keys {
+            let pk = &st[offset..offset + stmt::PK_BYTES];
+            let checked = self.check_key(at, ua, scope, version, pk, true);
+            checked.await.map_err(&named)?;
+            if at.reads_only {
+                continue;
+            }
+            let (h, max) = (pqz_key_hash(pk), self.key_claims_max);
+            let claim = self.records.claim(&h, &ua, version, max).await;
+            match claim.map_err(store_fault)? {
+                // passed and claimed: known from here on, and to the old route too; the bound is the claims' own
+                Claim::Held => match self.remember(ua, Some(t.scope().at), version, h) {
+                    Err(e) if e.error != "KEY_RECORD_FULL" => return Err(e),
+                    _ => {}
+                },
+                Claim::Elsewhere(u, v) => {
+                    let what = format!("key {h} is {u}'s version {v} here");
+                    return Err(refuse("KEY_OWNED_ELSEWHERE", what));
+                }
+                Claim::Full => {
+                    let what = "the key claims are at key_claims_max";
+                    return Err(refuse("KEY_RECORD_FULL", what));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Steps 8 and 9: the proof, over the token's own framing; then the verdict, its words the request's and the token's.
+    async fn verdict_of(&self, at: At<'_>, r: &Request, t: &Released) -> Result<Outcome, Refusal> {
+        if at.reads_only {
+            return Err(refuse(READS_DONE, ""));
+        }
+        let (op, st) = (r.op.plan.op(), &r.statement[..]);
+        let of = (t.psid, op, keccak256(st), keccak256(&r.proof));
+        let kept = self.answers.lock().unwrap().get(&of);
+        let answer = match kept {
+            Some(answer) => answer,
+            None => {
+                let answer = self.precompile(stmt::input(op, st, &r.proof)).await?;
+                self.answers.lock().unwrap().keep(of, answer);
+                answer
+            }
+        };
+        if answer != VALID {
+            return Err(refuse("VERDICT_ZERO", "the proof is not accepted"));
+        }
+        let verdict = PqzVerdict {
+            token: t.token.at,
+            chainId: r.chain_id,
+            proofSystemId: t.psid,
+            statementHash: of.2,
+            proofHash: of.3,
+            pqzVerifierEpoch: r.pqz_verifier_epoch,
+            validUntil: r.verdict_valid_until,
+        };
+        let sig = self.sign_verdict(&verdict)?;
+        Ok(Outcome::Verdict {
+            verdict,
+            key_data: sig.key_data,
+            signature: sig.signature,
+        })
+    }
+}
+
+/// What step 3 leaves for the steps after it, at the same block.
+struct Released {
+    token: Token,
+    cfg: PqzVerifyConfig,
+    /// the token's proof system of the entry: the taxed payment's own for it (VS-0010)
+    psid: B256,
+}
+
+impl Released {
+    fn scope(&self) -> Scope {
+        Scope::of(&self.cfg, self.token.at)
+    }
 }
 
 /// `e` of a read that takes a word of the request: a revert without data, or by an error the contracts declare, is the request's
@@ -274,16 +414,110 @@ fn entry_ref_of(chain_id: u64, chain_uid: B256, token: Address, from: B256, coun
     keccak256((tag, id, chain_uid, token, from, U256::from(counter)).abi_encode())
 }
 
-/// A lean request's pass.
-struct OnLean<'s, 'r>(&'s Service, &'r Request);
+fn store_fault(e: anyhow::Error) -> Refusal {
+    tracing::error!("the record store: {e:#}");
+    refuse("VERIFIER_FAULT", "the record store")
+}
 
-impl Pass for OnLean<'_, '_> {
-    type Out = ();
+/// The most a result is in its record's encoding (VS-0034).
+const RESULT_MAX: usize = 64 * 1024;
+
+fn written(encoding: Encoding, id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
+    match encoding {
+        Encoding::Json => result_json(id, writer, o).into_bytes(),
+        Encoding::Abi => result_abi(id, writer, o),
+    }
+}
+
+/// What a proof check's answer is kept under: the proof system, the op byte, the statement's hash and the proof's.
+type Proved = (B256, u8, B256, B256);
+
+/// The proof checks' answers (VS-0018 step 8), in memory: full, they start over, and a miss costs one check.
+pub(crate) struct Answers {
+    kept: HashMap<Proved, Word>,
+    max: usize,
+}
+
+impl Answers {
+    pub fn new(max: usize) -> Self {
+        let kept = HashMap::new();
+        Self { kept, max }
+    }
+    fn get(&self, of: &Proved) -> Option<Word> {
+        self.kept.get(of).copied()
+    }
+    fn keep(&mut self, of: Proved, answer: Word) {
+        if self.kept.len() >= self.max {
+            self.kept.clear();
+        }
+        self.kept.insert(of, answer);
+    }
+}
+
+/// Where a pass ends that no refusal stopped.
+enum End {
+    /// a request with a record already: its answer, nothing checked again
+    Known(Record),
+    Final(Outcome),
+}
+
+/// One request's run over the nodes: its passes share the record they created.
+struct Run<'r> {
+    service: &'r Service,
+    request: &'r Request,
+    encoding: Encoding,
+    created: OnceLock<()>,
+}
+
+impl Pass for Run<'_> {
+    type Out = End;
     fn run<'a>(
         &'a self,
         at: At<'a>,
-    ) -> Pin<Box<dyn Future<Output = Result<(), Refusal>> + Send + 'a>> {
-        Box::pin(self.0.admitted(at, self.1))
+    ) -> Pin<Box<dyn Future<Output = Result<End, Refusal>> + Send + 'a>> {
+        Box::pin(self.pass(at))
+    }
+}
+
+impl Run<'_> {
+    async fn pass(&self, at: At<'_>) -> Result<End, Refusal> {
+        self.steps(at).await.map_err(node_fault)
+    }
+
+    async fn steps(&self, at: At<'_>) -> Result<End, Refusal> {
+        let (s, r) = (self.service, self.request);
+        let t = s.released(at, r).await?;
+        s.party(at, r, &t).await?;
+        s.authorized(at, r).await?;
+        // a pass that only reads goes on to the reads of the steps after; a pass on the next node is still its creator's
+        if !at.reads_only && self.created.get().is_none() {
+            if let Some(end) = self.create().await? {
+                return Ok(end);
+            }
+        }
+        s.rebuilt(at, r, &t).await?;
+        s.keys_held(at, r, &t).await?;
+        s.verdict_of(at, r, &t).await.map(End::Final)
+    }
+
+    /// Step 5: the record, created here or found; its creator alone asks the quota, once.
+    async fn create(&self) -> Result<Option<End>, Refusal> {
+        let (s, r) = (self.service, self.request);
+        let until = r.verdict_valid_until.max(r.expires_at);
+        let there = s.records.create(&r.id, self.encoding, until).await;
+        if let Some(record) = there.map_err(store_fault)? {
+            return Ok(Some(End::Known(record)));
+        }
+        let _ = self.created.set(());
+        let Some(q) = &s.quota else { return Ok(None) };
+        let Err(code) = q.quota(&r.subject, r, &r.id).await else {
+            return Ok(None);
+        };
+        let name = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_';
+        if !(1..=64).contains(&code.len()) || !code.bytes().all(name) {
+            return Err(refuse("VERIFIER_FAULT", "the quota's answer"));
+        }
+        Ok(Some(End::Final(Outcome::refusal(&code, "the quota"))))
     }
 }
 
@@ -311,5 +545,21 @@ mod tests {
             assert_eq!(of(n), word(&e["entryRef"]), "{}", e["name"]);
             assert_ne!(of(n + 1), word(&e["entryRef"]));
         }
+    }
+
+    /// VS-0018 step 8: at its bound the kept answers start over, and one that is gone is asked for again.
+    #[test]
+    fn proof_answer_cache_at_its_bound_checks_again() {
+        let of = |n: u8| (B256::ZERO, 1, B256::ZERO, B256::repeat_byte(n));
+        let mut a = Answers::new(2);
+        a.keep(of(1), VALID);
+        a.keep(of(2), crate::INVALID);
+        assert_eq!(
+            [a.get(&of(1)), a.get(&of(2))],
+            [Some(VALID), Some(crate::INVALID)]
+        );
+        a.keep(of(3), VALID);
+        assert_eq!([a.get(&of(1)), a.get(&of(3))], [None, Some(VALID)]);
+        assert!(a.kept.len() <= 2);
     }
 }

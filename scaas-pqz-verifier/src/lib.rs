@@ -188,6 +188,10 @@ pub struct Config {
     /// how long a record is kept past the later of its two expiries (VS-0023)
     #[serde(default = "default_result_keep_secs")]
     pub result_keep_secs: u64,
+    /// the signer's durable record store (VS-0011): a SQLite file, one for all endpoints of the signer
+    pub record_store: PathBuf,
+    /// how many PQZ keys that store holds (VS-0011); at the bound a new key is `KEY_RECORD_FULL`
+    pub key_claims_max: u64,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
     /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
@@ -371,6 +375,7 @@ impl Config {
             "sig_max: at least {} (slhdsa128s)",
             lean::SIG_MAX_LEAST
         );
+        anyhow::ensure!(c.key_claims_max >= 1, "key_claims_max: at least 1");
         Ok(c)
     }
 }
@@ -1277,10 +1282,23 @@ pub struct Service {
     request_max_secs: u64,
     valid_max_secs: u64,
     clock: Clock,
+    records: Arc<dyn records::RecordStore>,
+    key_claims_max: u64,
+    result_keep_secs: u64,
+    quota: Option<Arc<dyn Quota>>,
+    answers: Mutex<checks::Answers>,
 }
 
 /// The one clock of the service, in Unix seconds; a test sets its own ([`Service::with_clock`]).
 pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+/// A deployment's own bound on the work it does for a subject (VS-0024): asked once per record, by the endpoint that created it.
+#[async_trait::async_trait]
+pub trait Quota: Send + Sync {
+    /// `Err`: the refusal's code, 1 to 64 characters of `A`-`Z`, `0`-`9` and `_`; any other finalises `VERIFIER_FAULT`.
+    async fn quota(&self, subject: &B256, request: &lean::Request, id: &B256)
+        -> Result<(), String>;
+}
 
 fn system_clock() -> u64 {
     SystemTime::now()
@@ -1546,7 +1564,24 @@ impl Service {
             request_max_secs: cfg.request_max_secs,
             valid_max_secs: cfg.valid_max_secs,
             clock: Arc::new(system_clock),
+            records: Arc::new(records::Sqlite::open(&cfg.record_store)),
+            key_claims_max: cfg.key_claims_max,
+            result_keep_secs: cfg.result_keep_secs,
+            quota: None,
+            answers: Mutex::new(checks::Answers::new(CACHE_MAX)),
         })
+    }
+
+    /// The service over another record store than the configured file.
+    pub fn with_records(mut self, records: Arc<dyn records::RecordStore>) -> Self {
+        self.records = records;
+        self
+    }
+
+    /// The service with a quota; without one every request is admitted.
+    pub fn with_quota(mut self, quota: Arc<dyn Quota>) -> Self {
+        self.quota = Some(quota);
+        self
     }
 
     /// The service under another clock.
@@ -1576,16 +1611,16 @@ impl Service {
             .map_err(|e| chain_refusal("eth_getCode", e))
     }
 
-    /// pqz-ffi's verdict ([`Service::run`]); a reads-only pass runs no proof and goes on reading as if it passed.
+    /// pqz-ffi's verdict ([`Service::precompile`]); a reads-only pass runs no proof and goes on reading as if it passed.
     async fn proof(&self, at: At<'_>, input: Vec<u8>) -> Result<Word, Refusal> {
         if at.reads_only {
             return Ok(VALID);
         }
-        self.run(input).await
+        self.precompile(input).await
     }
 
     /// pqz-ffi's verdict, off the async workers, at most `concurrency` at once.
-    async fn run(&self, input: Vec<u8>) -> Result<Word, Refusal> {
+    async fn precompile(&self, input: Vec<u8>) -> Result<Word, Refusal> {
         let _slot = self
             .work
             .acquire()
@@ -1805,7 +1840,7 @@ impl Service {
             .named_keys(at, plan, st, &t, scope, cfg.pqzOpening)
             .await?
         {
-            self.check_key(at, ua, scope, version, &st[off..off + PK])
+            self.check_key(at, ua, scope, version, &st[off..off + PK], false)
                 .await?;
         }
         self.sign_at(
@@ -2082,6 +2117,7 @@ impl Service {
         scope: Option<Scope>,
         version: u64,
         pk: &[u8],
+        lean: bool,
     ) -> Result<(), Refusal> {
         let registry = self.registry;
         let h = pqz_key_hash(pk);
@@ -2094,7 +2130,9 @@ impl Service {
                 format!("key {h} is {owner}'s"),
             ));
         }
-        if self.known(ua, scope.map(|s| s.at), version, h)? {
+        // under agreement every node's reads are compared whole: a hit in the middle of them would leave some out
+        let known = self.known(ua, scope.map(|s| s.at), version, h)?;
+        if known && !(lean && self.strict.is_some()) {
             return Ok(());
         }
         let (ptr, pop_hash) = match scope {
@@ -2188,18 +2226,20 @@ impl Service {
             pk,
         ]
         .concat();
-        if self
-            .proof(at, stmt::input(stmt::OP_REGISTER, &rreg, &pop))
-            .await?
-            != VALID
+        if !known
+            && self
+                .proof(at, stmt::input(stmt::OP_REGISTER, &rreg, &pop))
+                .await?
+                != VALID
         {
             return Err(refuse(
                 "POP_INVALID",
                 format!("{ua} version {version}: R_REG does not verify"),
             ));
         }
-        if at.reads_only {
-            return Ok(()); // nothing is remembered from a pass that checked no proof
+        if at.reads_only || lean {
+            // nothing is remembered from a pass that checked no proof; a lean request's key is claimed first (`keys_held`)
+            return Ok(());
         }
         self.remember(ua, scope.map(|s| s.at), version, h)
     }
@@ -2356,16 +2396,20 @@ impl Service {
             pqzVerifierEpoch: epoch,
             validUntil: (self.clock)() + self.valid_secs,
         };
+        Ok(Signed {
+            pqz_verdict_sig: self.sign_verdict(&v)?,
+            pqz_verdict: v,
+        })
+    }
+
+    fn sign_verdict(&self, v: &PqzVerdict) -> Result<WireSig, Refusal> {
         let sig = self
             .signer
-            .sign_verdict(&self.registry_domain, verdict_digest(&v, self.chain_uid))
+            .sign_verdict(&self.registry_domain, verdict_digest(v, self.chain_uid))
             .map_err(|e| refuse("VERIFIER_FAULT", format!("{e:#}")))?;
-        tracing::info!(token = %t.at, statement_hash = %statement_hash, proof_hash = %proof_hash, epoch,
-            valid_until = v.validUntil, "pqz verdict signed");
-        Ok(Signed {
-            pqz_verdict: v,
-            pqz_verdict_sig: sig,
-        })
+        tracing::info!(token = %v.token, statement_hash = %v.statementHash, proof_hash = %v.proofHash,
+            epoch = v.pqzVerifierEpoch, valid_until = v.validUntil, "pqz verdict signed");
+        Ok(sig)
     }
 }
 
@@ -2382,7 +2426,7 @@ mod tests {
                 "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
                  chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
                  registry_generation = 1\nkeystore = \"k.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
-                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\nentries = [\"mtxUnshield\"]\nvalid_max_secs = 1200\nsig_max = 7856\nrecord_store = \"r.sqlite\"\nkey_claims_max = 1\n\
                  [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
                 "24".repeat(32)
             )

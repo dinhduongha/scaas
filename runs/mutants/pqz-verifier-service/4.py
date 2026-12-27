@@ -3,7 +3,7 @@
 
 _C = f"{SVC}/src/checks.rs"
 _L = f"{SVC}/src/lib.rs"
-_ADMIT = "        self.admit(r)?;\n        match &self.strict {"
+_ADMIT = "        self.admit(r)?;\n        let run = Run {"
 _MAX = "let max = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);\n        "
 _LATE = """    async fn admit_after(&self, r: &Request) -> Result<(), Refusal> {
         on_nodes(&*self.chain, true, |at| async move { self.token(at, r.token).await.map(|_| ()) }).await?;
@@ -63,7 +63,7 @@ TASKS["4"] = [
     ),
     (
         "expiry-check-after-the-first-read",
-        [(_C, _ADMIT, "        self.admit_after(r).await?;\n        match &self.strict {"), (_C, "    /// Step 2: what", _LATE)],
+        [(_C, _ADMIT, "        self.admit_after(r).await?;\n        let run = Run {"), (_C, "    /// Step 2: what", _LATE)],
         svc("lean_admission", "expires_at_now"),
         "after a chain read",
     ),

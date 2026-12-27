@@ -2,12 +2,14 @@
 //! A request of the lean routes and the service it is asked of, over the fake chain of `world.rs`, under a clock the test sets.
 #![allow(dead_code)] // each test file takes its part
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
 use pqz_ffi::stmt;
 use scaas_pqz_verifier::lean::{read, Encoding, Request, SIG_MAX_LEAST};
-use scaas_pqz_verifier::{Config, Pqz, Service};
+use scaas_pqz_verifier::records::{Record, Sqlite};
+use scaas_pqz_verifier::{Config, Pqz, Service, WireSig};
 use serde_json::{json, Value};
 
 use crate::common;
@@ -18,8 +20,33 @@ pub const NOW: u64 = 1_800_000_000;
 pub const SINGLE: &str = "mtxConfidentialTransferSingle";
 pub const TAX: &str = "mtxConfidentialPayWithTax";
 
+/// A directory of the test's own, gone with it.
+pub struct Dir(pub PathBuf);
+
+impl Dir {
+    pub fn new() -> Self {
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        let name = format!(
+            "pqzv-lean-{}-{}",
+            std::process::id(),
+            MADE.fetch_add(1, SeqCst)
+        );
+        let d = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        Dir(d)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 pub struct Lean {
-    pub svc: Service,
+    pub svc: Arc<Service>,
+    /// the signer's store, which another endpoint of it may open too
+    pub dir: Arc<Dir>,
     pub fake: Arc<Fake>,
     pub now: Arc<AtomicU64>,
 }
@@ -27,14 +54,31 @@ pub struct Lean {
 impl Lean {
     /// The lean routes read by a block's hash alone, under both policies: the fake refuses any other read.
     pub fn new(w: World, pqz: Pqz, config: &str) -> Self {
+        Self::at(&Arc::new(Dir::new()), w, pqz, config, signer(), |s| s)
+    }
+
+    /// An endpoint of the signer `key` whose store stands in `dir`, `with` what a test sets on the service.
+    pub fn at(
+        dir: &Arc<Dir>,
+        w: World,
+        pqz: Pqz,
+        config: &str,
+        key: impl VerdictSigner + 'static,
+        with: impl FnOnce(Service) -> Service,
+    ) -> Self {
         let w = World { by_hash: true, ..w };
         let fake = Arc::new(Fake(Mutex::new(w)));
         let now = Arc::new(AtomicU64::new(NOW));
         let clock = now.clone();
         let cfg = Config::parse(config).unwrap();
-        let svc = Service::new(fake.clone(), pqz, signer(), &cfg).unwrap();
+        let svc = Service::new(fake.clone(), pqz, key, &cfg).unwrap();
+        let store = Sqlite::open(&dir.0.join("records.sqlite"));
+        let svc = svc
+            .with_clock(Arc::new(move || clock.load(SeqCst)))
+            .with_records(Arc::new(store));
         Self {
-            svc: svc.with_clock(Arc::new(move || clock.load(SeqCst))),
+            svc: Arc::new(with(svc)),
+            dir: dir.clone(),
             fake,
             now,
         }
@@ -42,9 +86,25 @@ impl Lean {
     pub fn world(&self) -> std::sync::MutexGuard<'_, World> {
         self.fake.0.lock().unwrap()
     }
-    /// The answer to `q`: its decode, then the service's checks.
+    /// Whether `q` is admitted: refused with no record kept, or ended in its record.
     pub async fn ask(&self, q: &Value) -> Result<(), &'static str> {
-        self.svc.check(&decoded(q)?).await.map_err(|e| e.error)
+        self.run(q).await.map(|_| ())
+    }
+    pub async fn run(&self, q: &Value) -> Result<Record, &'static str> {
+        let r = self.svc.run(&decoded(q)?, Encoding::Json).await;
+        r.map_err(|e| e.error)
+    }
+    /// The final result of `q`: the refusal's code, or the verdict, each word the request's or the token's and the signature the
+    /// signer's over it.
+    pub async fn answer(&self, q: &Value) -> Result<Value, String> {
+        let v = result(&self.run(q).await?)?;
+        assert_verdict(&v, q);
+        Ok(v)
+    }
+    /// The record `q` left; nothing where it was refused before one.
+    pub async fn left(&self, q: &Value) -> Option<Record> {
+        let id = decoded(q).unwrap().id;
+        self.svc.record(&id).await.unwrap()
     }
     /// What the chain was asked: heads and reads.
     pub fn asked(&self) -> usize {
@@ -52,6 +112,82 @@ impl Lean {
         w.heads + w.seen.len()
     }
 }
+
+/// A final record's JSON result: `Err` the code of a refusal.
+pub fn result(r: &Record) -> Result<Value, String> {
+    let v: Value = serde_json::from_slice(r.result.as_ref().expect("a final record")).unwrap();
+    match v["refusal"]["code"].as_str() {
+        Some(code) => Err(code.into()),
+        None => Ok(v),
+    }
+}
+
+/// The result `v` is the verdict of `q` (VS-0010) by this signer, under the proof system its statement names.
+pub fn assert_verdict(v: &Value, q: &Value) {
+    let (st, proof) = (bytes(&q["statement"]), bytes(&q["proof"]));
+    let want = PqzVerdict {
+        token: TOKEN,
+        chainId: U256::from(CHAIN_ID),
+        proofSystemId: st_word(&st, 1),
+        statementHash: keccak256(&st),
+        proofHash: keccak256(&proof),
+        pqzVerifierEpoch: uint(&q["pqzVerifierEpoch"]) as u32,
+        validUntil: uint(&q["verdictValidUntil"]),
+    };
+    let got = &v["pqzVerdict"];
+    assert_eq!(v["requestId"], json!(decoded(q).unwrap().id));
+    assert_eq!(got["token"], json!(TOKEN.to_string().to_lowercase()));
+    for (field, word) in [
+        ("proofSystemId", want.proofSystemId),
+        ("statementHash", want.statementHash),
+        ("proofHash", want.proofHash),
+    ] {
+        assert_eq!(got[field], json!(word), "{field}");
+    }
+    for (field, n) in [
+        ("chainId", CHAIN_ID),
+        ("pqzVerifierEpoch", want.pqzVerifierEpoch.into()),
+        ("validUntil", want.validUntil),
+    ] {
+        assert_eq!(uint(&got[field]), n, "{field}");
+    }
+    let digest = ua_auth_digest_at(
+        registry_separator(),
+        signer().ua(),
+        purpose_pqz_verdict(),
+        verdict_digest(&want, CHAIN_UID),
+    );
+    let sig = bytes(&v["pqzVerdictSig"]["signature"]);
+    let sig = Signature::from_raw(&sig[..65]).unwrap();
+    let by = sig.recover_address_from_prehash(&digest).unwrap();
+    assert_eq!(by, signer().address());
+}
+
+/// This signer, its signatures counted, each made `len` bytes long.
+pub struct Signing {
+    pub count: Arc<AtomicUsize>,
+    pub len: usize,
+}
+
+impl VerdictSigner for Signing {
+    fn ua(&self) -> B256 {
+        signer().ua()
+    }
+    fn kind(&self) -> u16 {
+        signer().kind()
+    }
+    fn sign_verdict(&self, registry: &Eip712Domain, digest: B256) -> anyhow::Result<WireSig> {
+        self.count.fetch_add(1, SeqCst);
+        let mut sig = signer().sign_verdict(registry, digest)?;
+        let mut long = sig.signature.to_vec();
+        long.resize(self.len.max(65), LONG);
+        sig.signature = long.into();
+        Ok(sig)
+    }
+}
+
+/// What fills a signature made longer.
+pub const LONG: u8 = 0xc7;
 
 pub fn decoded(q: &Value) -> Result<Request, &'static str> {
     read(q.to_string().as_bytes(), Encoding::Json, SIG_MAX_LEAST).map_err(|e| e.error)

@@ -7449,8 +7449,9 @@ impl RealVerifier {
              registry_generation = 1\nkeystore = \"{}\"\nkeystore_password_env = \"E2E_VERIFIER_PASSWORD\"\n\
              key_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\nvalid_minutes = 5\nconcurrency = 1\nqueue = 4\n\
              rate_per_minute = 1000\nentries = [\"mtxConfidentialTransferSingle\"]\nvalid_max_secs = 1200\n\
-             sig_max = 7856\n[releases]\n\"{:#x}\" = \"{}\"\n",
-            st.rpc, st.chain_id, st.uid, st.registry, dir.join("v").display(), st.release, st.set
+             sig_max = 7856\nrecord_store = \"{}\"\nkey_claims_max = 1000\n[releases]\n\"{:#x}\" = \"{}\"\n",
+            st.rpc, st.chain_id, st.uid, st.registry, dir.join("v").display(),
+            dir.join("records.sqlite").display(), st.release, st.set
         );
         std::fs::write(&cfg, text).unwrap();
         let child = Command::new(bin)

@@ -91,6 +91,8 @@ entries = ["mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompac
     "mtxConfidentialTransferCompact", "mtxConfidentialPayWithTax", "mtxUnshield", "mtxUnshieldUnwrap", "verifyTransferAmount"]
 valid_max_secs = 1200
 sig_max = 7856
+record_store = "unused-in-tests.sqlite"
+key_claims_max = 1000
 [releases]
 "0x5CA5000000000000000000000000000000000002" = "n2304-kmax4096"
 "#;

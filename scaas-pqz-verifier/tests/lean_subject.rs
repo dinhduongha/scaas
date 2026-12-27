@@ -587,7 +587,7 @@ async fn tax_request_largest() {
     let limit = body_limit(Encoding::Json, SIG_MAX_LEAST);
     let text = q.to_string();
     let r = read(text.as_bytes(), Encoding::Json, SIG_MAX_LEAST).unwrap();
-    l.svc.check(&r).await.unwrap();
+    l.svc.run(&r, Encoding::Json).await.unwrap();
     let padded = |n: usize| text.clone() + &" ".repeat(n - text.len());
     let size = |b: &[u8], e| read(b, e, SIG_MAX_LEAST).err().map(|e| e.error);
     assert_eq!(size(padded(limit).as_bytes(), Encoding::Json), None);
@@ -598,7 +598,7 @@ async fn tax_request_largest() {
     );
     let mut abi = r.abi();
     let again = read(&abi, Encoding::Abi, SIG_MAX_LEAST).unwrap();
-    l.svc.check(&again).await.unwrap();
+    l.svc.run(&again, Encoding::Abi).await.unwrap();
     assert_eq!(again.id, r.id);
     abi.resize(body_limit(Encoding::Abi, SIG_MAX_LEAST) + 1, 0);
     assert_eq!(size(&abi, Encoding::Abi), Some("BODY_TOO_LARGE"));
@@ -620,7 +620,7 @@ async fn tax_request_auth_on_the_direct_route() {
         assert_eq!(l.ask(q).await, Ok(()));
         let abi = decoded(q).unwrap().abi();
         let r = read(&abi, Encoding::Abi, SIG_MAX_LEAST).unwrap();
-        l.svc.check(&r).await.unwrap();
+        l.svc.run(&r, Encoding::Json).await.unwrap();
     }
     // one leaf of 256 that signs nothing
     let mut x = q.clone();

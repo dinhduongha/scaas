@@ -76,6 +76,12 @@ sig_max = 7856
 sync_wait_ms = 2000
 # a result is kept this long past the later of the request's two expiries (default 86400)
 result_keep_secs = 86400
+# required: the signer's record store, one SQLite file on a disk that outlives the process. Every endpoint of one signer uses
+# the same file: it holds each request's one answer, and which UA each PQZ key was accepted for
+record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"
+# required: how many PQZ keys the store holds. Nothing is evicted and a restart frees nothing: at the bound a request that
+# names a new key is KEY_RECORD_FULL and one that names known keys still passes; raise it to go on (about 100 B a key)
+key_claims_max = 1000000
 
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start

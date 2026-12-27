@@ -475,11 +475,11 @@ class ComposeStatic(unittest.TestCase):
             self.assertTrue(a.get("read_only"), f"P5: {name} read-only root")
             self.assertEqual(a.get("cap_drop"), ["ALL"], f"P5: {name} drops every capability")
             self.assertIn("no-new-privileges:true", a.get("security_opt", []), f"P5: {name} no-new-privileges")
-        vols = [x for x in self.both["scaas-node"].get("volumes", []) if not x.get("read_only")]
-        self.assertEqual(
-            [(x["type"], x["target"]) for x in vols], [("volume", "/var/lib/scaas")], "P5: only the store rw"
-        )
-        self.assertFalse([x for x in self.both["scaas-pqz-verifier"].get("volumes", []) if not x.get("read_only")])
+        for name, store in (("scaas-node", "/var/lib/scaas"), ("scaas-pqz-verifier", "/var/lib/scaas-pqz-verifier")):
+            vols = [x for x in self.both[name].get("volumes", []) if not x.get("read_only")]
+            self.assertEqual(
+                [(x["type"], x["target"]) for x in vols], [("volume", store)], f"P5: {name}: only its store rw"
+            )
 
     def test_p6_limits_restart_logs(self):
         for name, a in self.both.items():
@@ -862,6 +862,7 @@ class VerifierImage(unittest.TestCase):
                         'registry_generation = 1\nkey_kind = "mldsa65"\nkeystore = "/nonexistent/k.json"\n'
                         'keystore_password_env = "P"\nvalid_minutes = 5\nconcurrency = 2\nqueue = 8\nrate_per_minute = 1\n'
                         'entries = ["mtxUnshield"]\nvalid_max_secs = 1200\nsig_max = 7856\n'
+                        'record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"\nkey_claims_max = 1000\n'
                         f'[releases]\n"0x5CA5000000000000000000000000000000000002" = "{rel}"\n'
                     )
                     cfg.chmod(0o644)
