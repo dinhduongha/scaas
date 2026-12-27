@@ -49,3 +49,16 @@ Change (2026-10-21, owner rulings, controller record): **Amsterdam re-plan** (sp
 Change (2026-10-27): **review C0-7, option (1) (controller proposal 2026-10-27, owner may override)**: the fee beneficiary of a PQZ debit is any registered UA-ledger receiver (`kindOf(ua) ≠ 0`); it needs no PQZ key (the `txFee` is a public pool → UA-ledger credit, as this entry, the UA-6 spec and the pq-zero-knowledge.md §7.10 say). The PQZ holder rule still applies to the sender, the credited legs and the auditor. Status: **done** (review2 T1, branch `review2-fix`; `PqzGuards.t.sol` `test_beneficiary_anyRegisteredUA`).
 
 Change (owner 2026-11-11, group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); status: BUILT on `ua-mtx-3t`, UNAUDITED): **a third fee on `OFFCHAIN` tokens.** Old: two fees, the statement's `fee` word `txFee + M·d`. New: `verifierFee` (kinds 4, 5, 12, 13 in `OFFCHAIN` mode; 0 on every other token) joins the word once per debit, `txFee + verifierFee + M·d`, and goes from `SHIELD_POOL` to the current verifier UA's public balance beside the beneficiary's `txFee` and the legs' `decoyFee`; a refresh and a stale version's migration pay it too.
+
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): each shield records its payer in state, found
+by the receiver from its own account, at one new word a shield
+([PFS-0009](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0009), [ARCH-POS-0049](ARCH-POS-0049.md)). Its
+layout is a controller call (2026-12-27; owner: no, the owner may override): a list under the shield's slot, one
+record a shield with the payer and its amount (two words for a payer that is a derived UA), the list's length in the
+16 free `uOff` bits of the slot's word. The merge's rule does not change, nor does the rule that a credit and a shield
+are never refused. One thing does: one shield slot an account and block is strict today, because the merge's branch
+for a sum at 2^64 cannot be reached (`totalShielded ≤ maxShielded ≤ 2^62`); with the list, the shield after 65,536
+records in one block opens a second slot. That costs 65,536 shields in one block, about 9.8 G gas a slot [computed],
+against one shield that waits a block, so the flood bound and the inline window's residual hold in substance and no
+longer to the letter. No statement, core file or pinned vector row changes; the signed rollover's entry hash covers
+the slot's whole word as before.

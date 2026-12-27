@@ -1,6 +1,7 @@
 # Zether anonymity: L5, app cores
 
-**Status:** SPECIFIED; nothing built. Written 2026-12-08 from the frame of
+**Status:** §23.3's test BUILT (2026-12-27, branch `pools-l5`); §23.1 and §23.2 SPECIFIED, held by review
+(`runs/2026-12-27-pools-l5-review.txt`); the payment request's transport SPECIFIED. Written 2026-12-08 from the frame of
 2026-12-01 (owner 2026-12-01: one file per layer). Reviewed once by Fable (2026-12-08); revision 2 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md),
 holds the rulings and §0's table of every layer. Rule ids and section numbers are the design's. Zether ≠ PQZ: the
@@ -61,7 +62,10 @@ for the pool and runs no scan: every read is the SDK's, through `scaas-rpc` and 
 a nullifier of the user would tell a node which one is the user's; the SDK makes none, and an app core must not add
 one.
 
-### 23.3 Tests (SPECIFIED)
+### 23.3 Tests (BUILT)
+
+The PQZ pool's names are in the same tests. `pqchat-core`: `b5d943761`; `pqvault-core`: `4635b5427` (`tests/core.rs`,
+`depends_on_the_sdk_only`); the SDK: `5be1fc9db`. The mutants (`runs/2026-12-27-pools-l5-mutants.py`) have not run yet.
 
 L5's build is this test, in the crates that exist:
 
