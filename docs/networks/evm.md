@@ -56,11 +56,13 @@ chain in *italics*.
 **Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
 ([networks/README.md §1.2](README.md#families-non-evm)).
 
-Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
+Anvil (31337) is a test tool, not a tier; so are the two local chains of [NET-EVM-0022](#NET-EVM-0022). A chain moves
+tier when its facts change (a fork, a new block gas limit, a measurement).
 
 | Chain | Chain id | Foundry profile | Gas | Finality gate | Status |
 |---|---|---|---|---|---|
 | **SCaaS testnet** (private reference chain; tier 1) | 22779 | `scaas-testnet` (Solidity `amsterdam`, [NET-EVM-0006](#NET-EVM-0006)) | free (base fee 0) | depth 1, quorum 1 | BUILT, first target |
+| `scaas-testnet-pre`; `scaas-testnet-noprecompile` (local test chains, no tier; [NET-EVM-0022](#NET-EVM-0022)) | 22780; 22781 | the SCaaS testnet's contracts and genesis parameters; the second without the plugin | free (base fee 0) | depth 1, quorum 1 | SPECIFIED |
 | Anvil (tests) | 31337 (also 1337) | — | — | depth | BUILT (dev only) |
 | *Gnosis Chain* (tier 3) | 100 | `gnosis` (`amsterdam`; Pectra since 2025-04-30, then Fusaka; deploy after its Glamsterdam fork) | native xDAI (stable value) | `tag finalized` (~160–240 s), quorum ≥ 2 independent RPCs | seeded `draft` until the operator gate passes |
 | *Celo* (tier 3) | 42220 | `celo` (`amsterdam`; `prague` by the probe of 2026-11-22, runtime 65,536 B, block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled, owner 2026-11-22, decisions CLI-SDK-0032; deploy after its Glamsterdam fork) | CELO; fee currencies optional | `l1_batch` (PLANNED) | seeded `draft` |
@@ -190,6 +192,29 @@ future mainnet, chain id 22777, will be `scaas-mainnet`.
 <a id="NET-EVM-0003"></a>**NET-EVM-0003** — **The first target chain is the private PoA chain; public chains follow, and
 CI builds the `scaas-testnet` profile.** Owner decision. Gas is free there, so gas is not a constraint for the first
 deployments (confidential payments run there first), and precompile measurements need no faucet.
+
+<a id="NET-EVM-0022"></a>**NET-EVM-0022** — **Two long-lived local chains: `scaas-testnet-pre` (22780) and
+`scaas-testnet-noprecompile` (22781).** Owner ruling 2026-12-17 ([entry](../decisions/NET-EVM-0022.md)). Status:
+SPECIFIED; the kit that makes and runs them is being built on branch `local-test-chains`, and nothing here is BUILT
+before it is in `dev`.
+
+| Chain | Chain id | Node | What runs on it |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 (`0x58fc`) | Nethermind with the PQZ and pool plugin | the dry run before a reset of the SCaaS testnet; the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 (`0x58fd`) | the stock pinned Nethermind, no plugin | the software path of [ARCH-POS-0018](../decisions/ARCH-POS-0018.md); `OFFCHAIN` tokens; the node and the verifier service together |
+
+- **Long-lived.** A chain's data stays between runs, on the machine's home volume and outside every work tree. A run
+  ends by stopping the chain, never by wiping it.
+- **Agents may reset them.** They are not the live SCaaS testnet stack, which no agent touches. A reset is a new
+  genesis, so a new `extraData` nonce and a new `chain_uid` ([NET-ALL-0025](README.md#NET-ALL-0025)).
+- **Own chain ids.** Nothing signed for one of them replays on the SCaaS testnet, on the SCaaS mainnet or on the other
+  one; `chain_uid` binds each besides ([NET-ALL-0022](README.md#NET-ALL-0022)). 22780 and 22781 were free on
+  chainid.network on 2026-12-27.
+- **They replace the throwaway copies.** A run that built a copy of the SCaaS testnet and removed it (a copy keeps the
+  SCaaS testnet's chain id and differs in its genesis hash only) uses one of the two instead.
+- **Test chains only**, like every chain today: no value, test keys. Neither is a tier, a deploy target of a release
+  or a row of the support table; each is a row of [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) once
+  the kit is in.
 
 <a id="NET-EVM-0004"></a>**NET-EVM-0004** — **A single-signer PoA chain is named honestly.** With one Clique signer the
 chain is not a decentralized blockchain in any sense — it is a hashed, signed database: fine for demos and internal
