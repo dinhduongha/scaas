@@ -684,7 +684,10 @@ async fn audits(
     for n in [&a, &b] {
         n.c.lock().unwrap().code.insert(low(ptr), own.clone());
     }
-    assert!(same(c.pqz_anon_audit_scan(r.clone()).await.unwrap()));
+    assert!(
+        same(c.pqz_anon_audit_scan(r.clone()).await.unwrap()),
+        "asked for again before the user's reread"
+    );
     let scan = request(&seed, w.depositors.0);
     c.pqz_anon_replay(scan).await.unwrap();
     let healed = of(c.pqz_anon_audit_scan(r).await.unwrap());

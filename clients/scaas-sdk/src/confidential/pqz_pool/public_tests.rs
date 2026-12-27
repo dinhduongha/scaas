@@ -416,7 +416,7 @@ async fn public_deposit_for_another_owner() {
         &h,
         Kind::Outgoing,
         &record_scope(shelf_scope),
-        &sealed.unwrap(),
+        &sealed.expect("the outgoing record is kept"),
     )
     .unwrap();
     assert_eq!(&back, kept);

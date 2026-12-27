@@ -1439,7 +1439,7 @@ async fn a_false_node_that_stops_answering_leaves_nothing_behind() {
             let (a, b) = [&first, &second]
                 .map(|n| std::mem::take(&mut *n.log.lock().unwrap()))
                 .into();
-            let got = got.unwrap();
+            let got = got.unwrap_or_else(|e| panic!("blob {blob}, stopped after {left}: {e:?}"));
             // the first node served the whole read alone: its roots are of its own leaves, and nothing was left to another
             if b.is_empty() {
                 whole_at = Some(left);
@@ -1457,7 +1457,7 @@ async fn a_false_node_that_stops_answering_leaves_nothing_behind() {
         }
         assert!(
             twice > 0,
-            "blob {blob}: no answer of the first node was ever left"
+            "blob {blob}: what the first node left was never read again"
         );
         assert!(
             whole_at.is_some(),
@@ -1891,6 +1891,35 @@ async fn the_followed_keys_fit_the_store() {
         let got = Kept::load(&on.at, &pool, true).await.unwrap().1;
         assert!(got.keys == st.keys, "{n} UAs");
     }
+}
+
+/// A followed UA's key (a pending step A's recipient) replaced in the registry: its old one leaves the store with the scan that reads the
+/// new one. The controls: the old one was there, and the new one is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replaced_key_leaves_the_store() {
+    let mut w = World::payee(false).await;
+    w.keyed(1);
+    let n = w.sim.paid(1_000, false, (1, 5));
+    w.sim.theirs(&n, 300);
+    w.land();
+    let held = async |w: &World| {
+        w.scan().await;
+        let parts = w.names().await.into_iter().filter_map(|n| match n {
+            Name::Part { of, .. } => Some((of.ua, of.version)),
+            _ => None,
+        });
+        (parts.collect::<Vec<_>>(), w.mem.items().len())
+    };
+    let (first, items) = held(&w).await;
+    assert!(
+        !first.is_empty() && first.iter().all(|p| p.1 == 1),
+        "{first:?}"
+    );
+    w.keyed(2);
+    w.later();
+    let (now, after) = held(&w).await;
+    let renewed: Vec<_> = first.iter().map(|p| (p.0, 2)).collect();
+    assert_eq!((now, after), (renewed, items));
 }
 
 /// PQP-0117's Change of 2026-12-27: whether a key read something decides no request, of a scan over a damaged store either. Each kept

@@ -335,7 +335,9 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
             let calls = all.iter().flat_map(|r| r.as_array().unwrap());
             let at = calls.filter(of_key).filter_map(number);
             let at: Vec<_> = at.map(|h| fake_chain::number_of_hash(&h)).collect();
-            assert!(at.contains(&Some(proved)), "{at:?}, {proved}");
+            assert!(!at.is_empty());
+            let same = at.iter().all(|n| *n == Some(proved));
+            assert!(same, "{at:?}, {proved}");
             assert_eq!(
                 (p.entry(), proofs(&sdk)),
                 ("mtxPoolRagequit".into(), 1),
