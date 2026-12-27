@@ -1056,7 +1056,7 @@ mod tests {
     /// Another implementation's bytes and ids, through both decoders, below VS-0005's maxima (the rows' filler version tags
     /// are over them).
     #[test]
-    fn request_rows_agree() {
+    fn request_ids_of_verify_wire_rows() {
         for r in payments() {
             let q = from_json(&r["request"]).unwrap();
             assert_eq!(json!(q.id), r["requestId"], "op {}", r["op"]);

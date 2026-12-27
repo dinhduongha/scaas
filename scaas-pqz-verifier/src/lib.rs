@@ -7,6 +7,7 @@
 //! public bytes only and decrypts nothing (ARCH-POS-0013). A refusal is a named error, never a signature.
 
 pub mod abi;
+pub mod auth;
 pub mod chain;
 pub mod http;
 mod key;
@@ -830,13 +831,7 @@ pub struct WireSig {
 
 /// The `PqzVerdict` digest in the token's own domain (`"SCaaS PqzToken"`, `"1"`, chainId, the token, salt `chainUid`).
 pub fn verdict_digest(v: &PqzVerdict, chain_uid: B256) -> B256 {
-    let d = Eip712Domain::new(
-        Some("SCaaS PqzToken".into()),
-        Some("1".into()),
-        Some(v.chainId),
-        Some(v.token),
-        Some(chain_uid),
-    );
+    let d = auth::token_domain(v.chainId, v.token, chain_uid);
     v.eip712_signing_hash(&d)
 }
 

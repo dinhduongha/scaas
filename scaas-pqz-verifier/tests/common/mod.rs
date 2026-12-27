@@ -19,7 +19,7 @@ pub fn wire_rows() -> Vec<Value> {
 }
 
 /// The request of the row `name`. The rows' filler puts more than VS-0005's 8 B where an `msig`'s version tag stands
-/// (the ids and bytes of the rows as written: `request_rows_agree`): cut here, so the service reads them.
+/// (the ids and bytes of the rows as written: `request_ids_of_verify_wire_rows`): cut here, so the service reads them.
 pub fn request(name: &str) -> Value {
     fn cut(tag: &mut Value) {
         let t = tag.as_str().unwrap();
