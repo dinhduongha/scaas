@@ -193,10 +193,14 @@ struct World {
     psid: B256,
     /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
     tax_psid: Option<B256>,
-    /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
+    /// `taxedEntry`'s record; `None`: the view reverts
     record: Option<TaxedBlobView>,
-    /// that revert's data (empty: the kind without the view)
+    /// that revert's data (a kind without the view: none)
     record_revert: Vec<u8>,
+    /// what `kind()` answers (`None`: 12 with a `record`, else 4, a kind without the taxed payment)
+    kind: Option<u8>,
+    /// `kind()` reverts with this data
+    kind_revert: Option<Vec<u8>>,
     /// the code at `FEE_BLOB`, after its first byte
     fee_blob: Vec<u8>,
     /// the token's disclosure view refuses a leg or a copy the record lacks (`PqzCore._taxedLeg`)
@@ -416,6 +420,13 @@ impl Chain for Fake {
                 }
                 return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
             }
+            if let Some(d) = w
+                .kind_revert
+                .clone()
+                .filter(|_| sel == T::kindCall::SELECTOR)
+            {
+                return Err(ChainError::Revert(d.into()));
+            }
             if sel == X::taxedEntryCall::SELECTOR && w.record.is_none() {
                 return Err(ChainError::Revert(w.record_revert.clone().into()));
             }
@@ -450,6 +461,7 @@ impl Chain for Fake {
                     }
                     Bytes::from(s)
                 },
+                T::kindCall => |_| w.kind.unwrap_or(if w.record.is_some() { 12 } else { 4 }),
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
                 T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
                 T::pqzEntryBlobCall => |_| Bytes::from(w.blob.clone()),
@@ -3085,10 +3097,40 @@ async fn tax_disclose_owner_by_record() {
     }
 }
 
+/// CLI-RPC-0050 Q5: the token's `kind()`, read at the request's node and block, says whether it has `taxedEntry`: a kind without
+/// the taxed payment is not asked, so whatever that call would answer changes nothing.
+#[tokio::test]
+async fn tax_view_asked_of_its_kinds_alone() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let req = request(disclose(U256::ZERO, 1), &st, &proof);
+    let run = async |kind: u8, record: Option<TaxedBlobView>| {
+        let (_, blob, fee) = tax_entry(false, true, false);
+        let mut w = disclosing(&st, (TaxedBlobView::default(), blob, fee), C);
+        (w.record, w.record_revert, w.kind) = (record, vec![1; 4], Some(kind));
+        let s = service(w, all_valid());
+        let r = verdict(&s, &req).await;
+        let seen = s.world().seen.clone();
+        assert!(seen.iter().all(|&at| at == (0, 100)), "kind {kind}");
+        r
+    };
+    let record = || Some(tax_entry(false, true, false).0);
+    for kind in [12, 13] {
+        let r = run(kind, record()).await;
+        assert_signed(&r, keccak256(&st), keccak256(&proof));
+    }
+    // the taxed blob read by the built lookup, which finds no leg in it: the view was not asked, a revert of it told nothing
+    for kind in [4, 5] {
+        for record in [record(), None] {
+            let r = run(kind, record).await;
+            assert_refused(&r, "UNKNOWN_ENTRY");
+        }
+    }
+}
+
 /// The lookup's own refusal, behind a view that answers every leg: `UNKNOWN_ENTRY` for a leg the record lacks, whatever `other`
 /// holds; kind 2's owner is the record's `auditorUA` and, of an entry that opted out, none, although `auditorUAOf` answers.
-/// Only a `taxedEntry` that reverts without data is a kind without the view: a revert with data, or a record that is no main
-/// blob's, is refused.
+/// A `taxedEntry` that reverts on a kind that has the view (12, 13), with data or without, is refused by name, and so is a record
+/// that is no main blob's (CLI-RPC-0050 Q5).
 #[tokio::test]
 async fn tax_leg_owner_lookup_refuses() {
     let (st, proof) = vector("DISCLOSE-RECEIVER", None);
@@ -3116,15 +3158,20 @@ async fn tax_leg_owner_lookup_refuses() {
             "UNKNOWN_ENTRY",
         );
     }
-    // without data the built lookup, which finds no leg in a taxed blob
-    for (data, error) in [
-        (vec![], "UNKNOWN_ENTRY"),
-        (vec![0xba, 0xad, 0xf0, 0x0d], "CHAIN_READ_REVERTED"),
-    ] {
+    for kind in [12, 13] {
+        for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
+            let mut w = disclosing(&st, tax_entry(false, true, false), C);
+            (w.record, w.record_revert, w.kind) = (None, data, Some(kind));
+            let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+            assert_refused(&r, "CHAIN_READ_REVERTED");
+        }
+    }
+    // nor is a `kind()` that reverts a kind without the view
+    for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
         let mut w = disclosing(&st, tax_entry(false, true, false), C);
-        (w.record, w.record_revert) = (None, data);
+        w.kind_revert = Some(data);
         let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
-        assert_refused(&r, error);
+        assert_refused(&r, "CHAIN_READ_REVERTED");
     }
     let mut fee_part = tax_entry(false, true, false);
     fee_part.0.part = 2;
