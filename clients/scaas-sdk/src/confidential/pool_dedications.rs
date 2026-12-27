@@ -28,6 +28,13 @@ pub struct ZetherAnonDedication {
     pub version: u64,
 }
 
+/// A listed payment KEM version and what it is for this wallet.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ZetherAnonVersion {
+    pub version: u64,
+    pub used: ZetherAnonVersionUse,
+}
+
 /// What a listed version is for this wallet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonVersionUse {
@@ -279,14 +286,14 @@ impl Held {
     }
 
     /// What each version `listed` on `chain_uid` is.
-    pub(crate) fn uses(&self, chain_uid: &W, listed: &Listed) -> Vec<(u64, ZetherAnonVersionUse)> {
+    pub(crate) fn uses(&self, chain_uid: &W, listed: &Listed) -> Vec<ZetherAnonVersion> {
         listed
             .versions
             .iter()
             .map(|v| {
                 let mut rows = self.rows.iter().filter(|r| r.version == *v).peekable();
                 let any = rows.peek().is_some();
-                let what = match rows.find(|r| r.chain_uid == *chain_uid) {
+                let used = match rows.find(|r| r.chain_uid == *chain_uid) {
                     Some(r) => ZetherAnonVersionUse::Dedicated {
                         token: hex(&r.token),
                         point: r.point,
@@ -298,7 +305,7 @@ impl Held {
                     }
                     None => ZetherAnonVersionUse::Unconfirmed,
                 };
-                (*v, what)
+                ZetherAnonVersion { version: *v, used }
             })
             .collect()
     }

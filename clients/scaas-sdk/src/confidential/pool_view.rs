@@ -6,7 +6,7 @@
 //! lives in this process; its notes are kept in the store of the set it was imported beside. UNAUDITED.
 use super::pool::{on_handle, open_set, spend, view_import, Door};
 use super::pool_dedications::{self as dedications, Held, Listed};
-use super::pool_dedications::{ZetherAnonDedication, ZetherAnonVersionUse};
+use super::pool_dedications::{ZetherAnonDedication, ZetherAnonVersion};
 use super::pool_notes::{
     import_view, notes_view, scan_view, view_shelf, ZetherAnonNote, ZetherAnonNotes,
     ZetherAnonScanRequest,
@@ -66,7 +66,7 @@ pub struct ZetherAnonViewExport {
     /// the importing device may issue payment requests; false: it watches alone
     pub issues: bool,
     /// what each registered version is for, a shared or a full key's (none for one version's)
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     /// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
     /// this UA on every other token, until another version is published after it
     pub taxed_envelopes: bool,
@@ -79,7 +79,7 @@ pub struct ZetherAnonViewImport {
     pub check: String,
     pub issues: bool,
     /// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
-    pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    pub versions: Vec<ZetherAnonVersion>,
     /// the key is the pool key of the set it is imported beside
     pub own_seed: bool,
 }
@@ -210,7 +210,7 @@ async fn zether_y(sdk: &Sdk, chain: &str, ua: W) -> Result<Option<Vec<u8>>, SdkE
 /// What an export is made with: the handle's door, the command's body, the statuses shown.
 struct Export {
     body: Value,
-    versions: Vec<(u64, ZetherAnonVersionUse)>,
+    versions: Vec<ZetherAnonVersion>,
     /// the one version exported is the last published
     taxed: bool,
 }
