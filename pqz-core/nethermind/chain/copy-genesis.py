@@ -18,6 +18,7 @@ Test chains only."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -147,6 +148,8 @@ def check():
                 assert not any(os.path.exists(o) for o in out), "a file written"
                 print(f"  refused (a marked source): {e.code[:60]}; neither file written")
         check_chains(d)
+    # local-chain.sh's refusals
+    subprocess.run([sys.executable, "-I", os.path.join(HERE, "test_local_chain.py")], check=True)
     print("copy-genesis --check: ok")
 
 
