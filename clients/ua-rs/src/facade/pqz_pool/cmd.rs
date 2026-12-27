@@ -2994,7 +2994,7 @@ impl PqzPoolSpend {
         Ok(withdraw_json(&w))
     }
 
-    /// `to`: `{public: {}}`, `{credit: {reader, auditor}}` or `{cooperative: {depositor, value}}`.
+    /// `to`: `{public: {}}`, `{credit: {value, reader, auditor}}` or `{cooperative: {depositor, value}}`.
     fn ragequit_cmd(&self, f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
         let (key, auditor);
         let to = match one(f.v("to")?, &["public", "credit", "cooperative"])? {
@@ -3003,10 +3003,11 @@ impl PqzPoolSpend {
                 PqzPoolRagequitTo::Public
             }
             ("credit", v) => {
-                let x = of(v, &["reader", "auditor"])?;
+                let x = of(v, &["value", "reader", "auditor"])?;
                 key = reader_key(x.v("reader")?)?;
                 auditor = opt_reader(&x, "auditor")?;
                 PqzPoolRagequitTo::Credit {
+                    value: x.u64("value")?,
                     key: key.get(),
                     auditor: auditor.as_ref().map(ReaderKey::get),
                 }

@@ -59,8 +59,10 @@ pub enum PqzPoolRagequitTo<'a> {
     /// Payout 1, the note's whole value public, built by the depositor (this handle's UA).
     Public,
     /// Payout 2, a credit to the depositor (this handle's UA) at its current key, held to its registry record; the auditor's
-    /// key exactly when the token has one.
+    /// key exactly when the token has one. `value`: the note's, as the depositor was shown it, since the signed operation states
+    /// no amount.
     Credit {
+        value: u64,
         key: PqzPoolReaderKey<'a>,
         auditor: Option<PqzPoolReaderKey<'a>>,
     },
@@ -163,7 +165,7 @@ impl PqzPoolSpend {
         let own = a.depositor == self.0.ua;
         let keys: Option<PqzPoolPayoutKeys> = match &a.to {
             PqzPoolRagequitTo::Public if own => None,
-            PqzPoolRagequitTo::Credit { key, auditor } if own && key.ua == self.0.ua => {
+            PqzPoolRagequitTo::Credit { key, auditor, .. } if own && key.ua == self.0.ua => {
                 Some(readers(rules, registered(rules, key)?, auditor.as_ref())?)
             }
             PqzPoolRagequitTo::Cooperative { depositor, .. } if *depositor == a.depositor => None,
@@ -179,8 +181,10 @@ impl PqzPoolSpend {
         self.0.leased(|l| {
             let mut note = l.note(&h, t, &a.opening, a.leaf_index, credit.as_ref())?;
             let shown_value = match &a.to {
-                PqzPoolRagequitTo::Cooperative { value, .. } => *value,
-                _ => note.v,
+                PqzPoolRagequitTo::Credit { value, .. }
+                | PqzPoolRagequitTo::Cooperative { value, .. } => *value,
+                // stated by the operation: `sign_ragequit` holds it to what is shown
+                PqzPoolRagequitTo::Public => note.v,
             };
             if note.deposit_no != a.deposit_no
                 || (note.beta && !rules.creator)
