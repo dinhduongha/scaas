@@ -1036,6 +1036,15 @@ the `spendKey` (97,920) make at least 20,693,250 and 24,916,050 [computed], and 
 link record's and spend event's writes and the fresh slots the link can create ([fresh slots](#fresh-slots)). Fees: both paid by the link transaction, `fee` to the withdraw's recorded fee
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
+**Changed (owner 2026-12-27; SPECIFIED, nothing built).** On an `OFFCHAIN` token the link's record keeps `proofHash =
+keccak256(proof)` of the landed verdict and the verifier's epoch of it
+([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)): one more word a link, read by `poolLink`. The auditor's tool
+compares a proof from any source with that hash before it verifies it and discards one that differs; so "any proof
+that verifies" above becomes "the landed proof, once it verifies", the landed evidence is recognised without the
+transaction, and the proof hash of a misconduct report comes from state. The verification before the key is used does
+not change. The tool may ask a verifier service that keeps link proofs, one more untrusted source
+([PFS-0030](2026-12-27-payment-from-state.md#PFS-0030)). Until that is built this rule describes the contract.
+
 <a id="PQP-0037"></a>**PQP-0037 — Exclusion** (`CHAIN_DERIVED`; kept as specified, owner 2026-12-01; the regulated
 `freeze` pattern, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)): the token's direct entry `poolExclude(uint64 depositNo,
 bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, relayed for a holder that is no native account only by the

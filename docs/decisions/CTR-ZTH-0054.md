@@ -30,4 +30,5 @@ state, written by the setter; a taxed payment records the versions it was proven
 from the balance and from the pool; the readers, the seller's match and the rebuild of a past statement take the terms
 from state (PFS-0010 to PFS-0013). (2) The credit index and the tax record serve every Zether transfer entry on every
 Zether kind, under general names, so a payee of an ordinary transfer reaches its reference, sender and counter from
-its credit (PFS-0001, PFS-0002). No ciphertext, statement, proof or typehash changes.
+its credit (PFS-0001, PFS-0002); a pool payout that credits a Zether account writes the same index, its word the
+spend's nullifier, so a receiver has one walk (PFS-0007). No ciphertext, statement, proof or typehash changes.
