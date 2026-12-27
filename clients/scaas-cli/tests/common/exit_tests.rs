@@ -99,7 +99,18 @@ fn an_exit_is_asked_and_sent_once() {
         false,
     );
     let scan: Value = serde_json::from_str(&scan_req(&w, &token)).unwrap();
-    let r = json!({"scan": scan, "key": key(&w, 0), "note": {"Root": {"root": d.at}}, "valid_until_block": FAR});
+    let r = json!({"scan": scan, "key": key(&w, 0), "note": {"Root": {"root": d.at}}, "value": "1000", "valid_until_block": FAR});
+    // another value than the note's, or none given: nothing is asked, signed or posted
+    for value in [json!("999"), Value::Null] {
+        let mut r = r.clone();
+        match value.is_null() {
+            true => drop(r.as_object_mut().unwrap().remove("value")),
+            false => r["value"] = value,
+        }
+        let o = once(&w, "ragequit", &r, "y\n");
+        assert_eq!(code(&o), "Argument", "{}", err(&o));
+        assert_eq!((lines(&o).len(), posts(&w)), (0, 0), "{r}");
+    }
     let o = once(&w, "ragequit", &r, "n\n");
     assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
     let review = lines(&o).pop().unwrap()["review"].to_string();
@@ -111,7 +122,7 @@ fn an_exit_is_asked_and_sent_once() {
     assert_eq!(posts(&w), 1);
     let w = World::new("ex-no-source");
     let r = json!({"scan": {"seed": w.seed, "ua": hex(&me), "chain": "local", "token": token}, "key": key(&w, 0),
-        "note": {"Root": {"root": d.at}}, "valid_until_block": FAR});
+        "note": {"Root": {"root": d.at}}, "value": "1000", "valid_until_block": FAR});
     assert_eq!(code(&once(&w, "ragequit", &r, "y\n")), "PoolTranscript");
 }
 

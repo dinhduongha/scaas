@@ -694,7 +694,10 @@ pub(crate) async fn room(sdk: &Sdk, more: usize) -> Result<(), SdkError> {
 }
 
 /// The item in `store` with `left` bytes of room; `None`: with all of it.
-#[cfg(all(test, any(feature = "pqz", feature = "zether-anon")))]
+#[cfg(all(
+    test,
+    any(all(feature = "pqz", feature = "vectors"), feature = "zether-anon")
+))]
 #[allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,

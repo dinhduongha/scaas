@@ -80,9 +80,9 @@ impl Pool {
     }
 
     /// `amount` of the note `d`, by the first gateway at `fee`.
-    fn ask(&self, hidden: bool, d: &Deposit, amount: &str, fee: &str) -> Value {
+    pub fn ask(&self, hidden: bool, at: u64, amount: &str, fee: &str) -> Value {
         let scan: Value = serde_json::from_str(&scan_req(&self.w, &self.token)).unwrap();
-        let mut r = json!({"scan": scan, "note": {"Root": {"root": d.at}}, "position": d.at, "recipient": hex(&[0x77; 32]), "amount": amount,
+        let mut r = json!({"scan": scan, "note": {"Root": {"root": at}}, "position": at, "recipient": hex(&[0x77; 32]), "amount": amount,
             "relayers": [{"gateway": 0, "relayer": payee(0), "fee": fee}], "valid_blocks": 128});
         if hidden {
             let k = wallet().zether_key(60, 0, USE_CONF).unwrap();
@@ -96,7 +96,7 @@ impl Pool {
     /// The same, `change` of it paid to another owner.
     fn paying(&self, hidden: bool, d: &Deposit, amount: &str, fee: &str, change: &str) -> Value {
         let to = by_request(&request(&self.w, &self.token, 3));
-        let mut r = self.ask(hidden, d, amount, fee);
+        let mut r = self.ask(hidden, d.at, amount, fee);
         r["confirmed"] = only(&terms(&self.w, &self.token, &to));
         (r["payee"], r["change"]) = (to, json!(change));
         r
@@ -221,7 +221,7 @@ fn each_attempt_of_a_withdraw_is_asked() {
         let all = only(&p.w.run(&args, ""));
         let fees: Vec<&Value> = all.as_array().unwrap().iter().map(|r| &r["fee"]).collect();
         assert_eq!(fees, ["2", "5", "6"]);
-        let r = p.ask(hidden, &d, "30", "2");
+        let r = p.ask(hidden, d.at, "30", "2");
         let o = once(&p.w, name(hidden), &r, "n\n");
         assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
         assert_eq!(
@@ -268,7 +268,7 @@ fn each_attempt_of_a_withdraw_is_asked() {
 fn a_self_relay_is_asked_by_its_link() {
     let mut p = Pool::new("wd-self", "lineage_bundle", &[2]);
     let d = p.note(100);
-    let r = p.ask(false, &d, "30", "2");
+    let r = p.ask(false, d.at, "30", "2");
     let by = |p: &Pool| {
         json!({"SelfRelay": {"payer": {"Native": {"seed": p.w.seed, "network": "evm", "index": 0}}}}).to_string()
     };
@@ -321,7 +321,7 @@ fn a_self_relay_is_asked_by_its_link() {
     // one its gateway holds, sent by the account instead
     let p = Pool::new("wd-resend", "lineage_bundle", &[2]);
     let d = p.note(100);
-    let r = p.ask(false, &d, "30", "2");
+    let r = p.ask(false, d.at, "30", "2");
     let own = by(&p);
     let op = op_of(&once(&p.w, "withdraw", &r, "y\n"));
     let resend = json!(["op", "resend-linked", "--op", op, "--quote", "q"]);

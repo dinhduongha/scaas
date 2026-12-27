@@ -32,4 +32,17 @@ TASKS["8"] = [
         cli_test(f"{_EXIT}an_attestation_shows_the_record_and_asks"),
         "signed before the answer",
     ),
+    (
+        "ragequit-value-from-the-scan",
+        [
+            (
+                f"{SDK}/src/confidential/pool_ragequit.rs",
+                '        let shown = json!({"depositor": hex(&depositor), "value": value});\n        for (opening, _) in live.openings {\n',
+                '        let _ = value;\n        for (opening, v) in live.openings {\n'
+                '            let shown = json!({"depositor": hex(&depositor), "value": v});\n',
+            )
+        ],
+        sdk_test("--lib confidential::pool_ragequit::tests::a_ragequit_of_another_value_proves_nothing -- --exact", POOL),
+        'right: "Argument"',
+    ),
 ]

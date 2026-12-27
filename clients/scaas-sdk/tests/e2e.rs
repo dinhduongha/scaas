@@ -3420,6 +3420,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         scan: scan_of(&me, None),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: mine[1].root },
+        value: "100".into(),
         valid_until_block: block() + 1000,
     });
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
@@ -3612,6 +3613,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         scan: scan(),
         key: key0(&seed),
         note: ZetherAnonNoteRef::Root { root: note.root },
+        value: "100".into(),
         valid_until_block: block() + 1000,
     });
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;

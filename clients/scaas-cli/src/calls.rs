@@ -421,6 +421,10 @@ fn take<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T, Fail
 }
 
 macro_rules! args {
+    ($m:ident, (mut $r:ident : $t:ty), $body:expr) => {{
+        let mut $r: $t = take($m)?;
+        Ok($body)
+    }};
     ($m:ident, ($r:ident : $t:ty), $body:expr) => {{
         let $r: $t = take($m)?;
         Ok($body)
@@ -435,6 +439,9 @@ macro_rules! args {
 }
 
 macro_rules! desc {
+    ((mut $r:ident : $t:ty)) => {
+        desc!(($r: $t))
+    };
     (($r:ident : $t:ty)) => {
         crate::flex::fields::<$t>()
     };
@@ -887,16 +894,16 @@ calls! { cx;
     // is sent then or later (the SDK refuses any other row)
     "op drop-unsent" "Op::drop_unsent" {op: String} => { sdk(cx)?.op().drop_unsent(op).await?; ok() };
     "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
-    // a pool withdraw sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
+    // a pool entry sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
     "op submit-linked" "Op::submit_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm_op(&prepared.0, &quote.0).await?;
-        let link = cx.confirm_link(&quote.0, &prepared.0.id())?.ok_or(SdkError::Argument)?;
+        let link = cx.confirm_link(quote.0.payer.as_ref(), &prepared.0.id())?.ok_or(SdkError::Argument)?;
         let op = sdk(cx)?.op().submit_linked(prepared.0, quote.0, link).await?;
         cx.sent(op).await
     };
     "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
         cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
-        let link = cx.confirm_link(&quote.0, &op)?.ok_or(SdkError::Argument)?;
+        let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;
         let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
         sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;
         cx.sent(op).await
@@ -935,7 +942,7 @@ calls! { cx;
     };
     "op submit-bls-multi-linked" "Op::submit_bls_multi_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
         cx.confirm_op(&prepared.0, &quote.0).await?;
-        let link = cx.confirm_link(&quote.0, &prepared.0.id())?.ok_or(SdkError::Argument)?;
+        let link = cx.confirm_link(quote.0.payer.as_ref(), &prepared.0.id())?.ok_or(SdkError::Argument)?;
         { let op = sdk(cx)?.op().submit_bls_multi_linked(prepared.0, quote.0, parts, surplus, link).await?; cx.sent(op).await }
     };
     "op bls-multi-pop-part" "Op::bls_multi_pop_part" {member: KeyRef} @sign => {
@@ -1132,7 +1139,11 @@ calls! { cx;
     "confidential zether-anon-payee-terms" "Confidential::zether_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().zether_anon_payee_terms(chain, token, payee).await?);
     "confidential zether-anon-relayers" "Confidential::zether_anon_relayers" {chain: String, token: String} => js(sdk(cx)?.confidential().zether_anon_relayers(chain, token).await?);
     "confidential zether-anon-deposit-public" "Confidential::zether_anon_deposit_public" (r: ZetherAnonDepositPublic) @op => sdk(cx)?.confidential().zether_anon_deposit_public(r).await?;
-    "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (r: ZetherAnonDepositHidden) @op => { proves(cx, &r.chain).await?; sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await? };
+    "confidential zether-anon-deposit-hidden" "Confidential::zether_anon_deposit_hidden" (mut r: ZetherAnonDepositHidden) @op => {
+        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a hidden deposit")?;
+        proves(cx, &r.chain).await?;
+        sdk(cx)?.confidential().zether_anon_deposit_hidden(r).await?
+    };
     // what the SDK holds back until the builder was told it
     "confidential zether-anon-deposit-propose" "Confidential::zether_anon_deposit_propose" {req: ZetherAnonDepositPublic, builder: Option<String>, from: Option<H<Arc<ZetherAnonViewKey>>>} @sign => {
         cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "denomination": req.denomination, "payee": req.confirmed,
@@ -1141,17 +1152,20 @@ calls! { cx;
         js(sdk(cx)?.confidential().zether_anon_deposit_propose(req, builder, true, from.map(|f| f.0)).await?)
     };
     "confidential zether-anon-withdraw-relayers" "Confidential::zether_anon_withdraw_relayers" {chain: String, token: String, hidden: bool} => js(sdk(cx)?.confidential().zether_anon_withdraw_relayers(chain, token, hidden).await?);
-    "confidential zether-anon-withdraw" "Confidential::zether_anon_withdraw" (r: ZetherAnonWithdraw) @op => {
+    "confidential zether-anon-withdraw" "Confidential::zether_anon_withdraw" (mut r: ZetherAnonWithdraw) @op => {
+        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a withdrawal")?;
         proves(cx, &r.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw(r).await?, of: None }
     };
-    "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (r: ZetherAnonWithdrawHidden) @op => {
+    "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (mut r: ZetherAnonWithdrawHidden) @op => {
+        r.own_link = cx.confirm_link(r.own_account.as_ref(), "a withdrawal of a hidden amount")?;
         proves(cx, &r.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_hidden(r).await?, of: None }
     };
     // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
     "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String, own_account: Option<String>} @op => {
-        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, None).await?, of: Some(op) }
+        let link = cx.confirm_link(own_account.as_ref(), &op)?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, link).await?, of: Some(op) }
     };
     // the taxed payment from the pool (ZPX-0012): the build takes the review's word from `--confirm` alone
     "confidential zether-anon-tax-review" "Confidential::zether_anon_tax_review" {req: ZetherAnonTaxPay, reported: Option<String>, asp_file: Option<Vec<String>>} => {
@@ -1160,19 +1174,29 @@ calls! { cx;
         files.beside(js(sdk(cx)?.confidential().zether_anon_tax_review(req, reported).await?))
     };
     "confidential zether-anon-tax-pay" "Confidential::zether_anon_tax_pay" {req: ZetherAnonTaxPay, confirm: String, asp_file: Option<Vec<String>>} @op => {
+        let link = cx.confirm_link(req.own_account.as_ref(), "a payment with tax")?;
         proves(cx, &req.scan.chain).await?;
-        let (req, _) = AspFiles::of(req, asp_file)?;
+        let (mut req, _) = AspFiles::of(req, asp_file)?;
+        req.own_link = link;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_tax_pay(req, confirm).await?, of: None }
     };
     "confidential zether-anon-withdraw-state" "Confidential::zether_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().zether_anon_withdraw_state(op).await?);
-    "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
+    "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (mut r: ZetherAnonRagequit) @op => {
+        r.own_account = cx.path_account().await?;
+        proves(cx, &r.scan.chain).await?;
+        sdk(cx)?.confidential().zether_anon_ragequit(r).await?
+    };
     "confidential zether-anon-ragequit-prove" "Confidential::zether_anon_ragequit_prove" (r: ZetherAnonRagequitProve) @sign => {
         cx.ask(json!({"ragequit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor,
             "value": r.confirmed.value, "valid_until_block": r.valid_until_block}), "nothing was proved")?;
         proves(cx, &r.scan.chain).await?;
         js(sdk(cx)?.confidential().zether_anon_ragequit_prove(r).await?)
     };
-    "confidential zether-anon-ragequit-sign" "Confidential::zether_anon_ragequit_sign" (r: ZetherAnonRagequitSign) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit_sign(r).await? };
+    "confidential zether-anon-ragequit-sign" "Confidential::zether_anon_ragequit_sign" (mut r: ZetherAnonRagequitSign) @op => {
+        r.own_account = cx.path_account().await?;
+        proves(cx, &r.scan.chain).await?;
+        sdk(cx)?.confidential().zether_anon_ragequit_sign(r).await?
+    };
     "confidential zether-anon-resend-opening" "Confidential::zether_anon_resend_opening" {req: ZetherAnonScanRequest, position: u64} @sign => {
         cx.ask(json!({"resend_opening": position, "chain": req.chain, "token": req.token}), "no opening was made")?;
         named("opening", sdk(cx)?.confidential().zether_anon_resend_opening(req, position).await?)
@@ -1255,7 +1279,10 @@ calls! { cx;
     "admin create3-address" "Admin::create3_address" {factory: String, creator_id: String, contract_class: u16, kind: u16, salt: String} => js(sdk(cx)?.admin().create3_address(factory, creator_id, contract_class, kind, salt)?);
     // the exclusion: its path of siblings is the SDK's at every run, so one gone stale is reviewed and asked again
     "admin zether-anon-exclude" "Admin::zether_anon_exclude" (r: ZetherAnonExclude) @op => sdk(cx)?.admin().zether_anon_exclude(r).await?;
-    "admin zether-anon-set-asp-root" "Admin::zether_anon_set_asp_root" (r: ZetherAnonSetAspRoot) @op => sdk(cx)?.admin().zether_anon_set_asp_root(r).await?;
+    "admin zether-anon-set-asp-root" "Admin::zether_anon_set_asp_root" (mut r: ZetherAnonSetAspRoot) @op => {
+        r.own_account = cx.path_account().await?;
+        sdk(cx)?.admin().zether_anon_set_asp_root(r).await?
+    };
     "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx)?.admin().sign_rescue_vault(r).await?) };
     "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_pqz_auditor_consent(r).await?) };
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };

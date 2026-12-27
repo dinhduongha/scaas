@@ -798,7 +798,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
   `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
   the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
-  a gateway by default, one group of attempts, an own account only on the confirmation that names the link.
+  a gateway by default, one group of attempts, an own account only on the confirmation that names the link. Reviewed with
+  `own_account`, it is built for that account: no relayer, no fee, no hidden fee leg, no gateway asked.
   - A gateway takes it by its announce's `fee_min.pay_with_tax` (token base units), over the public fee and what the token's
     floor makes certain of a hidden fee paid to its `hidden_fee_ua`. One that announces no minimum of this entry is passed over.
   - The review adds the relayer and the public fee, the change and whom it pays, what the chain will show, and `deposits`: at most
@@ -817,7 +818,15 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **View keys:** export and import by tier and version, `zether_anon_view_*`; a view key issues and exports only once its
   check is confirmed.
 - **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
-  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post, or
+  is built for the user's own account.
+- **The user's own account** (BUILT; [ZAP-0059 "The own account"](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#own-account))
+  sends any pool entry on the user's choice, never by default and never after a refusal: `own_account` in the request of an entry
+  that is built for its path or reads the gateways in its prepare, `SubmitPath::SelfRelay` alone for the public deposit. The
+  confirmation that names it (`own_link` before the build, else `Op::submit_linked`, `Op::submit_bls_multi_linked`,
+  `Op::resend_linked`) is `ConfirmationMissing` where it is absent or names another account, and is not asked where the entry's signer
+  is that account. The quote and the submit refuse a path the entry was not prepared for alike (`Argument`); with neither a gateway
+  nor a choice, `SubmitPathNone`.
 - **A group's public deposit** ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053);
   `KeyRef::Msig`, `KeyRef::BlsMulti`): one member's wallet builds it with `zether_anon_deposit_propose`, once told that its
   seed alone will hold the note, and seals what a payment needs later before the fields leave it. Its draws are random, so
@@ -834,8 +843,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. The request names the note's position
   as the note list showed it (`position`), compared at the first call too, before any proof: another one is refused as a spent
-  note is, so the same request sent twice is never a second payment. A self-relay goes by
-  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
+  note is, so the same request sent twice is never a second payment. One built for a gateway and sent by an own account goes by
+  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account, its fee still that gateway's.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
   confirmed choice kept sealed (an attempt sent from own accounts holds its gateway until the nonce of each account's last transaction is
   past at a final block, or the attempt's last block is; one refused before it was sent holds nothing; a further attempt through a gateway, after one that was sent, carries the same nullifier,
@@ -843,7 +852,7 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
   operation, never an attempt.
-- **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
+- **Exits:** `zether_anon_ragequit`, at the value the person confirmed (another than the note's is `Argument`, nothing proved); the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
   handoff held to the chain and to a local verification before the depositor signs. An `msig`'s or a `bls12381-multi`
   group's deposit leaves by the same two: the builder's wallet proves (the payee's for a deposit that pays another), each
   signer runs `zether_anon_ragequit_sign` on the one handoff on its own device and signs the operation as any other of the

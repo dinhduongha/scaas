@@ -12,13 +12,13 @@ TASKS["7"] = [
         [
             (
                 _MAIN,
-                '        self.ask(\n            json!({"withdraw": what, "payer": payer,',
-                '        let _ = (\n            json!({"withdraw": what, "payer": payer,',
+                '        self.ask(\n            json!({"sends": what, "payer": payer,',
+                '        let _ = (\n            json!({"sends": what, "payer": payer,',
             ),
             (
                 _MAIN,
-                '            "the withdrawal was not signed or sent",\n        )?;',
-                '            "the withdrawal was not signed or sent",\n        );',
+                '            "it was not signed or sent",\n        )?;',
+                '            "it was not signed or sent",\n        );',
             ),
         ],
         _LINK,
@@ -79,7 +79,7 @@ TASKS["7"] = [
         [
             (
                 _CALLS,
-                "Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, None).await?, of: Some(op) }",
+                "Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), own_account, link).await?, of: Some(op) }",
                 "match sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone(), None, None).await {\n"
                 "            Ok(p) => Withdraw { p, of: Some(op) },\n"
                 "            Err(_) => crate::revise(cx, op, Some(\"4\".into()), None, own_account).await?,\n        }",

@@ -178,6 +178,89 @@ impl D {
         id
     }
 
+    /// The same wallet in another process whose chain profile, edited by `edit`, lists no gateway.
+    pub async fn alone(mut self, edit: impl FnOnce(&mut crate::ChainProfile)) -> D {
+        let none = |p: &mut crate::ChainProfile| {
+            p.gateways.clear();
+            edit(p);
+        };
+        let (s, seed) = self.r.peer(none).await;
+        (self.r.s, self.r.seed) = (s, seed);
+        self.forget_gateways();
+        self
+    }
+
+    pub fn forget_gateways(&self) {
+        (0..=self.more.len()).for_each(|i| forget(self.at(i)));
+    }
+
+    /// Whether no gateway was asked anything or given a job since.
+    pub fn unasked(&self) {
+        for i in 0..=self.more.len() {
+            assert_eq!(gateway_asked(self.at(i)), 0, "gateway {i} asked");
+        }
+    }
+
+    /// The wallet's own native account `index`: its key and its address.
+    pub fn own(&self, index: u32) -> (KeyRef, String) {
+        let key = KeyRef::Native {
+            seed: self.r.seed.clone(),
+            network: "evm".into(),
+            index,
+        };
+        let a = crate::op::quote::payer_address(&self.r.s, &key).unwrap();
+        (key, a.to_string())
+    }
+
+    /// `p` sent by the own account `index`, on the confirmation of the account `link` where one is given.
+    pub async fn own_send(
+        &self,
+        p: &Arc<Prepared>,
+        index: u32,
+        link: Option<u32>,
+    ) -> Result<String, SdkError> {
+        let op = self.r.s.op();
+        let payer = self.own(index).0;
+        let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await?;
+        let id = match link {
+            None => op.submit(p.clone(), q).await?,
+            Some(i) => {
+                let payer = self.own(i).1;
+                let link = crate::op::ConfirmPayerLink { payer };
+                op.submit_linked(p.clone(), q, link).await?
+            }
+        };
+        crate::op::state::when(&self.r.s, &id, |r| r.state == "sent").await;
+        Ok(id)
+    }
+
+    /// `p`, whose own account is `index`, has no other path: every other one is refused by the quote and by the submit alike.
+    pub async fn one_path(&self, p: &Arc<Prepared>, index: u32) {
+        let op = self.r.s.op();
+        let sent = || self.r.c.lock().unwrap().sent.len();
+        let of = |i| SubmitPath::SelfRelay {
+            payer: self.own(i).0,
+        };
+        let good = op.quote(p.clone(), of(index)).await.unwrap();
+        assert_eq!(good.fee_to_relayer, "0");
+        let before = (sent(), self.posts());
+        for path in [SubmitPath::Gateway, of(index + 1)] {
+            let q = crate::op::SubmitQuote {
+                path: path.clone(),
+                ..good.clone()
+            };
+            let quoted = op.quote(p.clone(), path.clone()).await;
+            assert_eq!(code(quoted), "Argument", "{path:?}");
+            let r = op.submit(p.clone(), q).await;
+            assert_eq!(code(r), "Argument", "{path:?}");
+        }
+        for payer in [None, Some(self.own(index).0)] {
+            let r = op.quote(p.clone(), SubmitPath::Auto { payer }).await;
+            assert_eq!(code(r), "Argument", "never a default");
+        }
+        assert_eq!((sent(), self.posts()), before);
+    }
+
     pub fn scan_of(&self, ua: &W) -> ZetherAnonScanRequest {
         ZetherAnonScanRequest {
             seed: self.r.seed.clone(),
@@ -732,6 +815,115 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
 }
 
+/// ZAP-0059 "The own account" (1) to (3): with no gateway a public deposit goes from the account its path names, on the confirmation that
+/// names it, or on the review's alone where that account is the depositor; `Auto` takes no payer's.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_sends_a_public_deposit() {
+    let d = D::new("lineage_bundle", "final").await.alone(|_| ()).await;
+    let sent = || d.r.c.lock().unwrap().sent.len();
+    let api = d.r.api();
+    let p = api.zether_anon_deposit_public(d.public(7)).await.unwrap();
+    let op = d.r.s.op();
+    let payer = Some(d.own(0).0);
+    for path in [
+        SubmitPath::Gateway,
+        SubmitPath::Auto { payer: None },
+        SubmitPath::Auto { payer },
+    ] {
+        let r = op.quote(p.clone(), path.clone()).await;
+        assert_eq!(code(r), "SubmitPathNone", "{path:?}");
+    }
+    for link in [None, Some(1)] {
+        let r = d.own_send(&p, 0, link).await;
+        assert_eq!(code(r), "ConfirmationMissing", "{link:?}");
+    }
+    assert_eq!(sent(), 0);
+    let id = d.own_send(&p, 0, Some(0)).await.unwrap();
+    assert_eq!(sent(), 1);
+    d.land(&p, None);
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    // the depositor's own account: the entry names it already
+    let key = d.own(0).0;
+    let native = || ZetherAnonDepositPublic {
+        key: key.clone(),
+        ..d.public(8)
+    };
+    let p = api.zether_anon_deposit_public(native()).await.unwrap();
+    assert_eq!(code(d.own_send(&p, 1, None).await), "ConfirmationMissing");
+    let r = d.own_send(&p, 0, Some(1)).await;
+    assert_eq!(code(r), "ConfirmationMissing", "a wrong one is no none");
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    // the same call again from another account, on its own confirmation
+    let other = ZetherAnonDepositPublic {
+        denomination: "9".into(),
+        ..native()
+    };
+    let other = api.zether_anon_deposit_public(other).await.unwrap();
+    let payer = d.own(1).0;
+    let q = op.quote(other, SubmitPath::SelfRelay { payer }).await;
+    let (q, before) = (q.unwrap(), sent());
+    let r = op.resend(id.clone(), q.clone()).await;
+    assert_eq!(code(r), "ConfirmationMissing");
+    assert_eq!(sent(), before);
+    let link = crate::op::ConfirmPayerLink { payer: d.own(1).1 };
+    op.resend_linked(id.clone(), q, link, None).await.unwrap();
+    let to = d.own(1).1.to_ascii_lowercase();
+    crate::op::state::when(&d.r.s, &id, |r| {
+        r.payer.as_ref() == Some(&to) && r.state == "sent"
+    })
+    .await;
+    assert_eq!(sent(), before + 1);
+    d.unasked();
+}
+
+/// ZAP-0059 "The own account" (1) to (3): a hidden deposit built for the account the person confirmed pays nobody, asks no gateway and
+/// goes from there alone; unconfirmed nothing is read or proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_sends_a_hidden_deposit() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let named = hidden(&d, 100).await;
+    let d = d.alone(|_| ()).await;
+    let api = d.r.api();
+    let ask = |own: Option<u32>, link: Option<u32>| ZetherAnonDepositHidden {
+        seed: d.r.seed.clone(),
+        relayer: None,
+        own_account: own.map(|i| d.own(i).1),
+        own_link: link.map(|i| crate::op::ConfirmPayerLink { payer: d.own(i).1 }),
+        ..named.clone()
+    };
+    let both = ZetherAnonDepositHidden {
+        relayer: named.relayer.clone(),
+        ..ask(Some(0), Some(0))
+    };
+    for (what, q, want) in [
+        ("both named", both, "Argument"),
+        ("unconfirmed", ask(Some(0), None), "ConfirmationMissing"),
+        ("another", ask(Some(0), Some(1)), "ConfirmationMissing"),
+        ("no account", ask(None, Some(0)), "Argument"),
+    ] {
+        forget(&d.r.c);
+        let r = api.zether_anon_deposit_hidden(q).await;
+        assert_eq!(code(r), want, "{what}");
+        assert!(log(&d.r.c).is_empty(), "{what}: nothing read");
+    }
+    let r = api.zether_anon_deposit_hidden(ask(None, None)).await;
+    assert_eq!(code(r), "SubmitPathNone", "no choice");
+    let p = api.zether_anon_deposit_hidden(ask(Some(0), Some(0))).await;
+    let p = p.unwrap();
+    let t = &p.t.message["statement"]["transfer"];
+    assert_eq!(t["beneficiaryUA"], json!(hex(&[0; 32])));
+    assert_eq!(line(&p, "fee").as_deref(), Some("0"));
+    assert_eq!(line(&p, "own-account"), Some(d.own(0).1));
+    d.one_path(&p, 0).await;
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    d.land(&p, None);
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    assert_eq!(d.r.c.lock().unwrap().sent.len(), 1);
+    d.unasked();
+}
+
 /// CLI-SDK-0010, BCF-0003: a covered and an uncovered hidden deposit ask the node the same requests, and the facade's answer
 /// is followed by none; CTR-ZTH-0042: an auditor choice the token's mode refuses is `Argument`.
 #[tokio::test(flavor = "multi_thread")]
@@ -1190,5 +1382,46 @@ pub(crate) mod group {
         assert_eq!(d.posts(), 1);
         d.land(&p, None);
         assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    }
+
+    /// ZAP-0059 "The own account" (3): a `bls12381-multi` group's deposit from a member's own account asks the confirmation that names it,
+    /// a call of its own; no other operation takes one.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn own_account_sends_a_groups_deposit() {
+        let d = D::new("lineage_bundle", "final").await.alone(|_| ()).await;
+        let api = d.r.api();
+        let (_, member) = bls_group(&d);
+        let q = ZetherAnonDepositPublic {
+            key: member(&d.r.seed, 0),
+            ..d.public(42)
+        };
+        let built = proposed(&api, &q, Some("Alice")).await;
+        let q = ZetherAnonDepositPublic {
+            group: Some(built),
+            ..q
+        };
+        let p = api.zether_anon_deposit_public(q).await.unwrap();
+        let op = d.r.s.op();
+        let mut parts = vec![];
+        for i in [0, 1] {
+            let part = op.bls_multi_part(p.clone(), member(&d.r.seed, i)).await;
+            parts.push(part.unwrap());
+        }
+        let payer = d.own(0).0;
+        let path = SubmitPath::SelfRelay { payer };
+        let q = op.quote_with_gas(p.clone(), path, 3_000_000).await.unwrap();
+        let r = op.submit_bls_multi(p.clone(), q.clone(), parts.clone(), false);
+        assert_eq!(code(r.await), "ConfirmationMissing");
+        let linked = |i| {
+            let link = crate::op::ConfirmPayerLink { payer: d.own(i).1 };
+            op.submit_bls_multi_linked(p.clone(), q.clone(), parts.clone(), false, link)
+        };
+        assert_eq!(code(linked(1).await), "ConfirmationMissing");
+        assert!(d.r.c.lock().unwrap().sent.is_empty());
+        let id = linked(0).await.unwrap();
+        crate::op::state::when(&d.r.s, &id, |r| r.state == "sent").await;
+        d.land(&p, None);
+        assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+        d.unasked();
     }
 }

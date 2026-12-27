@@ -84,6 +84,8 @@ own_codes! {
     FeeAboveCap,
     GasAboveTxCap,
     PayerDelegated,
+    /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+    /// account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
     SubmitPathNone,
     VerdictRefused,
     TxTypeRefused,

@@ -10,9 +10,11 @@ TASKS["6"] = [
         [
             (
                 _MAIN,
-                "            cx.confirm_op(&p, &quote).await?;\n            let op = cx.sdk()?.op().submit(p, quote).await?;\n",
-                "            let op = cx.sdk()?.op().submit(p.clone(), quote.clone()).await?;\n"
-                "            cx.confirm_op(&p, &quote).await?;\n",
+                "            cx.confirm_op(&p, &quote).await?;\n            submitted(cx, p, quote).await\n        }\n"
+                "        (Out::Withdraw(w), false) => {\n",
+                "            let v = submitted(cx, p.clone(), quote.clone()).await?;\n"
+                "            cx.confirm_op(&p, &quote).await?;\n            Ok(v)\n        }\n"
+                "        (Out::Withdraw(w), false) => {\n",
             )
         ],
         _PUBLIC,

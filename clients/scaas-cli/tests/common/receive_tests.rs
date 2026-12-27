@@ -16,7 +16,7 @@ pub fn world(tag: &str, versions: &[u64], request: Option<u64>) -> (World, Arc<M
 }
 
 /// A receive request paid for by the seed's own `evm` key.
-fn paid(w: &World, version: u64, dedicated: bool) -> Value {
+pub fn paid(w: &World, version: u64, dedicated: bool) -> Value {
     let mut r = receive_request(&w.seed, version);
     r["payer"] = json!({"Native": {"seed": w.seed, "network": "evm", "index": 0}});
     if dedicated {
@@ -25,14 +25,14 @@ fn paid(w: &World, version: u64, dedicated: bool) -> Value {
     r
 }
 
-fn plan(w: &World, call: &str, req: &Value, answers: &str) -> Output {
+pub fn plan(w: &World, call: &str, req: &Value, answers: &str) -> Output {
     let mut a = vec!["confidential".to_string(), format!("zether-anon-{call}")];
     a.extend(as_flags(req));
     w.run(&a.iter().map(String::as_str).collect::<Vec<_>>(), answers)
 }
 
 /// A call that takes the request whole, with its other flags.
-fn on(w: &World, call: &str, more: &[&str], answers: &str) -> Output {
+pub fn on(w: &World, call: &str, more: &[&str], answers: &str) -> Output {
     let (call, req) = (format!("zether-anon-{call}"), paid(w, 1, false).to_string());
     w.run(
         &[&["confidential", &call, "--req", &req], more].concat(),

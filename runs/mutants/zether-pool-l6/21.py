@@ -26,13 +26,13 @@ TASKS["21"] = [
         [
             (
                 _MAIN,
-                '        self.ask(\n            json!({"withdraw": what, "payer": payer,',
-                '        let _ = (\n            json!({"withdraw": what, "payer": payer,',
+                '        self.ask(\n            json!({"sends": what, "payer": payer,',
+                '        let _ = (\n            json!({"sends": what, "payer": payer,',
             ),
             (
                 _MAIN,
-                '            "the withdrawal was not signed or sent",\n        )?;',
-                '            "the withdrawal was not signed or sent",\n        );',
+                '            "it was not signed or sent",\n        )?;',
+                '            "it was not signed or sent",\n        );',
             ),
         ],
         cli_test(f"{_TAX}a_taxed_payment_of_ones_own_account_names_its_payer"),
