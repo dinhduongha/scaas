@@ -7,6 +7,7 @@ import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
@@ -132,6 +133,9 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _slot(bob, main, 16, 16 + PqzCt.PKP);
         _slot(carol, main, 16, 16 + PqzCt.PKP + leg);
         if (f && !own) _slot(feeUA, main, 16, 16 + PqzCt.PKP + 2 * leg);
+        PqzPoolDigest memory nf = p.b.nullifier;
+        PqzOrigin.check(main, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, true);
+        if (own) PqzOrigin.check(v.other, address(tok), _uid(), ref, 2, bytes32(nf.w0), nf.w1, false);
         if (own) {
             assertEq(_read(v.other), _feeRefP(p), "the fee blob");
             _slot(feeUA, v.other, 0, PqzCt.PKP);
@@ -1137,8 +1141,8 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
 
     /// PPX-0043's largest blobs at this set under the 64 KiB code ceiling, the SSTORE2 prefix included.
     function test_blobSize_underCeiling() public pure {
-        uint256 shared = 156 + PqzCt.PKP + 6 * PqzCt.VP + 32 + 2 * 1_688 + 32 + 33;
-        uint256 open = 156 + PqzCt.PKP + 4 * PqzCt.VP + 80 + 3 * OPEN + 32 + 25;
+        uint256 shared = 156 + PqzCt.PKP + 6 * PqzCt.VP + 32 + 2 * 1_688 + 32 + 33 + 65;
+        uint256 open = 156 + PqzCt.PKP + 4 * PqzCt.VP + 80 + 3 * OPEN + 32 + 25 + 65;
         assertLe(shared + 1, 65_536);
         assertLe(open + 1, 65_536);
     }

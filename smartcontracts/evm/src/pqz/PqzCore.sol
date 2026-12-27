@@ -616,7 +616,7 @@ library PqzCore {
     }
 
     /// @dev The op blob `R ‖ v_f ‖ tail` with `R = salt ‖ u ‖ v_t ‖ [v_a] ‖ word(toUA)` (plan 5h D1; every `u`, `v` packed,
-    ///      P46; group 3h C5: the tail `ownTag ‖ kv ‖ n`, `kv` the receiver's version and the auditor's when on, `_putTail`),
+    ///      P46; group 3h C5: the tail, `_putTail`, `kv` the receiver's version and the auditor's when on),
     ///      the debit (the fee out of `totalShielded`; the token pays it from `SHIELD_POOL`, D19), the credit `(u, v_t)`, the
     ///      entry by mode.
     function _settleTransfer(Op memory o, IPqzToken.PqzTransferArgs calldata t) internal returns (bytes32 ref) {
@@ -667,7 +667,7 @@ library PqzCore {
         uint64[] memory kv = new uint64[](n);
         kv[0] = o.verT;
         if (o.auditorOn == 1) kv[1] = o.verA;
-        _putTail(blob, at, o.ownTag, kv);
+        _putTail(blob, at, o, kv);
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
@@ -919,7 +919,7 @@ library PqzCore {
     }
 
     /// @dev The op blob `R ‖ v_f ‖ tail`, `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ word(UA_j))_{j<M}` — for `M = 1`
-    ///      the single transfer's bundle exactly (CTR-PQZ-0026); the tail `ownTag ‖ kv ‖ n` (group 3h C5), `kv` every leg's
+    ///      the single transfer's bundle exactly (CTR-PQZ-0026); the tail (group 3h C5, `_putTail`), `kv` every leg's
     ///      version in leg order, then the auditor's. Every `u`, `v` packed (P46), written in ascending order (each pack
     ///      spills `32 − GROUP` zero bytes past its end; 32 bytes of slack).
     function _bundleMulti(Op memory o, IPqzToken.PqzMultiArgs calldata t) internal pure returns (bytes memory r) {
@@ -945,7 +945,7 @@ library PqzCore {
             kv[j] = o.vers[j];
         }
         if (o.auditorOn == 1) kv[m] = o.verA;
-        _putTail(r, 16 + ps + ls * m + PqzCt.VP, o.ownTag, kv);
+        _putTail(r, 16 + ps + ls * m + PqzCt.VP, o, kv);
         assembly ("memory-safe") { mstore(r, len) }
     }
 
@@ -962,7 +962,7 @@ library PqzCore {
         bytes memory b = new bytes(len + 32);
         PqzCt.packCd(b, 0, x.u);
         PqzCt.packCd(b, PqzCt.PKP, x.vFrom);
-        _putTail(b, PqzCt.CTP, o.ownTag, new uint64[](0));
+        _putTail(b, PqzCt.CTP, o, new uint64[](0));
         assembly ("memory-safe") { mstore(b, len) }
         address ptr = SSTORE2.write(b);
         _debit(o, ptr, 0, PqzCt.PKP);
@@ -1175,24 +1175,38 @@ library PqzCore {
     }
 
     /// @notice `R` of an op blob: its (packed) data before the packed `v_f` and the tail (D1, D11; group 3h C5): the blob is
-    ///         `R ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n)`, read from its last byte. With `_vfOf`, `_tailLen` and `_putTail` the
+    ///         `R ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)`, read from its last byte. With `_vfOf`, `_tailLen` and `_putTail` the
     ///         one place that reads or writes the tail (the `_debit` call sites, `transferEntry`, `transferCiphertextHash`,
     ///         disclosure and the views).
     function rOf(address ptr) internal view returns (bytes memory r) {
         uint256 len = ptr.code.length - 1;
         uint256 n;
+        uint256 kind; // the origin's, where `n` is not 0
         assembly ("memory-safe") {
-            extcodecopy(ptr, 31, len, 1) // the last data byte into the low byte of word 0 (scratch)
-            n := and(mload(0), 0xff)
+            extcodecopy(ptr, 30, sub(len, 1), 2) // the last two data bytes into the low bytes of word 0 (scratch)
+            n := byte(31, mload(0))
+            kind := byte(30, mload(0))
         }
+        if (n != 0 && kind == ORIGIN_POOL) len -= 24; // its origin is that much longer
         // an opening token's transfer blob: `P(u_f)` before `P(v_f)` is no part of `R` (CTR-PQZ-0040; a burn has `n = 0`)
         r = new bytes(_vfOf(len, n) - ($().pqzOpening && n != 0 ? PqzCt.PKP : 0));
         assembly ("memory-safe") { extcodecopy(ptr, add(r, 32), 1, mload(r)) }
     }
 
-    /// @dev The tail's bytes for `n` key versions: `ownTag(32) ‖ kv(8·n) ‖ u8(n)`.
+    /// @dev PFS-0003: the kind of a blob's origin, the byte before the count: a payment from a balance, whose body is `fromUA(32) ‖
+    ///      be8(sendCounter)`, the counter before its increment; a pool payout, whose body is the nullifier's two words.
+    uint8 internal constant ORIGIN_BALANCE = 1;
+    uint8 internal constant ORIGIN_POOL = 2;
+
+    /// @dev The tail's bytes for `n` key versions: `ownTag(32) ‖ kv(8·n) ‖ u8(n)`, and before the count, where it is not 0, the
+    ///      origin of a payment from a balance (41).
     function _tailLen(uint256 n) internal pure returns (uint256) {
-        return 33 + 8 * n;
+        return 33 + 8 * n + (n == 0 ? 0 : 41);
+    }
+
+    /// @dev PFS-0003: the origin of `o`'s blobs, from which a payee recomputes `entryRefOf`.
+    function _origin(Op memory o) internal pure returns (bytes memory) {
+        return abi.encodePacked(o.from, o.sendCounter, ORIGIN_BALANCE);
     }
 
     /// @dev The offset of `P(v_f)` in an op blob of `len` data bytes whose tail holds `n` versions; on an opening token the
@@ -1201,12 +1215,13 @@ library PqzCore {
         return len - _tailLen(n) - PqzCt.VP - ($().pqzOpening ? n * OPEN : 0);
     }
 
-    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ u8(n)` (`n ≤ 9`).
-    function _putTail(bytes memory blob, uint256 at, bytes32 ownTag, uint64[] memory kv) internal pure {
-        bytes memory t = abi.encodePacked(ownTag);
+    /// @dev Writes the tail at `at` of a blob being built: `ownTag ‖ be64(kv[0]) … ‖ [origin] ‖ u8(n)` (`n ≤ 9`).
+    function _putTail(bytes memory blob, uint256 at, Op memory o, uint64[] memory kv) internal pure {
+        bytes memory t = abi.encodePacked(o.ownTag);
         for (uint256 i; i < kv.length; ++i) {
             t = bytes.concat(t, bytes8(kv[i]));
         }
+        if (kv.length != 0) t = bytes.concat(t, _origin(o));
         _put(blob, at, bytes.concat(t, bytes1(uint8(kv.length))));
     }
 

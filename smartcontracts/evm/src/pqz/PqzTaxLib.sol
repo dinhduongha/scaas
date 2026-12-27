@@ -510,7 +510,7 @@ library PqzTaxLib {
         uint64[] memory kv = new uint64[](2 + o.auditorOn);
         (kv[0], kv[1]) = (o.vers[0], o.vers[1]);
         if (f.aud) kv[2] = o.verA;
-        PqzCore._putTail(blob, vf + PqzCt.VP + opens.length, o.ownTag, kv);
+        PqzCore._putTail(blob, vf + PqzCt.VP + opens.length, o, kv);
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
@@ -534,7 +534,7 @@ library PqzTaxLib {
         );
     }
 
-    /// @dev The fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ u8(n)`; no own debit, so no `v_f` and
+    /// @dev The fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ origin ‖ u8(n)`; no own debit, so no `v_f` and
     ///      no `ownTag`.
     function _feeBlob(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
         private
@@ -542,8 +542,8 @@ library PqzTaxLib {
         returns (bytes memory blob)
     {
         bytes memory end = f.aud
-            ? abi.encodePacked(_feeOpenings(f, t), o.vers[2], o.verA, uint8(2))
-            : abi.encodePacked(_feeOpenings(f, t), o.vers[2], uint8(1));
+            ? abi.encodePacked(_feeOpenings(f, t), o.vers[2], o.verA, PqzCore._origin(o), uint8(2))
+            : abi.encodePacked(_feeOpenings(f, t), o.vers[2], PqzCore._origin(o), uint8(1));
         uint256 len = PqzCt.PKP + PqzCt.VP * (1 + o.auditorOn) + 32 + end.length;
         blob = new bytes(len + 32);
         uint256 at = _pack(blob, 0, t.uFee, PqzCt.PKP);

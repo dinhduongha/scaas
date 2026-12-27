@@ -80,12 +80,14 @@ contract PqzOwnTagTest is PqzFixture {
     /// The tail of a blob's data: `(ownTag, kv)` read from its last byte, and the bytes before `P(v_f)` (`R`).
     function _tail(bytes memory b) internal pure returns (bytes32 tag, uint64[] memory kv, bytes memory r) {
         uint256 n = uint8(b[b.length - 1]);
+        uint256 end = b.length - 1 - (n == 0 ? 0 : 41); // PFS-0003: the origin before the count
+        if (n != 0) assertEq(uint8(b[b.length - 2]), 1, "from a balance");
         kv = new uint64[](n);
         for (uint256 i; i < n; ++i) {
-            kv[i] = uint64(bytes8(_cut(b, b.length - 1 - 8 * n + 8 * i, 8)));
+            kv[i] = uint64(bytes8(_cut(b, end - 8 * n + 8 * i, 8)));
         }
-        tag = bytes32(_cut(b, b.length - 33 - 8 * n, 32));
-        r = _cut(b, 0, b.length - 33 - 8 * n - PqzCt.VP);
+        tag = bytes32(_cut(b, end - 32 - 8 * n, 32));
+        r = _cut(b, 0, end - 32 - 8 * n - PqzCt.VP);
     }
 
     function _accBlob(bytes32 ua, uint64 v) internal view returns (bytes memory) {
@@ -234,7 +236,7 @@ contract PqzOwnTagTest is PqzFixture {
         bytes32 ref = tok.mtxConfidentialTransfer(t, PROOF, _pqAuth(), "", noVerdict());
         bytes memory b = tok.pqzEntryBlob(ref);
         bytes memory r = PqzCore.rOf(tok.pqzAccount(alice, 0).accBlob);
-        assertEq(r.length, b.length - 33 - 8 * 3 - PqzCt.VP, "R ends before v_f, whatever n");
+        assertEq(r.length, b.length - 33 - 8 * 3 - 41 - PqzCt.VP, "R ends before v_f, whatever n");
         assertEq(tok.transferCiphertextHash(ref), keccak256(r));
         assertEq(_cut(tok.pqzAcc(alice, 0), PqzCt.PK, PqzCt.V), t.vFrom, "v_f at vOff");
     }

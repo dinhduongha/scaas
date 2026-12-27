@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# ruff: noqa: F821 (the names come from the runner, which runs this file in its namespace)
+"""Task A2 (PFS-0003, PFS-0004): the origin before the count byte of every PQZ blob a slot can name."""
+
+CORE = f"{EVM}/src/pqz/PqzCore.sol"
+QTAX = f"{EVM}/src/pqz/PqzTaxLib.sol"
+PAYOUT = f"{EVM}/src/pqz/pool/PqzPoolWithdrawLib.sol"
+OP1 = forge("test/pqz/PqzBlobOrigin.t.sol", "test_origin_op1")
+RAGEQUIT = forge("test/pqz/pool/PqzPoolRagequit.t.sol", "test_hidden_creditsDepositor")
+ORIGIN = "abi.encodePacked(o.from, o.sendCounter, ORIGIN_BALANCE)"
+TAIL = "abi.encodePacked(vs, nf.w0, nf.w1, PqzCore.ORIGIN_POOL, uint8(vs.length / 8))"
+
+TASKS["A2"] = [
+    (
+        "the-counter-after",
+        [(CORE, ORIGIN, "abi.encodePacked(o.from, o.sendCounter + 1, ORIGIN_BALANCE)")],
+        OP1,
+        "the counter before the payment",
+    ),
+    (
+        "a-payout-as-from-a-balance",
+        [(PAYOUT, TAIL, TAIL.replace("ORIGIN_POOL", "ORIGIN_BALANCE"))],
+        RAGEQUIT,
+        "the origin's kind",
+    ),
+    (
+        "one-word-of-the-nullifier",
+        [(PAYOUT, TAIL, TAIL.replace("nf.w1", "nf.w0"))],
+        RAGEQUIT,
+        "the nullifier's second word",
+    ),
+    (
+        "the-origin-after-the-count",
+        [
+            (
+                CORE,
+                (
+                    "        if (kv.length != 0) t = bytes.concat(t, _origin(o));\n"
+                    "        _put(blob, at, bytes.concat(t, bytes1(uint8(kv.length))));"
+                ),
+                (
+                    "        t = bytes.concat(t, bytes1(uint8(kv.length)));\n"
+                    "        _put(blob, at, kv.length != 0 ? bytes.concat(t, _origin(o)) : t);"
+                ),
+            )
+        ],
+        OP1,
+        "R does not move",
+    ),
+    (
+        "none-in-the-fee-blob",
+        [(QTAX, "o.vers[2], PqzCore._origin(o), uint8(1)", "o.vers[2], uint8(1)")],
+        forge("test/as/confidential/PqzTax.t.sol", "test_everyForm_precompile"),
+        "a known kind",
+    ),
+    (
+        "rOf-with-the-old-tail",
+        [(CORE, "        return len - _tailLen(n) - PqzCt.VP", "        return len - (33 + 8 * n) - PqzCt.VP")],
+        OP1,
+        "R does not move",
+    ),
+]

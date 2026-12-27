@@ -162,9 +162,10 @@ contract PqzPackedRef {
     }
 
     /// The op blob `R ‖ v_f` of an op 1 payload (`_settleTransfer`): `out` packed whole, `u ‖ v_t` in one pass.
-    function blobSingle(bytes calldata payload, bool hash) external pure returns (bytes memory blob) {
+    function blobSingle(bytes calldata payload, bool hash, uint64 k) external pure returns (bytes memory blob) {
         PqzCore.Op memory o =
             _parseTransfer(payload, hash ? ZetherTypes.TransferMode.HASH : ZetherTypes.TransferMode.BUNDLE);
+        o.sendCounter = k; // PFS-0003: the sender's before the payment
         bytes calldata out = payload[T_OUT:T_OUT + o.outLen];
         uint256 len = 16 + PqzCt.PKP + PqzCt.VP * (2 + o.auditorOn) + 32 + PqzCore._tailLen(1 + o.auditorOn);
         blob = new bytes(len + 32);
@@ -177,14 +178,15 @@ contract PqzPackedRef {
         }
         PqzCore._put(blob, q, abi.encode(o.to));
         PqzCt.packCd(blob, q + 32, out[PqzCt.CT:PqzCt.CT + PqzCt.V]);
-        PqzCore._putTail(blob, q + 32 + PqzCt.VP, 0, new uint64[](1 + o.auditorOn));
+        PqzCore._putTail(blob, q + 32 + PqzCt.VP, o, new uint64[](1 + o.auditorOn));
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
     /// The op blob of an op 7 payload (`_bundleMulti`).
-    function blobMulti(bytes calldata payload, bool hash) external pure returns (bytes memory r) {
+    function blobMulti(bytes calldata payload, bool hash, uint64 k) external pure returns (bytes memory r) {
         PqzCore.Op memory o =
             _parseMulti(payload, hash ? ZetherTypes.TransferMode.HASH : ZetherTypes.TransferMode.BUNDLE);
+        o.sendCounter = k;
         bytes calldata out = payload[M_OUT + 32 * o.legs:M_OUT + 32 * o.legs + o.outLen];
         uint256 ls = 32 + PqzCt.VP * (1 + o.auditorOn);
         uint256 start = 16 + PqzCt.PKP * o.groups;
@@ -197,7 +199,7 @@ contract PqzPackedRef {
         }
         uint256 us = PqzCt.PK * o.groups;
         PqzCt.packCd(r, start + ls * o.legs, out[us + PqzCt.V * o.legs:us + PqzCt.V * (o.legs + 1)]);
-        PqzCore._putTail(r, start + ls * o.legs + PqzCt.VP, 0, new uint64[](o.legs + o.auditorOn));
+        PqzCore._putTail(r, start + ls * o.legs + PqzCt.VP, o, new uint64[](o.legs + o.auditorOn));
         assembly ("memory-safe") { mstore(r, len) }
     }
 

@@ -346,7 +346,7 @@ library PqzPoolWithdrawLib {
     /// @dev PQP-0027's payout credit (step B and the hidden ragequit too): one op blob in op 1's layout by SSTORE2, `out`'s
     ///      fields as received (the stored form): `R ‖ P(v_f) ‖ tail`, on an opening token `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
     ///      tail`, `R = salt ‖ P(u ‖ vRecipient) ‖ [P(vAuditor)] ‖ to`, the sender-only `P(u_f)`, `P(v_f)` and `ownTag` zero at
-    ///      full width, `tail = ownTag ‖ be64(kv) ‖ [be64(auditor's version)] ‖ u8(1 + a)`; `entryRef =
+    ///      full width, `tail = ownTag ‖ be64(kv) ‖ [be64(auditor's version)] ‖ origin ‖ u8(1 + a)` (`_tailOf`); `entryRef =
     ///      keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, `entryPtr[entryRef]` the blob, the shared
     ///      auditor and its epoch as op 1 records them (ABS-0008, ABS-0009); one pending slot of `(to, kv)` and `Credited`, as op 1's. `epoch`: the auditor copy's
     ///      epoch (the current one; step B's the step-A record's, PQP-0028), its auditor `PqzCore.auditorAt(epoch)`.
@@ -358,7 +358,7 @@ library PqzPoolWithdrawLib {
         PqzPoolDigest calldata nf,
         uint32 epoch
     ) internal returns (bytes32 ref) {
-        address ptr = _payoutBlob(to, kv, salt, out, epoch);
+        address ptr = _payoutBlob(to, salt, out, _tailOf(_versions(kv, epoch), nf));
         ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), nf));
         PqzCore._credit(to, kv, ptr, 16, 16 + PqzCt.PKP, ref);
         PqzCore.PqzStorage storage s = PqzCore.$();
@@ -366,8 +366,15 @@ library PqzPoolWithdrawLib {
         if (s.auditorMode != ZetherTypes.AuditorMode.NONE) PqzCore._recordShared(ref, epoch, 0);
     }
 
-    /// @dev `_creditPayout`'s op blob, written by SSTORE2.
-    function _payoutBlob(bytes32 to, uint64 kv, bytes16 salt, PqzPoolOutput calldata out, uint32 epoch)
+    /// @dev A payout's key versions, 8 bytes each: the recipient's `kv` and, with the auditor copy, that of `epoch`'s auditor.
+    function _versions(uint64 kv, uint32 epoch) private view returns (bytes memory) {
+        if (PqzCore.$().auditorMode == ZetherTypes.AuditorMode.NONE) return abi.encodePacked(kv);
+        (, uint64 va) = PqzCore._keyPtrV(ChainEnvCode.registry(), PqzCore.auditorAt(epoch));
+        return abi.encodePacked(kv, va);
+    }
+
+    /// @dev `_creditPayout`'s op blob with the end `tail` (`_tailOf`), written by SSTORE2.
+    function _payoutBlob(bytes32 to, bytes16 salt, PqzPoolOutput calldata out, bytes memory tail)
         private
         returns (address)
     {
@@ -384,12 +391,13 @@ library PqzPoolWithdrawLib {
         } else {
             b = bytes.concat(b, new bytes(PqzCt.VP));
         }
-        b = bytes.concat(b, bytes32(0), bytes8(kv));
-        if (a) {
-            (, uint64 va) = PqzCore._keyPtrV(ChainEnvCode.registry(), PqzCore.auditorAt(epoch));
-            b = bytes.concat(b, bytes8(va));
-        }
-        return SSTORE2.write(bytes.concat(b, bytes1(a ? 2 : 1)));
+        return SSTORE2.write(bytes.concat(b, bytes32(0), tail));
+    }
+
+    /// @dev PFS-0003: the end of a payout's blob, `vs ‖ origin ‖ u8(n)`: `vs` its `n` key versions, 8 bytes each, the origin the
+    ///      nullifier's two words with their kind.
+    function _tailOf(bytes memory vs, PqzPoolDigest calldata nf) internal pure returns (bytes memory) {
+        return abi.encodePacked(vs, nf.w0, nf.w1, PqzCore.ORIGIN_POOL, uint8(vs.length / 8));
     }
 
     /// @dev §6's fee amounts, at the first spend and again where a committed `feeB` or `feeL` is paid (step B, the link): each

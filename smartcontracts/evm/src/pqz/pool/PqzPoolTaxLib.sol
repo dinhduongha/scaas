@@ -354,7 +354,7 @@ library PqzPoolTaxLib {
         PqzCore.$().taxedBlobs[feeBlob].w = r;
     }
 
-    /// @dev `R ‖ [openings] ‖ ownTag (zero) ‖ kv ‖ u8(n)`, `R = salt ‖ P(u_pay) ‖ legs ‖ payId ‖ terms ‖ [envelopes] ‖
+    /// @dev `R ‖ [openings] ‖ ownTag (zero) ‖ kv ‖ origin ‖ u8(n)`, `R = salt ‖ P(u_pay) ‖ legs ‖ payId ‖ terms ‖ [envelopes] ‖
     ///      [sealedRef]`: the parts as received, which are the stored form. No object of a sender.
     function _mainBlob(
         PqzPoolPayWithTax calldata b,
@@ -374,7 +374,8 @@ library PqzPoolTaxLib {
         m = bytes.concat(m, b.payId, _terms(b));
         if (o.envPayee.length != 0) m = abi.encodePacked(m, o.envPayee, o.envPayeeKemVersion);
         if (o.envTax.length != 0) m = abi.encodePacked(m, o.envTax, o.envTaxKemVersion);
-        return abi.encodePacked(m, o.sealedRef, _openings(o, f), bytes32(0), kv, uint8(kv.length / 8));
+        return
+            abi.encodePacked(m, o.sealedRef, _openings(o, f), bytes32(0), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
     }
 
     /// @dev PPX-0043: the seven words the payment landed under (44 bytes); state keeps only those in force.
@@ -382,7 +383,7 @@ library PqzPoolTaxLib {
         return abi.encodePacked(b.taxRateLo, b.taxFloor, b.taxRateHi, b.taxCap, b.minAmt, b.feeRateLo, b.feeFloor);
     }
 
-    /// @dev PTX-0034's fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ u8(n)`.
+    /// @dev PTX-0034's fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ origin ‖ u8(n)`.
     function _feeBlob(PqzPoolPayWithTax calldata b, PqzPoolTaxOutput calldata o, Form memory f, uint64 va)
         private
         pure
@@ -391,7 +392,7 @@ library PqzPoolTaxLib {
         bytes memory kv = abi.encodePacked(b.feeKeyVersion);
         if (f.aud) kv = abi.encodePacked(kv, va);
         bytes memory r = bytes.concat(o.uFee, o.vFee, o.vFeeAuditor, b.feePayee);
-        return abi.encodePacked(r, _feeOpenings(o, f), kv, uint8(kv.length / 8));
+        return abi.encodePacked(r, _feeOpenings(o, f), PqzPoolWithdrawLib._tailOf(kv, b.nullifier));
     }
 
     // ------------------------------------------------------------------ the reader (PPX-0044)

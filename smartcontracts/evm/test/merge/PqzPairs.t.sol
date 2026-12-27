@@ -623,7 +623,7 @@ contract PqzPairsTest is PqzNamedBase {
     /// reference's), the receiver's credit `u ‖ v_t`, the sender's `acc` `u ‖ v_f`; commit-reveal, `hash(R) ‖ memo`.
     function test_pqzCiphertextInState() public {
         bytes memory pl = _sPl(tok, alice, true, "", 50); // `_singleCd`'s payload
-        bytes memory blob = ref_.blobSingle(pl, false);
+        bytes memory blob = ref_.blobSingle(pl, false, tok.pqzAccount(alice, 0).sendCounter);
         bytes32 ref = abi.decode(_settles(address(tok), _singleCd(nId, false, true), "single"), (bytes32));
         assertEq(tok.pqzEntryBlob(ref), blob, "the op blob in state");
         assertEq(
@@ -638,7 +638,7 @@ contract PqzPairsTest is PqzNamedBase {
         );
 
         pl = _mPl(tok, alice, _legsN(2), true, _mem(2), 51);
-        blob = ref_.blobMulti(pl, true);
+        blob = ref_.blobMulti(pl, true, tok.pqzAccount(alice, 0).sendCounter);
         ref = abi.decode(_settles(address(tok), _multiCd(nId, true, true), "compact"), (bytes32));
         assertEq(tok.pqzEntryBlob(ref), blob, "the commit-reveal op blob in state");
         bytes memory r = _slice(blob, 0, blob.length - PqzCt.VP - PqzCore._tailLen(3)); // group 3h: R ends before v_f and the tail (M 2, the auditor)

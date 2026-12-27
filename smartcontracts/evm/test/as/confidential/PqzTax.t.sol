@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Vm} from "forge-std/Vm.sol";
 import {PqzTaxFixture} from "./PqzTaxFixture.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../../pqz/helpers/PqzOrigin.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {
@@ -192,6 +193,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         uint256 vAt = 16 + PqzCt.PKP;
         _slot(t.payee, main, 16, vAt);
         _slot(t.taxAccount, main, 16, vAt + 32 + PqzCt.VP * (a_ ? 2 : 1));
+        uint256 k = tok.pqzAccount(t.fromUA, t.keyVersion).sendCounter - 1;
+        PqzOrigin.check(main, address(tok), _uid(), ref, 1, t.fromUA, k, true);
+        if (f) PqzOrigin.check(v.other, address(tok), _uid(), ref, 1, t.fromUA, k, false);
         if (!f) return;
         assertEq(_read(v.other), _feeRef(t), "the fee blob");
         _slot(t.feePayee, v.other, 0, PqzCt.PKP);
@@ -1313,9 +1317,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
     /// The largest blobs of the build's set, under an SSTORE2 blob's 64 KiB line (its one-byte prefix) and the pending slot's
     /// 16-bit offsets: the main blob with both envelopes, or on an opening token with the reference and three openings.
     function test_blobSize_underCeiling() public pure {
-        uint256 two = 145 + PqzCt.PKP + 5 * PqzCt.VP + 24 + 2 * 1_688;
-        uint256 open = 145 + PqzCt.PKP + 5 * PqzCt.VP + 24 + 80 + PqzCt.PKP + 3 * OPEN;
-        uint256 fee = 33 + PqzCt.PKP + 2 * PqzCt.VP + 16 + 2 * OPEN;
+        uint256 two = 145 + 41 + PqzCt.PKP + 5 * PqzCt.VP + 24 + 2 * 1_688;
+        uint256 open = 145 + 41 + PqzCt.PKP + 5 * PqzCt.VP + 24 + 80 + PqzCt.PKP + 3 * OPEN;
+        uint256 fee = 33 + 41 + PqzCt.PKP + 2 * PqzCt.VP + 16 + 2 * OPEN;
         assertLe(two + 1, 65_536);
         assertLe(open + 1, 65_536);
         assertLe(fee + 1, 65_536);
