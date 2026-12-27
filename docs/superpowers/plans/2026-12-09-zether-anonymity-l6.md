@@ -114,6 +114,7 @@ column says what a task needs **technically**; whether it may start before the m
 | `zether_anon_deposit_public`, `zether_anon_deposit_hidden` | 20, 21 | 6 |
 | `zether_anon_withdraw`, `zether_anon_withdraw_hidden`; the self-relay's confirmation that names the link: `Op::submit_linked`, `Op::resend_linked` | 22, 23 | 7, 11 |
 | `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`; the handoff | 24 | 8; a group's: 24b |
+| the own account's send of every pool entry (ZAP-0059 "The own account"; SPECIFIED 2026-12-27): no L4 task built it | — | 26 |
 | the terminal facts (landed, consumed, expired), read by `Op`'s state calls | 25 | 11 |
 | `Admin::zether_anon_exclude`, `Admin::zether_anon_set_asp_root` (`src/admin/zether_anon.rs`) | 26 | 10 |
 | `zether_anon_audit_scan` | 27 | 4 |
@@ -1797,6 +1798,64 @@ version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. 
 **Closes:** open point 10; ABS-0016 and ZTX-0032 at the SDK, with Task 25a. Its command: Task 22; its list row:
 Task 13.
 
+## Part G — the own account's send (lane C)
+
+Added 2026-12-27 (controller call of that day; owner: no, the owner may override). SDK work with its commands, in lane
+C because the gap was found there and lane S has ended; Part F's frame holds for the SDK's files (nothing below the
+SDK, no signature written here, the steps, **UNAUDITED**). Status: SPECIFIED, nothing built.
+
+### Task 26: The own account sends every pool entry (ZAP-0059 "The own account"; ZAP-0077; ZPX's SDK rule)
+
+**Files:** Modify `clients/scaas-sdk/src/op/pool_door.rs`, `src/op/submit.rs`, `src/op/quote.rs`,
+`src/confidential/pool_withdraw.rs`, `pool_deposit.rs`, `pool_ragequit.rs`, `pool_tax.rs`, `src/admin/zether_anon.rs`
+and their tests; `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `tests/cli.rs`. A public record or call that moves
+is lane B's row (Task 13): reported to the controller, not written here.
+
+**Waits for:** Tasks 6, 7, 8, 10 and 21 (the commands it changes); lane S ended.
+
+**Ruling.** The owner's rule of 2026-12-02 allows a withdraw from the user's own account on the user's explicit
+choice; a relayer may refuse or delay and never holds funds. At this task's base a wallet none of whose gateways
+serves the pool can neither deposit, withdraw nor ragequit (the spec's
+["What holds as built"](../specs/2026-11-30-zether-anonymity-sdk.md#own-account)), and no contract rule asks for
+that: no pool entry reads its sender. The Zether pool gets the PQZ pool's paths. The spec's paragraph "The own account" is this task's
+contract; its eight tests and six mutants are this task's, at the SDK.
+
+**Required properties:**
+
+- **The SDK,** as the spec states them: the choice explicit and never a default or a fallback; the review and the
+  confirmation that names the sending account, before anything is signed or proved; `relayer = 0` and `fee = 0` for a
+  withdraw and a taxed payment, no hidden fee leg, a zero beneficiary for a hidden deposit; no gateway asked; the next
+  attempt and `resend`; the gas rule; the quote and the submit agreeing for every entry and path.
+- **The CLI's option.** One way per command and no new global option: where the SDK's request carries the choice
+  (both withdraws, `zether-anon-withdraw-next`, the hidden deposit, the taxed payment's two commands), the flag
+  derived from that field, planned `--own-account <address>`; where the path alone carries it (the public deposit, the
+  ragequit and the depositor's half of the cooperative exit, the ASP root), the built `--path` naming that account. A
+  relayer option beside it is the SDK's `Argument`.
+- **The CLI adds no logic.** It prints the SDK's review line that names the account and the link, asks apart from the
+  review's confirm where the SDK asks, and passes the printed address and no other (Task 7's linked calls, for every
+  entry now). `--yes` answers that prompt as Task 7 has it, until question 1 is answered. On `SubmitPathNone` it
+  prints the SDK's detail with the two ways by name and sends nothing: it never chooses the own account, and never
+  retries on it.
+- **Nothing else moves.** A gateway stays the default of every command; a wallet with gateways and no option behaves
+  as before this task (Tasks 6, 7, 8, 10 and 21's tests stay green).
+
+- [ ] **Step 1: tests,** red first. The spec's (1) to (8) in the SDK's tests. In `tests/cli.rs`, on the fake chain
+  with no gateway: each command with its option lands after `y` at the link's prompt and sends nothing after `n`; the
+  address passed is the printed one; without the option, `SubmitPathNone` by name, the two ways printed, zero sends,
+  the exit code a refusal's; the option beside a relayer, `Argument`; the public deposit whose depositor is the
+  sending account, one prompt, and by a derived UA, two; under `--json` the same codes. Red: every command without a
+  gateway is `SubmitPathNone`, and an own-account ragequit is quoted and refused.
+- [ ] **Steps 2–4:** the code; green; G-sdk and the CLI's gate.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=26`): the spec's six (`own-account-by-default`, `own-account-after-none`,
+  `own-account-link-not-asked`, `own-account-reads-an-announce`, `own-account-pays-a-relayer`,
+  `own-account-quote-only`) and the CLI's `cli-own-account-not-the-printed-one`, `cli-own-account-on-none` (the CLI
+  adds the option itself after `SubmitPathNone`), each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L6 T26: the own account sends every pool entry`.
+
+**Closes:** the lock-in of a note where no gateway serves the pool. Task 17's run gains one case: on anvil with no
+gateway in the chain profile, a note received from another wallet is withdrawn by the own account and the recipient
+holds the units. Task 16 moves the component docs' lines with the built code.
+
 ## Part D — docs, the round
 
 ### Task 16: Component docs, status tags, and the JS build
@@ -1906,7 +1965,7 @@ No two tasks of one lane run at once.
 
 | Lane | Owns | Tasks, in this order |
 |---|---|---|
-| **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 8, 6, 7, 9, 10, 21, 22; 11, 12, 15; 17 |
+| **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 8, 6, 7, 9, 10, 21, 22; 26; 11, 12, 15; 17 |
 | **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13, once lane S has ended; 16 Step 2 |
 | **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20 (each from its Step 1); 14 once L3's wrappers are merged; 23 |
 | **S**, the SDK's two calls and the reader below one | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6`; for Task 25a `clients/zether-prover`, `clients/ua-rs`, `clients/ua-c`, `smartcontracts/vectors/zether/state.json` with its generator and the file's line in `scripts/vector_refusals.py`, which no other lane writes | 24, 24b, 25a, 25 |
@@ -1935,11 +1994,12 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 7 | C | 6 | 19, 20, 14; 25a, 25 or 13 |
 | 21 | C | 7; 19 Step 0 | 19, 20, 14; 25 or 13 |
 | 22 | C | 3; 25 joined into lane C; after 21 in the lane (it ends the missing-row exceptions) | 13; 19, 20, 14 |
+| 26 | C | 6, 7, 8, 10, 21 (the commands it changes); lane S ended (it writes in `clients/scaas-sdk/src`) | 13; 23, 14 |
 | 11 | C | 6, 7, 8, 21 | 13; 23, 14 |
 | 12 | C | 6, 7, 21 | 13; 23, 14 |
 | 13 | B | 1 joined; lane S ended, its code in `zether-pool-l6`; open point 3 for the JS build alone | lanes C and T |
 | 14 | T | L3 Tasks 25 and 25b merged | the two other running lanes |
-| 15 | C | 4–10, 21, 22; lane T's 19, 20, 23 joined | 13 |
+| 15 | C | 4–10, 21, 22, 26; lane T's 19, 20, 23 joined | 13 |
 | 16 | — | every lane joined; Step 2 (lane B's files): open point 3 and Task 13's custody test | — |
 | 17 | C | every task above; L4 Task 34 | nothing heavy on the machine |
 | 18 | — | every task | — |
@@ -2046,6 +2106,7 @@ owner may override each):**
 
 | Rule | Covered by | Note |
 |---|---|---|
+| ZAP-0059 "The own account" (controller call 2026-12-27; SPECIFIED) | 26 | every pool entry; lane C |
 | ZAP-0082 one command per call, named after it, named inputs, `--json` | 4–10 | names: controller call 1 |
 | ZAP-0082 refusals and exit codes | 4–10, 15 | |
 | ZAP-0082 no secret on the command line; the view key's file | 9 | Q1; Q5 (overwrite only) |
