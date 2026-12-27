@@ -13,7 +13,7 @@ use std::io::{BufRead, BufReader};
 pub const FAR: u64 = 1 << 40;
 
 /// The vectors' reference string on a port of its own.
-fn transcript() -> (String, String) {
+pub fn transcript() -> (String, String) {
     let p = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json"

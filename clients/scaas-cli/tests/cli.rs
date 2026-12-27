@@ -241,20 +241,12 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 12] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 4] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
     "Confidential::zether_anon_tax_pay",
     "Confidential::zether_anon_tax_review",
-    "Confidential::zether_anon_withdraw",
-    "Confidential::zether_anon_withdraw_hidden",
-    "Confidential::zether_anon_withdraw_next",
-    "Confidential::zether_anon_withdraw_relayers",
-    "Confidential::zether_anon_withdraw_state",
-    "Op::resend_linked",
-    "Op::revise",
-    "Op::submit_linked",
 ];
 
 #[test]
@@ -3443,13 +3435,16 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 9] = [
+    const ELSEWHERE: [&str; 11] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
         "confidential zether-anon-custody-attest",
         "confidential zether-anon-ragequit-prove",
         "confidential zether-anon-resend-opening",
+        // a withdraw's own (`withdraw_tests`)
+        "op submit-linked",
+        "op resend-linked",
         // a group's key (`deposit_tests`)
         "confidential zether-anon-deposit-propose",
         "confidential zether-anon-view-key-export",
@@ -4428,6 +4423,9 @@ mod registry_world;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/view_key_tests.rs"]
 mod view_key_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/withdraw_tests.rs"]
+mod withdraw_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/zether_world.rs"]
 mod zether_world;

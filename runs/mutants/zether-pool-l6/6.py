@@ -10,9 +10,9 @@ TASKS["6"] = [
         [
             (
                 _MAIN,
-                "            cx.confirm_op(&p, &quote)?;\n            let op = cx.sdk()?.op().submit(p, quote).await?;\n",
+                "            cx.confirm_op(&p, &quote).await?;\n            let op = cx.sdk()?.op().submit(p, quote).await?;\n",
                 "            let op = cx.sdk()?.op().submit(p.clone(), quote.clone()).await?;\n"
-                "            cx.confirm_op(&p, &quote)?;\n",
+                "            cx.confirm_op(&p, &quote).await?;\n",
             )
         ],
         _PUBLIC,

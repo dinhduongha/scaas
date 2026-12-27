@@ -246,6 +246,39 @@ pub struct Deposit {
     pub nonce: u64,
 }
 
+/// Whether the history of `token` is of a pool that lets a note's owner alone read its line.
+fn creator(token: &str) -> bool {
+    let state = read_json("vectors/zether-pool/state.json");
+    let all = state["histories"].as_array().unwrap();
+    let h = all
+        .iter()
+        .find(|h| h["token"].as_str().unwrap().eq_ignore_ascii_case(token));
+    h.unwrap()["name"].as_str().unwrap().starts_with("creator")
+}
+
+/// A public withdraw written as the contract writes it: the nullifier `nf` spent, its change at `leaf`.
+pub fn withdrawn(w: &World, token: &str, nf: &W, leaf: &W, (amount, fee): (u64, u64)) {
+    let mut all = leaves(w, token);
+    let at = all.len() as u64;
+    all.push(*leaf);
+    let to = |slot: &W, x: &W| put(&w.chain, token, slot, x);
+    to(&entry("leaves[U]", &be(at)), leaf);
+    let root = note_tree(&TreeState::empty(), &[&all.concat()], None)
+        .unwrap()
+        .root;
+    to(&row("roots[0]").0, &root);
+    let counters = row("nextIndex").0;
+    to(
+        &counters,
+        &with(get(w, token, &counters), "nextIndex", at + 1),
+    );
+    spent(w, token, nf, 1, at as u32, amount);
+    let slot = entry("nullifiers[V]", nf);
+    let mut r = get(w, token, &slot);
+    r[11..19].copy_from_slice(&fee.to_be_bytes());
+    to(&slot, &r);
+}
+
 /// The leaves of the pool, in their order.
 pub fn leaves(w: &World, token: &str) -> Vec<W> {
     let n = held(&get(w, token, &row("nextIndex").0), "nextIndex");
@@ -267,7 +300,7 @@ pub fn deposited(
     let nonces = entry("poolNonce[U]", ua);
     let nonce = held(&get(w, token, &nonces), "poolNonce[U]");
     let mut args = json!({"domain": {"contract": token, "chainId": fake_chain::CHAIN_ID, "chainUid": fake_chain::uid()},
-        "denomination": v, "nonce": nonce, "validUntilBlock": 1u64 << 40, "creator": false, "dummy": false});
+        "denomination": v, "nonce": nonce, "validUntilBlock": 1u64 << 40, "creator": creator(token), "dummy": false});
     let mut shown = json!({"amount": v, "fee": 0, "auditor": false, "groupTerms": false});
     if let Some(p) = payee {
         args["payee"] = p.clone();
@@ -357,7 +390,7 @@ pub fn landed(w: &World, token: &str, ua: &W, v: u64, b: &Value) -> Deposit {
 pub fn nullifier(w: &World, token: &str, h: &scaas_ua::wallet::ZetherPoolSpend, d: &Deposit) -> W {
     let of = |l: &str| hex(&get(w, token, &entry(l, &d.label)));
     let all = leaves(w, token);
-    let body = json!({"creator": false, "group": false,
+    let body = json!({"creator": creator(token), "group": false,
         "run": {"start": 0, "pages": [all.iter().map(|l| hex(l)).collect::<Vec<_>>()], "nextIndex": all.len(), "deliveries": []},
         "deliveryFirst": 0, "deliveryCount": 0,
         "deposits": [{"label": hex(&d.label), "depositor": of("deposits[V].depositor"), "reference": of("deposits[V].ref"),

@@ -26,7 +26,9 @@ use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::confidential::pool_receive::{
     ZetherAnonReceive, ZetherAnonReceiveRequest, ZetherAnonReceiveTerm,
 };
-use scaas_sdk::op::{InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote};
+use scaas_sdk::op::{
+    ConfirmPayerLink, InFlight, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
+};
 use scaas_sdk::user_profile::{
     same_name, HiddenMatch, ProfileSdkConfig, ProfileUnlock, UserProfile, UserProfileInfo,
     UserProfiles,
@@ -113,6 +115,7 @@ pub struct Globals {
 pub enum Out {
     Json(Value),
     Prepared(Arc<Prepared>),
+    Withdraw(Withdraw),
     Writes(Vec<Arc<RegistryWrite>>),
     /// a reviewed registration's writes, signed
     Registration(Vec<Arc<RegistryWrite>>, Registration),
@@ -133,6 +136,18 @@ pub trait IntoOp {
 impl IntoOp for Arc<Prepared> {
     fn into_op(self) -> Out {
         Out::Prepared(self)
+    }
+}
+
+/// An attempt of a pool withdraw (ZAP-0059): `of`, the operation it is the next attempt of.
+pub struct Withdraw {
+    pub p: Arc<Prepared>,
+    pub of: Option<String>,
+}
+
+impl IntoOp for Withdraw {
+    fn into_op(self) -> Out {
+        Out::Withdraw(self)
     }
 }
 
@@ -284,6 +299,8 @@ pub struct Cx {
     fds: Vec<(String, String)>,
     /// the registrations a session signed, for what a refusal at one of their writes says
     registrations: Vec<Registration>,
+    /// the next attempts of a withdraw prepared here, each with the operation it belongs to
+    attempts: Vec<(String, String)>,
     /// the descriptors read in this process, by number (review E-16: `3` and `03` are one): one descriptor per secret
     /// (CLI-UPR-0016), so a second read is refused
     read_fds: HashSet<u32>,
@@ -533,8 +550,41 @@ impl Cx {
     }
 
     /// The review of `p` and `quote`, confirmed.
-    pub fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
-        self.confirm(json!({"review": review_op(p), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()}))
+    pub async fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
+        let shown = json!({"review": review_op(p), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()});
+        let of = self.attempts.iter().find(|(id, _)| *id == p.id());
+        let Some(op) = of.map(|(_, op)| op.clone()) else {
+            return self.confirm(shown);
+        };
+        // an earlier attempt may still land: a no ends this one alone
+        let asked = self.ask(shown, "this next attempt was not signed or sent");
+        if asked.is_err() {
+            let of = self
+                .sdk()?
+                .confidential()
+                .zether_anon_withdraw_state(op)
+                .await?;
+            print_out(&self.g, &json!({ "withdraw": of }))?;
+        }
+        asked
+    }
+
+    /// The account that would send `what` itself, shown beside it and asked by itself (ZAP-0059): the address printed is the one
+    /// confirmed. `None`: a gateway sends it.
+    pub fn confirm_link(
+        &mut self,
+        quote: &SubmitQuote,
+        what: &str,
+    ) -> Result<Option<ConfirmPayerLink>, Fail> {
+        let Some(payer) = quote.payer.clone() else {
+            return Ok(None);
+        };
+        self.ask(
+            json!({"withdraw": what, "payer": payer,
+                "link": "this account sends the withdrawal itself: the chain shows the two together for good"}),
+            "the withdrawal was not signed or sent",
+        )?;
+        Ok(Some(ConfirmPayerLink { payer }))
     }
 
     /// [`Self::sent`] of a native transaction, its operation id under `tx` too.
@@ -1123,6 +1173,35 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
     }
 }
 
+/// The revision of a withdraw as the user named it. Refused where a job of the operation read `dead` (the SDK's own state, never the
+/// refusal's code), the withdraw's own command is the way on.
+pub async fn revise(
+    cx: &Cx,
+    op: String,
+    change: Option<String>,
+    payout: Option<String>,
+) -> Result<Withdraw, Fail> {
+    match cx.sdk()?.op().revise(op.clone(), change, payout).await {
+        Ok(p) => Ok(Withdraw { p, of: Some(op) }),
+        Err(e) => {
+            if let Ok(s) = cx
+                .sdk()?
+                .confidential()
+                .zether_anon_withdraw_state(op)
+                .await
+            {
+                if s.dead {
+                    print_out(
+                        &cx.g,
+                        &json!({"withdraw": s, "next": "a new withdraw: `confidential zether-anon-withdraw` or `-withdraw-hidden`"}),
+                    )?;
+                }
+            }
+            Err(e.into())
+        }
+    }
+}
+
 /// One command's result: an operation runs to its end (review, quote, confirm, submit); a session keeps objects by name.
 async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
     let name = cx.g.name.clone();
@@ -1130,8 +1209,19 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
         (Out::Json(v), _) => Ok(v),
         (Out::Prepared(p), false) => {
             let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
-            cx.confirm_op(&p, &quote)?;
+            cx.confirm_op(&p, &quote).await?;
             let op = cx.sdk()?.op().submit(p, quote).await?;
+            Ok(out_json(cx.sent(op).await))
+        }
+        (Out::Withdraw(w), false) => {
+            let p = w.p;
+            cx.attempts.extend(w.of.map(|op| (p.id(), op)));
+            let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
+            cx.confirm_op(&p, &quote).await?;
+            let op = match cx.confirm_link(&quote, &p.id())? {
+                Some(link) => cx.sdk()?.op().submit_linked(p, quote, link).await?,
+                None => cx.sdk()?.op().submit(p, quote).await?,
+            };
             Ok(out_json(cx.sent(op).await))
         }
         (Out::Writes(ws), false) => {
@@ -1187,7 +1277,15 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
                 json!({"backup": if session { name.unwrap_or_else(|| call.to_string()) } else { "closed".into() }}),
             )
         }
-        (Out::Prepared(p), true) => {
+        (o @ (Out::Prepared(_) | Out::Withdraw(_)), true) => {
+            let p = match o {
+                Out::Withdraw(w) => {
+                    cx.attempts.extend(w.of.map(|op| (w.p.id(), op)));
+                    w.p
+                }
+                Out::Prepared(p) => p,
+                _ => return Err(Fail::cli("Internal", call)),
+            };
             let n = name.unwrap_or_else(|| call.to_string());
             let shown = shown_prepared(&p);
             keep(&n, Arc::new(p));
@@ -1603,6 +1701,7 @@ async fn main_inner(args: Vec<String>, step: &mut Option<String>) -> Result<(), 
         stdin: std::io::stdin().lock(),
         fds: vec![],
         registrations: vec![],
+        attempts: vec![],
         read_fds: HashSet::new(),
     };
     let r = run_all(&mut cx, &rest, step).await;

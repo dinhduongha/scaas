@@ -10,7 +10,7 @@ use super::zether_world::{be, hex, holds, map_slot, put};
 use super::*;
 use serde_json::json;
 
-fn row(review: &Value, name: &str) -> String {
+pub fn row(review: &Value, name: &str) -> String {
     let all = review.as_array().unwrap();
     let f = all.iter().find(|f| f["name"] == name);
     f.unwrap_or_else(|| panic!("no row {name}: {review}"))["value"]
@@ -20,7 +20,7 @@ fn row(review: &Value, name: &str) -> String {
 }
 
 /// The payee: the seed's UA of index 1, its payment KEM version 1 published. Its request at `k`.
-fn request(w: &World, token: &str, k: u32) -> Value {
+pub fn request(w: &World, token: &str, k: u32) -> Value {
     let payee = wallet().ua_key(P256, 0, 1).unwrap().ua().unwrap();
     put(
         &w.chain,
@@ -32,11 +32,11 @@ fn request(w: &World, token: &str, k: u32) -> Value {
     h.issue_request(1, k, &h.kem_pk_hash(1).unwrap()).unwrap()
 }
 
-fn by_request(r: &Value) -> Value {
+pub fn by_request(r: &Value) -> Value {
     json!({"Request": {"request": r.to_string()}})
 }
 
-fn terms(w: &World, token: &str, payee: &Value) -> Output {
+pub fn terms(w: &World, token: &str, payee: &Value) -> Output {
     let p = payee.to_string();
     w.run(
         &[
@@ -170,7 +170,7 @@ fn a_hidden_deposit_shows_the_sdks_fee_and_beneficiary() {
 }
 
 /// The operation `p` prepared by `line`, then the session's lines after it.
-fn prepared(line: Value, more: &[Value]) -> Vec<Value> {
+pub fn prepared(line: Value, more: &[Value]) -> Vec<Value> {
     let mut l = vec![json!("--as"), json!("p")];
     l.extend(line.as_array().unwrap().iter().cloned());
     [&[json!(l)], more].concat()

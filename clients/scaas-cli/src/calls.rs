@@ -3,7 +3,7 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, H};
+use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, Withdraw, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::zether_anon::*;
@@ -17,6 +17,7 @@ use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_ragequit::*;
 use scaas_sdk::confidential::pool_receive::*;
 use scaas_sdk::confidential::pool_view::*;
+use scaas_sdk::confidential::pool_withdraw::*;
 use scaas_sdk::confidential::*;
 use scaas_sdk::dex::*;
 use scaas_sdk::events::Subscription;
@@ -833,7 +834,7 @@ calls! { cx;
     "op deadline" "Op::deadline" {op: String} => named("deadline", sdk(cx)?.op().deadline(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
-    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
+    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0).await?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
     "op resume" "Op::resume" {} => named("resumed", sdk(cx)?.op().resume().await?);
     // plan W4: an imported operation followed on the user's word (CLI-UPR-0018)
     "op follow-imported" "Op::follow_imported" {op: String} => { sdk(cx)?.op().follow_imported(op).await?; ok() };
@@ -841,6 +842,23 @@ calls! { cx;
     // is sent then or later (the SDK refuses any other row)
     "op drop-unsent" "Op::drop_unsent" {op: String} => { sdk(cx)?.op().drop_unsent(op).await?; ok() };
     "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    // a pool withdraw sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
+    "op submit-linked" "Op::submit_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => {
+        cx.confirm_op(&prepared.0, &quote.0).await?;
+        let link = cx.confirm_link(&quote.0, &prepared.0.id())?.ok_or(SdkError::Argument)?;
+        let op = sdk(cx)?.op().submit_linked(prepared.0, quote.0, link).await?;
+        cx.sent(op).await
+    };
+    "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
+        let link = cx.confirm_link(&quote.0, &op)?.ok_or(SdkError::Argument)?;
+        let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
+        sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;
+        cx.sent(op).await
+    };
+    "op revise" "Op::revise" {op: String, change: Option<String>, payout: Option<String>} @op => {
+        crate::revise(cx, op, change, payout).await?
+    };
     // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
     // contract and that the calldata is the import's
     "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
@@ -867,7 +885,7 @@ calls! { cx;
     };
     "op bls-multi-part-ok" "Op::bls_multi_part_ok" {prepared: H<Arc<Prepared>>, part: BlsMultiPart} => named("ok", sdk(cx)?.op().bls_multi_part_ok(&prepared.0, &part));
     "op submit-bls-multi" "Op::submit_bls_multi" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
-        cx.confirm_op(&prepared.0, &quote.0)?;
+        cx.confirm_op(&prepared.0, &quote.0).await?;
         { let op = sdk(cx)?.op().submit_bls_multi(prepared.0, quote.0, parts, surplus).await?; cx.sent(op).await }
     };
     "op bls-multi-pop-part" "Op::bls_multi_pop_part" {member: KeyRef} @sign => {
@@ -1070,6 +1088,20 @@ calls! { cx;
             "told": "this wallet's seed alone will hold and recover the note, and alone withdraws a deposit for the group itself"}), "nothing was built")?;
         js(sdk(cx)?.confidential().zether_anon_deposit_propose(req, builder, true, from.map(|f| f.0)).await?)
     };
+    "confidential zether-anon-withdraw-relayers" "Confidential::zether_anon_withdraw_relayers" {chain: String, token: String, hidden: bool} => js(sdk(cx)?.confidential().zether_anon_withdraw_relayers(chain, token, hidden).await?);
+    "confidential zether-anon-withdraw" "Confidential::zether_anon_withdraw" (r: ZetherAnonWithdraw) @op => {
+        proves(cx, &r.scan.chain).await?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw(r).await?, of: None }
+    };
+    "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (r: ZetherAnonWithdrawHidden) @op => {
+        proves(cx, &r.scan.chain).await?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_hidden(r).await?, of: None }
+    };
+    // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
+    "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String} @op => {
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await?, of: Some(op) }
+    };
+    "confidential zether-anon-withdraw-state" "Confidential::zether_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().zether_anon_withdraw_state(op).await?);
     "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
     "confidential zether-anon-ragequit-prove" "Confidential::zether_anon_ragequit_prove" (r: ZetherAnonRagequitProve) @sign => {
         cx.ask(json!({"ragequit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor,
