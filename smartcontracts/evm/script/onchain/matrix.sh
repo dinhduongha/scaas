@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # T66b Step 5b: the whole on-chain matrix, target by target; each target self-contained (nothing read from another
 # target's run). From smartcontracts/evm, in the foreground, outside scripts/capped: a local target runs wholly under it;
-# a remote one compiles under it, then broadcasts under a MATRIX_REMOTE_MEM (1G) scope (README.md has the commands):
+# a remote one compiles under it, then broadcasts under a MATRIX_REMOTE_MEM scope (1G; the two local chains 3G; README.md):
 #   matrix.sh <target> [<target> …]   each target in turn in its own process (its env, temp dir, anvil / copy, teardown);
 #                                     one that fails does not stop the next; a summary table (target | group | result)
 #                                     at the end, non-zero if any target failed
@@ -107,8 +107,13 @@ txs() {
 # step <label> <rpc> <accounts> <cmd…>: the command in the background, its output in $LOG, a heartbeat every 30 s;
 # sets SECS and NTX (the accounts' transactions during the step); wraplimits: its latest own line too (a remote run
 # waits for the chain's clock between its runs)
+# peak <pid>: pk = the peak memory in bytes of the step's own scope so far (page cache included), read each second from outside
+peak() {
+    cg=$(cut -d: -f3 "/proc/$1/cgroup" 2>/dev/null) || return 0
+    [ "$cg" = "$(cut -d: -f3 /proc/self/cgroup)" ] || pk=$(cat "/sys/fs/cgroup$cg/memory.peak" 2>/dev/null || echo "$pk")
+}
 step() {
-    l=$1 sr=$2 sa=$3 wl0=
+    l=$1 sr=$2 sa=$3 wl0= pk=
     shift 3
     [ -z "${MATRIX_TEST_FAIL:-}" ] || [ "$l" != "/$MATRIX_TEST_FAIL" ] || set -- false
     t0=$(date +%s) n0=$(txs "$sr" "$sa") i=0
@@ -117,6 +122,7 @@ step() {
     while kill -0 "$P" 2>/dev/null; do
         sleep 1
         i=$((i + 1))
+        [ -z "$SCOPE" ] || peak "$P"
         [ $((i % 30)) != 0 ] || say "$l" "… ${sa:+$(($(txs "$sr" "$sa") - n0)) txs, }$(($(date +%s) - t0))s"
         if [ $((i % 30)) = 0 ] && [ "$l" = /wraplimits ]; then
             w=$(grep "^\[$tgt/wraplimits\] " "$LOG" | tail -1)
@@ -130,6 +136,7 @@ step() {
     wait "$P" || e=$?
     P=
     SECS=$(($(date +%s) - t0)) NTX=$(($(txs "$sr" "$sa") - n0))
+    [ -z "$SCOPE" ] || say "$l" "peak memory $([ -n "$pk" ] && echo "$((pk / 1048576)) MiB" || echo "not read") of ${MATRIX_REMOTE_MEM:-1G}"
     return $e
 }
 # a group's result from its records (txs status 1 / all, negatives refused as expected / all); on a failure the first
@@ -240,6 +247,7 @@ case $tgt in
         ONCHAIN_K1=$(printf '0x%064x' 1) ONCHAIN_K2=$(printf '0x%064x' 2) ONCHAIN_K3=$(printf '0x%064x' 3)
         # DEPLOY_NAME: a chain that is not this name's row in chain-uids.json stops at its book (DEPLOY_NAME_MISMATCH)
         export ONCHAIN_K1 ONCHAIN_K2 ONCHAIN_K3 PRIVATE_KEY=$ONCHAIN_K1 DEPLOY_NAME=$tgt
+        MATRIX_REMOTE_MEM=${MATRIX_REMOTE_MEM:-3G} # the pool's provers run in the scope; keep the build slot empty meanwhile
         PQ_RPC=$RPC MATRIX_DEPLOY=1 MATRIX_PARALLEL=0 VERIFY=none VERIFY_REASON="a local chain, no explorer"
         if [ "$tgt" = scaas-testnet-pre ]; then
             PQZ=${ONCHAIN_PQZ:-precompile} NEWSET=mldsa-off

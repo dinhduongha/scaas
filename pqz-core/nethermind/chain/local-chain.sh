@@ -11,7 +11,8 @@
 #   local-chain.sh <name> stop              stop the containers (kept, data kept)
 #   local-chain.sh <name> status            the containers and the head; read only
 #   local-chain.sh <name> backup <label>    a stopped chain's data under a new label
-#   local-chain.sh <name> restore <label>   a stopped chain back to that label (what a run added since is lost)
+#   local-chain.sh <name> restore <label>   a stopped chain back to that label (what a run added since is lost); same genesis:
+#                                           test signatures of earlier runs may replay (no value stands on these chains)
 #   local-chain.sh <name> url | port        the signer's RPC (no rate limit); the follower's through nginx on 127.0.0.1
 #   local-chain.sh <name> dir               the data directory
 # Env: SCAAS_CHAINS_DIR the parent of the data directories (default $HOME/scaas-chains; never inside a git work tree);

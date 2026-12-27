@@ -132,6 +132,8 @@ sh $C $N up && sh script/onchain/matrix.sh $N; sh $C $N stop
   chain's data (`local-chain.sh <name> dir`) with the backup of the same moment. After a `restore` to before the deploy,
   remove `deployments/<name>*.json`; from another work tree, copy the book there first, or `matrix.sh` deploys the same
   salt again.
+- **Memory.** Each step runs in a 3 GB scope outside `capped` (`MATRIX_REMOTE_MEM`; any other remote target keeps 1 GB):
+  leave one build slot empty meanwhile. The run prints each step's peak (page cache included).
 - `rescue` passes once per state (it leaves seq 3); `restore` gives it back.
 
 ## What a green run means
