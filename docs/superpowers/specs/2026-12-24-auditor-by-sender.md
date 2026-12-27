@@ -28,6 +28,11 @@ and records. The names below are the EVM ones.
 
 **Rejected by the owner:** a copy for the auditor of each side. It adds a ciphertext and changes the statement.
 
+**Change (owner 2026-12-27; SPECIFIED).** The rejection, and ABS-0001's "no payment with two auditors and no second
+copy", hold for the entries of this spec. A second auditor is a payment kind of its own with its own entries, forms
+and ids: [the second-auditor spec](2026-12-27-second-auditor.md), [CTR-GOV-0039](../../decisions/CTR-GOV-0039.md).
+Nothing of this spec changes.
+
 ## 1. The rule (both kinds) — SPECIFIED
 
 <a id="ABS-0001"></a>**ABS-0001 — Every payment names its auditor; the token checks the list, the key and, when
