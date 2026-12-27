@@ -63,6 +63,33 @@ pub(crate) async fn word(
         .to_be_bytes::<32>())
 }
 
+#[cfg(any(feature = "zether", feature = "pqz"))]
+/// The records a read asks for at once.
+pub(crate) const AHEAD: usize = 32;
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
+/// answers changes nothing that is asked.
+pub(crate) async fn each<X, T, F>(
+    items: impl IntoIterator<Item = X>,
+    f: impl Fn(X) -> F,
+) -> Result<Vec<T>, ReadError>
+where
+    F: std::future::Future<Output = Result<T, ReadError>>,
+{
+    let mut items = items.into_iter();
+    let mut out = vec![];
+    loop {
+        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
+        if group.is_empty() {
+            return Ok(out);
+        }
+        for one in scaas_rpc::join_all(group).await {
+            out.push(one?);
+        }
+    }
+}
+
 /// `holderOf(bytes32)`'s selector.
 const HOLDER_OF: [u8; 4] = [0xfe, 0x6a, 0x9a, 0x8c];
 /// `kindHome(uint16)`'s selector.

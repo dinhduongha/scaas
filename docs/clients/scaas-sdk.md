@@ -574,8 +574,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
   its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
-  together is in `refused`; a fault ends the call. The call after `next` starts on the app's own clock, not when the last one
-  returns. It writes nothing.
+  together is in `refused`; a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
+  name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
 - **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
   chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
 
