@@ -241,12 +241,10 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 34] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 32] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    "Admin::zether_anon_exclude",
-    "Admin::zether_anon_set_asp_root",
     "Confidential::zether_anon_audit_scan",
     "Confidential::zether_anon_custody_attest",
     "Confidential::zether_anon_custody_check",
@@ -4364,6 +4362,9 @@ fn amount_flags_name_the_process_list() {
     assert_eq!(noted, 8);
 }
 
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/issuer_tests.rs"]
+mod issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;

@@ -118,7 +118,8 @@ pub enum Out {
     Registration(Vec<Arc<RegistryWrite>>, Registration),
     Receive(Receive),
     Order(Arc<scaas_sdk::dex::PreparedOrder>),
-    Native(Box<scaas_sdk::wallet::NativeQuote>),
+    /// a chain transaction: the rows of what it calls, where the SDK gives them, and its quote
+    Native(Vec<ReviewField>, Box<scaas_sdk::wallet::NativeQuote>),
     Seed(scaas_sdk::vault::NewSeed),
     Handle(Arc<dyn Any + Send + Sync>, Value),
 }
@@ -172,7 +173,17 @@ impl IntoOp for Arc<scaas_sdk::dex::PreparedOrder> {
 
 impl IntoOp for scaas_sdk::wallet::NativeQuote {
     fn into_op(self) -> Out {
-        Out::Native(Box::new(self))
+        Out::Native(vec![], Box::new(self))
+    }
+}
+
+/// The holder's own transaction, or the router's operation: each goes the way its kind goes everywhere else.
+impl IntoOp for scaas_sdk::admin::zether_anon::ZetherAnonExclusion {
+    fn into_op(self) -> Out {
+        match self {
+            Self::Direct { review, quote } => Out::Native(review, quote),
+            Self::Router(p) => Out::Prepared(p),
+        }
     }
 }
 
@@ -500,7 +511,6 @@ impl Cx {
         )
     }
 
-    /// The review of `p` and `quote`, confirmed.
     /// [`Self::sent`], then the state the SDK reports of `op` until it ended, was refused by its simulation, or the same wait
     /// is over; `None`: none was read.
     async fn settled(&self, op: &str) -> Option<OpState> {
@@ -522,8 +532,16 @@ impl Cx {
         }
     }
 
+    /// The review of `p` and `quote`, confirmed.
     pub fn confirm_op(&mut self, p: &Prepared, quote: &SubmitQuote) -> Result<(), Fail> {
         self.confirm(json!({"review": review_op(p), "quote": quote, "prepared": p.id(), "chain": p.chain(), "entry": p.entry()}))
+    }
+
+    /// [`Self::sent`] of a native transaction, its operation id under `tx` too.
+    pub async fn sent_tx(&self, op: String) -> Out {
+        let mut v = out_json(self.sent(op.clone()).await);
+        set(&mut v, "tx", op.into());
+        Out::Json(v)
     }
 
     /// `--path` (a `SubmitPath`; default `Auto` without a payer).
@@ -645,6 +663,15 @@ fn read_line(r: &mut impl Read) -> Result<Zeroizing<String>, Fail> {
 /// The review as named rows.
 pub fn review(r: &[ReviewField]) -> Value {
     serde_json::to_value(r).unwrap_or(Value::Null)
+}
+
+/// A chain transaction as it is confirmed: its quote, with the rows of what it calls where there are any.
+fn native_shown(rows: &[ReviewField], q: &scaas_sdk::wallet::NativeQuote) -> Value {
+    let mut v = json!({"quote": q});
+    if !rows.is_empty() {
+        set(&mut v, "review", review(rows));
+    }
+    v
 }
 
 /// The review of `p`; a Zether payment's without its salt, which its own review command writes where the user names.
@@ -1120,9 +1147,10 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             )?;
             Ok(json!({"placed": cx.sdk()?.dex().place(o).await?}))
         }
-        (Out::Native(q), false) => {
-            cx.confirm(json!({"quote": q}))?;
-            Ok(json!({"tx": cx.sdk()?.wallet().submit_native_send(*q).await?}))
+        (Out::Native(r, q), false) => {
+            cx.confirm(native_shown(&r, &q))?;
+            let tx = cx.sdk()?.wallet().submit_native_send(*q).await?;
+            Ok(out_json(cx.sent_tx(tx).await))
         }
         (Out::Seed(s), session) => {
             let info = serde_json::to_value(&s.info).unwrap_or(Value::Null);
@@ -1189,11 +1217,12 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             keep(&n, Arc::new(o));
             Ok(json!({"handle": n, "order": shown}))
         }
-        (Out::Native(q), true) => {
+        (Out::Native(r, q), true) => {
             let n = name.unwrap_or_else(|| call.to_string());
-            let shown = serde_json::to_value(&q).unwrap_or(Value::Null);
+            let mut shown = native_shown(&r, &q);
+            set(&mut shown, "handle", json!(n));
             keep(&n, Arc::new(*q));
-            Ok(json!({"handle": n, "quote": shown}))
+            Ok(shown)
         }
         (Out::Handle(h, shown), true) => {
             let n = name.unwrap_or_else(|| call.to_string());

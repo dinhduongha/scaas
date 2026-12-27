@@ -6,6 +6,7 @@ use crate::flex::Flex;
 use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
+use scaas_sdk::admin::zether_anon::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
 use scaas_sdk::confidential::pool_dedications::*;
@@ -816,7 +817,7 @@ calls! { cx;
     "wallet history" "Wallet::history" {account: String, chain: String, before: Option<Cursor>, limit: u32} => js(sdk(cx)?.wallet().history(account, chain, before, limit).await?);
     "wallet native-address" "Wallet::native_address" {key: NativeKeyRef, ss58_prefix: Option<u16>} => js(sdk(cx)?.wallet().native_address(key, ss58_prefix).await?);
     "wallet prepare-native-send" "Wallet::prepare_native_send" (r: NativeSend) @op => sdk(cx)?.wallet().prepare_native_send(r).await?;
-    "wallet submit-native-send" "Wallet::submit_native_send" (q: NativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; named("tx", sdk(cx)?.wallet().submit_native_send(q).await?) };
+    "wallet submit-native-send" "Wallet::submit_native_send" (q: NativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; { let tx = sdk(cx)?.wallet().submit_native_send(q).await?; cx.sent_tx(tx).await } };
     // SDK plan T41.soroban: a G… subject's ops through `/v1/ops` or by self-relay, the hand-off, the native XLM send
     "wallet soroban-prepare" "Wallet::soroban_prepare" (r: SorobanOpRequest) => js(sdk(cx)?.wallet().soroban_prepare(r).await?);
     "wallet soroban-quote" "Wallet::soroban_quote" {prepared: SorobanPrepared, path: SorobanPath} => js(sdk(cx)?.wallet().soroban_quote(prepared, path).await?);
@@ -1020,6 +1021,9 @@ calls! { cx;
 
     // ---- admin
     "admin create3-address" "Admin::create3_address" {factory: String, creator_id: String, contract_class: u16, kind: u16, salt: String} => js(sdk(cx)?.admin().create3_address(factory, creator_id, contract_class, kind, salt)?);
+    // the exclusion: its path of siblings is the SDK's at every run, so one gone stale is reviewed and asked again
+    "admin zether-anon-exclude" "Admin::zether_anon_exclude" (r: ZetherAnonExclude) @op => sdk(cx)?.admin().zether_anon_exclude(r).await?;
+    "admin zether-anon-set-asp-root" "Admin::zether_anon_set_asp_root" (r: ZetherAnonSetAspRoot) @op => sdk(cx)?.admin().zether_anon_set_asp_root(r).await?;
     "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx)?.admin().sign_rescue_vault(r).await?) };
     "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_pqz_auditor_consent(r).await?) };
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
@@ -1160,12 +1164,12 @@ calls! { cx;
     "app-core prepare-app-call" "AppCore::prepare_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: Option<KeyRef>} @sign => {
         let call = cx.app()?.prepare_app_call(chain, contract, entry, args, payer, signer).await?;
         cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
-        named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
+        { let tx = sdk(cx)?.wallet().submit_native_send(call.quote).await?; cx.sent_tx(tx).await }
     };
     "app-core prepare-app-call-measured" "AppCore::prepare_app_call_measured" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, regular: u64, state: u64} @sign => {
         let call = cx.app()?.prepare_app_call_measured(chain, contract, entry, args, payer, regular, state).await?;
         cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
-        named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
+        { let tx = sdk(cx)?.wallet().submit_native_send(call.quote).await?; cx.sent_tx(tx).await }
     };
     "app-core quote-app-call" "AppCore::quote_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: KeyRef} => js(cx.app()?.quote_app_call(chain, contract, entry, args, payer, signer).await?);
     "app-core review-app-call" "AppCore::review_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} => js(cx.app()?.review_app_call(chain, contract, entry, args, payer).await?);
