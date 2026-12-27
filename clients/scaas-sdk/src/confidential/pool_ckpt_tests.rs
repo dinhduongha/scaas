@@ -512,7 +512,7 @@ async fn replay_rechecks_kept_openings() {
 
 /// Which write of a store fails, and how.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Fault {
+pub(crate) enum Fault {
     /// the `n`-th entry item written fails (nothing written)
     Entry(usize),
     /// the scope's index (the checkpoint's publication) fails, nothing written
@@ -545,7 +545,7 @@ impl Faulty {
             on_get: Mutex::default(),
         })
     }
-    fn arm(&self, f: Fault) {
+    pub(crate) fn arm(&self, f: Fault) {
         self.entries.store(0, Ordering::SeqCst);
         *self.fault.lock().unwrap() = Some(f);
     }

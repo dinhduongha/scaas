@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! View keys (Zether anonymity L4 Task 16; ZAP-0087, ZAP-0077's view-key row): an export from the spend handle or a wider
 //! imported one, its bytes given out only for the `check` the user confirmed; an import as a handle that scans and, once
-//! the user compared its `check`, issues payment requests. A handle proves, signs and seals for nobody: no other pool call
-//! takes one, so the refusal is its type's. A handle lives in this process; its notes are kept in the store of the set it
-//! was imported beside. UNAUDITED.
+//! the user compared its `check`, issues payment requests. A handle proves, signs and seals for nobody: the group calls that
+//! would are refused on one (`AnonTierRefused`), and no other pool call takes one, so the refusal is its type's. A handle
+//! lives in this process; its notes are kept in the store of the set it was imported beside. UNAUDITED.
 use super::pool::{on_handle, open_set, spend, view_import, Door};
 use super::pool_dedications::{self as dedications, Held, Listed};
 use super::pool_dedications::{ZetherAnonDedication, ZetherAnonVersionUse};
@@ -121,6 +121,11 @@ impl ZetherAnonViewKey {
         let mut e = self.entries.iter();
         e.any(|e| e.version == v && e.chain_uid == uid && e.token == token)
     }
+    /// Whether it is a key of `ua` in this pool, imported beside `seed`.
+    pub(super) fn is_of(&self, seed: &str, ua: &W, chain_uid: &W, token: &[u8; 20]) -> bool {
+        (&self.ua, &self.chain_uid, &self.token) == (ua, chain_uid, token)
+            && self.scope.seed == seed
+    }
     fn held(&self) -> Result<Held, SdkError> {
         Held::carried(&self.entries, self.known.as_deref())
     }
@@ -150,16 +155,27 @@ fn named(sdk: &Sdk, s: &ZetherAnonViewScope) -> Result<(W, W, [u8; 20]), SdkErro
     Ok((w(&s.ua)?, w(&chain_profile.chain_uid)?, token))
 }
 
+/// The registry's slot of the UA's `kemPkHash` of `version` in the Zether family.
+pub(crate) fn kem_slot(ua: &W, version: u64) -> W {
+    let of = map_slot(&be(1), &map_slot(ua, &be(28)));
+    map_slot(&be(version), &of)
+}
+
 /// The registry's `kemPkHash` of the UA's `version` at the final block, and whether it is the last published: what a
 /// per-version export needs, no list read.
-async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<(W, bool), SdkError> {
+pub(super) async fn version_hash(
+    sdk: &Sdk,
+    chain: &str,
+    ua: W,
+    version: u64,
+) -> Result<(W, bool), SdkError> {
     let (chain_profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
     let read = pool.read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
         let (held, _) = held_at(p, &at, reg, &ua).await?;
         let of = |slot| map_slot(&be(1), &map_slot(&ua, &be(slot)));
-        let hash = word(p, &at, held, &map_slot(&be(version), &of(28))).await?;
+        let hash = word(p, &at, held, &kem_slot(&ua, version)).await?;
         // the version list's length, then its last element, a word each
         let n = alloy::primitives::U256::from_be_bytes(word(p, &at, held, &of(29)).await?);
         let last = u64::try_from(n).unwrap_or(0).saturating_sub(1);

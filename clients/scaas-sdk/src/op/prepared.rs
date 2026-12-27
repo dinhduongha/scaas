@@ -130,6 +130,10 @@ pub(crate) struct Typed {
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
+    /// of an `msig`'s deposit into a Zether pool: its building member's attestation, checked again before a slot signs
+    #[cfg(feature = "zether-anon")]
+    pub attestation:
+        std::sync::OnceLock<crate::confidential::pool_custody::ZetherAnonCustodyAttestation>,
     /// the choice a pool withdraw seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub choice: std::sync::OnceLock<crate::confidential::pool_withdraw::Kept>,
@@ -1067,6 +1071,8 @@ impl Op {
                 signs: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                attestation: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
                 choice: std::sync::OnceLock::new(),
                 door,

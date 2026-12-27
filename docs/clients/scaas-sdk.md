@@ -745,6 +745,18 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   check is confirmed.
 - **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
   hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+- **A group's public deposit** ([ZAP-0053](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053);
+  `KeyRef::Msig`, `KeyRef::BlsMulti`): one member's wallet builds it with `zether_anon_deposit_propose`, once told that its
+  seed alone will hold the note, and seals what a payment needs later before the fields leave it. Its draws are random, so
+  every signer, the builder too, prepares with `zether_anon_deposit_public` from those fields; each derives the label and
+  the leaf again and refuses another stated one (`LeafMismatch`). An `msig`'s carries the builder's attestation, checked
+  against the registry at a final block when it is prepared and again before a slot signs; a `bls12381-multi` group's
+  review says that nothing verifies who built it or whom it pays. A MuSig2 or FROST group UA is refused by name
+  (`KindUnavailable`): the SDK has no signer for those kinds in any operation.
+- **Group custody:** `zether_anon_custody_attest` (a member shows and then attests the deposit, payment KEM version or
+  request its own seed built) and `zether_anon_custody_check` (a cosigner's check, the `msig`'s structures and its members'
+  keys read by the call itself at one final block; `approve` keeps a KEM version's attestation, sealed). The check runs on a
+  view key, everything that signs, builds or keeps is `AnonTierRefused` there.
 - **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
   `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
@@ -763,7 +775,7 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   size there is none of refuses the scan before anything is read).
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
-A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
+A Zether UA's own published request, a group kind's exit, exclusion and ASP root, and an `msig`'s exit and
 ASP root, are refused (`Argument`); an `msig` that holds `FREEZE` excludes as a UA's key does (which holders the role takes is the token's level,
 [CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): its members sign the exclusion `ua-rs` has checked against the review, on one device or by `Op::member_sign` on several. A deposit that lands between the devices' preparations changes the path and so the digest: the set is `PreparedStale` until every member prepares and signs again (ZAP-0025; an issuer that needs the time excludes under `PAUSE`). A UA whose key is a passkey or a secure element makes no deposit, exit or ASP root either (`Argument`): the pool's
 signing calls take a key `ua-rs` holds. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`). A hidden deposit has no next attempt: another relayer is a new

@@ -190,12 +190,17 @@ impl R {
 
     /// A new process of this wallet: another instance over its own store, unlocked.
     pub async fn reopened(&self) -> Arc<Sdk> {
+        self.reopened_on(self.s.store.clone()).await
+    }
+
+    /// The same over `store`, which holds this wallet's.
+    pub async fn reopened_on(&self, store: Arc<dyn crate::vault::SecureStore>) -> Arc<Sdk> {
         let of = |k: &str| self.s.chain(k).unwrap().chain_profile.clone();
         let chains = vec![of("local"), of("other")];
         let url = chains[0].rpc[0].url.clone();
         let config = SdkConfig {
             chain_profiles: chains,
-            store: self.s.store.clone(),
+            store,
             authenticator: None,
             rp_id: None,
             runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),

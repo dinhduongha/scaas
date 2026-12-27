@@ -409,7 +409,8 @@ mod order {
         ("pool_deposit.rs", include_str!("pool_deposit.rs")),
         ("pool_ragequit.rs", include_str!("pool_ragequit.rs")),
     ];
-    const POOL_FACADE: [&str; 8] = [
+    const POOL_FACADE: [&str; 9] = [
+        "= on_handle(",
         "= roots_on(",
         "match advance(",
         "in credits_of(",

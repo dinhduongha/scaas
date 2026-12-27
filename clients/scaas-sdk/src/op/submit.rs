@@ -190,7 +190,7 @@ async fn sign_msig(
     if !ua_form || plan.contains("@bytes") || p.t.owner.is_some() {
         return Err(SdkError::Argument);
     }
-    let check = crate::account::msig::Check::of(sdk, p)?;
+    let check = crate::account::msig::Check::of(sdk, p).await?;
     #[cfg(test)]
     sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let s = crate::account::msig::sign_typed(sdk, &p.chain(), ua, slots, &check).await?;

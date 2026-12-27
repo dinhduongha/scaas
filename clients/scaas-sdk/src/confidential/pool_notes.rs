@@ -2107,6 +2107,18 @@ async fn attempt<H: Door>(
                 boxed.push((n.clone(), t));
             }
         }
+        // a group's deposit names no builder: the records of those this seed built, by their leaf (ZAP-0053)
+        let mut outgoing = vec![];
+        for d in p.deposits.iter().filter(|d| group && d.depositor == *ua) {
+            let at = d.leaf_index.checked_sub(first).map(|i| i as usize);
+            let Some(leaf) = at.and_then(|i| p.leaves.get(i)) else {
+                continue;
+            };
+            let n = Name::Outgoing(crate::text::hex(leaf).trim_start_matches("0x").to_owned());
+            if stored.contains(&n) {
+                outgoing.extend(of.get(&n).await?.map(|t| (d.leaf_index, t)));
+            }
+        }
         // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
         let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
         let bits = (r.table_bits, r.bound_bits);
@@ -2124,6 +2136,7 @@ async fn attempt<H: Door>(
             public: &public,
             transfers: &transfers,
             y: y.as_deref(),
+            outgoing: &outgoing,
         };
         let old = p.deliveries.partition_point(|(at, _)| *at < first);
         let got = roots_on(
