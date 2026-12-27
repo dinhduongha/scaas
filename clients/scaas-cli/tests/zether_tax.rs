@@ -698,53 +698,71 @@ fn invoice_paid_from_a_file() {
 }
 
 /// A reference already paid is shown with the operations it names, inside the word: only a build under that word passes. A payment whose
-/// review was before the other's send is `PreparedStale` at its own. One of another reference names neither.
+/// review was before the other's send is `PreparedStale` at its own, and one of another reference is not. The two payments are of two
+/// accounts of the wallet, which wait for nothing of one another (OPL-0005): the reference alone refuses.
 #[test]
 fn paid_reference_is_named_or_stale() {
-    let w = World::new("paid");
-    let invoice = w.invoice(&["--sign", "true"]);
-    let (a, b) = (w.paying("a", "0", &invoice), w.paying("b", "1", &invoice));
-    let (word, mut text) = (w.word(&b), String::new());
-    for (n, p) in [("a", &a), ("b", &b)] {
-        let [flag, v] = w.given(p);
-        let build = "prepare-zether-tax-payment";
-        let word = w.word(p);
-        for l in [
-            json!(["--as", n, "confidential", build, flag, v, "--confirm", word]),
-            json!([
-                "--as",
-                format!("q{n}"),
-                "op",
-                "quote",
-                "--prepared",
-                n,
-                "--path",
-                "Gateway"
-            ]),
-        ] {
+    for same in [false, true] {
+        let w = World::new(if same { "paid" } else { "fresh" });
+        zether_world::fund(&w.chain, TOKEN, RELAYER, 2_000);
+        let invoice = w.invoice(&["--sign", "true"]);
+        let other = |id: &str, mut p: Value| {
+            (p["account"], p["payment"]) = (RELAYER.into(), id.into());
+            p
+        };
+        let a = w.paying("a", "0", &invoice);
+        let b = match same {
+            true => other("b", a.clone()),
+            false => other("b", w.payment("b", "0")),
+        };
+        let (word, mut text) = (w.word(&b), String::new());
+        for (n, p) in [("a", &a), ("b", &b)] {
+            let [flag, v] = w.given(p);
+            let build = "prepare-zether-tax-payment";
+            let word = w.word(p);
+            let q = format!("q{n}");
+            for l in [
+                json!(["--as", n, "confidential", build, flag, v, "--confirm", word]),
+                json!([
+                    "--as",
+                    q,
+                    "op",
+                    "quote",
+                    "--prepared",
+                    n,
+                    "--path",
+                    "Gateway"
+                ]),
+            ] {
+                text += &format!("{l}\n");
+            }
+        }
+        for n in ["a", "b"] {
+            let l = json!(["op", "submit", "--prepared", n, "--quote", format!("q{n}")]);
             text += &format!("{l}\n");
         }
+        let o = w.by(&["--yes"], &["session"], &text);
+        if !same {
+            assert_eq!(code(&o), "Ok", "another reference: {}", err(&o));
+            assert_eq!(w.sends(), 2);
+            continue;
+        }
+        assert_eq!(code(&o), "PreparedStale", "{}", err(&o));
+        assert_eq!(w.sends(), 1, "the first alone");
+        let all = lines(&o);
+        let of = |k: &str| all.iter().find_map(|l| l[k].as_str()).unwrap();
+        w.executed(of("prepared"));
+        let (free, digest, _) = w.sent_as(&other("c", w.payment("c", "0")));
+        w.executed(&digest);
+        let v = w.reviewed(&b, &[]);
+        let paid = row(&v["fields"], "warning.paid").unwrap();
+        assert!(paid.contains(of("op")), "{paid}");
+        assert!(!paid.contains(&free), "{paid}");
+        let o = w.build(&["--yes"], &b, &word, "");
+        assert_eq!(code(&o), "TaxReadUnconfirmed", "the word before it");
+        assert_eq!(w.sends(), 2);
+        w.sent(&b);
     }
-    for n in ["a", "b"] {
-        let l = json!(["op", "submit", "--prepared", n, "--quote", format!("q{n}")]);
-        text += &format!("{l}\n");
-    }
-    let o = w.by(&["--yes"], &["session"], &text);
-    assert_eq!(code(&o), "PreparedStale", "{}", err(&o));
-    assert_eq!(w.sends(), 1, "the first alone");
-    let all = lines(&o);
-    let of = |k: &str| all.iter().find_map(|l| l[k].as_str()).unwrap();
-    w.executed(of("prepared"));
-    let (other, digest, _) = w.sent_as(&w.payment("c", "2"));
-    w.executed(&digest);
-    let v = w.reviewed(&b, &[]);
-    let paid = row(&v["fields"], "warning.paid").unwrap();
-    assert!(paid.contains(of("op")), "{paid}");
-    assert!(!paid.contains(&other), "{paid}");
-    let o = w.build(&["--yes"], &b, &word, "");
-    assert_eq!(code(&o), "TaxReadUnconfirmed", "the word before it");
-    assert_eq!(w.sends(), 2);
-    w.sent(&b);
 }
 
 /// Each refusal by its name through the binary beside the same payment without the one thing that is wrong; none sends.
