@@ -77,7 +77,14 @@ async fn payer(
 ) -> Result<(), SdkError> {
     // a key a step 2's own quote refuses is no path (PQP-0091)
     payer_address(sdk, key)?;
-    let q = quote_inputs(sdk, chain, crate::op::gas::NATIVE_EVM, Address::from(token)).await?;
+    let q = quote_inputs(
+        sdk,
+        chain,
+        crate::op::gas::NATIVE_EVM,
+        vec![],
+        Address::from(token),
+    )
+    .await?;
     let (regular, gas, bytes) = f.step_two_figure(sdk, c, later)?;
     above_caps(&sdk.limits, c, regular, gas, q.limits(sdk, c).block)?;
     let bytes = usize::try_from(bytes).map_err(|_| SdkError::Internal)?;

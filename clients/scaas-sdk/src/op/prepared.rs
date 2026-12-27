@@ -812,7 +812,17 @@ impl Reads {
         // `Signed`: an entry no key signs, its gas row a native sender's
         let none = Some(super::gas::NATIVE_EVM);
         let kind = super::quote::key_kind(sdk, signer, none).await?;
-        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
+        #[cfg(feature = "account")]
+        let slots = match signer {
+            KeyRef::Msig { ua, slots } => {
+                crate::account::msig::slot_kinds(sdk, chain, ua, slots).await?
+            }
+            _ => vec![],
+        };
+        #[cfg(not(feature = "account"))]
+        let slots = vec![];
+        let to = Address::from(to);
+        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, slots, to).await?);
         Ok(self)
     }
 
@@ -849,7 +859,7 @@ impl Reads {
             None,
             0,
             super::bls_multi::members(signer),
-            &[],
+            &q.slots,
             &[],
             &l.precompiled,
             variants,

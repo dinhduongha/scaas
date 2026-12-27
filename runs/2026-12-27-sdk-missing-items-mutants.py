@@ -576,6 +576,12 @@ TASKS["QUOTE"] = [
         _ROW,
         "left",
     ),
+    (
+        "a-decrypting-quote-forgets-its-slots",
+        [("clients/scaas-sdk/src/op/quote.rs", "Some(o) => o.slots.clone(),", "Some(_) => vec![],")],
+        sdk("--lib", "confidential::pool_ragequit::tests::group::msig_leaves_by_the_cooperative_exit"),
+        "GasCountUnknown",
+    ),
     ("unknown-slots-quoted", [(_GAS, "if all > 0 && p.item", "if p.item")], _ROW, "not known"),
     ("above-its-measure-quoted", [(_GAS, "p.measured_max.is_none_or(|m| all <= m)", "true")], _ROW, "above it"),
     ("a-whole-figure-added-to", [(_GAS, "    if whole.get() {\n", "    if false {\n")], _ROW, "300000"),

@@ -529,7 +529,7 @@ pub(crate) async fn carried_kinds(
 }
 
 /// The kinds of `slots` of the `msig` `ua` in the current structures, an inner `msig`'s own slots after them all.
-async fn slot_kinds(
+pub(crate) async fn slot_kinds(
     sdk: &Sdk,
     chain: &str,
     ua: &str,

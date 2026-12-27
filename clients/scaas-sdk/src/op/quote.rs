@@ -527,6 +527,8 @@ pub(crate) struct QuoteInputs {
     /// the kind of the key they were read for
     #[cfg_attr(not(any(feature = "zether", feature = "pqz")), allow(dead_code))]
     pub(super) signer: u16,
+    /// the kind of every slot an `msig` signs by, as [`msig_slots`] gives them: a pool's note leaves by a group's ragequit
+    pub(super) slots: Vec<u16>,
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
@@ -551,11 +553,12 @@ fn probe(n: usize) -> Vec<u8> {
 }
 
 #[cfg(any(feature = "pqz", feature = "zether"))]
-/// [`QuoteInputs`] of an operation signed by a key of kind `signer` and sent to `to` on `chain`.
+/// [`QuoteInputs`] of an operation signed by a key of kind `signer` (an `msig`'s by its `slots`) and sent to `to` on `chain`.
 pub(crate) async fn quote_inputs(
     sdk: &Sdk,
     chain: &str,
     signer: u16,
+    slots: Vec<u16>,
     to: Address,
 ) -> Result<QuoteInputs, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
@@ -563,7 +566,7 @@ pub(crate) async fn quote_inputs(
     let fees = pool.fees(Purpose::Plain).await?;
     let null = serde_json::Value::Null;
     let precompiled =
-        super::gas::precompiled_for(sdk, &chain_profile, signer, &[], &null, &null).await?;
+        super::gas::precompiled_for(sdk, &chain_profile, signer, &slots, &null, &null).await?;
     let (a, b) = (probe(PROBE), probe(PROBE.saturating_mul(2)));
     let l1 = match chain_profile.l1_fee {
         Some(crate::L1Fee::OpStack) => Some((
@@ -578,6 +581,7 @@ pub(crate) async fn quote_inputs(
     };
     Ok(QuoteInputs {
         signer,
+        slots,
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
@@ -1003,9 +1007,9 @@ impl Op {
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
-                // an `msig`'s: the kinds of the slots that sign; it signs no decrypting operation
+                // an `msig`'s: the kinds of the slots that sign, a decrypting operation's read before the decryption
                 let slots = match offline {
-                    Some(_) => vec![],
+                    Some(o) => o.slots.clone(),
                     None => msig_slots(&sdk, &prepared).await?,
                 };
                 let (extra, message) = (&prepared.t.extra, &prepared.t.message);
@@ -1123,6 +1127,7 @@ mod quote_inputs_tests {
     fn l1_of_bounds_by_the_probes() {
         let o = |l1| QuoteInputs {
             signer: 0,
+            slots: Vec::new(),
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),
