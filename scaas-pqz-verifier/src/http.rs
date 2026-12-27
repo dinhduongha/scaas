@@ -86,8 +86,8 @@ impl App {
     }
 }
 
-/// Containers nested in `b`, the request object included, outside strings; false once over `MAX_DEPTH` below it.
-fn depth_ok(b: &[u8]) -> bool {
+/// Containers nested in `b`, the outer object included, outside strings; false once over `max` below it.
+pub(crate) fn depth_ok(b: &[u8], max: usize) -> bool {
     let (mut depth, mut in_str, mut esc) = (0usize, false, false);
     for &c in b {
         if in_str {
@@ -103,7 +103,7 @@ fn depth_ok(b: &[u8]) -> bool {
             b'"' => in_str = true,
             b'{' | b'[' => {
                 depth += 1;
-                if depth > MAX_DEPTH + 1 {
+                if depth > max + 1 {
                     return false;
                 }
             }
@@ -116,11 +116,11 @@ fn depth_ok(b: &[u8]) -> bool {
 
 /// Named fields only (VS-0003): serde reads a struct from an array of its fields too, and an optional field from `null`. The
 /// request's only arrays are op 7's `u` (strings) and `legs` (objects), and it holds no `null`. Its depth is bounded before.
-fn named(v: &Value) -> bool {
+pub(crate) fn named(v: &Value) -> bool {
     match v {
         Value::Object(m) => m.iter().all(|(k, v)| match (k.as_str(), v) {
             ("u", Value::Array(a)) => a.iter().all(Value::is_string),
-            ("legs", Value::Array(a)) => a.iter().all(|x| x.is_object() && named(x)),
+            ("legs" | "members", Value::Array(a)) => a.iter().all(|x| x.is_object() && named(x)),
             _ => named(v),
         }),
         Value::Array(_) | Value::Null => false,
@@ -145,7 +145,7 @@ async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
 
 /// [`decode`]'s steps on a body already read: the depth, the named fields, the request.
 pub(crate) fn decode_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refusal> {
-    if !depth_ok(bytes) {
+    if !depth_ok(bytes, MAX_DEPTH) {
         return Err(refuse(
             "JSON_TOO_DEEP",
             format!("nested over {MAX_DEPTH} below the request object"),

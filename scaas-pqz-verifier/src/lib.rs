@@ -10,8 +10,7 @@ pub mod abi;
 pub mod chain;
 pub mod http;
 mod key;
-#[cfg(test)]
-mod lean;
+pub mod lean;
 #[cfg(test)]
 mod wire;
 
@@ -29,8 +28,11 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use abi::{
-    IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs, PqzPayWithTaxArgs,
-    PqzTransferArgs, PqzVerdict, TaxedBlobView, UAAuth, Unwrap,
+    IPqzPool, IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs,
+    PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzPoolNoteIn,
+    PqzPoolOutput, PqzPoolPayWithTax, PqzPoolRagequit, PqzPoolTaxOutput, PqzPoolWithdraw,
+    PqzPoolWithdrawHidden, PqzPoolWithdrawStepA, PqzPoolWithdrawStepB, PqzTransferArgs, PqzVerdict,
+    TaxedBlobView, UAAuth, Unwrap,
 };
 use chain::{Block, Chain, ChainError};
 
@@ -297,6 +299,10 @@ impl Config {
         anyhow::ensure!(
             c.chain_id != 0 && c.chain_uid != B256::ZERO && c.registry != Address::ZERO,
             "chain_id, chain_uid, registry: required, non-zero"
+        );
+        anyhow::ensure!(
+            c.chain_id < 1 << 53,
+            "chain_id: over 2^53 - 1, which a JSON number does not hold (VS-0007)"
         );
         anyhow::ensure!(
             (1..=MAX_GENERATION).contains(&c.registry_generation),
@@ -864,6 +870,7 @@ pub fn verdict_auth_digest(registry: &Eip712Domain, ua: B256, digest: B256) -> B
 
 // One plan per request, moved once: the size difference of the variants (the opening's fields) costs nothing here.
 #[allow(clippy::large_enum_variant)]
+#[derive(Debug)]
 enum Plan {
     Multi(PqzMultiArgs, NamedAuditor),
     Single(PqzTransferArgs, NamedAuditor),
@@ -872,10 +879,82 @@ enum Plan {
     Disclose(DisclosureArgs),
     /// the taxed payment (op 16, PTX-0031), on the kinds 12 and 13
     Tax(Box<PqzPayWithTaxArgs>, NamedAuditor),
+    /// an entry of the anonymity pool, on the lean routes alone
+    Pool(Pool),
+}
+
+/// A pool entry's `<Args>` (VS-0003, VS-0007): the arguments of its statement view, a hidden deposit's without `binding`.
+#[allow(clippy::large_enum_variant)] // as `Plan`
+#[derive(Debug)]
+enum Pool {
+    Hidden((PqzTransferArgs, PqzPoolDigest, PqzPoolDelivery)),
+    NoteIn((PqzPoolNoteIn,)),
+    Withdraw((PqzPoolWithdraw,)),
+    StepA((PqzPoolWithdrawStepA,)),
+    WithdrawHidden((PqzPoolWithdrawHidden, PqzPoolOutput)),
+    StepB((PqzPoolWithdrawStepB, PqzPoolOutput)),
+    Ragequit((PqzPoolRagequit, PqzPoolOutput)),
+    Link((PqzPoolLinkOpen, PqzPoolLink)),
+    PayWithTax((PqzPoolPayWithTax, PqzPoolTaxOutput)),
+}
+
+impl Pool {
+    /// `abi.encode` of the arguments.
+    fn params(&self) -> Vec<u8> {
+        match self {
+            Pool::Hidden(x) => x.abi_encode_params(),
+            Pool::NoteIn(x) => x.abi_encode_params(),
+            Pool::Withdraw(x) => x.abi_encode_params(),
+            Pool::StepA(x) => x.abi_encode_params(),
+            Pool::WithdrawHidden(x) => x.abi_encode_params(),
+            Pool::StepB(x) => x.abi_encode_params(),
+            Pool::Ragequit(x) => x.abi_encode_params(),
+            Pool::Link(x) => x.abi_encode_params(),
+            Pool::PayWithTax(x) => x.abi_encode_params(),
+        }
+    }
+
+    fn op(&self) -> u8 {
+        match self {
+            Pool::Hidden(_) => stmt::OP_TRANSFER,
+            Pool::NoteIn(_) => stmt::pool::OP_POOL_NOTE_IN,
+            Pool::Withdraw(_) | Pool::StepA(_) => stmt::pool::OP_POOL_WITHDRAW,
+            Pool::WithdrawHidden(_) => stmt::pool::OP_POOL_WITHDRAW_HIDDEN,
+            Pool::StepB(_) => stmt::pool::OP_POOL_NOTE_OUT,
+            Pool::Ragequit(_) => stmt::pool::OP_POOL_RAGEQUIT,
+            Pool::Link(_) => stmt::pool::OP_POOL_LINK,
+            Pool::PayWithTax(_) => stmt::pool::OP_POOL_NOTE_OUT_TAX,
+        }
+    }
+
+    /// The statement view's calldata.
+    fn view(&self, binding: B256) -> Vec<u8> {
+        use IPqzPool as P;
+        let selector = match self {
+            Pool::Hidden((t, commitment, delivery)) => {
+                return P::poolDepositHiddenStatementCall {
+                    t: t.clone(),
+                    commitment: commitment.clone(),
+                    delivery: delivery.clone(),
+                    binding,
+                }
+                .abi_encode()
+            }
+            Pool::NoteIn(_) => P::poolNoteInStatementCall::SELECTOR,
+            Pool::Withdraw(_) => P::poolWithdrawStatementCall::SELECTOR,
+            Pool::StepA(_) => P::poolStepAStatementCall::SELECTOR,
+            Pool::WithdrawHidden(_) => P::poolWithdrawHiddenStatementCall::SELECTOR,
+            Pool::StepB(_) => P::poolStepBStatementCall::SELECTOR,
+            Pool::Ragequit(_) => P::poolRagequitStatementCall::SELECTOR,
+            Pool::Link(_) => P::poolLinkStatementCall::SELECTOR,
+            Pool::PayWithTax(_) => P::poolPayWithTaxStatementCall::SELECTOR,
+        };
+        [&selector[..], &self.params()].concat()
+    }
 }
 
 /// The auditor a payment names (ABS-0001): its UA, its key version and the check flag, as the statement views take them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct NamedAuditor {
     ua: B256,
     key_version: u64,
@@ -987,6 +1066,7 @@ impl Plan {
             Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
             Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
             Plan::Tax(..) => stmt::tax::OP_TRANSFER_TAX,
+            Plan::Pool(p) => p.op(),
         }
     }
 
@@ -994,12 +1074,27 @@ impl Plan {
     fn named(&self) -> Option<&NamedAuditor> {
         match self {
             Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) => Some(n),
-            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) => None,
+            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) | Plan::Pool(_) => None,
         }
     }
 
     fn tax(&self) -> bool {
         matches!(self, Plan::Tax(..))
+    }
+
+    /// A debit of a balance: authenticated by `pqzAuth`, its `binding` part of the operation (VS-0003).
+    fn debit(&self) -> bool {
+        matches!(self, Plan::Pool(Pool::Hidden(_)))
+            || !matches!(self, Plan::Pool(_) | Plan::Disclose(_))
+    }
+
+    /// The one signature of a request of this entry (VS-0003): 0 `pqzAuth`, 1 `poolAuth`, 2 `requestSig`.
+    fn auth(&self) -> usize {
+        match self {
+            Plan::Pool(Pool::Ragequit(_)) => 1,
+            p if p.debit() => 0,
+            _ => 2,
+        }
     }
 
     /// The token's statement view for this operation.
@@ -1043,6 +1138,7 @@ impl Plan {
             }
             .abi_encode(),
             Plan::Tax(t, n) => abi::tax_statement_call(t, n.ua, n.key_version, n.check, binding),
+            Plan::Pool(p) => p.view(binding),
         }
     }
 }
@@ -1851,6 +1947,7 @@ impl Service {
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
             }
+            Plan::Pool(_) => return Err(lean::not_served("a pool entry")),
             Plan::Single(a, _) => vec![
                 (a.fromUA, a.keyVersion, HEADER),
                 (a.toUA, self.current(at, a.toUA, scope).await?, HEADER + PK),

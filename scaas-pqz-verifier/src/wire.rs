@@ -117,6 +117,7 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
         }
         Plan::Disclose(d) => d.named(),
         Plan::Tax(t, _) => t.named(),
+        Plan::Pool(p) => panic!("{p:?}: no entry of the kept route"),
     };
     Ok(m)
 }
@@ -370,7 +371,7 @@ fn keys(body: &str) -> Vec<String> {
 /// The row of a taxed pool payment (PPX-0063), asked by its relayer: the head of the request `of`, clientkeys' value of the struct in
 /// VS-0007's spelling, every field of the output another value. `requestId` and the ABI form are this service's own encoding, held to
 /// `scaas-ua`'s by the SDK.
-fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), String>) -> Value {
+fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), Refusal>) -> Value {
     let typed: Value = serde_json::from_str(TYPED).unwrap();
     let mut rows = typed["ctx"].as_array().unwrap().iter();
     let row = rows.find(|r| r["relation"] == "NOTE-OUT-TAX-FEE2" && r["matrix"] == "mds");
@@ -415,28 +416,30 @@ fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), String
 /// payment's ([`tax_row`]); each outcome and the pending answer in both encodings; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     use crate::lean::{
-        note_in, pay_with_tax, pending, request, result_abi, result_json, Outcome, Verdict, CODES,
+        pending, read, result_abi, result_json, Encoding, Outcome, CODES, SIG_MAX_LEAST,
     };
+    let request = |b: &Value| read(b.to_string().as_bytes(), Encoding::Json, SIG_MAX_LEAST);
     let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
     let signer: Value = serde_json::from_str(SIGNER).unwrap();
     let mut requests = vec![];
     for r in signer["verifyRequests"].as_array().unwrap() {
         let mut body = r["request"].clone();
         body["requestSig"] = json!({"keyData": "0x", "signature": x(0x77, 65), "members": []});
-        request(&body).unwrap_or_else(|e| panic!("{}: {e}", r["name"]));
+        let q = request(&body).unwrap_or_else(|e| panic!("{}: {e:?}", r["name"]));
+        assert_eq!(json!(q.id), r["requestId"], "clientkeys' own encoding");
         let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
         if r["class"] == "poolNoteIn" {
-            let (abi, id) = note_in(&row["body"]).unwrap();
-            assert_eq!(json!(id), r["requestId"], "clientkeys' own encoding");
-            row["abi"] = hex(&abi).into();
+            row["abi"] = hex(&q.abi()).into();
         }
         requests.push(row);
     }
-    requests.push(tax_row(&requests[0]["body"], pay_with_tax));
+    requests.push(tax_row(&requests[0]["body"], |b| {
+        request(b).map(|r| (r.abi(), r.id))
+    }));
     let v: Value = serde_json::from_str(VERDICTS).unwrap();
     let t = |v: &Value| v.as_str().unwrap().to_owned();
     let row = &v["rows"][0];
-    let verdict = Verdict {
+    let verdict = PqzVerdict {
         token: t(&v["domain"]["verifyingContract"]).parse().unwrap(),
         chainId: U256::from(v["domain"]["chainId"].as_u64().unwrap()),
         proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
@@ -477,10 +480,7 @@ fn lean() -> Value {
         ),
         (
             "refusal",
-            Outcome::Refusal {
-                code: "VERDICT_ZERO",
-                detail: "the proof does not verify",
-            },
+            Outcome::refusal("VERDICT_ZERO", "the proof does not verify"),
         ),
     ];
     let answers: Vec<Value> = outcomes

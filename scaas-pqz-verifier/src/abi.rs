@@ -81,8 +81,7 @@ alloy::sol! {
         bytes vFrom;
     }
 
-
-    #[derive(Debug, serde::Deserialize)]
+    #[derive(Debug, Default, serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Unwrap {
         address underlying;
@@ -91,7 +90,284 @@ alloy::sol! {
         uint256 minOut;
     }
 
-    #[derive(Debug, PartialEq, serde::Serialize)]
+    // The pool's structs (`PqzPoolTypes.sol`): a request's `op.args` name them, each integer of 64 bits or more a decimal string.
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolDigest {
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint256 w0;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint256 w1;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolDelivery {
+        uint8 kemScheme;
+        bytes kemCt;
+        bytes sealedNote;
+        bytes creatorMemo;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolRagequit {
+        bytes32 chainUid;
+        address token;
+        bytes32 depositor;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 depositNo;
+        uint32 leafIndex;
+        PqzPoolDigest nullifier;
+        uint8 payout;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 amount;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 keyVersion;
+        bytes16 salt;
+        bytes32 openingsHash;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolNoteIn {
+        bytes32 chainUid;
+        address token;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 depositNo;
+        PqzPoolDigest leaf;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdraw {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest root;
+        PqzPoolDigest aspRoot;
+        PqzPoolDigest nullifier;
+        PqzPoolDigest changeLeaf;
+        PqzPoolDigest vMemo;
+        bytes16 salt;
+        bytes32 recipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 amount;
+        address relayer;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 fee;
+        bytes32 feeRecipient;
+        PqzPoolDelivery delivery;
+        PqzPoolDigest linkCommit;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeL;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawHidden {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest root;
+        PqzPoolDigest nullifier;
+        PqzPoolDigest changeLeaf;
+        PqzPoolDigest vMemo;
+        bytes16 salt;
+        bytes32 recipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 recipientKeyVersion;
+        address relayer;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 fee;
+        bytes32 feeRecipient;
+        bytes32 openingsHash;
+        PqzPoolDelivery delivery;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolOutput {
+        bytes u;
+        bytes vRecipient;
+        bytes vAuditor;
+        PqzOpening openingTo;
+        PqzOpening openingAuditor;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawStepA {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest root;
+        PqzPoolDigest aspRoot;
+        PqzPoolDigest nullifier;
+        PqzPoolDigest changeLeaf;
+        PqzPoolDigest vMemo;
+        bytes16 salt;
+        bytes32 recipient;
+        PqzPoolDigest cw;
+        bytes8 wMemo;
+        address relayer;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 fee;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeB;
+        PqzPoolDelivery delivery;
+        PqzPoolDigest linkCommit;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeL;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawStepB {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest nullifier;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 recipientKeyVersion;
+        bytes32 openingsHash;
+        address relayer;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolPayWithTax {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest nullifier;
+        bytes16 salt;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 payeeKeyVersion;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxKeyVersion;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeKeyVersion;
+        uint8 taxClass;
+        uint32 taxRateLo;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxCap;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 minAmt;
+        uint32 feeRateLo;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeFloor;
+        bytes32 payId;
+        bytes32 openingsHash;
+        address relayer;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolTaxOutput {
+        bytes uPay;
+        bytes vNet;
+        bytes vTax;
+        bytes vNetAuditor;
+        bytes vTaxAuditor;
+        bytes vFee;
+        bytes vFeeAuditor;
+        bytes uFee;
+        PqzOpening openingPayee;
+        PqzOpening openingTax;
+        PqzOpening openingAuditor;
+        PqzOpening openingFee;
+        PqzOpening openingFeeAuditor;
+        bytes envPayee;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 envPayeeKemVersion;
+        bytes envTax;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 envTaxKemVersion;
+        bytes sealedRef;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolLinkOpen {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest nullifier;
+        bytes32 linkHash;
+        address relayer;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolLink {
+        bytes u;
+        bytes v;
+    }
+    #[derive(Debug, Default)]
+    struct PqzPoolDepositRecord {
+        bytes32 depositor;
+        bytes32 entryRef;
+        PqzPoolDigest commitment;
+        bytes16 salt;
+        uint64 sendCounter;
+        uint64 keyVersion;
+        uint64 denomination;
+        uint32 leafIndex;
+        uint8 source;
+        uint8 status;
+        bool excluded;
+    }
+    #[derive(Debug, Default)]
+    struct PqzPoolNullifierRecord {
+        address outBlob;
+        uint32 auditorEpoch;
+        uint64 w;
+        bytes16 salt;
+        uint64 fee;
+        uint32 changeIndex;
+        uint8 kind;
+        uint64[2] vMemo;
+        bytes32 recipient;
+        bytes32 feeRecipient;
+    }
+    #[derive(Debug, Default)]
+    struct PqzPoolStepARecord {
+        PqzPoolDigest cw;
+        bytes32 recipient;
+        bytes8 wMemo;
+        uint64 feeB;
+        uint32 auditorEpoch;
+        bool consumed;
+    }
+
+    /// The pool's statement views, ids and records (`IPqzPool.sol`, `IPqzPoolTax.sol`; VS-0003's map).
+    interface IPqzPool {
+        function poolDepositHiddenStatement(PqzTransferArgs t, PqzPoolDigest commitment, PqzPoolDelivery delivery, bytes32 binding)
+            external view returns (bytes);
+        function poolNoteInStatement(PqzPoolNoteIn n) external view returns (bytes);
+        function poolWithdrawStatement(PqzPoolWithdraw w) external view returns (bytes);
+        function poolStepAStatement(PqzPoolWithdrawStepA w) external view returns (bytes);
+        function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden w, PqzPoolOutput out) external view returns (bytes);
+        function poolStepBStatement(PqzPoolWithdrawStepB b, PqzPoolOutput out) external view returns (bytes);
+        function poolRagequitStatement(PqzPoolRagequit r, PqzPoolOutput out) external view returns (bytes);
+        function poolLinkStatement(PqzPoolLinkOpen l, PqzPoolLink link) external view returns (bytes);
+        function poolPayWithTaxStatement(PqzPoolPayWithTax b, PqzPoolTaxOutput out) external view returns (bytes);
+        function poolPsid() external view returns (bytes32);
+        function poolTaxPsid() external view returns (bytes32);
+        function poolDeposit(uint64 n) external view returns (PqzPoolDepositRecord);
+        function poolNullifier(PqzPoolDigest nf) external view returns (PqzPoolNullifierRecord);
+        function poolStepA(PqzPoolDigest nf) external view returns (PqzPoolStepARecord);
+    }
+
+    #[derive(Debug, Default, PartialEq, serde::Serialize)]
     struct PqzVerdict {
         address token;
         uint256 chainId;
@@ -137,20 +413,23 @@ alloy::sol! {
         bytes32 x25519;
     }
 
-    #[derive(Debug)]
+    #[derive(Debug, Default, PartialEq, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct InnerSig {
         uint16 index;
         bytes sig;
     }
 
-    #[derive(Debug)]
+    #[derive(Debug, Default, PartialEq, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct MemberSig {
         uint16 index;
         InnerSig[] members;
         bytes sig;
     }
 
-    #[derive(Debug)]
+    #[derive(Debug, Default, PartialEq, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct UASig {
         bytes keyData;
         bytes signature;
@@ -299,6 +578,33 @@ macro_rules! long_struct {
                 }
                 [head, tail].concat()
             }
+
+            /// [`Self::abi_encode`]'s inverse; `None`: no such encoding. A dynamic field ends where the next one begins, so no byte is
+            /// read twice; bytes that are not canonical decode to a value of another encoding.
+            #[allow(non_snake_case)] // the ABI's names
+            pub fn abi_decode(b: &[u8]) -> Option<Self> {
+                let dynamic = [$(<$t as SolType>::DYNAMIC),*];
+                let head = |i: usize| b.get(32 * i..32 * (i + 1));
+                let mut ends: Vec<usize> = vec![];
+                for (i, _) in dynamic.iter().enumerate().filter(|(_, d)| **d) {
+                    ends.push(U256::from_be_slice(head(i)?).try_into().ok()?);
+                }
+                ends.push(b.len());
+                let (mut i, mut k) = (0, 0);
+                $(let $f = {
+                    let at = U256::from(32).to_be_bytes::<32>();
+                    let x = if dynamic[i] {
+                        k += 1;
+                        <$t as SolType>::abi_decode(&[&at, b.get(ends[k - 1]..ends[k])?].concat())
+                    } else {
+                        <$t as SolType>::abi_decode(head(i)?)
+                    };
+                    i += 1;
+                    x.ok()?
+                };)*
+                let _ = (i, k);
+                Some(Self { $($f),* })
+            }
         }
     };
 }
@@ -401,6 +707,9 @@ mod tests {
         let ours: Transfer = serde_json::from_value(v.clone()).unwrap();
         let alloys: PqzTransferArgs = serde_json::from_value(v).unwrap();
         assert_eq!(ours.abi_encode(), alloys.abi_encode()[32..]);
+        let again = Transfer::abi_decode(&ours.abi_encode()).unwrap();
+        assert_eq!(again.abi_encode(), ours.abi_encode());
+        assert!(Transfer::abi_decode(&ours.abi_encode()[..700]).is_none());
         let sig = format!(
             "transferSingleStatement({},bytes32,uint64,uint8,bytes32)",
             Transfer::abi_type()
