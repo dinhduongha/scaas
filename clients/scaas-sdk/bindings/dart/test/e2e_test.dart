@@ -80,6 +80,7 @@ void main() {
       verifierPolicy: Policy.failover,
       dexes: const [],
       wrappers: const [],
+      pqzSigners: const [],
       disabledKinds: const [],
       pinnedReads: true,
     );
