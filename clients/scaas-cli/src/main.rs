@@ -51,7 +51,7 @@ const PROCESS_LIST: &str =
     "the machine's process list shows this flag's value while the command runs";
 /// What stands where a review's salt would.
 const SALT_HELD: &str =
-    "the reference has a salt, not shown: `confidential zether-tax-review --out-file <new file>`";
+    "the reference has a salt, not shown: the review command writes it to `--out-file <new file>`";
 /// The Zether key's UA kind (CTR-UA-0001).
 const ZETHER_KIND: u16 = 0x0141;
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
@@ -729,6 +729,8 @@ pub fn review_op(p: &Prepared) -> Value {
     let r = review(&p.review());
     match p.signer() {
         scaas_sdk::op::KeyRef::Ua { kind, .. } if kind == ZETHER_KIND => without_salt(r),
+        // the pool's operations, whose note signs
+        scaas_sdk::op::KeyRef::Signed { .. } => without_salt(r),
         _ => r,
     }
 }

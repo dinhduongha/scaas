@@ -113,7 +113,7 @@ fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Vec<u8>) {
     let data = hex(&call.abi_encode());
     let mut c = c.lock().unwrap();
     c.answers.retain(|(t, d, _)| !(t == to && *d == data));
-    c.answers.push((to.into(), data, hex(&ret)));
+    c.answers.insert(0, (to.into(), data, hex(&ret)));
 }
 
 fn account(a: u32) -> W {
@@ -205,10 +205,6 @@ fn publish(c: &Fake, a: u32) {
 /// The whole state on `c`: class 1 exactly 10 %, a scale of 1, a shared auditor, the buyer holding 1,000, the seller and its tax
 /// account each with a payment KEM key.
 pub fn state(c: &Fake) {
-    let mut rec = [0u8; 32];
-    (rec[29], rec[31]) = (10, 1);
-    let slot = add(&map_slot(&pad(&addr(TOKEN)), &be(8)), 1);
-    put(c, FACTORY, &slot, &rec);
     let env = ChainEnv {
         chain_uid: unhex(&uid()).try_into().unwrap(),
         registry: addr(REGISTRY),
@@ -232,8 +228,17 @@ pub fn state(c: &Fake) {
     let mut modes = [0u8; 32];
     modes[31 - 21] = 1;
     put(c, TOKEN, &ROOT, &modes);
-    put_bytes(c, TOKEN, &add(&ROOT, 5), &who(AUDITOR).1);
     fund(c, TOKEN, BUYER, 1_000);
+    taxed(c, TOKEN);
+}
+
+/// The tax terms of `token`, a regulated Zether kind, its shared auditor's key and the parties' own.
+pub fn taxed(c: &Fake, token: &str) {
+    let mut rec = [0u8; 32];
+    (rec[29], rec[31]) = (10, 1);
+    let slot = add(&map_slot(&pad(&addr(token)), &be(8)), 1);
+    put(c, FACTORY, &slot, &rec);
+    put_bytes(c, token, &add(&ROOT, 5), &who(AUDITOR).1);
     let none = TaxTerms {
         mode: 1,
         taxRateLo: 0,
@@ -252,14 +257,14 @@ pub fn state(c: &Fake) {
         eta: 0,
         retiresAt: 0,
     };
-    answer(c, TOKEN, confTaxClassesCall {}, vec![class].abi_encode());
-    answer(c, TOKEN, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
+    answer(c, token, confTaxClassesCall {}, vec![class].abi_encode());
+    answer(c, token, confMinAmtCall {}, (0u64, 0u64, 0u64).abi_encode());
     let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
-    answer(c, TOKEN, confFeeFloorsCall {}, floors);
-    answer(c, TOKEN, shieldScaleCall {}, U256::from(1).abi_encode());
+    answer(c, token, confFeeFloorsCall {}, floors);
+    answer(c, token, shieldScaleCall {}, U256::from(1).abi_encode());
     let seller = B256::from(ua(SELLER));
     let r = B256::from(ua(TAX)).abi_encode();
-    answer(c, TOKEN, taxAccountOfCall { seller }, r);
+    answer(c, token, taxAccountOfCall { seller }, r);
     for a in [BUYER, SELLER, TAX, RELAYER] {
         register(c, a);
     }

@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 7 there are 473
+`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 21 there are 475
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -78,7 +78,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (152 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (153 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
@@ -86,12 +86,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (63 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (258 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (259 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
-  `zether-tax-review`, `zether-tax-invoice-check`) goes
+  `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
-  asked), or to stdout by `--stdout`; with neither it is `Argument`, except the review and `zether-tax-invoice-check`,
+  asked), or to stdout by `--stdout`; with neither it is `Argument`, except the reviews and `zether-tax-invoice-check`,
   printed without the salt and saying that there is one, as every confirm
   over a prepared payment is.
 - **The pool's view key** ([ZAP-0082](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md#ZAP-0082)): `confidential

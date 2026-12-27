@@ -241,12 +241,10 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 4] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 2] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
-    "Confidential::zether_anon_tax_pay",
-    "Confidential::zether_anon_tax_review",
 ];
 
 #[test]
@@ -4211,6 +4209,8 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
     let meant = json!({"net": "100", "class": 1, "reference": reference});
     let other = |n: &str, v: &Value| vec![format!("--{n}-file"), w.file(n, &v.to_string(), 0o600)];
     let c = "confidential";
+    let pool = json!({"scan": {"seed": w.seed, "ua": word("ab"), "chain": "local", "token": format!("0x{}", "c1".repeat(20))},
+        "note": {"Root": {"root": 0}}, "payment": "p-2", "pay": payment["pay"], "valid_blocks": 128});
     vec![
         (
             vec![c, "zether-tax-review"],
@@ -4241,6 +4241,18 @@ fn salted_records(w: &World) -> Vec<(Vec<&'static str>, &'static str, Value, Vec
             "invoice",
             issued,
             ["--chain", "local"].map(String::from).to_vec(),
+        ),
+        (
+            vec![c, "zether-anon-tax-review"],
+            "req",
+            pool.clone(),
+            vec![],
+        ),
+        (
+            vec![c, "zether-anon-tax-pay"],
+            "req",
+            pool,
+            ["--confirm", "a word"].map(String::from).to_vec(),
         ),
     ]
 }
@@ -4280,6 +4292,8 @@ fn salt_never_in_a_flag() {
                     assert_eq!(code(o), "TokenUncatalogued", "{what}: {}", err(o));
                     assert!(w.asked() > before, "{what}: nothing read");
                 }
+                // this chain names no source of the reference string: both stop there
+                "req" => assert_eq!(code(o), "PoolTranscript", "{what}: {}", err(o)),
                 _ => assert_eq!(code(o), "Ok", "{what}: {}", err(o)),
             }
         };
@@ -4328,6 +4342,7 @@ fn salt_never_in_a_flag() {
             "payment" => "account",
             "credit" => "tax_class",
             "meant" => "class",
+            "req" => "valid_blocks",
             _ => "signed",
         }] = SALT.into();
         let f = w.file("bad", &bad.to_string(), 0o600);
@@ -4336,7 +4351,7 @@ fn salt_never_in_a_flag() {
         assert_eq!(code(&o), "Argument", "{what}: {}", err(&o));
         // stdin that gave the record answers no confirm, and in a session it carries the commands
         let before = w.asked();
-        if cmd[1].starts_with("prepare") {
+        if cmd[1].starts_with("prepare") || cmd[1].ends_with("-pay") {
             let o = run(&[], &[&file, "-"], &format!("{text}\ny\n"));
             refused(o, "NoTerminal", before, "stdin, no terminal");
         }
@@ -4367,6 +4382,7 @@ fn amount_flags_name_the_process_list() {
     let want = |sdk: &str| -> Vec<&str> {
         match sdk.strip_prefix("Confidential::").unwrap_or_default() {
             "zether_tax_review" | "prepare_zether_tax_payment" => vec!["payment"],
+            "zether_anon_tax_review" | "zether_anon_tax_pay" => vec!["req"],
             "zether_tax_match" => vec!["credit", "meant"],
             "zether_tax_invoice_check" => vec!["invoice"],
             "zether_tax_invoice" => vec!["amount", "pay_no", "tax_amount"],
@@ -4393,7 +4409,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 8);
+    assert_eq!(noted, 10);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -4405,6 +4421,9 @@ mod exit_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/issuer_tests.rs"]
 mod issuer_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pool_tax_tests.rs"]
+mod pool_tax_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_world.rs"]
 mod pool_world;

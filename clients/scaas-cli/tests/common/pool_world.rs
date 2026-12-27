@@ -246,6 +246,18 @@ pub struct Deposit {
     pub nonce: u64,
 }
 
+/// The history's own deposits, spends and deliveries are none of the pool's; its leaves are.
+pub fn emptied(w: &World, token: &str) {
+    put(&w.chain, token, &row("depositLabels.length").0, &be(0));
+    let counters = row("nextIndex").0;
+    let c = with(
+        with(get(w, token, &counters), "spendCount", 0),
+        "deliveryCount",
+        0,
+    );
+    put(&w.chain, token, &counters, &c);
+}
+
 /// Whether the history of `token` is of a pool that lets a note's owner alone read its line.
 fn creator(token: &str) -> bool {
     let state = read_json("vectors/zether-pool/state.json");

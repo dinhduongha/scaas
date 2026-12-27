@@ -15,13 +15,13 @@ use serde_json::json;
 use std::sync::{Arc, OnceLock};
 
 /// A pool of the history `name` and the gateways of it, the one of index `i` paid at [`payee`]`(i)`.
-struct Pool {
-    w: World,
-    token: String,
-    g: Vec<Fake>,
+pub struct Pool {
+    pub w: World,
+    pub token: String,
+    pub g: Vec<Fake>,
 }
 
-fn payee(i: usize) -> String {
+pub fn payee(i: usize) -> String {
     format!(
         "0x{}{}",
         "00".repeat(12),
@@ -31,7 +31,7 @@ fn payee(i: usize) -> String {
 
 impl Pool {
     /// Gateways at `fees`, none of which gets an attempt landed; a registered recipient of the change.
-    fn new(tag: &str, name: &str, fees: &[u64]) -> Pool {
+    pub fn new(tag: &str, name: &str, fees: &[u64]) -> Pool {
         static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
         let rt = RT.get_or_init(|| tokio::runtime::Runtime::new().unwrap());
         let g: Vec<Fake> = fees.iter().map(|_| fake()).collect();
@@ -56,7 +56,7 @@ impl Pool {
         p
     }
 
-    fn takes(&self, i: usize, fee: u64) {
+    pub fn takes(&self, i: usize, fee: u64) {
         let fee = fee.to_string();
         let pool = json!({"token": self.token, "design": "zether", "relayer": payee(i),
             "fee_min": {"withdraw": fee, "withdraw_hidden": fee}, "fee0_entries": ["mtxPoolDepositPublic", "mtxPoolRagequit"]});
@@ -66,14 +66,14 @@ impl Pool {
             "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
     }
 
-    /// A note of 100 of the wallet's own.
-    fn note(&self) -> Deposit {
+    /// A note of `v` of the wallet's own.
+    pub fn note(&self, v: u64) -> Deposit {
         let me = ua(P256);
         deposited(
             &self.w,
             &self.token,
             (&handle(WORDS, me, &self.token), &me),
-            100,
+            v,
             None,
             false,
         )
@@ -103,7 +103,7 @@ impl Pool {
     }
 
     /// `lines` in a session that opened the pool, with the reference string.
-    fn session(&self, lines: &[Value], answers: &str) -> Output {
+    pub fn session(&self, lines: &[Value], answers: &str) -> Output {
         let open = [
             json!([
                 "confidential",
@@ -122,14 +122,14 @@ impl Pool {
     }
 
     /// The attempt `line` prepares, quoted by its gateway and submitted.
-    fn attempt(&self, line: Value, answers: &str) -> Output {
+    pub fn attempt(&self, line: Value, answers: &str) -> Output {
         self.session(
             &prepared(line, &[quote("Gateway"), submit("submit")]),
             answers,
         )
     }
 
-    fn state(&self, op: &str) -> Value {
+    pub fn state(&self, op: &str) -> Value {
         let o = self.session(
             &[json!([
                 "confidential",
@@ -143,19 +143,19 @@ impl Pool {
         lines(&o).pop().unwrap()
     }
 
-    fn posts(&self) -> Vec<usize> {
+    pub fn posts(&self) -> Vec<usize> {
         self.g
             .iter()
             .map(|g| g.lock().unwrap().bodies.len())
             .collect()
     }
 
-    fn sent(&self) -> usize {
+    pub fn sent(&self) -> usize {
         self.w.chain.lock().unwrap().sent.len()
     }
 }
 
-fn quote(path: &str) -> Value {
+pub fn quote(path: &str) -> Value {
     json!([
         "--as",
         "q",
@@ -168,11 +168,11 @@ fn quote(path: &str) -> Value {
     ])
 }
 
-fn submit(call: &str) -> Value {
+pub fn submit(call: &str) -> Value {
     json!(["op", call, "--prepared", "p", "--quote", "q"])
 }
 
-fn next(op: &str) -> Value {
+pub fn next(op: &str) -> Value {
     json!(["confidential", "zether-anon-withdraw-next", "--op", op])
 }
 
@@ -184,13 +184,13 @@ fn name(hidden: bool) -> &'static str {
     ["withdraw", "withdraw-hidden"][usize::from(hidden)]
 }
 
-fn op_of(o: &Output) -> String {
+pub fn op_of(o: &Output) -> String {
     assert_eq!(code(o), "Ok", "{}", err(o));
     lines(o).pop().unwrap()["op"].as_str().unwrap().to_owned()
 }
 
 /// The review last shown for a confirm.
-fn review(o: &Output) -> Value {
+pub fn review(o: &Output) -> Value {
     let all = lines(o);
     let of = all
         .iter()
@@ -206,7 +206,7 @@ fn review(o: &Output) -> Value {
 fn each_attempt_of_a_withdraw_is_asked() {
     for hidden in [false, true] {
         let mut p = Pool::new("wd-asked", "lineage_bundle", &[2, 5, 6]);
-        let d = p.note();
+        let d = p.note(100);
         let h = hidden.to_string();
         let args = [
             "confidential",
@@ -267,7 +267,7 @@ fn each_attempt_of_a_withdraw_is_asked() {
 #[test]
 fn a_self_relay_is_asked_by_its_link() {
     let mut p = Pool::new("wd-self", "lineage_bundle", &[2]);
-    let d = p.note();
+    let d = p.note(100);
     let r = p.ask(false, &d, "30", "2");
     let by = |p: &Pool| {
         json!({"SelfRelay": {"payer": {"Native": {"seed": p.w.seed, "network": "evm", "index": 0}}}}).to_string()
@@ -320,7 +320,7 @@ fn a_self_relay_is_asked_by_its_link() {
     );
     // one its gateway holds, sent by the account instead
     let p = Pool::new("wd-resend", "lineage_bundle", &[2]);
-    let d = p.note();
+    let d = p.note(100);
     let r = p.ask(false, &d, "30", "2");
     let own = by(&p);
     let op = op_of(&once(&p.w, "withdraw", &r, "y\n"));
@@ -355,7 +355,7 @@ fn a_chosen_change_is_the_users_to_revise() {
             (["--payout", "88"], ("88", "7")),
         ] {
             let p = Pool::new("wd-change", "creator_bundle", &[2, 5]);
-            let d = p.note();
+            let d = p.note(100);
             let five = p.paying(hidden, &d, "91", "2", "4");
             assert_eq!(
                 code(&once(&p.w, name(hidden), &five, "y\n")),
@@ -414,7 +414,7 @@ fn a_chosen_change_is_the_users_to_revise() {
 #[test]
 fn a_revision_names_its_operation_and_its_way_on() {
     let p = Pool::new("wd-dead", "creator_bundle", &[2, 5]);
-    let (d, e) = (p.note(), p.note());
+    let (d, e) = (p.note(100), p.note(100));
     let mut ops = vec![];
     for d in [&d, &e] {
         let o = once(&p.w, "withdraw", &p.paying(false, d, "91", "2", "7"), "y\n");

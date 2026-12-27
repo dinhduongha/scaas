@@ -16,6 +16,7 @@ use scaas_sdk::confidential::pool_deposit::*;
 use scaas_sdk::confidential::pool_notes::*;
 use scaas_sdk::confidential::pool_ragequit::*;
 use scaas_sdk::confidential::pool_receive::*;
+use scaas_sdk::confidential::pool_tax::*;
 use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::pool_withdraw::*;
 use scaas_sdk::confidential::*;
@@ -355,6 +356,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential prepare-zether-tax-payment", &["payment"]),
     ("confidential zether-tax-match", &["credit", "meant"]),
     ("confidential zether-tax-invoice-check", &["invoice"]),
+    ("confidential zether-anon-tax-review", &["req"]),
+    ("confidential zether-anon-tax-pay", &["req"]),
 ];
 
 /// The other flags of those commands whose value names a payment.
@@ -371,6 +374,7 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-sent", true),
     ("confidential zether-tax-review", false),
     ("confidential zether-tax-invoice-check", false),
+    ("confidential zether-anon-tax-review", false),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
@@ -619,6 +623,27 @@ impl AspFiles {
             lists,
         });
         Ok((req, out))
+    }
+
+    /// [`Self::read`] for the scan of the payment `r`.
+    fn of(
+        mut r: ZetherAnonTaxPay,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonTaxPay, AspFiles), Fail> {
+        let (scan, out) = AspFiles::read(r.scan, files)?;
+        r.scan = scan;
+        Ok((r, out))
+    }
+
+    /// `out` with the files that could not be handed to the SDK.
+    fn beside(self, out: Out) -> Out {
+        match out {
+            Out::Json(mut v) if !self.refused.is_empty() => {
+                crate::set(&mut v, "asp_files_refused", self.refused.into());
+                Out::Json(v)
+            }
+            out => out,
+        }
     }
 
     /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
@@ -1100,6 +1125,17 @@ calls! { cx;
     // in the session that opened the wallet's pool and loaded the reference string: its own flags name neither
     "confidential zether-anon-withdraw-next" "Confidential::zether_anon_withdraw_next" {op: String} @op => {
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw_next(op.clone()).await?, of: Some(op) }
+    };
+    // the taxed payment from the pool (ZPX-0012): the build takes the review's word from `--confirm` alone
+    "confidential zether-anon-tax-review" "Confidential::zether_anon_tax_review" {req: ZetherAnonTaxPay, reported: Option<String>, asp_file: Option<Vec<String>>} => {
+        proves(cx, &req.scan.chain).await?;
+        let (req, files) = AspFiles::of(req, asp_file)?;
+        files.beside(js(sdk(cx)?.confidential().zether_anon_tax_review(req, reported).await?))
+    };
+    "confidential zether-anon-tax-pay" "Confidential::zether_anon_tax_pay" {req: ZetherAnonTaxPay, confirm: String, asp_file: Option<Vec<String>>} @op => {
+        proves(cx, &req.scan.chain).await?;
+        let (req, _) = AspFiles::of(req, asp_file)?;
+        Withdraw { p: sdk(cx)?.confidential().zether_anon_tax_pay(req, confirm).await?, of: None }
     };
     "confidential zether-anon-withdraw-state" "Confidential::zether_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().zether_anon_withdraw_state(op).await?);
     "confidential zether-anon-ragequit" "Confidential::zether_anon_ragequit" (r: ZetherAnonRagequit) @op => { proves(cx, &r.scan.chain).await?; sdk(cx)?.confidential().zether_anon_ragequit(r).await? };
