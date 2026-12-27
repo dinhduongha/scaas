@@ -53,6 +53,7 @@ const LINK_COLUMN: usize = 32;
 
 /// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPay {
     /// the pool, the UA whose note it is and how it is scanned

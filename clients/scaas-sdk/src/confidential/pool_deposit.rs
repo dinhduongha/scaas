@@ -67,6 +67,8 @@ crate::text::variant_only!(ZetherAnonPayee {
 
 /// Whom a deposit pays.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonPayee {
     /// a payment request got off chain: ZAP-0055's named fields as JSON text
     Request { request: String },
@@ -76,6 +78,7 @@ pub enum ZetherAnonPayee {
 
 /// A payee's terms as the person confirms them (ZAP-0075).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonPayeeTerms {
     /// the recipient UA
@@ -88,6 +91,7 @@ pub struct ZetherAnonPayeeTerms {
 
 /// A gateway a relayer-bound pool entry may go through, as it announces itself now.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRelayer {
     /// its index in the chain profile's list
@@ -99,6 +103,7 @@ pub struct ZetherAnonRelayer {
 
 /// A deposit's delivery record (ZAP-0055), its named fields; every one empty and `kem_scheme` 0: none is written.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonDelivery {
     pub kem_scheme: u8,
@@ -114,6 +119,7 @@ pub struct ZetherAnonDelivery {
 /// public deposits, and `builder` names a person or a device. It holds no opening and no secret, and it is not the
 /// attestation: it proves nothing of who built it or whom it pays.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonGroupDeposit {
     /// the depositor's `poolNonce` it was built at
@@ -133,6 +139,7 @@ pub struct ZetherAnonGroupDeposit {
 
 /// `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDepositPublic {
     /// the open set whose pool keys the note is of
@@ -162,6 +169,7 @@ pub struct ZetherAnonDepositPublic {
 
 /// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDepositHidden {
     pub seed: String,

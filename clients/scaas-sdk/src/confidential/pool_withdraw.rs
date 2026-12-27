@@ -49,6 +49,7 @@ crate::text::name_only!(ZetherAnonWithdraw, ZetherAnonWithdrawHidden, Choice);
 
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonLeg {
     /// public units to the recipient's public balance
     Public,
@@ -58,6 +59,7 @@ pub enum ZetherAnonLeg {
 
 /// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
@@ -84,6 +86,7 @@ pub struct ZetherAnonWithdraw {
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
@@ -108,6 +111,7 @@ pub struct ZetherAnonWithdrawHidden {
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAttempt {
     /// the operation id its `submit` answered
@@ -142,6 +146,7 @@ impl core::fmt::Debug for ZetherAnonAttempt {
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawState {
     pub group: String,

@@ -20,6 +20,7 @@ const KIND: u8 = 4;
 
 /// A dedication: `token` of the chain `chain_uid` receives under the payment KEM version `version` alone.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonDedication {
     /// `0x` hex
@@ -30,6 +31,7 @@ pub struct ZetherAnonDedication {
 
 /// A listed payment KEM version and what it is for this wallet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonVersion {
     pub version: u64,
     pub used: ZetherAnonVersionUse,
@@ -37,6 +39,8 @@ pub struct ZetherAnonVersion {
 
 /// What a listed version is for this wallet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonVersionUse {
     /// to this token of the chain; `point` the block its key landed at (absent when the logs are not served) and `earlier`
     /// the shared versions listed before it, under which the token may have received: display data alone
@@ -55,6 +59,7 @@ pub enum ZetherAnonVersionUse {
 
 /// The notice of payment by UA beside a late dedication (ARCH-POS-0031 "Payment by UA after a late dedication").
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonPaymentNotice {
     /// the version of the token's latest published request, the one payers by UA use; none: no request is published and
     /// payment by UA is unavailable

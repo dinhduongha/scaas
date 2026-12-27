@@ -48,6 +48,7 @@ crate::text::name_only!(
 
 /// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequit {
     /// the pool, the UA whose note it is and how it is scanned
@@ -60,6 +61,7 @@ pub struct ZetherAnonRagequit {
 
 /// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitTerms {
     /// the label's depositor, `0x` + 64 hex
@@ -69,6 +71,7 @@ pub struct ZetherAnonRagequitTerms {
 
 /// `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitProve {
     pub scan: ZetherAnonScanRequest,
@@ -79,6 +82,7 @@ pub struct ZetherAnonRagequitProve {
 
 /// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ZetherAnonRagequitHandoff {
     pub label: String,
@@ -92,6 +96,7 @@ pub struct ZetherAnonRagequitHandoff {
 
 /// `zether_anon_ragequit_sign`: the depositor's half.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonRagequitSign {
     /// the pool and the depositor's UA

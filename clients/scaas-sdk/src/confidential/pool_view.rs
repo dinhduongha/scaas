@@ -25,6 +25,7 @@ use std::sync::Arc;
 
 /// A view key's tier (ZAP-0087).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonTier {
     /// every note and spend, watched
     Full,
@@ -43,6 +44,7 @@ impl ZetherAnonTier {
 
 /// The pool and the key a view-key call names.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonViewScope {
     /// the open set: whose pool keys are exported, or beside which an import is kept
@@ -59,6 +61,7 @@ pub struct ZetherAnonViewScope {
 
 /// What the user is shown of an export before its bytes are given out (ZAP-0075's view-key row).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonViewExport {
     pub scope: ZetherAnonViewScope,
     /// all 32 bytes, which the importing device shows too
@@ -74,6 +77,7 @@ pub struct ZetherAnonViewExport {
 
 /// What the user is shown of an import.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonViewImport {
     /// the value to compare with the exporting device's
     pub check: String,
@@ -85,6 +89,7 @@ pub struct ZetherAnonViewImport {
 }
 
 /// An imported view handle (opaque, of this process).
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct ZetherAnonViewKey {
     h: ZetherPoolViewHandle,
     scope: ZetherAnonViewScope,
@@ -108,6 +113,7 @@ impl std::fmt::Debug for ZetherAnonViewKey {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ZetherAnonViewKey {
     pub fn scope(&self) -> ZetherAnonViewScope {
         self.scope.clone()

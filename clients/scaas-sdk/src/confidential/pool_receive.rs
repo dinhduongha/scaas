@@ -48,6 +48,7 @@ const GROUPS: [u16; 6] = [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121];
 
 /// What one receive call is asked for.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonReceiveRequest {
     /// the open set whose pool keys receive
@@ -79,6 +80,7 @@ pub struct ZetherAnonReceiveRequest {
 
 /// Which call a plan is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonReceiveCall {
     PublishKem,
     Request,
@@ -87,6 +89,8 @@ pub enum ZetherAnonReceiveCall {
 
 /// A step of a receive call, in the order it must land.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonReceiveStep {
     /// the registry's `setPaymentKemKey` of the version
     PublishKem { version: u64, kem_pk_hash: String },
@@ -102,6 +106,8 @@ pub enum ZetherAnonReceiveStep {
 
 /// What the user confirms before anything is signed or given out (ZAP-0075).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonReceiveTerm {
     /// the version receives for these tokens alone, every pair named
     Dedicated {
@@ -117,6 +123,7 @@ pub enum ZetherAnonReceiveTerm {
 }
 
 /// A receive call planned and not signed: an opaque value of this process, submitted once.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct ZetherAnonReceive {
     call: ZetherAnonReceiveCall,
     req: ZetherAnonReceiveRequest,
@@ -137,6 +144,7 @@ impl std::fmt::Debug for ZetherAnonReceive {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ZetherAnonReceive {
     /// The id its steps' owed record is kept under.
     pub fn group(&self) -> String {
@@ -160,6 +168,7 @@ impl ZetherAnonReceive {
 
 /// What a submit did.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonReceived {
     /// the operation of the registry write sent
     pub op: Option<String>,
@@ -171,6 +180,7 @@ pub struct ZetherAnonReceived {
 
 /// A call whose later steps wait (ZAP-0078's owed-step record).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonOwed {
     pub group: String,
     pub call: ZetherAnonReceiveCall,
@@ -966,6 +976,7 @@ pub(super) async fn listed_of(
 
 /// A UA's versions and what each is for on one chain.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ZetherAnonVersions {
     pub versions: Vec<ZetherAnonVersion>,
     pub notice: ZetherAnonPaymentNotice,

@@ -29,6 +29,7 @@ const NAMED_ASP: u8 = 2;
 
 /// `zether_anon_exclude`: a deposit's label taken out of the association set, for good.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonExclude {
     /// the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
@@ -49,6 +50,8 @@ pub struct ZetherAnonExclude {
 
 /// An exclusion as the holder confirms it; nothing is signed yet.
 #[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum ZetherAnonExclusion {
     /// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
     Direct {
@@ -56,11 +59,16 @@ pub enum ZetherAnonExclusion {
         quote: Box<NativeQuote>,
     },
     /// the router's entry: `Op::quote` and `Op::submit`
+    #[cfg_attr(
+        feature = "wasm",
+        serde(serialize_with = "crate::wasm::handle::serialize")
+    )]
     Router(Arc<Prepared>),
 }
 
 /// `zether_anon_set_asp_root`: the ASP's `seq`-th root.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonSetAspRoot {
     /// the pool's `aspUA`: a UA's key
