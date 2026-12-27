@@ -1886,7 +1886,7 @@ function custodyRows(set) {
 // `verifyWire`, one row per entry of VS-0003's map, the request with its authentication: `requestId` and the length and keccak256
 // of its ABI form (VS-0007), every field another value, so the authentication's bytes are its layout alone; the last row,
 // `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074). `verifyStoreRows`: a store's
-// row in ABI (VS-0032), with its `signedForm` and without; `verifyCalls`: each entry's direct call of its `verifyWire` row, `binding` 0, with `verifyVerdict`.
+// row in ABI (VS-0032), with its `signedForm` and without; `verifyCalls`: each entry's direct call of its `verifyWire` row, `binding` 0, with `verifyVerdict`; `verifyFormRefusals`: changes of `mtxPoolDepositHidden`'s direct request and of its store row.
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -2147,6 +2147,23 @@ function verifyRows(set) {
     const abi = pqzRequestRowAbi(row);
     return { name, row, abiBytes: abi.length, abiKeccak256: hex(keccak_256(abi)) };
   });
+  // what no direct call and no store row is made of: the accepted one of `of` with the field at `path` set to `value`, or without it
+  const form = (name, of, path, value) => ({
+    name,
+    of,
+    path,
+    ...(value === undefined ? {} : { value }),
+    error: "Argument",
+  });
+  const zero = hex(fill(32, 0));
+  const formRefusals = [
+    form("call/no-statement", "call", ["statement"]),
+    form("call/no-subject", "call", ["subject"]),
+    form("call/unknown-field", "call", ["more"], 1),
+    form("call/short-binding", "call", ["op", "binding"], "0x00"),
+    form("row/direct-with-form", "row", ["request", "op", "binding"], zero),
+    form("row/null-form", "row", ["signedForm"], null),
+  ];
   return {
     verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
       struct,
@@ -2160,6 +2177,7 @@ function verifyRows(set) {
     verifyStoreRows: store,
     verifyVerdict: verdict,
     verifyCalls: calls,
+    verifyFormRefusals: formRefusals,
   };
 }
 

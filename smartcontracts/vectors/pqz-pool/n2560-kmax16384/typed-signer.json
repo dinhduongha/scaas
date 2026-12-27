@@ -104,5 +104,13 @@
     {"name":"mtxPoolLink","selector":"0xdbf647e5","callBytes":2436,"callKeccak256":"0x2f3d06d201a974b5d8be5807f9145f62b1bb6ea247e38646dd8e6a055e5be8e0","chainUid":"0x0707070707070707070707070707070707070707070707070707070707070707","intentId":"0x9d27073d2473574c6a9aa934ee0e673c86004c5b71ac22b3cad668e458c468bc"},
     {"name":"mtxPoolPayWithTax","selector":"0x63db423e","callBytes":5924,"callKeccak256":"0xbe7e7199bc6c0bfb3ddd6009d2b5ef54a7a09f4c3cc47b073e39a4e579840525","chainUid":"0x0707070707070707070707070707070707070707070707070707070707070707","intentId":"0x06b2c5c72175c326cd60c4dfba65740e7820f8cecfb5e31c703e83a842a55920"},
     {"name":"mtxPoolDepositComplete/msig","selector":"0x1a5abb1e","callBytes":2148,"callKeccak256":"0xddf13fd77e530691121dd408c8b8a218b229cbdd7418885a4e88b7e2b3e97ecd","chainUid":"0x0707070707070707070707070707070707070707070707070707070707070707","intentId":"0xc9c1ff968df3262374ff9df84b083f50f5cf1e4564c9a9cd4d0969b824097c88"}
+  ],
+  "verifyFormRefusals": [
+    {"name":"call/no-statement","of":"call","path":["statement"],"error":"Argument"},
+    {"name":"call/no-subject","of":"call","path":["subject"],"error":"Argument"},
+    {"name":"call/unknown-field","of":"call","path":["more"],"value":1,"error":"Argument"},
+    {"name":"call/short-binding","of":"call","path":["op","binding"],"value":"0x00","error":"Argument"},
+    {"name":"row/direct-with-form","of":"row","path":["request","op","binding"],"value":"0x0000000000000000000000000000000000000000000000000000000000000000","error":"Argument"},
+    {"name":"row/null-form","of":"row","path":["signedForm"],"value":null,"error":"Argument"}
   ]
 }

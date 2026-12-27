@@ -98,7 +98,8 @@ impl PqzKeyHandle {
     /// Before the key: `Argument` for reads not agreed, words that are not this record's, a link that has not landed, another
     /// token's mode, a handle that is not the auditor of the record's epoch at its key version, a proof that does not verify over
     /// these words for this handle's key, or none; `PqzSetMismatch`; `InternalFault` when the verifier could not run, never a
-    /// verdict on the link. Then `KeyRevoked`, `InternalFault`.
+    /// verdict on the link. Then `KeyRevoked`, `InternalFault`: a number past `uint32` among them, which no proof verified here
+    /// has, so that no answer about the words is one the key gave.
     pub fn pool_link_read(
         &self,
         ua: &[u8; 32],
@@ -126,7 +127,7 @@ impl PqzKeyHandle {
             Refused::KeyRevoked => Error::KeyRevoked,
             _ => Error::InternalFault,
         })?;
-        number(n)
+        number(n).map_err(|_| Error::InternalFault)
     }
 }
 

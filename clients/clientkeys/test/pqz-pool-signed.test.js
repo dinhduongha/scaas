@@ -439,6 +439,30 @@ test("a store's row in ABI is the kept bytes, and a row that is not canonical is
   }
 });
 
+/// VS-0001, VS-0007, VS-0032: a direct call and a store row are of a whole request in its own form; each row one change of an accepted one.
+test("the direct calls and store rows that are refused", () => {
+  const changed = (x, [k, ...path], row) => {
+    if (path.length) return { ...x, [k]: changed(x[k], path, row) };
+    const { [k]: _, ...rest } = x;
+    return Object.hasOwn(row, "value") ? { ...rest, [k]: row.value } : rest;
+  };
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    const { row } = f.verifyStoreRows[0];
+    const op = { ...row.request.op, binding: `0x${"00".repeat(32)}` };
+    const of = {
+      call: [{ ...row.request, op }, (x) => pqzDirectCalldata(x, f.verifyVerdict)],
+      row: [row, pqzRequestRowAbi],
+    };
+    assert.equal(f.verifyFormRefusals.length, 6);
+    for (const r of f.verifyFormRefusals) {
+      const [x, run] = of[r.of];
+      run(x);
+      assert.throws(() => run(changed(x, r.path, r)), { code: r.error }, `${set}: ${r.name}`);
+    }
+  }
+});
+
 /// VS-0007's Change of 2026-12-26: a payment's auditor is in its `<Args>`; the rows ua-rs and the service read too.
 const PAYMENTS = JSON.parse(readFileSync(new URL("../pqz/verify_request.json", VEC), "utf8")).payments;
 const AUDITOR = { auditorUA: `0x${"5a".repeat(32)}`, auditorKeyVersion: "3", auditorCheck: 1 };
@@ -467,8 +491,12 @@ test("payment_without_an_auditor_field_is_bad_request", () => {
       const { [k]: _, ...op } = request.op;
       assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, k);
     }
-    const op = { ...request.op, auditorCheck: 3 };
-    assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, "a check above 2");
+    for (const [k, v] of [
+      ["auditorCheck", 3],
+      ["auditorCheck", "1"],
+      ["auditorKeyVersion", 3],
+    ])
+      assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...request.op, [k]: v } }), refused, `${k} ${v}`);
   }
 });
 test("auditor_field_on_another_entry_is_bad_request", () => {

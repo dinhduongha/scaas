@@ -1137,6 +1137,8 @@ function wireRequest(request, sigs) {
     refuse("op, v");
   if (row[3].includes("auditorUA")) {
     const { auditorUA, auditorKeyVersion, auditorCheck, ...others } = rest;
+    // canonical JSON alone: a `uint64` a decimal string, a `uint8` a number (VS-0007)
+    if (typeof auditorKeyVersion !== "string" || typeof auditorCheck !== "number") refuse("the auditor's integers");
     if (wireUint(8, auditorCheck) > 2n) refuse(`auditorCheck ${auditorCheck}`);
     args = { t: args, auditorUA, auditorKeyVersion, auditorCheck };
     rest = others;
@@ -1146,7 +1148,14 @@ function wireRequest(request, sigs) {
   const value = { ...body, op: { entry, args, ...WIRE_ZERO, ...rest }, ...none, ...sigs };
   return { types: { ...PQZ_WIRE_STRUCTS, Args: row[1] }, value };
 }
-const wireEncode = (types, t, value) => abiEncode([wireType(types, t)], [wireValue(types, t, value)]);
+function wireEncode(types, t, value) {
+  const v = wireValue(types, t, value);
+  try {
+    return abiEncode([wireType(types, t)], [v]);
+  } catch (e) {
+    return refuse(e.message);
+  }
+}
 /// `abi.encode(PqzVerifyRequestWire)` of a request's named fields, `sigs` its authentication
 function verifyWire(request, sigs) {
   const { types, value } = wireRequest(request, sigs);
@@ -1177,6 +1186,8 @@ export const pqzVerifyRequestAbi = (request) => verifyWire(request, wireAuth(req
 export function pqzDirectCalldata(request, verdict) {
   const sigs = wireAuth(request);
   const { types, value } = wireRequest(request, sigs);
+  // the whole request: a field missing, unknown or out of its form is refused, the ones no call carries too
+  wireEncode(types, "Request", value);
   const { entry, args, binding, amount, recipient, unwrap } = value.op;
   const [cls, fields, auth] = PQZ_VERIFY_ENTRIES[entry];
   if (cls === "disclose" || BigInt(binding) !== 0n) refuse("no direct form");
@@ -1218,16 +1229,17 @@ const NO_FORM = {
   auth: NO_SIG,
 };
 /// VS-0032's request row in VS-0007's binary form. `Argument`: a copied field that is not the request's, a `signedForm` of an entry
-/// no `pqzAuth` authenticates or without a signature, any other field
+/// no `pqzAuth` authenticates, of a request that is not of the signed form (`binding` 0) or without a signature, null for none, any
+/// other field
 export function pqzRequestRowAbi({ v, verifier, expiresAt, request, signedForm, ...rest }) {
   const sigs = wireAuth(request);
   const copied = v === request.v && verifier === request.verifier && expiresAt === request.expiresAt;
   if (!copied || Object.keys(rest).length) refuse("a row's fields");
-  if (signedForm) {
-    if (!sigs.pqzAuth) refuse("signedForm");
+  const { types, value } = wireRequest(request, sigs);
+  if (signedForm !== undefined) {
+    if (!sigs.pqzAuth || BigInt(value.op.binding) === 0n || signedForm === null) refuse("signedForm");
     present(signedForm.auth);
   }
-  const { types, value } = wireRequest(request, sigs);
   return wireEncode(types, "RequestRow", { v, verifier, expiresAt, request: value, signedForm: signedForm ?? NO_FORM });
 }
 

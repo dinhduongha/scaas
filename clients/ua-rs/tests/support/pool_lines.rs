@@ -143,7 +143,17 @@ impl Sim {
     }
     /// This UA's hidden deposit of `v` to the payee's request, still in the sink: the payee's note, at no leaf.
     #[allow(dead_code)]
-    pub fn sunk(&mut self, v: u64, beta: bool, (version, k): (u64, u32)) -> N {
+    pub fn sunk(&mut self, v: u64, beta: bool, of: (u64, u32)) -> N {
+        self.sunk_by(v, beta, of, [0; 32])
+    }
+    /// The same, its note naming the seed of the step-1 leg.
+    pub fn sunk_by(
+        &mut self,
+        v: u64,
+        beta: bool,
+        (version, k): (u64, u32),
+        seed_leg: [u8; 32],
+    ) -> N {
         let salt = self.salt();
         let (t, rho, h) = (self.t(), self.rho(salt), self.hist.hash());
         let a = self.payee.address(t.set, t.matrix, version, k).unwrap();
@@ -153,7 +163,7 @@ impl Sim {
             beta,
             rho,
             deposit_no: u64::MAX,
-            seed_leg: [0; 32],
+            seed_leg,
         };
         let (q, id) = (self.request(version, k), MemoId::Deposit(salt));
         let d = self.me.vectors_seal_os(&q, &t, &note, &c, &id).unwrap();

@@ -25,7 +25,7 @@ use super::keys::PqzPoolSpend;
 use super::link::PqzPoolLinkAuditor;
 use super::request::{agreed, instance, key_on_record, PqzPoolToken};
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
-use super::verify::{disclosed, verified};
+use super::verify::{self, disclosed};
 use super::withdraw::{
     lanes, number, opening_fields, openings_hash, readers, registered, step_b_statement,
     withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
@@ -47,6 +47,7 @@ use crate::Domain;
 use pqz_ffi::stmt::{max_proof, u64_word, MAX_INPUT};
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 type Word = [u8; 32];
 
@@ -203,6 +204,14 @@ impl<'a> Parts<'a> {
         }
     }
 
+    /// Whether the request is of the signed form: its proof is over an envelope, `op.binding` not 0.
+    fn signed(&self) -> Result<bool> {
+        match self.op.get("binding") {
+            Some(b) => Ok(encode_atom("bytes32", Some(b))? != [0; 32]),
+            None => Ok(false),
+        }
+    }
+
     /// `<Args>` by its named fields: `op.args`, or a payment's with the auditor it names. `Argument`: a check flag above 2, which the
     /// service refuses.
     fn view_args(&self) -> Result<Cow<'_, Value>> {
@@ -321,7 +330,7 @@ pub fn pqz_request_abi(request: &Value) -> Result<Vec<u8>> {
 /// VS-0032's row of a request in ABI (VS-0007's `RequestRowWire`), what a store takes as `application/x-scaas-pqzv-abi`: the JSON
 /// row's named fields, `{v, verifier, expiresAt, request}` and, of an operation in the signed form alone, `signedForm`. `Argument` as
 /// [`pqz_request_abi`], and for a copied field that is not the request's, a field beside these, a `signedForm` on an entry no
-/// `pqzAuth` authenticates or with an empty signature.
+/// `pqzAuth` authenticates, on a request that is not of the signed form (`binding` 0) or with an empty signature.
 pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
     let o = row.as_object().ok_or(Error::Argument)?;
     let of = |k: &str| o.get(k).ok_or(Error::Argument);
@@ -343,7 +352,7 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
         return Err(Error::Argument);
     }
     let form = match form {
-        Some(f) if p.of.auth.field() == "pqzAuth" => {
+        Some(f) if p.of.auth.field() == "pqzAuth" && p.signed()? => {
             let sig = abi_encode(&["UASig"], &[f.get("auth").ok_or(Error::Argument)?])?;
             if sig.get(32..) == Some(&empty_sig()[..]) {
                 return Err(Error::Argument);
@@ -378,12 +387,7 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
 /// form, whose proof is over its envelope (`binding` not 0), and a disclosure, which is no entry.
 pub fn pqz_direct_calldata(request: &Value, verdict: &Value) -> Result<Vec<u8>> {
     let (p, _) = whole(request)?;
-    let binding = p.op.get("binding");
-    let signed = match binding {
-        Some(b) => encode_atom("bytes32", Some(b))? != [0; 32],
-        None => false,
-    };
-    if signed || p.of.name == "verifyTransferAmount" {
+    if p.signed()? || p.of.name == "verifyTransferAmount" {
         return Err(Error::Argument);
     }
     let args = p.view_args()?;
@@ -816,8 +820,20 @@ fn in_time(t: u64, now: u64, max: u64) -> bool {
     now < t && t <= now.saturating_add(max) && t.is_multiple_of(60)
 }
 
+/// A proof that [`sign_verify_request`] verified, by what it verified: its system, its op, its statement and itself. Handed back, the
+/// same proof is not verified again; nothing else makes one, and its fields are not read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolVerifiedProof {
+    psid: Word,
+    op: u8,
+    statement: Word,
+    proof: Word,
+}
+
 /// The signature of the `PqzVerifyRequest` of `request` (VS-0001's named fields) by its subject (module doc). `of` is what the chain
 /// and the readers' records say of the operation, `registry` the domain a native relayer signs in (an `msig`'s is its signer's).
+/// `verified`: empty, it takes what this call verified; filled by an earlier one with this very proof, the verification is left out,
+/// every other check made again (PQP-0104: a handed proof is verified once, whatever is sent again).
 ///
 /// Nothing signed: `HandoffMismatch` for a statement that is not the one rebuilt or of no relation of the pool's, or a step 2 that is
 /// not this seed's (another deposit or leaf); `ProofNotValid` for a proof that is empty, over its relation's bound (before anything is
@@ -836,6 +852,7 @@ pub fn sign_verify_request(
     shown: &PqzPoolVerifyShown<'_>,
     by: &PqzPoolSigner<'_>,
     registry: Option<&Domain>,
+    verified: Option<&OnceLock<PqzPoolVerifiedProof>>,
 ) -> Result<PqzPoolSignature> {
     agreed(verifier.reads_agreed)?;
     if (token.chain_uid, token.token) != (domain.chain_uid, domain.contract) {
@@ -914,12 +931,23 @@ pub fn sign_verify_request(
         return Err(Error::PolicyRefused);
     }
 
-    let valid = if disclose {
-        disclosed(built.op, &p.stmt, &p.proof)
-    } else {
-        verified(built.op, &p.stmt, &p.proof)
+    let this = PqzPoolVerifiedProof {
+        psid: token.pool_psid,
+        op: built.op,
+        statement: terms.statement_hash,
+        proof: terms.proof_hash,
     };
-    valid.map_err(|e| named(e, Error::ProofNotValid))?;
+    if verified.and_then(OnceLock::get) != Some(&this) {
+        let valid = if disclose {
+            disclosed(built.op, &p.stmt, &p.proof)
+        } else {
+            verify::verified(built.op, &p.stmt, &p.proof)
+        };
+        valid.map_err(|e| named(e, Error::ProofNotValid))?;
+        if let Some(cell) = verified {
+            _ = cell.set(this);
+        }
+    }
     if let (
         Some((no, leaf, until)),
         PqzPoolVerifyOf::NoteIn {

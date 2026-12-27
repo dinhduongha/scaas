@@ -23,8 +23,8 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules,
     PqzPoolSender, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
     PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo,
-    PqzPoolToken, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
-    PqzPoolWithdrawBuilt,
+    PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
+    PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -357,6 +357,42 @@ fn a_store_row_has_an_abi_form() {
     ] {
         assert_eq!(pqz_request_row_abi(&x), Err(Error::Argument), "{what}");
     }
+}
+
+/// VS-0001, VS-0007, VS-0032: a direct call and a store row are of a whole request in its own form; each row one change of an accepted
+/// one.
+#[test]
+fn form_refusals() {
+    let f = rows();
+    let row = &list(&f, "verifyStoreRows")[0]["row"];
+    let mut direct = row["request"].clone();
+    direct["op"]["binding"] = json!(hx(&[0; 32]));
+    let l = list(&f, "verifyFormRefusals");
+    for r in l {
+        let call = r["of"] == "call";
+        let run = |x: &Value| match call {
+            true => pqz_direct_calldata(x, &f["verifyVerdict"]),
+            false => pqz_request_row_abi(x),
+        };
+        let mut x = if call { direct.clone() } else { row.clone() };
+        assert!(run(&x).is_ok(), "{}: its control", r["name"]);
+        let path: Vec<&str> = r["path"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| k.as_str().unwrap())
+            .collect();
+        let (k, above) = path.split_last().unwrap();
+        let at = above.iter().fold(&mut x, |x, k| &mut x[*k]);
+        let at = at.as_object_mut().unwrap();
+        match r.get("value") {
+            Some(v) => at.insert((*k).into(), v.clone()),
+            None => at.remove(*k),
+        };
+        assert_eq!(run(&x), Err(Error::Argument), "{}", r["name"]);
+        assert_eq!(r["error"], "Argument");
+    }
+    assert_eq!(l.len(), 6);
 }
 
 /// VS-0007's Change of 2026-12-26: a payment's auditor is in its `<Args>`; the rows clientkeys and the service read too.
@@ -903,7 +939,7 @@ fn ask(
     by: &dyn Signer,
 ) -> Result<PqzPoolSignature> {
     let by = PqzPoolSigner::Ua(by);
-    sign_verify_request(&DOMAIN, t, q, of, v, s, &by, Some(&REGISTRY))
+    sign_verify_request(&DOMAIN, t, q, of, v, s, &by, Some(&REGISTRY), None)
 }
 /// `ask` refused with `e`, the key not used.
 fn refused(
@@ -1019,7 +1055,7 @@ fn native_relayer_row_verifies_in_its_form_only() {
     for r in [None, Some(&elsewhere)] {
         let by = Counted::new(&p.eoa);
         let who = PqzPoolSigner::Ua(&by);
-        let got = sign_verify_request(&DOMAIN, &s.t, &q, &of, &VERIFIER, &shown(&q), &who, r);
+        let got = sign_verify_request(&DOMAIN, &s.t, &q, &of, &VERIFIER, &shown(&q), &who, r, None);
         assert_eq!((got, by.count()), (Err(Error::Argument), 0));
     }
 }
@@ -1162,6 +1198,51 @@ fn request_not_signed_when_the_proof_check_fails() {
         let q = merge(q.clone(), json!({"statement": stmt}));
         differs("no statement of the pool's", &q, &of, &p.to);
     }
+}
+
+/// PQP-0104: what a call verified stands for that very proof alone: another call over it verifies nothing again and refuses what else is
+/// wrong; one over another proof verifies it, whatever cell it is given.
+#[test]
+fn a_verified_proof_stands_for_itself_alone() {
+    let (s, p) = (spends(), Party::new());
+    let (q, of) = s.of("mtxPoolWithdraw", ua_of(&p.to));
+    let ask = |q: &Value, v: &PqzPoolVerifier, cell: &OnceLock<PqzPoolVerifiedProof>| {
+        let by = PqzPoolSigner::Ua(&p.to);
+        let held = Some(cell);
+        sign_verify_request(
+            &DOMAIN,
+            &s.t,
+            q,
+            &of,
+            v,
+            &shown(q),
+            &by,
+            Some(&REGISTRY),
+            held,
+        )
+    };
+    let mut b = h(&q["proof"]);
+    let mid = b.len() / 2;
+    b[mid] ^= 1;
+    let altered = merge(q.clone(), json!({"proof": hx(&b)}));
+    let cell = OnceLock::new();
+    assert_eq!(
+        ask(&altered, &VERIFIER, &cell).err(),
+        Some(Error::ProofNotValid)
+    );
+    assert!(cell.get().is_none(), "one that fails is not said to hold");
+    assert!(ask(&q, &VERIFIER, &cell).is_ok());
+    let held = cell.get().cloned();
+    assert!(held.is_some());
+    assert!(ask(&q, &VERIFIER, &cell).is_ok(), "again");
+    assert_eq!(
+        ask(&altered, &VERIFIER, &cell).err(),
+        Some(Error::ProofNotValid)
+    );
+    let mut fee = q.clone();
+    fee["op"]["args"]["w"]["fee"] = 901.into();
+    assert!(ask(&fee, &VERIFIER, &cell).is_err(), "every other check");
+    assert_eq!(cell.get().cloned(), held);
 }
 
 /// The request agrees with itself (`proofHash` is computed from what was handed): the proof alone is wrong.
@@ -1656,7 +1737,7 @@ fn a_second_member_signs_step_2() {
             registry: None,
         };
         let t = spends().t;
-        let r = sign_verify_request(&DOMAIN, &t, q, of, &VERIFIER, &shown(q), &by, None);
+        let r = sign_verify_request(&DOMAIN, &t, q, of, &VERIFIER, &shown(q), &by, None, None);
         (r, key.count())
     };
     let q = s.request();

@@ -136,7 +136,8 @@ pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, P
 pub use verdict::{
     assemble_verdict, pqz_direct_calldata, pqz_request_abi, pqz_request_id, pqz_request_row_abi,
     sign_verify_request, verify_request_typed_data, PqzPoolOwnNote, PqzPoolPayoutWords,
-    PqzPoolRecordWords, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
+    PqzPoolRecordWords, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
+    PqzPoolVerifyShown,
 };
 #[cfg(feature = "vectors")]
 pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};

@@ -4115,6 +4115,7 @@ fn with_pqz_pool_handles<T>(
         pqz: opt(h.pqz_key)?.map(|k| &k.0),
         auditor: opt(h.auditor_key)?.map(|k| &k.0),
         payment_kem: opt(h.payment_kem_key)?.map(|k| &k.0),
+        verified: None,
     })
 }
 

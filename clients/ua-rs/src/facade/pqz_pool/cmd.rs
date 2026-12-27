@@ -41,6 +41,7 @@ use crate::wallet::{
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use serde_json::{json, Map, Value};
+use std::sync::OnceLock;
 use zeroize::Zeroizing;
 
 type Word = [u8; 32];
@@ -499,6 +500,8 @@ pub struct PqzPoolHandles<'a> {
     pub pqz: Option<&'a PqzKey>,
     pub auditor: Option<&'a PqzKeyHandle>,
     pub payment_kem: Option<&'a PaymentKemKey>,
+    /// `poolSignVerifyRequest`'s alone, no key: what a call verified, handed back to the next one over the same proof
+    pub verified: Option<&'a OnceLock<PqzPoolVerifiedProof>>,
 }
 
 impl PqzPoolHandles<'_> {
@@ -1687,6 +1690,7 @@ fn sign_verify(f: &F<'_>, h: &PqzPoolHandles<'_>, own: Option<&PqzPoolSpend>) ->
             &shown,
             by,
             registry.as_ref(),
+            h.verified,
         )
     })?))
 }
