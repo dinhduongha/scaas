@@ -55,10 +55,8 @@ NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
 
 JOBS = {
-    # contract-evm's output also starts contract-evm-pins, contract-evm-build and contract-evm-release.
-    # clients/clientkeys: contract-evm-pins' e2e.py --self-test builds its messages through it (follow-up FF-2);
-    # clients/ua-rs and clients/zether-prover: its step builds ua-rs's zether_pool_history, the prover of state.json
-    "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
+    # contract-evm's output also starts contract-evm-build and contract-evm-release; contract-evm-pins has its own (below)
+    "contract-evm": ["smartcontracts/evm/"]
     + SC
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     # the router's SDK gas row, which PqzPoolGas's exclusion row reads (Fable G-3)
@@ -283,6 +281,12 @@ JOBS = {
     + VENDOR
     + RT,
 }
+# contract-evm-pins reads what contract-evm reads, and three client directories that no other forge job reads (owner
+# 2026-12-27): clients/clientkeys, through which its e2e.py --self-test builds its messages (follow-up FF-2), and
+# clients/ua-rs with clients/zether-prover, of which its last step builds zether_pool_history, the prover of state.json;
+# gen_poseidon_sol.py --check reads the latter's gen_poseidon.py
+PINS_ONLY = ["clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
+JOBS["contract-evm-pins"] = JOBS["contract-evm"] + PINS_ONLY
 # ci-full-<group>: the jobs a label or a manual run forces on; ci-full: every job.
 GROUPS = {
     "ci-full-contracts": [j for j in JOBS if j.startswith("contract-")],
@@ -373,8 +377,8 @@ RUNS_READ = {
     ],
     # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
     "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
-    # contract-evm-pins runs it (the step "gas tests behind a flag"); the job follows contract-evm's paths
-    "runs/2026-12-22-zether-tax-local-chain.py": ["contract-evm"],
+    # contract-evm-pins runs it (the step "gas tests behind a flag")
+    "runs/2026-12-22-zether-tax-local-chain.py": ["contract-evm-pins"],
     # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
     # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
     # contract-evm's output
@@ -440,7 +444,13 @@ MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VEND
 
 def readers(p):
     """The jobs a path names exactly (RUNS_READ, MD_READ, VECTORS_READ; () for a path no test reads), or None: the prefix
-    rule."""
+    rule. A path that starts contract-evm starts contract-evm-pins too."""
+    js = named_readers(p)
+    return [*js, "contract-evm-pins"] if js and "contract-evm" in js else js
+
+
+def named_readers(p):
+    """`readers` as the tables give it."""
     if p in RUNS_READ:
         return RUNS_READ[p]
     md = next((js for pat, js in MD_READ.items() if fnmatch.fnmatchcase(p, pat)), None)
@@ -614,7 +624,8 @@ if __name__ == "__main__":
         ("ton", "ton"),
     ]:
         r = needed([f"smartcontracts/{d}/x"])
-        assert [j for j in r if j.startswith("contract-") and r[j]] == [f"contract-{fam}"], fam
+        own = {f"contract-{fam}"} | ({"contract-evm-pins"} if fam == "evm" else set())
+        assert {j for j in r if j.startswith("contract-") and r[j]} == own, fam
     assert all(needed(["pqz-core/params/sets/a"])[j] for j in ("contract-evm", "pqz"))
     # Fable G-3: the pool tests' calibrated schedule and the router's SDK gas row start the contract jobs
     for p in ("pqz-core/nethermind/runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json",
@@ -632,7 +643,7 @@ if __name__ == "__main__":
     for g, js in GROUPS.items():
         assert needed(["docs/x.md"], [g]) == {j: j == "docs" or j in js for j in JOBS}, g
     assert set(GROUPS["ci-full-contracts"]) == {
-        f"contract-{f}" for f in "evm soroban solana near algorand aptos sui cosmos ton".split()
+        f"contract-{f}" for f in "evm evm-pins soroban solana near algorand aptos sui cosmos ton".split()
     }
     assert set(GROUPS["ci-full-clients"]) == {
         "clientkeys",
@@ -673,7 +684,6 @@ if __name__ == "__main__":
     # ARCH-POS-0041 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
         assert needed([p])["scaas-sdk"], p
-    # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
     # pq-kind-path KP-22: the edge rows' generator --check runs in clientkeys (its noble): the generator, the file and
     # the Falcon rows it reads select it
     for f in (
@@ -682,8 +692,17 @@ if __name__ == "__main__":
         "smartcontracts/vectors/fndsa/verify.json",
     ):
         assert needed([f])["clientkeys"], f
-    assert needed(["clients/clientkeys/src/ua.js"])["contract-evm"], "clients/clientkeys/src/ua.js"
-    assert needed(["clients/clientkeys/package-lock.json"])["contract-evm"], "clients/clientkeys/package-lock.json"
+    # owner 2026-12-27: a client directory the pins job alone reads starts that job (follow-up FF-2), no other forge job;
+    # every path of contract-evm starts the pins too
+    for p in (
+        "clients/clientkeys/src/ua.js",
+        "clients/clientkeys/package-lock.json",
+        "clients/ua-rs/src/wallet/pool/scan.rs",
+        "clients/zether-prover/pool/src/lib.rs",
+    ):
+        assert needed([p])["contract-evm-pins"] and not needed([p])["contract-evm"], p
+    for p in [f"{x}x" for x in JOBS["contract-evm"]] + list(RUNS_READ) + [f"{d}x.json" for d in VECTORS_READ]:
+        assert needed([p])["contract-evm-pins"] >= needed([p])["contract-evm"], p
     # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
     for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
         assert needed([p])["scaas-sdk"], p
@@ -759,7 +778,7 @@ if __name__ == "__main__":
     ):
         assert needed([p]) == only_docs, p  # one-off scripts and probe data under runs/
     for p, js in RUNS_READ.items():  # a runs/ file a test reads starts exactly its readers (and docs)
-        assert needed([p]) == {j: j == "docs" or j in js for j in JOBS}, p
+        assert needed([p]) == {j: j == "docs" or j in {*js, *readers(p)} for j in JOBS}, p
     assert {j for j, r in needed(["rust-toolchain.toml"]).items() if r} == {
         "docs",
         "contract-soroban",
@@ -897,9 +916,10 @@ if __name__ == "__main__":
     assert LANGS.enabled("# all off\n") == [] and LANGS.enabled("cpp # the C++ one\njs\n") == ["cpp", "js"]
     # VECTORS_READ: a vector subdirectory with known readers starts exactly those jobs; no other family, not the node
     on = lambda ps: {j for j, r in needed(ps).items() if r}
-    fams = set(GROUPS["ci-full-contracts"])
+    fams = set(GROUPS["ci-full-contracts"]) - {"contract-evm-pins"}
+    pins = {"contract-evm-pins"}
     pool = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/stmts.json"
-    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys", "ua-dart"} | set(FFI_BUILDERS), on([pool])
+    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys", "ua-dart"} | pins | set(FFI_BUILDERS), on([pool])
     # pqz-pool L3 Tasks 22-24 (P-27): each named reader of the rows, not only as a builder of pqz-ffi
     assert set(ZPOOL_WRAPPERS) | {"ua-rs", "ua-rs-fndsa-wasm", "ua-dart"} <= set(PQZ_POOL_READERS)
     assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
@@ -922,18 +942,16 @@ if __name__ == "__main__":
         "ua-dart",
         "scaas-sdk",
     }
-    zreaders |= set(ZPOOL_WRAPPERS)
+    zreaders |= pins | set(ZPOOL_WRAPPERS)
     assert on([zpool]) == zreaders, on([zpool])
     tax = on(["smartcontracts/vectors/tax/rule.json"])
     treaders = {"docs", "contract-evm", "pqz", "clientkeys", "zether-prover", "ua-rs", "ua-dart", "scaas-sdk", "node"}
-    assert tax == treaders | set(ZPOOL_WRAPPERS) and tax & fams == {"contract-evm"}, tax
+    assert tax == treaders | pins | set(ZPOOL_WRAPPERS) and tax & fams == {"contract-evm"}, tax
     # review D-1: each reader of a path starts: ua-dart reads typed.json, ua-rs-fndsa-wasm compiles in derivations.json and
-    # delivery.json; ua-qt builds ua-cxx's C++ and the Rust it links; contract-evm runs ua-rs's history writer (state.json)
+    # delivery.json; ua-qt builds ua-cxx's C++ and the Rust it links
     assert needed(["smartcontracts/vectors/zether-pool/typed.json"])["ua-dart"]
     assert needed(["smartcontracts/vectors/zether-pool/delivery.json"])["ua-rs-fndsa-wasm"]
     assert needed(["clients/ua-cxx/src/wallet.rs"])["ua-qt"]
-    for p in ("clients/ua-rs/src/wallet/pool/scan.rs", "clients/zether-prover/pool/src/lib.rs"):
-        assert needed([p])["contract-evm"], p
     assert (
         bind_cells([zpool]) == nine
     )  # the SDK reads the pool's rows (zether-pool L4 Task 3): its cells, as the rule is

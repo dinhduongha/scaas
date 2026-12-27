@@ -40,3 +40,10 @@ Change (2026-12-27, owner: yes; status: in force): **the label `ci-full` (every 
 a round of several tasks, never to one with a single subject.** A pull request of the node alone carries no label and merges
 on the jobs its diff selects. With it (BUILT, `.github/ci_changes.py`): a change of that script alone starts no component
 job, for its self-check runs before every selection; every other change under `.github/` still runs every job.
+
+Change (2026-12-27, owner: yes; status: BUILT, `.github/ci_changes.py`, `ci.yml`): **a change of `clients/ua-rs/`,
+`clients/clientkeys/` or `clients/zether-prover/` starts `contract-evm-pins`, no longer every forge cell.** That job alone
+of the forge jobs reads them (`gen_poseidon_sol.py --check` moved into it); every path that starts `contract-evm` still
+starts it. The two script tests of
+`contract-evm-build` that read the whole tree (`test_publishers.py`, `test_pq_verifiers.py step_callers_pinned`) run in
+the job `docs` too, so on every pull request, as `test_send_sites.py` does.
