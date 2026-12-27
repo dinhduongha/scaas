@@ -101,10 +101,8 @@ change, from public state only, in this order after the built entry's own first 
    bytes are also pairwise distinct over all of these and C (`KeyReused(ua)`, the built `_distinct` rule widened by
    one key); on Zether the verifier compares the points themselves, so two UAs with one key are refused there
    ([SAU-0011](#SAU-0011)).
-5. C is not on the token's auditor list now: not the shared auditor and not an enabled entry. Else
-   `SecondAuditorIsListed(secondAuditorUA)`.
 
-Then the state's auditor's checks of ABS-0001 when `A = 1`, then the proof. A refusal moves nothing, stores nothing,
+There is no check of C against the token's auditor list ([SAU-0006](#SAU-0006)). Then the state's auditor's checks of ABS-0001 when `A = 1`, then the proof. A refusal moves nothing, stores nothing,
 holds nothing for later and decrypts nothing.
 
 - **Why each equality is refused.** C equal to A or to B reads nothing they do not hold. C equal to the tax account,
@@ -113,12 +111,40 @@ holds nothing for later and decrypts nothing.
   twice at one window cancels the mask (finding F-4,
   [CTR-PQZ-0004](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0004)). One rule for every party is simpler than the
   list of the pairs that are harmless.
-- **Why a listed auditor is refused (step 5).** A listed auditor named as C with the state's copy left out would
-  receive an audit copy outside the token's audit record, and its reader, which takes the record as a required input,
-  would not find it. The two roles stay apart on every token. A change of the list between signing and landing can
-  make step 5 refuse; that refusal and steps 2 and 4 are not final (the same bytes may land later while valid), and
-  only `SecondAuditorKeyMoved` with the signed version below the current one is, as ABS-0007 states for the state's
+- **This is a rule about keys in one payment, not about the list.** It names the state's auditor *of this payment*
+  and the parties, nobody else.
+- **Which refusal is final.** Steps 2 and 4 are not (the same bytes may land later while valid); only
+  `SecondAuditorKeyMoved` with the signed version below the current one is, as ABS-0007 states for the state's
   auditor.
+
+<a id="SAU-0006"></a>**SAU-0006 — An auditor on the token's list may be C; as C it is only C** (owner 2026-12-27).
+No entry of this spec reads the token's auditor list for C, at the landing or in a pool's step A. The shared auditor
+or an enrolled auditor may be named as C on any payment of which it is not the state's auditor: with the state's copy
+left out (`OPTIONAL`), on a `NONE` token, or beside another listed auditor as the state's.
+
+- **It receives C's copy as C.** The copy is found by C's own record word and C's own list
+  ([SAU-0034](#SAU-0034)), in the role of second auditor, and never in the token's audit record: with `A = 0` the
+  entry's audit words (`entryAuditorUA`, `entryAuditorMeta`) are not written, and with `A = 1` they name the state's
+  auditor of the payment, which step 4 keeps distinct from C.
+- **It counts for nothing of the token's audit.** C's copy is not the state's copy: `FULL` still refuses `A = 0`
+  whoever C is; a check flag and an assignment are held against `auditorUA` alone; no list check, consent, delay or
+  epoch applies to C; a disabled or replaced auditor may still be named as C.
+- **The reader of the state's auditor is unchanged**, with its three required inputs (ABS-0008). An entry it is given
+  with `A = 0` has no state's copy, as a payment that left the auditor out today.
+- **One organisation in both roles reads through two readers,** and neither can take an entry for the other's:
+
+| | Reader of the state's auditor | C's reader |
+|---|---|---|
+| Record it requires | the entry's audit words (ABS-0008) | `entrySecondAuditor[ref]` equal to its own UA, and `ref` in its own list (SAU-0040) |
+| Copy it takes | the state's copy of the entry (PQZ `vAuditor`; Zether `C_aud_j`) | C's copy (PQZ `vSecondAuditor`; Zether `C_aud2_j`), at its own place in the stored form |
+| Opening on an opening token | role 1, the built labels | role 2, the labels of SAU-0023 |
+| Disclosure kind | `AUDITOR` | `SECOND_AUDITOR` (SAU-0050) |
+
+  Each reader takes the role as part of what it is asked, reads only the copy of that role from the stored form by
+  the entry's layout, and refuses an entry whose record of that role is absent or names another UA, before any
+  secret is used. A copy cannot be moved from one place to the other: the proof binds each copy to its key at its
+  place, and the two keys of one payment differ (step 4). So the same UA as the state's auditor of one payment and
+  as C of another finds the first only through the audit record and the second only through C's list.
 
 <a id="SAU-0005"></a>**SAU-0005 — Pool payouts: C is named in public, and the payer is told the cost.** A payout with
 C publishes C's UA beside the public payee. This is a public mark on a payment whose payer is hidden:
@@ -380,7 +406,7 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 [SAU-0004](#SAU-0004) placed where the state's auditor's checks stand today, before them; cheap first; every refusal
 before the proof and before any state change. Named errors of this spec: `SecondAuditorRequired()`,
 `SecondAuditorKeyMissing(bytes32)`, `SecondAuditorKeyMoved(bytes32, uint64, uint64)`, `SecondAuditorAsParty(bytes32)`,
-`SecondAuditorIsListed(bytes32)`, `PoolStepForm()`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
+`PoolStepForm()`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
 opening), `OpUnsupported()` (several payees on an opening token; the form not generated at the set), and every
 refusal of the built twin. On an `OFFCHAIN` token the verdict's checks are the built ones with the id of SAU-0025.
 
@@ -391,7 +417,7 @@ pending payout can add, change or strip C.
 
 - **Two steps (PQZ).** Step A with C runs the checks of SAU-0004 and records `secondAuditorUA` and the key version
   in the step-A record. Step B with C reads them from the record, loads C's key **at the recorded version**, as it
-  loads the payee's, and repeats none of step A's checks: a change of C's key or of the token's list after step A
+  loads the payee's, and repeats none of step A's checks: a change of C's key after step A
   cannot leave a spent note without its payout. Step B with C refuses a record made without C and the built step B
   refuses a record made with C (`PoolStepForm()`).
 - The Zether link's challenge absorbs `ctx` ([SAU-0013](#SAU-0013)).
@@ -584,7 +610,7 @@ By [architecture.md §3.1](../../architecture.md#31-layers). EVM first.
 | Vectors, deploy, gas rows | [SAU-0074](#SAU-0074) | the same |
 
 <a id="SAU-0070"></a>**SAU-0070 — SDK (L4).** One named option on the four payments: the second auditor's UA, absent
-by default. With it the SDK calls the entry of this spec, takes C's key, its version and its listing state in the
+by default. With it the SDK calls the entry of this spec, takes C's key and its version in the
 build read with the other keys (ARCH-POS-0015), refuses before proving what the contract would refuse (the steps of
 SAU-0004, the form not generated at the set, several payees on an opening token) and what does not fit the chain
 (SAU-0061), and returns the statements the payer must see (SAU-0040). After a refusal at the landing it reads and
@@ -657,9 +683,9 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
    each set; the hint count of every generated form at most `32·S_AUD` (a test over the generator's forms, which
    fails if a form is added past it); the taxed form with both not generated at `n2048-kmax1024`; `enc_multi`
    refuses C's key equal to any other key.
-5. **Who C may not be.** C equal to the payer, each payee, the tax account, the fee payee, the state's auditor, and a listed auditor with the state's copy left out: one case each, refused by its name with
+5. **Who C may not be.** C equal to the payer, each payee, the tax account, the fee payee, the state's auditor of the payment: one case each, refused by its name with
    zero state written (a storage diff), the control being the same payment with a fresh C. The same key bytes under
-   another UA (PQZ): `KeyReused`. The Zether verifier's point checks each alone, with the token's check removed by a
+   another UA (PQZ): `KeyReused`. **A listed auditor as C** (the shared one and an enrolled one, also a disabled one): lands with `A = 0` and beside another state's auditor; writes C's record and list and no audit word; on a `FULL` token `A = 0` is still refused; under check flag 1 or 2 only `auditorUA` is held against the assignment; no list word is read for C (a storage-access check). One UA as the state's auditor of one entry and C of another: each reader reads its own and refuses the other's before its secret is used, the copies swapped by a harness included. The Zether verifier's point checks each alone, with the token's check removed by a
    harness. Mutants: each check dropped lands its case.
 6. **C's key.** No key of the class; a key of another class or scope; no opening KEM key on an opening token; an
    unproven key where the registry has the verifier; a key rotated between signing and landing
@@ -725,21 +751,23 @@ its own ciphertext on chain and reads its payment by itself; naming C in the pay
 may be agreed off chain; `payNo` stays optional; the payment to one payee, the taxed payment, the payment to several
 payees and the pool payout are in scope, on Zether and on PQZ.
 
+**Owner 2026-12-27, on this spec's first revision:** an auditor on the token's list may be named as C; no entry
+checks C against the list. What stays is the key rule of one payment: C is not the state's auditor of that payment
+and not one of its parties (SAU-0004 step 4, SAU-0006).
+
 **Controller calls, the owner may override:**
 
 - Taken from the controller's proposals: a payment kind of its own with its own entries, forms and ids; the state's
-  auditor from the token's list as today; C chosen and signed by the payer per payment, not on the list, not checked
+  auditor from the token's list as today; C chosen and signed by the payer per payment, needing no place on the list, not checked
   against the agreement; C only reads.
 - **Departures from those proposals and from the brief's expected shapes, with reasons:**
   1. The payment to one payee is the one-leg case of the payment to several, on both schemes: one relation, verifier
      and entry less on kinds with almost no size left. On Zether the shared-`s` single form is sound and recorded as
      the alternative (SAU-0010).
-  2. C is refused when it is on the token's auditor list (SAU-0004 step 5), which "not on the token's list" left
-     open.
-  3. The taxed payment gives C the payee's leg only (SAU-0002); on an opening token C still reads the tax, because
+  2. The taxed payment gives C the payee's leg only (SAU-0002); on an opening token C still reads the tax, because
      it holds the group's seed (SAU-0024).
-  4. A list per C in state, one slot a payment (SAU-0034).
-  5. The record mode as a signed named field of one entry (SAU-0030).
+  3. A list per C in state, one slot a payment (SAU-0034).
+  4. The record mode as a signed named field of one entry (SAU-0030).
 - One C per payment with a copy of every leg on several payees; C may stand alone; no token switch against C
   (SAU-0036); `S_AUD2` = 1 / 2 / 2 / 2 from the accepted hint counts, and no taxed form with both auditors at
   `n2048-kmax1024` (SAU-0021); no auditor link and no payer for C on a pool payout (SAU-0005); no envelope to C; the
