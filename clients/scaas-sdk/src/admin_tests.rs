@@ -109,7 +109,7 @@ async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -260,6 +260,56 @@ async fn tax_bits_have_their_sentences() {
     assert!(sdk.admin().power_sentences(300).await.unwrap().is_empty());
 }
 
+/// The six calls that set a token's tax: the signer is shown every field it signs, by name and value, and each has its gas row,
+/// on a fresh lane and on a used one.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_setters_are_shown_and_quoted() {
+    use crate::op::SubmitPath;
+    let (sdk, signer, v, chain) = setup_on().await;
+    let router = &v["ops"]["UAGrantRole"]["domains"]["gov_router"]["domain"];
+    let router = text(&router["verifyingContract"]);
+    for name in [
+        "UASetTaxRate",
+        "UASetTaxRecipient",
+        "UASetConfTaxClass",
+        "UARetireConfTaxClass",
+        "UASetConfTaxAccount",
+        "UASetTaxAccountOf",
+    ] {
+        let mut m = v["ops"][name]["message"].clone();
+        // the signer's own transaction: bound to no relayer
+        (m["mode"], m["relayer"]) = (json!(0), json!(format!("0x{}", "00".repeat(20))));
+        for used in [0, 1] {
+            chain.lock().unwrap().nonces.insert(router.clone(), used);
+            let (row, x) = (text(&m["batch"]), json!({}));
+            let env = envelope(&m);
+            let p = sdk.admin();
+            let p = p.prepare_row(name, signer.clone(), "local".into(), row, &m, &x, env);
+            let p = p.await.unwrap_or_else(|e| panic!("{name}, {used}: {e:?}"));
+            let shown = p.review();
+            for (k, v) in m.as_object().unwrap() {
+                let v = match k.as_str() {
+                    "nonce" => used.to_string(),
+                    _ => text(v),
+                };
+                let f = shown.iter().find(|f| f.name == *k && f.value == v);
+                let f = f.unwrap_or_else(|| panic!("{name}: {k} is not shown: {shown:?}"));
+                assert_eq!(f.source, Source::Signed, "{name}: {k}");
+            }
+            let KeyRef::Imported { seed, .. } = &signer else {
+                panic!("the vectors' key")
+            };
+            let payer = KeyRef::Native {
+                seed: seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            };
+            let q = sdk.op().quote(p, SubmitPath::SelfRelay { payer }).await;
+            assert!(q.unwrap().gas.is_some(), "{name}: no gas row");
+        }
+    }
+}
+
 /// One test per router pair, run as one loop: each row's id is its digest (a creation's initHash is a filler in the row, so
 /// its id is checked by `creation_init_hash_is_the_named_configs` instead).
 #[tokio::test(flavor = "multi_thread")]
@@ -271,8 +321,7 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration, a PQZ
-        // token's `UAEnrolAuditorUA`; the auditor list's other six have one, their command and binding rows planned); and
+        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the role-holder level, a PQZ token's `UAEnrolAuditorUA`; the auditor list's other six have one, their command and binding rows planned); and
         // CTR-GOV-0034: the Zether pool's exclusion takes the SDK's own path, never a request's (`admin::zether_anon`)
         if (crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
             && (!name.contains("Auditor") || name == "UAEnrolAuditorUA"))
