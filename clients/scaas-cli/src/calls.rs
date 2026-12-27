@@ -1288,7 +1288,8 @@ calls! { cx;
         js(sdk(cx)?.dex().sign_order(order.0).await?)
     };
     "dex member-sign-order" "Dex::member_sign_order" {order: H<Arc<PreparedOrder>>} @sign => {
-        cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain(), "sign": "as an msig member"}))?;
+        cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain(),
+            "sign": "as an msig member: the order's nonce is the one the submitting device names"}))?;
         named("signature", sdk(cx)?.dex().member_sign_order(order.0).await?)
     };
     "dex place" "Dex::place" {order: H<Arc<PreparedOrder>>} @sign => {

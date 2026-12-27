@@ -277,7 +277,8 @@ async fn ztax_sent_requests_before_the_key() {
     );
 }
 
-/// A payment more costs its own words alone: a key the payments share is asked once, no request twice, whatever the count.
+/// A payment more costs its own words alone, whatever the count: the payee's and the tax account's key are asked once for all of
+/// them, and only the auditor's, five words of the token's, once for each.
 #[tokio::test(flavor = "multi_thread")]
 async fn ztax_sent_requests_by_payments() {
     let t = T::one().await;

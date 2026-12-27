@@ -638,6 +638,10 @@ TASKS["RESTORE"] = [
 
 _EVENT = sdk("--lib", "events::tests::a_note_event_names_no_position")
 _PQZ_NOTE = CONF + "pqz_pool/scan.rs"
+_NAME_DEBUG = (
+    "crate::text::variant_only!(Name {\n    Entry { .. },\n    Outgoing { .. },\n    Record { .. },\n    Unused { .. },\n"
+    "    AspList { .. },\n    Labels { .. },\n    Pages { .. },\n});\n"
+)
 TASKS["EVENTS"] = [
     (
         "a-zether-note-event-prints-its-position",
@@ -668,6 +672,21 @@ TASKS["EVENTS"] = [
         ],
         _EVENT,
         "a position in a log line",
+    ),
+    (
+        "a-kept-line-prints-its-position",
+        [(NOTES, '.field("entry", &self.entry.is_some())', '.field("entry", &self.entry)')],
+        sdk("--lib", "confidential::pool_notes::tests::a_kept_line_prints_no_nullifier"),
+        "the live note's position",
+    ),
+    (
+        "an-items-name-prints-its-position",
+        [
+            (CONF + "pool_store.rs", _NAME_DEBUG, ""),
+            (CONF + "pool_store.rs", "index names it.\n#[derive(Clone,", "index names it.\n#[derive(Debug, Clone,"),
+        ],
+        sdk("--lib", "confidential::pool_notes::tests::a_log_line_holds_no_hidden_value"),
+        "987654321",
     ),
 ]
 

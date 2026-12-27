@@ -2191,13 +2191,13 @@ async fn cached_inputs_held_to_the_read_policy() {
     assert!(from_zero(&a), "the source gone from the list");
 }
 
-/// Codex L4 row 8: a kept line prints its fields without the live note's nullifier.
+/// Codex L4 row 8: a kept line prints its fields without the live note's nullifier and its position.
 #[test]
 fn a_kept_line_prints_no_nullifier() {
     let nf = format!("0x{}", "ab".repeat(32));
     let l = Line {
         line: json!({"root": 3, "liveV": {"value": 5}, "nullifier": nf}),
-        entry: None,
+        entry: Some((4_242, 0)),
         at: None,
         label: LabelState::Open,
         creator: false,
@@ -2205,6 +2205,7 @@ fn a_kept_line_prints_no_nullifier() {
     };
     let x = format!("{l:?}");
     assert!(x.contains("liveV") && !x.contains("abab"), "{x}");
+    assert!(!x.contains("4242"), "the live note's position: {x}");
     assert!(l.nullifier().is_some(), "the control");
 }
 
@@ -2215,7 +2216,9 @@ fn a_log_line_holds_no_hidden_value() {
     use crate::confidential::pool_audit::*;
     use crate::confidential::pool_deposit::*;
     use crate::confidential::pool_ragequit::*;
+    use crate::confidential::pool_store::Name;
     use crate::confidential::pool_withdraw::*;
+    use crate::confidential::zether_tax_read::Built;
     use scaas_ua::facade::pay_request::InvoiceTax;
     use scaas_ua::facade::zether::ZetherCmd;
     use scaas_ua::facade::zether_pool::link::LinkLabel;
@@ -2354,6 +2357,22 @@ fn a_log_line_holds_no_hidden_value() {
             "exit": null, "kem_version": null}),
         ),
         format!("{recovered:?}"),
+        of::<Built>(json!({"salt": secret, "statement": "0x", "note": 987_654_321u64})),
+        format!("{:?}", {
+            let (root, position, mark) = (987_654_321, 987_654_321, 0);
+            [
+                Name::Entry {
+                    root,
+                    position,
+                    mark,
+                },
+                Name::Unused {
+                    root,
+                    position,
+                    mark,
+                },
+            ]
+        }),
         of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
             "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),

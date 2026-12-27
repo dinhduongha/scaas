@@ -447,7 +447,7 @@ struct Line {
     depositor: Option<String>,
 }
 
-/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier.
+/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier. Of `entry`, a position, whether there is one.
 impl std::fmt::Debug for Line {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let line: Vec<&String> = self
@@ -458,7 +458,7 @@ impl std::fmt::Debug for Line {
             .collect();
         f.debug_struct("Line")
             .field("line", &line)
-            .field("entry", &self.entry)
+            .field("entry", &self.entry.is_some())
             .field("at", &self.at)
             .field("label", &self.label)
             .field("creator", &self.creator)

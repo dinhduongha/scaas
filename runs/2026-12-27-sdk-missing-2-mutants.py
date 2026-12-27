@@ -35,6 +35,7 @@ def order(name):
 
 TWO = order("msig_signs_an_order_on_two_devices")
 CANCEL = order("msig_cancels_what_it_signed")
+NONCE = order("msig_member_signs_no_nonce_its_device_read")
 FORMS = order("msig_forms_the_dex_checks_are_refused")
 WINDOW = order("msig_order_past_its_window_asks_no_member")
 MINIMAL = order("msig_order_needs_an_active_minimal_set")
@@ -111,6 +112,14 @@ TASKS["MSIGDEX"] = [
         TWO,
         "g.verified(&auth",
     ),
+    (
+        "a-lanes-cancel-under-metatx",
+        [("clients/ua-rs/src/wallet/policy.rs", ' | "UAInvalidateNonces" => "trade"', ' => "trade"')],
+        CANCEL,
+        "the lane's cancel",
+    ),
+    ("a-member-signs-a-nonce-it-read", [(DEX, "if !order.nonce_named {", "if false {")], NONCE, "a nonce read"),
+    ("the-sold-token-unnamed", [(DEX, '("sellToken".into(), sell)', '("token".into(), sell)')], TWO, "sellToken"),
 ]
 TASKS["SETTERS"] = [
     (
