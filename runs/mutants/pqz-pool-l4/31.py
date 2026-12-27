@@ -16,6 +16,8 @@ _OVER = "caller_override_replaces_the_announced_terms"
 _WAITS = "waiting_reason_shown_never_terminal"
 _Q = "chosen_change_kept_and_revised"
 _STALE = "a_stale_attempt_is_not_sent"
+_ALONE = "a_bound_entry_is_self_relayed_by_its_own_account_alone"
+_DEAD = "an_attempt_prepared_before_a_job_died_is_not_sent"
 TASKS["31"] = [
     _m31(
         "self-relay-without-confirmation",
@@ -25,14 +27,14 @@ TASKS["31"] = [
         _OVER,
     ),
     _m31("override-ignored", _SP, "                    fee: units(&r.fee)?,\n", "                    fee: list[0].fees.fee,\n", _OVER),
-    _m31("announced-fee-not-shown", _SP, '        line("fee", &o.fees.fee.to_string()),\n', "", _BOTH),
+    # the announced fee: the struct's own `fee` field shows it as well, so the line beside it alone is no mutant
     _m31("earlier-attempt-not-shown", _SP, "        earlier(sdk, t, &p).await?;\n", "        let _ = t;\n", _BOTH),
     _m31(
         "relayer-bound-entry-self-relayed",
         _DOOR,
         "            (Some(a), false) if from == a => Ok(None),\n",
         "            (Some(_), _) => Ok(None),\n",
-        _BOTH,
+        _ALONE,
     ),
     _m31(
         "earlier-attempt-shown-dead",
@@ -42,7 +44,7 @@ TASKS["31"] = [
         _WAITS,
     ),
     _m31("dead-is-not-kept", _TR, "                state::put(sdk, &row).await?;\n", "", _WAITS),
-    _m31("dead-builds-again", _TR, "match !dead && over(", "match (!dead || true) && over(", _WAITS),
+    _m31("dead-builds-again", _TR, "match !dead && over(", "match (!dead || true) && over(", _DEAD),
     _m31(
         "revision-not-kept",
         _SP,

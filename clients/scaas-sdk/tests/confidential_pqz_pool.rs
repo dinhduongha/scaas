@@ -400,6 +400,12 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
         code(tight.prepare(tight.deposit(None)).await),
         "AnonDepositUnavailable"
     );
+    // asked before who takes it, so before anything is read for the proof or proved
+    lists(&tight.c, &["mtxPoolRagequit"]);
+    assert_eq!(
+        code(tight.prepare(tight.deposit(None)).await),
+        "AnonDepositUnavailable"
+    );
     assert_eq!(tight.sent(), 0);
 
     // the read it is judged by is answered by no node: a word of it is missing

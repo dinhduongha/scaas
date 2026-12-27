@@ -428,10 +428,16 @@ fn payment_request_rows_agree() {
 
 #[test]
 fn request_id_moves_with_each_auditor_field() {
+    // two values beside the row's own: a word left out or pinned gives one id for both
+    let others = [json!(hx(&[0x6b; 32])), json!("4"), json!(2)];
     for r in payments() {
-        for (k, v) in auditor() {
+        for ((k, v), other) in auditor().into_iter().zip(&others) {
             let mut x = r["request"].clone();
+            x["op"][k] = other.clone();
+            let two = (pqz_request_id(&x).unwrap(), pqz_request_abi(&x).unwrap());
             x["op"][k] = v;
+            assert_ne!(pqz_request_id(&x).unwrap(), two.0, "{}: {k}", r["op"]);
+            assert_ne!(pqz_request_abi(&x).unwrap(), two.1, "{}: {k}", r["op"]);
             assert_ne!(
                 pqz_request_id(&x).unwrap(),
                 arr(&r["requestId"]),

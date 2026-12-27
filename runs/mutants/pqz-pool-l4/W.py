@@ -55,12 +55,7 @@ TASKS["W"] = [
         '        (w.len() == encode_atom(ty, r.get(k))?.len())\n',
         'a_store_row_has_an_abi_form',
     ),
-    _u(
-        'store-row-signed-form-on-any-entry',
-        '        Some(f) if p.of.auth.field() == "pqzAuth" && p.signed()? => {',
-        '        Some(f) if !p.of.auth.field().is_empty() && p.signed()? => {',
-        'a_store_row_has_an_abi_form',
-    ),
+    # `store-row-signed-form-on-any-entry` is no row: an entry without a `pqzAuth` may name no `binding`, so it has no signed form
     _u(
         'signed-form-sent-directly',
         '    if p.signed()? || p.of.name == "verifyTransferAmount" {',

@@ -564,11 +564,17 @@ mod tests {
 
     #[test]
     fn request_id_moves_with_each_auditor_field() {
+        // two values beside the row's own: a word left out or pinned gives one id for both
+        let others = [json!(B256::repeat_byte(0x6b)), json!("4"), json!(2)];
         for r in rows() {
-            for (k, v) in auditor() {
+            for ((k, v), other) in auditor().into_iter().zip(&others) {
                 let mut x = r["request"].clone();
+                x["op"][k] = other.clone();
+                let two = payment(&x).unwrap();
                 x["op"][k] = v;
                 let (abi, id) = payment(&x).unwrap();
+                assert_ne!(id, two.1, "op {}: {k}", r["op"]);
+                assert_ne!(abi, two.0, "op {}: {k}", r["op"]);
                 assert_ne!(json!(id), r["requestId"], "op {}: {k}", r["op"]);
                 assert_ne!(json!(Bytes::from(abi)), r["abi"], "op {}: {k}", r["op"]);
             }

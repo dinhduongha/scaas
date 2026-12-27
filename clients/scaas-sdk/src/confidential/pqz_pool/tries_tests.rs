@@ -269,19 +269,6 @@ async fn first_relayer_refuses_second_build_bound_to_the_second_both_live() {
     assert_eq!(text(&first.t.message["relayer"]), hex(&lane(0)));
     assert_eq!(shown(&first, "fee").as_deref(), Some("2"));
     assert_eq!(shown(&first, "change").as_deref(), Some("98"));
-    let own = SubmitPath::SelfRelay {
-        payer: KeyRef::Native {
-            seed: o.w.r.seed.clone(),
-            network: "evm".into(),
-            index: 0,
-        },
-    };
-    let op = o.w.sdk.op();
-    let r = match op.quote(first.clone(), own).await {
-        Ok(q) => op.submit(first.clone(), q).await,
-        Err(e) => Err(e),
-    };
-    assert!(r.is_err(), "the token takes it from its relayer alone");
     let a = o.send(&first).await;
     assert_eq!(o.posts(), [1, 0], "to its gateway alone");
     assert!(matches!(o.state(&a).await.state, OpState::InFlight { .. }));
@@ -537,6 +524,53 @@ async fn a_stale_attempt_is_not_sent() {
     let r = op.submit(late, q).await;
     o.nothing(r, "PreparedStale", &before, "past its last block")
         .await;
+}
+
+/// PQP-0092 "A job read `dead`" at the `submit`: an attempt built while the relayer had refused is not sent once a job of its operation
+/// read `dead`.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attempt_prepared_before_a_job_died_is_not_sent() {
+    let o = Ops::new(false, &[2, 5]).await;
+    o.answers(0, Gw::Refuse);
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+    let next = o.next(&a, None).await.unwrap();
+    let op = o.w.sdk.op();
+    let q = op.quote(next.clone(), SubmitPath::Gateway).await.unwrap();
+    o.job(0, &p, "dead", None);
+    let before = o.now().await;
+    let r = op.submit(next, q).await;
+    o.nothing(r, "Argument", &before, "dead since").await;
+}
+
+/// PQP-0093: a relayer-bound entry goes from the account its proof names alone: never self-relayed where a gateway's relayer is named,
+/// nor from another account of the user's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bound_entry_is_self_relayed_by_its_own_account_alone() {
+    use crate::op::{pool_door::admit, quote::payer_address};
+    let o = Ops::new(false, &[2]).await;
+    let key = |index| KeyRef::Native {
+        seed: o.w.r.seed.clone(),
+        network: "evm".into(),
+        index,
+    };
+    let own = o.ask(PqzAnonCarrier::Own {
+        account: hex(payer_address(&o.w.sdk, &key(0)).unwrap().as_slice()),
+        linked: true,
+        fee_b: None,
+        fee_l: None,
+    });
+    let own = o.prepare(own).await.unwrap();
+    let bound = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    for (what, p, index, want) in [
+        ("its own account", &own, 0, "ok"),
+        ("another account", &own, 1, "Argument"),
+        ("a gateway's relayer", &bound, 0, "Argument"),
+    ] {
+        let path = SubmitPath::SelfRelay { payer: key(index) };
+        let r = admit(&o.w.sdk, p, &path, None).await;
+        assert_eq!(code(r), want, "{what}");
+    }
 }
 
 /// PQP-0092: a `NAMED_ASP` root that left the window ends nothing. No list at the head includes the label: no new proof whatever

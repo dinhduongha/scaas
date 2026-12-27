@@ -4,8 +4,12 @@ _P = "clients/scaas-sdk/src/confidential/pqz_debit.rs"
 _V = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks"
 
 
+def _t(test):
+    return sdk_test(f"--test confidential_pqz {test}", _V), test
+
+
 def _m(name, old, new, test):
-    return (name, [(_P, old, new)], sdk_test(f"--test confidential_pqz {test}", _V), test)
+    return (name, [(_P, old, new)], *_t(test))
 
 
 TASKS["R"] = [
@@ -15,11 +19,18 @@ TASKS["R"] = [
         'Ok(key.1.is_payment_tag(t, w)? || !t.is_empty())',
         'pqz_rebuild_is_the_refused_payment_only',
     ),
-    _m(
+    # held twice: by `refused`, whose names of this family have no refused proof, and by `holds`; either alone holds it
+    (
         'rebuild-after-a-refused-proof',
-        'reopened(&sdk, e, reads, same, |_| false).await?',
-        'reopened(&sdk, e, reads, same, |_| true).await?',
-        'pqz_rebuild_is_the_refused_payment_only',
+        [
+            (_P, 'reopened(&sdk, e, reads, same, |_| false).await?', 'reopened(&sdk, e, reads, same, |_| true).await?'),
+            (
+                'clients/scaas-sdk/src/op/row.rs',
+                'names(why, if r.kind == "pqz" { KEY_MOVED } else { REJECTED })',
+                'names(why, REJECTED) || (r.kind == "pqz" && names(why, KEY_MOVED))',
+            ),
+        ],
+        *_t('pqz_rebuild_is_the_refused_payment_only'),
     ),
     _m(
         'rebuild-of-another-amount',

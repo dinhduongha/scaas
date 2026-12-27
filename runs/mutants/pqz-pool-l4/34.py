@@ -11,15 +11,8 @@ def _m34(name, file, old, new, test, module="trace"):
 
 # one read of the head, asked only where the proof was made
 _ASK = "    crate::op::head(&evm(sdk, {chain})?.2).await?;\n"
-_READS = """    let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
-        .await?
-        .with_quote(sdk, &req.chain, &signer, at.token)
-        .await?
-        .with_listing(list);
-    super::public::room(sdk, 1).await?;
-    // --- no read from here (CLI-SDK-0010) ---
-"""
-_OPEN = "    let (words, key) = w.step_one(no).await?;\n"
+# `step_one` assembles public words alone; what opens and proves is the call before this line
+_BUILT = "    let (note_in, leaf) = (of(\"noteIn\")?, of(\"leaf\")?);\n"
 TASKS["34"] = [
     _m34(
         "one-request-after-a-successful-proof-withdraw",
@@ -44,10 +37,10 @@ TASKS["34"] = [
         "pool_ragequit_prepare_requests_equal_for_every_outcome",
     ),
     _m34(
-        "step-two-reads-behind-the-opening",
+        "one-request-after-a-successful-proof-step-two",
         "complete.rs",
-        _READS + _OPEN,
-        _OPEN + _READS,
+        _BUILT,
+        "    crate::op::head(&pool).await?;\n" + _BUILT,
         "pool_step_two_prepare_requests_equal_for_every_outcome",
     ),
     _m34(

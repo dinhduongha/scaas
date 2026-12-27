@@ -413,8 +413,14 @@ async fn a_handed_proof_that_fails_gets_no_signature_and_is_checked_once() {
         .await;
     w.refused("empty", &with_proof(&[]), "ProofNotValid").await;
     let max = max_proof(Entry::DepositComplete, &Modes::default()).unwrap();
-    w.refused("too long", &with_proof(&vec![1; max + 1]), "ProofNotValid")
-        .await;
+    // its length first, before the bytes are read or hashed; at the bound its hash is what fails
+    for (n, want) in [(max + 1, "ProofNotValid"), (max, "HandoffMismatch")] {
+        let long = PqzAnonHandoff {
+            proof_hash: handoff().proof_hash,
+            ..with_proof(&vec![1; n])
+        };
+        w.refused("too long", &long, want).await;
+    }
     // the same step 2 with another last block: its own statement, so the proof is verified over it and fails
     let later = PqzAnonHandoff {
         valid_until_block: UNTIL + 1,
