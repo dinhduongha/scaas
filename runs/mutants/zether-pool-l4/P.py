@@ -17,6 +17,8 @@ _PN = "clients/scaas-sdk/src/op/row.rs"
 _PW1 = "--lib op::row::tests::a_refusal_is_recognised_whole"
 _PLOG = "--lib confidential::pool_notes::tests::a_log_line_holds_no_hidden_value"
 _PP = "--lib confidential::pool_tax::tests::pay::"
+_POWN = "--lib op::tests::another_own_transaction_is_not_the_sent_one"
+_PC = "    if (&row.payer, row.tx_nonce) != (&payer, nonce) {\n"
 _PG = "        let without = r.posted.is_empty() || *job == Job::Unknown;"
 TASKS["P"] = [
     ("status-asks-its-door", [(_PD, "    for source in &row.posted {", "    for source in row.posted.iter().chain(row.door.iter().filter(|_| row.posted.is_empty())) {")], sdk_test(_PSELF + "only_on_the_confirmed_link", POOL), "never got the job"),
@@ -30,7 +32,7 @@ TASKS["P"] = [
     ("a-sent-payment-is-free", [(_PW, "self.settled.contains(&r.op) && (moved", "(moved")], sdk_test(_PP + "taxpay_refused_self_relay_is_built_again", POOL), "sent"),
     ("a-later-refusal-frees-a-sent-one", [(_PS, "        tried.is_empty() || read.is_some_and(past)\n", '        self.detail == "SimRefused" || tried.is_empty() || read.is_some_and(past)\n')], sdk_test(_PSELF + "holds_its_gateway", POOL), "sent before"),
     ("a-failed-transaction-holds", [(_PS, "        tried.is_empty() || read.is_some_and(past)\n", '        tried.is_empty() || (self.detail != "TxFinalFailed" && read.is_some_and(past))\n')], sdk_test(_PSELF + "holds_its_gateway", POOL), "final and failed"),
-    ("a-first-own-transaction-reads-as-sent", [(_PU, "                        if row.raw.is_none() {\n", "                        if row.raw.is_none() && row.posted.is_empty() {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "its gateway has no such job"),
+    ("a-first-own-transaction-reads-as-sent", [(_PU, _PC, "    if row.tx_nonce.is_some() && (&row.payer, row.tx_nonce) != (&payer, nonce) {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "the first one's nonce is free"),
     ("a-bare-revert-reads", [(_PR, "                r.refusal.clone().filter(|why| changed(why, r, b))\n", "                let bare = (r.state == \"reverted\").then(String::new);\n                r.refusal.clone().filter(|why| changed(why, r, b)).or(bare)\n")], sdk_test(_PB + "ztax_bare_revert_reads_nothing", POOL), "a bare revert"),
     ("a-bare-revert-reads-from-a-note", [(_PR, "                r.refusal.clone().filter(|why| changed(why, r, b))\n", "                let bare = (r.state == \"reverted\").then(String::new);\n                r.refusal.clone().filter(|why| changed(why, r, b)).or(bare)\n")], sdk_test(_PP + "zpool_tax_bare_revert_reads_nothing", POOL), "a bare revert"),
     ("a-bare-revert-reads-on-pqz", [(_PQ, "                    && changed(row)\n", "                    && (row.state == \"reverted\" || changed(row))\n")], sdk_test("--test confidential_tax tax_bare_revert_reads_nothing", POOL)),
@@ -50,8 +52,10 @@ TASKS["P"] = [
     ("an-arguments-bytes-are-the-error", [(_PN, "if depth == 0 && !w.is_empty() {", "if !w.is_empty() {")], sdk_test(_PW1, POOL), "TaxAccountMismatch"),
     ("a-selector-anywhere-is-the-error", [(_PN, "w.get(..10).is_some_and(|h| h.eq_ignore_ascii_case(&id))", "w.contains(id.trim_start_matches(\"0x\"))")], sdk_test(_PW1, POOL)),
     ("a-replaced-transaction-holds", [(_PS, "        tried.is_empty() || read.is_some_and(past)\n", '        tried.is_empty() || (self.detail != "TxReplaced" && read.is_some_and(past))\n')], sdk_test(_PSELF + "holds_its_gateway", POOL), "replaced"),
-    ("a-second-own-transaction-reads-as-first", [(_PU, "                        if row.raw.is_none() {\n", "                        {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "an earlier one was sent"),
-    ("a-cut-send-keeps-the-refusal", [(_PU, "                row.detail = format!(\"{:?}\", InFlight::Signed);\n                // it ended meanwhile", "                // it ended meanwhile")], sdk_test(_PSELF + "holds_its_gateway", POOL), "no Signed"),
+    ("a-second-own-transaction-reads-as-first", [(_PU, _PC, "    if row.raw.is_none() {\n")], sdk_test(_PSELF + "holds_its_gateway", POOL), "the second one's nonce is free"),
+    ("a-sent-ones-nonce-goes-back", [(_PU, _PC, "    {\n")], sdk_test(_POWN, POOL), "the sent one's nonce"),
+    ("a-given-back-mark-outlives-its-transaction", [(_PU, "                        .remove(&row.op);\n                }\n                send(", "                        .len();\n                }\n                send(")], sdk_test(_POWN, POOL), "nothing took its nonce"),
+    ("a-cut-send-keeps-the-refusal", [(_PU, "                row.detail = format!(\"{:?}\", InFlight::Signed);\n                // it ended meanwhile", "                // it ended meanwhile")], sdk_test(_PSELF + "holds_its_gateway", POOL), "is still signed SimRefused"),
     ("a-decided-rows-proof-is-still-held", [(_PR, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "(names(why, REJECTED) && holds(row, b))")], sdk_test(_PB + "ztax_proof_rejected_of_a_decided_row_reads", POOL), "decided"),
     ("a-paid-request-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "crate::text::name_only!(Paid);", "impl std::fmt::Debug for Paid {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        write!(f, \"Paid {}\", self.request)\n    }\n}")], sdk_test(_PLOG, POOL), "Paid "),
     ("a-fee-leg-prints", [("clients/ua-rs/src/tax.rs", "name_alone!(FeeLeg, TaxedAmounts);", "name_alone!(TaxedAmounts);"), ("clients/ua-rs/src/tax.rs", "#[derive(Clone, Copy, PartialEq, Eq)]\npub struct FeeLeg {", "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct FeeLeg {")], sdk_test(_PLOG, POOL), "FeeLeg { amount"),

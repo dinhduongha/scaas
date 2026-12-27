@@ -4176,6 +4176,77 @@ async fn resend_of_a_self_relay_to_the_gateways_posts_to_them() {
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "gateway");
 }
 
+/// A second transaction of an own account is not the one that was sent. At another nonce it is new: refused, its nonce goes back
+/// (EXTRA (l)), where the payer's next write would wait behind a gap no one fills; not out yet, `resume` sends it. At the nonce of
+/// the one that was sent nothing goes back: that one may be in a mempool. A new one is not taken for the one whose nonce a later
+/// write took (review R2-B-1). The fake endpoint's pending nonce is always 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_own_transaction_is_not_the_sent_one() {
+    let t = setup(1, |_, _| {}).await;
+    let own = async |lane: &str| {
+        let p = prepare(&t, cancel(&t, "token", TOKEN, lane, "0")).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        (p.clone(), t.sdk.op().quote(p, path).await.unwrap())
+    };
+    let refuses = |on| t.chain.lock().unwrap().call_revert = on;
+    let (p, q) = own("5").await;
+    let n = q.tx_nonce;
+    let g = gateway_quote(&t, &p).await;
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    row_state(&t.sdk, &op, "sent").await;
+    // by the gateway, then by the payer again
+    let again = async |q: &SubmitQuote| {
+        t.sdk.op().resend(op.clone(), g.clone()).await.unwrap();
+        code(t.sdk.op().resend(op.clone(), q.clone()).await)
+    };
+    let at = async || {
+        let r = state::row(&t.sdk, &op).await.unwrap();
+        (r.state, r.detail, r.tx_nonce.unwrap())
+    };
+    let is = |state: &str, detail: &str, n| (state.to_owned(), detail.to_owned(), n);
+    let next = async || own("6").await.1.tx_nonce;
+
+    refuses(true);
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(
+        at().await,
+        is("sent", "SimRefused", n),
+        "the sent one's nonce"
+    );
+    assert_eq!(next().await, n + 1, "the sent one holds it");
+    assert_eq!(again(&own("6").await.1).await, "Ok");
+    assert_eq!(at().await, is("signed", "SimRefused", n + 1), "a new one");
+    assert_eq!(next().await, n + 1, "a new one's goes back");
+
+    // a later write takes it, and one more is signed before the next one's refusal: that one's stays its own
+    refuses(false);
+    let (p, q) = own("7").await;
+    t.sdk.op().submit(p, q).await.unwrap();
+    sent_txs(&t, 2).await;
+    let (_, q) = own("6").await;
+    assert_eq!(q.tx_nonce, n + 2);
+    for f in t.sdk.sent_nonces.lock().unwrap().values_mut() {
+        *f = n + 4;
+    }
+    refuses(true);
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(at().await, is("signed", "SimRefused", n + 2));
+    refuses(false);
+    let r = t.sdk.op().resend(op.clone(), q).await;
+    assert_eq!(code(r), "Ok", "nothing took its nonce");
+    let sent = sent_txs(&t, 3).await;
+
+    // its simulation has no answer: it is not out, and `resume` sends it
+    let (_, q) = own("6").await;
+    t.chain.lock().unwrap().sim_down = true;
+    assert_eq!(again(&q).await, "Ok");
+    assert_eq!(at().await, is("signed", "Signed", n + 4), "not sent yet");
+    t.chain.lock().unwrap().sim_down = false;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    assert_eq!(at().await, is("sent", "Sent", n + 4));
+    assert_eq!(sent_txs(&t, 4).await.len(), sent.len() + 1);
+}
+
 /// Review T26 B-6 (CLI-RPC-0009, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
 /// `signed`, so `resume` posts it again; every gateway refusing is `sent` with `GivenUpByEveryNode` (the twin,
 /// `submit_returns_after_the_row_write`).
