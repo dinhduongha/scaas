@@ -134,8 +134,6 @@ async fn open(store: Arc<Recording>) -> Arc<Sdk> {
 
 /// The fixture seed `pq_kat` imported into an SDK over `store`: the seed id.
 pub(crate) async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = load("ua/keys.json");
     let m = keys["mnemonics"]
         .as_array()
@@ -851,8 +849,6 @@ async fn ua_scope_records_survive_reopen_without_a_token() {
 /// Fix re-read Z-3: a view handle is per pool, so its dedication list rests under its pool's scope and reopens there.
 #[tokio::test(flavor = "multi_thread")]
 async fn imported_view_handle_dedication_list_reopens_under_its_pool_scope() {
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let store = Arc::new(Recording::default());
     let (sdk, seed) = with_seed(store.clone()).await;
     let v = load("zether-pool/derivations.json");

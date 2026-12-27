@@ -468,6 +468,14 @@ fn gas_tables(modules: Vec<GasTable>) -> Result<Vec<GasTable>, SdkError> {
     Ok(out)
 }
 
+/// A `vectors` build makes no key handle before the process took the test marker: a test's every SDK takes it as it is opened,
+/// and a test that makes a key handle with no SDK calls this first.
+#[cfg(test)]
+pub(crate) fn vectors_unlock() {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+}
+
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Sdk {
     /// Checks the configuration and builds the endpoint lists; no network I/O. Refuses: a chain profile without a `0x` + 64 hex
@@ -495,6 +503,8 @@ impl Sdk {
         config: SdkConfig,
         checkpoint: &CheckpointOf<'_>,
     ) -> Result<Arc<Sdk>, SdkError> {
+        #[cfg(test)]
+        vectors_unlock();
         config.limits.check()?;
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();

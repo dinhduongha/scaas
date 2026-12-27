@@ -52,9 +52,6 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
 }
 
 async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
-    // a `vectors` build (feature `vectors` turns on `scaas-ua/vectors`) makes no key handle before the test marker is taken
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let v = load("smartcontracts/vectors/typed/typed_ops.json");
     let d = &v["ops"]["UAGrantRole"]["domains"]["gov_router"]["domain"];
     let (router, salt) = (text(&d["verifyingContract"]), text(&d["salt"]));

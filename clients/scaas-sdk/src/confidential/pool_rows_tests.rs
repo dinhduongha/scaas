@@ -54,8 +54,6 @@ fn list<'a>(v: &'a Value, k: &str) -> &'a Vec<Value> {
 /// An SDK over a memory store with the fixture mnemonic `pq_kat` imported (its passphrase empty, as the SDK's import
 /// takes it): the seed id.
 async fn sdk_with_pq_kat() -> (Arc<Sdk>, String) {
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = load("ua/keys.json");
     let m = list(&keys, "mnemonics")
         .iter()
@@ -135,8 +133,6 @@ pub(crate) fn import_body(r: &Value) -> Value {
 /// no handle; an accepted one gives the row's `check`, `rebuilt` and `outside`.
 #[test]
 fn view_key_import_rows() {
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let v = load("zether-pool/derivations.json");
     let rows = list(&v, "viewKeyImport");
     assert_eq!(rows.len(), 16);
@@ -170,8 +166,6 @@ fn view_key_import_rows() {
 /// (`vectors`' hook, the same `scaas-ua` reader), counted.
 #[test]
 fn view_key_malformed_rows() {
-    #[cfg(feature = "vectors")]
-    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let v = load("zether-pool/derivations.json");
     let rows = list(&v, "viewKeyMalformed");
     assert_eq!(rows.len(), 61);
