@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The round's mutants: each patches one source line, runs its test file, restores the file. A mutant must make the test
 fail. From smartcontracts/evm. Output: one line per mutant; logs runs/2026-11-11-review-fixes/mut-<id>.log (git-ignored)."""
+import os
 import subprocess, sys
 R = 'runs/2026-11-11-review-fixes'
 M = [
@@ -22,6 +23,10 @@ M = [
  ('C2-no-delegable', 'src/governance/GovernanceLib.sol', ' || (g.delegable && !t.delegable);', ';', 'test/governance/GovRelax.t.sol'),
  ('P3-10-no-executor-event', 'src/factory/OpenFactory.sol', '            emit ChainEntrySet(v, x, relayFeeExecutorCodeHash);', '', 'test/v2/FactoryDirectory.t.sol'),
 ]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(names=[m[0] for m in M])
 only = sys.argv[1:]
 for mid, f, old, new, test in M:
     if only and mid not in only: continue

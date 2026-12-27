@@ -1,0 +1,580 @@
+# The wrappers' readers of the Zether pool's rows (zether-pool L6 Task 14: ZAP-0076, ZAP-0079, ZAP-0086, RFP-0004).
+# Read from the tree at 4a39633d6 and the commit that last changed this file; UNAUDITED.
+# One line: wrapper | entry point | reader test | list. An entry point is a command of
+# `POOL_COMMANDS` (clients/ua-rs/src/facade/zether_pool/cmd.rs, 55), then the rows read through ua-c's test-only library (a
+# secret's value or fixed randomness, never through the command), then what is no command. A test is named by its path under
+# clients/<wrapper>/. [refusals]: a list with refusals, read with its count and each row's exact code. `none`: no test of the
+# wrapper calls it by name; the command is still in the wrapper's list, which its line `the command list` holds to ua-rs's.
+#
+# What was run here: ua-py's tests.test_pool over a debug build of ua-c from another tree of this round (same cmd.rs),
+# 43 tests: 30 passed, 13 errors, each for ua-c's test-only library, which was not built here (a missing one is an error, never a skip); ua-c's command list,
+# passed. One row's outcome replaced in memory (delivery.json sealing.requests `genuine`, accept -> Argument): ua-py's
+# test_request_rows red, green again with the row restored. ua-qt's: finding 2. Every other wrapper's test: not run here, CI runs it. The same
+# replacement for the other wrappers, killed at the commits they name: runs/2026-12-09-zether-pool-l3-25-mutants.txt
+# (`*-outcome-replaced`), and ua-dart's, runs/2026-12-09-zether-pool-l3-25b-mutants.txt (`list-row-replaced`).
+# The refusal lists' readers are also held by scripts/vector_refusals.py --check: 34 lines, 21 files, 0 errors.
+#
+# Findings
+# 1. The command lists of the seven signing wrappers asserted 54 names while ua-rs had 55 (`poolDepositLeaf`, L6 Task 24):
+#    fixed in dc2c97f71.
+# 2. ua-qt's build ran no reader of the pool addresses, the payment KEM keys, the opened delivery and the entry rows, nor the
+#    proving end to end: ua-cxx's `derivation_rows`, `delivery_rows`, `entry_rows` and `proving_end_to_end` are now in the
+#    foreach of clients/ua-qt/CMakeLists.txt, in the commit that adds this sentence.
+#    Run on Qt 6.12.0: the 22 `pool_cxx_*` tests pass, 0 fail; `entry_rows` takes 105 s, `proving_end_to_end` 9 s. `tst_ua` (QML) not run.
+# 3. 23 commands are called by no wrapper's test, and none is needed (controller 2026-12-27): every wrapper sends a command by
+#    its name through one door, whose code does not depend on the name; its list of names and their count are held to ua-rs's;
+#    ua-rs sends every command through that door for its allow-list and its refusals (`zether_pool_cmd.rs`) and tests the call
+#    behind each. A valid body goes through the door by name in ua-rs's tests or in the SDK's code for 14 of them:
+#   poolNoteTree, poolAssociationLeaf, poolPathRoot, poolDepositLeaf, poolSignGroupRequest, poolCosignPaymentRequest,
+#   poolIssueRequest, poolSealRecord, poolOpenRecord, poolImport, poolResend, poolRecover, poolDepositHidden, poolWithdraw
+#    and for the other nine in clients/ua-rs/tests/zether_pool_cmd.rs (`association_tree_by_name`,
+#    `deliveries_and_kept_entries_by_name`, `group_signatures_and_the_outgoing_name_by_name`) and zether_pool_link_read.rs
+#    (`auditor_reads_by_name`), added after this record was first written, each field renamed and left out:
+#   poolAssociationTree, poolCosignDepositPublic, poolSignGroupKemRecord, zetherPoolLinkRead, zetherPoolDepositRead,
+#   poolSealDelivery, poolDummyDelivery, poolKeptRead, poolOutgoingName
+# 4. Five signing commands are called by ua-dart-frb's `signing_path` alone; the reason of 3 holds for the other six wrappers:
+#   poolSignRagequit, poolSignAspRoot, poolSignExclude, poolSignPaymentKemRecord, poolSignPaymentRequest
+#
+# A sentence of the L6 plan that is wrong, of Task 19 and no matter of the wrappers: "without the word the review printed it is
+# `TaxReadUnconfirmed`". A build with no `--confirm` is `Argument` (a flag the command needs; nothing read, proven or sent; ruled
+# right by the controller 2026-12-27); another word than the review's is `TaxReadUnconfirmed`. Test:
+# clients/scaas-cli/tests/zether_tax.rs::built_on_the_printed_word_alone.
+#
+# Where Task 23's restart cases live, the plan naming clients/scaas-cli/tests/zether_tax.rs alone:
+# - from a balance, the seller's credits and the payer's list: that file, `--test zether_tax`;
+# - from the pool, and one id over both routes: clients/scaas-cli/tests/common/pool_tax_restart_tests.rs, a child module of
+#   pool_tax_tests.rs, whose pool world it reads: `--test cli pool_tax_tests::restart`. Both with `--features dev-chain-profiles`.
+# `PreparedStale` is tested over two builds of one session: a user profile is one process's at a time, so no other process can
+# change a payment between a build and its send. The kept record is lost by an export and an import of the user profile.
+# The review of a payment sent from a balance names what may still land (`warning.live`) only where a refusal stands, the SDK's
+# rule; the plan's "sent, not landed" reads as if always. From a note it always does (`live.<n>`).
+ua-c | poolTypeString | tests/test_vectors.py::test_typehashes | zether-pool/typed.json typehashes
+ua-c | poolTypedDepositHidden | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedDepositPublic | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedWithdraw | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedWithdrawHidden | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedRagequit | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedAspRoot | tests/test_vectors.py::test_digest_rows | zether-pool/typed.json rows
+ua-c | poolTypedExclude | tests/test_vectors.py::test_exclusion_row | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-c | poolTypedCustody | tests/test_vectors.py::test_custody_rows | zether-pool/typed.json custody.rows
+ua-c | poolTypedCustodyDeposit | tests/test_vectors.py::test_custody_deposit_record_rows | zether-pool/typed.json custody (the role-1 records)
+ua-c | poolPaymentKemRecord | tests/test_vectors.py::test_payment_record_rows | ua/payment_request.json kemRecords
+ua-c | poolPaymentRequestRecord | tests/test_vectors.py::test_payment_record_rows | ua/payment_request.json rows
+ua-c | poolNoteTree | none | -
+ua-c | poolAssociationTree | none | -
+ua-c | poolAspTree | tests/test_vectors.py::test_asp_rows | zether-pool/trees.json asp.rows [refusals]
+ua-c | poolAssociationLeaf | none | -
+ua-c | poolPathRoot | none | -
+ua-c | poolDepositLeaf | none | -
+ua-c | poolRequestCheck | tests/test_vectors.py::test_request_rows | zether-pool/delivery.json sealing.requests [refusals]
+ua-c | poolResendCheck | tests/test_vectors.py::test_resend_rows | zether-pool/delivery.json sealing.resends [refusals]
+ua-c | poolPublishedRequestCheck | tests/test_vectors.py::test_published_request_rows | ua/payment_request_state.json rows [refusals]
+ua-c | poolKeyDigest | tests/test_vectors.py::test_pool_keys_through_the_abi | zether-pool/keys-release.json
+ua-c | poolVerifyRagequit | tests/test_vectors.py::test_release_ragequits_accepted | zether-pool/proofs-release.json rows
+ua-c | poolCustodyCheck | tests/test_vectors.py::test_custody_check_rows | zether-pool/typed.json custody.checks [refusals]
+ua-c | poolCosignDepositPublic | none | -
+ua-c | poolSignRagequit | none | -
+ua-c | poolSignAspRoot | none | -
+ua-c | poolSignExclude | none | -
+ua-c | poolSignGroupKemRecord | none | -
+ua-c | poolSignGroupRequest | none | -
+ua-c | poolCosignPaymentRequest | none | -
+ua-c | poolSignPaymentKemRecord | none | -
+ua-c | zetherPoolLinkRead | none | -
+ua-c | zetherPoolDepositRead | none | -
+ua-c | poolViewKeyImport | tests/test_vectors.py::test_view_key_import_rows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-c | poolAddress | tests/test_vectors.py::test_address_rows | zether-pool/derivations.json seeds
+ua-c | poolIssueRequest | none | -
+ua-c | poolSignPaymentRequest | none | -
+ua-c | poolSealDelivery | none | -
+ua-c | poolDummyDelivery | none | -
+ua-c | poolOpenDelivery | tests/test_vectors.py::test_control_request_and_open | zether-pool/delivery.json sealing.control
+ua-c | poolKeptRead | none | -
+ua-c | poolSealRecord | none | -
+ua-c | poolOpenRecord | none | -
+ua-c | poolOutgoingName | none | -
+ua-c | poolScan | tests/test_vectors.py::test_every_page_set | zether-pool/state.json
+ua-c | poolImport | none | -
+ua-c | poolResend | none | -
+ua-c | poolRecover | none | -
+ua-c | poolViewKeyExport | tests/test_vectors.py::test_view_key_rows | zether-pool/derivations.json viewKeys
+ua-c | poolDepositPublic | tests/test_vectors.py::test_proving_end_to_end | no list: built, proved under the release keys
+ua-c | poolDepositHidden | none | -
+ua-c | poolWithdraw | none | -
+ua-c | poolRagequit | tests/test_vectors.py::test_proving_end_to_end | no list: built, proved under the release keys, the proof verified
+ua-c | poolCustodyAttest | tests/test_vectors.py::test_attesting_rows | zether-pool/typed.json custody.attesting [refusals]
+ua-c | test-only library: sealed delivery | tests/test_vectors.py::test_sealed_rows | zether-pool/delivery.json sealing.rows
+ua-c | test-only library: openings | tests/test_vectors.py::test_opening_rows | zether-pool/delivery.json sealing.openings [refusals]
+ua-c | test-only library: view key, malformed | tests/test_vectors.py::test_view_key_malformed_rows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-c | test-only library: derived secrets | tests/test_vectors.py::test_seed_rows | zether-pool/derivations.json, the secret values
+ua-c | test-only library: entry: withdraw | tests/test_vectors.py::test_withdraw_rows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-c | test-only library: entry: hidden deposit | tests/test_vectors.py::test_deposit_hidden_row | zether-pool/entries.json, one row
+ua-c | test-only library: entry: ragequit | tests/test_vectors.py::test_ragequit_rows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-c | payment KEM key | tests/test_vectors.py::test_payment_kem_rows | zether-pool/derivations.json paymentKem
+ua-c | registration arguments | tests/test_vectors.py::test_registration_calldata_rows | ua/portable.json registrationCalldata
+ua-c | the class (b) digest door | tests/test_vectors.py::test_class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
+ua-c | the command list | tests/test_vectors.py::test_pool_commands_are_the_facade_list | cmd.rs POOL_COMMANDS
+ua-cxx | poolTypeString | tests/pool_test.cpp::typed_rows | zether-pool/typed.json typehashes
+ua-cxx | poolTypedDepositHidden | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedDepositPublic | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedWithdraw | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedWithdrawHidden | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedRagequit | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedAspRoot | tests/pool_test.cpp::typed_rows | zether-pool/typed.json rows
+ua-cxx | poolTypedExclude | tests/pool_test.cpp::typed_rows | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-cxx | poolTypedCustody | tests/pool_test.cpp::custody_rows | zether-pool/typed.json custody.rows
+ua-cxx | poolTypedCustodyDeposit | tests/pool_test.cpp::custody_rows | zether-pool/typed.json custody (the role-1 records)
+ua-cxx | poolPaymentKemRecord | tests/pool_test.cpp::payment_rows | ua/payment_request.json kemRecords
+ua-cxx | poolPaymentRequestRecord | tests/pool_test.cpp::payment_rows | ua/payment_request.json rows
+ua-cxx | poolNoteTree | none | -
+ua-cxx | poolAssociationTree | none | -
+ua-cxx | poolAspTree | tests/pool_test.cpp::asp_rows | zether-pool/trees.json asp.rows [refusals]
+ua-cxx | poolAssociationLeaf | none | -
+ua-cxx | poolPathRoot | none | -
+ua-cxx | poolDepositLeaf | none | -
+ua-cxx | poolRequestCheck | tests/pool_test.cpp::delivery_rows | zether-pool/delivery.json sealing.requests [refusals]
+ua-cxx | poolResendCheck | tests/pool_test.cpp::delivery_rows | zether-pool/delivery.json sealing.resends [refusals]
+ua-cxx | poolPublishedRequestCheck | tests/pool_test.cpp::payment_rows | ua/payment_request_state.json rows [refusals]
+ua-cxx | poolKeyDigest | tests/pool_test.cpp::release_proofs | zether-pool/keys-release.json
+ua-cxx | poolVerifyRagequit | tests/pool_test.cpp::release_proofs | zether-pool/proofs-release.json rows
+ua-cxx | poolCustodyCheck | tests/pool_test.cpp::custody_rows | zether-pool/typed.json custody.checks [refusals]
+ua-cxx | poolCosignDepositPublic | none | -
+ua-cxx | poolSignRagequit | none | -
+ua-cxx | poolSignAspRoot | none | -
+ua-cxx | poolSignExclude | none | -
+ua-cxx | poolSignGroupKemRecord | none | -
+ua-cxx | poolSignGroupRequest | none | -
+ua-cxx | poolCosignPaymentRequest | none | -
+ua-cxx | poolSignPaymentKemRecord | none | -
+ua-cxx | zetherPoolLinkRead | none | -
+ua-cxx | zetherPoolDepositRead | none | -
+ua-cxx | poolViewKeyImport | tests/pool_test.cpp::view_key_rows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-cxx | poolAddress | tests/pool_test.cpp::derivation_rows | zether-pool/derivations.json seeds
+ua-cxx | poolIssueRequest | none | -
+ua-cxx | poolSignPaymentRequest | none | -
+ua-cxx | poolSealDelivery | none | -
+ua-cxx | poolDummyDelivery | none | -
+ua-cxx | poolOpenDelivery | tests/pool_test.cpp::delivery_rows | zether-pool/delivery.json sealing.control
+ua-cxx | poolKeptRead | none | -
+ua-cxx | poolSealRecord | none | -
+ua-cxx | poolOpenRecord | none | -
+ua-cxx | poolOutgoingName | none | -
+ua-cxx | poolScan | tests/pool_test.cpp::state_read | zether-pool/state.json
+ua-cxx | poolImport | none | -
+ua-cxx | poolResend | none | -
+ua-cxx | poolRecover | none | -
+ua-cxx | poolViewKeyExport | tests/pool_test.cpp::view_key_rows | zether-pool/derivations.json viewKeys
+ua-cxx | poolDepositPublic | tests/pool_test.cpp::proving_end_to_end | no list: built, proved under the release keys
+ua-cxx | poolDepositHidden | none | -
+ua-cxx | poolWithdraw | none | -
+ua-cxx | poolRagequit | tests/pool_test.cpp::proving_end_to_end | no list: built, proved under the release keys, the proof verified
+ua-cxx | poolCustodyAttest | tests/pool_test.cpp::custody_attest_rows | zether-pool/typed.json custody.attesting [refusals]
+ua-cxx | test-only library: sealed delivery | tests/pool_test.cpp::delivery_secret_rows | zether-pool/delivery.json sealing.rows
+ua-cxx | test-only library: openings | tests/pool_test.cpp::delivery_secret_rows | zether-pool/delivery.json sealing.openings [refusals]
+ua-cxx | test-only library: view key, malformed | tests/pool_test.cpp::derivation_secret_rows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-cxx | test-only library: derived secrets | tests/pool_test.cpp::derivation_secret_rows | zether-pool/derivations.json, the secret values
+ua-cxx | test-only library: entry: withdraw | tests/pool_test.cpp::entry_rows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-cxx | test-only library: entry: hidden deposit | tests/pool_test.cpp::entry_rows | zether-pool/entries.json, one row
+ua-cxx | test-only library: entry: ragequit | tests/pool_test.cpp::entry_rows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-cxx | payment KEM key | tests/pool_test.cpp::derivation_rows | zether-pool/derivations.json paymentKem
+ua-cxx | registration arguments | tests/pool_test.cpp::registration_calldata_rows | ua/portable.json registrationCalldata
+ua-cxx | the class (b) digest door | tests/pool_test.cpp::class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
+ua-cxx | the command list | tests/pool_test.cpp::commands_are_the_facade_list | cmd.rs POOL_COMMANDS
+ua-qt | poolTypeString | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json typehashes
+ua-qt | poolTypedDepositHidden | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedDepositPublic | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedWithdraw | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedWithdrawHidden | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedRagequit | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedAspRoot | tests/tst_pool.qml::test_typed_rows | zether-pool/typed.json rows
+ua-qt | poolTypedExclude | tests/tst_pool.qml::test_typed_rows | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-qt | poolTypedCustody | tests/tst_pool.qml::test_custody_rows | zether-pool/typed.json custody.rows
+ua-qt | poolTypedCustodyDeposit | tests/tst_pool.qml::test_custody_rows | zether-pool/typed.json custody (the role-1 records)
+ua-qt | poolPaymentKemRecord | tests/tst_pool.qml::test_payment_rows | ua/payment_request.json kemRecords
+ua-qt | poolPaymentRequestRecord | tests/tst_pool.qml::test_payment_rows | ua/payment_request.json rows
+ua-qt | poolNoteTree | none | -
+ua-qt | poolAssociationTree | none | -
+ua-qt | poolAspTree | tests/tst_pool.qml::test_asp_rows | zether-pool/trees.json asp.rows [refusals]
+ua-qt | poolAssociationLeaf | none | -
+ua-qt | poolPathRoot | none | -
+ua-qt | poolDepositLeaf | none | -
+ua-qt | poolRequestCheck | tests/tst_pool.qml::test_delivery_rows | zether-pool/delivery.json sealing.requests [refusals]
+ua-qt | poolResendCheck | tests/tst_pool.qml::test_delivery_rows | zether-pool/delivery.json sealing.resends [refusals]
+ua-qt | poolPublishedRequestCheck | tests/tst_pool.qml::test_payment_rows | ua/payment_request_state.json rows [refusals]
+ua-qt | poolKeyDigest | tests/tst_pool.qml::test_release_keys_and_proofs | zether-pool/keys-release.json
+ua-qt | poolVerifyRagequit | tests/tst_pool.qml::test_release_keys_and_proofs | zether-pool/proofs-release.json rows
+ua-qt | poolCustodyCheck | tests/tst_pool.qml::test_custody_rows | zether-pool/typed.json custody.checks [refusals]
+ua-qt | poolCosignDepositPublic | none | -
+ua-qt | poolSignRagequit | none | -
+ua-qt | poolSignAspRoot | none | -
+ua-qt | poolSignExclude | none | -
+ua-qt | poolSignGroupKemRecord | none | -
+ua-qt | poolSignGroupRequest | none | -
+ua-qt | poolCosignPaymentRequest | none | -
+ua-qt | poolSignPaymentKemRecord | none | -
+ua-qt | zetherPoolLinkRead | none | -
+ua-qt | zetherPoolDepositRead | none | -
+ua-qt | poolViewKeyImport | CMakeLists.txt::view_key_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeyImport [refusals]
+ua-qt | poolAddress | CMakeLists.txt::derivation_rows (ua-cxx, over this build) | zether-pool/derivations.json seeds
+ua-qt | poolIssueRequest | none | -
+ua-qt | poolSignPaymentRequest | none | -
+ua-qt | poolSealDelivery | none | -
+ua-qt | poolDummyDelivery | none | -
+ua-qt | poolOpenDelivery | CMakeLists.txt::delivery_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.control
+ua-qt | poolKeptRead | none | -
+ua-qt | poolSealRecord | none | -
+ua-qt | poolOpenRecord | none | -
+ua-qt | poolOutgoingName | none | -
+ua-qt | poolScan | CMakeLists.txt::state_read (ua-cxx, over this build) | zether-pool/state.json
+ua-qt | poolImport | none | -
+ua-qt | poolResend | none | -
+ua-qt | poolRecover | none | -
+ua-qt | poolViewKeyExport | CMakeLists.txt::view_key_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeys
+ua-qt | poolDepositPublic | CMakeLists.txt::proving_end_to_end (ua-cxx, over this build) | no list: built, proved under the release keys
+ua-qt | poolDepositHidden | none | -
+ua-qt | poolWithdraw | none | -
+ua-qt | poolRagequit | CMakeLists.txt::proving_end_to_end (ua-cxx, over this build) | no list: built, proved under the release keys, the proof verified
+ua-qt | poolCustodyAttest | CMakeLists.txt::custody_attest_rows (ua-cxx, over this build) | zether-pool/typed.json custody.attesting [refusals]
+ua-qt | test-only library: sealed delivery | CMakeLists.txt::delivery_secret_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.rows
+ua-qt | test-only library: openings | CMakeLists.txt::delivery_secret_rows (ua-cxx, over this build) | zether-pool/delivery.json sealing.openings [refusals]
+ua-qt | test-only library: view key, malformed | CMakeLists.txt::derivation_secret_rows (ua-cxx, over this build) | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-qt | test-only library: derived secrets | CMakeLists.txt::derivation_secret_rows (ua-cxx, over this build) | zether-pool/derivations.json, the secret values
+ua-qt | test-only library: entry: withdraw | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-qt | test-only library: entry: hidden deposit | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/entries.json, one row
+ua-qt | test-only library: entry: ragequit | CMakeLists.txt::entry_rows (ua-cxx, over this build) | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-qt | payment KEM key | CMakeLists.txt::derivation_rows (ua-cxx, over this build) | zether-pool/derivations.json paymentKem
+ua-qt | registration arguments | tests/tst_pool.qml::test_registration_calldata_rows | ua/portable.json registrationCalldata
+ua-qt | the class (b) digest door | tests/tst_pool.qml::test_class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
+ua-qt | the command list | tests/tst_pool.qml::test_commands_are_the_facade_list | cmd.rs POOL_COMMANDS
+ua-cs | poolTypeString | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json typehashes
+ua-cs | poolTypedDepositHidden | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedDepositPublic | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedWithdraw | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedWithdrawHidden | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedRagequit | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedAspRoot | Scaas.Ua.Tests/PoolTests.cs::TypedRows | zether-pool/typed.json rows
+ua-cs | poolTypedExclude | Scaas.Ua.Tests/PoolTests.cs::TypedRows | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-cs | poolTypedCustody | Scaas.Ua.Tests/PoolTests.cs::CustodyRows | zether-pool/typed.json custody.rows
+ua-cs | poolTypedCustodyDeposit | Scaas.Ua.Tests/PoolTests.cs::CustodyRows | zether-pool/typed.json custody (the role-1 records)
+ua-cs | poolPaymentKemRecord | Scaas.Ua.Tests/PoolTests.cs::PaymentRows | ua/payment_request.json kemRecords
+ua-cs | poolPaymentRequestRecord | Scaas.Ua.Tests/PoolTests.cs::PaymentRows | ua/payment_request.json rows
+ua-cs | poolNoteTree | none | -
+ua-cs | poolAssociationTree | none | -
+ua-cs | poolAspTree | Scaas.Ua.Tests/PoolTests.cs::AspRows | zether-pool/trees.json asp.rows [refusals]
+ua-cs | poolAssociationLeaf | none | -
+ua-cs | poolPathRoot | none | -
+ua-cs | poolDepositLeaf | none | -
+ua-cs | poolRequestCheck | Scaas.Ua.Tests/PoolTests.cs::DeliveryRows | zether-pool/delivery.json sealing.requests [refusals]
+ua-cs | poolResendCheck | Scaas.Ua.Tests/PoolTests.cs::DeliveryRows | zether-pool/delivery.json sealing.resends [refusals]
+ua-cs | poolPublishedRequestCheck | Scaas.Ua.Tests/PoolTests.cs::PaymentRows | ua/payment_request_state.json rows [refusals]
+ua-cs | poolKeyDigest | Scaas.Ua.Tests/PoolTests.cs::KeysThroughTheAbiAndReleaseProofs | zether-pool/keys-release.json
+ua-cs | poolVerifyRagequit | Scaas.Ua.Tests/PoolTests.cs::KeysThroughTheAbiAndReleaseProofs | zether-pool/proofs-release.json rows
+ua-cs | poolCustodyCheck | Scaas.Ua.Tests/PoolTests.cs::CustodyRows | zether-pool/typed.json custody.checks [refusals]
+ua-cs | poolCosignDepositPublic | none | -
+ua-cs | poolSignRagequit | none | -
+ua-cs | poolSignAspRoot | none | -
+ua-cs | poolSignExclude | none | -
+ua-cs | poolSignGroupKemRecord | none | -
+ua-cs | poolSignGroupRequest | none | -
+ua-cs | poolCosignPaymentRequest | none | -
+ua-cs | poolSignPaymentKemRecord | none | -
+ua-cs | zetherPoolLinkRead | none | -
+ua-cs | zetherPoolDepositRead | none | -
+ua-cs | poolViewKeyImport | Scaas.Ua.Tests/PoolTests.cs::ViewKeyRows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-cs | poolAddress | Scaas.Ua.Tests/PoolTests.cs::DerivationRows | zether-pool/derivations.json seeds
+ua-cs | poolIssueRequest | none | -
+ua-cs | poolSignPaymentRequest | none | -
+ua-cs | poolSealDelivery | none | -
+ua-cs | poolDummyDelivery | none | -
+ua-cs | poolOpenDelivery | Scaas.Ua.Tests/PoolTests.cs::DeliveryRows | zether-pool/delivery.json sealing.control
+ua-cs | poolKeptRead | none | -
+ua-cs | poolSealRecord | none | -
+ua-cs | poolOpenRecord | none | -
+ua-cs | poolOutgoingName | none | -
+ua-cs | poolScan | Scaas.Ua.Tests/PoolTests.cs::StateRead | zether-pool/state.json
+ua-cs | poolImport | none | -
+ua-cs | poolResend | none | -
+ua-cs | poolRecover | none | -
+ua-cs | poolViewKeyExport | Scaas.Ua.Tests/PoolTests.cs::ViewKeyRows | zether-pool/derivations.json viewKeys
+ua-cs | poolDepositPublic | Scaas.Ua.Tests/PoolTests.cs::ProvingEndToEnd | no list: built, proved under the release keys
+ua-cs | poolDepositHidden | none | -
+ua-cs | poolWithdraw | none | -
+ua-cs | poolRagequit | Scaas.Ua.Tests/PoolTests.cs::ProvingEndToEnd | no list: built, proved under the release keys, the proof verified
+ua-cs | poolCustodyAttest | Scaas.Ua.Tests/PoolTests.cs::CustodyAttestRows | zether-pool/typed.json custody.attesting [refusals]
+ua-cs | test-only library: sealed delivery | Scaas.Ua.Tests/PoolTests.cs::DeliverySecretRows | zether-pool/delivery.json sealing.rows
+ua-cs | test-only library: openings | Scaas.Ua.Tests/PoolTests.cs::DeliverySecretRows | zether-pool/delivery.json sealing.openings [refusals]
+ua-cs | test-only library: view key, malformed | Scaas.Ua.Tests/PoolTests.cs::DerivationSecretRows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-cs | test-only library: derived secrets | Scaas.Ua.Tests/PoolTests.cs::DerivationSecretRows | zether-pool/derivations.json, the secret values
+ua-cs | test-only library: entry: withdraw | Scaas.Ua.Tests/PoolTests.cs::EntryRows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-cs | test-only library: entry: hidden deposit | Scaas.Ua.Tests/PoolTests.cs::EntryRows | zether-pool/entries.json, one row
+ua-cs | test-only library: entry: ragequit | Scaas.Ua.Tests/PoolTests.cs::EntryRows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-cs | payment KEM key | Scaas.Ua.Tests/PoolTests.cs::DerivationRows | zether-pool/derivations.json paymentKem
+ua-cs | registration arguments | Scaas.Ua.Tests/PoolTests.cs::RegistrationCalldataRows | ua/portable.json registrationCalldata
+ua-cs | the class (b) digest door | Scaas.Ua.Tests/PoolTests.cs::ClassBRoutesRefuseThePoolPurpose | no list: PURPOSE_ZETHER_POOL refused
+ua-cs | the command list | Scaas.Ua.Tests/PoolTests.cs::CommandsAreTheFacadeList | cmd.rs POOL_COMMANDS
+ua-py | poolTypeString | tests/test_pool.py::test_typehashes | zether-pool/typed.json typehashes
+ua-py | poolTypedDepositHidden | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedDepositPublic | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedWithdraw | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedWithdrawHidden | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedRagequit | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedAspRoot | tests/test_pool.py::test_digest_rows | zether-pool/typed.json rows
+ua-py | poolTypedExclude | tests/test_pool.py::test_exclusion_row | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-py | poolTypedCustody | tests/test_pool.py::test_custody_rows | zether-pool/typed.json custody.rows
+ua-py | poolTypedCustodyDeposit | tests/test_pool.py::test_custody_deposit_record_rows | zether-pool/typed.json custody (the role-1 records)
+ua-py | poolPaymentKemRecord | tests/test_pool.py::test_payment_record_rows | ua/payment_request.json kemRecords
+ua-py | poolPaymentRequestRecord | tests/test_pool.py::test_payment_record_rows | ua/payment_request.json rows
+ua-py | poolNoteTree | none | -
+ua-py | poolAssociationTree | none | -
+ua-py | poolAspTree | tests/test_pool.py::test_asp_rows | zether-pool/trees.json asp.rows [refusals]
+ua-py | poolAssociationLeaf | none | -
+ua-py | poolPathRoot | none | -
+ua-py | poolDepositLeaf | none | -
+ua-py | poolRequestCheck | tests/test_pool.py::test_request_rows | zether-pool/delivery.json sealing.requests [refusals]
+ua-py | poolResendCheck | tests/test_pool.py::test_resend_rows | zether-pool/delivery.json sealing.resends [refusals]
+ua-py | poolPublishedRequestCheck | tests/test_pool.py::test_published_request_rows | ua/payment_request_state.json rows [refusals]
+ua-py | poolKeyDigest | tests/test_pool.py::test_key_digests | zether-pool/keys-release.json
+ua-py | poolVerifyRagequit | tests/test_pool.py::test_release_ragequits_accepted | zether-pool/proofs-release.json rows
+ua-py | poolCustodyCheck | tests/test_pool.py::test_custody_check_rows | zether-pool/typed.json custody.checks [refusals]
+ua-py | poolCosignDepositPublic | none | -
+ua-py | poolSignRagequit | none | -
+ua-py | poolSignAspRoot | none | -
+ua-py | poolSignExclude | none | -
+ua-py | poolSignGroupKemRecord | none | -
+ua-py | poolSignGroupRequest | none | -
+ua-py | poolCosignPaymentRequest | none | -
+ua-py | poolSignPaymentKemRecord | none | -
+ua-py | zetherPoolLinkRead | none | -
+ua-py | zetherPoolDepositRead | none | -
+ua-py | poolViewKeyImport | tests/test_pool.py::test_view_key_import_rows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-py | poolAddress | tests/test_pool.py::test_address_rows | zether-pool/derivations.json seeds
+ua-py | poolIssueRequest | none | -
+ua-py | poolSignPaymentRequest | none | -
+ua-py | poolSealDelivery | none | -
+ua-py | poolDummyDelivery | none | -
+ua-py | poolOpenDelivery | tests/test_pool.py::test_control_request_and_open | zether-pool/delivery.json sealing.control
+ua-py | poolKeptRead | none | -
+ua-py | poolSealRecord | none | -
+ua-py | poolOpenRecord | none | -
+ua-py | poolOutgoingName | none | -
+ua-py | poolScan | tests/test_pool.py::test_every_page_set | zether-pool/state.json
+ua-py | poolImport | none | -
+ua-py | poolResend | none | -
+ua-py | poolRecover | none | -
+ua-py | poolViewKeyExport | tests/test_pool.py::test_view_key_rows | zether-pool/derivations.json viewKeys
+ua-py | poolDepositPublic | tests/test_pool.py::test_proving_end_to_end | no list: built, proved under the release keys
+ua-py | poolDepositHidden | none | -
+ua-py | poolWithdraw | none | -
+ua-py | poolRagequit | tests/test_pool.py::test_proving_end_to_end | no list: built, proved under the release keys, the proof verified
+ua-py | poolCustodyAttest | tests/test_pool.py::test_attesting_rows | zether-pool/typed.json custody.attesting [refusals]
+ua-py | test-only library: sealed delivery | tests/test_pool.py::test_sealed_rows | zether-pool/delivery.json sealing.rows
+ua-py | test-only library: openings | tests/test_pool.py::test_opening_rows | zether-pool/delivery.json sealing.openings [refusals]
+ua-py | test-only library: view key, malformed | tests/test_pool.py::test_view_key_malformed_rows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-py | test-only library: derived secrets | tests/test_pool.py::test_seed_rows | zether-pool/derivations.json, the secret values
+ua-py | test-only library: entry: withdraw | tests/test_pool.py::test_withdraw_rows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-py | test-only library: entry: hidden deposit | tests/test_pool.py::test_deposit_hidden_row | zether-pool/entries.json, one row
+ua-py | test-only library: entry: ragequit | tests/test_pool.py::test_ragequit_rows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-py | payment KEM key | tests/test_pool.py::test_payment_kem_rows | zether-pool/derivations.json paymentKem
+ua-py | registration arguments | tests/test_pool.py::test_registration_calldata_rows | ua/portable.json registrationCalldata
+ua-py | the class (b) digest door | tests/test_pool.py::test_class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
+ua-py | the command list | tests/test_pool.py::test_pool_commands_are_the_facade_list | cmd.rs POOL_COMMANDS
+ua-go | poolTypeString | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json typehashes
+ua-go | poolTypedDepositHidden | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedDepositPublic | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedWithdraw | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedWithdrawHidden | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedRagequit | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedAspRoot | wallet/pool_test.go::TestPoolTypedRows | zether-pool/typed.json rows
+ua-go | poolTypedExclude | wallet/pool_test.go::TestPoolTypedRows | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-go | poolTypedCustody | wallet/pool_test.go::TestPoolCustodyRows | zether-pool/typed.json custody.rows
+ua-go | poolTypedCustodyDeposit | wallet/pool_test.go::TestPoolCustodyRows | zether-pool/typed.json custody (the role-1 records)
+ua-go | poolPaymentKemRecord | wallet/pool_test.go::TestPoolPaymentRows | ua/payment_request.json kemRecords
+ua-go | poolPaymentRequestRecord | wallet/pool_test.go::TestPoolPaymentRows | ua/payment_request.json rows
+ua-go | poolNoteTree | none | -
+ua-go | poolAssociationTree | none | -
+ua-go | poolAspTree | wallet/pool_test.go::TestPoolAspRows | zether-pool/trees.json asp.rows [refusals]
+ua-go | poolAssociationLeaf | none | -
+ua-go | poolPathRoot | none | -
+ua-go | poolDepositLeaf | none | -
+ua-go | poolRequestCheck | wallet/pool_test.go::TestPoolDeliveryRows | zether-pool/delivery.json sealing.requests [refusals]
+ua-go | poolResendCheck | wallet/pool_test.go::TestPoolDeliveryRows | zether-pool/delivery.json sealing.resends [refusals]
+ua-go | poolPublishedRequestCheck | wallet/pool_test.go::TestPoolPaymentRows | ua/payment_request_state.json rows [refusals]
+ua-go | poolKeyDigest | wallet/pool_test.go::TestPoolReleaseProofs | zether-pool/keys-release.json
+ua-go | poolVerifyRagequit | wallet/pool_test.go::TestPoolReleaseProofs | zether-pool/proofs-release.json rows
+ua-go | poolCustodyCheck | wallet/pool_test.go::TestPoolCustodyRows | zether-pool/typed.json custody.checks [refusals]
+ua-go | poolCosignDepositPublic | none | -
+ua-go | poolSignRagequit | none | -
+ua-go | poolSignAspRoot | none | -
+ua-go | poolSignExclude | none | -
+ua-go | poolSignGroupKemRecord | none | -
+ua-go | poolSignGroupRequest | none | -
+ua-go | poolCosignPaymentRequest | none | -
+ua-go | poolSignPaymentKemRecord | none | -
+ua-go | zetherPoolLinkRead | none | -
+ua-go | zetherPoolDepositRead | none | -
+ua-go | poolViewKeyImport | wallet/pool_test.go::TestPoolViewKeyRows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-go | poolAddress | wallet/pool_test.go::TestPoolDerivationRows | zether-pool/derivations.json seeds
+ua-go | poolIssueRequest | none | -
+ua-go | poolSignPaymentRequest | none | -
+ua-go | poolSealDelivery | none | -
+ua-go | poolDummyDelivery | none | -
+ua-go | poolOpenDelivery | wallet/pool_test.go::TestPoolDeliveryRows | zether-pool/delivery.json sealing.control
+ua-go | poolKeptRead | none | -
+ua-go | poolSealRecord | none | -
+ua-go | poolOpenRecord | none | -
+ua-go | poolOutgoingName | none | -
+ua-go | poolScan | wallet/pool_test.go::TestPoolStateRead | zether-pool/state.json
+ua-go | poolImport | none | -
+ua-go | poolResend | none | -
+ua-go | poolRecover | none | -
+ua-go | poolViewKeyExport | wallet/pool_test.go::TestPoolViewKeyRows | zether-pool/derivations.json viewKeys
+ua-go | poolDepositPublic | wallet/pool_test.go::TestPoolProvingEndToEnd | no list: built, proved under the release keys
+ua-go | poolDepositHidden | none | -
+ua-go | poolWithdraw | none | -
+ua-go | poolRagequit | wallet/pool_test.go::TestPoolProvingEndToEnd | no list: built, proved under the release keys, the proof verified
+ua-go | poolCustodyAttest | wallet/pool_test.go::TestPoolCustodyAttestRows | zether-pool/typed.json custody.attesting [refusals]
+ua-go | test-only library: sealed delivery | wallet/pool_test.go::TestPoolDeliverySecretRows | zether-pool/delivery.json sealing.rows
+ua-go | test-only library: openings | wallet/pool_test.go::TestPoolDeliverySecretRows | zether-pool/delivery.json sealing.openings [refusals]
+ua-go | test-only library: view key, malformed | wallet/pool_test.go::TestPoolDerivationSecretRows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-go | test-only library: derived secrets | wallet/pool_test.go::TestPoolDerivationSecretRows | zether-pool/derivations.json, the secret values
+ua-go | test-only library: entry: withdraw | wallet/pool_test.go::TestPoolEntryRows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-go | test-only library: entry: hidden deposit | wallet/pool_test.go::TestPoolEntryRows | zether-pool/entries.json, one row
+ua-go | test-only library: entry: ragequit | wallet/pool_test.go::TestPoolEntryRows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-go | payment KEM key | wallet/pool_test.go::TestPoolDerivationRows | zether-pool/derivations.json paymentKem
+ua-go | registration arguments | wallet/pool_test.go::TestPoolRegistrationCalldataRows | ua/portable.json registrationCalldata
+ua-go | the class (b) digest door | wallet/pool_test.go::TestPoolClassBRoutesRefuseThePoolPurpose | no list: PURPOSE_ZETHER_POOL refused
+ua-go | the command list | wallet/pool_test.go::TestPoolCommandsAreTheFacadeList | cmd.rs POOL_COMMANDS
+ua-dart | poolTypeString | test/pool_test.dart::typed_rows | zether-pool/typed.json typehashes
+ua-dart | poolTypedDepositHidden | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedDepositPublic | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedWithdraw | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedWithdrawHidden | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedRagequit | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedAspRoot | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart | poolTypedExclude | test/pool_test.dart::exclusion_row | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-dart | poolTypedCustody | test/pool_test.dart::custody_rows | zether-pool/typed.json custody.rows
+ua-dart | poolTypedCustodyDeposit | test/pool_test.dart::custody_rows | zether-pool/typed.json custody (the role-1 records)
+ua-dart | poolPaymentKemRecord | test/pool_test.dart::payment_record_digests_built_in_dart | ua/payment_request.json kemRecords
+ua-dart | poolPaymentRequestRecord | test/pool_test.dart::payment_record_digests_built_in_dart | ua/payment_request.json rows
+ua-dart | poolNoteTree | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolAssociationTree | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolAspTree | no entry point (no secret in Dart; ua-dart-frb: asp_rows) | zether-pool/trees.json asp.rows [refusals]
+ua-dart | poolAssociationLeaf | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolPathRoot | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolDepositLeaf | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolRequestCheck | no entry point (no secret in Dart; ua-dart-frb: delivery_rows) | zether-pool/delivery.json sealing.requests [refusals]
+ua-dart | poolResendCheck | no entry point (no secret in Dart; ua-dart-frb: delivery_rows) | zether-pool/delivery.json sealing.resends [refusals]
+ua-dart | poolPublishedRequestCheck | no entry point (no secret in Dart; ua-dart-frb: payment_rows) | ua/payment_request_state.json rows [refusals]
+ua-dart | poolKeyDigest | no entry point (no secret in Dart; ua-dart-frb: release_proofs) | zether-pool/keys-release.json
+ua-dart | poolVerifyRagequit | no entry point (no secret in Dart; ua-dart-frb: release_proofs) | zether-pool/proofs-release.json rows
+ua-dart | poolCustodyCheck | no entry point (no secret in Dart; ua-dart-frb: custody_rows) | zether-pool/typed.json custody.checks [refusals]
+ua-dart | poolCosignDepositPublic | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignRagequit | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignAspRoot | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignExclude | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSignGroupKemRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignGroupRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolCosignPaymentRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignPaymentKemRecord | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | zetherPoolLinkRead | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | zetherPoolDepositRead | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolViewKeyImport | no entry point (no secret in Dart; ua-dart-frb: view_key_rows) | zether-pool/derivations.json viewKeyImport [refusals]
+ua-dart | poolAddress | no entry point (no secret in Dart; ua-dart-frb: derivation_rows) | zether-pool/derivations.json seeds
+ua-dart | poolIssueRequest | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSignPaymentRequest | no entry point (no secret in Dart; ua-dart-frb: signing_path) | no list: the signature over the digest ua-dart builds
+ua-dart | poolSealDelivery | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolDummyDelivery | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolOpenDelivery | no entry point (no secret in Dart; ua-dart-frb: delivery_rows) | zether-pool/delivery.json sealing.control
+ua-dart | poolKeptRead | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolSealRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolOpenRecord | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolOutgoingName | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolScan | no entry point (no secret in Dart; ua-dart-frb: state_read) | zether-pool/state.json
+ua-dart | poolImport | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolResend | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolRecover | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolViewKeyExport | no entry point (no secret in Dart; ua-dart-frb: view_key_rows) | zether-pool/derivations.json viewKeys
+ua-dart | poolDepositPublic | no entry point (no secret in Dart; ua-dart-frb: proving_end_to_end) | no list: built, proved under the release keys
+ua-dart | poolDepositHidden | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolWithdraw | no entry point (no secret in Dart; ua-dart-frb: none) | -
+ua-dart | poolRagequit | no entry point (no secret in Dart; ua-dart-frb: proving_end_to_end) | no list: built, proved under the release keys, the proof verified
+ua-dart | poolCustodyAttest | no entry point (no secret in Dart; ua-dart-frb: custody_attest_rows) | zether-pool/typed.json custody.attesting [refusals]
+ua-dart | test-only library: sealed delivery | no entry point (no secret in Dart; ua-dart-frb: delivery_secret_rows) | zether-pool/delivery.json sealing.rows
+ua-dart | test-only library: openings | no entry point (no secret in Dart; ua-dart-frb: delivery_secret_rows) | zether-pool/delivery.json sealing.openings [refusals]
+ua-dart | test-only library: view key, malformed | no entry point (no secret in Dart; ua-dart-frb: derivation_secret_rows) | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-dart | test-only library: derived secrets | no entry point (no secret in Dart; ua-dart-frb: derivation_secret_rows) | zether-pool/derivations.json, the secret values
+ua-dart | test-only library: entry: withdraw | no entry point (no secret in Dart; ua-dart-frb: entry_rows) | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-dart | test-only library: entry: hidden deposit | no entry point (no secret in Dart; ua-dart-frb: entry_rows) | zether-pool/entries.json, one row
+ua-dart | test-only library: entry: ragequit | no entry point (no secret in Dart; ua-dart-frb: entry_rows) | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-dart | payment KEM key | no entry point (no secret in Dart; ua-dart-frb: derivation_rows) | zether-pool/derivations.json paymentKem
+ua-dart | registration arguments | no entry point (no secret in Dart; ua-dart-frb: registration_calldata_rows) | ua/portable.json registrationCalldata
+ua-dart | the class (b) digest door | no entry point (no secret in Dart; ua-dart-frb: class_b_routes_refuse_the_pool_purpose) | no list: PURPOSE_ZETHER_POOL refused
+ua-dart | the command list | no entry point (no secret in Dart; ua-dart-frb: commands_are_the_facade_list) | cmd.rs POOL_COMMANDS
+ua-dart | display check | test/pool_test.dart::display_rows | no list: ZAP-0075 per row
+ua-dart | no secret in the package | test/pool_test.dart::dart_holds_no_secret | no list: the exported names
+ua-dart-frb | poolTypeString | test/pool_test.dart::typed_rows | zether-pool/typed.json typehashes
+ua-dart-frb | poolTypedDepositHidden | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedDepositPublic | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedWithdraw | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedWithdrawHidden | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedRagequit | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedAspRoot | test/pool_test.dart::typed_rows | zether-pool/typed.json rows
+ua-dart-frb | poolTypedExclude | test/pool_test.dart::typed_rows | typed/typed_ops.json ops.UAZetherPoolExclude
+ua-dart-frb | poolTypedCustody | test/pool_test.dart::custody_rows | zether-pool/typed.json custody.rows
+ua-dart-frb | poolTypedCustodyDeposit | test/pool_test.dart::custody_rows | zether-pool/typed.json custody (the role-1 records)
+ua-dart-frb | poolPaymentKemRecord | test/pool_test.dart::payment_rows | ua/payment_request.json kemRecords
+ua-dart-frb | poolPaymentRequestRecord | test/pool_test.dart::payment_rows | ua/payment_request.json rows
+ua-dart-frb | poolNoteTree | none | -
+ua-dart-frb | poolAssociationTree | none | -
+ua-dart-frb | poolAspTree | test/pool_test.dart::asp_rows | zether-pool/trees.json asp.rows [refusals]
+ua-dart-frb | poolAssociationLeaf | none | -
+ua-dart-frb | poolPathRoot | none | -
+ua-dart-frb | poolDepositLeaf | none | -
+ua-dart-frb | poolRequestCheck | test/pool_test.dart::delivery_rows | zether-pool/delivery.json sealing.requests [refusals]
+ua-dart-frb | poolResendCheck | test/pool_test.dart::delivery_rows | zether-pool/delivery.json sealing.resends [refusals]
+ua-dart-frb | poolPublishedRequestCheck | test/pool_test.dart::payment_rows | ua/payment_request_state.json rows [refusals]
+ua-dart-frb | poolKeyDigest | test/pool_test.dart::release_proofs | zether-pool/keys-release.json
+ua-dart-frb | poolVerifyRagequit | test/pool_test.dart::release_proofs | zether-pool/proofs-release.json rows
+ua-dart-frb | poolCustodyCheck | test/pool_test.dart::custody_rows | zether-pool/typed.json custody.checks [refusals]
+ua-dart-frb | poolCosignDepositPublic | none | -
+ua-dart-frb | poolSignRagequit | test/pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignAspRoot | test/pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignExclude | test/pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSignGroupKemRecord | none | -
+ua-dart-frb | poolSignGroupRequest | none | -
+ua-dart-frb | poolCosignPaymentRequest | none | -
+ua-dart-frb | poolSignPaymentKemRecord | test/pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | zetherPoolLinkRead | none | -
+ua-dart-frb | zetherPoolDepositRead | none | -
+ua-dart-frb | poolViewKeyImport | test/pool_test.dart::view_key_rows | zether-pool/derivations.json viewKeyImport [refusals]
+ua-dart-frb | poolAddress | test/pool_test.dart::derivation_rows | zether-pool/derivations.json seeds
+ua-dart-frb | poolIssueRequest | none | -
+ua-dart-frb | poolSignPaymentRequest | test/pool_test.dart::signing_path | no list: the signature over the digest ua-dart builds
+ua-dart-frb | poolSealDelivery | none | -
+ua-dart-frb | poolDummyDelivery | none | -
+ua-dart-frb | poolOpenDelivery | test/pool_test.dart::delivery_rows | zether-pool/delivery.json sealing.control
+ua-dart-frb | poolKeptRead | none | -
+ua-dart-frb | poolSealRecord | none | -
+ua-dart-frb | poolOpenRecord | none | -
+ua-dart-frb | poolOutgoingName | none | -
+ua-dart-frb | poolScan | test/pool_test.dart::state_read | zether-pool/state.json
+ua-dart-frb | poolImport | none | -
+ua-dart-frb | poolResend | none | -
+ua-dart-frb | poolRecover | none | -
+ua-dart-frb | poolViewKeyExport | test/pool_test.dart::view_key_rows | zether-pool/derivations.json viewKeys
+ua-dart-frb | poolDepositPublic | test/pool_test.dart::proving_end_to_end | no list: built, proved under the release keys
+ua-dart-frb | poolDepositHidden | none | -
+ua-dart-frb | poolWithdraw | none | -
+ua-dart-frb | poolRagequit | test/pool_test.dart::proving_end_to_end | no list: built, proved under the release keys, the proof verified
+ua-dart-frb | poolCustodyAttest | test/pool_test.dart::custody_attest_rows | zether-pool/typed.json custody.attesting [refusals]
+ua-dart-frb | test-only library: sealed delivery | test/pool_test.dart::delivery_secret_rows | zether-pool/delivery.json sealing.rows
+ua-dart-frb | test-only library: openings | test/pool_test.dart::delivery_secret_rows | zether-pool/delivery.json sealing.openings [refusals]
+ua-dart-frb | test-only library: view key, malformed | test/pool_test.dart::derivation_secret_rows | zether-pool/derivations.json viewKeyMalformed [refusals]
+ua-dart-frb | test-only library: derived secrets | test/pool_test.dart::derivation_secret_rows | zether-pool/derivations.json, the secret values
+ua-dart-frb | test-only library: entry: withdraw | test/pool_test.dart::entry_rows | zether-pool/{withdraw,link,hidden,asp,exclude,integrated}-entries.json, one row each
+ua-dart-frb | test-only library: entry: hidden deposit | test/pool_test.dart::entry_rows | zether-pool/entries.json, one row
+ua-dart-frb | test-only library: entry: ragequit | test/pool_test.dart::entry_rows | zether-pool/{ragequit,exclude-ragequit}-entries.json, one row each
+ua-dart-frb | payment KEM key | test/pool_test.dart::derivation_rows | zether-pool/derivations.json paymentKem
+ua-dart-frb | registration arguments | test/pool_test.dart::registration_calldata_rows | ua/portable.json registrationCalldata
+ua-dart-frb | the class (b) digest door | test/pool_test.dart::class_b_routes_refuse_the_pool_purpose | no list: PURPOSE_ZETHER_POOL refused
+ua-dart-frb | the command list | test/pool_test.dart::commands_are_the_facade_list | cmd.rs POOL_COMMANDS

@@ -6,7 +6,7 @@
 //! binary targets have no depth: `sealed` one byte short of its tag, `kem_pk` scheme 2 and 1,602 bytes, `mnemonic` past 1 KiB
 //! and 24 words. T12: the container open's JSON inputs (`expect_json`, `accepted_json`: 16 KiB, depth 4; `members_json`: 512 KiB,
 //! depth 4, owner 2026-11-06) and
-//! the `UASig` request (64 KiB, depth 6) of the C ABI. T14: the Zether command (1 MiB, depth 8) and cache box (2 MiB, depth 1). T15: the PQZ command (1 MiB, depth 8) and
+//! the `UASig` request (64 KiB, depth 6) of the C ABI. T14: the Zether command (1 MiB, depth 8) and cache box (2 MiB, depth 1). T15: the PQZ command (4 MiB, depth 8) and
 //! cache box (2 MiB, depth 1). UNAUDITED.
 use scaas_ua::wallet::{
     bounded, kem_encaps, vectors_backup_payload, AcceptedJson, ContainerExpectJson, CurrentJson,

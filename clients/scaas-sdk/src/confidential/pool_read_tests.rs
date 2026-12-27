@@ -628,6 +628,43 @@ async fn code_of_another_length_is_a_failed_read() {
     }
 }
 
+/// ZAP-0078's Change of 2026-12-27, on public words alone and on every spend record alike: a change at or below the one of the
+/// record before it, or below the leaves of the reads before this one, is a failed read (the contract appends each change
+/// above every leaf there is). The control: one moved within its gap, which no public word contradicts, is taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn change_not_above_the_one_before_is_a_failed_read() {
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "unspent", None).await;
+    let zero = Cursor::default();
+    let kept = final_pages(&s, "local", &token, &zero).await.unwrap();
+    let kept = kept.cursor();
+    set_words(&c, h, "full");
+    for (from, i, to, taken) in [
+        (&zero, 1, 3, false),
+        (&zero, 1, 2, false),
+        (&zero, 1, 4, true),
+        (&kept, 0, kept.tree.next - 1, false),
+        (&kept, 0, kept.tree.next, true),
+        (&zero, 0, 0, true),
+    ] {
+        let nf = get(&c, &token, &keyed("spends[U]", &be(i)));
+        let slot = keyed("nullifiers[V]", &nf);
+        let was = get(&c, &token, &slot);
+        let mut rec = was;
+        rec[27..31].copy_from_slice(&u32::try_from(to).unwrap().to_be_bytes());
+        put(&c, &token, &slot, &rec);
+        let got = final_pages(&s, "local", &token, from).await;
+        match got {
+            Ok(_) => assert!(taken, "record {i} at {to}: taken"),
+            Err(e) => assert!(
+                !taken && failed_read(&e, scaas_rpc::FailureKind::AnswerMalformed),
+                "record {i} at {to}: {e:?}"
+            ),
+        }
+        put(&c, &token, &slot, &was);
+    }
+}
+
 /// ZAP-0056 "Privacy": a read asks exactly the counters, the ring and every position from the reader's last one to the
 /// end, and no view; a second read from the cursor asks no leaf and no record already read.
 #[tokio::test(flavor = "multi_thread")]

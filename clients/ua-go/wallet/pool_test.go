@@ -263,7 +263,7 @@ func TestPoolCommandsAreTheFacadeList(t *testing.T) {
 		}
 	}
 	eq(t, "the list", got, names)
-	eq(t, "count", len(names), 54)
+	eq(t, "count", len(names), 55)
 }
 
 func TestPoolRefusalsAtTheDoor(t *testing.T) {

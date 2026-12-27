@@ -134,7 +134,7 @@ One line each; the reasoning is in the research note's section named.
 | R25 | `minAmt` is set by the holder of bit 23 `TAX`: one value per token, on `N`, separate from the tax classes, changeable; a decrease at once, a raise after the notice period; 0 at creation; `minAmt ≤ maxShielded`. Its purpose: a relayer that takes a hidden percentage fee knows the least it receives, `⌊p_min·minAmt / 10^6⌋`, without reading the price. `ConfidentialConfig` is unchanged from the built one. Word 7 and row (M) are unchanged (owner 2026-12-22; it replaces R6) | PTX-0005 |
 | R26 | `ua-rs` supports both member routes. It gains a checked member call beside `sign_member` (typed data and its `Expect`, the slot's structure path, the message built inside), which the SDK and our apps use. The opaque member call stays as it is: no marker, no default-off, no API or ABI change; blind member signing through `ua-rs` is allowed, the caller being responsible, and that it can sign a taxed struct unseen is accepted. A general rule with its own entry, additive work before the freeze (owner 2026-12-22; it answers O11) | PTX-0042, PTX-0044, [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md) |
 | R27 | The builder checks the registration evidence of each key itself before it encrypts, and a wallet may cache public keys of all three kinds: signing keys (UA verification keys), KEM keys (opening and payment KEM keys) and encryption keys (PQZ keys). One rule: the immutable bytes and the result of their check are cached; assignments, current versions, revocation and `paymentKemLatest` are read fresh at each build. A cached success is scoped to the registration message (the chain included), the proof-system id, the key hash and the stored proof hash, and the current evidence is compared at every build. An entry is written only after the full check and belongs to one chain and one registry. An `msig`'s member list and version are read fresh. Secret keys are never in this cache (owner 2026-12-22; it answers O12) | PTX-0043, PTX-0033 |
-| R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) | PTX-0034 |
+| R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) **Changed (owner 2026-12-27; SPECIFIED, nothing built):** the option is removed; the fee of every landing comes from state by the verifier fee's version ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)) | PTX-0034 |
 | R29 | The contract never sees or checks a seller's request: the class follows the goods, so it comes from the seller's invoice, off chain. Removed from the contract, the node, the verifier service and the statement side: `PqzTaxRequest` as a call argument, its typehash and its purpose on chain, `TaxRequestRequired`, `TaxRequestMismatch` and the other request refusals, with their gas, vectors and tests. The buyer names a live class of the token in its own signed words, and the entry checks that the class is live and that the tax meets it. Whoever holds the signed payment and its verdict can land it. The invoice is off chain: the token, the seller's UA, the price, the class, `payNo` with its salt or `payId`, an expiry; the seller's signature on it is an option, verified by the buyer's wallet when present, and an unsigned invoice is shown as unsigned. The wallet fills in the class from the invoice and shows price, tax, class and fee before it signs; with no invoice the person picks a class from the token's list. The seller compares `taxClass`, the amount and `payNo` with its invoice before it delivers. Accepted: a buyer can land a payment under a lower class than the goods call for; it is public in `taxClass`; the seller refuses delivery; seller and buyer together can still agree on a false class, which a signature would not prevent either. Bit 34 holds the seller's tax account only (owner 2026-12-22; it replaces the second half of R11 and supersedes R19's first half and R20) | PTX-0015, §7.5, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
 | R30 | The invoice states the tax as a rate or as an amount, not as a class id; the class id stays on chain. Two optional fields, at most one present: the rate in ppm (1,000,000 = 100 %, the unit of `setTaxRate`) and the tax amount in the unit and form of the request's `amount`. The wallet maps it to a live class from the build read: a rate to a T1 class at exactly that rate; an amount to every live class whose bounds admit it for that price, T1 included when it is the exact tax. One match is used, several are the person's choice, none is refused by name before anything is built; with neither field, the only live class, else the person chooses (refined by a controller's call: with neither field the wallet says the request states no tax and the person chooses a live class or an untaxed payment, PTX-0015). A class whose rate changed after the invoice was made no longer matches. The seller's optional signature covers the field present. `meta` with `salt` and `pay_no` is the one reference form (controller's call: no `pay_id`) (owner 2026-12-22; it refines R29's invoice) | PTX-0015, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
 | R31 | The wallet reads everything about a payment once, in the one-block build read before the first build, and keeps it with the pending operation. A retry or a rebuild of the same payment uses that record; it reads again only when a value changed (the contract refuses, or the landed state shows it) or the record is lost, and the person confirms what changed. A new payment is a new read. The reads are direct: the wallet reads the counterparty's keys and `msig` state for a payment in progress over the RPC nodes of its choice, and no schedule hides such reads. A read, the first or a repeated one, may ask about several accounts in one batch, which may reduce what the node learns and guarantees nothing: an option of the wallet, with no rule on how many or which. Nothing is built until every item of the read is there: a partial answer is refused by name (`TAX_READ_UNVERIFIED`), with nothing encrypted, proven or sent (owner 2026-12-22; it refines R27's "read fresh at each build") | PTX-0043 |
@@ -629,6 +629,11 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
     the words in force at the read, which a later change, also one later in the landing's block, has replaced.
     A seller that has state only is told the class id and that the terms of the landing were not read; nothing
     is reported as matching from the words in force at the read.
+    **Changed (owner 2026-12-27; SPECIFIED, nothing built):** the words of the landing stay in state by version,
+    the payment records its versions, and the reader and the match take them from there
+    ([PFS-0011](2026-12-27-payment-from-state.md#PFS-0011),
+    [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)); the reader finds the payment from the payee's pending slots,
+    the event only an aid ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)).
   - *The match,* the mapping rule above applied to that one class and those words: a rate invoice matches when
     the words are exactly the rate `tax_rate_ppm`; an amount invoice matches when the opened `N` is the
     invoice's price and the words admit `(N, T)` for the invoice's `T`. A request with neither field states no
@@ -1554,6 +1559,14 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
   debit header and the rule block (640 B on every other op; the field is `bytes`, the event does not change). The
   block's tax and fee words and `minAmt` (word 7) are the token's state at landing, which a later change of a class, of `minAmt` or of a floor replaces,
   and the blob keeps only `taxClass`. A reader tells the two header lengths by the op tag (word 0).
+- **Changed (owner 2026-12-27; SPECIFIED, nothing built).** A payment is found from contract state
+  ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). Every blob a pending slot can name gains an origin before its
+  count byte, so each payee reaches the payment's reference, sender and counter from its slot
+  ([PFS-0003](2026-12-27-payment-from-state.md#PFS-0003), [PFS-0004](2026-12-27-payment-from-state.md#PFS-0004)); the
+  entry's pointer word records the versions of the terms the payment was proven against, and the terms' words of the
+  rebuild below come from state ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010) to
+  [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). `R` does not change. Until that is built this rule describes
+  the contract.
 - **Rebuilding a past taxed statement: the complete inputs.** It is CTR-PQZ-0035's rebuild of a debit with the
   block added; nothing else is needed, and nothing less is enough:
   1. **Header and block** (32 words). `LOG`: the event's `header`. `NONE`: rebuilt as CTR-PQZ-0035 rebuilds a
@@ -1568,6 +1581,11 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
      `verifierFee = fee − txFee`, where `txFee` is `confidentialFee` when the event's `beneficiary` is not 0 and
      else 0 (`confidentialFee` is a creation word without a setter). The two fee floors, `minAmt` and the tax
      words are block words and come from the calldata. Under `LOG` the logged header holds both words.
+     **Changed (owner 2026-12-27; SPECIFIED, nothing built):** the fee of the landing comes from state on every token:
+     `verifierFee` keeps its versions and the entry's pointer word records the one of the landing, so the event is no
+     source and the option below, `proofStore` 2 `NONE_FEE` with `taxedFeeOf`, is removed, its code to `legacy/`
+     ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)). Until that is built the text below describes the
+     contract.
      **In state, as an option of the token** (ruled, R28). `proofStore` gains the value 2 `NONE_FEE`: no proof
      log, as `NONE`, and the taxed entry writes the fee of the landing into state, one word per payment in a
      mapping by `entryRef` appended to `PqzStorage` (`fee` and `verifierFee`, two `uint64`, and a set flag);
@@ -1972,11 +1990,22 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     the wallet learns from a refusal of the contract or of the service (`TaxAccountMismatch`, `TaxTermsMismatch`,
     `FeeFloorMismatch`, `ConfTaxClassRetired`, a key rotation, an auditor replacement) or from the landed state,
     or when the record is lost (a changed fee payee: the next point). The person is shown what changed and confirms
-    before the payment is encrypted anew from the new read. A new payment is a new read. What the record and the
-    payment's rows guarantee across retries, calls made at once and a lost record is
-    [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26): the record is kept
-    sealed under the payment's keyed name, the review writes it and a prepare only takes it, and while an attempt
-    may still land no other one is built.
+    before the payment is encrypted anew from the new read. A new payment is a new read. **One case more** (controller
+    call 2026-12-27; owner: no, the owner may override; SPECIFIED, for a later commit; the rule of
+    [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s case 5, the same class): where the read found no payment
+    KEM version for a UA that an envelope is sealed to and the payment has no operation, the next review makes the
+    whole read again, the same batch in the same requests under this read's own rule, and takes from it the missing
+    KEM versions alone, each with its record and what its signature is checked against. Every other word of the record
+    stays, so a tax account reassigned since keeps its first value, and a payment that has an operation never reads
+    for this case. Still no version: the refusal names the UA that has none and, for a tax account, the ways out: a
+    new payment id, or no envelope to it. A version found is a change: it is shown and waits for the person's
+    confirmation as any reread's. A prepare reads nothing: with a needed version missing from the kept record it is
+    `TaxReadUnconfirmed`. As built the review keeps the record before the envelope's key is checked, so the id stays
+    refused after the payee published a key; `pqz_tax_reread` then `pqz_tax_confirm` opens it, which no refusal and no
+    text says. What the record and the payment's rows guarantee across retries, calls made at once and a lost record
+    is [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26): the record is kept
+    sealed under the payment's keyed name, the review writes it and a prepare only takes it, and while an attempt may
+    still land no other one is built.
   - **A retry through a relayer with another hidden-fee UA is a changed input: one read of that UA's keys,
     and the person's confirmation** (the rule of the Zether routes). The fee payee is the caller's input (above)
     and the record holds the keys of the one it was read for. With a fee leg, a relayer whose fee UA is not in
@@ -2247,7 +2276,7 @@ a bound as the exact tax).
 
 <a id="PTX-0041"></a>**PTX-0041 — Whether a payment fits is decided at send time, from the connected chain's own
 limits; the token never refuses a form for a gas or block reason.** One rule for every form `(S, F, A)`, every
-set, and the envelopes (R14).
+set, and the envelopes (R14). Every other proving `prepare`: [CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042).
 
 - **The token** has no gas, block or set condition on any form: fee modes (c) and (d) are offered on opening tokens
   as on registry-key tokens, and a form that fits no block of one chain today fits a chain or a limit of tomorrow.
@@ -2844,7 +2873,9 @@ O1 to O13 are ruled. R29 and R30 came as rulings, not as answers to a question h
 - **O12. Ruled** (owner 2026-12-22, R27): as applied, with a cache. The builder checks each key's registration
   evidence itself before it encrypts (PTX-0033 step 3); a wallet may cache public keys of all three kinds and
   the result of their check, scoped to what was verified, and reads what can change in the build read of each payment (PTX-0043; once per payment, R31).
-- **O13. Ruled** (owner 2026-12-22, R28): the fee of the landing under `NONE` is stored in state as an option of
-  the token, `proofStore` value 2 under bit 24, off by default; otherwise it comes from the payment's event
-  (PTX-0034). The built debits' rebuild under `NONE` (CTR-PQZ-0035: "the token's … fee") has the same gap after
-  a `setVerifierFee` and is not touched here.
+- **O13. Ruled** (owner 2026-12-22, R28): the fee of the landing under `NONE` is stored in state as an option of the
+  token, `proofStore` value 2 under bit 24, off by default; otherwise it comes from the payment's event (PTX-0034).
+  The built debits' rebuild under `NONE` (CTR-PQZ-0035: "the token's … fee") has the same gap after a `setVerifierFee`
+  and is not touched here. **Changed (owner 2026-12-27):** the option is removed and the fee of a taxed payment's
+  landing comes from state on every token ([PFS-0015](2026-12-27-payment-from-state.md#PFS-0015)); the built debits
+  take their fee word from the fee's rows, the proof deciding ([PFS-0016](2026-12-27-payment-from-state.md#PFS-0016)).

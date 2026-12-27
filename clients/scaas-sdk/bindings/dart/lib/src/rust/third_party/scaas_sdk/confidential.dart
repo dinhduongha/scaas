@@ -3,13 +3,27 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../../api.dart';
+import '../../api/user_profile.dart';
 import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'account/msig.dart';
+import 'confidential/pool_audit.dart';
+import 'confidential/pool_custody.dart';
+import 'confidential/pool_dedications.dart';
+import 'confidential/pool_deposit.dart';
+import 'confidential/pool_notes.dart';
+import 'confidential/pool_ragequit.dart';
+import 'confidential/pool_receive.dart';
+import 'confidential/pool_tax.dart';
+import 'confidential/pool_view.dart';
+import 'confidential/pool_withdraw.dart';
+import 'confidential/receive.dart';
 
 import 'dart:convert';
 
 import 'error.dart';
+import 'events.dart';
 import 'op.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -228,6 +242,372 @@ abstract class Confidential implements RustOpaqueInterface {
   /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
   /// `validUntil`); nothing is attached then.
   Future<Object?> requestVerdict({required PqzVerdictRequest r});
+
+  /// The pool of `r`'s token as its auditor sees it, from position 0 at a final block: every deposit and spend in order.
+  /// A failed read fails the scan with nothing recovered; a record the auditor's key does not read is `Refused` at its
+  /// position. `Argument`: a table or a bound of a size there is none of; `WalletLocked`; the read's own refusals.
+  Future<ZetherAnonAudit> zetherAnonAuditScan({
+    required ZetherAnonAuditRequest r,
+  });
+
+  /// A member of an `msig` attests a record its own seed built (ZAP-0053, ZAP-0075): off chain, for the cosigners. Without
+  /// `confirmed` nothing is signed and the answer is what to show the member; with it, the same text handed back, the
+  /// attestation too. The member alone withdraws and recovers what the record leads to, with its own seed. `Argument`,
+  /// nothing signed: a record this seed did not build, a `confirmed` that is not the text shown, a key `ua-rs` does not
+  /// hold; `AnonTierRefused`: on a view key `from`; `LeafMismatch`: a deposit whose stated leaf is not its fields'.
+  Future<ZetherAnonCustodyAttested> zetherAnonCustodyAttest({
+    required ZetherAnonCustodyAttest req,
+    ArcZetherAnonViewKey? from,
+  });
+
+  /// A cosigner's check of an attestation before it approves the record (ZAP-0077): the `msig`, its members and their keys
+  /// read from the registry at one final block, never the caller's. The answer names the attesting member, or none (the
+  /// version's member is not verified: nothing may be approved), and who can spend, recover and ragequit. On a view key
+  /// `from` it reads no kept approval, so a published request's member is not verified there. `CustodyAttestationRefused`:
+  /// the signature, the member, the `msig`, the role or the record is another than asked; `AnonTierRefused`: `approve` on a
+  /// view key; `Argument`: no `msig` of that id, `approve` of another record than a payment KEM version; `LeafMismatch`.
+  Future<ZetherAnonCustody> zetherAnonCustodyCheck({
+    required ZetherAnonCustodyCheck req,
+    ArcZetherAnonViewKey? from,
+  });
+
+  /// Confirms the dedications of `req`'s UA (ZAP-0077, ZAP-0087), `entries` as the user was shown them: a version the
+  /// registries list and no entry names is a shared one. `Argument`: an entry that does not hold, 1,025 of them.
+  Future<ZetherAnonVersions> zetherAnonDedicationsConfirm({
+    required AnonReceiveRequest req,
+    required List<AnonDedication> entries,
+  });
+
+  /// Prepares a hidden deposit (ZAP-0077): proved and signed here once every read is made; the reference string must be
+  /// loaded (`PoolTranscript`). `Argument`: other terms than the confirmed ones, a gateway whose payee or fee is not the
+  /// confirmed one, an auditor choice the token's mode refuses, a balance below the amount and the fee. With `own_account` it is built
+  /// for that account once `own_link` names it (`ConfirmationMissing`: nothing read or proved), with no beneficiary and no fee, no
+  /// gateway asked, and `submit` sends it from there alone. `SubmitPathNone`: no gateway takes it and no own account was chosen.
+  Future<ArcPrepared> zetherAnonDepositHidden({
+    required ZetherAnonDepositHidden req,
+  });
+
+  /// Builds a group's public deposit on this member's wallet (ZAP-0053), for the group's members to sign: `req.key` the
+  /// group's (`KeyRef::Msig`, `KeyRef::BlsMulti`), `req.group` and `req.attestation` absent. Nothing is signed or sent.
+  /// What a payment needs later is sealed into this wallet's store first. Every signer, this one too, then prepares with
+  /// [`Self::zether_anon_deposit_public`] over the same fields and this answer; on an `msig` this member attests it
+  /// ([`Self::zether_anon_custody_attest`]) before that. `builder`: how this participant of a group-key UA calls itself, at
+  /// most 64 printed characters. `ConfirmationMissing`, before any read, until the person was told (`told`) that this
+  /// wallet's seed alone will hold and recover the note and alone withdraws a deposit for the group itself.
+  /// `AnonTierRefused`: on a view key `from`; `KindUnavailable`: a MuSig2 or FROST group, for which the SDK has no signer;
+  /// `Argument`: a single key, a `builder` on an `msig` or none on a group-key UA.
+  Future<ZetherAnonGroupDeposit> zetherAnonDepositPropose({
+    required ZetherAnonDepositPublic req,
+    String? builder,
+    required bool told,
+    ArcZetherAnonViewKey? from,
+  });
+
+  /// Prepares a public deposit (ZAP-0077): the review names what it reveals, the payee and the label; signed here, in
+  /// memory, and released by `submit`. The deposit is found with its leaf index by the next `zether_anon_scan` after it
+  /// landed. A group's deposit is prepared from what its builder's wallet made (`group`), unsigned: an `msig`'s over the
+  /// builder's `attestation`, its slots signing by [`Op::member_sign`] or at `submit`; a `bls12381-multi` group's by
+  /// [`Op::bls_multi_part`] and [`Op::submit_bls_multi`], its review saying that the builder is not verified.
+  /// The payee's refusals ([`Self::zether_anon_payee_terms`]); `CustodyAttestationRefused`; `LeafMismatch`;
+  /// `PreparedStale`: the group's counter moved past the build's; `KindUnavailable`: a MuSig2 or FROST group, for which the
+  /// SDK has no signer; `Argument`: other terms than the confirmed ones, a dummy record beside a payee, a group's deposit
+  /// without what its builder made, a signer this layer signs no deposit with. The user's own account sends it by its path alone:
+  /// `Op::submit_linked` or `Op::submit_bls_multi_linked`, or `submit` where that account is the depositor.
+  Future<ArcPrepared> zetherAnonDepositPublic({
+    required ZetherAnonDepositPublic req,
+  });
+
+  /// Takes a replacement opening the payer resent off chain (ZAP-0054, ZAP-0077; `opening`: ZAP-0076's resend form as JSON
+  /// text) on the spend handle, checked against the canonical leaf at its position in a scan of `req`: the note merged
+  /// with what the scans hold, its label and its spends followed as a scanned one's. `OpeningRefused`: nothing kept that
+  /// depends on it; else [`Self::zether_anon_scan`]'s errors.
+  Future<ZetherAnonNote> zetherAnonImportOpening({
+    required ZetherAnonScanRequest req,
+    required String opening,
+  });
+
+  /// Loads the reference string the pool's proofs are made with, from the sources the chain profile names, checked against
+  /// its release row; held in memory for the process. Called before the first deposit, withdraw or ragequit: those fetch
+  /// nothing. A second call of the same release fetches nothing. `PoolTranscript`: the chain profile names no source, or
+  /// the file is not the one this build proves with; `EndpointAllFailed`: no source served the release's file.
+  Future<void> zetherAnonLoadReference({required String chain});
+
+  /// The notes and their states as the last scan kept them (ZAP-0078); reads nothing. `PoolIndexRefused`: scan again.
+  Future<ZetherAnonNotes> zetherAnonNotes({required ZetherAnonScanRequest req});
+
+  /// The terms of `payee` for `token` on `chain`, for the person to confirm (ZAP-0075). An off-chain request asks no
+  /// node. `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.
+  Future<AnonPayeeTerms> zetherAnonPayeeTerms({
+    required String chain,
+    required String token,
+    required AnonPayee payee,
+  });
+
+  /// Plans the publication of the payment KEM version `req.version` (ZAP-0077), dedicated to `req.token` or shared:
+  /// version 1 first on a UA without it; with a published or pending request of the token under another version, its
+  /// republication. Nothing is signed. `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `KemKeyNotOwn`,
+  /// `SubmitPathNone`, `WalletLocked`, a read's failure.
+  Future<ArcAnonReceive> zetherAnonPublishKem({
+    required AnonReceiveRequest req,
+  });
+
+  /// Plans the registry's `setPaymentRequest` (ZAP-0077): as [`Self::zether_anon_request`], the request signed and landed
+  /// on the registry, from which anyone pays the UA by its id alone.
+  Future<ArcAnonReceive> zetherAnonPublishRequest({
+    required AnonReceiveRequest req,
+  });
+
+  /// `payee`'s latest published request for `token` (ZAP-0077), verified, as ZAP-0055's named fields in JSON text.
+  /// `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`; a read's failure.
+  Future<String> zetherAnonPublishedRequest({
+    required String chain,
+    required String payee,
+    required String token,
+  });
+
+  /// Prepares the ragequit of an own note (ZAP-0077), its whole live value to the account its deposit came from; proved and
+  /// signed here once the scan is done; the reference string must be loaded (`PoolTranscript`). A change note is exited at its
+  /// own position. `Argument`: no live note by that name, another `value` than its own (nothing proved), several of one label, a note another deposited (its exit is
+  /// the cooperative one), a key that is not the UA's; `SubmitPathNone`: no gateway lists the entry and no own account was chosen,
+  /// the two ways it has. With `own_account` no gateway is asked, and that account sends it: by `Op::submit_linked` on the
+  /// confirmation that names it, by `submit` where the depositor is its native id.
+  Future<ArcPrepared> zetherAnonRagequit({required ZetherAnonRagequit req});
+
+  /// The owner's half of the cooperative exit (ZAP-0022): the proof over the public fields, for the label's depositor to
+  /// sign ([`Self::zether_anon_ragequit_sign`]). The whole note goes to that depositor: `confirmed` are the terms the owner
+  /// was shown, and any others are `Argument`, nothing proved.
+  Future<ZetherAnonRagequitHandoff> zetherAnonRagequitProve({
+    required ZetherAnonRagequitProve req,
+  });
+
+  /// The depositor's half: prepares the entry from the handoff alone. `HandoffMismatch`, before anything is signed: a label
+  /// this UA did not deposit, a leaf the tree does not have, a spent nullifier, another amount than the confirmed one, a
+  /// passed `validUntilBlock`, a proof that does not verify on this device. An `msig`'s and a `bls12381-multi` group's
+  /// signers each prepare from the one handoff, the same operation, and sign it as any other of the group's
+  /// (`Op::member_sign`, `Op::bls_multi_part`). `KindUnavailable`: a MuSig2 or FROST group.
+  Future<ArcPrepared> zetherAnonRagequitSign({
+    required ZetherAnonRagequitSign req,
+  });
+
+  /// Whether the reference string is loaded: whether a proving call can be made.
+  Future<bool> zetherAnonReady();
+
+  /// The next step of the owed call `group` as a plan to show and submit; `None`: it waits still, or its write ended
+  /// without a record and nothing is owed any more.
+  Future<ArcAnonReceive?> zetherAnonReceiveNext({
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  /// The calls of `req`'s UA whose later steps wait; reads nothing from the chain.
+  Future<List<AnonOwed>> zetherAnonReceiveOwed({
+    required AnonReceiveRequest req,
+  });
+
+  /// The quote of the registry write the plan's first step sends; `None`: the step sends nothing.
+  Future<SubmitQuote?> zetherAnonReceiveQuote({required ArcAnonReceive plan});
+
+  /// The next step of the owed call `group` signed and sent on the confirmation this process holds from the call's own
+  /// submit (an unlock within the session). `ConfirmationMissing`: after a restart, the step is planned by
+  /// [`Self::zether_anon_receive_next`], shown and confirmed again.
+  Future<AnonReceived?> zetherAnonReceiveResume({
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  /// Signs and sends the plan's first step, `terms` the plan's own as the user confirmed them; the later steps are owed
+  /// under [`AnonReceived::owed`]. `ConfirmationMissing`: other terms; `PreparedUnknown`: the steps changed since
+  /// the plan was shown, or it was submitted before.
+  Future<AnonReceived> zetherAnonReceiveSubmit({
+    required ArcAnonReceive plan,
+    SubmitQuote? quote,
+    required List<AnonReceiveTerm> terms,
+  });
+
+  /// The gateways a hidden deposit into `token`'s pool may go through, each with its payee and what it is paid there: the
+  /// token's `confidentialFee`, nothing to a zero payee (CTR-ZTH-0005). `SubmitPathNone`: none.
+  Future<List<ZetherAnonRelayer>> zetherAnonRelayers({
+    required String chain,
+    required String token,
+  });
+
+  /// [`Self::zether_anon_scan`] of the whole pool from position 0, whatever the store holds: the read of a fresh wallet. It
+  /// recovers what a scan from a checkpoint leaves out, the details of a taxed payment whose note was found after its spend
+  /// was read ([`ZetherAnonTaxPayment::detail`], ZPX-0012). The same errors.
+  Future<ZetherAnonNotes> zetherAnonReplay({
+    required ZetherAnonScanRequest req,
+  });
+
+  /// Plans a payment request under `req.version` (ZAP-0077): the versions missing first, then the request itself, issued by
+  /// the submit of its step once its version's record is final. As [`Self::zether_anon_publish_kem`]; `Argument`: `k` 0
+  /// or more than 20 above the highest a scanned note of the version used.
+  Future<ArcAnonReceive> zetherAnonRequest({required AnonReceiveRequest req});
+
+  /// The payer's resend of the opening of its payment at the leaf index `position` (ZAP-0054, ZAP-0077): ZAP-0076's
+  /// resend form as JSON text, for any off-chain channel; the SDK sends it nowhere. `Argument`: no payment of this
+  /// wallet kept there; else [`Self::zether_anon_scan`]'s errors.
+  Future<String> zetherAnonResendOpening({
+    required ZetherAnonScanRequest req,
+    required BigInt position,
+  });
+
+  /// Scans the pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (ZAP-0077's
+  /// scanning row, ZAP-0056): the notes and their states (ZAP-0078). `WalletLocked`, `ChainUnknown`,
+  /// `ChainProfileMismatch`, `TokenUncatalogued`, a read's failure; the store's errors by name, nothing committed. A refused
+  /// index of the kept records (`PoolIndexRefused` to every other call) is written again here, from the chain: what the
+  /// chain does not give (the payments' requests, the indices issued) is lost with it.
+  Future<ZetherAnonNotes> zetherAnonScan({required ZetherAnonScanRequest req});
+
+  /// Prepares the taxed payment `r` the person confirmed as [`Self::zether_anon_tax_review`] showed it (`confirm`), proved here
+  /// for its gateway once every read is made; `submit` sends it there, `Op::submit_linked` from the user's own account on the
+  /// confirmation that names it. Reviewed with `own_account`, it is built for that account once `own_link` names it
+  /// (`ConfirmationMissing`: nothing read or proved), with no fee of either kind, no gateway asked, and `submit` sends it from there.
+  /// `TaxReadUnconfirmed`: what would be built is not what was shown, or a new read is due: review
+  /// it again, nothing proven. A retry is the same two calls under the same id: it joins the attempts that may still land.
+  /// `NoFreeRelayer`: each gateway holds one; `LaneCommitted`: one of them read a job of it dead, so the attempts are waited for.
+  /// That call's refusals.
+  Future<ArcPrepared> zetherAnonTaxPay({
+    required ZetherAnonTaxPay r,
+    required String confirm,
+  });
+
+  /// Everything the taxed payment `r` will do, before anything of it is proven: what a payment from a balance shows
+  /// ([`Self::zether_tax_review`]), and of the note's side the public fee with its relayer, the change and whom it pays, what the
+  /// chain will show, and at most how many deposits can have funded it. The first call of a payment id reads the seller's side
+  /// and keeps it sealed; a later one asks nothing about the seller but where that rule asks for a new read. `reported`: a
+  /// refusal a gateway gave that its job does not say. A `warning.deposits` line: the wallet waits for the person before it
+  /// goes on. That call's refusals; the withdraw's ([`Self::zether_anon_withdraw`]); `SubmitPathNone`: no gateway takes the
+  /// entry, or none names the account a hidden fee would be paid to; one whose attempts may still land and that no gateway can
+  /// be given now is shown by these alone (`warning.live`, each with its last block), under a word no build takes;
+  /// `LaneCommitted` for another note or another reference than those of an attempt that may still land, and where one from a
+  /// balance may.
+  Future<ZetherTaxReview> zetherAnonTaxReview({
+    required ZetherAnonTaxPay r,
+    String? reported,
+  });
+
+  /// What each payment KEM version of `req`'s UA is for on `req.chain`, and the payment notice of `req.token`.
+  Future<ZetherAnonVersions> zetherAnonVersions({
+    required AnonReceiveRequest req,
+  });
+
+  /// [`Self::zether_anon_dedications_confirm`]'s checks on an imported handle: `entries` shown and held to the registry;
+  /// nothing kept, no version's status changed.
+  Future<void> zetherAnonViewDedicationsConfirm({
+    required ArcZetherAnonViewKey view,
+    required List<AnonDedication> entries,
+  });
+
+  /// [`Self::zether_anon_import_opening`] on an imported handle.
+  Future<ZetherAnonNote> zetherAnonViewImportOpening({
+    required ArcZetherAnonViewKey view,
+    required String opening,
+  });
+
+  /// The user compared the `check` the exporting device showed with the import's: the handle may issue and export.
+  /// `Argument`: another value.
+  Future<void> zetherAnonViewKeyCheckConfirm({
+    required ArcZetherAnonViewKey view,
+    required String check,
+  });
+
+  /// The view key's bytes once the user confirmed `check`, the terms' own (another value, or terms that changed since:
+  /// `Argument`); else as [`Self::zether_anon_view_key_terms`].
+  Future<ArcSecretBytes> zetherAnonViewKeyExport({
+    required ZetherAnonViewScope scope,
+    ArcZetherAnonViewKey? from,
+    required String check,
+  });
+
+  /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was told
+  /// (`told`) that the nodes learn which UA this device watches, at each later scan too. `Argument`: the bytes are
+  /// not that key.
+  Future<ArcZetherAnonViewKey> zetherAnonViewKeyImport({
+    required ArcSecretBytes bytes,
+    required ZetherAnonViewScope scope,
+    required bool told,
+  });
+
+  /// The terms of the view key `scope` (ZAP-0087), exported by the spend handle of its set or by the wider imported
+  /// handle `from`: the `check` to confirm; no bytes. `AnonTierRefused`, `KemKeyNotOwn`, `KemDedicationsUnconfirmed`,
+  /// `ViewKeyCheckUnconfirmed`.
+  Future<ZetherAnonViewExport> zetherAnonViewKeyTerms({
+    required ZetherAnonViewScope scope,
+    ArcZetherAnonViewKey? from,
+  });
+
+  /// [`Self::zether_anon_notes`] on an imported handle.
+  Future<ZetherAnonNotes> zetherAnonViewNotes({
+    required ArcZetherAnonViewKey view,
+  });
+
+  /// A payment request on an imported handle, as [`Self::zether_anon_request`] issues one: named fields in JSON text.
+  /// `not_own_seed`: the user confirmed that the address is not one this wallet's own seed spends from
+  /// (`ConfirmationMissing`). `ViewKeyCheckUnconfirmed`; `KemVersionDedicated`, `KemDedicationsUnconfirmed`;
+  /// `AnonTierRefused`: a version not registered yet.
+  Future<String> zetherAnonViewRequest({
+    required ArcZetherAnonViewKey view,
+    required BigInt version,
+    int? k,
+    required bool notOwnSeed,
+  });
+
+  /// [`Self::zether_anon_scan`] on an imported handle: a full one's lines as watched, an incoming one's received notes.
+  Future<ZetherAnonNotes> zetherAnonViewScan({
+    required ArcZetherAnonViewKey view,
+  });
+
+  /// Prepares a withdraw (ZAP-0077), proved here for the first of the confirmed relayers once every read is made; the
+  /// reference string must be loaded (`PoolTranscript`). The amount is the caller's, neither rounded nor split: the review
+  /// warns (ZAP-0052). `submit` sends it to that gateway; `Op::submit_linked` from the user's own account, on the
+  /// confirmation that names it, the fee still that gateway's. With `own_account` it is built for that account, at no relayer and no
+  /// fee, once `own_link` names it (`ConfirmationMissing`: nothing read of the pool or proved), and `submit` sends it from there
+  /// alone. `Argument`: no such live note, one with no witness at the head (its state is the scan's), a
+  /// `valid_blocks` that is none of the chain's offsets, another relayer or fee than the gateway's, an amount the note does
+  /// not cover, a change payee without `CREATOR`, a chosen change that is not what the amount and the fee leave; the
+  /// payee's refusals ([`Self::zether_anon_payee_terms`]); an own account beside a relayer; `SubmitPathNone`: no gateway takes it and
+  /// no own account was chosen, the two ways it has.
+  Future<ArcPrepared> zetherAnonWithdraw({required ZetherAnonWithdraw req});
+
+  /// [`Self::zether_anon_withdraw`] of a hidden amount to a Zether account (ZAP-0077). `AnonRecipientKeyMismatch`: the key
+  /// is not the recipient UA's, told here with nothing read; `Argument` also for an auditor choice the token's mode refuses.
+  Future<ArcPrepared> zetherAnonWithdrawHidden({
+    required ZetherAnonWithdrawHidden req,
+  });
+
+  /// Prepares the next attempt of the withdraw `op` is an attempt of (ZAP-0059, ZAP-0060): the choice kept with it proved
+  /// again at the head for the first gateway of the list that holds no job of it, its relayer and fee in the review beside
+  /// every earlier attempt that can still land; sent by `submit` like the first. With `own_account`, confirmed by `own_link`, for that
+  /// account in place of a gateway, at no fee, also where every gateway holds one. `NoFreeRelayer`: every gateway does;
+  /// `Argument`: a job of it read `dead`, or it ended (a new withdraw is a new call), a chosen change the new fee does not
+  /// leave ([`Op::revise`]), a taxed payment, whose next attempt is [`Self::zether_anon_tax_pay`]'s, no witness at the head; `WalletLocked`: the wallet's pool was not opened in this session. In each
+  /// of them nothing is proved or posted and the sent attempts are followed on.
+  Future<ArcPrepared> zetherAnonWithdrawNext({
+    required String op,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  });
+
+  /// The gateways a withdraw from `token`'s pool may go through, each with its payee and its own least fee for the entry
+  /// (`hidden`: the hidden-amount one), for the person to confirm (ZAP-0059, ZAP-0089). `SubmitPathNone`: none.
+  Future<List<ZetherAnonRelayer>> zetherAnonWithdrawRelayers({
+    required String chain,
+    required String token,
+    required bool hidden,
+  });
+
+  /// The withdraw `op` is an attempt of, over all its attempts (ZAP-0077): told from the pool's records at the final block,
+  /// each compared in every public field; what a gateway reports stands beside it and ends nothing. `Argument`: no withdraw.
+  Future<ZetherAnonWithdrawState> zetherAnonWithdrawState({required String op});
+
+  /// The entry that `from_ua` made at its send counter `send_counter`, as the auditor it records reads it, at the chain
+  /// profile's final block: what it is, who it pays, each leg's amount, or that its copy did not open within the
+  /// caller's bound, and a taxed payment's class, parties and `payId`. The public fee is not among them: only the
+  /// entry's event holds it, and this call reads no log. It makes no opening for a third party.
+  /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or another
+  /// epoch than this key's, words that do not hold together, a table size there is none of; `TokenUncatalogued`: no
+  /// Zether token of the chain profile's factory; the pool's codes. Nothing is decrypted before a refusal.
+  Future<ZetherAuditRead> zetherAuditRead({required ZetherAuditReadRequest r});
 
   /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
   /// 7, then decrypted by the facade. A word set that does not check or decrypt is refused here (`Argument`) and nothing is
@@ -1314,6 +1694,216 @@ class PqzWrapShield {
           toUa == other.toUa &&
           underlyingFeeOnTop == other.underlyingFeeOnTop &&
           envelope == other.envelope;
+}
+
+/// What an entry is.
+enum ZetherAuditEntry {
+  /// a transfer in the single format
+  single,
+
+  /// a transfer in the format of several recipients, decoys among them
+  multi,
+
+  /// a payment with tax
+  taxed,
+}
+
+/// One leg of an entry.
+class ZetherAuditLeg {
+  final ZetherAuditPaid to;
+
+  /// decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+  final String? amount;
+
+  const ZetherAuditLeg({required this.to, this.amount});
+
+  @override
+  int get hashCode => to.hashCode ^ amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAuditLeg &&
+          runtimeType == other.runtimeType &&
+          to == other.to &&
+          amount == other.amount;
+}
+
+@freezed
+sealed class ZetherAuditLine with _$ZetherAuditLine {
+  const ZetherAuditLine._();
+
+  /// the token's shared auditor of this epoch
+  const factory ZetherAuditLine.shared({required BigInt epoch}) =
+      ZetherAuditLine_Shared;
+
+  /// an entry of the token's auditor list
+  const factory ZetherAuditLine.listed() = ZetherAuditLine_Listed;
+}
+
+@freezed
+sealed class ZetherAuditPaid with _$ZetherAuditPaid {
+  const ZetherAuditPaid._();
+
+  /// the account of the key the leg is stored under
+  const factory ZetherAuditPaid.account({required String ua}) =
+      ZetherAuditPaid_Account;
+
+  /// the token's pool, by a hidden deposit: its key is no account's
+  const factory ZetherAuditPaid.pool() = ZetherAuditPaid_Pool;
+}
+
+/// One balance entry as its recorded auditor reads it.
+class ZetherAuditRead {
+  final String entryRef;
+  final String fromUa;
+  final BigInt sendCounter;
+  final ZetherAuditEntry entry;
+
+  /// the auditor the entry records, which is this key's account, and the line it stood on
+  final String auditor;
+  final ZetherAuditLine line;
+  final List<ZetherAuditLeg> legs;
+
+  /// of a taxed payment alone
+  final ZetherAuditTax? tax;
+
+  /// the final block all of it was read at
+  final BigInt block;
+  final String blockHash;
+
+  const ZetherAuditRead({
+    required this.entryRef,
+    required this.fromUa,
+    required this.sendCounter,
+    required this.entry,
+    required this.auditor,
+    required this.line,
+    required this.legs,
+    this.tax,
+    required this.block,
+    required this.blockHash,
+  });
+
+  @override
+  int get hashCode =>
+      entryRef.hashCode ^
+      fromUa.hashCode ^
+      sendCounter.hashCode ^
+      entry.hashCode ^
+      auditor.hashCode ^
+      line.hashCode ^
+      legs.hashCode ^
+      tax.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAuditRead &&
+          runtimeType == other.runtimeType &&
+          entryRef == other.entryRef &&
+          fromUa == other.fromUa &&
+          sendCounter == other.sendCounter &&
+          entry == other.entry &&
+          auditor == other.auditor &&
+          line == other.line &&
+          legs == other.legs &&
+          tax == other.tax &&
+          block == other.block &&
+          blockHash == other.blockHash;
+}
+
+/// One balance entry for its auditor to read, by its place alone.
+class ZetherAuditReadRequest {
+  /// the seed and its Zether account whose key is the auditor's
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+
+  /// the account that made the entry, and its send counter then
+  final String fromUa;
+  final BigInt sendCounter;
+
+  /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+  final int? tableBits;
+  final int? boundBits;
+
+  const ZetherAuditReadRequest({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    required this.fromUa,
+    required this.sendCounter,
+    this.tableBits,
+    this.boundBits,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      fromUa.hashCode ^
+      sendCounter.hashCode ^
+      tableBits.hashCode ^
+      boundBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAuditReadRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          fromUa == other.fromUa &&
+          sendCounter == other.sendCounter &&
+          tableBits == other.tableBits &&
+          boundBits == other.boundBits;
+}
+
+/// The tax record's public parts. The legs are the net, the tax and, with a fee payee, the hidden fee, in this order.
+class ZetherAuditTax {
+  final int taxClass;
+  final String payee;
+  final String taxAccount;
+
+  /// `None`: no hidden fee
+  final String? feePayee;
+  final String payId;
+
+  const ZetherAuditTax({
+    required this.taxClass,
+    required this.payee,
+    required this.taxAccount,
+    this.feePayee,
+    required this.payId,
+  });
+
+  @override
+  int get hashCode =>
+      taxClass.hashCode ^
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      feePayee.hashCode ^
+      payId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherAuditTax &&
+          runtimeType == other.runtimeType &&
+          taxClass == other.taxClass &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          feePayee == other.feePayee &&
+          payId == other.payId;
 }
 
 /// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`

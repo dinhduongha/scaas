@@ -90,6 +90,7 @@ CHUNKS = {
 }
 
 if __name__ == "__main__":
+    L.G.takes(("check", "run"), CHUNKS)
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if mode == "check":
         bad = L.check([m for c in CHUNKS.values() for m in c])

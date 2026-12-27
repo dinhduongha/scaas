@@ -5,6 +5,7 @@
 # Run inside one capped slot, so the mutant exists only while this job holds it:
 #   scripts/capped smartcontracts/evm/runs/2026-11-10-ua-mtx-merge-generic-modules-mutant.sh
 set -u
+python3 -I "$(dirname "$0")/../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 export PATH="$HOME/.foundry/bin:$PATH"
 cd "$(dirname "$0")/.." || exit 2
 F=src/factory/OpenFactory.sol

@@ -69,6 +69,7 @@ M = [
     ("the session-wide set keyed by (ua, kemHash)", [(G, "                t.goneKey[k] = g;", "                t.goneKey[keccak256(abi.encode(r.ua, k))] = g;"), (G, "            if (t.goneKey[k].set) _treeFail(T_KEY_RETURN, uint256(k), 0);\n", "            if (t.goneKey[keccak256(abi.encode(a.ua, k))].set) _treeFail(T_KEY_RETURN, uint256(k), 0);\n")]),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps in M:
         for f, a, _ in reps:

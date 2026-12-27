@@ -125,6 +125,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0046](decisions/ARCH-POS-0046.md) | An EVM chain without EIP-2537 refuses classical Zether; no software BLS12-381 verify is built for it | current | yes |
 | [ARCH-POS-0047](decisions/ARCH-POS-0047.md) | A wait caused by what a node answers is a stated limit, never a P0 to P2 finding | current | yes |
 | [ARCH-POS-0048](decisions/ARCH-POS-0048.md) | At a set other than the default, a high gas or size figure is not a finding | current | yes |
+| [ARCH-POS-0049](decisions/ARCH-POS-0049.md) | A payment is found from contract state; an event or log is an index aid | current | yes |
 
 ## 2. Node — General
 
@@ -1609,6 +1610,7 @@ The rules are in [clients/scaas-sdk.md](clients/scaas-sdk.md); the design is the
 | [CLI-SDK-0039](decisions/CLI-SDK-0039.md) | The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet, a prepare that binds what was confirmed | current | no |
 | [CLI-SDK-0040](decisions/CLI-SDK-0040.md) | A preview of a decrypting operation shows in no request and leaves nothing behind | current | no |
 | [CLI-SDK-0041](decisions/CLI-SDK-0041.md) | An `msig` signs a DEX order in the forms a token's registry verifies today: a `UATradeOrder` and a `LiquidityOrder` of SCaaS inputs | current | no |
+| [CLI-SDK-0042](decisions/CLI-SDK-0042.md) | A `prepare` that proves refuses an operation above a gas cap before the decryption and the proof, from the gas row of its shape | current | no |
 
 ## 42. Clients — terminal UI (`scaas-tui`)
 

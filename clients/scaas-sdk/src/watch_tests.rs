@@ -86,6 +86,7 @@ impl Watched {
     async fn prepare(&self, root: u64, until: u64) -> (Option<Arc<Prepared>>, usize) {
         forget(&self.d.r.c);
         let q = ZetherAnonRagequit {
+            own_account: None,
             key: KeyRef::Ua {
                 seed: self.scan.seed.clone(),
                 kind: crate::confidential::ZETHER_KIND,
@@ -94,6 +95,7 @@ impl Watched {
             },
             scan: self.scan.clone(),
             note: ZetherAnonNoteRef::Root { root },
+            value: "500".into(),
             valid_until_block: until,
         };
         let r = self.s.confidential().zether_anon_ragequit(q).await;

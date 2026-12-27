@@ -37,6 +37,13 @@
       "positive": "its own runs at amsterdam (local, plan Task 21)"
     },
     {
+      "path": "clients/scaas-cli/tests/common/registry_world.rs",
+      "line": "\"eth_sendRawTransaction\" => {",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a stub server's answer: no chain behind it"
+    },
+    {
       "path": "clients/scaas-rpc/src/evm.rs",
       "line": "\"eth_sendRawTransaction\",",
       "count": 1,

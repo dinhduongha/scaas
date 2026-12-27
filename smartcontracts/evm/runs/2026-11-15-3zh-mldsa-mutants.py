@@ -4,7 +4,7 @@
 time. Each mutant replaces one exact string in one file, runs the named tests (forge, through scripts/capped, foreground), expects
 them to FAIL, and restores the file byte for byte (a copy kept in memory; `git diff` empty after the run is checked). A mutant
 whose tests pass is a gap. Short lines on stdout; forge's output in git-ignored logs under the run dir given (default a mktemp).
-  cd smartcontracts/evm && python3 -I runs/2026-11-15-3zh-mldsa-mutants.py [<log dir>]"""
+  cd smartcontracts/evm && python3 -I runs/2026-11-15-3zh-mldsa-mutants.py [<existing log dir>]"""
 import os
 import subprocess
 import sys
@@ -76,6 +76,7 @@ M = [
 
 
 def main():
+    guard.takes([a for a in sys.argv[1:2] if os.path.isdir(a)])
     logs = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
     os.makedirs(logs, exist_ok=True)
     env = dict(os.environ, PATH=os.path.expanduser("~/.foundry/bin") + ":" + os.environ.get("PATH", ""))

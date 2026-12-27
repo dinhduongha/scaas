@@ -106,6 +106,7 @@ async fn setup_with(
     more: Vec<String>,
     edit: impl FnOnce(&mut SdkConfig),
 ) -> T {
+    // a `vectors` build makes no key handle before the test marker is taken
     #[cfg(feature = "vectors")]
     scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let chain = fake();

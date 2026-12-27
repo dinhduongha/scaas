@@ -1280,6 +1280,14 @@ impl super::Confidential {
                     None => (reads, vec![]),
                 };
                 let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
+                // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
+                let mut shape = json!({"mode": e.mode, "fee": e.fee});
+                if p.multi.is_some() {
+                    set(&mut shape, "args", json!({"legs": vec![(); r.ys.len()]}))?;
+                } else if let Some(a) = p.named.get("amount") {
+                    set(&mut shape, "amount", a.clone())?;
+                }
+                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
                 let at_token = (
                     chain_id,
                     chain_profile.chain_uid.to_ascii_lowercase(),

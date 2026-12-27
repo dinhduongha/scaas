@@ -114,6 +114,8 @@ async fn entry_of(
         from: (0, 0),
         until: u64::MAX,
         attempt: None,
+        signer: None,
+        variants: vec![],
     };
     p.t.pool.set(kept).unwrap();
     p
@@ -339,7 +341,7 @@ async fn relayer_bound_entry_names_its_gateway() {
 }
 
 /// ZAP-0059 for the withdraws, whose own call is Task 22's: the payee is read from the statement's `w.relayer`, both forms
-/// alike; a self-relay asks its confirmation; another payee, and no gateway, are refused.
+/// alike; another payee, and no gateway, are refused.
 #[test]
 fn withdraw_path_by_its_statement() {
     let id = |b: u8| {
@@ -352,9 +354,6 @@ fn withdraw_path_by_its_statement() {
         source: "s".into(),
         relayer: id(b),
         fee: 2,
-    };
-    let own = SubmitPath::SelfRelay {
-        payer: KeyRef::Signed { signer: ua() },
     };
     let d = PoolDomain {
         contract: token(),
@@ -375,23 +374,15 @@ fn withdraw_path_by_its_statement() {
         let e = pool_door::pool_entry("zether", entry).unwrap();
         let fee = m["w"]["fee"].as_str().unwrap().parse().unwrap();
         let door = |b| Door { fee, ..door(b) };
-        let at = |door: Option<&Door>, path: &SubmitPath| {
-            pool_door::path_of(e, &m, door, path).map(|d| d.map(|d| d.relayer))
-        };
-        let gw = SubmitPath::Gateway;
-        assert_eq!(
-            at(Some(&door(0x11)), &gw).ok(),
-            Some(Some(id(0x11))),
-            "{entry}"
-        );
-        assert_eq!(code(at(Some(&door(0x22)), &gw)), "Argument", "{entry}");
+        let at =
+            |door: Option<&Door>| pool_door::path_of(e, &m, door).map(|d| d.map(|d| d.relayer));
+        assert_eq!(at(Some(&door(0x11))).ok(), Some(Some(id(0x11))), "{entry}");
+        assert_eq!(code(at(Some(&door(0x22)))), "Argument", "{entry}");
         for fee in [fee - 1, fee + 1] {
             let other = Door { fee, ..door(0x11) };
-            assert_eq!(code(at(Some(&other), &gw)), "Argument", "{entry}: {fee}");
+            assert_eq!(code(at(Some(&other))), "Argument", "{entry}: {fee}");
         }
-        assert_eq!(code(at(None, &gw)), "Argument", "{entry}");
-        let r = at(Some(&door(0x11)), &own);
-        assert_eq!(code(r), "ConfirmationMissing", "{entry}");
+        assert_eq!(code(at(None)), "Argument", "{entry}");
     }
 }
 
@@ -451,7 +442,7 @@ async fn status_asks_the_gateways_that_got_the_job() {
 }
 
 /// ZAP-0077 (Z2-5): a ragequit no gateway of the wallet lists is `SubmitPathNone`, zero sends; one that lists it gets it.
-/// No fee-0 entry is self-relayed, at `submit` or by a `resend`.
+/// One prepared for a gateway has no other path, at `submit` or by a `resend` (ZAP-0059 "The own account").
 #[tokio::test(flavor = "multi_thread")]
 async fn ragequit_with_no_listing_gateway() {
     let without = listing(RECIPIENT, json!({}), &["mtxPoolDepositPublic"]);
@@ -460,6 +451,13 @@ async fn ragequit_with_no_listing_gateway() {
     let p = ragequit(&t).await;
     let q = gateway_quote(&t, &p).await;
     announce(&g[0], &without);
+    let payer_of = Some(payer(&t));
+    let r = t
+        .sdk
+        .op()
+        .quote(p.clone(), SubmitPath::Auto { payer: payer_of })
+        .await;
+    assert_eq!(code(r), "SubmitPathNone", "`Auto` takes no payer's path");
     refused(&t, &g, p, q.clone(), "SubmitPathNone").await;
     let own = SubmitQuote {
         path: SubmitPath::SelfRelay { payer: payer(&t) },
@@ -467,7 +465,10 @@ async fn ragequit_with_no_listing_gateway() {
         max_fee_per_gas: "7".into(),
         ..q.clone()
     };
-    refused(&t, &g, ragequit(&t).await, own.clone(), "SubmitPathNone").await;
+    let p = ragequit(&t).await;
+    let r = t.sdk.op().quote(p.clone(), own.path.clone()).await;
+    assert_eq!(code(r), "Argument", "refused at the quote too");
+    refused(&t, &g, p, own.clone(), "Argument").await;
     announce(&g[1], &with);
     let row = sent(&t, &ragequit(&t).await).await;
     assert_eq!(posts(&g), [0, 1], "control");

@@ -15,7 +15,7 @@ _T = {
 }
 TASKS["28"] = [
     ("wd-free-expiry", [(_W, "if !offsets(sdk, &c.scan.chain)?.contains(&c.valid_blocks) {", "if offsets(sdk, &c.scan.chain)?.is_empty() {")], _T["withdraw_refused_before_a_proof"], "a free expiry"),
-    ("wd-self-relay-without-confirmation", [(_R, "        match named == Some(from) {", "        match named.is_none() || named == Some(from) {")], _T["self_relay_only_on_the_confirmed_link"], "unconfirmed"),
+    ("wd-self-relay-without-confirmation", [(_R, "if l.and_then(|l| l.payer.parse().ok()) == Some(a) =>", "if l.is_none_or(|l| l.payer.parse().ok() == Some(a)) =>")], _T["self_relay_only_on_the_confirmed_link"], "unconfirmed"),
     ("wd-proves-without-witness", [(_W, "            own.filter(|p| !p.excluded).ok_or(SdkError::Argument)?;", "            own.ok_or(SdkError::Argument)?;")], _T["withdraw_with_the_heads_association"], "excluded"),
     ("retry-hands-the-residual-for-a-chosen-change", [(_W, "    if c.change.is_some_and(|q| q != rest) || (", "    if c.change.is_some_and(|q| q == u64::MAX) || (")], _T["chosen_change_kept_and_revised"], "the residual is 8"),
     ("reprove-while-a-relayer-holds-the-job", [(_W, "            .find(|d| g.free(&d.source, &head))", "            .find(|d| g.free(&d.source, &head) || !d.source.is_empty())")], _T["no_attempt_while_a_relayer_holds_the_job"], "held"),

@@ -30,3 +30,17 @@ own group. (2) The blob record `taxedBlob` gains two flags (`pool`, `feeShared`)
 landing among them, are as above; a taxed pool blob holds no sender object. (3) On the pool route the class
 the payer names is a field of the struct the statement's context word hashes; the entry takes no seller's
 request (owner 2026-12-22, final).
+
+Change (owner 2026-12-27; owner: yes; status: SPECIFIED, nothing built): a payment is found from contract state
+([ARCH-POS-0049](ARCH-POS-0049.md), [spec](../superpowers/specs/2026-12-27-payment-from-state.md)). (1) Every op blob
+a pending slot can name, a pool payout's and a fee blob included, carries its origin before the count byte (the sender
+and its counter, or the nullifier), so a payee, the tax account's holder, a fee payee and the auditor reach the
+payment's reference from the slot; `R` does not change and every reader of a blob's tail moves at once (PFS-0003,
+PFS-0004). (2) **The terms of an earlier payment stay in state:** the setters keep versions, the taxed entry records
+the versions it was proven against in its pointer word, and the seller's reader, its match and the rebuild take the
+terms from state, no longer from the call or a proof log (PFS-0010 to PFS-0013); the pool route's blob holds the words
+already. (3) The seller's reader starts from the payee's pending slots, the event only an aid (PFS-0005). (4) **The
+fee of the landing comes from state on every token** (this changes R28 of 2026-12-22): `verifierFee` keeps its
+versions as the tax words do and the taxed entry records the one of its landing in the same pointer word; the option
+`proofStore` 2 `NONE_FEE`, the mapping behind it and `taxedFeeOf` are removed, their code to `legacy/` (PFS-0015). No
+ciphertext, statement, proof or typehash changes.

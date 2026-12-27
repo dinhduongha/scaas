@@ -3,7 +3,23 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** PLAN, not started (2026-12-09); brought on 2026-12-26 to the SDK as drafted, read and not run at
+`6b287242d` on branch `pqz-pool-l4-draft` (L4's second pull request, not in `dev`): [§ The SDK as
+drafted](#the-sdk-as-drafted) says what each task reads there and holds where a task's older text differs, [§ One
+surface for both pools](#one-surface-for-both-pools) says what this round and the Zether pool's build once, and [§
+Lanes](#lanes) says what each task waits for and which files it owns. Those texts have had no review. The spec is
+SPECIFIED; nothing here is built.
+**Read again on 2026-12-27** against two trees, every name of this plan looked up in each, nothing run. *At
+`41467b71c`* (PRs #185 and #188 as they go into `dev`): no pool call is in it. Of this plan's subject it holds the tax
+commands from a balance, now eight with `pqz-tax-sent` (PTX-0045, a rule the taxed spec has in that tree and not yet
+on this branch), and a payment under a reference already paid names its operations (`PayIdPaid`, the review's `paid`,
+the payment's `paid_confirmed`: lists, no boolean): Task 26. *At `41e34ae98`*, the head of `pqz-pool-l4-draft`, which
+holds `41467b71c`: since `6b287242d` no public call of the pool was added, removed or renamed (`pqz_tax_sent` alone is
+new, and came with `dev`), so the facade's names are taken as settled; the CLI's exception list has 45 names, the
+binding's 43 pairs. Not settled there, and marked "waits for L4's second pull request" where it stands: what the scan
+does with a record that does not read (PQP-0117's Change of 2026-12-27 is text on that branch, its code is not
+written) and the user's own full reread, which has no call (Task 4). **Everything of the pool waits for that pull
+request in `dev`;** only Task 26's first two commits read nothing of it ([§ Lanes](#lanes)).
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13); the later diff carrying the
 owner's rulings of 2026-12-14 was re-reviewed (area L6) to no P0–P2 and reached `dev` in PR #108. Part E (lane S, Tasks
 20 to 24) was added on 2026-12-26 by controller calls and has
@@ -112,6 +128,52 @@ Task 1 inventories the exact temporary exceptions alongside the unfiltered calls
 pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
 also replaces the shared `Op::end_preview` and `Op::revise` exceptions as specified in L4, or checks the coverage already
 in place. Test both scans without those exceptions. L4 Task 15's registration is already covered.
+
+### The SDK as drafted
+
+Read on 2026-12-26 at `6b287242d`, the head of branch `pqz-pool-l4-draft`: L4's second pull request with `dev`
+(`67e74fe59`) merged in. It is not in `dev`, its writer marks parts of it as not compiled, and nothing of it was built
+or run for this plan. A task that starts reads its calls again at its own base, the merged L4, and reports a
+difference before it writes. Where this section and a task below differ, this section holds; where the merged L4 and
+this section differ, the merged L4 holds and the difference is reported. A call a task needs and the tree lacks is a
+row for the controller, never a call the task adds (§28.8); Part E's are the ones ruled.
+
+- **No feature and no bit.** The pool is `src/confidential/pqz_pool/` and `src/admin/pqz_anon.rs` under `pqz`, with
+  the receive plan's engine in `src/confidential/receive.rs` and the exclusion's answer in `src/admin/exclusion.rs`,
+  which both pools use. The CLI's manifest links `pqz` and `pqz-set-n2304-kmax4096`, and its chain profile reads
+  `pqz_signers` by name (`src/config.rs`; PQP-0097).
+- **The exceptions to drain.** `PQZ_POOL_UNTIL_L6`: 43 pairs in `clients/scaas-sdk/tests/binding.rs`, 27 names in
+  `clients/scaas-cli/tests/cli.rs`. The two do not name the same calls: the CLI's lacks eighteen that have no command
+  either (the pool calls of rows 6, 7 and 8 below, `pqz_anon_availability`, the three audit calls and the two on
+  `Admin`), so, read and not run, `one_command_per_sdk_call_both_ways` fails on them at the draft. That is a finding
+  for L4's pull request; Task 1 checks it at the merged tree. At `41e34ae98` the CLI's list has 45 names, the 27 and
+  eighteen more by count, so the finding looks closed there; Task 1 still checks it. `Op::revise`,
+  `Op::submit_linked`, `Op::resend_linked` and the receive plan's object stand in the Zether pool's constant. A name
+  leaves only in the commit that gives it its command or row.
+- **`OFFCHAIN` is in the draft:** the verifier's client, the `OFFCHAIN` steps of the operations and
+  `pqz_anon_request_auth`. "L4 closes twice" (above) is the owner's rule and stands; if the merged L4 carries them,
+  Task 16's wait is met when the round starts ([§ Lanes](#lanes)).
+- **Calls on `Confidential` unless named, by the task that gives them a command.** Every one is a list row of Task 13
+  too.
+
+| Task | Calls | What differs from the task's text of 2026-12-09 |
+|---|---|---|
+| 4 | `pqz_anon_availability`, `pqz_anon_scan`, `pqz_anon_notes`, `pqz_anon_published_request`, `pqz_anon_versions`, `pqz_anon_import_opening` | new: `versions` (what each payment KEM version is for, and the token's payment notice); the availability's answer has a fourth part, `unreached`; the scan names the lists it dropped by their place; the custody check is Task 20's |
+| 5 | `pqz_anon_publish_kem`, `pqz_anon_request`, `pqz_anon_publish_request`; the object `AnonReceive` (`group`, `call`, `steps`, `terms`, `review`), one for both pools; `pqz_anon_receive_quote`, `pqz_anon_receive_submit`, `pqz_anon_receive_owed`, `pqz_anon_receive_next`, `pqz_anon_receive_resume`; `pqz_anon_dedications_confirm`; `Account::review_register`, `Account::prepare_register` (their commands built) | a receive is a plan of steps, not one operation; it has outcomes the task does not name: `ConfirmationMissing`, `PreparedUnknown` |
+| 6 | `pqz_anon_deposit_public`, `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_payee_terms` | new: the payee's terms to confirm; step 2 has three answers and refusals of its own; `SignerPathUnconfigured`, `NoFittingPath`, `PqzOpeningUnsupported`; an `msig`'s deposit is `Argument` until Task 20 |
+| 7 | `pqz_anon_withdraw_relayers`, `pqz_anon_withdraw`, `pqz_anon_withdraw_next`, `pqz_anon_withdraw_state`, `pqz_anon_withdraw_owed`; `Op::revise`, `Op::submit_linked`, `Op::resend_linked` | the carrier is one named input (a listed relayer, or the user's own account with the link chosen); another relayer is the operation's next attempt; what a first spend owes is a call of its own with four answers; the self-relay is its own pair of calls |
+| 8 | `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign` | the payout's form is a named input; `SignerPathUnconfigured`, `NoFittingPath`, `GasUnquoted`; the resend is Task 21's and the custody attestation Task 20's |
+| 9 | `pqz_anon_view_key_terms`, `pqz_anon_view_key_export`, `pqz_anon_view_key_import_notice`, `pqz_anon_view_key_import`, `pqz_anon_view_key_check_confirm`; the object `PqzAnonViewKey` (`scope`, `shown`); `pqz_anon_view_scan`, `pqz_anon_view_notes`, `pqz_anon_view_import_opening`, `pqz_anon_view_request`, `pqz_anon_view_dedications_confirm` | the export is two calls; the notice is a call; the import takes the user's `told`; a handle has its own calls and lives in its process |
+| 10 | `Admin::pqz_anon_exclude`, `Admin::pqz_anon_post_asp_root`; `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | the exclusion's answer has two forms (`AnonExclusion`, one type for both pools); the audit's request names the block its links are looked for from; no acceptance input before Task 24 |
+| 11 | `Op`'s state, resume, resend and hand-off calls on a pool row | tests `Op::resend_linked` and `pqz_anon_withdraw_state` on a pool row; their commands are Task 7's. The link is asked by the linked calls, the generic ones refuse |
+| 16 | `pqz_anon_request_auth` | in the draft, with its two records |
+
+- **Not public at the draft:** the custody attestation and its check (the SDK's own, in `pqz_pool/custody.rs`): Task
+  20; the payer's resend (no call): Task 21; an auditor's read of a balance entry (no call): Task 23. The taxed payout
+  from the pool ([PPX-0060](../specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)) has no call either: it is Task
+  PE2 of the [taxed plan](2026-12-22-pqz-taxed-payment.md), which waited for the pool's L4. It is built in this
+  round, Task 25 (lane S), and its command follows it, Task 26: no command and no row before the call exists
+  (controller call 9).
 
 ### From L3 (the [L3 plan](2026-12-09-pqz-anonymity-l3.md))
 
@@ -266,6 +328,48 @@ Roles are the spec's; names are controller call 1.
 | `clients/ua-rs/src/facade/pqz.rs`, `src/facade/pqz/`, `src/pqz3k/handle/` and their tests (an auditor's reader where one is missing); the call's file under `clients/scaas-sdk/src/confidential/` with its unit tests; its line in `PQZ_POOL_UNTIL_L6` | lane S: an auditor's read of a balance entry | 23 |
 | `clients/ua-rs/src/pqz3k/handle/`, `src/facade/pqz_pool/` and their tests (a reader that is missing); `clients/scaas-sdk/src/confidential/pqz_pool/audit.rs` with its tests | lane S: the pool's scan for an `msig` auditor and for an own-key token's auditor | 24 |
 
+## One surface for both pools
+
+This plan and the [Zether pool's](2026-12-09-zether-anonymity-l6.md) write the same files. What both need is built
+once, by the round that comes first, and the other adds its rows; the Zether round is the first, since its L4 is in
+`dev`. The list is here, once; the Zether plan's tasks are named by their numbers on its branch `zether-l6-plan`. No
+command serves both pools unless its SDK call does: a command is named after one call (CLI-SDK-0017), so what is
+shared is the SDK's shared calls and types and the CLI's and the bindings' shared paths, never a command with a switch
+for the family. Zether ≠ PQZ: a test, a record and a mutant list are per pool.
+
+| Built once | By: the Zether plan's task; this plan's | The Zether pool's side | The PQZ pool's side |
+|---|---|---|---|
+| the frame of the two-sided class list in `every_command_declares_its_confirm_class` | 2; 2 | a pool call is one under feature `zether-anon`, and its commands exist only with bit `ZETHER_ANON` | a pool call is one of `pqz_pool/` or `admin/pqz_anon.rs`; no feature, no bit |
+| the calls neither pool's files hold, with their commands and list rows: `Op::revise`, `Op::submit_linked`, `Op::resend_linked`, `Account::review_register`, `Account::prepare_register`; and `Op::end_preview`, which has a list row and no command (`EXCLUDED` in the CLI) | 5, 7, 11, 13; the same, read first | the switch `payment_kem.zether_pool` | the switch `payment_kem.pqz_pool`; each command's tests run on a PQZ row too |
+| the limits test | 3; 3 | its bounded values | its own: a handoff holds a proof of the set, so other calls are excluded |
+| a file the user names for a public value: the ASP lists' reader with its size limit | 4; 4 | its lists | its lists |
+| the file form of a record input that holds a `salt`: an owner-only file or standard input, never inline; the owner-only file of an answer that holds one | 19 Step 0 and 20 Step 0; 26 | its six taxed commands | its seven tax commands and the pool's taxed payout |
+| the receive plan's path in `main.rs`: one-shot, a planning call's command prints the plan and its quote, asks once and submits with the printed terms; in a session the plan is kept under its name and its object's calls are commands on it | 5; 5 | the calls `zether_anon_…` | the calls `pqz_anon_…`; a request may ask a hidden payout (`PayoutBundleNotCurrent`) |
+| the receive plan's object and the records both pools take or give at the draft: `AnonReceive`, `AnonReceiveRequest`, `AnonReceived`, `AnonDedication`, `AnonPayee`, `AnonPayeeTerms`, `AnonExclusion`; one object row, one set of commands on a kept plan | 5, 6, 10, 13; the same, read first | in `dev` they carry the pool's prefix (`ZetherAnonReceive` and the others): the merge of the PQZ L4 renames them | none: the names are the draft's |
+| the view key's file: created exclusive and owner-only, read from a file or a descriptor as raw bytes within the wire form's bound, the notice asked before the import, a handle kept under its name in a session | 9; 9 | its form's bound; `taxed_envelopes` among the terms; `not_own_seed` on the handle's request | its form's bound; the terms are `ua-rs`'s text with the SDK's lines; no such input |
+| `op state`, `op resume` and the cancel commands on a pool row, and the shared path's wording | 11; 11 | one transaction a withdraw | up to three (the first spend, step B, the link), rows of one group |
+| the trace recorder of S4's CLI row | 12; 12 | its decrypting classes | its own |
+| the browser's sealed transfer of a view key and the production export check ([CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody)) | 13; 13 | its purpose | the PQZ purpose alone on its path |
+
+**The two view handles are two types.** `ZetherAnonViewKey` and `PqzAnonViewKey` each have their own row and their own
+commands; no command of one pool takes the other's handle, and a plan made by one pool's call is `PreparedUnknown` to
+the other's submit (Tasks 5 and 9 test both where the binary holds both pools' commands).
+
+**What one pool has and the other has not,** so that no task looks for a twin. The Zether pool alone: a hidden
+withdraw as a call of its own, the gateways' list of a hidden deposit, the replay, the reference string's two calls,
+the pool's taxed pair as built in its L4 (the PQZ pool's taxed payout is one operation, built in this round: Tasks 25
+and 26). The PQZ pool alone: `pqz_anon_availability`, step 2 as a call (`pqz_anon_deposit_complete`),
+what a spend owes (`pqz_anon_withdraw_owed`), the audit's export and import, the submitter's handoff
+(`pqz_anon_request_auth`), and the signers' paths of a chain profile.
+
+**One writer a file, across the two rounds.** They run one after the other, or as one agent on one branch if the owner
+folds them; the second round's lanes start from the first's merged tree and its generator runs from the first's merged
+surfaces. If the PQZ L4 reaches `dev` while the Zether round runs, the controller brings `dev` into that round at a
+lane join, and the renaming of the table's sixth row is that join's first commit in the lanes of the CLI and of the
+bindings: the commands on the plan's object, the rows and every generated surface in one commit, old → new in its
+body. The commit crosses lanes C and B, so no lane's agent writes it: the controller stops both at a task boundary,
+joins them, and one agent makes the commit on the round's branch; the lanes start again from it.
+
 ## Controller calls (the owner may override each)
 
 1. **Names.** Flag names, the test names beyond §28.11's three, the branch `pqz-pool-l6`. A command's name is not
@@ -300,6 +404,17 @@ Roles are the spec's; names are controller call 1.
    day: an auditor's read of a PQZ balance entry (ABS-0017, Task 23), which is no pool call and rides this lane
    because it is work below the CLI in the same crates; and the pool's scan for the readers it refuses and for
    a taxed payout's amounts (PQP-0035, Task 24).
+8. **Task 2 keeps L4's `PQZ_POOL_UNTIL_L6`** (2026-12-26) in the place of a temporary `EXCLUDED` row a call: one
+   mechanism in both pools' rounds. The commands' tasks drain it, and Task 26's last step, the lane's last command,
+   asserts it empty and deleted: the one place that says so.
+9. **The pool's taxed payout** (2026-12-26): no command until the SDK call exists. The call is built in this round,
+   below the CLI (Task 25, lane S), and its command after it (Task 26).
+10. **A `salt` or a secret is never a flag's value in any tax command** (2026-12-26), PQZ's from a balance included.
+    The frame is the Zether plan's, built once; the PQZ commands' missing tests through the binary are Task 26's.
+11. **Task 16 runs in this round** where the merged L4 carries the `OFFCHAIN` steps and `pqz_anon_request_auth`
+    (2026-12-26). The owner's rule (Q14) is not changed by that.
+12. **The receive plan's rename** (the PQZ L4 merge drops the `Zether` prefix of one object and six records) is one
+    commit of the Zether L6 round (2026-12-26; [§ One surface for both pools](#one-surface-for-both-pools)).
 
 ---
 
@@ -317,6 +432,13 @@ no other set (read from the three manifests; `feature_tree`'s existing rows); th
 are unchanged (no bit is added for the pool: it is under `pqz`); the sizes of controller call 6. A pool call the
 scans see that PQP-0116 does not name, or the reverse, is a finding for L4 (its Task 35 holds the surface) and
 stops the task.
+
+**As drafted (2026-12-26).** There is no bit to record: the pool is under `pqz`. The baseline lists the names of
+`PQZ_POOL_UNTIL_L6` in `tests/cli.rs` (27 at the draft) and the pairs in `tests/binding.rs` (43) as what L4 left, and
+compares the two: a pool call in one constant and not in the other, or in neither with no command and no row, is a
+finding for L4 and stops the task ([§ The SDK as drafted](#the-sdk-as-drafted) names eighteen at the draft). This task
+also writes the mutant runner (Global Constraints). It is the one task that writes in two lanes' files ([§
+Lanes](#lanes)).
 
 - [ ] **Step 1:** read the tree; write the record (`what | commit | result`).
 - [ ] **Step 2: test:** only if the three builds' set is not already held by a test: one assertion beside
@@ -344,11 +466,25 @@ it); mutant `revise-class-not-op` (its class mark changed), killed by it (re-rev
 
 **Restated from the spec (round 2):** PQP-0122 and §28.11 row 2 (round-2 reread, the twin of Z2-3): `pqz_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list. So is `pqz_anon_view_key_import` (round-3 reread P3-2), and the mutant `class-pool-call-moved` is run for it too.
 
+**As drafted (2026-12-26).** The two-sided list is written from the names of [§ The SDK as
+drafted](#the-sdk-as-drafted), the calls PQP-0116's table does not name among them (the receive plan's calls and its
+object's methods, the view handle's calls, `pqz_anon_versions`, `pqz_anon_payee_terms`, the withdraw's relayers, next
+attempt, state and owed steps, the view key's terms and import notice, `Op::submit_linked`, `Op::resend_linked`), each
+placed by controller call 2's rule and by nothing else. On the confirm side with those the rule names: a call that
+only plans and whose one-shot command goes on to submit (the three receive calls); a call whose answer may be an
+operation to send (`pqz_anon_deposit_complete`, `pqz_anon_withdraw_next`, `pqz_anon_withdraw_owed`);
+`pqz_anon_request_auth`, which signs. A call both pools use is on the list once, by the round that reaches it first
+([§ One surface for both pools](#one-surface-for-both-pools)). The missing-row check stays green by L4's
+`PQZ_POOL_UNTIL_L6`, which this task keeps: it adds no temporary `EXCLUDED` row, each later task shortens the constant
+by its own calls, and its end is in one place: Task 26's last step, the lane's last command, asserts it empty and
+deleted. Where Steps 2–4 below, Task 10 and Part E's frame say a temporary `EXCLUDED` row, read: a name in that
+constant.
+
 - [ ] **Step 1: test:** the two lists and the three failures above. Red: every pool call is on neither side and
   has no command.
 - [ ] **Steps 2–4:** the lists; the test stays red on "no command" until Tasks 3–10 land their rows, so this task's
   commit carries the lists and a temporary `EXCLUDED` row per pool call with the reason "command lands in L6 Task
-  n"; each later task removes its rows; Task 10's last step asserts no such reason is left but Task 16's. G-cli.
+  n"; each later task removes its rows; the end is Task 26's last step. G-cli.
 - [ ] **Step 5: Mutants** (`POOL_TASK=2`): `class-pool-call-moved` (a proving call moved to the read-only side),
   `class-pool-call-unlisted` (one call removed from both sides), `class-by-name` (the pool's class taken from
   `confirm_class`), each killed by the test with the call named.
@@ -367,15 +503,32 @@ value's largest allowed size from the rule's bound (the SDK's constant or the se
 `n2304-kmax4096`, not a number written in the test) and fails both ways: a call whose largest allowed value exceeds
 a limit has a command, or a call excluded "by the limit" whose values all fit. §28.9 names the values to compute:
 a handoff with its proof as an input (186,808 to 202,856 B at the design set) and as an output, a three-job
-group's handoff, 1,024 dedication entries, `pqz_anon_audit_import`'s largest value (≈ 200 KB a link, the contract
+group's handoff, one dedication entry, `pqz_anon_audit_import`'s largest value (≈ 200 KB a link, the contract
 spec's auditor link; review P-9); an ASP root's leaf list is not among them: the scan takes it from files (§28.9
 "The ASP lists", Task 4); the test's
 figures are compared with §28.9's, and a figure that differs is a finding (stop and report both numbers). The list
 is the same in every build. An output with no rule's bound (a wallet's notes) is not a reason to exclude: it keeps
 `OutputTooLarge`, nothing printed. Each excluded row's reason names the value and question 3.
 
+**A list is held by its entry** (changed 2026-12-27, controller call; the Zether plan's Task 3 the same). The CLI
+takes a list as one flag repeated, one entry an argument (`flex.rs`), so the test holds each entry's largest size
+to the limit and never the list's sum. The two dedication confirms are therefore commands (Tasks 5 and 9, class
+`sign`), with no exception row: without them a wallet restored through the CLI could never confirm its
+dedications (`KemDedicationsUnconfirmed`). The handoffs and the auditor's import are single values and stay as
+the test finds them. Mutant `limit-by-the-list` (the list's sum measured against one argument's limit), killed by
+the test.
+
+**As drafted (2026-12-26).** The values to compute are the records' as the draft has them: the submitter's handoff
+with its statement and proof (`pqz_anon_request_auth`'s input), the cooperative exit's handoff as
+`pqz_anon_ragequit_prove`'s output and `pqz_anon_ragequit_sign`'s input, one dedication entry of the two confirms'
+lists, and the audit's evidence as `pqz_anon_audit_export`'s output and `pqz_anon_audit_import`'s input. A
+limit is held against what the command would take or print: a proof is hex text in a record, twice its bytes (the
+draft's note on the evidence says about 400 KB a link where §28.9 counts about 200 KB of bytes), so the test computes
+the text's length from the set's `max_proof_len`. A view key never passes an argument or the output (Task 9), so it is
+not among them.
+
 - [ ] **Step 1: test** as above, with its control (a bounded call that fits has its command). Red: the calls
-  carrying a handoff, an auditor's import or the dedication entries are neither.
+  carrying a handoff or an auditor's import are neither, and the dedication confirms have no command yet.
 - [ ] **Steps 2–4:** the rows; green; G-cli. The task's commit body lists the excluded calls and each value's
   largest size, so the owner sees what question 3 costs (open point 4).
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `limit-row-dropped` (one limit-excluded call given a command),
@@ -422,6 +575,32 @@ valid older one whose list includes the wallet's note: the file's code (`FileUnr
 SDK's `AspListRefused`, and the note printed "spendable using an older root" with its line, in all three; the same
 three with no usable older list: "no verified witness"; a valid newer list as the control.
 
+**As drafted (2026-12-26).** The commands are those of this task's row in [§ The SDK as drafted](#the-sdk-as-drafted):
+with the calls the text names, `pqz_anon_versions`. The availability's answer has four parts, each printed as given:
+available or not, the continuation that does not fit, the largest fitting quorum, and `unreached` (no signer list the
+token accepts is reached from this configuration), which is printed in the SDK's words and never folded into "not
+available". The scan's answer names the lists it dropped by their place in the call: the command prints each with the
+file the user named at that place. `PoolIndexRefused` on the notes' read is printed by name with the SDK's line (scan
+again); the CLI starts no scan. The custody check is Task 20's call and its command alone waits for that task joined:
+it takes the `msig`, the role, the record asked by its named fields (a deposit's with the payee the cosigner is shown)
+and the attestation, prints the SDK's answer and approves nothing itself; `CustodyAttestationRefused` by name beside a
+check that holds. Mutants `availability-unreached-dropped` (the fourth part not printed),
+`asp-refused-place-without-file` (a dropped list printed without its file's name), `notes-index-refused-rescans` (the
+CLI scans on that refusal), each killed by its test.
+
+**A line that does not read** (PQP-0117's Change of 2026-12-27, points 2 and 4; SPECIFIED, text on `pqz-pool-l4-draft`
+since `41e34ae98` and not yet on this branch). **Waits for L4's second pull request:** at `41e34ae98` the scan still
+reads a discarded line afresh by itself, which the Change forbids, and the state and the reread below have no code.
+Required once they have: the scan and the notes print such a line in its own state, `waiting`, by that word, with no
+amount, no balance and no second name, and go on with the lines after it; a view handle's scan (Task 9) and the
+auditor's scan (Task 10) print their unread result the same way. **No command offers a reread:** none runs one for the
+user, and none prints a hint, a prompt or a next step that names one, on a `waiting` line, after a refusal or in the
+exit text. The user's own full reread is a call the SDK does not have: its command and its list row come with the call
+and not before (§28.8), as one command per pool scope that takes its source list as the scan does. Test: for a record
+that reads and one that does not, the fake chain's request record is equal in this process and in the next one on the
+same user profile, and both outputs of the second case hold no line that names a reread. Mutants
+`waiting-line-as-zero` and `waiting-line-offers-reread`, each killed by that test.
+
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`): `asp-file-unbounded` (the size check removed), killed by the oversized
   test; `asp-bad-file-stops-scan` (the command
   returns at the first refused file), killed by the three older-root cases; `import-follow-up-read` (one read added after a merged import), killed
@@ -434,7 +613,8 @@ three with no usable older list: "no verified witness"; a valid newer list as th
 **Waits for:** L4 Tasks 13, 14, 15; Tasks 2, 3.
 
 **Required properties:** commands for `pqz_anon_request`, `pqz_anon_publish_request`, `pqz_anon_publish_kem` and
-`pqz_anon_dedications_confirm` (unless Task 3 excluded it); the registration command that exists gains the
+`pqz_anon_dedications_confirm` (class `sign`; its entries one flag repeated, Task 3);
+the registration command that exists gains the
 `payment_kem.pqz_pool` switch as the struct's named field, its default the SDK's (the shared registration row:
 built once by whichever pool round comes first, here only PQZ's field and test); the first-receive path of a
 request (version 1's `setPaymentKemKey` sent first) passes the confirm with PQP-0114's row before anything is
@@ -474,6 +654,29 @@ printed, nothing of it sent, the detail as for `n`; in a session, `account submi
 the first handle and on a later one: the same detail (`y` as the control); in a session, a quote refused on the first handle and on a later one: its code with the registration's detail (a successful quote as the control); the requests recorded before a write's `y` carrying no signature byte (those after `y`, carrying it, the control); a write refused by the sender's simulation after `y`: its code, zero broadcasts and the line that the endpoint has seen the signed write (a write refused at its quote before `y`: no such line, the control), its operation id and `InFlight { SimRefused }` printed, not listed as dropped, and `resend` of that id broadcasting it; a `setKemKey` fill refused by that simulation: no endpoint line and "nothing was signed" (a `register`: the line, the control); a write that lands reverted: its operation id, `Reverted` and its SDK state printed, no "nothing of it sent" and no later write quoted (a write that lands: the next write quoted, the control); a write whose transaction reverted with its record present, landed by another sender: printed `Landed`, the next write quoted (the record absent: `Reverted`, the control); a write the SDK reports in flight, its record reported only by a later endpoint of the list: printed in flight, no later write quoted (`Landed`: the next write quoted, the control); after a stop, the command run again: the review lists only what the UA still misses and asks, zero sends before the answer (a later write sent without that answer: the red case); a fee read failing at a write's send quote: its code, the signatures made listed, zero sends of that write (failing at the review: "nothing was signed or sent", the control); a registration of the KEM fill alone answered `n`: "nothing was signed" (one `register` as the control); the review's own command alone: the
 review printed, both counters zero.
 
+**As drafted (2026-12-26).** `clients/scaas-cli/src/main.rs` is among this task's files where the Zether round has not
+built the path ([§ One surface for both pools](#one-surface-for-both-pools)). A receive is a plan of steps, not one
+operation: `pqz_anon_publish_kem`, `pqz_anon_request` and `pqz_anon_publish_request` sign nothing and return the
+receive plan's object; `pqz_anon_receive_quote` quotes its first step (none: the step sends nothing);
+`pqz_anon_receive_submit` signs and sends that step on the plan's own terms as the user confirmed them
+(`ConfirmationMissing` for other terms; `PreparedUnknown` when the steps changed since the plan was shown, it was
+submitted before, or it is the other pool's). Required: one-shot, the command of a planning call prints the plan's
+steps, review and terms and the quote, asks once, and on `y` submits with exactly the terms it printed; `n`: zero
+signatures and sends. In a session the plan is kept under its name and each of the object's calls is a command on it.
+The later steps are owed: the command prints what the submit's answer says is owed; `pqz_anon_receive_owed` lists the
+owed calls (it reads nothing from the chain); `pqz_anon_receive_next` plans the next step, to be shown and confirmed
+again; `pqz_anon_receive_resume` sends it only on the confirmation the same process still holds, so in a new process
+it is `ConfirmationMissing` and the user goes through the next step's command. Where the text above says the SDK's
+second confirmation of a republication, read: the next step's plan, shown and confirmed. A request with a hidden
+payout on a UA without a key at the token's scope is `PayoutBundleNotCurrent`. `pqz_anon_dedications_confirm` refuses
+1,025 entries by `Argument`, passed as 1,025 flags. The registration's commands exist: this task reads the tree
+first and adds only what its tests show missing, the `payment_kem.pqz_pool` switch among it. Tests: the two refusals
+by name, each beside its control; a next step in a second process: the resume refused with zero sends, the next step
+shown, asked and sent; in a session, the same step by the resume in the process that submitted the call: sent (the
+control). Mutants `receive-submit-other-terms` (the command passes terms it did not print) and
+`receive-resume-reconfirms-itself` (on the refusal the CLI plans the next step and submits it unasked), each killed by
+its test; where the Zether round built the path, both are run on this pool's commands.
+
 - [ ] **Step 5: Mutants** (`POOL_TASK=5`): `register-signs-before-confirm` (`prepare_register` called before the
   answer), killed by the signature count; `republication-n-says-nothing-sent` (the shared "nothing was signed or
   sent" detail), killed by the republication test; `first-receive-no-confirm` (the KEM record sent before the answer),
@@ -496,6 +699,23 @@ its own ("it waits") and its command prints the SDK's state, never an error for 
 SDK's refusals before step 1 (`AnonDepositUnavailable`, `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`,
 `SubmitPathNone`, `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`) by their
 names with zero sends; a token of another set answers `PqzSetMismatch` with zero sends (Global Constraints).
+
+**As drafted (2026-12-26).** With the three deposits: `pqz_anon_payee_terms`, a reading command (the payee's terms for
+the person to confirm, which a deposit takes back as its confirmed input: other terms than the confirmed ones are
+`Argument`). Step 2 has answers and refusals of its own, so "it waits" above reads: `pqz_anon_deposit_complete` takes
+the deposit's number and the last block the caller names and answers that the note is in the pool (`Landed`), that an
+operation of it is out and may land yet, with that operation's id (`Waits`), or an operation to send (`Ready`), which
+the command reviews, quotes, asks for and submits as any. The first two are printed as states with the exit code of
+success, never as errors, and the command is run again until the answer is `Landed`. Its refusals by name, nothing
+proved or sent: `Argument` (no signer, a deposit that is not this UA's hidden one in the last scan),
+`SignerPathUnconfigured`, `NoFittingPath`, `PqzOpeningUnsupported`. The hidden deposit's own gain
+`SignerPathUnconfigured`. An `msig`'s deposit is `Argument` until Task 20; its cells are built by a member, attested
+(Task 8's command), checked by a cosigner (Task 4's command) and approved with the `msig`'s built member-signature
+commands, landing once, beside an attestation made for another deposit, where the check is `CustodyAttestationRefused`
+and the test makes no approval. Tests: step 2 on a landed deposit, on one whose operation is out (its id printed, zero
+sends) and ready (`n`: zero sends; `y`: one). Mutants `complete-waits-sends-again` (the CLI sends the operation that
+is out again) and `deposit-terms-not-the-shown` (the command reads the terms again after the answer and passes those),
+each killed by its test.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`): `deposit-confirm-after-submit` (the submit moved before the answer),
   killed by row 3's test on the counters; `complete-waiting-as-error`, killed by its test.
@@ -563,6 +783,38 @@ prepared and quoted while live, then a job of the operation reads `dead`, then `
 added and zero sends, the kept choice unchanged; the same with the operation still live, one send, the control; L4's
 mutant `revise-checked-at-prepare-only` is killed by it too.
 
+**As drafted (2026-12-26).** The withdraw is five calls and the three of `Op`. `pqz_anon_withdraw_relayers` lists the
+relayers with their fees for the payout's form (`SubmitPathNone`: none). `pqz_anon_withdraw` takes the carrier as one
+named input: a listed relayer with its fees as shown or the caller's own figures, or the user's own account at fee 0
+with the person's choice of the link; "the relayer and fee as the caller's override" above reads so. Public or hidden
+is the payout's form in the same call. Another relayer is not a second call of the withdraw: `pqz_anon_withdraw_next`
+takes the operation's id and prepares its next attempt, for a relayer the caller names or for the next of the list
+that holds no job of it, the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
+holds one; `Argument`: a job of it read `dead`, it ended, or a chosen change the new fees do not leave, where `op
+revise` is the path; `WalletLocked`: the wallet's pool was not opened in this session). Where the text above says "a
+rebuild for another relayer", read that call's command. `pqz_anon_withdraw_state` tells the withdraw over all its
+attempts from the pool's records at the final block; a gateway's report stands beside an attempt and ends nothing.
+What the first spend owes, the auditor link and then step B, is `pqz_anon_withdraw_owed`: one transaction a call, sent
+by the next relayer, by anyone who has its bytes, or by an account the person names; it answers `Landed`, `Waits`, an
+operation to send, or that the fee the first spend fixed is below every relayer's quote, with the exits it lists. That
+last answer is the state "committed fee below every quote": printed by its name with the listed exits, and an exit is
+taken only by the user's own run of the command that names it. The self-relay is its own pair of calls: `Op::submit`
+and `Op::resend` of a withdraw the user's own account sends are `ConfirmationMissing`; `Op::submit_linked` and
+`Op::resend_linked` take the payer the display showed beside the withdrawal (`ConfirmationMissing` for none or for
+another account; `Argument` for an operation that is no pool withdraw). Required: the link's choice, in the carrier
+and in an owed step, is set from the answer to the prompt that prints the link, and from nothing else; the commands of
+the two linked calls print the payer's address beside the withdrawal, ask, and pass that printed address and no other;
+the one-shot withdraw whose carrier is the user's own account ends in the linked submit after that prompt, never in
+the generic one. Refusals by name, nothing proved or sent: with those the text names, `SignerPathUnconfigured`,
+`NoFittingPath`, `SubmitPathNone`, `ConfirmationMissing`, `NoFreeRelayer`. Tests: each answer of the owed call through
+the binary (the two that send nothing; the fee state with its exits and zero sends; the ready one answered `n` and
+`y`); a first spend that owes two transactions, the command run until `Landed`, `op state` printing three rows of one
+group; the next attempt beside a live first one; the own-account carrier without the link's answer:
+`ConfirmationMissing`, zero sends (with it: the control). Mutants `owed-exit-taken-unasked` (the CLI runs a listed
+exit), `linked-set-without-the-prompt`, `linked-payer-not-the-printed-one` (the link filled from the quote after the
+answer) and `next-on-argument-starts-a-withdraw` (the CLI calls the withdraw when the next attempt is refused), each
+killed by its test.
+
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`,
   `committed-fee-exit-sent-unasked`, each killed by its test (`n` at that prompt: zero sends of that build; `y` as
   the control); `rebuild-n-says-nothing-sent`, killed by the test that reads the live first attempt's id and state.
@@ -582,6 +834,18 @@ question 3); the cooperative exit's owner proof is approved, not signed, and sti
 PQP-0114's row before the proof runs; answered `n`, no proof job runs and no handoff is
 in the output (round-3 reread P3-5); `AnonExitUnfit` by name with zero sends; the resend's bytes are the
 command's output ("the bytes for any off-chain channel") and the CLI sends them nowhere.
+
+**As drafted (2026-12-26).** The ragequit's payout is a named input, public units or a credit of the depositor's own
+PQZ account, and the depositor's key signs at the submit. Its refusals by name with zero sends: with `AnonExitUnfit`,
+`SignerPathUnconfigured` and `NoFittingPath` on an `OFFCHAIN` token (PQP-0098 says when each is decided),
+`GasUnquoted` (no figure prices a hidden one), and `SubmitPathNone` at the submit. A hidden exit refused by one of
+them may still go as the public one: the command prints the refusal with the SDK's detail and starts nothing, the
+public exit being the user's own run. The owner's half takes what the owner was shown as its confirmed input: the
+command passes the terms it printed and no others (`Argument` otherwise, nothing proved). `pqz_anon_resend_opening`
+and the custody attestation are not public at the draft: their commands wait for Tasks 21 and 20 joined; the
+attestation's command prints the record's decoded fields as the SDK returns them, then asks, and `n` signs nothing.
+Mutants `ragequit-hidden-refused-goes-public` (the CLI prepares the public exit on a refusal of the hidden one),
+`ragequit-prove-terms-not-the-printed`, `custody-attest-signs-before-the-answer`, each killed by its test.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=8`): `ragequit-prove-no-confirm`, killed by row 3's test (the heavy-job
   count at `n`); `resend-sent-by-cli` (one request added after the resend), killed by the request record.
@@ -621,6 +885,24 @@ bytes are held in the type the CLI uses for a secret and wiped. The file's write
 built once by whichever pool round comes first; the second adds its command and its tests over the same path.
 
 **Restated from the spec (round 2):** PQP-0122 (verdict P-1; round-2 reread, the twin of Z2-3): the export and the import each print `check`, the wire form's last field, as 64 hex digits (the only part of the bytes printed); the command of `pqz_anon_view_key_check_confirm` shows the imported handle's `check` and needs a confirm. Tests (§28.11's view key row): the export's bytes before `check` on stdout, stderr or `--json` fail; `check` missing from either output, or differing from the SDK's value, fails (both printed as the control); the confirm answered `n` confirms nothing.
+
+**As drafted (2026-12-26).** The export is two calls. `pqz_anon_view_key_terms` returns what the user is shown and no
+bytes: `check`, `ua-rs`'s terms (what the key reads, its dedications) and the SDK's lines on what the publication of a
+payment KEM version decides about these bytes. `pqz_anon_view_key_export` returns the bytes (`SecretBytes`) only for
+the `check` it is handed. Required: the export command prints the terms and the lines, asks, and hands the export the
+`check` it printed. An export may come from a wider imported handle in place of the set's own spend handle: in a
+session, by that handle's name. The notice is a call too, `pqz_anon_view_key_import_notice`: the import command prints
+its answer, the SDK's words, and sets the import's `told` from the answer to it and from nothing else
+(`ConfirmationMissing` without it, before any read). An imported handle lives in its process: in a session it is kept
+under its name, and the handle's `scope` and `shown` and its own calls (`pqz_anon_view_scan`, `pqz_anon_view_notes`,
+`pqz_anon_view_import_opening`, `pqz_anon_view_request`, `pqz_anon_view_dedications_confirm`) are commands that take
+that name; a one-shot import prints `shown` (the `check`, whether these bytes were compared here before, the versions
+with their use, whether the handle issues nothing on this chain) and keeps nothing. No spend call takes a handle, so
+that half of the tier's refusal is the handle's type (a test over the command list: no spending command has an input
+for a handle); `AnonTierRefused` stays the code of an export above the handle's tier or scope and of a request under a
+version not published yet. Mutants `viewkey-export-other-check` (the export handed a `check` the command did not
+print), `viewkey-told-without-answer`, `viewkey-notice-not-the-sdks` (the CLI prints words of its own),
+`viewkey-lines-not-printed`, each killed by its test.
 
 - [ ] **Step 1: tests** (§28.11 row 4): the export's bytes searched in stdout, stderr and the `--json` line (a
   known key under the test's fixed seed); the created file's mode; an import given the key as a flag's value and
@@ -662,8 +944,24 @@ export's form); one more command, outside the pool's group, for Task 23's call: 
 leg as 0. **Both audit commands, the scan's and that one, take the acceptance of an own-key token's exposure
 as an input** (ABS-0017; Tasks 23 and 24): an explicit input for the token the command names, asked in words
 that say what is exposed, never a default or a setting; without it the command prints the SDK's refusal, and
-with it the exposure the answer says. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason
-but Task 16's, and `one_command_per_sdk_call_both_ways` is green with no pool file left out of `sdk_calls`.
+with it the exposure the answer says. Last step of Part B: `one_command_per_sdk_call_both_ways` is green with no
+pool file left out of `sdk_calls`. Task 2's temporary names that are left then are those of Tasks 16 and 26 and of
+a call lane S has yet to join; they end at Task 26's last step, not here.
+
+**As drafted (2026-12-26).** The exclusion's answer has two forms, the ones both pools' calls give, and nothing is
+signed in either: the holder's own transaction (a review and a native quote, sent by `Wallet::submit_native_send` once
+the review is confirmed) and the router's entry (an operation, quoted and submitted as any). Required: the command
+confirms each form by the path the CLI already has for it. Refusals by name: `Argument` (a pool that is not
+`CHAIN_DERIVED`, a deposit it does not hold or that is excluded, a zero reference, a fee, a key of no kind the call
+takes; for the root, a pool that is not `NAMED_ASP`, a key that is not its `aspUA`'s, a root that is no pool element)
+and `SubmitPathNone`. The audit's three calls take one request: the auditor's UA key, the chain, the token and, on an
+`OFFCHAIN` token, the block its link transactions are looked for from, a named input the command passes and never
+chooses. `pqz_anon_audit_export` asks no node and returns the kept links' evidence, public data;
+`pqz_anon_audit_import` takes it in the place of the chain's history; whether either is a command is Task 3's test. At
+the draft an own-key token without the opening is `PqzOpeningUnsupported`, refused whole, and the request has no
+acceptance input: that input and the cells it opens are Task 24's, and the commands gain it at that join. Mutant
+`audit-from-block-defaulted` (the CLI fills the block), killed by the command run without it: the CLI's `Argument`, no
+node asked.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `exclude-signed-before-row` (the exclusion signed without its review),
   `audit-unread-as-zero`, `audit-acceptance-by-default` (an audit command passes the acceptance unasked), each
@@ -691,6 +989,18 @@ commands that cancel or hand off an operation answer what the SDK answers for a 
 the SDK's steps of `resume`, the L4 plan's controller call 3; the CLI runs no loop). `op resend` and `op
 resend-imported` on a pool withdraw row (a self-relay by the generic `resend`, PQP-0093) print the SDK's line that
 names the link and ask; answered `n`, zero sends (review Z-4's twin).
+
+**As drafted (2026-12-26).** The link's line is not on `op resend` or `op resend-imported`: on a pool withdraw the
+user's own account sends, those answer the SDK's `ConfirmationMissing` and send nothing, and `op resend-linked` (the
+command of `Op::resend_linked`, which also takes the imported case's confirmation) prints the payer beside the
+withdrawal, asks, and sends on `y`. Step 1's resend cases read so: `op resend` and `op resend-imported` refused by
+name with zero sends; `op resend-linked` answered `n` (zero sends) and `y` (the control). A withdraw's state over its
+attempts is `pqz_anon_withdraw_state`'s answer, printed by its own command beside `op state`: each attempt with the
+contract function it calls (the first spend's, step B's, the link's), its state by a chain fact alone, its relayer and
+fee, and what its gateway reports as a hint; `dead` with the SDK's line that a new withdraw is a new call. What `op
+resume` does on a pool row is read from the merged `resume`: at the draft a spend's later transactions are prepared by
+`pqz_anon_withdraw_owed` (Task 7) and step 2 by `pqz_anon_deposit_complete` (Task 6), each a call of its own; the test
+pins what `resume` does, and the CLI adds no loop over those two.
 
 - [ ] **Step 1: tests** on the fake chain: `op resend` and `op resend-imported` on a pool withdraw row answered `n`
   (zero sends) and `y` (the control), the link line in the printed review; one per terminal fact; the live row after 30 s; two attempts of one
@@ -783,6 +1093,16 @@ inventory beside `Confidential` and `Admin`. Test: the list read by name for `Ac
 twin, the unsigned registration a bound object in each language's generated surface, the wasm and FRB surfaces
 naming the call wherever they name `prepare_register`; mutant `list-review-register-dropped` (the row or the twin
 removed), killed by `every_async_call_has_a_blocking_twin`.
+
+**As drafted (2026-12-26).** The exception to drain is `PQZ_POOL_UNTIL_L6` in `tests/binding.rs` (43 pairs at the
+draft, and the names lane S added): this task ends with it empty and deleted. Beyond the text above, the rows are
+every call of [§ The SDK as drafted](#the-sdk-as-drafted): `PqzAnonViewKey` as an object with its two methods; once
+for both pools, by the round that comes first ([§ One surface for both pools](#one-surface-for-both-pools)), the
+receive plan's object with its five methods, `Op::submit_linked`, `Op::resend_linked` with the payer's link as a named
+record, `Op::revise` and `Op::end_preview`. An answer that carries an operation object (step 2's and an owed step's
+ready answer, the exclusion's router form) or a native quote crosses as a named type, or its call is a Rust-only row
+with that reason, by the test. `pqz_anon_view_key_import_notice` is not async, so no blocking twin is asked of it.
+`pqz_anon_request_auth` is in the draft: its row is this task's if the merged L4 carries the call.
 
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
   Run §28.11's browser test in G-bind's JS smoke suite with the pool present.
@@ -906,6 +1226,12 @@ refusal list, so no table line of RFP-0008 is theirs; if a task above added a re
 and RFP-0005 and its line is added.
 
 **Restated from the spec (round 2):** PQP-0116's new refusal `ViewKeyCheckUnconfirmed` (verdict P-1) takes its exit code.
+
+**As drafted (2026-12-26).** The record also holds the codes PQP-0116's last column does not name and the drafted
+calls return: `ConfirmationMissing`, `PreparedUnknown`, `NoFreeRelayer`, `SubmitPathNone`, `SignerPathUnconfigured`,
+`NoFittingPath`, `GasUnquoted`, `PoolIndexRefused`, `PqzOpeningUnsupported`, `VerdictRefused`, `RecipientUnverified`,
+`TokenUncatalogued`, `ChainUnknown`, `ChainProfileMismatch`, `AbiMismatch`; `WalletLocked` is `ua-rs`'s name, printed
+as the SDK carries it. The list is read from the SDK's code table at the task's base, not from this paragraph.
 
 - [ ] **Step 1:** build the record from the tests; a missing cell goes back to its task.
 - [ ] **Step 2:** G-refusals where the script exists; commit `pqz-pool L6 T15: the pool's refusals through the
@@ -1222,6 +1548,118 @@ controller, with the case, before any code.
 **Closes:** PQP-0035 for the two readers PQP-0116 "The auditor's scan" names as refused, and for a taxed
 payout's amounts.
 
+### Task 25: The taxed payment from the pool in the SDK (PPX-0060; the taxed plan's Tasks PE1 to PE3; controller call 9)
+
+**Lane S**, after Task 24. **Files:** Part E's frame; the files the [taxed plan](2026-12-22-pqz-taxed-payment.md)
+names for its Tasks PD0 to PD3 and PE1 to PE3.
+
+**What it is.** The taxed plan's Tasks PE1, PE2 and PE3 waited for the pool's L4 round. They run here, with the tasks
+they need below them wherever those are not in the round's base (its Tasks PD0 to PD3 in `ua-rs`, E3 and E5). Their
+required properties, tests and mutants are that plan's and are not written a second time. A difference between that
+plan's text and the SDK as merged is a row for the controller, not a change made in this task.
+
+**Required properties this plan adds:**
+
+- The operation is public calls of the SDK in PQP-0116's pattern: one entry point an operation, named records, no
+  secret an input (CLI-SDK-0012). Each call has its row in the SDK's surface table, as the taxed plan's Task E2 enters
+  part 1's call.
+- Each call made public enters `PQZ_POOL_UNTIL_L6` of `clients/scaas-sdk/tests/binding.rs` in its commit, the count
+  old → new in the body (Part E's frame); Task 13 gives it its binding row, Task 26 its command.
+- Task 24's cell for a taxed payout's amounts, where it waited for this operation, is closed here: its `NoRead` goes
+  with the test that reads `N`, `T` and a hidden `F`.
+
+**Waits for:** Task 24 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
+round's base. Where they are not there this task waits, and with it Task 26's last step and lane B, whose Task 13
+starts from the join that carries Task 25: no other command task of the round waits for the taxed payout.
+
+**Steps:** Part E's steps, a commit a task of the taxed plan under that plan's commit names. **Closes:** PPX-0060 at
+the SDK, with that plan's list for its three tasks.
+
+## Part F — the tax commands (lane C)
+
+### Task 26: The tax commands: a record with a `salt` or a secret from a file, their tests through the binary, the pool's taxed payout (controller calls 9 and 10)
+
+**Files:** Modify `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/flex.rs`, `tests/cli.rs`.
+
+**As built** (read at `41467b71c`; these are not the pool's and are not in the draft alone). Eight PQZ tax commands
+from a balance have rows in `calls.rs` (`confidential prepare-pqz-tax-payment`, `pqz-tax-fit`, `pqz-invoice-offer`,
+`pqz-tax-reread`, `pqz-tax-confirm`, `pqz-tax-sent`, `pqz-tax-received`, `pqz-tax-seller-match`), take their records
+inline, and have no test through the binary (a search of `clients/scaas-cli/tests` at `6b287242d` found none of
+their names; `pqz-tax-sent`, the holder's list of its own taxed payments, PTX-0045, is new since).
+
+**Required properties:**
+
+- **One frame for both families.** The file form of a record input is the Zether plan's ("A `salt` is never a flag's
+  value", its Part E frame and its Task 19 Step 0): the record from a file the user names or from standard input, in
+  the SDK's named fields, an unknown field refused, within the CLI's file bound, handed to the call unchanged; an
+  inline value that holds a `salt` at any depth is `Argument` before any read, the value not echoed. The round that
+  runs first builds it and the other adds its commands to it; no second reader is written.
+- **PQZ's inputs under it:** a payment that pays an invoice, an issued invoice, a received record, a match's invoice
+  and its opened record. **No record holds an opening today.** At the draft (`33d252772`) no input of the seven
+  commands carried one, and `PqzTaxSentRequest`, the eighth's, has none at `41467b71c`: `PqzTaxPayment`,
+  `PqzTaxReceivedRequest`, `TaxReceived` and `TaxInvoice` have no such field,
+  `TaxOpened` is `net` and `tax`, and the fit's `opening` is a `bool`. So this task has no test and no mutant for an
+  opening. The rule stands (an opening is a secret: from a file or standard input like a `salt`, never inline, in no
+  output or log line; a sealed opening is a ciphertext and stays an ordinary value), and its four cases and its
+  mutant come back with the task that first gives a command's record such a field, named by that field. No seed,
+  view key or opening is a flag of any command (CLI-SDK-0012), which `no_secret_flag_exists` holds.
+- **The file and the sink** are the Zether plan's too: a file readable by group or others is refused before it is
+  read (its Task 9's check), standard input has no such check, and an answer that holds a `salt` is written as its
+  Task 20 writes an invoice: to a new owner-only file the caller names, or to standard output only when asked for
+  by name.
+- Amounts and `pay_no` stay flags, and the help text of each such flag says that the process list shows it.
+- **The holder's own list** (`pqz-tax-sent`; as built at `41467b71c`): its request's fields are its flags (`signer`,
+  a key reference; `chain`, `token`, `from`); `payments` (at most 64 counters a call), `refused` (counters, never a
+  value), `next`, `complete`, `block` and `block_hash` are given unchanged; `--from` is the caller's count, kept and
+  defaulted by nobody; a payment's `amounts` that are absent are printed as absent, never as 0; its `reference` is
+  printed in the SDK's word (no envelope, not opening again, or opened), and since an opened one holds the `salt`
+  the answer goes to the sink named above; a token with its own key and no opening is `PqzOpeningUnsupported`
+  with the request record empty; after the read the command makes no request, the record equal for a payment whose
+  reference opens and one whose does not.
+- **The review and the build's confirm carry a `salt` too** (controller call 2026-12-27; the Zether plan's Part E
+  frame the same). The PQZ review's fields hold `reference.salt` (`pqz_tax.rs`), and the build's confirm shows them
+  again: both print every field but the salt and say that there is one; the whole answer goes to the sink named
+  above, or to standard output when asked for by name; with neither it is written nowhere, which is no refusal.
+  What is signed does not change. Mutants `review-prints-the-salt`, `confirm-prints-the-salt`,
+  `review-salt-in-json`, each killed by a test that finds the salt's hex only in the sink asked for, beside the
+  control that the signed bytes are equal with a sink and without one.
+- **A reference already paid** (as built at `41467b71c`): the review's `paid` names the operations, the prepare is
+  `PayIdPaid` naming them until the payment's `paid_confirmed` holds each, and the CLI passes the list the caller
+  gives in the record and fills none itself. Zero proofs and sends on `PayIdPaid`.
+- **The pool's taxed payout** has its command only after Task 25 is joined: named from the SDK call by CLI-SDK-0017,
+  on Task 2's list by its class, under the same frame, its one confirmation (PPX-0060) shown before step A and nothing
+  sent without it.
+
+**Tests** (`tests/cli.rs`, on the SDK tests' fake chain, red first):
+
+- `salt_never_in_a_flag` over the PQZ commands (the Zether round's test extended, or its twin where that round has not
+  landed): inline with a `salt`, `Argument`, the request record empty, the value in neither output; the same record
+  from an owner-only file and from standard input runs; the file made readable by group, and by others, refused
+  with the request record empty; a file above the bound, `FileTooLarge`; standard input with a confirm and neither
+  `--yes` nor a terminal, `NoTerminal`.
+- `amount_flags_name_the_process_list` over the PQZ commands.
+- One run through the binary for each of the eight: the six that read answer the SDK's value unchanged (the list
+  over two pages, `--from` the first page's `next`, with a refused counter beside a good one);
+  `prepare-pqz-tax-payment` under a paid reference is `PayIdPaid` with the operations printed, and runs once the
+  record names them;
+  `prepare-pqz-tax-payment` is reviewed, quoted, confirmed and submitted in `review_and_quote_before_submit`'s frame
+  and sends nothing without the confirm; `pqz-tax-confirm` with another `confirm` word sends nothing. No secret of an
+  input is in either output or in the trace.
+- The pool's command: its review, the one confirmation before step A, zero sends without it, its class on Task 2's
+  list.
+
+**Waits for:** Task 3; its last step for Task 25 joined into lane C. **Mutants** (`POOL_TASK=26`): an inline `salt`
+accepted; the refusal echoing the value; a group-readable file read; standard input answering the confirm; the
+list's `--from` defaulted in the CLI; `paid_confirmed` filled by the CLI from the review; the pool's command sending
+step A before its confirmation. **Commits** `pqz-pool L6 T26-0: a record input from a file, no salt
+in a flag`, `T26-1: the tax commands through the binary`, `T26-2: the pool's taxed payout`.
+
+**Last step, with `T26-2`** (the one end of L4's exception; Task 2, Task 10 and controller call 8 point here):
+`PQZ_POOL_UNTIL_L6` in `tests/cli.rs` is empty and deleted, and `one_command_per_sdk_call_both_ways` is green with
+no pool file left out of `sdk_calls`. The lane's order puts Tasks 10 and 16 before it and Task 25's call enters the
+constant only with its join, so nothing can enter after. Where Task 16 has not run in the round (controller call
+11), its names alone stay, each with that reason, and Task 16's last step deletes the constant.
+
 ## Part D — what waits for the verifier service, docs, the round
 
 ### Task 16: After the verifier-service round: the submitter's handoff and the `OFFCHAIN` cells (owner 2026-12-09, Q14)
@@ -1246,6 +1684,17 @@ are run once more on an `OFFCHAIN` token of the fake chain with L4's fake verifi
 verifier-request row where the SDK gives it, §20's refusals are printed under the SDK's codes, and a verdict's
 state (`VerdictCommitted`) is printed as the SDK names it; no command is added for §20: the CLI has no call of its
 own toward a verifier.
+
+**As drafted (2026-12-26).** `pqz_anon_request_auth` is in the draft with its two records: the handoff as the text
+lists it and the answer, the fields the submitter attaches with its own job's name given back. So its class is Task
+2's, its limit row Task 3's and its list row Task 13's. This task keeps the call's command where Task 3 leaves it one,
+its refusals through the binary (`HandoffMismatch`, `ProofNotValid`, `VerdictRefused`, `RecipientUnverified`,
+`PqzOpeningUnsupported`, `Argument` for no signer or one that is no single key), and the `OFFCHAIN` cells of Tasks
+6–8, with two the text does not name: `SignerPathUnconfigured` under a chain profile that names no path to any of the
+verifier's signers, and `NoFittingPath` with paths below the threshold, each with zero sends, zero requests to a
+signer and nothing proved, beside the same command under a profile that reaches the threshold (PQP-0097, PQP-0098). If
+the merged L4 carries the `OFFCHAIN` steps, as the draft does, the wait above is met at the round's start and this
+task runs in lane C after Task 8.
 
 - [ ] **Step 1: tests:** the class, the limit and the both-ways tests with the call present; the `OFFCHAIN` cells.
   Red: the call has neither row.
@@ -1318,16 +1767,9 @@ the same test, and the summary line names it (review P-9). The `OFFCHAIN` token'
 
 ## Execution notes
 
-- **Order.** 1 → 2 → 3. Part B after 3: 4, 5, 6, 8, 9 and 10 side by side in `calls.rs` only if one agent holds
-  the file (one writer per file: otherwise in the order written); 7 after 6; 11 after 6–8; 12 after 6–8. Part C:
-  13 beside Part B once 1 is in (other files); 14 when L3 Tasks 23 and 23b are merged; 15 after Part B. Part D: 17, 18,
-  19; 16 after the verifier-service round. Part E, lane S: 20 → 21 → 22 → 23 → 24, one agent beside Parts B and C from
-  the
-  round's start (other files); it joins through the agent that holds `calls.rs`, and Tasks 6, 8, 10 and 13 take
-  its cells and rows after the join.
-- **With the Zether L6 round.** Both rounds edit `calls.rs`, `tests/cli.rs`, `binding_list.rs` and the generated
-  surfaces. They run one after the other, or as one agent on one branch if the owner folds them; the second
-  round's generator runs start from the first's merged surfaces.
+- **Order, lanes and the Zether round.** [§ Lanes](#lanes) says what each task waits for, what may run beside it and
+  which files it owns; [§ One surface for both pools](#one-surface-for-both-pools) says what the two rounds build once
+  and that they never write one file at the same time.
 - **Gate once on the final tree:** the full matrix runs at Task 19 only.
 - **A call the CLI needs and the SDK lacks** (a second confirmation it cannot reach, a state it cannot read, an
   input that is not a named field) is an L4 finding: it goes back with its property and test; the CLI grows no
@@ -1338,6 +1780,68 @@ the same test, and the summary line names it (review P-9). The `OFFCHAIN` token'
 - **The generators are heavy and pinned.** One language per run through `scripts/capped`; a generator's version
   is not moved by this plan.
 - **No PQZ gate, no forge suite, no `proofSystemId` moves; no vector moves but Task 22's rows,** with the steps it names.
+
+### Lanes
+
+Three lanes, one agent each, at most three writing at a time: lane S starts with the round, beside lane C; lane B's
+agent writes the wrappers' record first and takes Task 13 when lane S has ended. Each lane has its own worktree and
+branch off `pqz-pool-l6` (`scripts/vendor.sh link`, then `check`; its own `capped` slot), so a mutant run, which edits
+a source file, touches one agent's tree. The controller merges a lane into `pqz-pool-l6` where a row says "joined". A
+lane's files have one writer: an agent that needs a line in another lane's file reports it to the controller and does
+not write it. No two tasks of one lane run at once.
+
+| Lane | Owns | Tasks, in this order |
+|---|---|---|
+| **C**, the CLI | `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; the runner `runs/2026-12-09-pqz-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 5, 9; 4, 6, 7, 8, 10; 11, 12; 16; 26; 15; 18 |
+| **B**, the bindings and the wrappers' record | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `ffi/`, `bindings/`; `tests/binding.rs` once lane S has ended; `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | 14; 13 |
+| **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 25 |
+
+Every task owns its own `runs/mutants/pqz-pool-l6/<n>.py` and its record. Task 1 writes in two lanes' files
+(`tests/cli.rs` and `tests/binding.rs`): it is joined before lane S's first commit that names a call in
+`tests/binding.rs`. Tasks 17 and 19 run after the three lanes are joined, by one agent. After each join the controller
+runs both source scans on `pqz-pool-l6` (the both-ways tests of `tests/cli.rs` and of `tests/binding.rs`): a red there
+goes back to the lane that owns the file.
+
+**Lane S joins through lane C.** A call made public is red in the CLI's scan until it has its command or its name in
+lane C's `PQZ_POOL_UNTIL_L6`. So the controller merges a finished task of lane S into lane C's branch at a task
+boundary, never into `pqz-pool-l6` itself; lane C's first commit on it adds the call's name to its list (the count old
+→ new), and the name leaves with its command (Tasks 4, 8, 10, 26). `pqz-pool-l6` receives lane S's code with lane
+C's next join, and Task 13 starts from the join that carries Task 25.
+
+| Task | Lane | Waits for, in this plan | May run beside |
+|---|---|---|---|
+| 1 | C | L4 in `dev` (open point 1) | 20 up to its first commit, which names a call in `tests/binding.rs` and so waits for Task 1 joined; 14 |
+| 2 | C | 1 | lane S; 14 |
+| 3 | C | 2 | lane S; 14 |
+| 5, 9 | C | 3; one at a time, in the lane's order | lane S; 14 |
+| 4 | C | 3; the custody check's command alone: 20 joined into lane C | lane S or 13; 14 |
+| 6 | C | 3; the cells of an `msig`'s deposits alone: 20 joined, and the commands of 4 and 8 | lane S or 13; 14 |
+| 7 | C | 6 | lane S or 13; 14 |
+| 8 | C | 3; an `msig`'s ragequit and the attestation's command: 20 joined; the resend's command: 21 joined | lane S or 13; 14 |
+| 10 | C | 3; a root posted by an `msig`: 20 joined; the balance entry's command: 23 joined; the acceptance input and the scan's three cells: 24 joined; the lane's last command task but Task 26's last step, which ends the missing-row exception | 13 |
+| 11 | C | 6, 7, 8 | lane S or 13 |
+| 12 | C | 6, 7, 8 | lane S or 13 |
+| 16 | C | 6, 7, 8; the `OFFCHAIN` steps in the merged L4, else the later merge its text names | lane S or 13 |
+| 26 | C | 3; the file form where the Zether round has not built it; its last step: 25 joined into lane C | lane S or 13 |
+| 15 | C | 4–10, 16 where it has run, 26 | 13 |
+| 14 | B | L3 Tasks 23 and 23b merged | lanes C and S |
+| 13 | B | 1 joined; lane S ended, its code in `pqz-pool-l6`; open point 5 for the JS build alone | lane C |
+| 17 | — | every lane joined | — |
+| 18 | C | 1 … 15; L4 Task 36 | nothing heavy on the machine |
+| 19 | — | every task | — |
+| 20 | S | nothing of this plan to start; its commit and its Step 5 after Task 1 is joined (`tests/binding.rs`, the runner) | lanes C and B |
+| 21, 22, 23, 24 | S | the task before it (one lane) | lanes C and B |
+| 25 | S | 24; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base | lanes C and B |
+
+Every task waits for L4 in `dev` (PQP-0107; owner 2026-12-09, Q1), which on 2026-12-26 it is not: the draft is a
+branch, and on 2026-12-27 it still is. Task 26's commits `T26-0` and `T26-1` read only what `41467b71c` holds (the
+eight commands, the CLI's file bound and the fake chain) and nothing of the pool, and still they do not start early
+(controller call 2026-12-27): they follow the Zether plan's Task 19 Step 0, which builds the frame they add their
+commands to. Lane S starts with the
+round, since lane C's last cells run through it: 20 before the custody check, the attestation and every cell of an
+`msig`; 21 before the resend's command; 23 and 24 before Task 10 ends. While a cell of lane C waits for lane S, the
+lane goes on with its next task and returns to the cell at the join. With the Zether pool's round:
+[§ One surface for both pools](#one-surface-for-both-pools).
 
 ## What belongs to L7
 
@@ -1359,7 +1863,8 @@ points the plan found.
   list holds under either.
 - **Q3 values longer than one argument:** a file form for a public value. **Answered for the ASP lists**
   (controller call 2026-12-13, the owner may override; review P-7): one file per posted root's whole leaf list,
-  Task 4. For the handoffs, the dedications and the auditor's import: Task 3's `EXCLUDED` rows until answered.
+  Task 4. For the handoffs and the auditor's import: Task 3's `EXCLUDED` rows until answered. The dedications are
+  answered (controller call 2026-12-27): no file form, their calls are commands.
 - **Q4 the view key's file:** PQP-0122 now refuses an existing path and a symlink (review P-1), built by Task 9;
   the question left is whether an explicit option may allow overwriting.
 - **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight; `ua-dart` with no secret in Dart, its
@@ -1411,11 +1916,29 @@ points the plan found.
    Reading B: the tokens' rows are a round of their own, and Task 12 builds the recorder for the pool's classes
    only.
 
+**Points found against the draft (2026-12-26), for the controller:**
+
+10. **The CLI's exception list is short of the draft's calls.** Eighteen pool calls have neither a command nor a name
+    in `tests/cli.rs`'s `PQZ_POOL_UNTIL_L6` ([§ The SDK as drafted](#the-sdk-as-drafted)); read, not run. L4's.
+11. **The draft renames what the Zether pool's L4 named in `dev`** (`ZetherAnonReceive` and six records lose their
+    prefix, [§ One surface for both pools](#one-surface-for-both-pools)). Ruled 2026-12-26 (controller call 12): the
+    Zether L6 round renames its commands, rows and generated surfaces in one commit.
+12. **The taxed payout from the pool had no SDK call.** Ruled 2026-12-26 (controller call 9): the call is Task 25, its
+    command Task 26, and no command exists before the call.
+13. **"L4 closes twice" against the draft.** The draft holds the `OFFCHAIN` steps and `pqz_anon_request_auth`.
+    Accepted 2026-12-26 (controller call 11): Task 16 runs in this round, in lane C, if the merged L4 carries them;
+    the owner's rule (Q14) is not changed by that, and open point 1 still asks which merge opens the layer.
+14. **Task 2 keeps L4's constant** in the place of a temporary `EXCLUDED` row a call, as the Zether plan does.
+    Controller call 8 (2026-12-26).
+15. **The PQZ tax commands from a balance took a `salt` inline and had no test through the binary.** Ruled 2026-12-26
+    (controller call 10): Task 26.
+
 ## Appendix — rule → task
 
 | Rule | Covered by | Note |
 |---|---|---|
-| PQP-0122 one command per call, named after it, named inputs, `--json` | 4–10, 16 | names: controller call 1 |
+| PQP-0122 one command per call, named after it, named inputs, `--json` | 4–10, 16, 26 | names: controller call 1 |
+| PPX-0060 the pool's taxed payout as one operation, and its command | 25, 26 | the taxed plan's Tasks PE1 to PE3 run in lane S; controller call 9 |
 | PQP-0122 refusals and exit codes | 4–10, 15 | |
 | PQP-0122 no secret on the command line; the view key's file | 9 | Q1; Q4 (overwrite only) |
 | PQP-0122 the excluded list | 3 | Q3 (open but for the ASP lists); open point 4 |

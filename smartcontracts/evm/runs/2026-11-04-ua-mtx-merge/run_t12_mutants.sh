@@ -6,6 +6,7 @@
 # Writes ../2026-11-04-ua-mtx-merge-t12-mutants.txt (mutant | tests that went red | rc); full output in git-ignored
 # mutant-t12-<name>.log beside this script. A mutant that fails to compile is reported COMPILE ERROR (it kills nothing).
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 here=$(cd "$(dirname "$0")" && pwd)
 zp="$here/../../../../clients/zether-prover"
 capped="$here/../../../../scripts/capped"

@@ -109,7 +109,7 @@ authentication field, the subject, the statement view and the op byte:
 |---|---|---|---|---|---|---|
 | `mtxConfidentialTransferSingle[Compact]` | 1 | `transfer` | `pqzAuth` | statement word 160 (`fromUA`) | today's | `proofSystemId()` |
 | `mtxConfidentialTransfer[Compact]` | 7 | `transfer` | `pqzAuth` | the same | today's | `proofSystemId()` |
-| `mtxConfidentialPayWithTax` (the Change of 2026-12-22, below) | 16 | `transfer` | `pqzAuth`, checked as `PqzTaxAuth` | the same | the token's taxed statement view on `op.args` and `op.binding` | the token's tax id of its opening flag (its tax-id view), never `proofSystemId()` |
+| `mtxConfidentialPayWithTax` (the Change of 2026-12-22, below) | 16 | `transfer` | `pqzAuth`, checked as `PqzTaxAuth` | the same | `taxStatement` on `op.args` and `op.binding` | `proofSystemIdTax()` (the token's tax id of its opening flag), never `proofSystemId()` |
 | `mtxUnshield` (a burn, a refresh) | 2 | `burn`, `refresh` | `pqzAuth` | the same | today's | `proofSystemId()` |
 | `mtxUnshieldUnwrap` | 2 | `unwrap` | `pqzAuth` | the same | today's | `proofSystemId()` |
 | `mtxPoolDepositHidden` (step 1) | 1 | `transfer` | `pqzAuth` | the same | `poolDepositHiddenStatement(args.t, args.commitment, args.delivery, op.binding)` | `proofSystemId()` |
@@ -120,19 +120,21 @@ authentication field, the subject, the statement view and the op byte:
 | `mtxPoolWithdrawStepB` | 11 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of `poolStepA(nf)` at the pinned block | `poolStepBStatement(b, out)` | `poolPsid()` |
 | `mtxPoolRagequit` | 12 | `poolRagequit` | `poolAuth` | `r.depositor` | `poolRagequitStatement(r, out)` | `poolPsid()` |
 | `mtxPoolLink` | 14 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of the nullifier record at the pinned block | `poolLinkStatement(l, link)` | `poolPsid()` |
+| `mtxPoolPayWithTax` (the Change of 2026-12-22, below) | 17 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of `poolStepA(nf)` at the pinned block | `poolPayWithTaxStatement(b, out)` | `poolTaxPsid()` |
 | `verifyTransferAmount` | 4 (`kind` 0), 5 (`kind` 1, 2) | `disclose` | `requestSig` | the owner of the disclosed kind (below) | `disclosureStatement` | `proofSystemId()` |
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built).** The map gains the row of the taxed pool payout: entry
-`mtxPoolPayWithTax`, op byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of
-`poolStepA(nf)` at the pinned block, view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`;
-VS-0018 step 7 runs on every key the statement names (the payee's, the tax account's, the fee payee's, the
-auditor's). A disclosure of a leg of such an entry takes as subject the owner of the selected leg, found by the
-blob record (`pool`, `feeShared`, `other`), or the entry's auditor, in place of the pool payout's "leg-0 receiver"
+**Change (owner 2026-12-22; SPECIFIED, nothing built in the service; the row stands in the table since 2026-12-27, the
+token's entry and views are built).** The map gains the row of the taxed pool payout: entry `mtxPoolPayWithTax`, op
+byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of `poolStepA(nf)` at the pinned block,
+view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`; VS-0018 step 7 runs on every key the
+statement names (the payee's, the tax account's, the fee payee's, the auditor's). A disclosure of a leg of such an
+entry takes as subject the owner of the selected leg, found by the blob record (`pool`, `feeShared`, `other`), or the
+entry's auditor, in place of the pool payout's "leg-0 receiver"
 ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)).
 
 The op byte is the first byte of the token's proof buffer `u8(op) ‖ be32(len) ‖ statement ‖ proof` (`PqzCore._buffer`): it
 enters `authDigest` and frames the proof check (VS-0018 step 8). A known entry the configuration does not serve is
-`OP_NOT_SERVED`; an entry outside the map has no type to decode by and is `BAD_REQUEST` (VS-0007). A party read from state that
+`OP_NOT_SERVED`; an entry outside the map has no type to decode by and is `UNKNOWN_ENTRY` (VS-0007). A party read from state that
 is absent at the pinned block is `SUBJECT_MISMATCH`. **A disclosure's subject**, established without trusting the request:
 `op.args.subjectRole` 1 (the sender: accepted when `entryRefOf(chainUid, subject, senderCounter)` equals the `entryRef`), 2
 (the leg's receiver, read from the entry's blob by the token's own layout: `rOf` and `_legOf`, an opening token's `P(u_f)`
@@ -303,21 +305,23 @@ UAEnvelope(bytes32 from,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mo
 ResultRowWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 expiresAt,PqzVerifyResultWire result)
 ```
 
-`UASig`, `MemberSig`, `InnerSig` and `PqzVerdict` are `IUARegistry`'s and `IPqzToken`'s. `<Args>` is the entry's own argument
-tuple (for a burn its argument struct itself; for a payment and for a pool entry the statement view's arguments without `binding`, a payment's being
-`(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)`, the same with `PqzMultiArgs` and `PqzPayWithTaxArgs`,
-[the Change of 2026-12-26](#vs-payment-auditor); for `verifyTransferAmount`
-`(bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter)`, the
-last two 0 where unused), so the type string is one per entry: a reader decodes `op.entry` at `Op`'s fixed head first, then
-the whole object by that entry's type, and re-encodes it; an unknown entry, or bytes that do not re-encode to themselves, are
-`BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names (a payment alone differs: `op.args` is `t` itself and
-the three auditor fields are `op`'s own); every integer of 64 bits or more, in
-`op.args` and outside it (`op.amount`, `op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-0001), is a decimal
-string, so no reader loses a bit above 2^53; the one exception is `chainId`, a JSON number in requests and results (a
-served chain's id is at most 2^53 − 1, else the service refuses to start) (the old route alone also takes today's spellings, VS-0020). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
-`application/x-scaas-pqzv-abi`; a mailbox row is one object in one of them, its `request` or `result` nested by its named
-fields (a JSON object, an ABI tuple), never as bytes, and a store keeps its content type with it. Every signed digest is over
-raw bytes and hashes, never an encoding.
+`UASig`, `MemberSig`, `InnerSig` and `PqzVerdict` are `IUARegistry`'s and `IPqzToken`'s. `<Args>` is the entry's own
+argument tuple (for a burn its argument struct itself; for a payment and for a pool entry the statement view's
+arguments without `binding`, a payment's being `(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8
+auditorCheck)`, the same with `PqzMultiArgs` and `PqzPayWithTaxArgs`, [the Change of 2026-12-26](#vs-payment-auditor);
+for `verifyTransferAmount` `(bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8
+subjectRole,uint64 senderCounter)`, the last two 0 where unused), so the type string is one per entry: a reader
+decodes `op.entry` at `Op`'s fixed head first, then the whole object by that entry's type, and re-encodes it; an
+unknown entry is `UNKNOWN_ENTRY`, and bytes that do not re-encode to themselves are `BAD_REQUEST`. In JSON, `op.args`
+is the same tuple by parameter and field names (a payment alone differs: `op.args` is `t` itself and the three auditor
+fields are `op`'s own); every integer of 64 bits or more, in `op.args` and outside it (`op.amount`,
+`op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-0001), is a decimal string, so no reader loses a bit
+above 2^53; the one exception is `chainId`, a JSON number in requests and results (a served chain's id is at most 2^53
+− 1, else the service refuses to start) (the old route alone also takes today's spellings, VS-0020). `outcome` is 1
+`verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and `application/x-scaas-pqzv-abi`; a mailbox row
+is one object in one of them, its `request` or `result` nested by its named fields (a JSON object, an ABI tuple),
+never as bytes, and a store keeps its content type with it. Every signed digest is over raw bytes and hashes, never an
+encoding.
 
 <a id="vs-payment-auditor"></a>**Change (2026-12-26, controller call; owner: no, the owner may override; the lean routes
 SPECIFIED, the kept route's JSON BUILT, UNAUDITED): a payment's auditor is in its `<Args>`, so in `requestId`.** A
@@ -356,8 +360,10 @@ no place for them: two payments that differed only in the auditor had one `reque
 {"v": 1, "requestId": "0x…", "writer": "0x…", "outcome": "verdict", "pqzVerdict": {"token": "0x…", "chainId": 22779, "proofSystemId": "0x…", "statementHash": "0x…", "proofHash": "0x…", "pqzVerifierEpoch": 2, "validUntil": "1800000420"}, "pqzVerdictSig": {"keyData": "0x", "signature": "0x…", "members": []}}
 ```
 
-- `verdict`: a single signer's `pqzVerdict` and its full `UASig` under `PURPOSE_PQZ_VERDICT` (a `webauthn-p256` signer's
-  with its 96-byte `keyData`; a native EOA's and an `mldsa44` / `mldsa65` key's with empty `keyData`; D-V7).
+- `verdict`: a single signer's `pqzVerdict` and its full `UASig` under `PURPOSE_PQZ_VERDICT` (a `webauthn-p256`
+  signer's with its 96-byte `keyData`; a native EOA's and an `mldsa44` / `mldsa65` key's with empty `keyData`; D-V7).
+  These are the forms a reader of a `UASig` meets; the service's own signers are VS-0014's, `mldsa65` the default, as
+  built.
 - `part`: an `msig` member's `pqzVerdict` and `part`, its `MemberSig` `{index, members: [], sig}` (VS-0051).
 - `refusal`: `{error, code, detail}`, `error` and `code` both the code, `detail` at most 300 characters with no URL; never a
   signature, so a refusal read from a store is a hint only.
@@ -366,16 +372,17 @@ A field the outcome does not name is absent in JSON and zero or empty in ABI (a 
 `UASig` or `MemberSig`, an empty `Refusal`), so each outcome has one ABI form and one size; a non-zero value there is not
 canonical and a reader refuses the result.
 
-**The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the pinned
-values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()` outside the pool
-and for step 1, `poolPsid()` for ops 8–12 and 14, and for op 16 the token's tax id of its opening flag from its tax-id view,
-VS-0003's Change of 2026-12-22; a disclosure of a leg of a taxed entry stays under `proofSystemId()`); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
-keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the request's.
-`writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent fields omitted,
-separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index` as JSON numbers (no
-sign, no leading zero, no fraction), `uint64` values as decimal strings, bytes as lowercase `0x` hex (`"0x"` when empty),
-strings in UTF-8 with only RFC 8259's required escapes (`\u00xx` lowercase). A writer emits exactly this form; a reader
-accepts any JSON with the same fields.
+**The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the
+pinned values (VS-0018 steps 2 and 3); `proofSystemId` read from the token by entry (VS-0003; D-V13: `proofSystemId()`
+outside the pool and for step 1, `poolPsid()` for ops 8–12 and 14, `poolTaxPsid()` for op 17, and for op 16 the
+token's tax id of its opening flag from its tax-id view, VS-0003's Change of 2026-12-22; a disclosure of a leg of a
+taxed entry stays under `proofSystemId()`); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash
+= keccak256(proof)` of the proof checked at step 8; `pqzVerifierEpoch` and `validUntil = verdictValidUntil` the
+request's. `writer` is the signing UA. **The JSON form is fixed** (D-V8, C20): keys in VS-0007's field order, absent
+fields omitted, separators `", "` and `": "` and no other whitespace, `chainId`, `pqzVerifierEpoch`, `v` and `index`
+as JSON numbers (no sign, no leading zero, no fraction), `uint64` values as decimal strings, bytes as lowercase `0x`
+hex (`"0x"` when empty), strings in UTF-8 with only RFC 8259's required escapes (`\u00xx` lowercase). A writer emits
+exactly this form; a reader accepts any JSON with the same fields.
 
 <a id="VS-0011"></a>**VS-0011 — One record per request** (owner 2026-12-01; C18, D-V11). A signer keeps one record per
 `requestId` (an `msig` member: per `(requestId, member)`) and is its only writer. It is created `pending` only after the
@@ -505,13 +512,13 @@ stores are configuration.
 
 | # | Check | Refusal |
 |---|---|---|
-| 1 | the body within `body_limit`, JSON depth on the raw bytes, then a strict decode (VS-0005, VS-0007); a mailbox row's `verifier` and `expiresAt` equal the request's | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST` (a mailbox row: skipped) |
+| 1 | the body within `body_limit`, JSON depth on the raw bytes, then a strict decode (VS-0005, VS-0007); a mailbox row's `verifier` and `expiresAt` equal the request's | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `UNKNOWN_ENTRY` (an entry outside the map, VS-0020) (a mailbox row: skipped) |
 | 2 | `v`; `chainId` served; `verifier` is this signer or the `msig` it is a configured member of; `op.entry` served; exactly the field VS-0003 names; statement length and proof size against every served set (VS-0005); the expiries (VS-0004) | `BAD_REQUEST`, `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `STATEMENT_LENGTH`, `STATEMENT_PROOF_SYSTEM` (op 16: VS-0003's Change of 2026-12-22), `PROOF_TOO_LARGE`, `REQUEST_EXPIRED`, `VALID_UNTIL_RANGE` |
 | 3 | pin one block (ARCH-POS-0015, `rpc_policy`); every later read is at it; the token is an EIP-1167 proxy of a configured release whose `ChainEnv` names the pinned registry and `chainUid` (as today: the code whose views the next steps trust); the statement length and proof size against the release's set and the entry's proof system (VS-0005) | `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` (today's codes), `STATEMENT_LENGTH`, `PROOF_SYSTEM` (op 16: VS-0003's Change of 2026-12-22), `PROOF_TOO_LARGE`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY` |
 | 4 | the subject is the entry's party (VS-0003), read at the pinned block where it comes from state (D-V4), then authenticated (VS-0003) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
 | 5 | a known `requestId`: answered from its record (VS-0011); else the record is created `pending` (create-if-absent, one winner across the signer's endpoints), and only the creator calls the quota hook once (VS-0024); a refusal by the hook finalises the record | the hook's code |
 | 6 | the statement rebuilt: the entry's statement view (VS-0003) on `op` at the pinned block equals `statement` byte for byte (D-V1, D-V2; the fee word, the header, the context word all inside) | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` |
-| 7 | every key the statement names passes CTR-PQZ-0030 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it); for step A (`mtxPoolWithdrawStepA`, whose op 9 statement names no recipient key) also the keys its step B will name: the recipient's current scoped key and, where the token carries the auditor copy, the current scoped key of the auditor of the token's auditor epoch at the pinned block (the epoch step A records; pool PQP-0028), so a step A whose step B could get no verdict **at the pinned block** gets none either; a rotation after that block, before step A lands or after, is step B's own wait (pool PQP-0028; review of 2026-12-13, S-4, re-review R-3). **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-0011) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-0030's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-0050); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the chain's sink seed (one key per chain and parameter set) (pool PQP-0005, PQP-0062), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
+| 7 | every key the statement names passes CTR-PQZ-0030 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it); for step A (`mtxPoolWithdrawStepA`, whose op 9 statement names no recipient key) also the keys its step B will name: the recipient's current scoped key and, where the token carries the auditor copy, the current scoped key of the auditor of the token's auditor epoch at the pinned block (the epoch step A records; pool PQP-0028), so a step A whose step B could get no verdict **at the pinned block** gets none either; a rotation after that block, before step A lands or after, is step B's own wait (pool PQP-0028; review of 2026-12-13, S-4, re-review R-3); **the linked withdraw likewise** (2026-12-27): `mtxPoolWithdraw` with a non-zero `linkCommit` spends the note and pays only when `mtxPoolLink` lands, and only the link's statement names the auditor's key, so before such a withdraw gets a verdict the current scoped key of the token's `auditorUA()` at the pinned block passes this check too, with no further read. **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-0011) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-0030's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-0050); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the chain's sink seed (one key per chain and parameter set) (pool PQP-0005, PQP-0062), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
 | 8 | `pqz-offchain` over the token's framing `u8(op) ‖ be32(len) ‖ statement ‖ proof`, the op byte and `proofSystemId` by entry (VS-0003), answers `…01` | `VERDICT_ZERO` |
 | 9 | sign (VS-0010, VS-0051), then measure the result in the record's encoding (VS-0011): over 64 KiB (a long WebAuthn assertion is known only after signing), the record is finalised `RESULT_TOO_LARGE` and the signature discarded, never kept, returned or published | `RESULT_TOO_LARGE` |
 
@@ -523,14 +530,20 @@ re-enters step 5 as a repeat, so the creator finishes its own record and the hoo
 `OFFCHAIN`, the pool switch, whether the token names this verifier, the epoch and the verifier's shape. A verdict over such a
 request is signed and useless.
 
-<a id="VS-0019"></a>**VS-0019 — The configuration is a filter.** One served chain per process: `chain_id`, `chain_uid`,
-`registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
-`request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
-today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
-member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle; the
-key's kind and its other sources: VS-0014), the
-record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
-or 3. Nothing in it is a secret.
+<a id="VS-0019"></a>**VS-0019 — The configuration is a filter.** One served chain per process: `chain_id`,
+`chain_uid`, `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release
+or later), `request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`,
+`result_keep_secs`, the quota hook, today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and
+`rpc_policy`, the `msig` this signer is a member of, the signing key by reference (a keystore path and the name of its
+password variable, or an HSM handle; the key's kind and its other sources: VS-0014), the record store and the mailbox
+adapters with the names (never the values) of their credentials, and `poll_ms`. A request outside it is refused at
+step 2 or 3. Nothing in it is a secret. **`poll_ms`** (controller call 2026-12-27; owner: no, the owner may override)
+is the pause between two passes of a signer over one store, default 2,000: a pass lists the store's request rows once
+and processes them (VS-0036), and the next pass of that store starts `poll_ms` after the last one ended. Each store
+has its own loop, so a store that does not answer delays only its own rows, and nothing lists between two passes. A
+direct request cannot be the trigger, since a client that uses only the mailbox makes none. The records' own work (the
+outbox's outstanding destinations of VS-0034, the `pending` bound and the retention of VS-0023) runs in a pass of its
+own at the same pause, with or without a mailbox.
 
 ## 6. Transport 1: direct
 
@@ -544,11 +557,13 @@ or 3. Nothing in it is a secret.
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
 | `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
 
-A result is answered in its record's encoding (VS-0011). On `/v1/pqz-verify` a final record is `200`, its outcome inside. A
-refusal before a record exists, and on the old route also a final `refused` record, is the error body `{error, code, detail}`
-(VS-0007's `Refusal`), its status as today: `BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `RATE_LIMITED` 429, `BUSY`,
-`RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL` 503, `JSON_TOO_DEEP`, `BAD_REQUEST` 400, every
-other 422.
+A result is answered in its record's encoding (VS-0011). On `/v1/pqz-verify` a final record is `200`, its outcome
+inside. A refusal before a record exists, and on the old route also a final `refused` record, is the error body
+`{error, code, detail}` (VS-0007's `Refusal`), its status as today: `BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408,
+`RATE_LIMITED` 429, `BUSY`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL` 503,
+`JSON_TOO_DEEP`, `BAD_REQUEST`, `UNKNOWN_ENTRY` 400, every other 422. **One name for an entry outside the map**
+(2026-12-27): `UNKNOWN_ENTRY`, on every route and in both encodings, as the built route answers it; `BAD_REQUEST` is a
+body that cannot be read.
 
 <a id="VS-0021"></a>**VS-0021 — Fetch needs no authentication.** A record is fetched by `requestId`, also after `expiresAt`,
 within its retention (D-V9).
@@ -576,21 +591,52 @@ checks it (D-V3).
 
 <a id="VS-0026"></a>**VS-0026 — Outside this spec.** Client side: anonymity spec [PQP-0097](2026-11-30-pqz-anonymity-sdk.md#PQP-0097).
 
+<a id="VS-0027"></a>**VS-0027 — The link proof store, an option of a signer** (owner 2026-12-27; SPECIFIED, nothing
+built). The proof of a pool link is calldata only, and a proof, and only a proof, may live outside state
+([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). A setting `link_keep`, off by default, lets a signer keep it.
+Whether an operator turns it on, what it keeps and whether it loses it is the operator's own matter: the option
+promises nothing, and nothing in a client or a contract relies on it.
+
+- **Kept, public data only:** for each request of entry `mtxPoolLink` the signer answered valid (its record final
+  `ok`; a member: its part), one item: `chainId`, `token`, the call's named arguments and the proof. No
+  authentication, subject, address or time.
+- **Served by** the link's state key and the hash of its proof: `GET
+  /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`, `linkKey` the state key of the link's record as the token
+  computes it from the nullifier, `proofHash` the verdict's, which the link's record holds once it landed
+  ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)). `200` the item, `abi.encode` of one typed struct (VS-0007's
+  rules); `404 UNKNOWN_LINK_PROOF` for none: the option off, the item never kept, dropped or lost. None is a normal
+  answer. No authentication (VS-0021); the route is rate limited as the other routes (VS-0024), reads no chain, checks
+  no proof and signs nothing.
+- **Bounds, as settings:** an item is at most what step 3 admitted for the request; `link_keep_bytes` bounds all items
+  together (no default: the option does not start without it) and `link_keep_secs` an item's age (0: no end). An item
+  that does not fit is not kept and the verdict is answered as always. A full store keeps no new item until an old one
+  ends: with `link_keep_secs` 0 whoever fills it first holds it, which "no promise" covers.
+- **Stated** where the operator publishes its endpoints (VS-0065): on or off, nothing more. No backup, no warning, no
+  guarantee.
+- **No key, no decryption** (VS-0060, VS-0062): the reader verifies an item against words of current state before it
+  uses its own key, so a wrong item, another link's or none costs availability only (CTR-PQZ-0081). **VS-0023 is
+  unchanged** for every record, result and row; the item is a copy held apart. - *Build tests (with VS-0080's):* an
+  `ok` link record leaves one item, fetched by its key with the request's arguments and proof byte for byte; a
+  `refused` one, another entry's, and any with the option off leave none, and the route answers `404`; two valid
+  requests of one link with different proofs are both kept, each under its hash; a full store keeps no new item and
+  changes no verdict; an item past `link_keep_secs` is gone; a fetch makes no RPC call, no proof check and no
+  signature (counted) and is `RATE_LIMITED` above the rate.
+
 ## 7. Transport 2: a mailbox
 
-<a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they expire and
-lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose stores, or none.
-Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-0036.
-**A store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
+<a id="VS-0030"></a>**VS-0030 — The mailbox is an option.** A store keeps request rows and result rows until they
+expire and lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose
+stores, or none. Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-0036. **A
+store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
 `getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
-and recomputes the id from the row); credentials on a public store restrict writes and deletes only (VS-0036).
-Nothing in a row is secret; a request row holds an operation's authentication, and what that exposes is stated once,
-in [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md)'s Change of 2026-12-03. The service's duties do not change with a
-store's visibility: it verifies and signs exactly as for a direct request (VS-0018), and trusts nothing a store says.
-**No disclosure in a mailbox** (owner 2026-12-03): a signer skips a request row whose `op.entry` is
-`verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row; a single verifier may delete
-it (VS-0036). A disclosure is served on the direct transport only, and its record's only destination is the direct
-answer (VS-0031).
+and recomputes the id from the row); credentials on a public store restrict deletes and the writes of results only;
+putting a request takes none (VS-0036). Nothing in a row is secret; a request row holds an operation's authentication,
+and what that exposes is stated once, in [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md)'s Change of 2026-12-03. The
+service's duties do not change with a store's visibility: it verifies and signs exactly as for a direct request
+(VS-0018), and trusts nothing a store says. **No disclosure in a mailbox** (owner 2026-12-03): a signer skips a
+request row whose `op.entry` is `verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row;
+a single verifier may delete it (VS-0036). A disclosure is served on the direct transport only, and its record's only
+destination is the direct answer (VS-0031).
 
 <a id="VS-0031"></a>**VS-0031 — Where a writer publishes.** Each admitted copy of a request (the first, or a repeat) names one
 destination: the direct answer, or the store it was read from. The destination is added to the
@@ -638,23 +684,31 @@ deleteResult(writer, requestId)
 ```
 
 **What an adapter guarantees:** it keeps the bytes it was given with their content type; it reads a row within a byte
-bound before parsing it (a request row within VS-0005's row bound, a result row 64 KiB + 1 KiB, JSON depth at most 6) and refuses a
-row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs` (the store's
-configured window, at or above the deployment's), never listing one; it never returns a row past its `expiresAt` and deletes it
-after, where the backend can delete (a backend that cannot is permanent, and says so in its configuration); where it has
-credentials, only a signer of the verifier deletes its request rows (and lists them, unless the store is public, VS-0030:
-then anyone lists and reads) and only the writer puts and deletes its result rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
-them as a collection reply (below), so junk rows under a key can hide the writer's row until it expires, as a withholding
-store can; the direct fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and VS-0005, and trusts only what
-verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read incrementally, one element at a time
-within its own bound, at most `list_max` elements per call (configuration), its bytes, framing and whitespace included,
-counted against `list_max` times the element bound plus 1 KiB (a `listRequests` element, `(rowId, expiresAt)`, at most
-160 B; a `getResult` element a result row's bound); rows beyond it wait for earlier ones to expire
-or be deleted, and the direct transport is unaffected. A signer processes a row once per store while its mark on `(store, rowId)` is live, the mark kept until the earlier of the row's `expiresAt` and the mark's creation plus `request_max_secs` (a row whose
-`expiresAt` lies beyond that window fails VS-0004 anyway) (a byte-identical row in a second store is a repeat that adds that store as a
-destination, VS-0031); it deletes a processed row only when the request's `verifier` is itself, never a row of an `msig`
-verifier, which serves every member until it expires; a single verifier may also delete a listed row naming it that it
-skipped or refused.
+bound before parsing it (a request row within VS-0005's row bound, a result row 64 KiB + 1 KiB, JSON depth at most 6)
+and refuses a row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs`
+(the store's configured window, at or above the deployment's), never listing one; it never returns a row past its
+`expiresAt` and deletes it after, where the backend can delete (a backend that cannot is permanent, and says so in its
+configuration); where it has credentials, only a signer of the verifier deletes its request rows and only the writer
+puts and deletes its result rows (create-if-absent); **reading and listing take no credential** (controller call
+2026-12-27; owner: no, the owner may override): nothing in a row is secret (VS-0030), and a rule that only some may
+list would rest on the store's word, which no client and no signer can check, so every party treats every row as
+public on every store; an operator may keep its store off the public network, and nobody relies on that;
+**`putRequest` is the one write without a credential, by name:** a client the store's operator never met must be able
+to leave a request, so what bounds a stranger's writes is the row's byte bound, the window on its `expiresAt` and
+`list_max` rows a listing, never an identity; a credential belongs to an adapter's handle, not to a call; a backend
+that cannot authenticate writers keeps every row put under a key and `getResult` returns them as a collection reply
+(below), so junk rows under a key can hide the writer's row until it expires, as a withholding store can; the direct
+fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and
+VS-0005, and trusts only what verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read
+incrementally, one element at a time within its own bound, at most `list_max` elements per call (configuration), its
+bytes, framing and whitespace included, counted against `list_max` times the element bound plus 1 KiB (a
+`listRequests` element, `(rowId, expiresAt)`, at most 160 B; a `getResult` element a result row's bound); rows beyond
+it wait for earlier ones to expire or be deleted, and the direct transport is unaffected. A signer processes a row
+once per store while its mark on `(store, rowId)` is live, the mark kept until the earlier of the row's `expiresAt`
+and the mark's creation plus `request_max_secs` (a row whose `expiresAt` lies beyond that window fails VS-0004 anyway)
+(a byte-identical row in a second store is a repeat that adds that store as a destination, VS-0031); it deletes a
+processed row only when the request's `verifier` is itself, never a row of an `msig` verifier, which serves every
+member until it expires; a single verifier may also delete a listed row naming it that it skipped or refused.
 
 <a id="VS-0037"></a>**VS-0037** — dropped in the lean rewrite (2026-12-01), see history (credentials per row; now one sentence of VS-0036).
 
@@ -707,9 +761,10 @@ transfers.
 
 ## 9. Security
 
-<a id="VS-0060"></a>**9.1 Custody.** The verdict signing key of every signer lives in its own infrastructure (an HSM where
-possible), never in a store, a store function, a Worker or an edge function. A store holds no key; its credentials only admit
-writes, lists and deletes. A relayer never signs a verdict; its one request signature is a `poolNoteOut`'s `requestSig`.
+<a id="VS-0060"></a>**9.1 Custody.** The verdict signing key of every signer lives in its own infrastructure (an HSM
+where possible), never in a store, a store function, a Worker or an edge function. A store holds no key; its
+credentials only admit the deletes and the result writes of VS-0036: reading and listing need none, and neither does
+putting a request. A relayer never signs a verdict; its one request signature is a `poolNoteOut`'s `requestSig`.
 
 <a id="VS-0061"></a>**9.2 Denial of service.** Before any RPC a verifier spends one bounded body read and the field checks;
 then one pinned block, the token check, the subject reads and one `requireAuthorized`. A record needs a valid
@@ -762,9 +817,21 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
 <a id="VS-0080"></a>**VS-0080 — Planned: `smartcontracts/vectors/pqz/verify_request.json` and the service's build tests.**
 
+- **One file, one writer** (controller call 2026-12-27; owner: no, the owner may override): `clientkeys`' vector
+  script writes `verify_request.json`. The service writes no row of it: it reads the file, recomputes every
+  `requestId` and digest of its rows and refuses a row that differs, as `ua-rs` does. A row this rule lists and the
+  file lacks is added by that writer.
+- **The known answers, by file** (as built, 2026-12-27). `verify_request.json` holds three payment rows (ops 1, 7,
+  16): the request, `requestId` and the ABI form, with the three auditor fields; it holds no digest. The ids and ABI
+  bytes of all 17 entries, the burns and the disclosure included, are `verifyWire` of
+  `vectors/pqz-pool/<set>/typed-signer.json`, and `requestDigest` of a withdraw and of a disclosure its
+  `verifyRequests`. `PqzAuth` for ops 1, 2 and 7, the auditor's words included, is `auth_digest` of
+  `vectors/pqz/<set>/statement_transfer.json`, `statement_burn.json` and `statement_transfer_multi.json`. `PqzTaxAuth`
+  is `ops.PqzTaxAuth` of `vectors/typed/typed_ops.json`. So every digest below has a known answer in a file that
+  exists, and the rows named below as "in the file" are these, wherever they stand.
 - `requestId`: equal in JSON and ABI and for copies differing only in the authentication field; different for a change of
   `expiresAt`, `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` or a field of `op`; an ABI form that does not re-encode to
-  itself, and an unknown `op.entry`, `BAD_REQUEST`; a known entry the configuration does not serve `OP_NOT_SERVED`.
+  itself, `BAD_REQUEST`, and an unknown `op.entry`, `UNKNOWN_ENTRY`; a known entry the configuration does not serve `OP_NOT_SERVED`.
 - A payment's auditor ([the Change of 2026-12-26](#vs-payment-auditor)): two requests of one payment that differ in
   one of `auditorUA`, `auditorKeyVersion`, `auditorCheck` have different ids, for each field and each of op 1, op 7
   and op 16, in JSON and in ABI (`request_id_moves_with_each_auditor_field`); one shared row per op in the file, its
@@ -825,19 +892,21 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
   `AUDITOR` disclosure of a pre-rotation entry checked after an auditor rotation, accepted; on a token without the
   opening, a valid `AUDITOR` proof submitted by its auditor (role 3) accepted and by the entry's sender (role 1)
   `SUBJECT_MISMATCH`; on an opening token a receiver's `SENDER_S` (role 2) accepted.
-- Pool (D-V1 … D-V4, D-V13): per pool entry a request through its verdict; step 1's `pqzAuth` with op byte 1; step 2 signed
-  by the recorded depositor accepted and one carrying `poolAuth` refused; step B and the link signed by the recorded
-  recipient accepted, by another UA `SUBJECT_MISMATCH`, with no record `SUBJECT_MISMATCH`; a statement differing from the
-  view (the fee word, the context word) `STATEMENT_MISMATCH`; a fixture token whose sink key is not the seed's expansion
-  `KEY_SINK_MISMATCH`, and a mutant that skips the expansion failing that row; the swapped-id pair refused by the token
-  (`PqzVerdictMismatch(2)`); step A on an `OFFCHAIN` token whose recipient's current scoped key is stored `CHECKED_NONE`
-  with an `R_REG` proof that fails: refused `POP_INVALID` (the built code of a failed `R_REG`), zero verdicts, and the
-  same step A with a valid recipient key signed (the control); the same pair for the epoch auditor's key; a mutant
-  that checks only the statement's keys for op 9 failing the first row (S-4). The guarantee is at the pinned block
-  (re-review R-3): a step A signed while the recipient's key was valid, then the recipient rotated to a version whose
-  `R_REG` fails: the request for step B at the new version refused `POP_INVALID`, zero verdicts, the earlier step A
-  verdict unchanged (a verdict is never withdrawn); after a further rotation to a valid key, step B's request
-  signed.
+- Pool (D-V1 … D-V4, D-V13): per pool entry a request through its verdict; step 1's `pqzAuth` with op byte 1; step 2
+  signed by the recorded depositor accepted and one carrying `poolAuth` refused; step B and the link signed by the
+  recorded recipient accepted, by another UA `SUBJECT_MISMATCH`, with no record `SUBJECT_MISMATCH`; a statement
+  differing from the view (the fee word, the context word) `STATEMENT_MISMATCH`; a fixture token whose sink key is not
+  the seed's expansion `KEY_SINK_MISMATCH`, and a mutant that skips the expansion failing that row; the swapped-id
+  pair refused by the token (`PqzVerdictMismatch(2)`); step A on an `OFFCHAIN` token whose recipient's current scoped
+  key is stored `CHECKED_NONE` with an `R_REG` proof that fails: refused `POP_INVALID` (the built code of a failed
+  `R_REG`), zero verdicts, and the same step A with a valid recipient key signed (the control); the same pair for the
+  epoch auditor's key; a mutant that checks only the statement's keys for op 9 failing the first row (S-4);
+  `mtxPoolWithdraw` with a non-zero `linkCommit` on a token whose auditor's current scoped key fails `R_REG`:
+  `POP_INVALID`, zero verdicts, beside the same withdraw with a valid auditor key signed, and the mutant
+  `linked-withdraw-skips-the-auditors-key` failing the first. The guarantee is at the pinned block (re-review R-3): a
+  step A signed while the recipient's key was valid, then the recipient rotated to a version whose `R_REG` fails: the
+  request for step B at the new version refused `POP_INVALID`, zero verdicts, the earlier step A verdict unchanged (a
+  verdict is never withdrawn); after a further rotation to a valid key, step B's request signed.
 - Results (D-V7, D-V8): the fixed JSON form of each outcome and its size; a result that fits 64 KiB in ABI and not in JSON:
   signed for an ABI request, `RESULT_TOO_LARGE` for a JSON one, its signature discarded and never kept, returned or published; a JSON copy then an ABI copy of one
   request, and the reverse: one record in the first copy's encoding, every answer and row in it.

@@ -173,6 +173,10 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
+    /**
+     * No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+     * account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
+     */
     public static class SubmitPathNone extends SdkException {
       public SubmitPathNone(java.lang.String message) {
         super(message);
@@ -1292,6 +1296,15 @@ public class SdkException extends java.lang.Exception {
      */
     public static class Rpc extends SdkException {
       public Rpc(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+     */
+    public static class PayEnvelopeNoKey extends SdkException {
+      public PayEnvelopeNoKey(java.lang.String message) {
         super(message);
       }
     }
