@@ -2671,7 +2671,7 @@ async fn received_hidden_credits_from_the_slots() {
     r.account = Some(0);
     let got = scan(&s, &r).await.unwrap();
     let mut w: Vec<ZetherAnonAmount> = got.credits.iter().map(|x| x.amount.clone()).collect();
-    w.sort_by_key(|x| format!("{x:?}"));
+    w.sort_by_key(|x| serde_json::to_string(x).unwrap());
     assert_eq!(
         w,
         vec![ZetherAnonAmount::AboveBound, value(1 << 20)],

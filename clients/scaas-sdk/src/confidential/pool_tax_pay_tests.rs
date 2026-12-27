@@ -9,6 +9,7 @@ use crate::confidential::pool_read::tests::{
     fake_chain::{holds_what_was_sent, twin, Fake, CHAIN_ID},
     gateway_asked,
 };
+use crate::confidential::pool_shelf::ItemName;
 use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
 use crate::confidential::words::map_slot;
@@ -400,7 +401,7 @@ impl S {
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
         let to_shelf = at.shelf(&r.seed, &set, self.ua(FEE2)).unwrap();
-        for one in all.iter().filter(|n| format!("{n:?}").contains("tax-")) {
+        for one in all.iter().filter(|n| n.text().unwrap().contains("tax-")) {
             let text = store::get(&shelf, one).await.unwrap().unwrap();
             let v: Value = pool_notes::open(&from, 2, &text).unwrap();
             let text = pool_notes::seal(&to, 2, &v).unwrap();
@@ -415,11 +416,12 @@ impl S {
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
-        let of_tax = |n: &&crate::confidential::pool_store::Name| format!("{n:?}").contains("tax-");
+        let of_tax =
+            |n: &&crate::confidential::pool_store::Name| n.text().unwrap().contains("tax-");
         let rows = state::rows(self.sdk()).await.unwrap();
         let sent = rows.first().and_then(|r| r.payment.as_ref());
         let sent = sent.map_or("", |p| p.strip_prefix("zether:").unwrap());
-        let own = |n: &&pool_store::Name| format!("{n:?}").contains(sent);
+        let own = |n: &&pool_store::Name| n.text().unwrap().contains(sent);
         let one = all.iter().filter(of_tax).find(own).unwrap();
         let text = pool_store::get(&shelf, one).await.unwrap().unwrap();
         match how {
@@ -2086,7 +2088,7 @@ impl S {
         let set = open_set(self.sdk(), &r.seed).unwrap();
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         for n in names(&shelf).await.unwrap() {
-            if format!("{n:?}").contains("tax-") {
+            if n.text().unwrap().contains("tax-") {
                 remove(&shelf, &n).await.unwrap();
             }
         }
