@@ -343,8 +343,8 @@ pub fn signers_hold_the_check(
         "registered": hx(&reg), "count": 1,
         "shown": {"chainUid": hx(&q.chain_uid), "token": hx(&q.token), "version": 1, "k": 1, "kemPkHash": hx(&reg),
             "zeroLimit": false}});
-    let door = |cmd: &str, custody: Option<Value>| -> Result<()> {
-        let mut m = json!({"first": hx(&g.kd), "structures": []});
+    let door_at = |cmd: &str, custody: Option<Value>, structures: Value| -> Result<()> {
+        let mut m = json!({"first": hx(&g.kd), "structures": structures});
         if let Some(c) = custody {
             m["custody"] = c;
         }
@@ -361,6 +361,14 @@ pub fn signers_hold_the_check(
         m["slot"] = json!({"index": index, "signer": 0});
         b["by"] = json!({"msig": m});
         call(cmd, b.to_string().as_bytes(), &[&a], None).map(drop)
+    };
+    let door = |cmd: &str, custody| door_at(cmd, custody, json!([]));
+    // the current structure, version 1: the first one's members, that of one native key's slot off
+    let without = |i: usize| {
+        let slot = usize::from(g.index(&Group::id(&g.nat[i])));
+        let mut enabled = [0xff; 32];
+        enabled[31 - slot / 8] ^= 1 << (slot % 8);
+        enabled
     };
     let refused = Err(Error::Argument);
     for (cmd, good) in [
@@ -379,6 +387,19 @@ pub fn signers_hold_the_check(
         other.member = Group::id(&g.nat[1]);
         assert_eq!(sign(cmd, other), refused, "{cmd}: another member shown");
         let all = g.custody_json(&good, request);
+        // who is a member is the current structure's to say: the attesting one's slot off, then (the control) the other's
+        let now = |i: usize| {
+            let enabled = without(i);
+            let at = |id: Word, _: Option<u64>| (id == g.ua).then(|| (g.kd.clone(), enabled, 1));
+            let mut c = g.custody(&good);
+            c.current = &at;
+            let s =
+                json!([{"id": hx(&g.ua), "keyData": hx(&g.kd), "enabled": hx(&enabled), "tag": 1}]);
+            (sign(cmd, c), door_at(cmd, Some(all.clone()), s))
+        };
+        let (rust, json) = now(0);
+        assert_eq!(rust, refused, "{cmd}: the attesting member removed since");
+        assert_eq!(json, refused, "{cmd}, the door: the member removed since");
         // the PQZ pool's custody check asks it, the Zether pool's does not
         let mut unagreed = g.custody(&good);
         unagreed.reads_agreed = false;
@@ -394,9 +415,14 @@ pub fn signers_hold_the_check(
         assert_eq!(door(cmd, Some(c)), refused, "{cmd}: no attestation");
         assert_eq!(ua_signs(), n, "{cmd}: no key asked");
         assert_eq!(sign(cmd, g.custody(&good)), Ok(()), "{cmd}: the control");
-        assert_eq!(door(cmd, Some(all)), Ok(()), "{cmd}, the door: the control");
+        assert_eq!(
+            door(cmd, Some(all.clone())),
+            Ok(()),
+            "{cmd}, the door: the control"
+        );
         let counted = if cfg!(feature = "vectors") { 2 } else { 0 };
         assert_eq!(ua_signs(), n + counted, "{cmd}: the controls' keys");
+        assert_eq!(now(1), (Ok(()), Ok(())), "{cmd}: another one removed");
         if request != Some(2) {
             assert_eq!(sign(cmd, unagreed), Ok(()), "{cmd}: no such statement");
         }

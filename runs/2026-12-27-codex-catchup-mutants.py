@@ -114,6 +114,12 @@ TASKS = {
             "the door: the control",
         ),
         (
+            "current-structure-ignored",
+            [(RULE, "            current: self.current,\n", "            current: &|_, _| None,\n")],
+            ZETHER,
+            "the attesting member removed since",
+        ),
+        (
             "door-agrees-for-the-caller",
             [(DOOR, ' && c.bool("readsAgreed")?', "")],
             PQZ,
