@@ -330,33 +330,6 @@ fn zether_token(rpc: &str, factory: &str, holder: &str) -> String {
     zether_token_of(rpc, factory, holder, ["2", "1", &z, &z, &off, &reg])
 }
 
-/// As [`zether_token`], of `[kind, features, admin, issuer, zetherPool, regulated]`.
-#[cfg(feature = "zether")]
-fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) -> String {
-    let [kind, features, admin, issuer, pool, reg] = of;
-    let z = format!("0x{}", "00".repeat(32));
-    let a = format!("0x{}", "00".repeat(20));
-    let cfg = format!(
-        "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
-         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
-         {pool}),0,{a},0,0,{reg})"
-    );
-    let init = cast(&[
-        "abi-encode",
-        "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,address,\
-         (address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,bytes32,bool,\
-         uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
-         (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,bytes32)))",
-        &cfg,
-    ]);
-    let sig = "createToken(uint8,uint64,bytes,bytes32)";
-    let salt = format!("0x{}", "5a".repeat(32));
-    let base = ["--rpc-url", rpc, factory, sig, kind, "1", &init, &salt];
-    let t = cast(&[&["call", "--from", DEPLOYER_ADDRESS][..], &base[..]].concat());
-    cast(&[&["send", "--private-key", DEPLOYER][..], &base[..]].concat());
-    format!("0x{}", &t[t.len() - 40..]).to_ascii_lowercase()
-}
-
 /// Plan T15's e2e (spec §9.1, §9.4): on `anvil` with the Zether stack (`DEPLOY_ZETHER=1`), the seed's Zether UAs of accounts
 /// 0 and 1 registered first through the SDK (plan T13; owner-approved T16-d), a `NORMAL_ZETHER` token created through the factory; the seed's EVM key shields 1234 to account
 /// 0's Zether UA and rolls it over, the Zether UA transfers 100 to account 1's (the proof over the reading layer's words,

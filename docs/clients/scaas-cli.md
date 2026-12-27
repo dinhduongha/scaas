@@ -275,7 +275,9 @@ profiles' parse; plan W6's profile tests (G12 of the user-profiles spec §17: `l
 before a prompt, one descriptor per secret, the commands that open no profile, one instance beside another profile, the
 stderr line and the unprotected note, a hidden profile by descriptors, settings applied, the migration from `--data-dir`, the
 root's modes and a symlinked root, the anchor taking turns with a keychain client). `tests/e2e.rs` `cli_pay_on_anvil` (ignored by default; gate step `cli-e2e`, local anvil) runs a `mtxPay`
-through the binary: reviewed, refused on `n`, submitted on `y`, followed to `Landed`, and again in a session. The full list
+through the binary: reviewed, refused on `n`, submitted on `y`, followed to `Landed`, and again in a session; `cli_zether_pool_on_anvil`, in the same gate step,
+runs the Zether pool with no gateway listed: a public deposit to a published request, the payee's scan and withdraw, its view key read by another wallet, and
+an `msig`'s deposit that leaves by the cooperative exit, each entry from the user's own account. The full list
 and what is not covered: the spec's §7.
 
 ## 8. Not built
