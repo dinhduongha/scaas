@@ -518,7 +518,7 @@ a = "–"
 [[feature]]
 name = "Second auditor on a confidential payment"
 specs = ["2026-12-27-second-auditor.md"]
-plans = []
+plans = ["2026-12-27-second-auditor.md"]
 note = "A payer may add a third party with its own copy on chain to one payment: one payee, taxed, several payees, pool payout; Zether and PQZ apart; payments with one auditor unchanged (CTR-GOV-0039). Nothing built"
 
 [[feature.part]]
