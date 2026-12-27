@@ -288,6 +288,22 @@ impl Client {
             .await?)
     }
 
+    /// [`Client::raw_at`] of a POST with the answer's headers `names` ([`Http::post_named`]).
+    pub async fn post_named_at<const N: usize>(
+        &self,
+        i: usize,
+        path: &str,
+        body: Vec<u8>,
+        ctype: &str,
+        cap: usize,
+        names: [&str; N],
+    ) -> Result<(u16, Vec<u8>, [Option<String>; N]), FamilyError> {
+        Ok(self
+            .http
+            .post_named(&self.list, i, path, body, ctype, cap, names)
+            .await?)
+    }
+
     /// [`Client::raw_at`] keeping a 5xx answer too (a gateway whose error is its JSON at any status: Cosmos REST, plan T21),
     /// with one request header of the caller's (`x-cosmos-block-height`: a REST read at one height, SDK plan T24.cosmos).
     #[allow(clippy::too_many_arguments)]

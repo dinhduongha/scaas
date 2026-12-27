@@ -1272,16 +1272,17 @@ fn imported_kem_key_self_tested() {
 }
 
 /// Codex P4-6 (PQP-0126): a handle imported for one chain serves that chain's pools: a request issued, a delivery opened, a memo
-/// opened and a payout's seed for another chain's token are `Argument` before any key use, on both incoming scopes and the full
-/// key; the same bytes imported for the other chain serve it (the control), and a handle of the seed serves both.
+/// opened, a payout's seed and an SDK record of a pool's scope for another chain's token are `Argument` before any key use, on
+/// both incoming scopes and the full key; the same bytes imported for the other chain serve it (the control), and a handle of
+/// the seed serves both.
 #[cfg(feature = "vectors")]
 #[test]
 fn an_imported_handle_keeps_its_chain() {
     use pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS;
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_derivations, vectors_pqz_pool_kem_uses, MemoId, PqzPoolDeliveryAt,
-        PqzPoolIssueRead, PqzPoolNote, PqzPoolPayoutKeys, PqzPoolRequest, PqzPoolRequestOrigin,
-        PqzPoolToken, POOL_NO_DEPOSIT,
+        PqzPoolIssueRead, PqzPoolNote, PqzPoolPayoutKeys, PqzPoolRecordScope, PqzPoolRequest,
+        PqzPoolRequestOrigin, PqzPoolToken, POOL_NO_DEPOSIT,
     };
     use scaas_ua::wallet::Error;
     let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
@@ -1354,6 +1355,18 @@ fn an_imported_handle_keeps_its_chain() {
     .unwrap();
     let viewer = wallet("bip39_test");
     let uses = || (vectors_pqz_pool_derivations(), vectors_pqz_pool_kem_uses());
+    let pool = |chain_uid| PqzPoolRecordScope::Pool {
+        chain_uid,
+        token: [0x11; 20],
+    };
+    let seal = |v: &PqzPoolViewHandle, scope: &PqzPoolRecordScope| match v {
+        PqzPoolViewHandle::Incoming(v) => v.pool_record_seal(2, scope, b"a record"),
+        PqzPoolViewHandle::Full(v) => v.pool_record_seal(2, scope, b"a record"),
+    };
+    let open = |v: &PqzPoolViewHandle, scope: &PqzPoolRecordScope, s: &str| match v {
+        PqzPoolViewHandle::Incoming(v) => v.pool_record_open(2, scope, s).map(drop),
+        PqzPoolViewHandle::Full(v) => v.pool_record_open(2, scope, s).map(drop),
+    };
     for (tier, version) in [(1, None), (1, Some(1)), (2, None)] {
         let bytes = export(tier, version);
         let on = |chain| {
@@ -1395,6 +1408,28 @@ fn an_imported_handle_keeps_its_chain() {
         );
         let again = run(&on(OTHER), OTHER, &there);
         assert!(again.iter().all(|r| r.is_ok()), "control: a second import");
+        // the SDK's records: a pool's of its own chain, the UA's of any import
+        let records_of = |v: &PqzPoolViewHandle, scope: PqzPoolRecordScope| {
+            open(v, &scope, &seal(v, &scope).unwrap())
+        };
+        let theirs = seal(&on(OTHER), &pool(OTHER)).unwrap();
+        let before = uses();
+        assert_eq!(
+            (
+                seal(&v, &pool(OTHER)).map(drop),
+                open(&v, &pool(OTHER), &theirs)
+            ),
+            (Err(Error::Argument), Err(Error::Argument)),
+            "another chain: a record of tier {tier}"
+        );
+        assert_eq!(uses(), before, "no key used for a record");
+        assert_eq!(records_of(&v, pool(CHAIN)), Ok(()), "control: its chain");
+        assert_eq!(open(&on(OTHER), &pool(OTHER), &theirs), Ok(()), "control");
+        assert_eq!(records_of(&v, PqzPoolRecordScope::Ua), Ok(()), "the UA's");
+    }
+    for scope in [pool(CHAIN), pool(OTHER)] {
+        let r = h.pool_record_seal(2, &scope, b"a record").unwrap();
+        assert!(h.pool_record_open(2, &scope, &r).is_ok(), "the seed's own");
     }
     for d in [&here.0, &there.0] {
         assert!(h.vectors_open_delivery(d).is_ok(), "the seed's own handle");

@@ -101,7 +101,8 @@ def out_of_scope(path):
 
 
 def tree(root=ROOT):
-    """{path: text} of the tree: tracked files and new ones not ignored (a new script counts before its commit)."""
+    """{path: text} of the tree: tracked files and new ones not ignored (a new script counts before its commit), those that
+    name the call or are in CALLS; `inventory` passes over every other one."""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=root,
@@ -114,9 +115,11 @@ def tree(root=ROOT):
             continue
         try:
             with open(os.path.join(root, p), encoding="utf-8", errors="replace") as f:
-                files[p] = f.read()
+                text = f.read()
         except (FileNotFoundError, IsADirectoryError):
             continue  # deleted in the work tree, or a link to a directory
+        if p in CALLS or NAME.search(text):
+            files[p] = text
     return files
 
 

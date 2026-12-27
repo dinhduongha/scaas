@@ -163,8 +163,18 @@ a = "–"
 
 [[feature]]
 name = "Signers: `ua-rs` and the `ua-*` libraries"
-specs = ["2026-11-05-ua-rs-sign.md", "2026-11-06-no-decryption-oracle.md", "2026-11-17-ua-rs-native.md"]
-plans = ["2026-11-05-ua-rs-sign.md", "2026-11-17-ua-rs-native.md", "2026-10-12-ua-roadmap.md"]
+specs = [
+  "2026-11-05-ua-rs-sign.md",
+  "2026-11-06-no-decryption-oracle.md",
+  "2026-11-17-ua-rs-native.md",
+  "2026-12-27-group-signing-musig2-frost.md",
+]
+plans = [
+  "2026-11-05-ua-rs-sign.md",
+  "2026-11-17-ua-rs-native.md",
+  "2026-10-12-ua-roadmap.md",
+  "2026-12-27-group-signing-musig2-frost.md",
+]
 rules = ["clients/ua-libraries.md"]
 note = "`ua-rs-sign`'s closing review T21 PLANNED; `ua-rs-native`'s T13 pending. No decryption oracle: in the ua-rs-sign plan (T15b to T15m); the reading layer outside this repository SPECIFIED"
 

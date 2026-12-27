@@ -175,7 +175,8 @@ pub fn vectors_pqz_pool_call(
         // the counters a refusal before the key leaves where they were (RFP-0009)
         "counters" => {
             json!({"kemUses": vectors_pqz_pool_kem_uses(), "proves": vectors_pqz_pool_proves(),
-            "views": vectors_pqz_pool_views(), "dispatched": vectors_pqz_pool_dispatched()})
+            "views": vectors_pqz_pool_views(), "dispatched": vectors_pqz_pool_dispatched(),
+            "arenaUsed": wallet().and_then(Wallet::vectors_arena_used).ok()})
         }
         "line" => {
             let (ua, seed) = (f.word("ua")?, wallet()?.vectors_seed()?);

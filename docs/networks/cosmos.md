@@ -248,6 +248,10 @@ longer in the message enum; settle/cancel tests unchanged.
 - `tx_status`: REST `GetTx` (the tx indexer may be disabled or late) — found is certain; not found ⇒ scan `block` +
   `block_results` from the head at submission for `sha256(tx bytes)`. End-to-end tests run a devnet with
   `indexer = "null"`.
+  **For operators:** the first CometBFT endpoint of `rpc_urls` must keep its block results: `discard_abci_responses = false`
+  (CometBFT's `[storage]`), and no pruning of the blocks and results of the last hours. With none, the status of a
+  transaction that the index does not show cannot be read once a block of the range holds any transaction: its job stays
+  `broadcast` and holds its lane until the endpoint answers again.
 - **Head-of-line**: one transaction in flight per lane; sequence read from the chain before each job; the subject
   sends no transaction; nonces are `(contract, from, lane)`, so an op stuck on contract 1 never blocks contract 2
   (anti-lock tests in the contract suite and end to end). An expired transaction is refused by the contract, so the
@@ -271,15 +275,18 @@ longer in the message enum; settle/cancel tests unchanged.
 <a id="NET-COS-0008"></a>**NET-COS-0008** — **`contract` and `valid_until` come from the signed payload**
 ([NODE-LANE-0016](../node/submit-lanes.md#NODE-LANE-0016)): `relay_msg` parses the payload; a job whose JSON differs ⇒
 `422 BAD_PAYLOAD` at the door and `Revert` at `build`; `op_consumed` uses `payload.contract`. SPECIFIED (as built
-`relay_msg` reads them from the job JSON, `cosmos.rs:177-198`; `op_consumed` asks `op["contract"]`,
+`relay_msg` reads them from the job JSON, `cosmos.rs:177-198`, and `build` signs for the payload's `valid_until`, refusing nothing; `op_consumed` asks `op["contract"]`,
 `cosmos.rs:414-426`). Tests: a job whose JSON `valid_until` exceeds the signed one ⇒ refused; a different JSON
 `contract` ⇒ refused and never a false `consumed`.
 
 <a id="NET-COS-0010"></a>**NET-COS-0010** — **A transaction dropped from the mempool is resent**: `Unknown` for longer
-than `params.resubmit_after_blocks` (default 5) while the send succeeded ⇒ resend the identical bytes (code 19 makes
-it idempotent); never new bytes, never a new sequence. SPECIFIED (as built `follow` resends only when the send
-failed, `adapter.rs:313`, so a transaction CometBFT evicted on recheck leaves the lane waiting until
-`valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`.
+than a minute while the send succeeded ⇒ resend the identical bytes (code 19 makes
+it idempotent); never new bytes, never a new sequence. BUILT on branch `node-sui-epoch`, UNAUDITED;
+before it `follow` resent only when the send had failed (`adapter.rs:313`), so a transaction CometBFT evicted on recheck
+left the lane waiting until `valid_until + grace`.
+Test: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again`. The rule is
+every family's, with one figure ([submit-lanes.md](../node/submit-lanes.md#resend-unseen)): the wait was
+`params.resubmit_after_blocks` (default 5) here, a parameter that was never built.
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
