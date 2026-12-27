@@ -951,6 +951,8 @@ mod ended_tests {
             from: (0, 0),
             until: UNTIL,
             attempt: None,
+            signer: None,
+            variants: vec![],
         };
         ended(&row, s, block).unwrap()
     }

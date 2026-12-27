@@ -99,6 +99,10 @@ public class ChainProfile {
      */
     private boolean pinnedReads;
     /**
+     * the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+     */
+    private ZetherPoolRelease zetherPool;
+    /**
      * where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
      * `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
      * `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
@@ -130,6 +134,7 @@ public class ChainProfile {
         L1Fee l1Fee, 
         java.util.List<java.lang.String> disabledKinds, 
         boolean pinnedReads, 
+        ZetherPoolRelease zetherPool, 
         java.util.List<PqzSignerConfig> pqzSigners
     ) {
         
@@ -180,6 +185,8 @@ public class ChainProfile {
         this.disabledKinds = disabledKinds;
         
         this.pinnedReads = pinnedReads;
+        
+        this.zetherPool = zetherPool;
         
         this.pqzSigners = pqzSigners;
     }
@@ -280,6 +287,10 @@ public class ChainProfile {
         return this.pinnedReads;
     }
     
+    public ZetherPoolRelease zetherPool() {
+        return this.zetherPool;
+    }
+    
     public java.util.List<PqzSignerConfig> pqzSigners() {
         return this.pqzSigners;
     }
@@ -355,6 +366,9 @@ public class ChainProfile {
     public void setPinnedReads(boolean pinnedReads) {
         this.pinnedReads = pinnedReads;
     }
+    public void setZetherPool(ZetherPoolRelease zetherPool) {
+        this.zetherPool = zetherPool;
+    }
     public void setPqzSigners(java.util.List<PqzSignerConfig> pqzSigners) {
         this.pqzSigners = pqzSigners;
     }
@@ -415,6 +429,8 @@ public class ChainProfile {
               
               pinnedReads == t.pinnedReads && 
               
+              java.util.Objects.equals(zetherPool, t.zetherPool) && 
+              
               java.util.Objects.equals(pqzSigners, t.pqzSigners)
               
             );
@@ -448,6 +464,7 @@ public class ChainProfile {
         result = 31 * result + java.util.Objects.hashCode(l1Fee);
         result = 31 * result + java.util.Objects.hashCode(disabledKinds);
         result = 31 * result + java.lang.Boolean.hashCode(pinnedReads);
+        result = 31 * result + java.util.Objects.hashCode(zetherPool);
         result = 31 * result + java.util.Objects.hashCode(pqzSigners);
         return result;
     }

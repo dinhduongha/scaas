@@ -380,6 +380,31 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      or a listed auditor it did not cover. The whole read is made again, as in cases 1 and 2 and never a part
      of it, and the person confirms; nothing is built without it, and the payment's id is not closed for it
      (review row S3-2 (b); as built).
+  5. **A missing KEM version, on a record that has no operation** (controller call 2026-12-27; owner: no, the
+     owner may override; BUILT, UNAUDITED: `ztax_missing_payment_key_is_read_again`,
+     `zpool_tax_missing_payment_key_is_read_again`, and in the CLI `a_missing_payment_key_names_its_account`, which
+     prints the ways out). Where the first read found no payment KEM version for a UA that an envelope of the
+     payment is sealed to, and the payment has no operation, the next review makes the whole first read again, on both routes: the same batch with its other sellers, in
+     the same requests, under the first read's own rule. **Only the missing KEM versions are taken from it;**
+     every other word of the first read stays. A request for the payee's key alone would tell the node which
+     seller of the batch is paid. A payment that has an operation never reads for this case. Still no version:
+     the refusal (`PAY_ENVELOPE_NO_KEY`) names the UA that has none. A version found is a changed term: the
+     review shows it and its word changes, so a confirmation given before does not pass. **Only the review
+     reads.** A build asks a node nothing about the seller, as above: with a needed version missing from the kept
+     read it answers `TaxReadUnconfirmed`. **A tax account reassigned before anything was built keeps its first
+     value**, since the rest of the read stays: an envelope to it stays refused while that account publishes no
+     key. The ways out are a new payment id, or no envelope to the tax account, and the refusal says so.
+     **Reason:** the first read is kept before the refusal, so the id stayed refused after the payee had
+     published a key. Tests, per route: a review refused for a payee without a version; the payee publishes one;
+     the next review's requests are those of the first read, one for one, it shows the envelope's version, and a
+     build under its word passes; a build before that review is `TaxReadUnconfirmed` with no request; a tax
+     account reassigned between the two reads stays the first one, and the refusal names both ways out; the
+     control, a payment with an operation, asks nothing. Mutants: the version taken from the kept record; the
+     payee's key asked alone; another word of the record taken from the second read. **PQZ's door has the same
+     class** (as built: `pqz_tax_fit` keeps the record before the envelope's key is checked, `clients/scaas-sdk`
+     `src/confidential/pqz_tax.rs`; its way out, `pqz_tax_reread` then `pqz_tax_confirm`, is told by no refusal
+     and no text): the same rule stands in [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) "Once per
+     payment", SPECIFIED.
 
   A retry for any other reason (a passed bound, a new quote, a stale root, the sender's own account moved, a revert that
   names no refusal)
@@ -1292,7 +1317,8 @@ taxed `prepare` and its review quote make the same requests whether or not the b
 ([OPL-0007](2026-12-08-confidential-op-lifecycle.md#OPL-0007)).
 
 <a id="ZTX-0030"></a>**ZTX-0030 — Whether a payment fits is decided at send time from the connected chain's own
-limits; nothing in the token or the prover refuses a form for a gas or block reason** (PTX-0041 for Zether; Z-R5).
+limits; nothing in the token or the prover refuses a form for a gas or block reason** (PTX-0041 for Zether; Z-R5;
+every other proving `prepare`: [CLI-SDK-0042](../../clients/scaas-sdk.md#CLI-SDK-0042)).
 
 - The token and the verifier have no gas, block or width condition on any form.
 - The limits are read, never literals: the chain's block gas limit and its per-transaction cap on regular gas,
@@ -1401,6 +1427,25 @@ device fault at the third payment: an error, nothing reported; the control lists
 the first counter that is no taxed payment; a refused payment hides the next; a refused payment ends the call;
 `next` moves past a call that failed; one request is added after the key was used; an envelope that does not open
 is filled from a kept record; the words are read at the head.
+
+<a id="ZTX-0032"></a>**ZTX-0032 — An auditor reads a taxed payment made from a balance through the call that
+reads any balance entry, and that call returns the payment's tax parts** (controller call 2026-12-26; owner: no,
+the owner may override; BUILT, UNAUDITED: `zether_audit_read`). The call is
+[ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016)'s, one for an ordinary transfer and for a taxed payment:
+what its caller names, the block, the key and its version, a copy that does not open and the no-oracle rule are
+stated there and hold here unchanged. The pool's auditor keeps its own scan (ZAP-0074). For a taxed payment:
+
+- **Read.** The payment's tax record, at the entry's location and block, and held to that entry: a record that
+  names another `fromUA` or `sendCounter` is a refusal with nothing decrypted. Its `auditorOn` says whether the
+  payment carries auditor copies; the key is the entry's, by its auditor words
+  ([ABS-0008](2026-12-24-auditor-by-sender.md#ABS-0008), [ZTX-0023](#ZTX-0023)).
+- **Returned.** With the entry's public record: the class, the parties, whether a fee leg exists, `payId`. The
+  legs are the net, the tax and, where it exists, the hidden fee, each with its amount or that its copy did not
+  open; a leg that did not open is never filled from the class's rate or from another leg.
+- **Not read.** `payNo` and the envelopes are not the auditor's (§7.1).
+
+*Tests and mutants:* the [L6 plan](../plans/2026-12-09-zether-anonymity-l6.md)'s Task 25 (the call) and Task 22
+(its command).
 
 ### 6.6 L5 to L7 (PLANNED) and the node (SPECIFIED)
 
@@ -1535,7 +1580,7 @@ The rule binds Zether without exception; ElGamal is malleable.
 | Payee, tax account's holder, fee payee | its leg, and its `pending` | E2, E3_j and the leg's range proof show it well formed, under its key, with a value the ledger bounds by `2^54`, on chain before it is credited; the holder reads it only from contract state. Decryption of accepted state cannot be made to fail by the sender, and the amount it yields is one the sender knows. A device whose BSGS bound is below the value handles that locally and signals nothing |
 | Payee, tax account's holder | the envelope | not proven, therefore never under a Zether key: the IND-CCA KEM and the AEAD of PTX-0011 (the KEM is outside the rule by its Change). Every failure is "no envelope" with one local handling; a delivery after reading `payNo` follows from a plaintext the buyer chose |
 | Relayer | leg 2 before inclusion | decides on public words and the simulation only (ZTX-0031); the node holds no secret that opens it. It cannot be handed a malformed credit: a leg that verifies is a credit of at least the floor |
-| Auditor | its copies | E6_j, E6′_j and the leg's range proof, verified on chain; read from state |
+| Auditor | its copies | E6_j, E6′_j and the leg's range proof, verified on chain; read from state, by the payment's own record ([ABS-0016](2026-12-24-auditor-by-sender.md#ABS-0016), [ZTX-0032](#ZTX-0032)) |
 | Disclosure verifier, node, SDK | any | decrypt nothing; a disclosure check is a public view over state |
 
 Unlike a PQZ opening token, no party checks anything the sender could have malformed: there is no opening and no

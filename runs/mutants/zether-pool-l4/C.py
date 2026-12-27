@@ -40,5 +40,5 @@ TASKS["C"] = [
     ("deposits-behind-kept-twice", [(_N, "p.deposits.iter().skip(behind)", "p.deposits.iter().skip(behind & 0)")], _BEHIND, "the kept pages' counts"),
     ("kept-deposits-short-taken", [(_SHELF, "Ok(Some(all).filter(|a| a.len() as u64 == count * list.1 as u64))", "Ok(Some(all).filter(|a| list.0 == \"d\" || a.len() as u64 == count * list.1 as u64))")], _SHORT, "0 0 1"),
     ("full-tree-reads-spendable", [(_N, "let full = leaves >= CAPACITY;", "let full = leaves > CAPACITY;")], _TIER, "note_states_by_tier"),
-    ("full-tree-own-note-cooperative", [(_N, "                None => ZetherAnonExit::Ragequit,\n            });", "                None => ZetherAnonExit::Cooperative,\n            });")], _TIER, "note_states_by_tier"),
+    ("full-tree-own-note-cooperative", [(_N, "                false => ZetherAnonExit::Ragequit,\n            });", "                false => ZetherAnonExit::Cooperative,\n            });")], _TIER, "note_states_by_tier"),
 ]

@@ -72,6 +72,7 @@ fn kind_of(kind: u8) -> Result<Kind, SdkError> {
     Kind::of(kind).ok_or(SdkError::Internal)
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Receives for Pqz {
     const FAMILY: u8 = FAMILY;
     const PENDING: u8 = Kind::Published as u8;

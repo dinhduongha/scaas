@@ -998,21 +998,22 @@ pub const MAX_RECIPIENTS: usize = 16;
 /// EIP-7825: 2^24. Under Amsterdam (EIP-8037, every chain after its Glamsterdam fork, owner 2026-10-21) it caps a
 /// transaction's REGULAR gas (intrinsic, calldata floor, execution); state gas (new slots 97,920 each) comes on top, so
 /// the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from this table: the largest admitted
-/// cells need up to 37.9 M in total (BLS12-381, 2026-10-27: bundle with the auditor, M = 7, relayed: 15.6 M regular + 22.2 M
-/// state; `ZetherGasLimit` `test_edge_*` settles them at `2^24 + 40 M`).
+/// cells need up to 62.8 M in total (BLS12-381, 2026-12-26: bundle with the auditor, M = 15, direct: 16.4 M regular + 46.3 M
+/// state; `ZetherGasLimit` `test_edge_*` settles them at `2^24 + 60 M`).
 pub const TX_GAS_CAP: u64 = 16_777_216;
 /// Headroom the prover keeps under [`TX_GAS_CAP`]: 1 % (167,772 gas) for bytecode, calldata and state drift; the
 /// measured limits are already the dear case (cold accounts, every account's first credit).
 pub const GAS_MARGIN: u64 = TX_GAS_CAP / 100;
 
 /// zether.md §19 (a): the REGULAR gas (EIP-7825's dimension: intrinsic 21,000, the calldata floor, execution) of a
-/// transfer to `M = 1, 2, …` recipients, BLS12-381, measured 2026-10-27 on the `…/v3` code (controller):
-/// `ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`, every call its own isolated transaction (cold accounts and slots, every
-/// account's first credit, inner fee paid), `vm.lastCallGas()`; forge gas is deterministic. The EIP-8037 STATE gas of the
+/// transfer to `M = 1, 2, …` recipients, BLS12-381, measured 2026-12-26
+/// (`smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt`): `ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=true`, every call
+/// its own isolated transaction (cold accounts and slots, every account's first credit, inner fee paid),
+/// `vm.lastCallGas()`; forge gas is deterministic. The EIP-8037 STATE gas of the
 /// same transaction (new slots, the SSTORE2 record) is NOT in these rows: it comes on top of the cap and a sender's
 /// gas limit covers it (`eth_estimateGas`; figures in zether.md §19). Relayed = through `mtxExecute` (the envelope).
-/// A row ends at the first `M` over the cap less the margin. Re-measure with §19 and the edges move (`gas_table_edges`
-/// pins them; `ZetherGasLimit` `test_edge_*` settles each form's largest `M` on chain).
+/// A row ends at the first `M` over the cap less the margin, or at [`MAX_RECIPIENTS`]. Re-measure with §19 and the edges
+/// move (`gas_table_edges` pins them; `ZetherGasLimit` `test_edge_*` settles each form's largest `M` on chain).
 /// The bn254 rows are LEGACY: minimum gas limits measured on Osaka before UA-6 and before the audited `…/v3` legs, kept
 /// as they were (no bn254 verifier is deployed any more, so forge cannot re-measure them; the stop-gap
 /// [`HASH_RECORD_GAS`] still rides on bn254 compact).
@@ -1052,36 +1053,43 @@ fn gas_limits(bls: bool, mode: TransferMode, auditor: bool, relayed: bool) -> &'
             16_295_902, 18_111_911,
         ],
         (true, Hash, true, false) => &[
-            3_668_948, 5_395_844, 7_112_613, 8_832_001, 10_553_767, 12_280_288, 14_017_143,
-            15_746_755, 17_478_898,
+            2_598_717, 3_322_254, 4_039_405, 4_762_517, 5_491_618, 6_228_915, 6_979_861, 7_727_360,
+            8_480_518, 9_252_205, 10_018_119, 10_790_827, 11_569_645, 12_367_315, 13_159_386,
+            13_958_511,
         ],
         (true, Hash, true, true) => &[
-            3_739_409, 5_469_533, 7_189_978, 8_913_154, 10_638_882, 12_369_693, 14_110_830,
-            15_845_170, 17_582_157,
+            2_678_325, 3_405_901, 4_127_301, 4_855_174, 5_589_428, 6_331_725, 7_088_260, 7_841_754,
+            8_601_013, 9_378_994, 10_151_470, 10_931_057, 11_717_139, 12_522_206, 13_322_194,
+            14_129_469,
         ],
         (true, Hash, false, false) => &[
-            3_586_211, 5_229_117, 6_860_942, 8_493_722, 10_128_010, 11_765_713, 13_412_496,
-            15_050_888, 16_690_653,
+            2_588_028, 3_303_083, 4_011_099, 4_724_425, 5_442_646, 6_168_028, 6_906_457, 7_640_259,
+            8_379_132, 9_135_943, 9_885_731, 10_641_698, 11_402_789, 12_181_805, 12_954_476,
+            13_733_431,
         ],
         (true, Hash, false, true) => &[
-            3_656_636, 5_302_974, 6_938_139, 8_574_923, 10_213_185, 11_854_974, 13_506_363,
-            15_149_411, 16_793_840,
+            2_667_682, 3_387_079, 4_099_406, 4_817_269, 5_540_443, 6_271_249, 7_015_212, 7_755_110,
+            8_499_837, 9_262_888, 10_019_459, 10_782_264, 11_550_517, 12_337_057, 13_117_748,
+            13_904_788,
         ],
         (true, Bundle, true, false) => &[
-            3_866_396, 5_806_396, 7_748_737, 9_693_084, 11_639_701, 13_588_563, 15_539_766,
-            17_493_789,
+            2_795_964, 3_732_691, 4_674_741, 5_622_845, 6_576_350, 7_536_298, 8_501_847, 9_473_642,
+            10_451_341, 11_434_925, 12_425_046, 13_421_506, 14_424_328, 15_433_290, 16_448_632,
+            17_470_990,
         ],
         (true, Bundle, true, true) => &[
-            3_936_711, 5_880_167, 7_825_701, 9_773_852, 11_724_153, 13_677_358, 15_633_050,
-            17_591_776,
+            2_875_317, 3_816_065, 4_762_637, 5_715_199, 6_673_617, 7_638_582, 8_609_770, 9_587_308,
+            10_570_759, 11_561_089, 12_557_567, 13_560_624, 14_570_507, 15_586_946, 16_610_100,
         ],
         (true, Bundle, false, false) => &[
-            3_703_599, 5_479_837, 7_256_826, 9_034_673, 10_813_764, 12_593_845, 14_375_144,
-            16_157_755, 17_941_923,
+            2_705_215, 3_553_616, 4_406_678, 5_264_519, 6_127_204, 6_995_246, 7_868_282, 8_746_600,
+            9_629_968, 10_518_509, 11_412_816, 12_312_571, 13_217_149, 14_127_743, 15_043_790,
+            15_965_710,
         ],
         (true, Bundle, false, true) => &[
-            3_774_010, 5_553_524, 7_333_778, 9_115_525, 10_898_552, 12_682_676, 14_468_428,
-            16_255_778, 18_044_925,
+            2_784_794, 3_637_278, 4_494_577, 5_357_131, 6_224_803, 7_097_914, 7_976_413, 8_860_478,
+            9_749_723, 10_644_942, 11_545_324, 12_451_825, 13_363_890, 14_281_344, 15_205_460,
+            16_135_146,
         ],
     }
 }

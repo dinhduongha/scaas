@@ -92,7 +92,7 @@ pub struct ZetherTaxSent {
 // CLI-SDK-0002: a log line never holds the hidden amounts or a reference
 crate::text::name_only!(ZetherTaxSentPayment);
 
-type Words2 = (W, W);
+pub(super) type Words2 = (W, W);
 
 /// The words of one counter whose tax record is there.
 #[derive(Clone, Debug, PartialEq)]
@@ -100,12 +100,7 @@ struct Sent {
     counter: u64,
     record: [Words2; 3],
     envelopes: Option<Vec<u8>>,
-    entry: Words,
-    ptr: W,
-    blob: Option<Vec<u8>>,
-    memo: Words,
-    /// the entry's auditor: its epoch, check and shared bit, its UA, and the key they name
-    auditor: (W, W, Words),
+    entry: EntryWords,
     /// the KEM keys the payee's and the tax account's envelope name
     kem: [Option<Vec<u8>>; 2],
 }
@@ -122,6 +117,93 @@ struct Raw {
     sent: Vec<Sent>,
     number: u64,
     hash: W,
+}
+
+/// The words of an entry's own record, unchecked.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct EntryWords {
+    entry: Words,
+    ptr: W,
+    blob: Option<Vec<u8>>,
+    memo: Words,
+    /// the entry's auditor: its epoch, check and shared bit, its UA, and the key they name
+    auditor: (W, W, Words),
+}
+
+impl EntryWords {
+    /// The entry's fields of a words request, with its tax record's words.
+    pub(super) fn set(&self, v: &mut Value, record: &[Words2; 3]) -> Result<(), SdkError> {
+        let (meta, named, auditor_key) = &self.auditor;
+        for (k, x) in [
+            ("taxWords", slots(record)),
+            ("entryWords", slots(&self.entry)),
+            ("entryPtr", json!(hex(&self.ptr))),
+            ("entryAuditorMeta", json!(hex(meta))),
+            ("entryAuditorUA", json!(hex(named))),
+            ("auditorKeyWords", slots(auditor_key)),
+        ] {
+            set(v, k, x)?;
+        }
+        // an inline entry has neither
+        if let Some(c) = &self.blob {
+            set(v, "blob", code_of(&self.ptr, c))?;
+            set(v, "memoWords", slots(&self.memo))?;
+        }
+        Ok(())
+    }
+}
+
+/// The three words of the tax record of the entry `key`: zeros at one that is no taxed payment.
+pub(super) async fn tax_record_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    key: &W,
+) -> Result<[Words2; 3], ReadError> {
+    let first = ns("taxedEntries[V].envelopes").map_err(|_| malformed(at, "the token's layout"))?;
+    let first = map_slot(key, &first);
+    let mut record = [([0; 32], [0; 32]); 3];
+    for (i, x) in (0..).zip(&mut record) {
+        let s = add(&first, i);
+        *x = (s, word(pool, at, token, &s).await?);
+    }
+    Ok(record)
+}
+
+/// The words of the entry `key` of a token of these `modes`, its auditor's key by what the entry records.
+pub(super) async fn entry_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    key: &W,
+    modes: &W,
+) -> Result<EntryWords, ReadError> {
+    let slot = |l: &str| ns(l).map_err(|_| malformed(at, "the token's layout"));
+    let of = |l: &str| slot(l).map(|s| map_slot(key, &s));
+    let entry = bytes_at(pool, at, token, of("entries[V]")?).await?;
+    let ptr = word(pool, at, token, &of("entryPtrs[V]")?).await?;
+    let blob = pointed(pool, at, &ptr).await?;
+    let memo = bytes_at(pool, at, token, of("memos[V]")?).await?;
+    // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
+    let meta = word(pool, at, token, &of("entryAuditorEpoch[V]")?).await?;
+    let named = word(pool, at, token, &of("entryAuditorUA[V]")?).await?;
+    let auditor_key = if named != [0; 32] {
+        add(&map_slot(&named, &slot("listedAuditors[V].key")?), 1)
+    } else if meta[28..] == modes[6..10] {
+        slot("auditorKey")?
+    } else {
+        let mut epoch = [0; 32];
+        epoch[28..].copy_from_slice(&meta[28..]);
+        map_slot(&epoch, &slot("auditorKeys[E]")?)
+    };
+    let auditor = (meta, named, bytes_at(pool, at, token, auditor_key).await?);
+    Ok(EntryWords {
+        entry,
+        ptr,
+        blob,
+        memo,
+        auditor,
+    })
 }
 
 pub(super) fn low20(w: &W) -> [u8; 20] {
@@ -188,41 +270,20 @@ async fn fetch(
     for counter in (from..last).take(SENT_MAX) {
         raw.next = counter + 1;
         let key = entry_ref(chain_id, uid, &token.into_array(), ua, counter);
-        let of = |l: &str| slot(l).map(|s| map_slot(&key, &s));
-        let first = of("taxedEntries[V].envelopes")?;
-        let mut record = [([0; 32], [0; 32]); 3];
-        for (i, x) in (0..).zip(&mut record) {
-            let s = add(&first, i);
-            *x = (s, word(pool, at, token, &s).await?);
-        }
+        let record = tax_record_at(pool, at, token, &key).await?;
         // another payment than a taxed one, or none
         if record.iter().all(|(_, w)| *w == [0; 32]) {
             continue;
         }
         let envelopes = pointed(pool, at, &record[0].1).await?;
-        let entry = bytes_at(pool, at, token, of("entries[V]")?).await?;
-        let ptr = word(pool, at, token, &of("entryPtrs[V]")?).await?;
-        let blob = pointed(pool, at, &ptr).await?;
-        let memo = bytes_at(pool, at, token, of("memos[V]")?).await?;
-        // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
-        let meta = word(pool, at, token, &of("entryAuditorEpoch[V]")?).await?;
-        let named = word(pool, at, token, &of("entryAuditorUA[V]")?).await?;
-        let auditor_key = if named != [0; 32] {
-            add(&map_slot(&named, &slot("listedAuditors[V].key")?), 1)
-        } else if meta[28..] == modes[6..10] {
-            slot("auditorKey")?
-        } else {
-            let mut epoch = [0; 32];
-            epoch[28..].copy_from_slice(&meta[28..]);
-            map_slot(&epoch, &slot("auditorKeys[E]")?)
-        };
-        let auditor = (meta, named, bytes_at(pool, at, token, auditor_key).await?);
+        let entry = entry_at(pool, at, token, &key, &modes).await?;
         let bytes = |b: &Option<Vec<u8>>| b.clone().unwrap_or_default();
         let mut keys = [None, None];
-        for (k, to) in keys
-            .iter_mut()
-            .zip(sealed(&record[0].1, &bytes(&envelopes), &bytes(&blob)))
-        {
+        for (k, to) in keys.iter_mut().zip(sealed(
+            &record[0].1,
+            &bytes(&envelopes),
+            &bytes(&entry.blob),
+        )) {
             let Some((ua, version)) = to else { continue };
             if let Entry::Vacant(e) = kem.entry((ua, version)) {
                 let read = payment_kem_at(pool, at, registry, &ua, FAMILY, version).await?;
@@ -235,10 +296,6 @@ async fn fetch(
             record,
             envelopes,
             entry,
-            ptr,
-            blob,
-            memo,
-            auditor,
             kem: keys,
         });
     }
@@ -349,12 +406,10 @@ pub(super) async fn sent(
     }
     let mut words = vec![];
     for s in &raw.sent {
-        let (meta, named, auditor_key) = &s.auditor;
         let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": hex(&uid), "token": hex(&token),
             "block": raw.number, "psid": hex(&raw.psid), "ua": hex(&ua), "fromUA": hex(&ua), "sendCounter": s.counter,
-            "taxWords": slots(&s.record), "entryWords": slots(&s.entry), "entryPtr": hex(&s.ptr),
-            "memoWords": slots(&s.memo), "modes": hex(&raw.modes), "entryAuditorMeta": hex(meta),
-            "entryAuditorUA": hex(named), "auditorKeyWords": slots(auditor_key)});
+            "modes": hex(&raw.modes)});
+        s.entry.set(&mut v, &s.record)?;
         for k in ["tableBits", "boundBits"] {
             if let Some(b) = bits.get(k) {
                 set(&mut v, k, b.clone())?;
@@ -362,9 +417,6 @@ pub(super) async fn sent(
         }
         if let Some(c) = &s.envelopes {
             set(&mut v, "envelopeBlob", code_of(&s.record[0].1, c))?;
-        }
-        if let Some(c) = &s.blob {
-            set(&mut v, "blob", code_of(&s.ptr, c))?;
         }
         for (k, pk) in ["kemPkPayee", "kemPkTax"].iter().zip(&s.kem) {
             if let Some(pk) = pk {

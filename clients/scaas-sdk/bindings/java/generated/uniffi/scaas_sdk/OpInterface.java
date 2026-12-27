@@ -34,10 +34,14 @@ public interface OpInterface {
     public java.util.concurrent.CompletableFuture<java.lang.String> registerBlsMulti(java.lang.String chain, java.lang.String keyData, java.util.List<BlsMultiPart> parts, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> resend(java.lang.String op, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> resendImported(java.lang.String op, SubmitQuote quote, ConfirmImportedResign confirm) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> resendLinked(java.lang.String op, SubmitQuote quote, ConfirmPayerLink link, ConfirmImportedResign imported) ;
     public java.util.concurrent.CompletableFuture<java.lang.Integer> resume() ;
+    public java.util.concurrent.CompletableFuture<Prepared> revise(java.lang.String op, java.lang.String change, java.lang.String payout, java.lang.String ownAccount, ConfirmPayerLink ownLink) ;
     public java.util.concurrent.CompletableFuture<OpState> state(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> submit(Prepared prepared, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> submitBlsMulti(Prepared prepared, SubmitQuote quote, java.util.List<BlsMultiPart> parts, boolean surplus) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> submitBlsMultiLinked(Prepared prepared, SubmitQuote quote, java.util.List<BlsMultiPart> parts, boolean surplus, ConfirmPayerLink link) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> submitLinked(Prepared prepared, SubmitQuote quote, ConfirmPayerLink link) ;
     
 }
 
