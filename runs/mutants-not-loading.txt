@@ -273,6 +273,8 @@ runs/2026-12-02-zether-pool-l0-mutants.py | final | sig-reuse-ku-kv-auditor | fi
 runs/2026-12-03-chain-uid-derived-t7b-mutants.py | t7b | T2-1: the CometBFT list's head-below arm (Ok(false)) removed | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A3 | M25-reserve-not-latest | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-expiry-not-checked | finished round, moved before 2026-12-27
+runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-put-back-counted-own-queue | the check is gone: an attempt is counted at `signed` alone (NODE-LANE-0014); its rows are in 2026-12-26-node-generic-lane
+runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-put-back-counted-store | the check is gone: an attempt is counted at `signed` alone (NODE-LANE-0014); its rows are in 2026-12-26-node-generic-lane
 runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-16-no-key-kind-unconfirmed | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-17-default-by-one-node | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A8 | PW-A8-4-first-read-places-returned | finished round, moved before 2026-12-27
@@ -303,7 +305,6 @@ runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-node-cap-four | finished ro
 runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-reader-cap-four | finished round, moved before 2026-12-27
 runs/2026-12-05-zether-pool-l2-mutants.py | 13 | env-uars-cap-four | finished round, moved before 2026-12-27
 runs/2026-12-05-zether-pool-l2-mutants.py | 18 | z2-sink-credits-pending | finished round, moved before 2026-12-27
-runs/2026-12-05-zether-pool-l2-mutants.py | 31 | rel-first-key-only | finished round, moved before 2026-12-27
 runs/2026-12-05-zether-pool-l2-mutants.py | 35 | fee-beneficiary-zether-check-restored | finished round, moved before 2026-12-27
 runs/2026-12-05-zether-pool-l2-mutants.py | 35 | inv-fee-to-native-id-refused | finished round, moved before 2026-12-27
 runs/2026-12-05-zether-pool-l2-mutants.py | split | split-closure-dropped | finished round, moved before 2026-12-27

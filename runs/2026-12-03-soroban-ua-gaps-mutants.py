@@ -284,8 +284,8 @@ CHUNKS = {
             [
                 (
                     N,
-                    '        if r["entries"].get(0).is_some() {\n            return Ok(Some(true));',
-                    "        if false {\n            return Ok(Some(true));",
+                    "        if spent {\n            return Ok(Some(true));",
+                    "        if false && spent {\n            return Ok(Some(true));",
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
@@ -296,8 +296,8 @@ CHUNKS = {
             [
                 (
                     N,
-                    "            durability: ContractDataDurability::Temporary,\n        })\n        .to_xdr_base64",
-                    "            durability: ContractDataDurability::Persistent,\n        })\n        .to_xdr_base64",
+                    "            key: ScVal::LedgerKeyNonce(ScNonceKey { nonce: c.nonce }),\n            durability: ContractDataDurability::Temporary,",
+                    "            key: ScVal::LedgerKeyNonce(ScNonceKey { nonce: c.nonce }),\n            durability: ContractDataDurability::Persistent,",
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
@@ -386,8 +386,8 @@ CHUNKS = {
             [
                 (
                     N,
-                    '        .to_xdr_base64(Limits::none())?;\n        let r = self.rpc("getLedgerEntries", json!({"keys": [k]})).await?;\n        if r.get("latestLedger").is_none() {',
-                    '        .to_xdr_base64(Limits::none())?;\n        let r = self.rpc("getLedgerEntries", json!({"keys": [k]})).await?;\n        if false {',
+                    '        let Some(ledger) = r["latestLedger"].as_u64() else {\n            bail!("getLedgerEntries without latestLedger: {r}");\n        };\n',
+                    '        let ledger = r["latestLedger"].as_u64().unwrap_or_default();\n',
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
@@ -398,8 +398,8 @@ CHUNKS = {
             [
                 (
                     N,
-                    '        if matches!(job.kind.as_deref(), None | Some("signed_op")) {\n            return match job.op.as_ref() {',
-                    "        if false {\n            return match job.op.as_ref() {",
+                    "            (_, None) => self.signed_op_consumed(op).await,",
+                    "            (_, None) => Ok(None),",
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
