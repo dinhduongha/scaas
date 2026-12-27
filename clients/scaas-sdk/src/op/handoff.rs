@@ -176,7 +176,8 @@ impl Op {
     /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
     /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
     /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
-    /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
+    /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent at the final block (`ImportConsumed`), or passed above it only (`PreparedStale`: import again once that
+    /// is final, this operation itself may be what waits); then `scaas-ua` rebuilds
     /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
     /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
     /// `Argument` for a payer that is not an EVM native key.
@@ -304,10 +305,22 @@ impl Op {
                 }
                 let batch = dec(env.get("batch").ok_or(SdkError::Argument)?)?;
                 let nonce = dec(env.get("nonce").ok_or(SdkError::Argument)?)?;
-                if lane_nonce(&pool, Address::from(contract), "token", &from, batch, None).await?
-                    > nonce
-                {
-                    return Err(SdkError::ImportConsumed);
+                let at = Address::from(contract);
+                if lane_nonce(&pool, at, "token", &from, batch, None).await? > nonce {
+                    // passed in the pool or above the final block: what passed it, this operation too, may still be undone
+                    let call = &super::nonce_call("token", &from, batch, None);
+                    let read = |b| {
+                        let pool = &pool;
+                        async move { pool.call_at(&b, at, call.clone()).await }
+                    };
+                    let block = super::final_block(&c.chain_profile);
+                    let plain = scaas_rpc::Purpose::Plain;
+                    let last = pool.read_at_block(block, plain, read).await?.value;
+                    let spent = last.len() == 32 && U256::from_be_slice(&last) > nonce;
+                    return Err(match spent {
+                        true => SdkError::ImportConsumed,
+                        false => SdkError::PreparedStale,
+                    });
                 }
                 // 9. scaas-ua rebuilds the typed data and the calldata from the named fields
                 let draft = Draft {

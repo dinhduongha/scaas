@@ -1971,6 +1971,33 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
+/// A resend looks for its own transaction first: known to an endpoint, it is followed, neither simulated over a state that holds it
+/// nor broadcast again. Control: unknown, the simulation refuses it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_known_transaction_is_not_simulated_again() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    let row = state::when(&t.sdk, &op, |r| r.state == "sent").await;
+    t.chain.lock().unwrap().call_revert = true;
+    for (known, detail) in [(false, "SimRefused"), (true, "Sent")] {
+        let tx = serde_json::json!({"result": {"hash": row.tx_id, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0",
+            "gas": "0x5208", "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": TOKEN,
+            "value": "0x0", "accessList": [], "input": row.calldata, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+            "from": row.payer, "blockHash": null, "blockNumber": null, "transactionIndex": null}});
+        t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+            (known && r["method"] == "eth_getTransactionByHash").then(|| tx.clone())
+        }));
+        t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        assert_eq!(row.detail, detail, "{known}");
+    }
+    assert_eq!(sent_txs(&t, 1).await.len(), 1, "not broadcast again");
+}
+
 /// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has
 /// passed or its own transaction is final, and never makes the debit an error. None of these is prepared by the SDK today, so
 /// each row is made by hand. The word at Zether's counters is moved: read for a PQZ row, it would end it.

@@ -3,7 +3,8 @@
 DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kept with), TABLE (CTR-ZTH-0034, Change of
 2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof),
 NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request), DECOYS (ARCH-POS-0015: the decoy list is
-one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back).
+one read of one block), HOLD (OPL-0005, Change of 2026-12-27: what keeps an operation of a confidential account back), RESEND (an own transaction the
+chain knows, and a nonce that is not final, are no refusals).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -437,6 +438,34 @@ TASKS["HOLD"] = [
         [(SUBMIT, _AGAIN, "")],
         hold("two_prepared_before_either_is_submitted"),
         'left: "Ok"',
+    ),
+]
+
+_HANDOFF = "clients/scaas-sdk/src/op/handoff.rs"
+TASKS["RESEND"] = [
+    (
+        "a-known-one-simulated",
+        [(SUBMIT, "            if known.value.is_some() {\n", "            if false {\n")],
+        sdk("--lib", "op::tests::a_known_transaction_is_not_simulated_again"),
+        "SimRefused",
+    ),
+    (
+        "an-unknown-one-followed",
+        [(SUBMIT, "            if known.value.is_some() {\n", "            if true {\n")],
+        sdk("--lib", "op::tests::a_known_transaction_is_not_simulated_again"),
+        "false",
+    ),
+    (
+        "a-waiting-one-consumed",
+        [(_HANDOFF, "return Err(match spent {", "return Err(match true || spent {")],
+        sdk("--test handoff", "import_refusals_in_order"),
+        "ImportConsumed",
+    ),
+    (
+        "a-spent-one-stale",
+        [(_HANDOFF, "return Err(match spent {", "return Err(match false && spent {")],
+        sdk("--test handoff", "import_refusals_in_order"),
+        "PreparedStale",
     ),
 ]
 
