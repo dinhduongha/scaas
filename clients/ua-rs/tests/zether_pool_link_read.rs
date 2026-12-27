@@ -484,6 +484,35 @@ fn hidden_deposits_read_by_their_auditor() {
     assert!(epochs[0] > 0 && epochs[1] > 0, "both epochs: {epochs:?}");
 }
 
+/// ABS-0016: `auditorRead` of the entry a hidden deposit is: its amount, with no recipient, as its leg pays the token's pool.
+#[test]
+fn auditor_read_of_a_hidden_deposit_names_no_recipient() {
+    let (s, a) = (set("lineage_bundle"), auditor(X_AUD));
+    let i = s.hidden()[0];
+    let mut v = with_copy(&s, &s.deposit_req(&a, i, 0), &copy_for(&a, 250), 1);
+    let r = w32(&v["depositWords"][1]["word"]);
+    let base = at(&r, &field_of("zether", 18));
+    let words = [0, 1, 2].map(|i| json!({"slot": h32(&plus(&base, i)), "word": h32(&[0; 32])}));
+    v["taxWords"] = json!(words);
+    let row = zether_prover::state::POOL_LAYOUT.iter();
+    let row = row
+        .clone()
+        .find(|r| r.0 == "deposits[V].sendCounter")
+        .unwrap();
+    let w = w32(&v["depositWords"][2]["word"]);
+    let counter = &w[32 - row.3 - row.4..32 - row.3];
+    let counter = counter.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+    v["fromUA"] = v["depositWords"][0]["word"].clone();
+    v["sendCounter"] = json!(counter);
+    for k in ["index", "labelWords", "depositWords"] {
+        v.as_object_mut().unwrap().remove(k);
+    }
+    let o = a.call("auditorRead", v.to_string().as_bytes()).unwrap();
+    let o: Value = serde_json::from_str(&o).unwrap();
+    assert_eq!(o["entryRef"], json!(h32(&r)));
+    assert_eq!(o["legs"], json!([{"toUA": null, "amount": "250"}]));
+}
+
 /// ZAP-0074: a copy left out under `FULL`, half a copy, any read under `NONE`, and words that do not belong together are
 /// one refusal before the key.
 #[test]

@@ -1750,7 +1750,11 @@ version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. 
     multi-recipient format with a decoy, whose leg is returned as 0 beside the paid legs; a taxed payment with and
     without a hidden fee leg, with its class, parties and `payId`. Each under the shared auditor and under a
     listed one on a token with a list; every leg's amount is the one paid, and the answer names the block by
-    number and hash, what the entry is, and the auditor with the epoch or the list entry it was read under.
+    number and hash, what the entry is, and the auditor with the epoch or the list entry it was read under. Each
+    leg's recipient is the UA its stored key gives (`uaOf`). One entry more, a hidden deposit into the token's
+    pool: its leg has no recipient and is named as the pool's, with its amount. No answer has a field for the
+    public fee, which no stored word holds, though the fake chain's event carries one (ABS-0016, "What it
+    returns").
   - `zether_audit_read_refuses_before_the_key`: an entry recorded to another listed auditor; one recorded to the
     shared line's earlier epoch, read with the key that replaced it, and read with the earlier key as the control;
     one that left the auditor out, and one on a token of mode NONE; on a token with a list, a node that answers
@@ -1760,7 +1764,7 @@ version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. 
   - `zether_audit_read_returns_no_opening`: no field of the answer and no log line holds an opening, for an
     ordinary transfer and for a taxed payment.
   - `zether_audit_read_unopened_leg_is_reported`: a taxed payment's net above the caller's bound is reported as not
-    opened, the tax and the fee beside it are returned, and no field of the answer holds an amount for the leg;
+    opened, the tax leg and the fee leg beside it are returned, and no field of the answer holds an amount for the leg;
     the same for one leg of a multi-recipient transfer.
   - `zether_audit_read_same_requests`: the request traces of an entry that opens, of one with a leg that does not
     and of one refused are equal, and none has a request after the reader ran; an ordinary transfer's trace holds
@@ -1778,8 +1782,9 @@ version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. 
   wider bound or another epoch's key tried after a failure), `audit-read-follow-up-read` and
   `audit-read-tax-words-by-kind` (the tax record asked only where the caller or an earlier answer said taxed),
   killed by the traces; `audit-read-at-the-head`, killed by the final-block test; `audit-read-token-not-catalogued`
-  (the catalogue read dropped), killed by the uncatalogued case; `audit-read-returns-the-opening` (the call goes
-  through `openDisclosure`), killed by the no-opening test.
+  (the catalogue read dropped), killed by the uncatalogued case; `audit-read-fee-from-an-event` and
+  `audit-read-sink-leg-as-a-ua` (the sink's key hashed to an id), killed by the named-entry test;
+  `audit-read-returns-the-opening` (the call goes through `openDisclosure`), killed by the no-opening test.
 - [ ] **Step 6: Commit** `zether-pool L6 T25: an auditor's read of a balance entry`.
 
 **Closes:** open point 10; ABS-0016 and ZTX-0032 at the SDK, with Task 25a. Its command: Task 22; its list row:

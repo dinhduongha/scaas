@@ -422,8 +422,19 @@ balance entry an auditor is named for: an ordinary transfer, single or multi-rec
   auditor or to another epoch of the shared line than this key's, and one whose record words the read did not
   supply. The answer names the recorded auditor and the epoch or list entry it was read under. The call tries no
   second key and no other epoch.
-- **What it returns.** The entry's public record as read: what the entry is, its `fromUA`, each leg's recipient
-  and the public fee. For each leg of the entry its amount, or that its copy did not open: the one leg of the
+- **What it returns.** The entry's public record as read: what the entry is, its `fromUA` (the one the caller
+  named: the record stands at the reference that `fromUA` and `sendCounter` give) and each leg's recipient. No
+  stored word holds a recipient's UA: every format, the single one, the multi-recipient one and a taxed payment's
+  legs, stores the leg's key point, and the recipient returned is the UA of that key by the contract's own rule,
+  `keccak256(TAG_ZETHER_BLS12381 ‖ Y_t)` (`ZetherLib.uaOf`,
+  [CTR-UA-0022](../../contracts/accounts.md#CTR-UA-0022)). One leg has none: a hidden deposit into the token's
+  pool is an entry whose one leg is keyed by the pool's sink `H_pool`
+  ([ZAP-0005](2026-11-30-zether-anonymity-contract.md#ZAP-0005)), which is no account (the contract's recipient
+  word for it is 0); the call returns no recipient for that leg, names it as paid to the token's pool, and returns
+  its amount as any leg's. **The public fee is not returned** (Change, controller call 2026-12-27, the owner may
+  override; this clause promised it before): no stored word of an entry holds it, nor its beneficiary. It stands in
+  the entry's event alone, and the call reads no event. A taxed payment's hidden fee leg is a leg and is returned
+  as one. For each leg of the entry its amount, or that its copy did not open: the one leg of the
   single format, every leg of the multi-recipient format (a decoy's leg opens to the 0 it holds), and a taxed
   payment's legs with the tax parts ZTX-0032 names. A copy does not open when it does not decrypt within the
   bound the caller gave. It is reported so at its leg, with the other legs still returned: never as zero, never

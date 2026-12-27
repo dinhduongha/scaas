@@ -3393,5 +3393,7 @@ async fn taxpay_guarantee_is_per_store() {
     assert_eq!(code(built), "LaneCommitted", "its own payment binds");
 }
 
+#[path = "zether_audit_tests.rs"]
+mod audit;
 #[path = "zether_tax_sent_tests.rs"]
 mod sent;

@@ -187,6 +187,7 @@ fn release_has_no_raw_decrypt() {
         "openDisclosure",
         "pickDecoys",
         "auditorListPop",
+        "auditorRead",
     ];
     for cmd in release {
         assert!(COMMANDS.contains(&cmd), "{cmd}");
@@ -264,6 +265,9 @@ fn release_has_no_raw_decrypt() {
         ("recoverTransfer", "payload", json!("0x00")),
         ("openDisclosure", "Cout", json!("0x00")),
         ("openDisclosure", "amount", json!(1)),
+        ("auditorRead", "Caud", json!("0x00")),
+        ("auditorRead", "amount", json!(1)),
+        ("auditorRead", "envelopeBlob", json!({})),
     ] {
         let mut r = json!({});
         assert!(

@@ -32,17 +32,18 @@ import {T_G1, T_LEG, T_MULTI, typedDigest, multiJson, hexJson} from "./ZetherTyp
 ///           regular gas (`lastCallGas`) is within `CAP - MARGIN`. Forge does not enforce the regular cap on a transaction above
 ///           it, so the bound is asserted from the reported gas, not from an out-of-gas.
 ///         - `test_measure_*`: regular and state gas per `M`, the prover's table (zether.rs `gas_limits` = the regular
-///           column). Opt-in, past forge's 2^30 test gas:
+///           column). Opt-in, past forge's 2^30 test gas (CI: contract-evm-pins):
 ///           `ZETHER_GAS_PROBE=1 forge test --gas-limit 9000000000000000000 --match-test test_measure -vv`.
 abstract contract ZetherGasLimitSuite is ZetherFixture {
     uint256 internal constant CAP = 1 << 24;
     uint256 internal constant MARGIN = CAP / 100;
     /// @dev The limit above the regular cap that pays EIP-8037 state gas (every recipient's first credit, the SSTORE2 record):
-    ///      40 M covers the dearest cell (commit-reveal, M = 8: 18.5 M, measured). The regular gas stays within `CAP`.
-    uint256 internal constant STATE_RESERVOIR = 40_000_000;
+    ///      60 M covers the dearest cell (a bundle to 16: 49.4 M, measured). The regular gas stays within `CAP`.
+    uint256 internal constant STATE_RESERVOIR = 60_000_000;
     uint256 internal constant EDGE_LIMIT = CAP + STATE_RESERVOIR;
     uint256 internal constant PAYER_PK = 0x9A7E5;
-    User[12] internal rs;
+    /// @dev As many as the contract takes (`ZetherLib.MAX_RECIPIENTS`).
+    User[16] internal rs;
 
     function setUp() public {
         _deploy(true);
@@ -264,7 +265,7 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
     }
 
     /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + STATE_RESERVOIR`); stops at the first
-    ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap).
+    ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap), or at the contract's largest `M`.
     function _measure(ZetherTypes.TransferMode mode) internal {
         vm.skip(!vm.envOr("ZETHER_GAS_PROBE", false));
         for (uint256 k; k < 4; ++k) {
@@ -291,9 +292,9 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                         ok ? " ok" : " FAIL"
                     )
                 );
-                if (reg + MARGIN > CAP) break;
+                if (reg + MARGIN > CAP && m > 1) break;
+                require(reg + MARGIN <= CAP, "one recipient fits the cap");
                 require(ok, "settles under the cap");
-                require(m < rs.length, "more recipients needed");
             }
         }
     }
@@ -378,6 +379,6 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
 /// forge-config: default.isolate = true
 contract ZetherGasLimitBls12381Test is ZetherGasLimitSuite {
     function _edges() internal pure override returns (uint8[8] memory) {
-        return [8, 8, 8, 8, 7, 7, 8, 8];
+        return [16, 16, 16, 16, 15, 14, 16, 16];
     }
 }

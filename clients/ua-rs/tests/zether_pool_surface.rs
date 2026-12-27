@@ -107,6 +107,7 @@ const ZETHER_COMMANDS: &[(&str, &str, &str)] = &[
         "b'",
         "its own Schnorr challenge over AuditorListConsent",
     ),
+    ("auditorRead", "-", "no signature"),
 ];
 
 #[test]

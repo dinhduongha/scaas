@@ -99,7 +99,7 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
     }
 
     /// Z24: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the dearest
-    /// tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN`.
+    /// tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN` (CI: contract-evm-pins).
     function test_localChain_publicFee() public {
         _localChain("public_fee", 0);
     }

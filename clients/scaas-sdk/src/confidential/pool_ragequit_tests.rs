@@ -526,3 +526,384 @@ async fn hidden_deposit_past_2_20_sends_is_found() {
     put_word(c, &t, &nonce, &was);
     assert_eq!(code(scan(&s, &r).await), "Ok");
 }
+
+/// L6 Task 24b: a group's deposit leaves by the cooperative exit's two halves, each signer's on its own device.
+#[cfg(feature = "account")]
+mod group {
+    use super::*;
+    use crate::confidential::pool_custody::tests::public::{proposed, record, M};
+    use crate::confidential::pool_deposit::tests::group::{bls_group, over, sent};
+    use crate::confidential::pool_deposit::ZetherAnonDepositPublic;
+    use crate::confidential::pool_receive::tests::sec;
+    use crate::op::MsigSlot;
+    use crate::vault::ImportWords;
+
+    fn signs(s: &Sdk) -> u32 {
+        s.signs.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// A deposit of 42 by `m`, for itself or, with `paid`, for that payee, landed at the leaf returned.
+    async fn deposited(d: &D, m: &M, paid: Option<&scaas_ua::wallet::ZetherPoolSpend>) -> u64 {
+        let q = match paid {
+            None => m.deposit(d, 42),
+            Some(h) => ZetherAnonDepositPublic {
+                key: m.signer(vec![]),
+                ..d.paying(42, d.request(h, 3)).await
+            },
+        };
+        let built = proposed(&d.r.api(), &q, None).await;
+        let a = m.attested(d, Some(1), &record(&q, &built)).await;
+        let q = ZetherAnonDepositPublic {
+            key: m.signer(vec![m.slot(&d.r.seed, None)]),
+            ..over(&q, &built, &a)
+        };
+        let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+        d.land(&p, None)
+    }
+
+    /// The proof of the note at `root` of `ua`, made on the first wallet, whose seed built or received it.
+    async fn proved(
+        d: &D,
+        ua: &W,
+        depositor: &W,
+        root: u64,
+        until: u64,
+    ) -> ZetherAnonRagequitHandoff {
+        let q = ZetherAnonRagequitProve {
+            scan: d.scan_of(ua),
+            note: ZetherAnonNoteRef::Root { root },
+            confirmed: ZetherAnonRagequitTerms {
+                depositor: hex(depositor),
+                value: "42".into(),
+            },
+            valid_until_block: until,
+        };
+        d.r.api().zether_anon_ragequit_prove(q).await.unwrap()
+    }
+
+    /// A signer's own device: its keys' seed, and a seed that holds no note of the pool.
+    struct Device {
+        s: Arc<Sdk>,
+        keys: String,
+        none: String,
+    }
+
+    impl Device {
+        async fn new(d: &D) -> Device {
+            let (s, keys) = d.r.peer(|_| {}).await;
+            let all = crate::confidential::pool::rows_tests::load("ua/keys.json");
+            let all = all["mnemonics"].as_array().unwrap();
+            let m = all.iter().find(|m| m["id"] == "bip39_test").unwrap();
+            let import = ImportWords {
+                label: "none".into(),
+                words: sec(m["words"].as_str().unwrap()),
+                vault_passphrase: sec("river-otter-7 ünï"),
+            };
+            let none = s.vault().import_words(import).await.unwrap().id;
+            Device { s, keys, none }
+        }
+
+        /// What this device prepares of `h` for the group `ua` with `key`, scanning with the seed `seed`.
+        async fn sign(
+            &self,
+            d: &D,
+            seed: &str,
+            (ua, key): (&W, KeyRef),
+            h: &ZetherAnonRagequitHandoff,
+            value: &str,
+        ) -> Result<Arc<Prepared>, SdkError> {
+            let q = ZetherAnonRagequitSign {
+                scan: ZetherAnonScanRequest {
+                    seed: seed.into(),
+                    ..d.scan_of(ua)
+                },
+                key,
+                handoff: h.clone(),
+                value: value.into(),
+            };
+            self.s.confidential().zether_anon_ragequit_sign(q).await
+        }
+
+        /// The member `i`'s signature of the exit `h`, for the device that submits.
+        async fn slot(
+            &self,
+            d: &D,
+            m: &M,
+            i: Option<u32>,
+            h: &ZetherAnonRagequitHandoff,
+        ) -> (Arc<Prepared>, MsigSlot) {
+            let key = m.signer(vec![m.slot(&self.keys, i)]);
+            let p = self.sign(d, &self.none, (&m.ua, key), h, "42").await;
+            let p = p.unwrap();
+            let member = self.s.op().member_sign(p.clone()).await.unwrap();
+            let index = m.at(i);
+            (p, MsigSlot::Signed { index, member })
+        }
+    }
+
+    fn head(d: &D) -> u64 {
+        d.r.c.lock().unwrap().head
+    }
+
+    /// Both members of `m` sign the exit `h`, each on its device, and the second one submits it.
+    async fn leaves(d: &D, m: &M, a: &Device, b: &Device, h: &ZetherAnonRagequitHandoff) {
+        let (posts, before) = (d.posts(), signs(&d.r.s));
+        let (first, slot) = a.slot(d, m, Some(1), h).await;
+        let key = m.signer(vec![slot, m.slot(&b.keys, None)]);
+        let p = b.sign(d, &b.keys, (&m.ua, key), h, "42").await.unwrap();
+        assert_eq!(p.id(), first.id(), "one operation for every signer");
+        assert_eq!(p.t.message, first.t.message);
+        assert_eq!(d.posts(), posts, "nothing sent before the submit");
+        for p in [&first, &p] {
+            assert_eq!(line(p, "value"), "42");
+            assert_eq!(line(p, "depositor"), hex(&m.ua));
+            assert_eq!(line(p, "label"), h.label);
+            assert!(line(p, "payout").contains("the group's own"));
+            assert!(line(p, "reveals").contains("the deposit"));
+            assert!(line(p, "proof").contains("checked on this device"));
+            let bound = p.review().into_iter().find(|f| f.name == "bound");
+            let bound = bound.expect("the bound is shown");
+            let (until, head) = (h.valid_until_block, head(d));
+            assert_eq!(bound.value, until.to_string());
+            let left = format!("until block {until}: {} left at block {head}", until - head);
+            assert_eq!(bound.display, left);
+        }
+        let op = sent(&b.s, &p).await.expect("signed and posted");
+        assert_eq!(d.posts(), posts + 1);
+        assert_eq!(signs(&d.r.s), before, "the prover signs nothing");
+        d.land_exit(&p);
+        let state = b.s.op().state(op).await.unwrap();
+        assert!(matches!(state, OpState::Landed { .. }), "{state:?}");
+    }
+
+    async fn live(d: &D, ua: &W, root: u64) -> bool {
+        let n = scan(&d.r.s, &d.scan_of(ua)).await.unwrap().notes;
+        n.iter().any(|n| n.root == root)
+    }
+
+    /// ZAP-0053, ZAP-0077 "a group's ragequit": an `msig`'s deposit to itself, proved by the wallet that built it, and one that
+    /// pays another, proved by the payee; each member prepares the one operation from the handoff on its own device, one of
+    /// them on a seed that holds no note; it is posted once and the note is gone.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn msig_leaves_by_the_cooperative_exit() {
+        load_for_tests();
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let (a, b) = (Device::new(&d).await, Device::new(&d).await);
+        let own = deposited(&d, &m, None).await;
+        let (payee, h) = d.payee();
+        let paid = deposited(&d, &m, Some(&h)).await;
+        for (ua, root) in [(m.ua, own), (payee, paid)] {
+            assert!(live(&d, &ua, root).await);
+            let h = proved(&d, &ua, &m.ua, root, FAR).await;
+            leaves(&d, &m, &a, &b, &h).await;
+            assert!(!live(&d, &ua, root).await);
+        }
+        // the one-wallet call is a single key's
+        let q = ZetherAnonRagequit {
+            key: m.signer(vec![m.slot(&d.r.seed, None)]),
+            ..d.exit(d.scan_of(&m.ua), 0x0101, own)
+        };
+        assert_eq!(code(d.r.api().zether_anon_ragequit(q).await), "Argument");
+    }
+
+    /// The same of a `bls12381-multi` group: each participant's part from its own device.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bls_multi_leaves_by_the_cooperative_exit() {
+        load_for_tests();
+        let d = D::new("lineage_bundle", "final").await;
+        let (ua, member) = bls_group(&d);
+        let q = ZetherAnonDepositPublic {
+            key: member(&d.r.seed, 0),
+            ..d.public(42)
+        };
+        let built = proposed(&d.r.api(), &q, Some("Alice")).await;
+        let q = ZetherAnonDepositPublic {
+            group: Some(built),
+            ..q
+        };
+        let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+        let root = d.land(&p, None);
+        let h = proved(&d, &ua, &ua, root, FAR).await;
+        let (a, b) = (Device::new(&d).await, Device::new(&d).await);
+        let mut parts = vec![];
+        let mut made = vec![];
+        for (x, account) in [(&a, 0), (&b, 1)] {
+            let key = member(&x.keys, account);
+            let p = x.sign(&d, &x.none, (&ua, key.clone()), &h, "42").await;
+            let p = p.unwrap();
+            assert!(line(&p, "payout").contains("the group's own"));
+            parts.push(x.s.op().bls_multi_part(p.clone(), key).await.unwrap());
+            made.push(p);
+        }
+        assert_eq!(made[0].id(), made[1].id());
+        let (op, p) = (b.s.op(), made[1].clone());
+        assert!(parts.iter().all(|x| op.bls_multi_part_ok(&p, x)));
+        let quote = op.quote_with_gas(p.clone(), SubmitPath::Gateway, 3_000_000);
+        let id = op.submit_bls_multi(p.clone(), quote.await.unwrap(), parts, false);
+        let id = id.await.unwrap();
+        crate::op::state::when(&b.s, &id, |r| r.state == "sent").await;
+        assert_eq!(d.posts(), 1);
+        d.land_exit(&p);
+        let state = op.state(id).await.unwrap();
+        assert!(matches!(state, OpState::Landed { .. }), "{state:?}");
+        assert!(!live(&d, &ua, root).await);
+    }
+
+    /// Every field of the handoff is checked on every signer's device before anything is signed, whatever its seed holds: the
+    /// answers are the same and so is what the device asks, for a handoff that holds and one refused (ARCH-POS-0013). The
+    /// kinds the SDK has no signer for are refused by name, before any read.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_member_signs_no_other_handoff() {
+        load_for_tests();
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let root = deposited(&d, &m, None).await;
+        let p = d.r.api().zether_anon_deposit_public(d.public(42)).await;
+        let another = d.land(&p.unwrap(), None);
+        let good = proved(&d, &m.ua, &m.ua, root, FAR).await;
+        let foreign = proved(&d, &d.r.ua, &d.r.ua, another, FAR).await;
+        let a = Device::new(&d).await;
+        let with = |f: &dyn Fn(&mut ZetherAnonRagequitHandoff)| {
+            let mut h = good.clone();
+            f(&mut h);
+            h
+        };
+        let nf = hex(&get_nf(&d));
+        let last = good.proof.len() - 1;
+        let turned = |c: &str| if c == "0" { "1" } else { "0" };
+        let cases = [
+            ("the control", good.clone(), "42", "Ok"),
+            ("another's deposit, truly proved", foreign, "42", ""),
+            (
+                "no such label",
+                with(&|h| h.label = hex(&[7; 32])),
+                "42",
+                "",
+            ),
+            (
+                "a leaf the tree lacks",
+                with(&|h| h.leaf_index = 1 << 20),
+                "42",
+                "",
+            ),
+            ("another leaf", with(&|h| h.leaf_index = another), "42", ""),
+            ("another amount", with(&|h| h.amount = 41), "42", ""),
+            ("that amount confirmed", with(&|h| h.amount = 41), "41", ""),
+            ("a value not confirmed", good.clone(), "41", ""),
+            (
+                "a spent nullifier",
+                with(&|h| h.nullifier = nf.clone()),
+                "42",
+                "",
+            ),
+            (
+                "another nullifier",
+                with(&|h| h.nullifier = hex(&be(7))),
+                "42",
+                "",
+            ),
+            (
+                "a passed bound",
+                with(&|h| h.valid_until_block = 28),
+                "42",
+                "",
+            ),
+            (
+                "another bound",
+                with(&|h| h.valid_until_block += 1),
+                "42",
+                "",
+            ),
+            (
+                "one byte of the proof",
+                with(&|h| {
+                    let c = turned(&h.proof[last..]);
+                    h.proof.replace_range(last.., c)
+                }),
+                "42",
+                "",
+            ),
+        ];
+        let key = || m.signer(vec![m.slot(&a.keys, None)]);
+        for seed in [&a.keys, &a.none] {
+            // the first one also meets the chain
+            let r = a.sign(&d, seed, (&m.ua, key()), &good, "42").await;
+            assert_eq!(code(r), "Ok");
+            let mut asked = vec![];
+            for (what, h, value, want) in &cases {
+                forget(&d.r.c);
+                let r = a.sign(&d, seed, (&m.ua, key()), h, value).await;
+                let want = if want.is_empty() {
+                    "HandoffMismatch"
+                } else {
+                    want
+                };
+                assert_eq!(code(r), want, "{what}");
+                asked.push(trace(&d.r.c));
+            }
+            assert!(!asked[0].is_empty());
+            for (t, (what, ..)) in asked.iter().zip(&cases) {
+                assert_eq!(*t, asked[0], "{what}: what is asked");
+            }
+        }
+        assert_eq!((signs(&a.s), d.posts()), (0, 0));
+
+        for kind in [0x0110u16, 0x0111, 0x0112, 0x0113] {
+            let key = KeyRef::Ua {
+                seed: a.keys.clone(),
+                kind,
+                account: 0,
+                index: 0,
+            };
+            forget(&d.r.c);
+            let r = a.sign(&d, &a.keys, (&m.ua, key), &good, "42").await;
+            assert_eq!(code(r), "KindUnavailable", "{kind:#06x}");
+            assert!(log(&d.r.c).is_empty(), "{kind:#06x}: a read");
+        }
+    }
+
+    /// The handoff is what the members sign: a second proof of the same note is another operation, for which no signature over
+    /// the first counts; once the bound has passed the last member prepares nothing and a late submit ends `Expired`, the
+    /// note live and a new proof good; a note spent since the handoff is refused.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_members_signature_is_of_one_handoff() {
+        load_for_tests();
+        let d = D::new("lineage_bundle", "final").await;
+        let m = M::new(&d);
+        let root = deposited(&d, &m, None).await;
+        let (a, b) = (Device::new(&d).await, Device::new(&d).await);
+        let until = head(&d) + 5;
+        let one = proved(&d, &m.ua, &m.ua, root, until).await;
+        let two = proved(&d, &m.ua, &m.ua, root, until).await;
+        let (p, slot) = a.slot(&d, &m, Some(1), &one).await;
+        let both = m.signer(vec![slot, m.slot(&b.keys, None)]);
+        let other = b.sign(&d, &b.keys, (&m.ua, both.clone()), &two, "42").await;
+        let other = other.unwrap();
+        assert_ne!(other.id(), p.id(), "another proof, another operation");
+        // the first member's signature names the operation it is of (review 2026-11-20, F1)
+        assert_eq!(code(sent(&b.s, &other).await), "PreparedStale");
+        assert_eq!(d.posts(), 0);
+
+        // prepared by both in time and submitted late; the member that comes late prepares nothing
+        let last = b.sign(&d, &b.keys, (&m.ua, both.clone()), &one, "42").await;
+        let last = last.expect("the control");
+        while d.r.c.lock().unwrap().finalized <= until {
+            d.later();
+        }
+        let late = b.sign(&d, &b.keys, (&m.ua, both), &one, "42").await;
+        assert_eq!(code(late), "HandoffMismatch");
+        let op = sent(&b.s, &last).await.unwrap();
+        let state = b.s.op().state(op).await.unwrap();
+        assert!(matches!(state, OpState::Expired { .. }), "{state:?}");
+        assert!(live(&d, &m.ua, root).await, "nothing is spent");
+
+        let new = proved(&d, &m.ua, &m.ua, root, FAR).await;
+        let key = || m.signer(vec![m.slot(&b.keys, None)]);
+        let r = b.sign(&d, &b.keys, (&m.ua, key()), &new, "42").await;
+        assert_eq!(code(r), "Ok", "the control");
+        leaves(&d, &m, &a, &b, &new).await;
+        let r = b.sign(&d, &b.keys, (&m.ua, key()), &new, "42").await;
+        assert_eq!(code(r), "HandoffMismatch", "spent since the handoff");
+    }
+}

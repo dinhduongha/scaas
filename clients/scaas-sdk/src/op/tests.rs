@@ -2675,6 +2675,11 @@ async fn terminal_rows_pruned_after_retention() {
         state::row(&t.sdk, &ended).await.unwrap().ended_at,
         Some(1_800_000_000)
     );
+    // a decided row keeps no bytes to send, one that may land does
+    for (op, empty) in [(&ended, true), (&open_op, false)] {
+        let r = state::row(&t.sdk, op).await.unwrap();
+        assert_eq!((r.calldata.is_empty(), r.op_json.is_null()), (empty, empty));
+    }
     // 90 days less a second later: kept; 90 days later: pruned at the next write; the open row stays
     let day = 86_400;
     let soon = open_at(

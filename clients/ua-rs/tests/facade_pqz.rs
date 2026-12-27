@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! ua-rs-sign T15: the PQZ facade (spec §10.2, §8.2, §8.4; feature `pqz`). The PQZ key is the UA PQ rule with
 //! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-0013); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
-//! JSON is read through the bounded reader (1 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
+//! JSON is read through the bounded reader (4 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
 //! pqz-core; every proof made here verifies through pqz-ffi's precompile, and two proofs of one statement differ (`rnd32` from
 //! the OS RNG); a `proofSystemId` or deployed set of another build is `PqzSetMismatch`. Under feature `vectors` the vector
 //! files of this build's set (`smartcontracts/vectors/pqz/<set>/`) are rebuilt through the facade at the generator's keys and

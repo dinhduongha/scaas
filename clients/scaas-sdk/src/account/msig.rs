@@ -679,6 +679,12 @@ pub(crate) enum Check<'a> {
         &'a TypedData,
         Box<crate::confidential::pool_deposit::Cosign>,
     ),
+    /// a ragequit of the `msig`'s deposit, its proof checked when it was prepared
+    #[cfg(feature = "zether-anon")]
+    PoolRagequit(
+        &'a TypedData,
+        Box<crate::confidential::pool_ragequit::Cosign>,
+    ),
 }
 
 impl<'a> Check<'a> {
@@ -688,6 +694,11 @@ impl<'a> Check<'a> {
         if p.t.name == crate::confidential::pool_deposit::PUBLIC {
             let c = crate::confidential::pool_deposit::Cosign::of(sdk, p).await?;
             return Ok(Check::PoolDeposit(&p.t.td, Box::new(c)));
+        }
+        #[cfg(feature = "zether-anon")]
+        if p.t.name == crate::confidential::pool_ragequit::STRUCT {
+            let c = crate::confidential::pool_ragequit::Cosign::of(sdk, p)?;
+            return Ok(Check::PoolRagequit(&p.t.td, Box::new(c)));
         }
         #[cfg(all(feature = "zether-anon", feature = "admin"))]
         if p.t.name == crate::admin::zether_anon::EXCLUDE {
@@ -704,7 +715,7 @@ impl<'a> Check<'a> {
             #[cfg(all(feature = "zether-anon", feature = "admin"))]
             Check::Exclusion(x) => x.typed_data(),
             #[cfg(feature = "zether-anon")]
-            Check::PoolDeposit(td, _) => td,
+            Check::PoolDeposit(td, _) | Check::PoolRagequit(td, _) => td,
         }
     }
 }
@@ -719,7 +730,8 @@ struct Asked<'a> {
 
 impl<'a> Asked<'a> {
     /// `ua`'s operation on `chain`; a shield to `ua` itself asks its token's opening of a strict majority of the chain's nodes
-    /// (the pool's codes where the list has none), and no `msig` signs one on a token with the opening here.
+    /// (the pool's codes where the list has none), and on a token with the opening it is `PqzOpeningUnsupported` before any slot
+    /// signs.
     async fn of(
         sdk: &Sdk,
         chain: &str,
@@ -743,10 +755,15 @@ impl<'a> Asked<'a> {
                 let word = pool
                     .read_at_block_agreed(BlockChoice::Depth(1), Purpose::FeedsDecryption, read)
                     .await?;
+                let token_slot0: [u8; 32] = word.value.to_be_bytes();
+                // the opening flag, the byte at offset 25 of the slot
+                if token_slot0[31 - 25] != 0 {
+                    return Err(SdkError::PqzOpeningUnsupported);
+                }
                 Some(OwnShield::NoOpening {
                     chain_uid: id32(&chain_profile.chain_uid)?,
                     token,
-                    token_slot0: word.value.to_be_bytes(),
+                    token_slot0,
                     strict_majority: true,
                 })
             }
@@ -783,6 +800,8 @@ async fn slot_sig(
             Check::Exclusion(x) => x.sign_slot(first, &current, &inner, d, slot)?,
             #[cfg(feature = "zether-anon")]
             Check::PoolDeposit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
+            #[cfg(feature = "zether-anon")]
+            Check::PoolRagequit(_, c) => c.sign_slot(first, &current, &inner, d, slot)?,
         })
     };
     if let (MsigSlot::Member { index, .. }, Some(Key::External(row, _))) = (s, keys.first()) {
@@ -922,7 +941,7 @@ pub(crate) async fn sign_typed(
 }
 
 /// The entry's check through the first local slot's key, a key that only refuses: `PolicyRefused` (or the typed data's own
-/// error) before any member key signs; `Argument` when no slot is local. An exclusion's and a pool deposit's checks take
+/// error) before any member key signs; `Argument` when no slot is local. An exclusion's and a pool entry's checks take
 /// no key and are done ([`Check::of`]).
 async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result<(), SdkError> {
     let (td, expect) = match check {
@@ -930,7 +949,7 @@ async fn check_first(sdk: &Sdk, slots: &[MsigSlot], check: &Check<'_>) -> Result
         #[cfg(all(feature = "zether-anon", feature = "admin"))]
         Check::Exclusion(_) => return Ok(()),
         #[cfg(feature = "zether-anon")]
-        Check::PoolDeposit(..) => return Ok(()),
+        Check::PoolDeposit(..) | Check::PoolRagequit(..) => return Ok(()),
     };
     let probe = slots
         .iter()

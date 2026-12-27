@@ -821,7 +821,7 @@ async fn group_key_kinds_are_refused_by_name() {
 }
 
 #[cfg(feature = "account")]
-mod group {
+pub(crate) mod group {
     use super::*;
     use crate::confidential::pool_custody::tests::public::{proposed, record, M};
     use crate::confidential::pool_custody::ZetherAnonCustodyAttestation;
@@ -833,7 +833,7 @@ mod group {
     }
 
     /// `q` with what its builder made and attested.
-    fn over(
+    pub(crate) fn over(
         q: &ZetherAnonDepositPublic,
         built: &ZetherAnonGroupDeposit,
         a: &ZetherAnonCustodyAttestation,
@@ -845,7 +845,7 @@ mod group {
         }
     }
 
-    async fn sent(s: &Arc<Sdk>, p: &Arc<Prepared>) -> Result<String, SdkError> {
+    pub(crate) async fn sent(s: &Arc<Sdk>, p: &Arc<Prepared>) -> Result<String, SdkError> {
         let op = s.op();
         // the reference table has no row of an `msig` signer: the app's own figure
         let q = op.quote_with_gas(p.clone(), SubmitPath::Gateway, 3_000_000);
@@ -1090,12 +1090,8 @@ mod group {
         assert_eq!(n.state, ZetherAnonNoteState::Spendable);
     }
 
-    /// ZAP-0053 on a `bls12381-multi` group: every participant is shown the custody terms and that the builder is only what the
-    /// proposal says; the partials of two devices land it.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn bls_multi_deposit_shows_its_terms() {
-        let d = D::new("lineage_bundle", "final").await;
-        let api = d.r.api();
+    /// The registered `bls12381-multi` group, 2 of the accounts 0 to 2 of the words: its UA, and an account's key in it.
+    pub(crate) fn bls_group(d: &D) -> (W, impl Fn(&str, u32) -> KeyRef) {
         let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
         let keys: Vec<[u8; 256]> = (0..3)
             .map(|a| set.wallet.ua_key(0x0121, a, 0).unwrap().key_data())
@@ -1104,12 +1100,22 @@ mod group {
         let (kd, _) = scaas_ua::bls_multi::build_key_data_unweighted(&keys, 2).unwrap();
         let ua = scaas_ua::derive_ua(0x0121, &kd, false).unwrap();
         register(&d.r.c, &ua, 0x0121);
-        let member = |seed: &str, account| KeyRef::BlsMulti {
+        let member = move |seed: &str, account| KeyRef::BlsMulti {
             seed: seed.into(),
             account,
             index: 0,
             key_data: hx(&kd),
         };
+        (ua, member)
+    }
+
+    /// ZAP-0053 on a `bls12381-multi` group: every participant is shown the custody terms and that the builder is only what the
+    /// proposal says; the partials of two devices land it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bls_multi_deposit_shows_its_terms() {
+        let d = D::new("lineage_bundle", "final").await;
+        let api = d.r.api();
+        let (_, member) = bls_group(&d);
         let (_, h) = d.payee();
         let q = ZetherAnonDepositPublic {
             key: member(&d.r.seed, 0),

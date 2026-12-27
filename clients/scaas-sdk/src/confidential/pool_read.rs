@@ -24,6 +24,7 @@
 //! read, nothing returned. UNAUDITED.
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
+use super::pool_gas::PoolFacts;
 use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
@@ -967,6 +968,9 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
     let mut settled = 0;
     let mut spend_to = from.spend;
     let mut last = !final_read || paused;
+    // each change is appended after every leaf before it, so a record's lies above the one before it and above the leaves of the
+    // reads before this one, which held every record of theirs
+    let mut above = from.tree.next.checked_sub(1);
     while !last && spend_to < spend_count {
         let mut taken = vec![];
         let heads = each(group(spend_to, spend_count), |i| async move {
@@ -978,13 +982,18 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
             // its record written with it, its change's leaf in this read's tree (kind 2, a ragequit, has none)
             if nf == [0; 32]
                 || !(1..=KIND_TAX).contains(&rec[31])
-                || (rec[31] != 2 && change_index(&rec) >= next)
+                || (rec[31] != 2
+                    && (change_index(&rec) >= next
+                        || above.is_some_and(|a| change_index(&rec) <= a)))
             {
                 return Err(short());
             }
-            if rec[31] != 2 && !within(change_index(&rec)) {
-                last = true;
-                break;
+            if rec[31] != 2 {
+                if !within(change_index(&rec)) {
+                    last = true;
+                    break;
+                }
+                above = Some(change_index(&rec));
             }
             taken.push((nf, rec));
         }
@@ -1128,6 +1137,20 @@ pub(crate) struct Terms {
     pub deposit_count: u64,
     pub spend_count: u64,
     pub pool_nonce: u64,
+}
+
+impl Terms {
+    /// What an entry's gas row depends on.
+    pub(crate) fn facts(&self) -> PoolFacts {
+        PoolFacts {
+            association: self.association,
+            creator: self.creator,
+            proof_system: self.proof_system,
+            compact: self.compact,
+            next_index: self.next_index,
+            deposit_count: self.deposit_count,
+        }
+    }
 }
 
 /// What a withdraw's proof takes of the token's auditor (ZAP-0040, ZAP-0065), as the head has it: the contract checks both

@@ -19,7 +19,7 @@
 //! What the builder's seed must keep is sealed before the fields leave it. UNAUDITED.
 use super::pool::{free, json_bytes, on_handle, spend, Door as _};
 use super::pool_custody::{self as custody, ZetherAnonCustodian, ZetherAnonCustodyAttestation};
-use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_gas::PoolEntry;
 use super::pool_notes::{keep_paid, Paid};
 use super::pool_read::{terms, Terms};
 use super::pool_receive::{published, request_check};
@@ -629,14 +629,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         true => PoolEntry::DepositHidden { delivery },
         false => PoolEntry::DepositPublic { delivery },
     };
-    let variants = entry.variants(&PoolFacts {
-        association: b.terms.association,
-        creator: b.terms.creator,
-        proof_system: b.terms.proof_system,
-        compact: b.terms.compact,
-        next_index: b.terms.next_index,
-        deposit_count: b.terms.deposit_count,
-    })?;
+    let variants = entry.variants(&b.terms.facts())?;
     let row = PoolRow {
         paid,
         ends: Ends::Deposit {
@@ -717,7 +710,7 @@ async fn deposit_public(
 
 /// The UA and the kind of the group `r` signs for, none for a single key. `KindUnavailable`: the SDK has no signer for the
 /// kind, a MuSig2 or a FROST group (`0x0110` to `0x0113`).
-fn group_of(r: &KeyRef) -> Result<Option<(W, u16)>, SdkError> {
+pub(super) fn group_of(r: &KeyRef) -> Result<Option<(W, u16)>, SdkError> {
     Ok(match r {
         KeyRef::Msig { ua, .. } => Some((custody::id(ua)?, MSIG)),
         KeyRef::BlsMulti { .. } => Some((crate::op::bls_multi::ua(r)?, BLS_MULTI)),
@@ -1192,6 +1185,11 @@ async fn deposit_hidden(
         .with_quote(sdk, &r.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---
+    // CLI-SDK-0042: an entry no block takes is refused before the decryption and the proof
+    let delivery = request.is_some() || r.dummy;
+    let variants = PoolEntry::DepositHidden { delivery }.variants(&t.facts())?;
+    let op = ("ZetherPoolDepositHidden", "zether");
+    reads.fits(sdk, &r.chain, op, &signer, &Value::Null, &variants)?;
     let audited = auditor_on(words.auditor_mode, words.y_aud.as_deref(), r.auditor)?;
     let account = words.words;
     let (pool, sink) = (

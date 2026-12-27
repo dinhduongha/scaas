@@ -1582,3 +1582,45 @@ async fn names_on_a_plain_store_are_random() {
         }
     }
 }
+
+/// CLI-SDK-0042: a pool entry above the block's gas limit is refused before the scan tries anything and before the proof, by
+/// the entry's own gas row; a limit out of the way is the control.
+#[tokio::test(flavor = "multi_thread")]
+async fn entry_above_the_block_refused_before_the_scan() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    zether_account(&s.d, 1000, 1);
+    // its gateway takes a hidden deposit too
+    let pool = "/chains/0/pool_tokens/0/fee_min";
+    *s.d.at(0).lock().unwrap().gw_info.pointer_mut(pool).unwrap() =
+        json!({"withdraw": "2", "withdraw_hidden": "2", "deposit_hidden": "2"});
+    let api = s.d.r.api();
+    let deposit = crate::confidential::pool_deposit::tests::hidden(&s.d, 100).await;
+    let exit = crate::confidential::pool_ragequit::ZetherAnonRagequit {
+        scan: s.d.scan_of(&s.d.r.ua),
+        key: s.d.public(100).key,
+        note: ZetherAnonNoteRef::Root { root: s.at },
+        valid_until_block: deposit.valid_until_block,
+    };
+    let was = s.d.r.c.lock().unwrap().block_gas_limit;
+    for (limit, want) in [(1, "GasAboveTxCap"), (was, "Ok")] {
+        s.d.r.c.lock().unwrap().block_gas_limit = limit;
+        let seen = || (s.proofs(), s.sdk().trials.load(SeqCst));
+        let before = seen();
+        let got = [
+            ("withdraw", code(s.prepare(ask(false, 30)).await)),
+            ("hidden", code(s.prepare(ask(true, 30)).await)),
+            (
+                "ragequit",
+                code(api.zether_anon_ragequit(exit.clone()).await),
+            ),
+            (
+                "deposit",
+                code(api.zether_anon_deposit_hidden(deposit.clone()).await),
+            ),
+        ];
+        assert!(got.iter().all(|(_, e)| *e == want), "{limit}: {got:?}");
+        assert_eq!(seen() == before, want != "Ok", "{limit}: tried or proved");
+        assert!(state::rows(s.sdk()).await.unwrap().is_empty());
+    }
+}
