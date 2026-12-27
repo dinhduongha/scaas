@@ -68,7 +68,7 @@ TASKS["5"] = [
     ),
     (
         "republication-n-warning-dropped",
-        [(_MAIN, "of.is_some_and(|n| n.pending);", "of.is_some_and(|n| n.pending && n.published.is_some());")],
+        [(_MAIN, "    if pending {\n", "    if pending && of.is_none_or(|n| n.published.is_some()) {\n")],
         _rx("a_declined_republication_says_what_was_sent"),
         "called `Option::unwrap()` on a `None` value",
     ),
