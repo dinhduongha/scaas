@@ -79,6 +79,9 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
 }
 
 fn wallet() -> Wallet {
+    // a `vectors` build makes no key handle before the test marker is taken
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     Wallet::from_mnemonic(REPO, "").unwrap()
 }
 

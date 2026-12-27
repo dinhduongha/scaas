@@ -34,6 +34,9 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 const SPEND: &str = "spend";
 
 async fn bip39_set(s: &Arc<Sdk>) -> String {
+    // a `vectors` build makes no key handle before the test marker is taken
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
     let m = keys["mnemonics"]
         .as_array()
@@ -204,6 +207,9 @@ impl W1 {
         at: &str,
         account: Option<u32>,
     ) -> W1 {
+        // a `vectors` build makes no key handle before the test marker is taken
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let h = history(name);
         let (c, token) = pool_fake(h, at, None).await;
         let url = crate::confidential::pool_read::tests::fake_chain::serve(c.clone()).await;
