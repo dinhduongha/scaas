@@ -873,3 +873,439 @@ fn standing_refusal_is_named() {
     w.sent(&p);
     assert_eq!(w.reads(), read + 1, "read anew by the review");
 }
+
+impl World {
+    /// The flags every read of account `a`'s own payments takes.
+    fn account(&self, cmd: &'static str, a: u32) -> Vec<String> {
+        let a = a.to_string();
+        let args = [
+            &["confidential", cmd, "--seed", &self.seed, "--account", &a][..],
+            &["--chain", "local", "--token", TOKEN],
+            &["--table-bits", "18", "--bound-bits", "18"],
+        ];
+        args.concat().into_iter().map(String::from).collect()
+    }
+
+    /// `cmd` for account `a` with `more` flags.
+    fn read(&self, cmd: &'static str, a: u32, more: &[&str]) -> Output {
+        let args = self.account(cmd, a);
+        let args: Vec<&str> = args
+            .iter()
+            .map(String::as_str)
+            .chain(more.iter().copied())
+            .collect();
+        self.run(&args)
+    }
+
+    /// The answer of [`Self::read`] as written to a file.
+    fn told(&self, cmd: &'static str, a: u32, more: &[&str]) -> Value {
+        let args = self.account(cmd, a);
+        let args: Vec<&str> = args
+            .iter()
+            .map(String::as_str)
+            .chain(more.iter().copied())
+            .collect();
+        self.written(&[], &args)
+    }
+
+    fn credits(&self, a: u32, handled: &str) -> Value {
+        self.told("zether-tax-credits", a, &["--handled", handled])
+    }
+
+    fn listed(&self, from: &str) -> Value {
+        self.told("zether-tax-sent", BUYER, &["--from", from])
+    }
+
+    /// `p` sent and landed, credited to `receivers`: its entry.
+    fn landed(&self, p: &Value, receivers: &[u32]) -> [u8; 32] {
+        let (_, job) = self.sent(p);
+        zether_world::land(&self.chain, &job["op"]["args"]["args"], receivers)
+    }
+
+    /// Three payments to the seller, at the buyer's counters 0, 1 and 64 and the seller's credits 1, 2 and 65: one of an invoice
+    /// with a hidden fee and both envelopes, one with the payee's alone, one with none. The invoice, and the entries.
+    fn three(&self) -> (Value, [[u8; 32]; 3]) {
+        let invoice = self.invoice(&["--sign", "true"]);
+        let mut a = self.paying("a", "0", &invoice);
+        a["hidden_fee"] = json!({"payee": hex(&ua(RELAYER)), "amount": "5"});
+        let sealed = |id: &str, batch: &str, seal: &str| {
+            let mut p = self.payment(id, batch);
+            p["reference"]["seal"] = seal.into();
+            p
+        };
+        let first = self.landed(&a, &[SELLER, TAX, RELAYER]);
+        let second = self.landed(&sealed("b", "1", "Payee"), &[SELLER, TAX]);
+        // untaxed ones between, which a read passes over
+        self.counters(BUYER, 0..8, 64);
+        self.counters(SELLER, 16..24, 64);
+        let third = self.landed(&sealed("c", "2", "HandedOver"), &[SELLER, TAX]);
+        (invoice, [first, second, third])
+    }
+
+    /// The counter at `of` in account `a`'s counters word is `n`.
+    fn counters(&self, a: u32, of: std::ops::Range<usize>, n: u64) {
+        let at = add(&map_slot(&ua(a), &add(&ROOT, 8)), 4);
+        let mut w = word_at(&self.chain, &at);
+        w[of].copy_from_slice(&n.to_be_bytes());
+        put(&self.chain, TOKEN, &at, &w);
+    }
+
+    /// The sender of the entry `e` as the token records it is account `a`.
+    fn paid_by(&self, e: &[u8; 32], a: u32) {
+        let at = add(&map_slot(e, &add(&ROOT, 18)), 1);
+        put(&self.chain, TOKEN, &at, &ua(a));
+    }
+
+    /// What `f` answers, and every request made meanwhile, by what it asks.
+    fn asking<T>(&self, f: impl FnOnce() -> T) -> (T, Vec<String>) {
+        let took = |w: &World| {
+            let mut c = w.chain.lock().unwrap();
+            let gets = std::mem::take(&mut c.gateway_gets);
+            let mut all = vec![format!("gateway {gets}")];
+            all.append(&mut c.gw_paths);
+            for r in std::mem::take(&mut c.requests) {
+                let calls = match serde_json::from_str(&r).unwrap() {
+                    Value::Array(calls) => calls,
+                    call => vec![call],
+                };
+                let of = |x: &Value| format!("{} {}", x["method"], x["params"]);
+                all.extend(calls.iter().map(of));
+            }
+            all.sort();
+            all
+        };
+        took(self);
+        let t = f();
+        (t, took(self))
+    }
+}
+
+/// `of` each of `rows`, in order.
+fn each(rows: &Value, of: &str) -> Vec<Value> {
+    let rows = rows.as_array().unwrap().iter();
+    rows.map(|r| r[of].clone()).collect()
+}
+
+/// Part E's frame: one flag per field of a call's request, a record's file form and an answer's sinks beside them.
+#[test]
+fn read_flags_are_the_calls_inputs() {
+    use scaas_sdk::confidential::*;
+    let own = json!({"seed": "s", "account": 0, "chain": "c", "token": "t"});
+    let with = |more: Value| {
+        let mut v = own.clone();
+        let m = more.as_object().unwrap().clone();
+        v.as_object_mut().unwrap().extend(m);
+        v
+    };
+    fn fields<T: serde::de::DeserializeOwned + serde::Serialize>(v: Value) -> BTreeSet<String> {
+        let t: T = serde_json::from_value(v).unwrap();
+        set(keys(&serde_json::to_value(t).unwrap()))
+    }
+    let credits = fields::<ZetherTaxCreditsRequest>(with(json!({"handled": 0})));
+    let sent = fields::<ZetherTaxSentRequest>(with(json!({"from": 0})));
+    let invoice = fields::<ZetherTaxInvoiceRequest>(with(json!({"sign": false})));
+    for (cmd, mut want) in [
+        ("credits", credits),
+        ("sent", sent),
+        ("invoice", invoice),
+        ("invoice-check", set(["chain", "invoice", "invoice_file"])),
+    ] {
+        want.extend(set(["out_file", "stdout"]));
+        assert_eq!(flags(&format!("confidential zether-tax-{cmd}")), want);
+    }
+    let want = set(["credit", "meant", "credit_file", "meant_file"]);
+    assert_eq!(flags("confidential zether-tax-match"), want);
+}
+
+/// ZTX-0023: 65 credits are two calls by the caller's own count; one that does not hold together is named by its position and hides no
+/// other; what is asked says nothing of it.
+#[test]
+fn credits_over_two_pages() {
+    let w = World::new("credits");
+    let (_, [_, second, _]) = w.three();
+    let one = w.credits(SELLER, "0");
+    assert_eq!(
+        keys(&one),
+        keys(&json!({"credits": 0, "refused": 0, "handled": 0, "complete": 0}))
+    );
+    assert_eq!(each(&one["credits"], "pending_seq"), [1, 2]);
+    assert_eq!(
+        (&one["handled"], &one["complete"]),
+        (&json!(64), &json!(false))
+    );
+    let two = w.credits(SELLER, "64");
+    assert_eq!(
+        each(&two["credits"], "pending_seq"),
+        [65],
+        "the second page"
+    );
+    assert_eq!(
+        (&two["handled"], &two["complete"]),
+        (&json!(65), &json!(true))
+    );
+    assert_eq!((&one["refused"], &two["refused"]), (&json!([]), &json!([])));
+    // the envelope is not there, and the reference is said to be none
+    assert_eq!(
+        two["credits"][0].get("reference"),
+        Some(&Value::Null),
+        "a reference where none opened"
+    );
+
+    let (_, whole) = w.asking(|| w.credits(SELLER, "0"));
+    assert!(whole.len() > 20, "control: the read asks");
+    w.paid_by(&second, TAX);
+    let (bad, asked) = w.asking(|| w.credits(SELLER, "0"));
+    assert_eq!(bad["refused"], json!([2]), "named by its position");
+    assert_eq!(each(&bad["credits"], "pending_seq"), [1]);
+    assert_eq!(
+        (&bad["handled"], &bad["complete"]),
+        (&json!(64), &json!(false))
+    );
+    assert!(asked == whole, "a request that follows what was opened");
+
+    let sink = ["--out-file", &w.new_path()];
+    let read = |more: &[&str]| code(&w.read("zether-tax-credits", SELLER, &[more, &sink].concat()));
+    assert_eq!(
+        read(&["--handled", "66"]),
+        "Argument",
+        "past the last credit"
+    );
+    let (o, asked) = w.asking(|| read(&[]));
+    assert_eq!(o, "Argument", "no count is defaulted");
+    assert_eq!(asked, ["gateway 0"], "nothing read");
+    let other = TOKEN.replace("c1", "c2");
+    let args = w.account("zether-tax-credits", SELLER);
+    let args = args
+        .iter()
+        .map(|a| if a == TOKEN { &other } else { a }.as_str());
+    let args: Vec<_> = args.chain(["--handled", "0"]).chain(sink).collect();
+    assert_eq!(code(&w.run(&args)), "TokenUncatalogued");
+}
+
+/// ZTX-0023, ZTX-0003: the payee, the tax account and the fee payee of one payment read it by the same command, each its own leg's amount
+/// and no other; the seller's match of it against its invoice gives four booleans and asks nothing.
+#[test]
+fn one_payment_read_by_each_receiver() {
+    let w = World::new("receivers");
+    let invoice = w.invoice(&["--sign", "true"]);
+    let mut p = w.paying("a", "0", &invoice);
+    p["hidden_fee"] = json!({"payee": hex(&ua(RELAYER)), "amount": "5"});
+    let entry = w.landed(&p, &[SELLER, TAX, RELAYER]);
+    let reference = &invoice["invoice"]["reference"];
+    let [salt, no] = ["salt", "pay_no"].map(|k| reference[k].as_str().unwrap());
+    let mut credits = vec![];
+    for (a, receiver, amount, opens) in [
+        (SELLER, "Payee", "500", true),
+        (TAX, "TaxAccount", "50", true),
+        (RELAYER, "FeePayee", "5", false),
+    ] {
+        let v = w.credits(a, "0");
+        let want = json!({"pending_seq": 1, "receiver": receiver, "amount": amount, "from_ua": hex(&ua(BUYER)),
+            "entry_ref": hex(&entry), "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
+            "tax_account": hex(&ua(TAX)), "reference": if opens { reference.clone() } else { Value::Null }});
+        assert_eq!(
+            v["credits"],
+            json!([want]),
+            "nothing derived, nothing left out"
+        );
+        assert_eq!((&v["handled"], &v["complete"]), (&json!(1), &json!(true)));
+        credits.push(want);
+    }
+    let matched = |credit: &Value, net: &str, class: u8, salt: &str| {
+        let meant = json!({"net": net, "class": class, "reference": {"salt": salt, "pay_no": no}});
+        let (credit, meant) = (w.file(credit), w.file(&meant));
+        let args = ["--credit-file", &credit, "--meant-file", &meant];
+        w.asking(|| w.run(&[&["confidential", "zether-tax-match"][..], &args].concat()))
+    };
+    for (net, class, salt, want) in [
+        ("500", 1, salt, [true, true, true]),
+        ("499", 1, salt, [false, true, true]),
+        ("500", 2, salt, [true, false, true]),
+        ("500", 1, &hex(&[1; 32]), [true, true, false]),
+    ] {
+        let (o, asked) = matched(&credits[0], net, class, salt);
+        let [net, class, reference] = want;
+        let want = json!({"net": net, "class": class, "reference": reference, "paid": net && class && reference});
+        assert_eq!(last(&o), want, "{}", err(&o));
+        assert_eq!(asked, ["gateway 0"], "a match asks nothing");
+    }
+    for c in &credits[1..] {
+        let (o, asked) = matched(c, "500", 1, salt);
+        assert_eq!(code(&o), "Argument", "{}", c["receiver"]);
+        assert_eq!(asked, ["gateway 0"], "a refused match asks nothing");
+    }
+}
+
+/// ZTX-0033: the payer's list over two calls by the caller's own count, each envelope in one of its three forms; what is asked says
+/// nothing of what opened, and a payment that does not hold together is named and hides no other.
+#[test]
+fn payments_over_two_pages() {
+    let w = World::new("sent");
+    let (invoice, [first, second, _]) = w.three();
+    let one = w.listed("0");
+    let fields =
+        json!({"payments": 0, "refused": 0, "next": 0, "complete": 0, "block": 0, "block_hash": 0});
+    assert_eq!(keys(&one), keys(&fields));
+    assert_eq!(each(&one["payments"], "send_counter"), [0, 1]);
+    assert_eq!(
+        (&one["next"], &one["complete"]),
+        (&json!(64), &json!(false))
+    );
+    let block = w.chain.lock().unwrap().finalized;
+    let at = (json!(block), json!(fake_chain::hash_of(block)));
+    assert_eq!((&one["block"], &one["block_hash"]), (&at.0, &at.1));
+    let two = w.listed("64");
+    assert_eq!(
+        each(&two["payments"], "send_counter"),
+        [64],
+        "the second page"
+    );
+    assert_eq!((&two["next"], &two["complete"]), (&json!(65), &json!(true)));
+    let opened = json!({"Opened": {"reference": invoice["invoice"]["reference"]}});
+    let paid = &one["payments"][0];
+    for (k, want) in [
+        ("entry_ref", json!(hex(&first))),
+        ("net", json!("500")),
+        ("tax", json!("50")),
+        ("hidden_fee", json!("5")),
+        ("fee_payee", json!(hex(&ua(RELAYER)))),
+        ("payee_reference", opened.clone()),
+        ("tax_reference", opened.clone()),
+    ] {
+        assert_eq!(paid[k], want, "{k}");
+    }
+    let forms = |v: &Value| ["payee_reference", "tax_reference"].map(|k| v[k].clone());
+    let other = forms(&one["payments"][1]);
+    assert!(other[0]["Opened"].is_object(), "{other:?}");
+    assert_eq!(other[1], "NoEnvelope");
+    assert_eq!(forms(&two["payments"][0]), ["NoEnvelope", "NoEnvelope"]);
+
+    // the seller's key of that version is the tax account's now: its envelopes do not open again
+    let (_, whole) = w.asking(|| w.listed("0"));
+    assert!(whole.len() > 20, "control: the read asks");
+    {
+        let mut c = w.chain.lock().unwrap();
+        let of = |a: u32| hex(&[0xb0 + a as u8; 20]);
+        let key = c.code[&of(TAX)].clone();
+        c.code.insert(of(SELLER), key);
+    }
+    let (v, asked) = w.asking(|| w.listed("0"));
+    assert_eq!(
+        forms(&v["payments"][0]),
+        [json!("Unavailable"), opened],
+        "one that does not open again"
+    );
+    assert_eq!(forms(&v["payments"][1]), ["Unavailable", "NoEnvelope"]);
+    assert_eq!(each(&v["payments"], "net"), ["500", "500"]);
+    assert!(asked == whole, "a request that follows what was opened");
+    // the salt in the second payment's record is another
+    let blob = word_at(&w.chain, &map_slot(&second, &add(&ROOT, 10)));
+    {
+        let mut c = w.chain.lock().unwrap();
+        let code = c.code.get_mut(&hex(&blob[12..])).unwrap();
+        code.replace_range(4..6, if &code[4..6] == "00" { "01" } else { "00" });
+    }
+    let (v, asked) = w.asking(|| w.listed("0"));
+    assert_eq!(v["refused"], json!([1]), "named by its counter");
+    assert_eq!(each(&v["payments"], "send_counter"), [0]);
+    assert_eq!((&v["next"], &v["complete"]), (&json!(64), &json!(false)));
+    assert!(asked == whole, "a request that follows a refusal");
+
+    let sink = ["--out-file", &w.new_path()];
+    let read = |more: &[&str]| code(&w.read("zether-tax-sent", BUYER, &[more, &sink].concat()));
+    assert_eq!(read(&["--from", "66"]), "Argument", "past the counter");
+    let (o, asked) = w.asking(|| read(&[]));
+    assert_eq!(o, "Argument", "no count is defaulted");
+    assert_eq!(asked, ["gateway 0"], "nothing read");
+}
+
+/// The invoice asks at every call, says what it states and whether it is signed, and its check reads the file it was written to.
+#[test]
+fn invoice_made_then_checked() {
+    let w = World::new("issued");
+    let no = hex(&PAY_NO);
+    let make = |more: &[&str], answer: &str| {
+        let f = w.new_path();
+        let args = [
+            &["confidential", "zether-tax-invoice", "--seed", &w.seed][..],
+            &["--account", "1", "--chain", "local", "--token", TOKEN],
+            &["--amount", "500", "--pay-no", &no, "--out-file", &f],
+            more,
+        ];
+        let o = w.by(&[], &args.concat(), answer);
+        let made = std::fs::read(&f).ok();
+        (
+            o,
+            made.map(|b| serde_json::from_slice::<Value>(&b).unwrap()),
+        )
+    };
+    let check = |v: &Value| {
+        let f = w.file(v);
+        let args = ["--chain", "local", "--invoice-file", &f];
+        w.asking(|| w.run(&[&["confidential", "zether-tax-invoice-check"][..], &args].concat()))
+    };
+    for sign in ["true", "false"] {
+        let more = ["--tax-rate-ppm", "100000", "--sign", sign];
+        let (o, made) = make(&more, "n\n");
+        assert_eq!((code(&o), made), ("NotConfirmed".into(), None));
+        let said = out(&o) + &err(&o);
+        assert!(
+            !said.contains("signature") && !said.contains("chain_uid"),
+            "{said}"
+        );
+        let (o, made) = make(&more, "y\n");
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        let made = made.unwrap();
+        let i = &made["invoice"];
+        assert_eq!(
+            (&i["to"], &i["amount"]),
+            (&json!(hex(&ua(SELLER))), &json!("500"))
+        );
+        assert_eq!(
+            (&i["tax_rate_ppm"], &i["tax_amount"]),
+            (&json!(100_000), &Value::Null)
+        );
+        assert!(
+            keys(i).iter().all(|k| !k.contains("class")),
+            "it states no class"
+        );
+        assert_eq!(made["signed"].is_object(), sign == "true");
+        assert_eq!(
+            made.get("signed").unwrap().is_null(),
+            sign == "false",
+            "it says so"
+        );
+        let (o, asked) = check(&made);
+        assert_eq!(code(&o), "Ok", "{}", err(&o));
+        let v = last(&o);
+        assert_eq!(v["signed"], sign == "true");
+        assert_eq!(v["invoice"]["amount"], "500");
+        assert_eq!(asked, ["gateway 0"], "a check reads nothing");
+        if sign == "true" {
+            let mut bad = made.clone();
+            bad["invoice"]["amount"] = "499".into();
+            let (o, asked) = check(&bad);
+            assert_eq!(code(&o), "QrSignatureInvalid");
+            assert_eq!(out(&o), "");
+            assert_eq!(asked, ["gateway 0"], "nothing read");
+        }
+    }
+    // two taxes, which no request has
+    let (o, made) = make(
+        &[
+            "--tax-rate-ppm",
+            "100000",
+            "--tax-amount",
+            "50",
+            "--sign",
+            "true",
+        ],
+        "y\n",
+    );
+    assert_eq!(
+        (code(&o), made),
+        ("QrMalformed".into(), None),
+        "nothing built"
+    );
+    assert_eq!(w.sends(), 0);
+}
