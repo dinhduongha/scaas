@@ -124,6 +124,12 @@ fn pool_calls() -> BTreeSet<String> {
     scan_sdk().pool
 }
 
+/// The PQZ pool's own calls among [`sdk_calls`], by the file that holds each and never by a name: the pool's directory, and the
+/// issuer's and the ASP's file. The calls of both pools are among [`pool_calls`].
+fn pqz_pool_calls() -> BTreeSet<String> {
+    scan_sdk().pqz_pool
+}
+
 /// Whether the attribute `l` is a gate that `zether-anon` opens: `any(..)` of it and `pqz` holds a call both pools share.
 fn pool_gate(l: &str) -> bool {
     l.starts_with("#[cfg(") && l.contains("feature = \"zether-anon\"") && !l.contains("not(")
@@ -151,6 +157,8 @@ struct Scan {
     calls: BTreeMap<String, BTreeSet<String>>,
     /// [`pool_calls`]
     pool: BTreeSet<String>,
+    /// [`pqz_pool_calls`]
+    pqz_pool: BTreeSet<String>,
     /// each public type at a file's top level with the words of its fields
     types: BTreeMap<String, BTreeSet<String>>,
 }
@@ -167,6 +175,7 @@ fn scan_sdk() -> Scan {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scaas-sdk/src");
     let mut files = vec![root.clone()];
     let (mut out, mut pool, mut types) = (BTreeMap::new(), BTreeSet::new(), BTreeMap::new());
+    let mut pqz_pool = BTreeSet::new();
     while let Some(p) = files.pop() {
         if p.is_dir() {
             files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
@@ -187,6 +196,8 @@ fn scan_sdk() -> Scan {
         }
         let stem = name.trim_end_matches(".rs").to_string();
         let pool_file = pool_module(&p);
+        let pqz_file =
+            p.parent().is_some_and(|d| d.ends_with("pqz_pool")) || p.ends_with("admin/pqz_anon.rs");
         // (type, the impl's indentation)
         let mut ty: Option<(String, String)> = None;
         let mut above = "";
@@ -256,6 +267,9 @@ fn scan_sdk() -> Scan {
             if gated {
                 pool.insert(call.clone());
             }
+            if pqz_file {
+                pqz_pool.insert(call.clone());
+            }
             let head = text.lines().skip(i);
             let last = head
                 .clone()
@@ -280,6 +294,7 @@ fn scan_sdk() -> Scan {
     Scan {
         calls: out,
         pool,
+        pqz_pool,
         types,
     }
 }
@@ -3321,8 +3336,72 @@ const POOL_READS: [&str; 28] = [
     "ZetherAnonViewKey::shown",
 ];
 
+/// The PQZ pool's own calls that need a confirm (§28.11 row 2; PQP-0122; the L6 plan's controller call 2), by the rule of
+/// [`POOL_CONFIRMS`]: a call that can prove, sign, seal or send, one that shows a row and acts on the answer, and one whose answer
+/// may be an operation to send (step 2's, the next attempt's, the steps owed). A call of both pools is on that list, once.
+const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
+    ("Admin::pqz_anon_exclude", "op"),
+    ("Admin::pqz_anon_post_asp_root", "op"),
+    ("Confidential::pqz_anon_dedications_confirm", "sign"),
+    ("Confidential::pqz_anon_deposit_complete", "op"),
+    ("Confidential::pqz_anon_deposit_hidden", "op"),
+    ("Confidential::pqz_anon_deposit_public", "op"),
+    ("Confidential::pqz_anon_publish_kem", "op"),
+    ("Confidential::pqz_anon_publish_request", "op"),
+    ("Confidential::pqz_anon_ragequit", "op"),
+    ("Confidential::pqz_anon_ragequit_prove", "sign"),
+    ("Confidential::pqz_anon_ragequit_sign", "op"),
+    ("Confidential::pqz_anon_receive_next", "op"),
+    ("Confidential::pqz_anon_receive_resume", "sign"),
+    ("Confidential::pqz_anon_receive_submit", "sign"),
+    ("Confidential::pqz_anon_request", "op"),
+    ("Confidential::pqz_anon_request_auth", "sign"),
+    ("Confidential::pqz_anon_view_dedications_confirm", "sign"),
+    ("Confidential::pqz_anon_view_key_check_confirm", "sign"),
+    ("Confidential::pqz_anon_view_key_export", "sign"),
+    ("Confidential::pqz_anon_view_key_import", "sign"),
+    ("Confidential::pqz_anon_view_request", "sign"),
+    ("Confidential::pqz_anon_withdraw", "op"),
+    ("Confidential::pqz_anon_withdraw_next", "op"),
+    ("Confidential::pqz_anon_withdraw_owed", "op"),
+];
+
+/// The PQZ pool's others: none proves, signs, seals or sends.
+const PQZ_POOL_READS: &[&str] = &[
+    "Confidential::pqz_anon_audit_export",
+    "Confidential::pqz_anon_audit_import",
+    "Confidential::pqz_anon_audit_scan",
+    "Confidential::pqz_anon_availability",
+    "Confidential::pqz_anon_import_opening",
+    "Confidential::pqz_anon_notes",
+    "Confidential::pqz_anon_payee_terms",
+    "Confidential::pqz_anon_published_request",
+    "Confidential::pqz_anon_receive_owed",
+    "Confidential::pqz_anon_receive_quote",
+    "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_scan",
+    "Confidential::pqz_anon_versions",
+    "Confidential::pqz_anon_view_import_opening",
+    "Confidential::pqz_anon_view_key_import_notice",
+    "Confidential::pqz_anon_view_key_terms",
+    "Confidential::pqz_anon_view_notes",
+    "Confidential::pqz_anon_view_scan",
+    "Confidential::pqz_anon_withdraw_relayers",
+    "Confidential::pqz_anon_withdraw_state",
+    "PqzAnonViewKey::scope",
+    "PqzAnonViewKey::shown",
+];
+
 /// The confirm of the command of `sdk`: the lists' for a pool call, else by the call's name ([`confirm_class`]).
 fn expected_class(sdk: &str) -> Option<&'static str> {
+    for (call, class) in PQZ_POOL_CONFIRMS {
+        if *call == sdk {
+            return Some(class);
+        }
+    }
+    if PQZ_POOL_READS.contains(&sdk) {
+        return None;
+    }
     if let Some((_, class)) = POOL_CONFIRMS.iter().find(|(c, _)| *c == sdk) {
         return Some(class);
     }
@@ -3336,12 +3415,25 @@ fn expected_class(sdk: &str) -> Option<&'static str> {
 /// listed without its confirm, or a reading one listed with one, fails here. Every pool call is on one side of the two lists.
 #[test]
 fn every_command_declares_its_confirm_class() {
-    let confirms: BTreeSet<&str> = POOL_CONFIRMS.iter().map(|(c, _)| *c).collect();
-    let reads: BTreeSet<&str> = POOL_READS.into_iter().collect();
+    let confirms = POOL_CONFIRMS.iter().chain(PQZ_POOL_CONFIRMS);
+    let confirms: BTreeSet<&str> = confirms.map(|(c, _)| *c).collect();
+    let reads = POOL_READS.iter().chain(PQZ_POOL_READS);
+    let reads: BTreeSet<&str> = reads.copied().collect();
     let sides = |c: &str| usize::from(confirms.contains(c)) + usize::from(reads.contains(c));
-    for call in pool_calls() {
-        assert_eq!(sides(&call), 1, "{call}: a pool call is on one side");
+    let pqz = pqz_pool_calls();
+    assert!(
+        pqz.is_disjoint(&pool_calls()),
+        "one pool's own call is the other's"
+    );
+    for call in pool_calls().iter().chain(&pqz) {
+        assert_eq!(sides(call), 1, "{call}: a pool call is on one side");
     }
+    // none that has the pool's name leaves the set unseen, and no other PQZ call is in it
+    let sdk = sdk_calls();
+    let left = |c: &&String| c.contains("::pqz_anon_") && !pqz.contains(*c);
+    assert_eq!(sdk.iter().find(left), None, "not a pool call by its file");
+    let other = "Confidential::pqz_tax_fit";
+    assert!(sdk.contains(other) && !pqz.contains(other), "control");
     let sdk = sdk_calls();
     for call in confirms.iter().chain(&reads) {
         assert_eq!(sides(call), 1, "{call}: on both sides");
