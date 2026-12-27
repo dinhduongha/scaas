@@ -218,8 +218,8 @@ family, `contract-<family>` (`contract-evm`, `contract-soroban`, `contract-solan
 `contract-aptos`, `contract-sui`, `contract-cosmos`, `contract-ton`), each running `smartcontracts/scripts/test.sh <family>`
 with the local toolchain versions; `contract-evm` runs the whole forge suite at every PQZ parameter set (`at-set.sh`), one cell per set and shard of test
 directories (`smartcontracts/evm/script/ci_shards.py`; the job `changes` fails if a test file is in no shard or in two);
-at the committed set, once, `contract-evm-pins` (generated files, cold gas, SDK gas pins, the pool's state rows) and
-`contract-evm-build` (the `scaas-testnet` build, the script tests); `contract-evm-release` checks the release build.
+at the committed set, once, `contract-evm-pins` (generated files, cold gas, SDK gas pins, the gas tests behind a flag, the pool's state rows) and
+`contract-evm-build` (the `scaas-testnet` build, the script tests); `contract-evm-release` checks the release build and the errors the token faces name.
 
 | Pin | Value |
 |---|---|
