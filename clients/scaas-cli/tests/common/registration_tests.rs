@@ -381,6 +381,15 @@ fn a_refused_registration_write_is_told_apart() {
     let d = detail(&o);
     assert_eq!(d["signed"], "nothing was signed", "{d}");
     assert!(d["endpoint"].is_null(), "{d}");
+    // the way it names for one process: the same command again
+    assert!(d["ended"]["kept"]
+        .as_str()
+        .unwrap()
+        .contains("the same command again"));
+    r.lock().unwrap().refuse = None;
+    let o = register(&w, MLDSA65, KEM, "y\ny\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(sent(&r), ["setKemKey"]);
 }
 
 /// A sent write as the SDK reports it: reverted or in flight, no later one is quoted; its record there, whoever landed it, the next

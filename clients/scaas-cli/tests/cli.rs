@@ -241,7 +241,7 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 45] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 34] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
@@ -269,15 +269,6 @@ const ZETHER_POOL_UNTIL_L6: [&str; 45] = [
     "Confidential::zether_anon_tax_pay",
     "Confidential::zether_anon_tax_review",
     "Confidential::zether_anon_versions",
-    "Confidential::zether_anon_view_dedications_confirm",
-    "Confidential::zether_anon_view_import_opening",
-    "Confidential::zether_anon_view_key_check_confirm",
-    "Confidential::zether_anon_view_key_export",
-    "Confidential::zether_anon_view_key_import",
-    "Confidential::zether_anon_view_key_terms",
-    "Confidential::zether_anon_view_notes",
-    "Confidential::zether_anon_view_request",
-    "Confidential::zether_anon_view_scan",
     "Confidential::zether_anon_withdraw",
     "Confidential::zether_anon_withdraw_hidden",
     "Confidential::zether_anon_withdraw_next",
@@ -286,8 +277,6 @@ const ZETHER_POOL_UNTIL_L6: [&str; 45] = [
     "Op::resend_linked",
     "Op::revise",
     "Op::submit_linked",
-    "ZetherAnonViewKey::scope",
-    "ZetherAnonViewKey::shown",
 ];
 
 #[test]
@@ -3423,6 +3412,14 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 #[cfg(feature = "dev-chain-profiles")]
 #[test]
 fn every_signing_command_asks_first() {
+    /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
+    /// `every_view_confirm_shows_and_refuses`).
+    const ELSEWHERE: [&str; 4] = [
+        "confidential zether-anon-view-key-export",
+        "confidential zether-anon-view-key-check-confirm",
+        "confidential zether-anon-view-request",
+        "confidential zether-anon-view-dedications-confirm",
+    ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
     const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
@@ -3672,6 +3669,9 @@ fn every_signing_command_asks_first() {
                 }
                 "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
                     json!({"req": zero::<scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest>(), "entries": []})),
+                // asked before the file is opened
+                "confidential zether-anon-view-key-import" => zf(&["confidential", "zether-anon-view-key-import"],
+                    json!({"scope": {"seed": seed, "ua": ua_id, "chain": "local", "token": token, "tier": "Incoming"}, "file": "none"})),
                 "confidential zether-tax-invoice" => {
                     let mut a = s(&["confidential", "zether-tax-invoice", "--stdout"]);
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
@@ -3755,6 +3755,9 @@ fn every_signing_command_asks_first() {
                 continue;
             }
             let cmd = x["command"].as_str().unwrap();
+            if ELSEWHERE.contains(&cmd) {
+                continue;
+            }
             let Some(f) = fixture(cmd) else {
                 failures.push(format!("{cmd}: no confirm run (add one here)"));
                 continue;
@@ -4362,6 +4365,9 @@ fn amount_flags_name_the_process_list() {
 }
 
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pool_world.rs"]
+mod pool_world;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/receive_tests.rs"]
 mod receive_tests;
 #[cfg(feature = "dev-chain-profiles")]
@@ -4370,6 +4376,9 @@ mod registration_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/registry_world.rs"]
 mod registry_world;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/view_key_tests.rs"]
+mod view_key_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/zether_world.rs"]
 mod zether_world;

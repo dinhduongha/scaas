@@ -210,6 +210,50 @@ impl<'de, T: Clone + Send + Sync + 'static> serde::Deserialize<'de> for H<T> {
     }
 }
 
+/// Where a command's raw key bytes are read, once its notice is answered.
+pub enum KeySource {
+    File(String),
+    Fd(u32),
+}
+
+impl KeySource {
+    /// Every byte, at most `max` (`FileTooLarge`), into a wiped buffer; a file that group or others can open is refused.
+    pub fn read(self, max: usize) -> Result<Arc<SecretBytes>, Fail> {
+        let (mut f, name, code) = match self {
+            KeySource::File(p) => (config::private(&p)?, p, "FileUnreadable"),
+            KeySource::Fd(fd) => {
+                let name = format!("descriptor {fd}");
+                let f = open_fd(fd).map_err(|_| Fail::cli("SecretUnreadable", &name))?;
+                (f, name, "SecretUnreadable")
+            }
+        };
+        let mut buf = Zeroizing::new(vec![0u8; max + 1]);
+        let mut n = 0;
+        while let Some(rest) = buf.get_mut(n..).filter(|r| !r.is_empty()) {
+            match f.read(rest) {
+                Ok(0) => break,
+                Ok(k) => n += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => return Err(Fail::cli(code, name)),
+            }
+        }
+        if n > max {
+            return Err(Fail::cli("FileTooLarge", name));
+        }
+        buf.truncate(n);
+        let b = SecretBytes::from_zeroizing(buf).map_err(|e| Fail::Sdk(SdkError::Ua(e)))?;
+        Ok(Arc::new(b))
+    }
+}
+
+/// Descriptor `fd` as a file; stdin through a copy of descriptor 0 (its offset shared), never through std's buffer.
+fn open_fd(fd: u32) -> std::io::Result<std::fs::File> {
+    match fd {
+        0 => stdin_file(),
+        _ => std::fs::File::open(format!("/dev/fd/{fd}")),
+    }
+}
+
 /// The input the CLI reads lines from: stdin for one command, the terminal in a session (stdin carries the commands).
 pub struct Cx {
     /// the open profile's `Sdk`; none for a command of [`calls::NO_PROFILE`]
@@ -223,7 +267,7 @@ pub struct Cx {
     pub g: Globals,
     app: Option<Arc<scaas_sdk::app_core::AppCore>>,
     session: bool,
-    /// stdin gave a record (`--<name>-file -`), so a confirm is answered on the terminal
+    /// stdin gave a record (`--<name>-file -`) or a key, so a confirm is answered on the terminal
     stdin_record: bool,
     stdin: std::io::StdinLock<'static>,
     fds: Vec<(String, String)>,
@@ -277,10 +321,8 @@ impl Cx {
         self.read_secret(name)
     }
 
-    /// Secret `name` read now, never the open's profile passphrase (review E-6: `profile hidden-matches` searches with the
-    /// passphrase given for it). Descriptor 0 in a session is `Argument`, nothing read (review H-7: stdin carries the
-    /// commands); a descriptor that is a terminal is read without echo (review E-16).
-    pub fn read_secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
+    /// The descriptor given for secret `name`, taken: read once in this process, never 0 in a session.
+    fn descriptor(&mut self, name: &str) -> Result<Option<u32>, Fail> {
         let fd = self
             .fds
             .iter()
@@ -310,6 +352,35 @@ impl Cx {
                 return Err(Fail::cli("SecretFdReused", format!("descriptor {fd}")));
             }
         }
+        Ok(fd)
+    }
+
+    /// Where the raw key `name` comes from, nothing read yet: `--<name>-fd N` or the file `file`. Read from stdin, the confirm
+    /// is answered on the terminal or by `--yes`, never by the key's own bytes.
+    pub fn key_source(&mut self, name: &str, file: Option<String>) -> Result<KeySource, Fail> {
+        match (self.descriptor(name)?, file) {
+            (Some(fd), None) => {
+                if fd == 0 {
+                    self.stdin_record = true;
+                    if !self.g.yes {
+                        terminal()?;
+                    }
+                }
+                Ok(KeySource::Fd(fd))
+            }
+            (None, Some(f)) => Ok(KeySource::File(f)),
+            _ => {
+                let why = format!("one of --file and --{name}-fd gives the key");
+                Err(Fail::cli("Argument", why))
+            }
+        }
+    }
+
+    /// Secret `name` read now, never the open's profile passphrase (review E-6: `profile hidden-matches` searches with the
+    /// passphrase given for it). Descriptor 0 in a session is `Argument`, nothing read (review H-7: stdin carries the
+    /// commands); a descriptor that is a terminal is read without echo (review E-16).
+    pub fn read_secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
+        let fd = self.descriptor(name)?;
         let prompt = || {
             rpassword::prompt_password(format!("{name}: "))
                 .map(Zeroizing::new)
@@ -322,13 +393,8 @@ impl Cx {
         };
         let line = match fd {
             Some(fd) => {
-                // stdin is read through a copy of descriptor 0 (its offset shared), never through std's buffer
-                let f = match fd {
-                    0 => stdin_file(),
-                    _ => std::fs::File::open(format!("/dev/fd/{fd}")),
-                };
-                let mut f =
-                    f.map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
+                let mut f = open_fd(fd)
+                    .map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
                 if f.is_terminal() {
                     prompt()?
                 } else {
@@ -893,11 +959,7 @@ async fn register(
                     "refusal",
                     json!(cx.sdk()?.op().refusal(op).await.unwrap_or_default()),
                 );
-                set(
-                    &mut how,
-                    "kept",
-                    "nothing of it was sent from this device; `op resend` alone sends it".into(),
-                );
+                set(&mut how, "kept", "nothing of it was sent from this device: the same command again makes the write anew; the one kept goes by `op resend`, whose quote a session holds (`account prepare-register`, `account quote-registry-write`, `op resend`)".into());
             }
             let f = Fail::cli("WriteNotLanded", entry);
             return r.stop(cx, &id, how, f);
@@ -917,7 +979,11 @@ pub struct Receive {
 
 impl Receive {
     fn shown(&self) -> Value {
-        plan_shown(&self.plan)
+        let mut v = plan_shown(&self.plan);
+        if self.owed {
+            set(&mut v, "earlier", "the operation id of the step before is not known here: `wallet history` of the UA lists it under `ops`".into());
+        }
+        v
     }
 }
 

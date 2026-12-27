@@ -37,9 +37,13 @@ pub fn bounded(r: impl std::io::Read, name: &str) -> Result<String, Fail> {
     Ok(s)
 }
 
-/// [`read_bounded`] of a file that holds a `salt`: one that group or others can open is refused before a byte is read, on the
-/// opened file.
+/// [`read_bounded`] of a file that holds a `salt`, held to the owner as [`private`] says.
 pub fn read_private(path: &str) -> Result<String, Fail> {
+    bounded(private(path)?, path)
+}
+
+/// The file `path` opened: one that group or others can open is refused before a byte is read, on the opened file.
+pub fn private(path: &str) -> Result<std::fs::File, Fail> {
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
     #[cfg(unix)]
     {
@@ -54,7 +58,7 @@ pub fn read_private(path: &str) -> Result<String, Fail> {
             ));
         }
     }
-    bounded(f, path)
+    Ok(f)
 }
 
 /// Whether something is at `path`, a symlink to nothing included: [`write_new`] would refuse it.

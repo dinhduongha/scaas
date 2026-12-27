@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::sync::{Arc, Mutex};
 
 /// A world whose registry holds the receiver with its KEM `versions`, and the version of its published request.
-fn world(tag: &str, versions: &[u64], request: Option<u64>) -> (World, Arc<Mutex<Registry>>) {
+pub fn world(tag: &str, versions: &[u64], request: Option<u64>) -> (World, Arc<Mutex<Registry>>) {
     let w = World::with(tag, |p| p["gas_opt_in"] = json!(["reference"]));
     let r = registry(&w);
     receiver(&w, &r, versions, request);
@@ -40,7 +40,7 @@ fn on(w: &World, call: &str, more: &[&str], answers: &str) -> Output {
     )
 }
 
-fn confirm_dedications(w: &World) {
+pub fn confirm_dedications(w: &World) {
     let o = on(w, "dedications-confirm", &["--entries", "[]"], "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
 }
@@ -174,6 +174,35 @@ fn an_owed_step_is_asked_again_in_a_new_process() {
     assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
     assert!(err(&o).contains("this step was not signed or sent"));
     assert_eq!(sent(&r), ["setPaymentKemKey"]);
+    // the step before by the list the answer names
+    assert!(
+        lines(&o)[0]["earlier"]
+            .as_str()
+            .unwrap()
+            .contains("wallet history"),
+        "{}",
+        out(&o)
+    );
+    let ua = zether_world::hex(&ua(P256));
+    let o = w.run(
+        &[
+            "wallet",
+            "history",
+            "--account",
+            &ua,
+            "--chain",
+            "local",
+            "--limit",
+            "1",
+        ],
+        "",
+    );
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let ops = lines(&o)[0]["ops"].clone();
+    assert!(
+        ops[0]["op"].is_string() && ops[0]["entry"] == "setPaymentKemKey",
+        "{ops}"
+    );
     r.lock().unwrap().fate = Fate::Waits;
     let o = on(&w, "receive-next", &["--group", &group], "y\n");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
@@ -181,14 +210,14 @@ fn an_owed_step_is_asked_again_in_a_new_process() {
 }
 
 /// A session of `w` that answers every confirm `y` (`--yes`), told one command at a time.
-struct Live {
+pub struct Live {
     child: std::process::Child,
     say: std::process::ChildStdin,
     out: BufReader<std::process::ChildStdout>,
 }
 
 impl Live {
-    fn new(w: &World) -> Live {
+    pub fn new(w: &World) -> Live {
         let on = |n: &str, t: &str| w.file(n, &format!("{t}\n"), 0o600);
         let mut child = Command::new("setsid")
             .args([
@@ -223,7 +252,7 @@ impl Live {
     }
 
     /// One command, and the `n` lines it prints.
-    fn say(&mut self, line: Value, n: usize) -> Vec<Value> {
+    pub fn say(&mut self, line: Value, n: usize) -> Vec<Value> {
         writeln!(self.say, "{line}").unwrap();
         let mut one = || {
             let mut l = String::new();
@@ -234,7 +263,7 @@ impl Live {
     }
 
     /// The session's end: what its last command, `line`, was refused with.
-    fn refused(mut self, line: Value) -> String {
+    pub fn refused(mut self, line: Value) -> String {
         writeln!(self.say, "{line}").unwrap();
         drop(self.say);
         let mut rest = String::new();

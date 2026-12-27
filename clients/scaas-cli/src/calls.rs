@@ -10,6 +10,7 @@ use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
 use scaas_sdk::confidential::pool_dedications::*;
 use scaas_sdk::confidential::pool_receive::*;
+use scaas_sdk::confidential::pool_view::*;
 use scaas_sdk::confidential::*;
 use scaas_sdk::dex::*;
 use scaas_sdk::events::Subscription;
@@ -898,6 +899,60 @@ calls! { cx;
     "zether-anon-receive steps" "ZetherAnonReceive::steps" {plan: H<Arc<ZetherAnonReceive>>} => named("steps", plan.0.steps());
     "zether-anon-receive terms" "ZetherAnonReceive::terms" {plan: H<Arc<ZetherAnonReceive>>} => named("terms", plan.0.terms());
     "zether-anon-receive review" "ZetherAnonReceive::review" {plan: H<Arc<ZetherAnonReceive>>} => named("review", review(&plan.0.review()));
+    // the view key (ZAP-0082, ZAP-0087): its bytes go to a new file of the owner's alone and come from a file or a descriptor
+    "confidential zether-anon-view-key-terms" "Confidential::zether_anon_view_key_terms" {scope: ZetherAnonViewScope, from: Option<H<Arc<ZetherAnonViewKey>>>} =>
+        js(sdk(cx)?.confidential().zether_anon_view_key_terms(scope, from.map(|f| f.0)).await?);
+    "confidential zether-anon-view-key-export" "Confidential::zether_anon_view_key_export" {scope: ZetherAnonViewScope, from: Option<H<Arc<ZetherAnonViewKey>>>, out_file: String} @sign => {
+        if crate::config::taken(&out_file) {
+            return Err(Fail::cli("Argument", "--out-file: a new file is asked for"));
+        }
+        let (c, from) = (sdk(cx)?.confidential(), from.map(|f| f.0));
+        let terms = c.zether_anon_view_key_terms(scope.clone(), from.clone()).await?;
+        let mut shown = json!({"export": terms, "file": out_file});
+        if terms.taxed_envelopes {
+            crate::set(&mut shown, "warning", "until another version is published, this key also opens the envelopes of taxed payments to this UA on every other token".into());
+        }
+        cx.ask(shown, "no key was exported")?;
+        let key = c.zether_anon_view_key_export(scope.clone(), from, terms.check.clone()).await?;
+        key.with(|b| crate::config::write_new(&out_file, b))?;
+        Out::Json(json!({"file": out_file, "tier": scope.tier, "check": terms.check}))
+    };
+    "confidential zether-anon-view-key-import" "Confidential::zether_anon_view_key_import" {scope: ZetherAnonViewScope, file: Option<String>} ["view-key"] @sign => {
+        let source = cx.key_source("view-key", file)?;
+        let notice = format!("the nodes read learn that this device watches {}, now and at every later scan of a shared or a full key", scope.ua);
+        // `told` is this answer
+        let told = cx.ask(json!({"import": scope, "notice": notice}), "nothing was read").map(|()| true)?;
+        let key = source.read(scaas_ua::wallet::POOL_VIEW_KEY_MAX)?;
+        let v = sdk(cx)?.confidential().zether_anon_view_key_import(key, scope, told).await?;
+        let shown = serde_json::to_value(v.shown()).unwrap_or(Value::Null);
+        handle(v, shown)
+    };
+    "confidential zether-anon-view-key-check-confirm" "Confidential::zether_anon_view_key_check_confirm" {view: H<Arc<ZetherAnonViewKey>>, check: String} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "check": view.0.shown().check, "compare": "with the check the exporting device showed"}), "the check is not confirmed")?;
+        sdk(cx)?.confidential().zether_anon_view_key_check_confirm(view.0, check)?;
+        ok()
+    };
+    "confidential zether-anon-view-scan" "Confidential::zether_anon_view_scan" {view: H<Arc<ZetherAnonViewKey>>} => js(sdk(cx)?.confidential().zether_anon_view_scan(view.0).await?);
+    "confidential zether-anon-view-notes" "Confidential::zether_anon_view_notes" {view: H<Arc<ZetherAnonViewKey>>} => js(sdk(cx)?.confidential().zether_anon_view_notes(view.0).await?);
+    "confidential zether-anon-view-import-opening" "Confidential::zether_anon_view_import_opening" {view: H<Arc<ZetherAnonViewKey>>, opening: String} => js(sdk(cx)?.confidential().zether_anon_view_import_opening(view.0, opening).await?);
+    "confidential zether-anon-view-request" "Confidential::zether_anon_view_request" {view: H<Arc<ZetherAnonViewKey>>, version: u64, k: Option<u32>} @sign => {
+        let own = view.0.shown().own_seed;
+        let whose = match own {
+            true => "this wallet's own seed spends from the address",
+            false => "the address is not one this wallet's own seed spends from: a payment to it is another holder's",
+        };
+        cx.ask(json!({"request": view.0.scope(), "version": version, "k": k, "address": whose}), "no request was issued")?;
+        // `not_own_seed` is this answer, where it was the question
+        named("request", sdk(cx)?.confidential().zether_anon_view_request(view.0, version, k, !own).await?)
+    };
+    "confidential zether-anon-view-dedications-confirm" "Confidential::zether_anon_view_dedications_confirm" {view: H<Arc<ZetherAnonViewKey>>, entries: Vec<ZetherAnonDedication>} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "dedications": entries.len(),
+            "note": "held to the registry's versions; nothing is kept, no version's use changes"}), "nothing was confirmed")?;
+        sdk(cx)?.confidential().zether_anon_view_dedications_confirm(view.0, entries).await?;
+        ok()
+    };
+    "zether-anon-view-key scope" "ZetherAnonViewKey::scope" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.scope());
+    "zether-anon-view-key shown" "ZetherAnonViewKey::shown" {view: H<Arc<ZetherAnonViewKey>>} => js(view.0.shown());
     "confidential zether-anon-dedications-confirm" "Confidential::zether_anon_dedications_confirm" {req: ZetherAnonReceiveRequest, entries: Vec<ZetherAnonDedication>} @sign => {
         cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries.len(),
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
