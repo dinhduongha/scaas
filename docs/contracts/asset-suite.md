@@ -262,7 +262,7 @@ Storage (namespace `scaas.regulated`, ERC-7201, pinned in `test/v2/layout/namesp
 | +1 | `requiredFlags u64 ‖ deniedFlags u64 ‖ pauseCooldownUntil u64` |
 | +2 | `termsHash` |
 | +3 | `mapping(bytes32 account ⇒ FreezeState)`: slot a `until u64 ‖ episodeStart u64 ‖ issuerCooldownUntil u64 ‖ recordBacked bool`, slot b `recordId` (the hot path reads slot a only) |
-| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)` |
+| +4 | `mapping(bytes32 recordId ⇒ OrderRecord)`: `subject`, `beneficiary`, `freezeUntil u64 ‖ revoked`, `maxAmount`, `executed`, `orderId`, `documentHash` (written only when one was given), `reasonRef` (written by the revocation) |
 | +5, +6 | `taxRecipient`; `TaxRate {ratePpm, pendingPpm, eta}` ([CTR-AS-0019](#CTR-AS-0019)) |
 
 ### 2.3 Interface
@@ -290,7 +290,8 @@ with another word gets `ChainUidMismatch` before any write and before a `LIMITED
 `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`. Views: `regulatedConfig()` (one struct: `complianceRegistry`,
 `controls`, `requiredFlags`, `deniedFlags`, `termsHash`, `pausedUntil`, `pauseCooldownUntil`), `freezeOf(bytes32)`,
 `isFrozen(bytes32)` (`F`), `canReceive(bytes32) returns (bool ok, uint8 reason)` (1 not attested or flags missing, 2 expired,
-3 KYC provider disabled, 4 denied), `order(bytes32)`; `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
+3 KYC provider disabled, 4 denied), `order(bytes32)` (the whole record, with `orderId`, `documentHash`, 0 when none was given, and
+the `reasonRef` of its revocation; BUILT, UNAUDITED); `registry()` stays the UA registry. Errors: `Frozen`, `TokenPaused`,
 `NotEligible(bytes32 account, uint8 reason)` (0 refused by `hasFlags` on the hot path), `FeeRecipientFrozen`, `RefRequired`,
 `RegulatedConfigInvalid`, `RegistryCodeMismatch`, `RegistryUnavailable`, `RegistryGasStarved`, `OrderExists`, `OrderUnknown`,
 `OrderInactive`, `SubjectNotFrozen`, `OrderExceeded`, `FreezeTooLong(maxUntil)`, `FreezeCooldown`, `NotFrozen`, `AlreadyRecordFrozen`,
@@ -335,7 +336,7 @@ issuer:     freeze(account, ref, 0)            issuer-only episode: ref ≠ 0; n
                                                (FreezeCooldown), episodeStart = now; until = min(now + 30 d,
                                                episodeStart + 60 d) (FreezeTooLong when no extension is left)
 compliance: recordOrder(orderId, docHash, subject, beneficiary, maxAmount, freezeUntil)
-                                               orderId, docHash ≠ 0; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
+                                               orderId ≠ 0; docHash 0 = none given; subject ≠ beneficiary, both ≠ 0; maxAmount > 0
                                                (0 allowed only with freezeUntil > now: a freeze-only order);
                                                recordId unused (OrderExists)
 issuer:     freeze(subject, ref, recordId)     record live and names `subject`: until = record.freezeUntil

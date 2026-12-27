@@ -108,7 +108,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (r.complianceRegistry, r.controls, r.pausedUntil) = (B, 0xc1, 0xc2);
         (r.requiredFlags, r.deniedFlags, r.pauseCooldownUntil, r.termsHash) = (0xc3, 0xc4, 0xc5, bytes32(uint256(0xc6)));
         r.freezes[U] = IRegulatedToken.FreezeState(0xc7, 0xc8, 0xc9, true, V);
-        r.orders[U] = IRegulatedToken.OrderRecord(V, U, 0xca, true, 0xcb, 0xcc);
+        r.orders[U] = IRegulatedToken.OrderRecord(
+            V, U, 0xca, true, 0xcb, 0xcc, bytes32(uint256(0x38)), bytes32(uint256(0x39)), bytes32(uint256(0x3a))
+        );
         // pay-meta-tax T39 (spec §6.2): +5 `taxRecipient`, +6 `TaxRate`
         (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf));
         r.listFlags[U] = 0xce; // round 3s (spec 2026-11-10-token-lists.md §4.1, §8): +7 `listFlags`, appended

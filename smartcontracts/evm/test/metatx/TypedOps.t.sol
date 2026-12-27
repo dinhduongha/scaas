@@ -2436,6 +2436,8 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(t.order(rid).beneficiary, _b32(op, "beneficiary"));
         assertEq(t.order(rid).maxAmount, _uint(op, "maxAmount"));
         assertEq(t.order(rid).freezeUntil, _uint(op, "freezeUntil"));
+        assertEq(t.order(rid).orderId, _b32(op, "orderId"));
+        assertEq(t.order(rid).documentHash, _b32(op, "documentHash"));
     }
 
     function test_routerRow_UAFreeze() public {
@@ -2493,6 +2495,7 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(rid, _b32(op, "recordId"));
         _row(op);
         assertTrue(t.order(rid).revoked);
+        assertEq(t.order(rid).reasonRef, _b32(op, "reasonRef"));
     }
 
     /// Owner 2026-11-06 (CTR-GOV-0020): the moved account is `account`, the signer the envelope's `from`.

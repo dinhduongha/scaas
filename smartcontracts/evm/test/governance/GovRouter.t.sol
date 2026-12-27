@@ -1330,6 +1330,8 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         bytes32 rid = keccak256(abi.encode(bytes32("order"), bob, ben));
         _rdo(R_RECORD, c, address(t), abi.encode(bytes32("order"), keccak256("doc"), bob, ben, uint256(100), day));
         assertEq(t.order(rid).subject, bob, "RecordOrder");
+        assertEq(t.order(rid).orderId, "order");
+        assertEq(t.order(rid).documentHash, keccak256("doc"));
         if (last == R_RECORD) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(bob, REF, rid));
         assertTrue(t.isFrozen(bob), "Freeze");
@@ -1339,6 +1341,7 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         if (last == R_FORCE) return;
         _rdo(R_REVOKE, c, address(t), abi.encode(rid, bytes32("why")));
         assertTrue(t.order(rid).revoked && !t.isFrozen(bob), "RevokeOrder");
+        assertEq(t.order(rid).reasonRef, "why");
         if (last == R_REVOKE) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(_pad(OTHER), REF, bytes32(0)));
         _rdo(R_UNFREEZE, i, address(t), abi.encode(_pad(OTHER), REF));
@@ -1399,6 +1402,18 @@ contract GovRouterRegulatedTest is GovRouterFixture {
 
     function test_routerRow_RecordOrder() public {
         _row(R_RECORD);
+    }
+
+    /// PFS-0021: a signed order with no document hash lands; the record says none.
+    function test_routerRow_RecordOrder_noDocumentHash() public {
+        NormalRegulatedToken t = _regulated(wallet, msig, wallet);
+        (bytes32 bob, bytes32 ben) = (_pad(BOB), _pad(TREASURY));
+        bytes memory args = abi.encode(bytes32("order"), bytes32(0), bob, ben, uint256(100), uint64(0));
+        _rdo(R_RECORD, msig, address(t), args);
+        bytes32 rid = keccak256(abi.encode(bytes32("order"), bob, ben));
+        assertEq(t.order(rid).orderId, "order");
+        assertEq(t.order(rid).documentHash, 0);
+        assertEq(t.order(rid).maxAmount, 100);
     }
 
     function test_routerRow_Freeze() public {

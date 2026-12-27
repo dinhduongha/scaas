@@ -438,8 +438,9 @@ library RegulatedLib {
         return (from, to);
     }
 
-    /// @notice Bit 10, compliance (spec §3.3): refs set, two distinct ids neither a pool nor the token, an amount or a
-    ///         future freeze, a fresh `recordId`.
+    /// @notice Bit 10, compliance (spec §3.3): `orderId` set, two distinct ids neither a pool nor the token, an amount or a
+    ///         future freeze, a fresh `recordId`. The record keeps `orderId`, and `documentHash` when one is given (PFS-0020,
+    ///         PFS-0021).
     function recordOrder(
         bytes32 orderId,
         bytes32 documentHash,
@@ -450,7 +451,7 @@ library RegulatedLib {
         bytes32 subject
     ) public {
         GovernanceUse.use(GovernanceBits.RECORD, subject, 0);
-        if (orderId == 0 || documentHash == 0) revert IRegulatedToken.RefRequired();
+        if (orderId == 0) revert IRegulatedToken.RefRequired();
         if (recordSubject == 0 || _pool(recordSubject)) revert IRegulatedToken.ForceTargetRefused(recordSubject);
         if (beneficiary == 0 || beneficiary == recordSubject || _pool(beneficiary)) {
             revert IRegulatedToken.ForceTargetRefused(beneficiary);
@@ -460,13 +461,16 @@ library RegulatedLib {
         IRegulatedToken.OrderRecord storage o = $().orders[id];
         if (o.subject != 0) revert IRegulatedToken.OrderExists(id);
         (o.subject, o.beneficiary, o.freezeUntil, o.maxAmount) = (recordSubject, beneficiary, freezeUntil, maxAmount);
+        o.orderId = orderId;
+        if (documentHash != 0) o.documentHash = documentHash;
         emit IRegulatedToken.OrderRecorded(
             id, orderId, recordSubject, beneficiary, maxAmount, freezeUntil, documentHash
         );
     }
 
     /// @notice T6: bit 10 by `use`, or, with `RECORD` disabled, the role alone (a revoke only relaxes, T8); the record
-    ///         revoked, and the freeze it backs ended (`AccountUnfrozen`, the issuer cooldown starts).
+    ///         revoked with its `reasonRef` kept (PFS-0020), and the freeze it backs ended (`AccountUnfrozen`, the issuer
+    ///         cooldown starts).
     function revokeOrder(bytes32 recordId, bytes32 reasonRef, bytes32 subject) public {
         RegulatedStorage storage r = $();
         if (r.controls & C_RECORD != 0) {
@@ -478,7 +482,7 @@ library RegulatedLib {
         IRegulatedToken.OrderRecord storage o = r.orders[recordId];
         if (o.subject == 0) revert IRegulatedToken.OrderUnknown(recordId);
         if (o.revoked) revert IRegulatedToken.OrderInactive(recordId);
-        o.revoked = true;
+        (o.revoked, o.reasonRef) = (true, reasonRef);
         emit IRegulatedToken.OrderRevoked(recordId, reasonRef);
         IRegulatedToken.FreezeState storage s = r.freezes[o.subject];
         if (s.recordId == recordId && _counts(s, r.controls)) _end(s, o.subject, reasonRef);

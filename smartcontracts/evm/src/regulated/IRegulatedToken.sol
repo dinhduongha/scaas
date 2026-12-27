@@ -48,6 +48,7 @@ interface IRegulatedToken {
     }
 
     /// @notice A recorded order (CTR-AS-0004, spec §2.3); `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`.
+    ///         PFS-0020: what the order named is in state; `documentHash` 0: none was given; `reasonRef` 0 until the revocation.
     struct OrderRecord {
         bytes32 subject;
         bytes32 beneficiary;
@@ -55,6 +56,9 @@ interface IRegulatedToken {
         bool revoked;
         uint256 maxAmount;
         uint256 executed;
+        bytes32 orderId;
+        bytes32 documentHash;
+        bytes32 reasonRef;
     }
 
     event AccountFrozen(bytes32 indexed account, bytes32 indexed ref, bytes32 recordId, uint64 until);
@@ -153,7 +157,7 @@ interface IRegulatedToken {
     /// @notice Bit 7, issuer (CTR-AS-0006).
     function pause(bytes32 ref, uint64 until, bytes32 chainUid_) external;
     function unpause(bytes32 ref, bytes32 chainUid_) external;
-    /// @notice Bit 10, compliance.
+    /// @notice Bit 10, compliance. `orderId` is required, `documentHash` is optional: 0 for none (PFS-0021).
     function recordOrder(
         bytes32 orderId,
         bytes32 documentHash,
