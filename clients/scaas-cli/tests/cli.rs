@@ -12,7 +12,7 @@
 )]
 
 use serde_json::{Map, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
@@ -115,13 +115,13 @@ fn commands() -> Value {
 /// the macro-made entries of `surface::ENTRY_POINTS`; the test feature's entries (`vectors`) and the binding adapters (`frb`,
 /// `binding`, `binding_list`, `sync_cpp`, `wasm`, `profile_binding`) excepted.
 fn sdk_calls() -> BTreeSet<String> {
-    scan_sdk().0
+    scan_sdk().calls.into_keys().collect()
 }
 
 /// The Zether pool's calls among [`sdk_calls`], by the SDK's source and never by a name: the call, or the module its file is, is
 /// declared under a gate the feature `zether-anon` opens, alone or as one of the two pools'.
 fn pool_calls() -> BTreeSet<String> {
-    scan_sdk().1
+    scan_sdk().pool
 }
 
 /// Whether the attribute `l` is a gate that `zether-anon` opens: `any(..)` of it and `pqz` holds a call both pools share.
@@ -144,12 +144,29 @@ fn pool_module(file: &std::path::Path) -> bool {
         .any(|(gate, l)| pool_gate(gate) && l == decl)
 }
 
-/// ([`sdk_calls`], [`pool_calls`]).
-fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
+/// What the SDK's source says of its public calls and types.
+#[derive(Default)]
+struct Scan {
+    /// [`sdk_calls`], each with the words of its answer's type (none for a macro-made entry, which makes an operation)
+    calls: BTreeMap<String, BTreeSet<String>>,
+    /// [`pool_calls`]
+    pool: BTreeSet<String>,
+    /// each public type at a file's top level with the words of its fields
+    types: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// The words of the code `l`, its comment left out.
+fn code_words(l: &str) -> impl Iterator<Item = String> + '_ {
+    let code = l.split("//").next().unwrap();
+    code.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+}
+
+fn scan_sdk() -> Scan {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scaas-sdk/src");
     let mut files = vec![root.clone()];
-    let mut out = BTreeSet::new();
-    let mut pool = BTreeSet::new();
+    let (mut out, mut pool, mut types) = (BTreeMap::new(), BTreeSet::new(), BTreeMap::new());
     while let Some(p) = files.pop() {
         if p.is_dir() {
             files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
@@ -173,11 +190,24 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
         // (type, the impl's indentation)
         let mut ty: Option<(String, String)> = None;
         let mut above = "";
-        for l in std::fs::read_to_string(&p).unwrap().lines() {
+        let text = std::fs::read_to_string(&p).unwrap();
+        for (i, l) in text.lines().enumerate() {
             let gated = pool_file || pool_gate(std::mem::replace(&mut above, l).trim_start());
             // the unit tests at the end of a file
             if l.starts_with("mod tests {") {
                 break;
+            }
+            if let Some(s) = ["pub struct ", "pub enum "]
+                .iter()
+                .find_map(|k| l.strip_prefix(k))
+            {
+                let end = |l: &&str| **l == *"}" || l.ends_with(';') && !l.starts_with(' ');
+                let whole = text.lines().skip(i);
+                let last = whole.clone().position(|l| end(&l)).unwrap();
+                let name = code_words(s).next().unwrap();
+                let fields = whole.take(last + 1).flat_map(code_words).skip(3);
+                let of: &mut BTreeSet<String> = types.entry(name).or_default();
+                of.extend(fields);
             }
             let body = l.trim_start();
             let indent = &l[..l.len() - body.len()];
@@ -226,7 +256,15 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
             if gated {
                 pool.insert(call.clone());
             }
-            out.insert(call);
+            let head = text.lines().skip(i);
+            let last = head
+                .clone()
+                .position(|l| l.ends_with(['{', ';', '}']))
+                .unwrap();
+            let head: String = head.take(last + 1).collect();
+            let answer = head.rsplit_once(" -> ").map_or("", |(_, t)| t);
+            let of: &mut BTreeSet<String> = out.entry(call).or_default();
+            of.extend(code_words(answer));
         }
     }
     for e in scaas_sdk::surface::ENTRY_POINTS {
@@ -236,10 +274,71 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
         if e.feature == "zether-anon" {
             pool.insert(call.clone());
         }
-        out.insert(call);
+        out.entry(call).or_default();
     }
-    out.retain(|c| !c.contains("vectors"));
-    (out, pool)
+    out.retain(|c, _| !c.contains("vectors"));
+    Scan {
+        calls: out,
+        pool,
+        types,
+    }
+}
+
+/// The commands whose answer's type holds a salt and which print it whole, each with why.
+const SALT_PRINTED: [(&str, &str); 3] = [
+    (
+        "confidential zether-anon-deposit-propose",
+        "the deposit's own salt, which the signers rebuild it from and the chain shows",
+    ),
+    ("confidential pqz-tax-received", "PQZ's own L6"),
+    ("confidential pqz-tax-sent", "PQZ's own L6"),
+];
+
+/// The L6 plan's Part E, and Task 23's rule that a salt is never on standard output by default: every command whose answer holds an
+/// invoice's salt has `--out-file` and `--stdout`. By the SDK's types, so a new command or a new field is not forgotten: a type
+/// holds a salt where a field of it, however deep, has that name; `ZetherTaxReview`'s is the value of a row it names.
+#[test]
+fn every_answer_that_holds_a_salt_has_a_sink() {
+    let sdk = scan_sdk();
+    let mut holds: BTreeSet<String> = ["salt", "ZetherTaxReview"].map(String::from).into();
+    loop {
+        let more =
+            |(t, w): &(&String, &BTreeSet<String>)| !holds.contains(*t) && !w.is_disjoint(&holds);
+        let more: Vec<_> = sdk
+            .types
+            .iter()
+            .filter(more)
+            .map(|(t, _)| t.clone())
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        holds.extend(more);
+    }
+    for t in ["IssuedInvoice", "ZetherAnonNotes", "ZetherTaxSent"] {
+        assert!(holds.contains(t), "{t}: the control");
+    }
+    let (mut want, mut have) = (BTreeSet::new(), BTreeSet::new());
+    for x in commands()["commands"].as_array().unwrap() {
+        let cmd = x["command"].as_str().unwrap().to_owned();
+        if !sdk.calls[x["sdk"].as_str().unwrap()].is_disjoint(&holds) {
+            want.insert(cmd.clone());
+        }
+        let flags = x["flags"].as_array().unwrap();
+        if ["out_file", "stdout"]
+            .iter()
+            .all(|f| flags.contains(&Value::from(*f)))
+        {
+            have.insert(cmd);
+        }
+    }
+    for (cmd, why) in SALT_PRINTED {
+        assert!(want.remove(cmd), "{cmd}: to drop, it holds no salt ({why})");
+    }
+    assert_eq!(
+        have, want,
+        "left: with a sink; right: whose answer holds a salt"
+    );
 }
 
 /// The PQZ pool's public calls awaiting their command, until its own L6 (PQP-0116): left out of the missing-row check alone,

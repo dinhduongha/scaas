@@ -26,6 +26,12 @@ def _amounts(when):
 
 TASKS["4"] = [
     (
+        "scan-prints-the-salt",
+        [(_CALLS, '    ("confidential zether-anon-scan", false),\n', "")],
+        cli_test("every_answer_that_holds_a_salt_has_a_sink"),
+        "left: with a sink",
+    ),
+    (
         "asp-file-unbounded",
         [(_CONFIG, "    match b.len() as u64 > max {\n", "    match false {\n")],
         _ASP,

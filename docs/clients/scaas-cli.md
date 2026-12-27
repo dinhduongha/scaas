@@ -92,11 +92,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   (261 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
-  `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`) goes
+  `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
+  line holds the reference it opened: `zether-anon-scan`, `-replay`, `-notes`, `-view-scan`, `-view-notes`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
-  asked), or to stdout by `--stdout`; with neither it is `Argument`, except the reviews and `zether-tax-invoice-check`,
+  asked), or to stdout by `--stdout`; with neither the first three are `Argument`, and the others are
   printed without the salt and saying that there is one, as every confirm
-  over a prepared payment is.
+  over a prepared payment is. A test holds the list to the answer types of the SDK.
 - **The pool's view key** ([ZAP-0082](../superpowers/specs/2026-11-30-zether-anonymity-cli-bindings.md#ZAP-0082)): `confidential
   zether-anon-view-key-export` shows its terms and writes the key to a new file of mode `0600` (`--out-file`), its bytes to
   nothing else; `zether-anon-view-key-import` reads it from a private file (`--file`) or a descriptor (`--view-key-fd`), raw

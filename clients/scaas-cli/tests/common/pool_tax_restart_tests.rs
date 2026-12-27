@@ -355,8 +355,16 @@ fn a_payment_landed_is_replayed_after_a_restore() {
     assert_eq!((&one["net"], &one["tax"]), (&part("500"), &part("50")));
     assert_eq!(one["payee"], hex(&party(SELLER)));
     assert_eq!(one["tax_account"], hex(&party(TAX)));
-    let no = &one["payee_reference"]["Opened"]["reference"]["pay_no"];
-    assert_eq!(no, &json!(hex(&[9; 32])), "{one}");
+    let reference = |v: &Value| v["payee_reference"]["Opened"]["reference"].clone();
+    let had = reference(&one);
+    assert_eq!(had["pay_no"], hex(&[9; 32]), "{one}");
+    // the invoice's salt is on standard output only as asked for by name
+    let held = had["salt"].as_str().unwrap();
+    assert!(held.contains("has a salt"), "a salt printed: {held}");
+    let asked = ["--req", &scan_req(&p.w, &p.token), "--stdout"];
+    let whole = reference(&detail(only(&pool_cmd(&p.w, "replay", &asked))));
+    let salt = whole["salt"].as_str().unwrap();
+    assert!(salt.starts_with("0x") && salt.len() == 66, "{salt}");
     assert_eq!(one["tax_reference"], "NoEnvelope");
     // the seller's key of that version is the tax account's now
     {

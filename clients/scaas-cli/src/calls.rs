@@ -381,7 +381,7 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[(
     &["amount", "tax_amount", "pay_no"],
 )];
 
-/// The taxed Zether commands whose answer's type holds a `salt`: written to a new file (`--out-file <file>`) or, asked for by
+/// The commands whose answer's type holds an invoice's `salt`: written to a new file (`--out-file <file>`) or, asked for by
 /// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt.
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
@@ -390,6 +390,12 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-review", false),
     ("confidential zether-tax-invoice-check", false),
     ("confidential zether-anon-tax-review", false),
+    // a taxed payment received: its line holds the reference its envelopes opened to
+    ("confidential zether-anon-scan", false),
+    ("confidential zether-anon-replay", false),
+    ("confidential zether-anon-notes", false),
+    ("confidential zether-anon-view-scan", false),
+    ("confidential zether-anon-view-notes", false),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
