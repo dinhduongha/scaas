@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The credit index and the origin of every Zether transfer (spec 2026-12-27-payment-from-state.md, PFS-0001 and PFS-0002): in
-`entries.json`, `creditAt` in place of the tax interface's `taxedCreditAt`, and `entryOrigin`, both of `IZetherToken` in module Z on
+"""The credit index and the origin of every Zether transfer (spec 2026-12-27-payment-from-state.md, PFS-0001, PFS-0002, PFS-0008): in
+`entries.json`, `creditAt` in place of the tax interface's `taxedCreditAt`, `shieldAt` and `entryOrigin`, all of `IZetherToken` in module Z on
 kinds 2, 3, 10 and 11 (their bodies in `ZetherLayer`). Idempotent; no other row moves. Selectors by `cast sig`.
 usage (from smartcontracts/evm): python3 script/modules/add_credit_index.py; then gen_faces.py. UNAUDITED tooling."""
 
@@ -12,6 +12,12 @@ KINDS = ("NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken"
 # name, the ABI's types, the parameters, the returns
 ROWS = [
     ("creditAt", "bytes32,uint64", ["ZetherTypes.UA ua", "uint64 pendingSeq"], "bytes32 _p0"),
+    (
+        "shieldAt",
+        "bytes32,uint64",
+        ["ZetherTypes.UA ua", "uint64 pendingSeq"],
+        "bytes32 payer, uint64 amount, uint64 blockNumber",
+    ),
     ("entryOrigin", "bytes32", ["bytes32 entryRef"], "bytes32 fromUA, uint64 counter"),
 ]
 

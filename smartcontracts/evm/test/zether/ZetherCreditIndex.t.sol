@@ -154,6 +154,9 @@ abstract contract ZetherCreditIndexSuite is ZetherFixture {
         uint64 n = tok.accountState(bob.ua).pendingSeq;
         assertEq(n, 4);
         assertEq(tok.creditAt(bob.ua, 1), 0, "the shield");
+        (bytes32 payer_, uint64 amount,) = tok.shieldAt(bob.ua, 1);
+        assertEq(payer_, MetaTxLib.pad(address(this)), "its payer");
+        assertEq(amount, 3, "its amount");
         for (uint64 s = 2; s <= n; ++s) {
             bytes32 ref = tok.creditAt(bob.ua, s);
             (bytes32 from, uint64 c) = tok.entryOrigin(ref);

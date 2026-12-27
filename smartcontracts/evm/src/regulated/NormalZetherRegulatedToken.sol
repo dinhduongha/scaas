@@ -1439,6 +1439,11 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function shieldAt(ZetherTypes.UA, uint64) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function entryOrigin(bytes32) external view returns (bytes32 fromUA, uint64 counter) {
         _forwardView(_MZ);
         assembly ("memory-safe") { revert(0, 0) }

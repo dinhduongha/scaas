@@ -8471,6 +8471,30 @@
     "group": "Z"
    },
    {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "cac235f7",
     "sig": "entryOrigin(bytes32)",
     "name": "entryOrigin",
@@ -13214,6 +13238,30 @@
      "pendingSeq"
     ],
     "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
     "ifaces": [
      "IZetherToken"
     ],
@@ -34809,6 +34857,30 @@
     "group": "Z"
    },
    {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
     "sel": "cac235f7",
     "sig": "entryOrigin(bytes32)",
     "name": "entryOrigin",
@@ -40743,6 +40815,30 @@
      "pendingSeq"
     ],
     "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "bfd78245",
+    "sig": "shieldAt(bytes32,uint64)",
+    "name": "shieldAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherTypes.UA ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 payer, uint64 amount, uint64 blockNumber",
     "ifaces": [
      "IZetherToken"
     ],

@@ -927,7 +927,8 @@ contract ZetherPairsTest is ZetherFixture {
         // ABS-0001 to ABS-0012 (the auditor list): 0x5484dd2f -> 0xa69afaea (the three payment entries with `auditorUA` and
         // `auditorCheck`; + the six setters and the seven views)
         // PFS-0001, PFS-0002: 0xa69afaea -> 0xbd451631 (+ `creditAt`, `entryOrigin`)
-        assertEq(type(IZetherToken).interfaceId, bytes4(0xbd451631), "IZetherToken");
+        // PFS-0008: 0xbd451631 -> 0x02929474 (+ `shieldAt`)
+        assertEq(type(IZetherToken).interfaceId, bytes4(0x02929474), "IZetherToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(
             type(IZetherWrappedToken).interfaceId, IZetherWrappedToken.mtxUnshieldUnwrap.selector, "IZetherWrappedToken"

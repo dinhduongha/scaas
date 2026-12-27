@@ -347,6 +347,26 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         _fund(NormalZetherToken(r.t), alice, 1);
     }
 
+    /// PFS-0008: a shield into a token with a pool in use writes none of the pool's own words: each of its lists moves one.
+    function test_shield_writesNoPoolStorage() public {
+        Row memory r = _row(0);
+        uint256 root = vm.parseJsonUint(vm.readFile("test/v2/layout/namespaces.json"), ".zetherPool.root");
+        assertTrue(_writes(r, root, true), "control: a deposit does");
+        assertFalse(_writes(r, root, false), "a shield");
+    }
+
+    function _writes(Row memory r, uint256 root, bool deposit) private returns (bool hit) {
+        _public(NormalZetherToken(r.t), address(this), SCALE);
+        vm.record();
+        if (deposit) _send(r);
+        else NormalZetherToken(r.t).mtxShield(ZetherTypes.UA.unwrap(alice.ua), 1);
+        (, bytes32[] memory w) = vm.accesses(r.t);
+        assertGt(w.length, 0);
+        for (uint256 i; i < w.length; ++i) {
+            if (uint256(w[i]) >= root && uint256(w[i]) - root < 256) hit = true;
+        }
+    }
+
     /// ZAP-0005: no `pending` slot moves; the sink has no account.
     function test_sinkNeverCredited() public {
         Row memory r = _row(0);

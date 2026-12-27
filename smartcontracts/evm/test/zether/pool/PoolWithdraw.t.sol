@@ -191,6 +191,7 @@ contract PoolWithdrawTest is PoolWithdrawBase {
         assertEq(_shielded(z.t), s0 - 5, "ZETHER: totalShielded down by fee only");
         assertEq(a1.pendingSeq, a0.pendingSeq + 1, "pendingSeq + 1");
         assertEq(NormalZetherToken(z.t).creditAt(alice.ua, a1.pendingSeq), z.w.nullifier, "the credit's nullifier");
+        _noShield(z.t, alice.ua, a1.pendingSeq);
         assertEq(NormalZetherToken(z.t).creditAt(ZetherTypes.UA.wrap(r.w.recipient), 1), 0, "PUBLIC: no word");
         assertEq(a1.pendingC, ver.g1MulBase(300), "pending += [amount]G (alice's was empty)");
         assertEq(_bal(z.t, RELAYER), 10 * SCALE, "relayer, twice");

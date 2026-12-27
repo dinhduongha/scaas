@@ -1151,6 +1151,15 @@ contract WrappedZetherTokenZ is WrappedZetherTokenCore {
         return _creditAtBody(ua, pendingSeq);
     }
 
+    function shieldAt(ZetherTypes.UA ua, uint64 pendingSeq)
+        external
+        view
+        onlyDelegated
+        returns (bytes32 payer, uint64 amount, uint64 blockNumber)
+    {
+        return _shieldAtBody(ua, pendingSeq);
+    }
+
     function entryOrigin(bytes32 entryRef) external view onlyDelegated returns (bytes32 fromUA, uint64 counter) {
         return _entryOriginBody(entryRef);
     }

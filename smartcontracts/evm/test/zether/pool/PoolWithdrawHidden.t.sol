@@ -74,6 +74,7 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
             assertEq(
                 NormalZetherToken(r.t).creditAt(alice.ua, a0.pendingSeq + 1), r.w.nullifier, "the credit's nullifier"
             );
+            _noShield(r.t, alice.ua, a0.pendingSeq + 1);
             assertEq(n.changeIndex, n0, "changeIndex");
             assertEq(n.amount, 0, "no public amount");
             assertEq(n.fee, 5, "fee");

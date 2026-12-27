@@ -113,6 +113,17 @@ library ZetherLib {
         mapping(uint32 => bytes32) groupAuditors;
         /// @dev The list auditor of an audited transfer (ABS-0008); absent for the shared auditor's.
         mapping(bytes32 => bytes32) entryAuditorUA;
+        /// @dev `(ua, pendingSeq)` → the shield or wrap-shield that was that credit (PFS-0008); all 0 for any other credit.
+        mapping(ZetherTypes.UA => mapping(uint64 => ShieldRecord)) shieldRecords;
+    }
+
+    /// @notice Who paid a shield (PFS-0008): `payer` an address, or `UA_POOL` for a derived UA, which is then `payerUA` (unwritten
+    ///         otherwise); the amount in shielded units; the landing's block, 0 for one that does not fit.
+    struct ShieldRecord {
+        address payer;
+        uint56 amount;
+        uint40 blockNumber;
+        bytes32 payerUA;
     }
 
     /// @notice A list entry (ABS-0003): on the list while `enabled` from `eta` on; `key` the one its auditor consented with.
@@ -479,14 +490,27 @@ library ZetherLib {
     /// @notice `pending[ua] += [amount]G` and `totalShielded += amount` within the cap. The token takes the public units
     ///         (`mtxShield`) or the underlying (`mtxWrapShield`) of `from` (its `_msgSender()`); the minter never mints
     ///         shielded value.
-    function shield(ZetherTypes.UA ua, uint256 amount, address registry, address from) public {
+    function shield(ZetherTypes.UA ua, uint256 amount, address registry, bytes32 payer) public {
         ZetherStorage storage s = $();
         if (!registeredOn(registry, ua)) revert IZetherToken.AccountNotRegistered(ua);
         uint256 room = s.maxShielded - s.totalShielded;
         if (amount == 0 || amount > room) revert IZetherToken.AmountOutOfRange(amount, room);
         s.totalShielded += amount;
         _credit(s, ua, _ver().g1MulBase(amount), "");
-        emit IConfidentialToken.Shielded(ZetherTypes.UA.unwrap(ua), from, amount, s.acct[ua].pendingSeq);
+        uint64 seq = s.acct[ua].pendingSeq;
+        address from = _shieldRecord(s.shieldRecords[ua][seq], payer, amount);
+        emit IConfidentialToken.Shielded(ZetherTypes.UA.unwrap(ua), from, amount, seq);
+    }
+
+    /// @dev PFS-0008; returns the payer as an address, `UA_POOL` for a derived UA. `amount ≤ maxShielded ≤ 2^54`.
+    function _shieldRecord(ShieldRecord storage r, bytes32 payer, uint256 amount) private returns (address from) {
+        from = MetaTxLib.seen(payer);
+        if (from == MetaTxLib.UA_POOL) r.payerUA = payer;
+        uint256 landed = block.number <= type(uint40).max ? block.number : 0;
+        uint256 word = uint256(uint160(from)) | (amount << 160) | (landed << 216);
+        assembly ("memory-safe") {
+            sstore(r.slot, word) // the three fields by one write
+        }
     }
 
     // ------------------------------------------------------------------ transfer

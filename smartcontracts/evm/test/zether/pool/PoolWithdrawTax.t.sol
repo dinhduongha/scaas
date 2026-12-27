@@ -413,6 +413,7 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             assertGt(seq, 0, "control: credited");
             bytes32 nf = IZetherToken(t10).creditAt(us[i].ua, seq);
             assertEq(nf, c.p.nullifier, "the payment's nullifier");
+            _noShield(t10, us[i].ua, seq);
             assertEq(_pool(t10).poolNullifier(nf).kind, ZetherPoolTypes.SPEND_PAY_WITH_TAX, "a spend's record");
             (bytes32 from,) = IZetherToken(t10).entryOrigin(nf);
             assertEq(from, 0, "no transfer's");

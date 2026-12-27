@@ -214,6 +214,7 @@ contract PoolRagequitTest is PoolRagequitBase {
         IZetherToken.AccountState memory a1 = NormalZetherToken(h.t).accountState(alice.ua);
         assertEq(a1.pendingSeq, a0.pendingSeq + 1, "pendingSeq + 1");
         assertEq(NormalZetherToken(h.t).creditAt(alice.ua, a1.pendingSeq), h.nullifier, "the credit's nullifier");
+        _noShield(h.t, alice.ua, a1.pendingSeq);
         assertEq(a1.pendingC, ver.g1MulBase(V), "pending += [amount]G (alice's was empty)");
         assertEq(_shielded(h.t), s0, "hidden: totalShielded unchanged");
         assertEq(_bal(h.t, MetaTxLib.SHIELD_POOL), p0, "no public unit moves");

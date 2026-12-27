@@ -229,6 +229,13 @@ interface IZetherToken is IConfidentialToken {
     ///         whose key's UA is `account`. 0 for a shield, a wrap-shield and a `pendingSeq` the account has not reached,
     ///         and nothing else. Which of the two it is: `entryOrigin` has a sender, or `poolNullifier` a kind.
     function creditAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 ref);
+    /// @notice PFS-0008: the shield or wrap-shield that was credit number `pendingSeq` of `account`: the id whose public balance or
+    ///         underlying paid it (a contract that called; the signer, never the relayer), the amount in shielded units and the
+    ///         block it landed in (0: not kept, from block 2^40 on). All 0 for every other credit.
+    function shieldAt(ZetherTypes.UA account, uint64 pendingSeq)
+        external
+        view
+        returns (bytes32 payer, uint64 amount, uint64 blockNumber);
     /// @notice PFS-0002: the sender of the transfer `entryRef` and its `sendCounter` before that transfer, the two the
     ///         reference is a hash of; both 0 for an unknown one and for a hidden pool deposit, which credits nobody.
     function entryOrigin(bytes32 entryRef) external view returns (bytes32 fromUA, uint64 counter);
