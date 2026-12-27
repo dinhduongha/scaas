@@ -1224,6 +1224,9 @@ async fn zether_plain_pairs() {
         ZetherRollOver, ZetherRollOverBatch, ZetherShield, ZetherWrapShield,
     };
     let (s, seed, c, k, k2) = pairs_setup().await;
+    for ua in [&k.ua, &k2.ua] {
+        fake_chain::holds(&c, REGISTRY, ua, Some(0x0141));
+    }
     let cf = s.confidential();
     let ps = [
         cf.prepare_zether_shield(ZetherShield {

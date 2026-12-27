@@ -775,8 +775,11 @@ impl Reads {
 pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
 
 impl Op {
-    /// [`Op::prepare_signed`] of an operation this SDK signs.
+    /// [`Op::prepare_signed`] of an operation this SDK signs, the receiver it credits checked first
+    /// ([`crate::line::credit_accepted`]).
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
+        crate::line::credit_accepted(sdk, &d.chain, (d.name, d.kind, d.contract), &d.message)
+            .await?;
         Op::prepare_signed(sdk, d, None).await
     }
 

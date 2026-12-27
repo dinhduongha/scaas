@@ -910,12 +910,30 @@ async fn registry_write_kept_on_signing_failure() {
     );
 }
 
+/// Ten minutes from this machine's clock.
+fn soon() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.unwrap().as_secs() + 600
+}
+
+/// The token `0x7a…` of the payments below, and a mandate wallet at `0x7b…`, by their domains.
+fn a_token(t: &T) {
+    let mut c = t.chain.lock().unwrap();
+    c.timestamp = soon() - 600;
+    let salt = fake_chain::uid_of(&c.genesis);
+    for (at, name) in [("7a", "SCaaS MetaToken"), ("7b", "SCaaS MandateWallet")] {
+        let at = format!("0x{}", at.repeat(20));
+        c.domains.insert(at, (name.into(), salt.clone()));
+    }
+}
+
 /// A pay to an unregistered derived UA is `ReceiverUnregistered` before anything is prepared; a registered one, or a native
 /// id, passes that check.
 #[tokio::test(flavor = "multi_thread")]
 async fn pay_to_unregistered_derived_ua() {
     use scaas_sdk::wallet::{Envelope, Pay, PayBody, PayMeta};
     let t = setup().await;
+    a_token(&t);
     let ua = blob("ed25519")["ua"].as_str().unwrap().to_string();
     let pay = |to: &str| Pay {
         signer: t.payer.clone(),
@@ -930,7 +948,7 @@ async fn pay_to_unregistered_derived_ua() {
             body: PayBody::Note { note: "x".into() },
         },
         envelope: Envelope {
-            valid_until: 1_800_000_600,
+            valid_until: soon(),
             mode: 0,
             relayer: None,
             fee: "0".into(),
@@ -943,15 +961,9 @@ async fn pay_to_unregistered_derived_ua() {
         "ReceiverUnregistered"
     );
     registry(&t, &ua, true, &hx(&[0; 32]), false);
-    assert_ne!(
-        code(t.sdk.wallet().prepare_pay(pay(&ua)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(t.sdk.wallet().prepare_pay(pay(&ua)).await), "Ok");
     let native = format!("0x{}{}", "00".repeat(12), "ca".repeat(20));
-    assert_ne!(
-        code(t.sdk.wallet().prepare_pay(pay(&native)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(t.sdk.wallet().prepare_pay(pay(&native)).await), "Ok");
     // T26 B2-9: every payment prepare checks the receiver, a transfer as a pay (its control: registered, below)
     let transfer = |to: &str| scaas_sdk::wallet::Transfer {
         signer: t.payer.clone(),
@@ -968,12 +980,13 @@ async fn pay_to_unregistered_derived_ua() {
         "ReceiverUnregistered"
     );
     registry(&t, &ua, true, &hx(&[0; 32]), false);
-    assert_ne!(
+    assert_eq!(
         code(t.sdk.wallet().prepare_transfer(transfer(&ua)).await),
-        "ReceiverUnregistered"
+        "Ok"
     );
     // a chain profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
     let n = setup_with(None).await;
+    a_token(&n);
     let pay = |to: &str| Pay {
         signer: n.payer.clone(),
         ..pay(to)
@@ -982,10 +995,7 @@ async fn pay_to_unregistered_derived_ua() {
         code(n.sdk.wallet().prepare_pay(pay(&ua)).await),
         "ReceiverUnregistered"
     );
-    assert_ne!(
-        code(n.sdk.wallet().prepare_pay(pay(&native)).await),
-        "ReceiverUnregistered"
-    );
+    assert_eq!(code(n.sdk.wallet().prepare_pay(pay(&native)).await), "Ok");
 }
 
 /// Spec §7.1 "A receiver whose kind the entry does not accept", over every payment prepare in public units: a record of a kind that
@@ -997,10 +1007,11 @@ async fn payment_to_a_kind_that_does_not_sign() {
         Envelope, Pay, PayBody, PayMeta, PayUnderMandate, PayWithTax, Transfer,
     };
     let t = setup().await;
+    a_token(&t);
     let ua = blob("ed25519")["ua"].as_str().unwrap().to_string();
     let token = format!("0x{}", "7a".repeat(20));
     let envelope = Envelope {
-        valid_until: 1_800_000_600,
+        valid_until: soon(),
         mode: 0,
         relayer: None,
         fee: "0".into(),
@@ -1047,7 +1058,7 @@ async fn payment_to_a_kind_that_does_not_sign() {
         let mandate = PayUnderMandate {
             signer,
             chain,
-            wallet: token.clone(),
+            wallet: format!("0x{}", "7b".repeat(20)),
             token: token.clone(),
             payee: ua.clone(),
             amount: "1".into(),
@@ -1073,9 +1084,7 @@ async fn payment_to_a_kind_that_does_not_sign() {
     }
     for kind in [0x0102, 0x0120, 0x0131, 0x0141] {
         fake_chain::holds(&t.chain, REGISTRY, &ua, Some(kind));
-        for c in codes().await {
-            assert!(!c.starts_with("Receiver"), "{kind:#06x}: {c}");
-        }
+        assert_eq!(codes().await, ["Ok"; 4], "{kind:#06x}");
     }
     assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
 }

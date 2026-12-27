@@ -594,15 +594,11 @@ impl super::Confidential {
         fields: Map<String, Value>,
         env: Envelope,
     ) -> Result<Arc<Prepared>, SdkError> {
-        let p = self
-            .sdk
-            .wallet()
-            .plain(name, signer, chain, token, batch, fields, env)
-            .await?;
-        if p.t.kind != "zether" {
-            return Err(SdkError::Argument);
-        }
-        Ok(p)
+        let wallet = self.sdk.wallet();
+        let of = (name, Some("zether"));
+        wallet
+            .plain(of, signer, chain, token, batch, fields, env)
+            .await
     }
 
     /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).

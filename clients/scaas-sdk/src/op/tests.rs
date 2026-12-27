@@ -376,7 +376,7 @@ async fn review_lists_every_named_field_with_its_source() {
         name: "UAMetaTransfer",
         kind: "token",
         contract: addr20(TOKEN).unwrap(),
-        message: json!({"from": ua(), "to": format!("0x{}", "0b".repeat(32)), "value": "250", "entryRef": entry_ref,
+        message: json!({"from": ua(), "to": format!("0x{}{}", "00".repeat(12), "0b".repeat(20)), "value": "250", "entryRef": entry_ref,
             "batch": "9", "nonce": "0", "validUntil": until.to_string(), "mode": 1, "relayer": "0x00000000000000000000000000000000000000ee",
             "fee": "0", "feeRecipient": ZERO}),
         extra: json!({}),
@@ -5223,11 +5223,11 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
         d
     };
     let pay = |value: &str| {
-        let f = json!({"to": format!("0x{}", "77".repeat(32)), "value": value, "entryRef": format!("0x{}", "00".repeat(32))});
+        let f = json!({"to": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": value, "entryRef": format!("0x{}", "00".repeat(32))});
         draft("UAMetaTransfer", f, until)
     };
     let fee = json!({"target": OTHER, "callDataHash": format!("0x{}", "11".repeat(32)),
-        "payee": format!("0x{}", "77".repeat(32)), "value": "1"});
+        "payee": format!("0x{}{}", "00".repeat(12), "77".repeat(20)), "value": "1"});
     // the held row: a shield's, whose retry is the same message under a later `validUntil`
     let p = prepare(&t, pay("4")).await;
     let (done, _) = sent_op(&t).await;
@@ -5478,3 +5478,6 @@ mod pool_door_tests;
 
 #[path = "figure_tests.rs"]
 mod figure;
+
+#[path = "receiver_tests.rs"]
+mod receiver;

@@ -732,7 +732,10 @@ async fn pqz_plain_pairs() {
         cc.domains
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
-    let ua = hx(&ua_of(&s, &seed, 1).await);
+    let ua = ua_of(&s, &seed, 1).await;
+    pqz_state(&c, &ua, &row("B:"));
+    let ua = hx(&ua);
+    fake_chain::holds(&c, REGISTRY, &ua, Some(KIND));
     let cf = s.confidential();
     let acct = |value: &str| PqzAccountOp {
         signer: signer(&seed, 1),
