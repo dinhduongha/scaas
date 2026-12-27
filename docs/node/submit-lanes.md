@@ -1428,7 +1428,12 @@ of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) and uses it.
    does a job past its signed deadline whose mark reads unused in a block past it (controller call). The hold for a
    transaction that may still land is another ground, and it does apply to the node's own refusal: a refused job whose
    mark is unused at the latest block and used, or not read, in the pending state is held under `SEND_PENDING` and is
-   not `dead` ([NODE-LANE-0009](#NODE-LANE-0009); controller call).
+   not `dead` ([NODE-LANE-0009](#NODE-LANE-0009); controller call). **A failed receipt is held the same way**
+   (controller call): its job ends `reverted` only when the mark is unused at the latest block and in the pending
+   state. Used in the pending state by another sender's transaction, or the pending state not read, the job is held
+   under `SEND_PENDING` as a refused one is (the rule that a mark is read at the latest block, branch
+   `node-sui-epoch`): `consumed` when that transaction lands, `reverted` when it leaves the pool or at the job's
+   deadline. A signer that takes `reverted` as free to sign again on a new nonce could pay twice.
 3. **A simulation the network refuses waits.** The job goes back in the queue and is looked at again after one pause,
    with point 2's question; that pause is the only one it waits. There is no rule on heights and none on one read at
    one block. A gas limit this node sets (`max_gas_per_tx`, the block's or the 2^24 limit, a registration that must be
