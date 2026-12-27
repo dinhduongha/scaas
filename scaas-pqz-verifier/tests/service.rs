@@ -2982,6 +2982,50 @@ async fn tax_request_shape_http() {
     );
 }
 
+/// VS-0003: a name given twice is refused at every depth, in `op.args` and in a struct within it too, whichever value comes last
+/// and whatever its spelling; never read as the last one.
+#[tokio::test]
+async fn name_given_twice_is_refused() {
+    let (st, proof) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st, true), all_valid());
+    let req = request(tax_op(&st, true), &st, &proof);
+    let good = req.to_string();
+    let send = async |body: String| post(&s, "/v1/pqz-verdict", body).await;
+    assert_signed_as(
+        &send(good.clone()).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(true),
+    );
+    // each object's own first member again, so the last value is the one the good request holds
+    for at in ["", "/op", "/op/args", "/op/args/openingPayee"] {
+        let o = req.pointer(at).unwrap();
+        let (name, value) = o.as_object().unwrap().iter().next().unwrap();
+        let text = o.to_string();
+        let escaped = format!("\\u{:04x}{}", name.as_bytes()[0], &name[1..]);
+        for name in [name.clone(), escaped] {
+            let twice = format!("{{\"{name}\":{value},{}", &text[1..]);
+            let r = send(good.replacen(&text, &twice, 1)).await;
+            assert_refused(&r, "BAD_REQUEST");
+            assert!(
+                r.1["detail"].as_str().unwrap().contains("duplicate field"),
+                "{at}: {}",
+                r.1
+            );
+        }
+    }
+    // a leg of op 7, in an array
+    let (st, proof) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let good = request(multi(A, &[C, D], true), &st, &proof).to_string();
+    let leg = format!("\"ua\":{}", json!(D));
+    assert_eq!(good.matches(&leg).count(), 1);
+    let s = service(world(&st, &[A, C, D, AUD]), all_valid());
+    let r = post(&s, "/v1/pqz-verdict", good.clone()).await;
+    assert_signed(&r, keccak256(&st), keccak256(&proof));
+    let twice = good.replace(&leg, &format!("\"ua\":{},{leg}", json!(C)));
+    assert_refused(&post(&s, "/v1/pqz-verdict", twice).await, "BAD_REQUEST");
+}
+
 /// The legs' owners in [`tax_entry`], leg order.
 const LEGS: [B256; 3] = [C, D, B];
 
