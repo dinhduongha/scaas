@@ -211,9 +211,9 @@ nullifier admitted.
 produced, in a mapping of its own beside the credit index.
 
 - **One word when the payer is an address:** `payer (160) ‖ amount (56) ‖ block (40)`. The amount is in shielded units
-  and fits (`maxShielded ≤ 2^54`). The block is the landing's `block.number`; a chain whose block number passes 2^40
-  is outside this layout (34 years of one-millisecond blocks) and a shield there is refused by name. So a shield also
-  says when it landed: §7's row 2 is closed for shields.
+  and fits (`maxShielded ≤ 2^54`: 55 bits). The block is the landing's `block.number`; one that does not fit 40 bits
+  is written as 0, which reads "not kept", and the shield lands all the same: nothing is refused for this field and no
+  word is added for it. So a shield also says when it landed: §7's row 2 is closed for shields.
 - **Two words when the payer is a derived UA** (a signer whose id has non-zero top 96 bits and pays from its UA-ledger
   balance): the id fills a word. The first word then holds `UA_POOL` in the payer field, as the event does, with the
   amount and the block; the second holds the UA. Which form a record has is told by that field. A wrap-shield's payer
@@ -238,19 +238,25 @@ shielded units and the landing's block, and `creditAt` gives 0; a derived UA's r
 word and the signer's UA in its second; a contract that calls is the payer; a relayed shield names its signer and
 never its relayer; `shieldAt` is all zero for a transfer's credit and for each pool payout's, the ragequit's and the
 public-amount withdraw's among them (their state has a shield's shape); a shield changes no word of the pool's
-storage; the receiver of `test_reads_recoverWithoutEvents` names the payer and amount of each shield with no log read.
-Mutants: the relayer recorded; `UA_POOL` recorded with no second word; the amount in public units; the record written
-at the `pendingSeq` before the credit; a pool payout writing a shield record.
+storage; the receiver of `test_reads_recoverWithoutEvents` names the payer and amount of each shield with no log read;
+at block `2^40 − 1` the record holds the block, at `2^40` it holds 0 and the shield lands with its payer and amount.
+Mutants: a block number cut to its low 40 bits; a shield refused for its block; the relayer recorded; `UA_POOL`
+recorded with no second word; the amount in public units; the record written at the `pendingSeq` before the credit; a
+pool payout writing a shield record.
 
 <a id="PFS-0009"></a>**PFS-0009 — PQZ: each shield writes its payer and its amount under its slot** (owner
-2026-12-27). A PQZ shield's slot holds the amount and the block already, merged per block. **The merge does not
+2026-12-27). A PQZ shield's slot holds the amount and the block already, merged per block. **The merge's rule does not
 change:** one shield slot an account and block is what the flood row of the threat table and the inline window's
 accepted residual count on (`docs/contracts/pq-zero-knowledge.md`: row T7 of its threat table, and residual (a) of the
-inline window). A slot's word has 112 free bits, too few for a payer, so each shield writes a record of its own.
+inline window). Today that is strict: the merge's other branch, a sum at 2^64, cannot be reached (`totalShielded ≤
+maxShielded ≤ 2^62 < VALUE_BOUND`). The list makes a second shield slot in one block reachable, at its end only
+(below), so T7 and residual (a) hold in substance and no longer to the letter. A slot's word has 112 free bits, too
+few for a payer, so each shield writes a record of its own.
 
 - **One word a shield,** in a list under the slot, keyed by the UA, the key version, the slot's index and a place `k`:
-  `payer (160) ‖ amount (64)`. A payer that is a derived UA takes a second word, as in PFS-0008. Whom it names:
-  PFS-0008's rule.
+  `payer (160) ‖ amount (64)`. A payer that is a derived UA is a record of two words, as in PFS-0008: the second
+  stands in a mapping of its own under the same key, so a place `k` is one record whatever its payer, and the length,
+  the view's `from` and `max` and the 65,536 below all count records. Whom it names: PFS-0008's rule.
 - **The list's length** stands in the slot's own word, in the 16 bits of `uOff`, which are 0 in a shield's slot today:
   the number of records less one, so a slot with one shield keeps the word it has today. The merge's one write adds it
   with the amount. Read at `086167e43`: no reader refuses or uses those bits of a shield's slot (the contract's window
@@ -264,7 +270,9 @@ inline window). A slot's word has 112 free bits, too few for a payer, so each sh
   `totalShielded ≤ maxShielded ≤ 2^62` bounds every sum of shields. A record once followed by another is never written
   again.
 - **No shield is ever refused because of the list.** At 65,536 records the next shield of that block by another payer
-  opens a new slot, as a sum at 2^64 does today.
+  opens a new slot, by the branch the merge has for a sum at 2^64. Its price is 65,536 shields by alternating payers
+  in one block: about 9.8 G gas a slot [computed: 65,536 × (97,920 state + 51,774, the merge as last measured)],
+  against 73,940 for the shield that waits a block and opens a slot anyway. Nobody gains a slot by it.
 - **The reader's bound.** A walk over one slot's records is at most its length, read from the slot's word; a scan that
   wants balances reads none of them. For a slot flooded with 65,535 one-unit shields a wallet reads the slot's word
   (the amount, the block, the length) and as many records as its caller's bound allows, and shows "more payers" with
@@ -280,15 +288,15 @@ inline window). A slot's word has 112 free bits, too few for a payer, so each sh
 *Tests:* a first shield, a second by the same payer in the same block, a third by another payer, a fourth by the first
 again, and one in the next block: the slots are today's (one a block, the summed amount), the first slot's length
 reads 3 records, the records are (payer 1, the sum of its first two), (payer 2, its amount), (payer 1, its third), and
-their amounts sum to the slot's; a derived UA's record has its second word; today's merge test (`PqzState.t.sol`)
-still passes; the signed rollover lands over a merged slot whose length is not 0, its entry hash equal in the
-contract, `ua-rs` and `clientkeys` (one new known-answer row with such a word); a debit's statement and the window's
-total over a merged slot are byte-identical to today's for the same amounts; at 65,536 records the next shield opens a
-slot and lands; `shieldIn` writes no record. Reader: a balance scan over a slot with many records reads none of them
-(reads counted); `pqz_received` with a bound of `n` reads `n` records and reports "more payers" with the length.
-Mutants: the length left out of the slot's word; the payer of the previous record credited with another payer's
-shield; a merge that rewrites an earlier record; a record written by `shieldIn`; the length carried into the amount's
-bits.
+their amounts sum to the slot's; a derived UA's record between two others has its second word, and the places and the
+length count it once; today's merge test (`PqzState.t.sol`) still passes; the signed rollover lands over a merged slot
+whose length is not 0, its entry hash equal in the contract, `ua-rs` and `clientkeys` (one new known-answer row with
+such a word); a debit's statement and the window's total over a merged slot are byte-identical to today's for the same
+amounts; at 65,536 records (the length set by a stored word, not by that many shields) the next shield opens a slot
+and lands; `shieldIn` writes no record. Reader: a balance scan over a slot with many records reads none of them (reads
+counted); `pqz_received` with a bound of `n` reads `n` records and reports "more payers" with the length. Mutants: the
+length left out of the slot's word; the payer of the previous record credited with another payer's shield; a merge
+that rewrites an earlier record; a record written by `shieldIn`; the length carried into the amount's bits.
 
 <a id="PFS-0003"></a>**PFS-0003 — PQZ: every blob a pending slot can name carries its origin.** A PQZ payee has a
 slot per credit and the slot names a blob, but no state path leads from a blob to the payment
@@ -426,8 +434,10 @@ stored code byte 1,530 (EIP-8037); neither counts against the regular cap of 2^2
   row of that table stays a fit: `n2560-kmax16384`, op 7 with `M = 8`, direct, `NONE`, 63,577,647 + 62,730 =
   63,640,377 under 64 M [computed]. Op 16 and op 17 with a fee blob at the two largest sets are not computed: Task 0
   records their totals. The shields move the layout pin (key `zether`: the shield records; key `pqz`: the list under a
-  slot), `IPqzToken`'s interface id where one is pinned (`pqzShieldPayers`), and one known-answer row of the entry
-  hash over a merged slot (`ua/pqz3k_kat.json`, by `clientkeys`' script, read by `ua-rs`).
+  slot), `IZetherToken`'s interface id (`shieldAt`), `IPqzToken`'s (`pqzShieldPayers`; pinned in
+  `test/merge/PqzPairs.t.sol`, and moved again by the fee's views of PFS-0015 and by `verifierAt` of PFS-0030), and
+  one known-answer row of the entry hash over a merged slot (`ua/pqz3k_kat.json`, by `clientkeys`' script, read by
+  `ua-rs`).
 
 ## 4. Part B: tax terms
 
@@ -521,18 +531,20 @@ views alone. Mutants: the words in force now taken for the landing's; calldata r
 
 <a id="PFS-0013"></a>**PFS-0013 — Cost and pins (part B).** A setter's change writes one more word (97,920 state gas;
 the widest row, a class's five words and a time, fits one word with a 48-bit time [computed]); a taxed payment writes
-no new slot. **Where the five numbers in force stand,** each in free bits of a word its setter writes already: a
-class's in the class's third word (128 bits free beside its two times); `minAmt`'s and the fee floors' together in the
-fee floors' word (its 32 free bits, which the two fill: `minAmt`'s own word is full); the public rate's in the rate's
-word (128 free); the verifier fee's (PFS-0015) in the word that holds the fee proposer's generation (128 free: the
-fee's own word is four full 64-bit fields). A taxed payment therefore reads at most one word it did not read before,
-and op 16 on an `OFFCHAIN` token a second, the fee's number [estimate: 2,100 regular gas a word; to measure]. Pins:
-the layout pin (key `regulated`: the version numbers in those free bytes and four appended mappings; keys `zether` and
-`pqz`: the pointer word's new fields and the fee's number; key `zetherPool`: the tax record's); the taxed gas rows;
-the size baseline of the regulated modules; the interface id of `IRegulatedToken` (it gains `taxRateAt`) with the
-node's own copy of that interface and its pin of the id (`scaas-node` `abi.rs`). The node's copy moves in the task
-that adds the view: a node left on the old id no longer takes a new token for a regulated leg. A view that does not
-fit a module goes to a linked library ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)).
+no new slot. **Where the five numbers in force stand,** each in free bits of a word its setter writes already, but
+`minAmt`'s, whose setter rewrites one more word for it [estimate: 5,000 regular gas; to measure]: a class's in the
+class's third word (128 bits free beside its two times); `minAmt`'s and the fee floors' together in the fee floors'
+word (its 32 free bits, which the two fill: `minAmt`'s own word is full, and `setConfMinAmt` does not write the
+floors' word today); the public rate's in the rate's word (128 free); the verifier fee's (PFS-0015) in the word that
+holds the fee proposer's generation (128 free: the fee's own word is four full 64-bit fields). A taxed payment
+therefore reads at most one word it did not read before, and op 16 on an `OFFCHAIN` token a second, the fee's number
+[estimate: 2,100 regular gas a word; to measure]. Pins: the layout pin (key `regulated`: the version numbers in those
+free bytes and four appended mappings; keys `zether` and `pqz`: the pointer word's new fields and the fee's number;
+key `zetherPool`: the tax record's); the taxed gas rows; the size baseline of the regulated modules; the interface id
+of `IRegulatedToken` (it gains `taxRateAt`) with the node's own copy of that interface and its pin of the id
+(`scaas-node` `abi.rs`). The node's copy moves in the task that adds the view: a node left on the old id no longer
+takes a new token for a regulated leg. A view that does not fit a module goes to a linked library
+([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)).
 
 <a id="PFS-0014"></a>**PFS-0014 — The public tax rate keeps its versions.** `setTaxRate` follows PFS-0010: a
 version number, a row per version with the rate and the time from which it is in force, `taxRateAt(version)`. A
@@ -611,12 +623,19 @@ the fee 0 never tried; a full verification run for each try; a try on a `PRECOMP
 call 2026-12-27). The fee word of a Zether taxed payment's statement is `confidentialFee` when a beneficiary was named
 and 0 without one. `confidentialFee` is a creation word without a setter; the beneficiary is in the call only. The tax
 record's flags byte has four free bits: the payment sets one, "the public fee was charged", in the word it writes
-already, and `taxedEntry` returns the fee word of the landing. No slot. The Zether pool's taxed payment has no fee
-word of this kind.
+already, and `taxedEntry` returns the fee word of the landing. No slot. The bit is the lowest free one (value 16). The
+Zether pool's taxed payment has no fee word of this kind, and its record never holds the bit. **The readers:**
+`zether-prover`'s parser of this record (`state.rs`, `taxed`), through which the SDK's seller and sent readers go,
+refuses a flags byte above 15 today: it takes the new bit, and every bit above it stays refused. The parser of the
+pool's record beside it (`pool_taxed`) keeps its limit. The contract's change and the parser reach the branch's merge
+together (plan B2 with B3).
 
 *Tests:* a taxed payment with and without a beneficiary, direct and relayed: `taxedEntry`'s fee is the word the landed
-statement held, and the set of slots written equals the parent commit's. Mutants: the flag set without a beneficiary;
-the token's fee returned without the flag.
+statement held, and the set of slots written equals the parent commit's; a landed payment with a beneficiary is read
+by the prover and by the SDK's seller and sent readers, and one known-answer row of a taxed payment's record with the
+bit is read by every language that parses it; a record with a bit above it, and a pool's record with this bit, are
+refused. Mutants: the flag set without a beneficiary; the token's fee returned without the flag; the parser left at
+the old limit; every flag bit accepted.
 
 ## 5. Part C: the order record and the references of administrative acts
 
@@ -693,15 +712,21 @@ by the receiver; an exclusion's reference in the next deposit's record; a zero r
 optional where it is required.
 
 <a id="PFS-0024"></a>**PFS-0024 — The readers of the changed records.** Every decoder of a record or a word PFS-0023
-changes moves with it: the node's copies of the freeze record, the configuration and the two deposit records
-(`abi.rs`, `mark.rs`) and its venue's reads of the configuration and of `isFrozen` (`dex/venue.rs`); the SDK's raw
-reads of the pause word and of the Zether pool's deposit record (`confidential/pool_read.rs`, by the prover's layout
-rows), its leg reader (`wallet/public_wraps.rs`), and the prover's layout rows themselves. A reader of the pause word
-takes `pausedUntil` by its field, never the word whole. **New readers:** the SDK returns the reference and the act
-with each record it reads (a freeze record, the token's pause, an account's operator reference, a deposit of either
-pool, a leg), each with a CLI row and a binding row where none exists; the node's decoded record of each carries them.
-A zero `disableReason` is shown as "none given", never as a zero hash. Reads under PFS-0005's read rules; none feeds a
-decryption.
+changes moves with it: the node's copies of the freeze record and the configuration (`abi.rs`; it holds no copy of a
+deposit record, `mark.rs` declares the exclusion calls without their returns) and its venue's reads of the
+configuration and of `isFrozen` (`dex/venue.rs`); the SDK's raw reads of the pause word and of the Zether pool's
+deposit record (`confidential/pool_read.rs`, by the prover's layout rows), its leg reader (`wallet/public_wraps.rs`),
+its ABI copy of the PQZ pool's deposit record with the decode of `poolDeposits` (`confidential/pqz_pool/pages.rs`: an
+appended field changes the size of each element of the returned array, and the SDK's own tests answer from the same
+copy), and the prover's layout rows themselves; `ua-rs`'s readers of a PQZ pool deposit (`facade/pqz_pool/read.rs`,
+`wallet/pool/recover.rs`); `clientkeys`' model of the freeze state (`regulated.js`) with its known answers
+(`vectors/governance/regulated_kat.json`, `RegulatedKat.t.sol`); the scripts that take `legOf`'s values
+(`PublicWrapsE2E.s.sol`, `public_wraps_e2e.py`). In every returned struct the new fields are the last. A reader of the
+pause word takes `pausedUntil` by its field, never the word whole. **New readers:** the SDK returns the reference and
+the act with each record it reads (a freeze record, the token's pause, an account's operator reference, a deposit of
+either pool, a leg), each with a CLI row and a binding row where none exists; the node's decoded record of each
+carries them. A zero `disableReason` is shown as "none given", never as a zero hash. Reads under PFS-0005's read
+rules; none feeds a decryption.
 
 *Tests:* one known-answer row of each changed record, with and without a reference, read in each language; against a
 local chain that serves no logs, the SDK names the latest reference of each subject after two acts. Mutants: the pause
@@ -713,11 +738,11 @@ writes none. Pins: the layout pin (keys `regulated`, `zetherPool`, `pqzPool`, `u
 the eight acts (`gov_router_mtxFreeze`, `mtxUnfreeze`, `mtxPause`, `mtxUnpause`, `mtxOperatorTransfer`,
 `mtxDisableWrap`, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`) and the direct ones (`zether_poolExclude_direct`,
 `pqz_pool_poolExclude_*`, `test/vectors/pqz-pool-gas/`, `GAS_EXCLUDE` of `PoolExclude.t.sol`); `IRegulatedToken`'s
-interface id (it gains `operatorRefOf`; the node's pin with it); the size baseline. The tightest rows: module O of the
-two PQZ regulated kinds, which holds the PQZ pool's `poolExclude` and both deposit views, is 51 B and 65 B under its
-line, so the deposit view's new field goes to a linked library first
+interface id (it gains `operatorRefOf`; the node's pin with it; the id moves in part B too, PFS-0013); the size
+baseline. The tightest rows: module O of the two PQZ regulated kinds, which holds the PQZ pool's `poolExclude` and
+both deposit views, is 51 B and 65 B under its line, so the deposit view's new field goes to a linked library first
 ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)); `ZetherPoolLib` has 2,129 B, module R of the wrapped PQZ
-regulated kind 2,086 B.
+regulated kind 2,086 B, which parts B and C share with this one: the three are not 2,086 B each.
 
 ## 6. Parts D and E: the proof of a pool link, for the auditor of an `OFFCHAIN` token
 
@@ -869,8 +894,6 @@ None of these is added by this spec. Each is a credit or a reference still found
 | 9 | PQZ: who paid the public units a debit pulled in its own call (`shieldIn`) | the amount is in the debit's record; the payer (the caller or the signer, who on a direct call need not be the debiting UA) is in the call only; no event names it | the debit record's second word has 64 bits free, too few for an id: one word such a debit (97,920 state gas), two for a derived UA |
 | 10 | Who called `disableWrap` | the event's `guardian` only; the leg's record holds the reason (PFS-0023) | one word a leg, once |
 
-
-
 Closed (2026-12-27): former row 1, the payer and amount of a shield, is built (PFS-0008, PFS-0009); row 4's latest
 reference is built (PFS-0023) and what stays of it is the history; former row 7, the fee word of a PQZ op 2 on an
 `OFFCHAIN` token, needs no state (PFS-0016); former row 8, an SDK call that proves a landed link again for the
@@ -895,7 +918,7 @@ chain, no text here.
 | ZPX-0012 (the Zether pool's taxed payment) | its record holds the three numbers (PFS-0011); each credited leg writes the credit index, so "no index keyed by a receiver" no longer holds and a receiver has one walk (PFS-0007) |
 | ZAP-0008, ZAP-0021, ZAP-0023, ZAP-0063 (the Zether pool's nullifier record and payouts) | a credit to a Zether account writes the credit index; a ragequit's record names its deposit's index in a field of its own, in the word's free bits; a zero nullifier is refused (PFS-0007) |
 | [CTR-AS-0004](../../contracts/asset-suite.md#CTR-AS-0004) | the record stores `orderId`, an optional `documentHash` and `reasonRef` (PFS-0020, PFS-0021) |
-| [CTR-ZTH-0035](../../decisions/CTR-ZTH-0035.md), [CTR-PQZ-0006](../../decisions/CTR-PQZ-0006.md) (the shield) | a shield records its payer, and on Zether its amount and block; a PQZ slot's free bits hold the length of its list (PFS-0008, PFS-0009). The PQZ merge, T7 and the inline window's residual do not change |
+| [CTR-ZTH-0035](../../decisions/CTR-ZTH-0035.md), [CTR-PQZ-0006](../../decisions/CTR-PQZ-0006.md) (the shield) | a shield records its payer, and on Zether its amount and block; a PQZ slot's free bits hold the length of its list (PFS-0008, PFS-0009). The PQZ merge's rule does not change; T7 and the inline window's residual hold in substance, a second shield slot in one block being reachable only after 65,536 records |
 | [CTR-AS-0005](../../decisions/CTR-AS-0005.md), [CTR-AS-0006](../../decisions/CTR-AS-0006.md), [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); the operator transfer; `disableWrap` | the latest reference of each subject is kept beside its record (PFS-0023) |
 | The second auditor's spec (SAU-0034, SAU-0035, SAU-0038) | **at its next change, not here:** no credit index of its own (PFS-0001); the blob's `ref(32)` becomes the origin (PFS-0003); its Zether credit index is the owner's rule (F1), no longer a controller call |
 
