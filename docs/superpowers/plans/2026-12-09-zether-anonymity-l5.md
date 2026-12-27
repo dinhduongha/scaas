@@ -3,10 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09); checked against the built SDK on 2026-12-26, at `0cafbfc68` (the L4 head
-on branch `zether-l4-fix`): its names hold but for the lines marked "as built". L4 is in `dev` since 2026-12-26 (PR
-#182, `67e74fe59`), with no public call of the SDK changed between the two, so "L4 merged" below is met and a task's
-base is `dev`. The spec is SPECIFIED; nothing here is built.
+**Status:** Tasks 1 to 5 done on branch `pools-l5` (2026-12-27), one branch, one mutant runner and one review record for both
+pools' plans (`runs/2026-12-27-pools-l5-*`); the mutants killed on CI and the build read by the controller; the matrix is CI's on the pull request (Task 6).
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13). Everything cryptographic below this layer is
 **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool;
 the PQZ pool's L5 has its own plan.
