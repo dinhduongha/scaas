@@ -865,6 +865,76 @@ class Verdict(unittest.TestCase):
             self.assertEqual(e.exception.code, 2, argv)
 
 
+class Why(unittest.TestCase):
+    """A row that is no clean kill says on the console what its run printed that matters: the runs of a cargo test end in
+    their compile lines (stderr after stdout), which pushed the failure out of the log's last 6000 characters. The verdict itself reads
+    the whole output (the positive control here is a row killed by a text far above them)."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+    PANIC = "thread 'a::b' (7) panicked at tests/a.rs:9:5:\nassertion `left == right` failed: another leaf\n  left: \"Ok\"\n right: \"Mismatch\"\n"
+    RED = f"running 1 test\ntest a::b ... FAILED\n\nfailures:\n\n---- a::b stdout ----\n\n{PANIC}note: run with X\n\ntest result: FAILED. 0 passed; 1 failed\n"
+    GREEN = "running 1 test\ntest a::b ... ok\n\ntest result: ok. 1 passed; 0 failed\n"
+    LONG = "\x1b[1m\x1b[92m   Compiling\x1b[0m some-crate v0.1.0\n" * 400
+
+    def ran(self, red, expect, rc=101, err="", lanes=False, base=0):
+        """(the console, the log) of one mutant whose run prints `red`, 20,000 characters of compile lines and `err`"""
+        d = self.tmp
+        for f, x in (("red", red), ("green", self.GREEN), ("long", self.LONG + err)):
+            (d / f).write_text(x)
+        cmd = f"cd {d}; cat long >&2; [ $(cat {'scripts/' if lanes else ''}n.txt) = 1 ] && {{ cat green; exit {base}; }}; cat red; exit {rc}"
+        rows, out = [("m", [("n.txt", "1", "2")], cmd, *([expect] if expect else []))], io.StringIO()
+        with contextlib.redirect_stdout(out):
+            if lanes:
+                shutil.copy(d / "n.txt", d / "scripts" / "n.txt")
+                here = type("Here", (self.lib.Lanes,), {"root": lambda s, k: d / "scripts", "prepare": lambda s, k: None, "command": lambda s, c, k: c})
+                self.lib.run_lanes("t", rows, None, "p", here(), 1)
+            else:
+                self.lib.run("t", rows, None, "p")
+        return out.getvalue(), (d / "runs" / "p-t-mutants.log").read_text()
+
+    def test_killed_elsewhere_names_the_test_and_the_message(self):
+        want = "\n[mutants] t m: killed elsewhere\n    | expected: 'the wanted text'\n    | test a::b ... FAILED\n"
+        for lanes in (False, True):
+            con, log = self.ran(self.RED, "the wanted text", lanes=lanes)
+            self.assertIn(want, con)
+            for ln in self.PANIC.splitlines():
+                self.assertIn(f"\n    | {ln}\n", con)
+                self.assertIn(f"\n    | {ln}\n", log)
+            self.assertNotIn("Compiling", con)
+        self.assertNotIn("    | ", self.record.read_text(), "the record keeps one line a row")
+
+    def test_a_clean_kill_by_a_text_the_log_cuts_says_nothing_more(self):
+        for lanes in (False, True):
+            con, _ = self.ran(self.RED, "another leaf", lanes=lanes)
+            self.assertIn("\n[mutants] t m: killed\n", con)
+            self.assertNotIn("    | ", con)
+
+    def test_not_loaded_names_the_first_errors(self):
+        err = "\x1b[1m\x1b[91merror[E0609]\x1b[0m\x1b[1m: no field `other`\x1b[0m\n  --> src/a.rs:3:4\n" + "error: could not compile `x` (lib)\n"
+        con, _ = self.ran("", None, err=err + "warning: later\n" * 900)
+        self.assertIn("\n[mutants] t m: not loaded\n    | error[E0609]: no field `other`\n    |   --> src/a.rs:3:4\n", con)
+
+    def test_survived_shows_what_ran(self):
+        con, _ = self.ran(self.GREEN, None, rc=0)
+        self.assertIn("\n[mutants] t m: survived\n    | running 1 test\n    | test a::b ... ok\n", con)
+
+    def test_a_red_baseline_says_why(self):
+        self.GREEN = self.RED
+        for lanes in (False, True):
+            con, _ = self.ran(self.RED, None, base=101, lanes=lanes)
+            self.assertRegex(con, r"FAIL baseline red \(rc=101\).*\n    \| test a::b \.\.\. FAILED\n")
+            self.assertIn("\n    |  right: \"Mismatch\"\n", con)
+
+    def test_bounded(self):
+        red = "".join(f"test t{i} ... FAILED\n" for i in range(99)) + ("panicked at a.rs:1:1:\n" + "x" * 5000 + "\n") * 99
+        con, _ = self.ran(red, "gone")
+        said = [x for x in con.split("\n") if x.startswith("    | ")]
+        self.assertEqual(len(said), 40)
+        self.assertLessEqual(max(map(len, said)), 206)
+        self.assertIn("    | ... and 89 more failed tests", said)
+        self.assertIn("    | panicked at a.rs:1:1:", said)
+
+
 class Sweep(unittest.TestCase):
     """The sweep's cells (`--plan`), and the workflow's own `list` and `summary` steps run by hand on a small runner: every
     planned mutant has one row in one cell, or the summary is red."""
