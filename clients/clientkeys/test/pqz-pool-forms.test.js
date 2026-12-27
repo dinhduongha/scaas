@@ -149,6 +149,47 @@ test("check refuses a stale input of viewkeys.json and a missing one", () => {
 /// a row's named fields as bytes (the bundle nested), as the wire form is read: hex digits only
 const bytesOf = poolWireFields;
 
+test("the wire form is `0x` hex of each field's length, an object at bundle alone, else Argument", () => {
+  const f = JSON.parse(readFileSync(join(VEC, "pqz-pool/n2304-kmax4096/requests.json"), "utf8"));
+  const good = f.requests.find((r) => r.accept && r.fields.bundle).fields;
+  const { bundle } = poolWireFields(good);
+  assert.equal(bundle.scope.length, 1, "the positive control, its bundle nested");
+  assert.deepEqual(poolWireFields({ ...good, aK: "0x" + good.aK.slice(2).toUpperCase() }), poolWireFields(good));
+  const refused = (what, fields) =>
+    assert.throws(
+      () => poolWireFields(fields),
+      (e) => e.code === "Argument",
+      what,
+    );
+  for (const [what, k] of [
+    ["0X", `0X${good.k.slice(2)}`],
+    ["no prefix", good.k.slice(2)],
+    ["no prefix, at the length", `00${good.k.slice(2)}`],
+    ["odd digits", good.k.slice(0, -1)],
+    ["a byte short", good.k.slice(0, -2)],
+    ["a byte long", good.k + "00"],
+    ["a sign", "0x+" + good.k.slice(3)],
+    ["an object", { x: good.k }],
+    ["an array", [good.k]],
+    ["bytes", new Uint8Array(4)],
+    ["a number", 1],
+    ["null", null],
+  ])
+    refused(`k: ${what}`, { ...good, k });
+  for (const [what, b] of [
+    ["a string", "0x00"],
+    ["null", null],
+    ["an array", [good.bundle]],
+    ["a bundle in it", { ...good.bundle, bundle: good.bundle }],
+    ["0X in it", { ...good.bundle, scope: "0X01" }],
+    ["an odd key", { ...good.bundle, pqzKey: good.bundle.pqzKey.slice(0, -1) }],
+  ])
+    refused(`bundle: ${what}`, { ...good, bundle: b });
+  for (const x of [null, "0x00", [good], undefined]) refused("the form", x);
+  // lengths before bytes: a wrong length is told ahead of another field's digits, whichever comes first
+  assert.throws(() => poolWireFields({ aK: "0x" + "zz".repeat(64), k: "0x" }), /k: 4 bytes/);
+});
+
 test("the payment request and resend forms, every row with its outcome (PQP-0115)", () => {
   let ran = 0;
   for (const set of ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384"]) {
