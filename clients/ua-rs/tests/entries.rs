@@ -787,6 +787,37 @@ fn entries_pqz() {
     );
 }
 
+/// A `proof` is held to 512 KiB, every other `bytes` to 64 KiB: a PQZH proof is past the second.
+#[test]
+fn entries_proof_has_its_own_bound() {
+    let v = ops();
+    for name in ["UAPqzUnshield", "UAPqzPayWithTax"] {
+        let o = &v["ops"][name];
+        let d = &o["domains"]["pqz"];
+        let r = entry_rows().into_iter().find(|r| r.name == name).unwrap();
+        let x = Value::Object(extra_of(name, r.plan, d));
+        let sig = sig_of("UASig", &d["signature"]);
+        let at = b20(&d["domain"]["verifyingContract"]);
+        for (field, len, taken) in [
+            ("proof", 65_537, true),
+            ("proof", 524_288, true),
+            ("proof", 524_289, false),
+            ("accHint", 65_536, true),
+            ("accHint", 65_537, false),
+        ] {
+            let mut m = o["message"].clone();
+            m[field] = json!(format!("0x{}", "5a".repeat(len)));
+            let got = entry(name, "pqz", &at, &m, &x, &sig).map(|b| b.calldata.len() > len);
+            let want = if taken {
+                Ok(true)
+            } else {
+                Err(Error::Argument)
+            };
+            assert_eq!(got, want, "{name}: {field} of {len} bytes");
+        }
+    }
+}
+
 #[test]
 fn entries_wallet() {
     table_both_ways("wallet");

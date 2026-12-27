@@ -14,9 +14,9 @@ T=$1 S=$2 L=${3:-$(date +%F)}
 B=$(cd .. && pwd)/target/fuzz${UA_FUZZ_TAG:+-$UA_FUZZ_TAG} # UA_FUZZ_TAG: a build of its own (the mutant harness)
 W=$B/work/$T SEEDS=$B/seeds LOG=runs/$L-$T.log
 mkdir -p "$W" runs "regress/$T"
-# the JSON targets up to the 64 KiB typed-data cap (the 16 KiB caps are reached); the binary ones a little past their forms
+# the JSON targets up to 64 KiB (the 16 KiB caps are reached), typed_data past its cap; the binary ones a little past their forms
 # pqz_cmd: 256 KiB, so a transfer request with its keys and T (about 150 KB of hex) is not cut
-case $T in kem_pk | sealed | mnemonic) ML=4096 ;; pqz_cmd) ML=262144 ;; *) ML=65536 ;; esac
+case $T in kem_pk | sealed | mnemonic) ML=4096 ;; pqz_cmd) ML=262144 ;; typed_data) ML=1310784 ;; *) ML=65536 ;; esac
 export UA_FUZZ_TARGET=$T ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
 python3 -I seeds.py "$SEEDS" >"$LOG" 2>&1 || {
     cat "$LOG"

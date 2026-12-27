@@ -7,19 +7,23 @@
 # `decrypt`) and zether-pool-vectors (`test-hooks`, its `release <entry>`).
 # From smartcontracts/evm, in the foreground (matrix.sh puts a local target under scripts/capped):
 #   env NET=local RPC=http://127.0.0.1:8545 PRIVATE_KEY=… sh script/onchain/zetherpool.sh [publicwraps]
+# The taxed pool payment (ZetherTax.s.sol, records `zetherpooltax`) runs after the group's own script. With
+# `zethertaxbalance` (zether.sh's part `tax`): the taxed balance payment alone, without the pool's prover.
 # With `publicwraps`: the group `publicwraps` instead (script/onchain/PublicWraps.s.sol, on PublicWrapsE2E: the kind 3 public
 # wraps, CTR-TOK-0032), the same provers, records and negatives.
 set -eu
 G=${1:-zetherpool}
 case $G in
     zetherpool) S=ZetherPool TC=ZetherPoolGroup SIG='pool()' ;;
+    zetherpooltax) S=ZetherTax TC=ZetherTaxPool SIG='taxed()' ;;
+    zethertaxbalance) S=ZetherTax TC=ZetherTaxBalance SIG='balance()' ;;
     publicwraps) S=PublicWraps TC=PublicWrapsGroup SIG='group()' ;;
     *)
         echo "GROUP_UNKNOWN: $G"
         exit 2
         ;;
 esac
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh
 command -v anvil >/dev/null || PATH=$HOME/.foundry/bin:$PATH
@@ -59,15 +63,15 @@ case $(printf '{}' | "$ZCLI" decrypt 2>&1) in *hazmat*)
 esac
 ZPV=${ZETHER_POOL_VECTORS:-$ZP/pool/target/release/zether-pool-vectors}
 PB="cargo build --release --locked --features test-hooks --bin zether-pool-vectors (clients/zether-prover/pool)"
-[ -x "$ZPV" ] || {
+[ "$G" = zethertaxbalance ] || [ -x "$ZPV" ] || {
     echo "ZETHER_POOL_VECTORS_MISSING: $ZPV; $PB"
     exit 2
 }
-[ -z "$(find $(srcs "$ZPV" $ZP/pool/src) $ZP/pool/Cargo.toml $ZP/pool/Cargo.lock -newer "$ZPV" | head -1)" ] || {
+[ "$G" = zethertaxbalance ] || [ -z "$(find $(srcs "$ZPV" $ZP/pool/src) $ZP/pool/Cargo.toml $ZP/pool/Cargo.lock -newer "$ZPV" | head -1)" ] || {
     echo "ZETHER_POOL_VECTORS_STALE: $ZPV is older than its sources; $PB"
     exit 2
 }
-case $("$ZPV" release 2>&1) in *"release <entry>"*) ;; *)
+[ "$G" = zethertaxbalance ] || case $("$ZPV" release 2>&1) in *"release <entry>"*) ;; *)
     echo "ZETHER_POOL_VECTORS_NO_RELEASE: $ZPV has no \`release <entry>\`; $PB"
     exit 2
     ;;
@@ -80,16 +84,19 @@ rm -f "$B"
 remote_fee "$RPC"
 NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/$S.s.sol --tc $TC \
     --sig "$SIG" --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
+[ "${ONCHAIN_REMOTE:-0}" != 1 ] || grep -q 'No files changed, compilation skipped' "$L" || {
+    echo "FAIL forge did not skip compilation: a remote run compiles under scripts/capped first"
+    rc=1
+}
 grep -E '^ok |FAIL|Error' "$L" | tail -12 || true
 if [ -f "$B" ]; then
-    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" || rc=1
+    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" --script "$G" || rc=1
     [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" "$G" "$RPC" || rc=1
-    if [ -f "deployments/onchain-$NET-$G-neg.txt" ]; then
-        python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
-        grep -E '^BAD|^negatives' "$OUTD/$G-neg-$NET.log" || true
-    fi
+    python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
+    grep -E '^BAD|^negatives' "$OUTD/$G-neg-$NET.log" || true
 else
     echo "FAIL no broadcast record $B"
     rc=1
 fi
+[ "$G" != zetherpool ] || sh "$0" zetherpooltax || rc=1
 exit $rc

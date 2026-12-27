@@ -344,8 +344,24 @@ interface INormalPqzTokenAbi {
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
-    error SSTORE2WriteFailed();
+    error FeatureNotDisableable(uint8 bit);
+    error UAUnauthorized(bytes32 ua);
+    error UAKeyNotCached(bytes32 ua);
     error UAVerifyGas();
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
+    error SSTORE2WriteFailed();
+    error SelfTestFailed(address pqz);
+    error NotPqz(address pqz, bytes32 psid);
+    error UAPqzHolder(bytes32 ua);
+    error OpUnsupported();
+    error RollOverSignedOnly();
+    error SkipRange(uint256 index);
+    error SkipTrivial(uint256 index);
+    error VerifierFeeAboveMax(uint64 fee, uint64 max);
+    error VerifierFeePending(uint64 pending);
+    error VerifierFeeSame();
+    error VerifierFeeNotReady(uint64 eta);
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA

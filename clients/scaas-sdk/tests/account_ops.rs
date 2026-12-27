@@ -677,7 +677,8 @@ async fn sponsored_registration_checks() {
     let ws = submit(&c, &cua).await.unwrap();
     assert_eq!(
         ws.iter().map(|w| w.entry()).collect::<Vec<_>>(),
-        ["setKemKey"]
+        ["setKemKey"],
+        "a registered UA is skipped"
     );
     registry(&t, &cua, true, &hash, true);
     assert!(submit(&c, &cua).await.unwrap().is_empty());

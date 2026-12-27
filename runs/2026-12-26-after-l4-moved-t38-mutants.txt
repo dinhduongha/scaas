@@ -1,0 +1,5 @@
+# t38 mutants at commit db5e34481 (name | outcome | test)
+the-read-made-without-the-profile-field | killed | ../../scripts/capped cargo test --locked --offline -j2 --features wallet --test l1_fee -- --exact without_the_field_no_l1_read
+an-answer-of-any-length-read | killed | ../../scripts/capped cargo test --locked --offline -j2 --features wallet --test l1_fee -- --exact an_l1_fee_that_is_no_uint256_is_answer_malformed
+the-L1-fee-over-the-calldata-only | killed | ../../scripts/capped cargo test --locked --offline -j2 --features wallet --test l1_fee -- --exact op_stack_quote_adds_the_l1_fee_read_at_its_block
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

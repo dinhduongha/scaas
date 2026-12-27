@@ -335,7 +335,7 @@ MUTANTS += [
     ),
     (
         "R2-B-4: a registration's quote not held to half the block at submit",
-        [(RG, "                if write.registration.is_some() {\n                    if let Some(e)", "                if false {\n                    if let Some(e)")],
+        [(RG, "if write.registration.is_some() || write.held.as_ref().is_some_and(|h| h.reviewed) {", "if false {")],
         REG,
     ),
     (
