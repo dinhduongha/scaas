@@ -49,7 +49,7 @@ TASKS["11"] = [
         [
             (
                 _CALLS,
-                "let link = cx.confirm_link(&quote.0, &op)?.ok_or(SdkError::Argument)?;",
+                "let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;",
                 "let link = crate::ConfirmPayerLink { payer: quote.0.payer.clone().unwrap_or_default() };",
             )
         ],

@@ -308,9 +308,8 @@ impl Op {
         if prepared.t.kind != "zether" || e.is_none() {
             return Err(SdkError::Argument);
         }
-        // the send is not built yet (L6 Task 26)
-        let _ = (quote, parts, surplus, link);
-        Err(SdkError::FeatureMissing)
+        let how = super::submit::Signing::BlsMulti(parts, surplus);
+        self.submit_with(prepared, quote, how, Some(link)).await
     }
 
     /// Member `member`'s PoP part for its group's registration (spec §4: over `popMsg` derived from the key data, N5).

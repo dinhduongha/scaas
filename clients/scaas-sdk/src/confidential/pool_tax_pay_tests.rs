@@ -2207,6 +2207,63 @@ async fn taxpay_failed_transaction_stays_in_flight() {
     assert!(s.landed(&id).await);
 }
 
+/// ZAP-0059 "The own account" (1) to (3), ZPX-0011 (2): a taxed payment with no gateway. The review shows the account, so its word covers
+/// the choice; the confirmation is asked before anything is read; the build pays no relayer and no hidden fee, and lands.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_from_the_own_account() {
+    let s = S::new(1).await;
+    s.takes(0, 0, Some(s.ua(FEE)));
+    let at = s.note(V).await;
+    let s = s
+        .over(|c| {
+            c.gas = gas(rows());
+            c.gateways.clear();
+        })
+        .await;
+    let d = &s.t.d;
+    d.forget_gateways();
+    let before = s.now().await;
+    let none = s.review(&s.ask("a", at)).await;
+    s.nothing(none, "SubmitPathNone", &before, "no choice")
+        .await;
+    let ask = |own: u32, link: Option<u32>| ZetherAnonTaxPay {
+        own_account: Some(d.own(own).1),
+        own_link: link.map(|i| ConfirmPayerLink { payer: d.own(i).1 }),
+        ..s.ask("a", at)
+    };
+    let mut beside = [ask(0, Some(0)), ask(0, Some(0))];
+    beside[0].gateway = Some(0);
+    beside[1].hidden_fee = Some("5".into());
+    for r in &beside {
+        s.nothing(s.review(r).await, "Argument", &before, "a gateway's")
+            .await;
+    }
+    let v = s.review(&ask(0, None)).await.unwrap();
+    assert_eq!(of(&v, "own-account"), Some(d.own(0).1));
+    assert_eq!(of(&v, "fee").as_deref(), Some("0"));
+    assert_eq!((of(&v, "relayer"), of(&v, "gateway")), (None, None));
+    for link in [None, Some(1)] {
+        forget(s.c());
+        let r = s.pay(&ask(0, link), &v.confirm).await;
+        s.nothing(r, "ConfirmationMissing", &before, "unconfirmed")
+            .await;
+        assert!(s.c().lock().unwrap().requests.is_empty(), "nothing read");
+    }
+    let r = s.pay(&ask(1, Some(1)), &v.confirm).await;
+    s.nothing(r, CHANGED, &before, "another account's word")
+        .await;
+    let p = s.pay(&ask(0, Some(0)), &v.confirm).await.unwrap();
+    let w = &p.t.message["p"];
+    let zero = json!(hex(&[0; 32]));
+    assert_eq!((&w["relayer"], &w["fee"]), (&zero, &json!("0")));
+    assert_eq!(w["feePayee"], zero);
+    d.one_path(&p, 0).await;
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    s.land(&p);
+    assert!(s.landed(&id).await);
+    d.unasked();
+}
+
 /// ZAP-0060 for a taxed payment: refused before it was sent from an own account it leaves its gateway free; once sent it does not.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_refused_self_relay_is_built_again() {

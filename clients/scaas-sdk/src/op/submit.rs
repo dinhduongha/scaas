@@ -539,8 +539,9 @@ impl Op {
         self.submit_with(prepared, quote, Signing::Key, None).await
     }
 
-    /// [`Op::submit`] of a pool withdraw sent by the user's own account (ZAP-0059): `link` names the payer the display showed
-    /// beside the withdrawal, else `ConfirmationMissing`, nothing written or sent. `Argument` for any other operation.
+    /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059 "The own account"): `link` names the payer the display
+    /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
+    /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub async fn submit_linked(
         &self,
@@ -548,9 +549,9 @@ impl Op {
         quote: SubmitQuote,
         link: pool_door::ConfirmPayerLink,
     ) -> Result<String, SdkError> {
-        use pool_door::PoolEntry::{Bound, Withdraw};
         let e = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
-        if !matches!(e, Some(Withdraw | Bound)) {
+        // a signed direct entry of the PQZ pool asks none (PQP-0116)
+        if e.is_none() || (prepared.t.kind == "pqz" && e == Some(pool_door::PoolEntry::Fee0)) {
             return Err(SdkError::Argument);
         }
         self.submit_with(prepared, quote, Signing::Key, Some(link))
@@ -933,10 +934,11 @@ impl Op {
         self.resend_with(op, quote, Some(confirm), None).await
     }
 
-    /// [`Op::resend`] of a pool withdraw's gateway row sent by the user's own account (ZAP-0059, ZAP-0084): the stored call
-    /// bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
-    /// showed beside the withdrawal; an imported row also asks `imported`, as [`Op::resend_imported`] does
-    /// (`ConfirmationMissing`: either missing or of another name). `Argument` for any other operation.
+    /// [`Op::resend`] of a Zether pool entry by the user's own account (ZAP-0059, ZAP-0084), the one that sent it or another: the
+    /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
+    /// showed beside the entry; an imported row also asks `imported`, as [`Op::resend_imported`] does
+    /// (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden deposit built for a gateway, for a
+    /// ragequit or an ASP root prepared for one, and for any other operation.
     #[cfg(feature = "zether-anon")]
     pub async fn resend_linked(
         &self,
@@ -960,8 +962,10 @@ impl Op {
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
                 let pool = pool_door::pool_entry(&row.kind, &row.entry);
-                let withdraw = pool == Some(pool_door::PoolEntry::Withdraw);
-                if (row.state != "signed" && row.state != "sent") || (link.is_some() && !withdraw) {
+                let zether = pool.filter(|_| row.kind == "zether");
+                if (row.state != "signed" && row.state != "sent")
+                    || (link.is_some() && zether.is_none())
+                {
                     return Err(SdkError::Argument);
                 }
                 check_quote(&sdk, None, &quote).await?;
@@ -976,28 +980,26 @@ impl Op {
                     return Ok(());
                 }
                 let mut signed = None;
+                // of a Zether pool entry another own account sends the same call in a transaction of its own
+                let same = match (&quote.path, zether) {
+                    (SubmitPath::SelfRelay { payer }, Some(e)) => {
+                        pool_door::resent_by(&sdk, &row, e, payer, link.as_ref())?
+                    }
+                    _ => true,
+                };
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         pool_door::resendable(&sdk, &row).await?;
                         row.path = "gateway".into()
                     }
-                    (SubmitPath::SelfRelay { .. }, "self") => {
+                    (SubmitPath::SelfRelay { .. }, "self") if same => {
                         if nonce_taken(&sdk, &row) {
                             return Err(SdkError::PreparedStale);
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        // of the Zether pool's entries a withdraw alone has a self-relay (ZAP-0059)
-                        let none = pool == Some(pool_door::PoolEntry::Fee0) && row.kind == "zether";
-                        if row.relayer_bound
-                            || none
-                            || pool == Some(pool_door::PoolEntry::DepositHidden)
-                            || pool == Some(pool_door::PoolEntry::Bound)
-                        {
+                        if row.relayer_bound || pool == Some(pool_door::PoolEntry::Bound) {
                             return Err(SdkError::Argument);
-                        }
-                        if withdraw {
-                            pool_door::ConfirmPayerLink::check(link.as_ref(), &sdk, payer)?;
                         }
                         let named = confirm
                             .as_ref()
@@ -1107,8 +1109,10 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
             .await?;
     // a pool row's own gas rows, each a fresh lane's
-    let attempt = row.pool.as_ref().and_then(|p| p.attempt.as_ref());
-    let variants = attempt.map(|a| a.variants.as_slice());
+    let variants = row.pool.as_ref().map(|p| match &p.attempt {
+        Some(a) => a.variants.as_slice(),
+        None => p.variants.as_slice(),
+    });
     #[cfg(feature = "pqz")]
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
     let fresh = row.nonce == "0" || variants.is_some();

@@ -791,6 +791,41 @@ async fn asp_root_is_the_named_tokens() {
     assert!(matches!(state, OpState::Landed { .. }), "{state:?}");
 }
 
+/// ZAP-0059 "The own account" (1) to (3): an ASP's root with no gateway, from the account chosen on the confirmation that names it.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_posts_an_asp_root() {
+    let d = D::new("lineage_bundle", "final").await.alone(|_| ()).await;
+    let (r, t) = (&d.r, d.r.token.to_ascii_lowercase());
+    named_asp(r, &t);
+    let ask = |own_account| ZetherAnonSetAspRoot {
+        own_account,
+        key: key(&r.seed),
+        chain: "local".into(),
+        token: t.clone(),
+        root: hex(&be(77)),
+        seq: 1,
+        valid_until_block: FAR,
+    };
+    let api = r.s.admin();
+    let none = api.zether_anon_set_asp_root(ask(None)).await;
+    assert_eq!(code(none), "SubmitPathNone");
+    let p = api.zether_anon_set_asp_root(ask(Some(d.own(0).1))).await;
+    let p = p.unwrap();
+    let shown = p.review().into_iter().find(|f| f.name == "own-account");
+    assert_eq!(shown.unwrap().value, d.own(0).1);
+    d.one_path(&p, 0).await;
+    for link in [None, Some(1)] {
+        let r = d.own_send(&p, 0, link).await;
+        assert_eq!(code(r), "ConfirmationMissing", "{link:?}");
+    }
+    assert!(r.c.lock().unwrap().sent.is_empty());
+    let id = d.own_send(&p, 0, Some(0)).await.unwrap();
+    post(r, &t, &be(77));
+    d.later();
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+    d.unasked();
+}
+
 /// ZAP-0077 "Its stored value": a post whose slot left the ring is `landed` only where a final read holds the event of its own
 /// root, else `consumed` with "sequence passed".
 #[tokio::test(flavor = "multi_thread")]

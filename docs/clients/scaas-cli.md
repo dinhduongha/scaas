@@ -106,9 +106,15 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **A group's pool deposit** is built by one member (`confidential zether-anon-deposit-propose`, which first says that this
   member's seed alone will hold and recover the note), attested and checked (`zether-anon-custody-attest`,
   `zether-anon-custody-check`), then signed by `zether-anon-deposit-public` with the proposal as `--group`.
-- **A pool withdraw** ([ZAP-0059](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0059)) that the user's own account
-  sends shows that account beside the withdrawal and asks once more (`op submit-linked`, `op resend-linked` in a session; `op
-  submit` of one is `ConfirmationMissing`). A later attempt (`confidential zether-anon-withdraw-next`, `op revise`) runs in a
+- **A pool entry sent by the user's own account** (BUILT;
+  [ZAP-0059 "The own account"](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#own-account))
+  is chosen for one operation: `--path` with a `SelfRelay` of that account, and `--own-account <its address>` where the command has
+  that flag (both withdraws, `zether-anon-withdraw-next`, `op revise`, the hidden deposit, the taxed payment's two commands). The
+  account is printed and asked by itself: before anything is proved for an entry built for it, after the review for the others,
+  and not where the entry's signer is that account. In a session the ask is `op submit-linked`'s, `op submit-bls-multi-linked`'s
+  and `op resend-linked`'s, and `op submit` of one not asked yet is `ConfirmationMissing`. With no gateway and no choice,
+  `SubmitPathNone` prints both ways; the program takes neither by itself.
+- **A later attempt of a pool withdraw** (`confidential zether-anon-withdraw-next`, `op revise`) runs in a
   session that opened the pool (`zether-anon-scan`) and loaded the reference string, else `WalletLocked` or `PoolTranscript`;
   a no there prints the operation as it stands.
 - **An auditor's commands** ([ABS-0012](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0012),

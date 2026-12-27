@@ -28,7 +28,7 @@ use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::{read, ZETHER_KIND};
-use crate::op::pool_door::{relayers, Door, Priced};
+use crate::op::pool_door::{linked, own, relayers, Door, Priced, Way};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, Key, KeyRef, Op,
@@ -464,7 +464,8 @@ struct Built<'a> {
     until: u64,
     review: Vec<ReviewField>,
     reads: Reads,
-    door: Option<Door>,
+    /// a hidden deposit's path; a public one is built for none
+    way: Option<Way>,
 }
 
 /// What neither the seed nor the chain gives again of a payment to another owner.
@@ -543,7 +544,7 @@ fn keeping(
 
 /// The prepared operation over the facade's answer, offline.
 fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
-    let hidden = b.door.is_some();
+    let hidden = b.way.is_some();
     let (name, taken): (_, &[&str]) = match hidden {
         true => (
             "ZetherPoolDepositHidden",
@@ -598,9 +599,9 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         key_index: alloy::primitives::U256::ZERO,
         target: None,
     };
-    let paid = b.door.as_ref().map(|d| (hex(&d.relayer), d.fee));
-    let reads = match b.door {
-        Some(d) => b.reads.with_door(d),
+    let paid = b.way.as_ref().map(|w| (hex(&w.relayer()), w.fee()));
+    let reads = match b.way {
+        Some(w) => b.reads.by(w),
         None => b.reads,
     };
     let p = Op::build(b.at.sdk, d, signed, reads, None)?;
@@ -626,6 +627,8 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         from: b.from,
         until: b.until,
         attempt: None,
+        signer: (!hidden).then(|| hex(&b.ua)),
+        variants: variants.clone(),
     };
     let kept = p.t.gas_variants.set(variants).is_ok()
         && p.t.pool.set(row).is_ok()
@@ -688,7 +691,7 @@ async fn deposit_public(
         until: r.valid_until_block,
         review,
         reads,
-        door: None,
+        way: None,
     })
 }
 
@@ -818,7 +821,7 @@ async fn propose(
         until: r.valid_until_block,
         review: vec![],
         reads,
-        door: None,
+        way: None,
     };
     let of = |k: &str| b.out.pointer(k).cloned().ok_or(SdkError::Internal);
     let keep = keeping(
@@ -913,7 +916,7 @@ async fn deposit_group(
         until: r.valid_until_block,
         review,
         reads,
-        door: None,
+        way: None,
     })?;
     if let Some((a, _)) = attested {
         let kept = p.t.attestation.set(a);
@@ -1144,7 +1147,8 @@ async fn deposit_hidden(
     sdk: &Arc<Sdk>,
     r: ZetherAnonDepositHidden,
 ) -> Result<Arc<Prepared>, SdkError> {
-    crate::op::pool_door::no_own(r.own_account.as_ref(), r.own_link.as_ref())?;
+    let own = own(r.own_account.as_ref(), r.relayer.is_some())?;
+    linked(own, r.own_link.as_ref())?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let v = units(&r.amount)?;
     super::pool_srs::ready()?;
@@ -1158,8 +1162,14 @@ async fn deposit_hidden(
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
     let t = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     let words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
-    let relayer = r.relayer.as_ref().ok_or(SdkError::Argument)?;
-    let door = confirmed_door(&at, relayer, t.confidential_fee).await?;
+    let way = match own {
+        Some(a) => Way::Own(a),
+        None => {
+            let doors = doors(&at, t.confidential_fee).await?;
+            let relayer = r.relayer.as_ref().ok_or(SdkError::Argument)?;
+            Way::Gateway(confirmed(doors, relayer)?)
+        }
+    };
     let signer = KeyRef::Ua {
         seed: r.seed.clone(),
         kind: ZETHER_KIND,
@@ -1184,23 +1194,26 @@ async fn deposit_hidden(
     );
     let body = json!({
         "args": {"domain": at.domain(), "amount": v, "payee": request, "compact": t.compact, "hPool": hex(&sink),
-            "auditor": audited.then(|| words.y_aud.as_deref().map(hex)).flatten(), "fee": door.fee,
-            "beneficiary": hex(&door.relayer), "validUntilBlock": r.valid_until_block, "creator": t.creator,
+            "auditor": audited.then(|| words.y_aud.as_deref().map(hex)).flatten(), "fee": way.fee(),
+            "beneficiary": hex(&way.relayer()), "validUntilBlock": r.valid_until_block, "creator": t.creator,
             "dummy": r.dummy, "account": account},
-        "shown": {"amount": v, "fee": door.fee, "auditor": audited, "payee": r.confirmed, "groupTerms": false},
+        "shown": {"amount": v, "fee": way.fee(), "auditor": audited, "payee": r.confirmed, "groupTerms": false},
     });
     let mut review = shown(&t, r.confirmed.as_ref(), true, r.dummy);
     let line = |n: &str, v: &str, s| field(n, v, v, s);
     review.extend([
         line("request.amount", &r.amount, Source::Request),
         line("pool", &pool, Source::Derived),
-        line("fee", &door.fee.to_string(), Source::Derived),
+        line("fee", &way.fee().to_string(), Source::Derived),
         line(
             "auditor",
             if audited { "include" } else { "omit" },
             Source::Derived,
         ),
     ]);
+    review.extend(way.lines(
+        "this account sends it: the chain shows it beside the depositor and this deposit for good",
+    ));
     super::pool::room(sdk, &r.seed).await?;
     // the proof off the runtime's own threads
     let out = {
@@ -1234,7 +1247,7 @@ async fn deposit_hidden(
         until: r.valid_until_block,
         review,
         reads,
-        door: Some(door),
+        way: Some(way),
     })
 }
 
@@ -1266,17 +1279,17 @@ fn with_balance(
     super::set(words, "cacheBox", sealed)
 }
 
-/// The gateway the person confirmed, as it announces itself now: its payee and its fee are the ones the proof gets, field by
-/// field (`#door-fee-and-relayer`), else `Argument`, nothing proved.
-async fn confirmed_door(at: &At<'_>, c: &ZetherAnonRelayer, fee: u64) -> Result<Door, SdkError> {
+/// The gateways a hidden deposit may go through as they announce themselves now, at the token's `fee`.
+async fn doors(at: &At<'_>, fee: u64) -> Result<Vec<Door>, SdkError> {
     let e = Priced::DepositHidden {
         confidential_fee: fee,
     };
-    confirmed(relayers(at.sdk, at.chain, &at.token, e).await?, c)
+    relayers(at.sdk, at.chain, &at.token, e).await
 }
 
-/// The gateway `c` names of those that announce the entry now, `all`. `SubmitPathNone`: it is not among them; `Argument`:
-/// its payee or its fee is another.
+/// The gateway `c` the person confirmed, of those that announce the entry now, `all`: its payee and its fee are the ones the proof
+/// gets, field by field (`#door-fee-and-relayer`). `SubmitPathNone`: it is not among them; `Argument`: its payee or its fee is another,
+/// nothing proved.
 pub(super) fn confirmed(all: Vec<Door>, c: &ZetherAnonRelayer) -> Result<Door, SdkError> {
     let d = all.into_iter().find(|d| d.gateway == c.gateway);
     let d = d.ok_or(SdkError::SubmitPathNone)?;
@@ -1342,7 +1355,8 @@ impl super::Confidential {
     /// The payee's refusals ([`Self::zether_anon_payee_terms`]); `CustodyAttestationRefused`; `LeafMismatch`;
     /// `PreparedStale`: the group's counter moved past the build's; `KindUnavailable`: a MuSig2 or FROST group, for which the
     /// SDK has no signer; `Argument`: other terms than the confirmed ones, a dummy record beside a payee, a group's deposit
-    /// without what its builder made, a signer this layer signs no deposit with.
+    /// without what its builder made, a signer this layer signs no deposit with. The user's own account sends it by its path alone:
+    /// `Op::submit_linked` or `Op::submit_bls_multi_linked`, or `submit` where that account is the depositor.
     pub async fn zether_anon_deposit_public(
         &self,
         req: ZetherAnonDepositPublic,
@@ -1383,7 +1397,9 @@ impl super::Confidential {
 
     /// Prepares a hidden deposit (ZAP-0077): proved and signed here once every read is made; the reference string must be
     /// loaded (`PoolTranscript`). `Argument`: other terms than the confirmed ones, a gateway whose payee or fee is not the
-    /// confirmed one, an auditor choice the token's mode refuses, a balance below the amount and the fee.
+    /// confirmed one, an auditor choice the token's mode refuses, a balance below the amount and the fee. With `own_account` it is built
+    /// for that account once `own_link` names it (`ConfirmationMissing`: nothing read or proved), with no beneficiary and no fee, no
+    /// gateway asked, and `submit` sends it from there alone. `SubmitPathNone`: no gateway takes it and no own account was chosen.
     pub async fn zether_anon_deposit_hidden(
         &self,
         req: ZetherAnonDepositHidden,

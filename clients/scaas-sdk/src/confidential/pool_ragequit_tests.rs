@@ -330,7 +330,16 @@ async fn l1_fee_of_a_ragequit_is_quoted_locally() {
     };
     forget(&d.r.c);
     let api = s.confidential();
-    let p = api.zether_anon_ragequit(d.exit(r, ZETHER_KIND, 0));
+    let payer = KeyRef::Native {
+        seed,
+        network: "evm".into(),
+        index: 0,
+    };
+    let own = crate::op::quote::payer_address(&s, &payer).unwrap();
+    let p = api.zether_anon_ragequit(ZetherAnonRagequit {
+        own_account: Some(own.to_string()),
+        ..d.exit(r, ZETHER_KIND, 0)
+    });
     let p = p.await.unwrap();
     let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
     assert!(asked.contains(oracle), "control: the oracle is read");
@@ -340,16 +349,94 @@ async fn l1_fee_of_a_ragequit_is_quoted_locally() {
     }
     forget(&d.r.c);
     forget(&d.g);
-    let payer = KeyRef::Native {
-        seed,
-        network: "evm".into(),
-        index: 0,
-    };
     let q = s.op().quote(p, SubmitPath::SelfRelay { payer }).await;
     let q = q.unwrap();
     assert_eq!((log(&d.r.c).len(), gateway_asked(&d.g)), (0, 0));
     let l2 = u128::from(q.gas_limit) * q.max_fee_per_gas.parse::<u128>().unwrap();
     assert_eq!(q.max_cost.parse::<u128>().unwrap(), l2 + 12_345);
+}
+
+/// ZAP-0059 "The own account" (1) to (3): a ragequit and the depositor's half of the cooperative exit with no gateway: `SubmitPathNone`
+/// without the choice, else from the chosen account on the confirmation that names it, or on the review's alone where the depositor
+/// is that account. With a gateway in the chain profile an own account's asks it nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_account_sends_a_ragequit() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let r = d.zether_scan();
+    d.forget_gateways();
+    let own = |d: &D, q: ZetherAnonRagequit| ZetherAnonRagequit {
+        own_account: Some(d.own(0).1),
+        ..q
+    };
+    let q = own(&d, d.exit(r, ZETHER_KIND, 0));
+    let p = d.r.api().zether_anon_ragequit(q).await.unwrap();
+    d.one_path(&p, 0).await;
+    d.unasked();
+
+    let d = d.alone(|_| ()).await;
+    let api = d.r.api();
+    let p = api.zether_anon_deposit_public(d.public(42)).await.unwrap();
+    let at = d.land(&p, None);
+    let q = d.exit(d.scan_of(&d.r.ua), 0x0101, at);
+    let r = api.zether_anon_ragequit(q.clone()).await;
+    assert_eq!(code(r), "SubmitPathNone", "no choice");
+    let p = api.zether_anon_ragequit(own(&d, q.clone())).await.unwrap();
+    assert_eq!(line(&p, "own-account"), d.own(0).1);
+    for link in [None, Some(1)] {
+        let r = d.own_send(&p, 0, link).await;
+        assert_eq!(code(r), "ConfirmationMissing", "{link:?}");
+    }
+    // the same exit through its two halves
+    let f = api.zether_anon_ragequit_prove(ZetherAnonRagequitProve {
+        scan: q.scan.clone(),
+        note: q.note.clone(),
+        confirmed: ZetherAnonRagequitTerms {
+            depositor: hex(&d.r.ua),
+            value: "42".into(),
+        },
+        valid_until_block: FAR,
+    });
+    let handoff = f.await.unwrap();
+    let sign = |own_account| ZetherAnonRagequitSign {
+        own_account,
+        scan: q.scan.clone(),
+        key: q.key.clone(),
+        handoff: handoff.clone(),
+        value: "42".into(),
+    };
+    let r = api.zether_anon_ragequit_sign(sign(None)).await;
+    assert_eq!(code(r), "SubmitPathNone");
+    let half = api.zether_anon_ragequit_sign(sign(Some(d.own(0).1))).await;
+    let half = half.unwrap();
+    d.one_path(&half, 0).await;
+    assert_eq!(
+        code(d.own_send(&half, 0, None).await),
+        "ConfirmationMissing"
+    );
+    assert!(d.r.c.lock().unwrap().sent.is_empty());
+    let id = d.own_send(&p, 0, Some(0)).await.unwrap();
+    d.land_exit(&p);
+    assert!(matches!(d.state(&id).await, OpState::Landed { .. }));
+
+    // a native depositor's own account
+    let key = d.own(0).0;
+    let q = crate::confidential::pool_deposit::ZetherAnonDepositPublic {
+        key: key.clone(),
+        ..d.public(43)
+    };
+    let p = api.zether_anon_deposit_public(q).await.unwrap();
+    let at = d.land(&p, None);
+    let mut ua = [0u8; 32];
+    ua[12..].copy_from_slice(&unhex(&d.own(0).1.to_ascii_lowercase()).unwrap());
+    let q = ZetherAnonRagequit {
+        key,
+        ..own(&d, d.exit(d.scan_of(&ua), 0x0101, at))
+    };
+    let p = api.zether_anon_ragequit(q).await.unwrap();
+    d.own_send(&p, 0, None).await.unwrap();
+    assert_eq!(d.r.c.lock().unwrap().sent.len(), 2);
+    d.unasked();
 }
 
 /// ZAP-0078's events over a payment under `CREATOR` read by its payee: received once, at the scan that finds it; its label's

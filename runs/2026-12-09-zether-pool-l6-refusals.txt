@@ -13,7 +13,7 @@
 # OutputTooLarge, Argument, NoTerminal and SecretFdReused are CLI-CMD-0001's, for every command.
 # S6 (RFP-0008): neither the CLI nor a binding reads a refusal list (the wrappers' record, runs/2026-12-09-zether-pool-l6-wrappers.txt);
 # no line of RFP-0008's table is theirs. What a relayer reported goes to the SDK as it was given (tax::reported_makes_a_read_never_a_value).
-# A line marked [Task 22] or [Task 25] is lane C's to fill.
+# own:: is own_account_tests.rs; audit:: is audit_tests.rs.
 
 ## Receiving
 z-request | KemDedicationsUnconfirmed | 1 | receive::a_restored_wallets_request_waits_for_its_dedications | after z-dedications-confirm
@@ -63,14 +63,25 @@ z-ragequit, z-ragequit-prove | Argument (no such note; other terms) | 1 | previe
 z-ragequit-sign | HandoffMismatch | 1 | exit::a_cooperative_exit_takes_two_processes | the handoff as made
 every call that proves | PoolTranscript | 1 | exit::an_exit_is_asked_and_sent_once, read::the_other_reads_answer_by_name | the release's reference string
 z-resend-opening | Argument | 1 | exit::a_resend_asks_first | deposit::a_public_deposit_pays_the_confirmed_terms, an opening kept
-[Task 22] z-ragequit-propose, its sign and its submit | HandoffMismatch, KindUnavailable, Argument | lane C adds the lines with the commands | |
+z-ragequit-sign of a group's deposit | HandoffMismatch | 1 | exit::an_msigs_deposit_leaves_by_its_members | the handoff as made
+z-ragequit-prove, z-ragequit-sign of a MuSig2 or FROST group's deposit | KindUnavailable | - | one print for every code; confidential/pool_ragequit_tests holds the calls. A group's exit has no propose of its own: these two are its commands | -
+z-ragequit by the user's own account | ConfirmationMissing | - | the command asks, and a no is NotConfirmed: own::each_entry_is_sent_by_the_account_printed; `op submit` in a session as withdraw::a_self_relay_is_asked_by_its_link | -
+
+## The user's own account (ZAP-0059 "The own account")
+z-withdraw, z-withdraw-hidden, z-deposit-hidden, z-ragequit, z-deposit-public, z-tax-review, admin z-set-asp-root | SubmitPathNone (no gateway, no choice; both ways printed) | 1 | own::no_choice_is_no_path, own::a_taxed_payment_is_sent_by_the_account_reviewed, own::an_asp_root_is_sent_by_the_account | own::each_entry_is_sent_by_the_account_printed
+z-withdraw | Argument (a relayer beside the own account) | 1 | own::no_choice_is_no_path | the account alone
+the same commands, z-withdraw-next, z-tax-pay | NotConfirmed (a no at the account's own prompt) | 1 | own::each_entry_is_sent_by_the_account_printed, own::the_next_attempt_is_the_accounts_when_chosen, own::a_taxed_payment_is_sent_by_the_account_reviewed | a yes to both prompts
+z-withdraw, z-withdraw-hidden, z-deposit-hidden, z-tax-pay, z-withdraw-next, op revise | ConfirmationMissing | - | the command asks and passes the account it printed, and takes no confirmation as an input (withdraw::the_accounts_confirmation_is_no_input): confidential/pool_withdraw_tests, pool_deposit_tests, pool_tax_pay_tests own_account_… | -
+op submit-bls-multi of a group's entry its member's account sends | ConfirmationMissing | - | one print for every code; confidential/pool_deposit_tests own_account_sends_a_groups_deposit | -
 
 ## Reads
 z-scan with --asp-file | AspListRefused | 1 | read::an_asp_list_file_is_refused_alone | the root's own list
 z-import-opening | OpeningRefused | 1 | read::an_import_asks_the_same_whatever_it_took, view_key::a_view_handle_scans_the_pool | an opening taken
 z-audit-scan | a record's own Refused, Absent (exit 0) | 0 | read::the_other_reads_answer_by_name | the records with an amount
 z-versions, and every call that needs the sealed lists | PoolIndexRefused | 1 | refusal::a_receivers_refusals_keep_their_names | the list as last written
-[Task 25] the read it adds | - | lane C adds its lines | |
+zether-audit-read | Argument (recorded to another auditor) | 1 | audit::an_auditor_reads_an_entry_by_its_place | the auditor's own entry
+zether-audit-read | a leg whose copy does not open (`amount` null, exit 0) | 0 | audit::an_auditor_reads_an_entry_by_its_place | the same leg under a larger bound
+zether-audit-read | TokenUncatalogued | - | one print for every code; confidential/zether_audit_tests holds the call | -
 
 ## Custody and view keys
 z-custody-check | CustodyAttestationRefused | 1 | read::a_custody_check_names_a_member_or_none, deposit::an_msigs_deposit_goes_from_its_builder_to_its_signers | the honest attestation

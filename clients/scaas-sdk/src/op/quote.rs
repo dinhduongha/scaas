@@ -31,7 +31,8 @@ const MSIG: u16 = 0x0120;
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum SubmitPath {
     /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-    /// given, else `SubmitPathNone`
+    /// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+    /// (ZAP-0059 "The own account")
     Auto { payer: Option<KeyRef> },
     /// the chain profile's gateways, the same body to each
     Gateway,
@@ -941,6 +942,8 @@ impl Op {
                 if offline.is_none() {
                     super::submit::fresh(&sdk, &prepared).await?;
                 }
+                // a pool entry's own account is only ever chosen (ZAP-0059)
+                super::pool_door::has_path(&sdk, &prepared, &path)?;
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
                 // a pool entry's envelope names none: its relayer's is the one confirmed with it

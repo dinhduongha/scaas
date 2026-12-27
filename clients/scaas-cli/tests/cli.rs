@@ -4474,6 +4474,9 @@ mod exit_tests;
 #[path = "common/issuer_tests.rs"]
 mod issuer_tests;
 #[cfg(feature = "dev-chain-profiles")]
+#[path = "common/own_account_tests.rs"]
+mod own_account_tests;
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pool_tax_tests.rs"]
 mod pool_tax_tests;
 #[cfg(feature = "dev-chain-profiles")]

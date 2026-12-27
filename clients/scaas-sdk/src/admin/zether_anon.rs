@@ -114,7 +114,8 @@ impl Admin {
 
     /// Prepares the ASP's post of `root` as its `seq`-th (ZAP-0077's ASP row), signed here over the confirmed terms and
     /// released at `submit`, to the gateways that list the entry for this token. `Argument`: a pool that is not `NAMED_ASP`,
-    /// a key that is not a UA's; `SubmitPathNone`: no gateway lists it.
+    /// a key that is not a UA's; `SubmitPathNone`: no gateway lists it and no own account was chosen. With `own_account` no gateway is
+    /// asked, and that account sends it by `Op::submit_linked`.
     pub async fn zether_anon_set_asp_root(
         &self,
         req: ZetherAnonSetAspRoot,
@@ -181,7 +182,7 @@ pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkEr
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {
-    crate::op::pool_door::no_own(r.own_account.as_ref(), None)?;
+    let own = crate::op::pool_door::own(r.own_account.as_ref(), false)?;
     // the first post is 1: a row of 0 would have no slot in the ring to be looked for
     if r.seq == 0 {
         return Err(SdkError::Argument);
@@ -192,7 +193,7 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
     if by.by.get("ua").is_none() {
         return Err(SdkError::Argument);
     }
-    let (t, reads) = front(&at, &r.key, "mtxPoolSetAspRoot").await?;
+    let (t, reads) = front(&at, &r.key, "mtxPoolSetAspRoot", own).await?;
     if t.association != NAMED_ASP {
         return Err(SdkError::Argument);
     }
@@ -215,7 +216,11 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
         extra: json!({}),
         signer: r.key,
         expect: None,
-        review: vec![],
+        review: own.map_or(vec![], |a| {
+            let ties =
+                "this account sends it: the chain shows it beside the ASP and this root for good";
+            crate::op::pool_door::Way::Own(a).lines(ties)
+        }),
         touched: vec![],
         opaque: false,
         ids: false,
@@ -244,6 +249,8 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
         from: (t.deposit_count, t.spend_count),
         until: r.valid_until_block,
         attempt: None,
+        signer: None,
+        variants: variants.clone(),
     };
     let kept = p.t.gas_variants.set(variants).is_ok()
         && p.t.pool.set(row).is_ok()

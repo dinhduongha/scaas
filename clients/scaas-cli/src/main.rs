@@ -571,18 +571,48 @@ impl Cx {
     /// confirmed. `None`: a gateway sends it.
     pub fn confirm_link(
         &mut self,
-        quote: &SubmitQuote,
+        payer: Option<&String>,
         what: &str,
     ) -> Result<Option<ConfirmPayerLink>, Fail> {
-        let Some(payer) = quote.payer.clone() else {
+        let Some(payer) = payer.cloned() else {
             return Ok(None);
         };
         self.ask(
-            json!({"withdraw": what, "payer": payer,
-                "link": "this account sends the withdrawal itself: the chain shows the two together for good"}),
-            "the withdrawal was not signed or sent",
+            json!({"sends": what, "payer": payer,
+                "link": "this account sends it itself: the chain shows the two together for good"}),
+            "it was not signed or sent",
         )?;
         Ok(Some(ConfirmPayerLink { payer }))
+    }
+
+    /// The address of the account `--path` names as the sender, for a request that carries the choice (ZAP-0059 "The own account").
+    /// `None`: the path names none.
+    pub async fn path_account(&self) -> Result<Option<String>, Fail> {
+        let SubmitPath::SelfRelay { payer } = self.path()? else {
+            return Ok(None);
+        };
+        let scaas_sdk::op::KeyRef::Native {
+            seed,
+            network,
+            index,
+        } = payer
+        else {
+            return Err(SdkError::Argument.into());
+        };
+        let key = scaas_sdk::wallet::NativeKeyRef {
+            seed,
+            network,
+            index,
+            change: None,
+            coin_type: None,
+            path: None,
+        };
+        Ok(self
+            .sdk()?
+            .wallet()
+            .native_address(key, None)
+            .await?
+            .address)
     }
 
     /// [`Self::sent`] of a native transaction, its operation id under `tx` too.
@@ -1184,15 +1214,16 @@ async fn receive(cx: &mut Cx, mut r: Receive) -> Result<Value, Fail> {
 /// The revision of a withdraw as the user named it. Refused where a job of the operation read `dead` (the SDK's own state, never the
 /// refusal's code), the withdraw's own command is the way on.
 pub async fn revise(
-    cx: &Cx,
+    cx: &mut Cx,
     op: String,
     change: Option<String>,
     payout: Option<String>,
     own_account: Option<String>,
 ) -> Result<Withdraw, Fail> {
+    let link = cx.confirm_link(own_account.as_ref(), &op)?;
     let of = cx.sdk()?.op();
     match of
-        .revise(op.clone(), change, payout, own_account, None)
+        .revise(op.clone(), change, payout, own_account, link)
         .await
     {
         Ok(p) => Ok(Withdraw { p, of: Some(op) }),
@@ -1215,6 +1246,21 @@ pub async fn revise(
     }
 }
 
+/// `p` submitted under `quote`, both confirmed. Where the SDK asks the confirmation of the account that sends, it is asked here and the
+/// same operation submitted on it.
+async fn submitted(cx: &mut Cx, p: Arc<Prepared>, quote: SubmitQuote) -> Result<Value, Fail> {
+    let r = cx.sdk()?.op().submit(p.clone(), quote.clone()).await;
+    let op = match r {
+        Err(SdkError::ConfirmationMissing) => {
+            let link = cx.confirm_link(quote.payer.as_ref(), &p.id())?;
+            let link = link.ok_or(SdkError::ConfirmationMissing)?;
+            cx.sdk()?.op().submit_linked(p, quote, link).await?
+        }
+        r => r?,
+    };
+    Ok(out_json(cx.sent(op).await))
+}
+
 /// One command's result: an operation runs to its end (review, quote, confirm, submit); a session keeps objects by name.
 async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
     let name = cx.g.name.clone();
@@ -1223,19 +1269,14 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
         (Out::Prepared(p), false) => {
             let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
             cx.confirm_op(&p, &quote).await?;
-            let op = cx.sdk()?.op().submit(p, quote).await?;
-            Ok(out_json(cx.sent(op).await))
+            submitted(cx, p, quote).await
         }
         (Out::Withdraw(w), false) => {
             let p = w.p;
             cx.attempts.extend(w.of.map(|op| (p.id(), op)));
             let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
             cx.confirm_op(&p, &quote).await?;
-            let op = match cx.confirm_link(&quote, &p.id())? {
-                Some(link) => cx.sdk()?.op().submit_linked(p, quote, link).await?,
-                None => cx.sdk()?.op().submit(p, quote).await?,
-            };
-            Ok(out_json(cx.sent(op).await))
+            submitted(cx, p, quote).await
         }
         (Out::Writes(ws), false) => {
             let mut ops = vec![];
@@ -1809,6 +1850,8 @@ fn main() {
             Fail::Sdk(SdkError::PayEnvelopeNoKey { ua }) => format!(
                 "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
             ),
+            // the two ways, by name; this program takes neither by itself (ZAP-0059 "The own account")
+            Fail::Sdk(SdkError::SubmitPathNone) => "no gateway of the chain profile takes it. Two ways: a gateway that lists the entry, or an account of your own, chosen: `--path` with a `SelfRelay` of it, and `--own-account <its address>` where the command has that flag".into(),
             Fail::Sdk(_) => String::new(),
         };
         if json {

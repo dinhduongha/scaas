@@ -17,12 +17,13 @@ use super::pool_gas::PoolEntry;
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
-use crate::op::pool_door::{fee0_gateways, no_own};
+use crate::op::pool_door::{fee0_gateways, own, Way};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
 };
 use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::facade::zether_pool::typed::PoolDomain;
 #[cfg(feature = "account")]
@@ -122,21 +123,29 @@ impl ZetherAnonRagequitHandoff {
     }
 }
 
-/// What a fee-0 entry's signing call reads before anything of the wallet's is opened: the pool's constants, the gateways that list the entry, the
-/// quote's own inputs.
+/// What a fee-0 entry's signing call reads before anything of the wallet's is opened: the pool's constants, the gateways that list the
+/// entry, none asked where the user's `own` account sends it, and the quote's own inputs.
 pub(crate) async fn front(
     at: &At<'_>,
     key: &KeyRef,
     entry: &str,
+    own: Option<Address>,
 ) -> Result<(Terms, Reads), SdkError> {
     let (sdk, chain) = (at.sdk, at.chain);
     let (chain_profile, _, _) = evm(sdk, chain)?;
     // the zero UA: a depositor's own counter is not this entry's
     let t = terms(sdk, chain, at.token, &[0; 32], final_block(&chain_profile)).await?;
-    let to = fee0_gateways(sdk, chain, &at.token, "zether", entry).await?;
+    let to = match own {
+        Some(_) => vec![],
+        None => fee0_gateways(sdk, chain, &at.token, "zether", entry).await?,
+    };
     let reads = Op::reads(sdk, chain, "zether", key, None).await?;
     let reads = reads.with_quote(sdk, chain, key, at.token).await?;
-    Ok((t, reads.with_listing(to)))
+    let reads = match own {
+        Some(a) => reads.by(Way::Own(a)),
+        None => reads.with_listing(to),
+    };
+    Ok((t, reads))
 }
 
 /// `{depositor, source, nonce}` of the label's deposit record.
@@ -238,6 +247,7 @@ struct Exit<'a> {
     f: ZetherAnonRagequitHandoff,
     /// the head read, where the owner's proof came from another wallet
     handed: Option<u64>,
+    own: Option<Address>,
 }
 
 fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
@@ -273,6 +283,11 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
             "the deposit and the note, this value, and by public data the withdraw that made a change note; earlier steps may be inferred",
         ),
     ];
+    if let Some(a) = x.own {
+        review.extend(Way::Own(a).lines(
+            "this account sends it: the chain shows it beside the label's depositor and this exit for good",
+        ));
+    }
     if let Some(head) = x.handed {
         review.push(line(
             "proof",
@@ -322,6 +337,8 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         ),
         until: x.f.valid_until_block,
         attempt: None,
+        signer: Some(hex(&x.ua)),
+        variants: variants.clone(),
     };
     let kept = p.t.gas_variants.set(variants).is_ok()
         && p.t.pool.set(row).is_ok()
@@ -418,14 +435,14 @@ impl Cosign {
 }
 
 async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
-    no_own(r.own_account.as_ref(), None)?;
+    let own = own(r.own_account.as_ref(), false)?;
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let by = Depositor::of(&at, &r.key).await?;
     if by.ua != word(&r.scan.ua)? {
         return Err(SdkError::Argument);
     }
-    let front = front(&at, &r.key, ENTRY).await?;
+    let front = front(&at, &r.key, ENTRY, own).await?;
     // CLI-SDK-0042, before the scan opens anything: which source the note's deposit has is not known yet, so both must be above
     let (t, reads) = &front;
     let fits = |hidden| {
@@ -462,6 +479,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
         record,
         f,
         handed: None,
+        own,
     })
 }
 
@@ -508,7 +526,7 @@ async fn ragequit_sign(
     sdk: &Arc<Sdk>,
     r: ZetherAnonRagequitSign,
 ) -> Result<Arc<Prepared>, SdkError> {
-    no_own(r.own_account.as_ref(), None)?;
+    let own = own(r.own_account.as_ref(), false)?;
     super::pool_srs::ready()?;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     // a group's signers sign at `submit`, each through its own slot or part
@@ -523,7 +541,7 @@ async fn ragequit_sign(
         return Err(SdkError::Argument);
     }
     let value = units(&r.value)?;
-    let front = front(&at, &r.key, ENTRY).await?;
+    let front = front(&at, &r.key, ENTRY, own).await?;
     let (_, _, pool) = evm(sdk, at.chain)?;
     let (head, _) = crate::op::head(&pool).await?;
     let (_, now) = scanned(sdk, &r.scan).await?;
@@ -556,6 +574,7 @@ async fn ragequit_sign(
         record,
         f,
         handed: Some(head),
+        own,
     })
 }
 
@@ -563,7 +582,9 @@ impl super::Confidential {
     /// Prepares the ragequit of an own note (ZAP-0077), its whole live value to the account its deposit came from; proved and
     /// signed here once the scan is done; the reference string must be loaded (`PoolTranscript`). A change note is exited at its
     /// own position. `Argument`: no live note by that name, several of one label, a note another deposited (its exit is
-    /// the cooperative one), a key that is not the UA's; `SubmitPathNone`: no gateway lists the entry.
+    /// the cooperative one), a key that is not the UA's; `SubmitPathNone`: no gateway lists the entry and no own account was chosen,
+    /// the two ways it has. With `own_account` no gateway is asked, and that account sends it: by `Op::submit_linked` on the
+    /// confirmation that names it, by `submit` where the depositor is its native id.
     pub async fn zether_anon_ragequit(
         &self,
         req: ZetherAnonRagequit,
