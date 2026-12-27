@@ -16536,6 +16536,36 @@
     "group": "Q"
    },
    {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -21773,6 +21803,36 @@
      "i"
     ],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
     "ifaces": [
      "IPqzToken"
     ],
@@ -45080,6 +45140,36 @@
     "group": "Q"
    },
    {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "03ccd4f0",
     "sig": "pqzPendingCt(bytes32,uint64,uint64)",
     "name": "pqzPendingCt",
@@ -51550,6 +51640,36 @@
      "i"
     ],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "48919b3d",
+    "sig": "pqzShieldPayers(bytes32,uint64,uint64,uint256,uint256)",
+    "name": "pqzShieldPayers",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 keyVersion",
+     "uint64 index",
+     "uint256 from",
+     "uint256 max"
+    ],
+    "names": [
+     "ua",
+     "keyVersion",
+     "index",
+     "from",
+     "max"
+    ],
+    "returns": "IPqzToken.ShieldPayer[] memory _p0",
     "ifaces": [
      "IPqzToken"
     ],

@@ -1422,7 +1422,8 @@ statement[0:640], `proof` = the calldata proof) and `ProofStoreSet(uint8 previou
 `pqzAccount(ua)` → `AccountState{pendingCount, rolled, floor, cleared, accBlob, accUnits, flags, sendCounter, accHash}`
 (`accHash` is meaningful only while `flags & 1`); `pqzAcc(ua)` → the `acc` bytes (the materialised words, or the
 reference's `u_0 ‖ v_f`); `pqzPending(ua, i)` → the raw slot word `blob ‖ uOff ‖ vOff ‖ block`; `pqzPendingCt(ua, i)` → `u ‖ v`
-(a TRIVIAL entry: `Trivial(digits(amount))`); `pqzEntryBlob(entryRef)` → `R ‖ v_f` (empty if unknown); `transferEntry`,
+(a TRIVIAL entry: `Trivial(digits(amount))`); `pqzShieldPayers(ua, keyVersion, index, from, max)` → who paid a TRIVIAL entry's
+slot and what each paid ([PFS-0009](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0009)); `pqzEntryBlob(entryRef)` → `R ‖ v_f` (empty if unknown); `transferEntry`,
 `transferCiphertextHash` (the blob bytes and the hash are of the [stored form](#stored-form); `pqzAcc`, `pqzPendingCt` and
 the statements return 64-bit lanes), `minDecoyFee()`, `confidentialFee()`. **Restore from state alone** (all `eth_call`, no logs): seed →
 UA → `pqzAccount` → `pqzAcc` and `pqzPendingCt` for `[rolled, pendingCount)` → decrypt → balance = Dec(acc) + Σ Dec(pending)

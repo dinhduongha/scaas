@@ -41,7 +41,8 @@ library PqzCore {
     ///      `[floor, rolled)` is inside `acc` (with the last debit's `(u, v_f)`), `pending[i]` exists for every `i <
     ///      pendingCount` (group 3h PP-1: no slot is ever deleted; `cleared` only marks where the contract stops reading).
     ///      `pending[i]` = `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)` (`u` and `v` at those byte offsets of the blob's
-    ///      data); `vOff = 0` is a TRIVIAL entry (D18) whose amount is the low 64 bits of the blob field. `acc` is
+    ///      data); `vOff = 0` is a TRIVIAL entry (D18) whose amount is the low 64 bits of the blob field and whose `uOff` is the
+    ///      number of its shields' records less one (PFS-0009, `shieldPayers`). `acc` is
     ///      `(accBlob, accU, accV)` (0: `Trivial(0)`) unless `flags & MAT`: then `accWords`, with `accHash` the keccak of
     ///      the packed stream (`PqzCt.CTP` bytes). Offsets are into the packed blob data (P46).
     struct Account {
@@ -142,6 +143,16 @@ library PqzCore {
         mapping(uint32 => bytes32) groupAuditors;
         /// @dev The list auditor of an audited entry (ABS-0008); absent for the shared auditor's.
         mapping(bytes32 => bytes32) entryAuditorUA;
+        /// @dev PFS-0009: `(ua, key version, slot, k)` → the `k`-th record of who paid a shield's slot, and the payer's UA when it
+        ///      is a derived one (`payer` is `UA_POOL` then). A record another followed is never written again.
+        mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => ShieldRecord)))) shieldPayers;
+        mapping(bytes32 => mapping(uint64 => mapping(uint64 => mapping(uint256 => bytes32)))) shieldPayerUAs;
+    }
+
+    /// @notice PFS-0009, one word: a payer and what it shielded, in shielded units (at most its slot's sum, below 2^64).
+    struct ShieldRecord {
+        address payer;
+        uint64 amount;
     }
 
     /// @notice A list entry (ABS-0003), one word: on the list while `enabled` from `eta` on; `keyVersion` the one its auditor
@@ -691,8 +702,9 @@ library PqzCore {
     ///      an earlier block never holds the merged entry in its window. Residual (spec §5.9, accepted): a submitter
     ///      that predicted an entry of its own block and holds it in its window can have the debit reverted by a
     ///      same-block merge before it (`T` changes, the proof fails); wallets use the same-call `shieldIn` instead
-    ///      (pinned by `test_trivial_sameBlockResidual`). Only shields write one (fees are public, D19).
-    function _trivial(bytes32 ua, uint64 v, uint256 amount, address from) internal {
+    ///      (pinned by `test_trivial_sameBlockResidual`). Only shields write one (fees are public, D19). `payer` and
+    ///      `amount` go into the slot's list (PFS-0009); a full list is the one other reason to append.
+    function _trivial(bytes32 ua, uint64 v, uint256 amount, bytes32 payer) internal {
         Account storage b = $().acct[ua][v];
         uint64 n = b.pendingCount;
         if (n != 0) {
@@ -701,14 +713,46 @@ library PqzCore {
             uint64 lo = b.floor > b.rolled ? b.floor : b.rolled;
             (uint64 blk,) = slotBlock(e);
             if (i >= lo && uint16(e >> 64) == 0 && blk == block.number && (e >> 96) + amount < VALUE_BOUND) {
-                b.pending[i] = e + (amount << 96);
-                emit IConfidentialToken.Shielded(ua, from, amount, i);
-                return;
+                (bool room, uint256 more) = _payerMerged(ua, v, i, uint16(e >> 80), amount, payer);
+                if (room) {
+                    b.pending[i] = e + (amount << 96) + (more << 80);
+                    emit IConfidentialToken.Shielded(ua, MetaTxLib.seen(payer), amount, i);
+                    return;
+                }
             }
         }
         b.pending[n] = amount << 96 | block.number;
         b.pendingCount = n + 1;
-        emit IConfidentialToken.Shielded(ua, from, amount, n);
+        _payer(ua, v, n, 0, amount, payer);
+        emit IConfidentialToken.Shielded(ua, MetaTxLib.seen(payer), amount, n);
+    }
+
+    /// @dev PFS-0009: a merged shield in the list of slot `i`, whose last record is `k`: added to it when it is the same payer's,
+    ///      else the next one (`more` 1); no room at 65,536 records.
+    function _payerMerged(bytes32 ua, uint64 v, uint64 i, uint256 k, uint256 amount, bytes32 payer)
+        private
+        returns (bool room, uint256 more)
+    {
+        ShieldRecord storage r = $().shieldPayers[ua][v][i][k];
+        if (r.payer == MetaTxLib.seen(payer) && _payerAt(ua, v, i, k) == payer) {
+            r.amount += uint64(amount);
+            return (true, 0);
+        }
+        if (k == type(uint16).max) return (false, 0);
+        _payer(ua, v, i, k + 1, amount, payer);
+        return (true, 1);
+    }
+
+    function _payer(bytes32 ua, uint64 v, uint64 i, uint256 k, uint256 amount, bytes32 payer) private {
+        address from = MetaTxLib.seen(payer);
+        $().shieldPayers[ua][v][i][k] = ShieldRecord(from, uint64(amount));
+        if (from == MetaTxLib.UA_POOL) $().shieldPayerUAs[ua][v][i][k] = payer;
+    }
+
+    /// @dev The payer's id in record `k` of slot `i`.
+    function _payerAt(bytes32 ua, uint64 v, uint64 i, uint256 k) internal view returns (bytes32) {
+        address from = $().shieldPayers[ua][v][i][k].payer;
+        return from == MetaTxLib.UA_POOL ? $().shieldPayerUAs[ua][v][i][k] : MetaTxLib.pad(from);
     }
 
     /// @dev The entry (D11; NONE retired): `entryPtr` = the op blob in both modes (`R` is its data minus the

@@ -200,6 +200,15 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzCore.$().acct[ua][keyVersion].pending[i];
     }
 
+    /// @notice PFS-0009: who paid the shields of slot `index`, from record `from` on, at most `max`.
+    function _pqzShieldPayersBody(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        internal
+        view
+        returns (IPqzToken.ShieldPayer[] memory)
+    {
+        return PqzStateLib.shieldPayers(ua, keyVersion, index, from, max);
+    }
+
     /// @notice The `acc` ciphertext of `(ua, keyVersion)` from state (restore from state, D13, §3.5).
     function _pqzAccBody(bytes32 ua, uint64 keyVersion) internal view returns (bytes memory) {
         return PqzStateLib.accOf(ua, keyVersion);
@@ -415,7 +424,7 @@ abstract contract PqzLayer is MetaTokenBase {
     ///         `toUA` (plan 5h D18); free, into any holder (owner 2026-10-20).
     function _mtxShieldBody(bytes32 toUA, uint256 amount) internal {
         _regPayer();
-        PqzStateLib.shield(toUA, amount, _msgSender(), _registry());
+        PqzStateLib.shield(toUA, amount, _payerId(), _registry());
         _toPool(amount);
     }
 
@@ -915,13 +924,14 @@ abstract contract PqzLayer is MetaTokenBase {
     ///      submitter is an open role, so a designator relayer is not refused (D3, CTR-UA-0024).
     function _toPool(uint256 units) internal {
         if (units != 0) {
-            address m = _msgSender();
-            _poolMove(
-                m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m),
-                MetaTxLib.pad(MetaTxLib.SHIELD_POOL),
-                units * PqzCore.$().shieldScale
-            );
+            _poolMove(_payerId(), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), units * PqzCore.$().shieldScale);
         }
+    }
+
+    /// @dev The id whose public balance pays: the caller's or the signer's, a derived UA's own.
+    function _payerId() private view returns (bytes32) {
+        address m = _msgSender();
+        return m == MetaTxLib.UA_POOL ? _ticketSubject() : MetaTxLib.pad(m);
     }
 
     /// @dev `units · shieldScale` public units from `SHIELD_POOL` to `to` (a UA: its public UA-ledger balance; D19).

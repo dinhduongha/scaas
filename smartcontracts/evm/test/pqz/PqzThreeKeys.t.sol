@@ -825,8 +825,11 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         uint64 n = c2.pqzAccount(alice, 0).pendingCount;
         assertEq(n, 5);
         bytes32 d5 = _rollDigest(c2, alice, 0, 5, _none(), vub);
-        _shieldOn(c2, alice, 1); // merged into entry 4 (same block)
+        _public(c2, address(0x9A1), SCALE);
+        vm.prank(address(0x9A1));
+        c2.mtxShield(alice, 1); // merged into entry 4 (same block), by another payer: the word's length moves too (PFS-0009)
         assertEq(c2.pqzAccount(alice, 0).pendingCount, 5);
+        assertEq(uint16(c2.pqzPending(alice, 0, 4) >> 80), 1, "two payers' records");
         vm.roll(block.number + ROLL_AGE);
         _onlyDigest(alice, d5);
         vm.expectRevert(IPqzToken.AuthRejected.selector);

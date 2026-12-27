@@ -178,6 +178,13 @@ interface IPqzToken is IConfidentialToken {
         bool hasPrev;
     }
 
+    /// @notice PFS-0009: the id whose public balance or underlying paid (a contract that called; the signer, never the relayer), and
+    ///         what it shielded into the slot in a row, in shielded units.
+    struct ShieldPayer {
+        bytes32 payer;
+        uint64 amount;
+    }
+
     /// @notice Proven credit `index` of `(ua, keyVersion)` (group 3g: the receiver's current version); its bytes `u ‖ v_t`
     ///         are in state (`pqzPendingCt`, the op blob of `entryRef`; plan 5h D1 / D2).
     event Credited(bytes32 indexed ua, uint64 indexed index, uint64 keyVersion, bytes32 entryRef);
@@ -467,8 +474,15 @@ interface IPqzToken is IConfidentialToken {
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
     /// @notice Pending slot `i` of `(ua, keyVersion)`: `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`, for every `i <
     ///         pendingCount` (group 3h PP-1: kept for good); 0 for an unwritten index. Bit 63 of `block` is the skip mark
-    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`.
+    ///         (CTR-PQZ-0041): the creation block is `block & (2^63 − 1)`. A shield's slot (`vOff = 0`) has the shields of one block
+    ///         summed in the low 64 bits of `blob` and, in `uOff`, the number of its payers' records less one (PFS-0009).
     function pqzPending(bytes32 ua, uint64 keyVersion, uint64 i) external view returns (uint256);
+    /// @notice PFS-0009: who paid the shields summed in slot `index`, in their order, from record `from` on, at most `max`; the
+    ///         amounts sum to the slot's. Empty for a proven credit's slot, an unwritten one and `from` past the end.
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        returns (ShieldPayer[] memory);
     /// @notice The `acc` ciphertext of `(ua, keyVersion)` from state.
     function pqzAcc(bytes32 ua, uint64 keyVersion) external view returns (bytes memory);
     /// @notice Entry `i` of `(ua, keyVersion)` as a ciphertext from state.

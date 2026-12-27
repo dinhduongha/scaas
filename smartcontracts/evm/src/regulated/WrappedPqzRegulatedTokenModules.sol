@@ -1320,6 +1320,15 @@ contract WrappedPqzRegulatedTokenS is WrappedPqzRegulatedTokenCore {
         return _pqzPendingBody(ua, keyVersion, i);
     }
 
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        onlyDelegated
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        return _pqzShieldPayersBody(ua, keyVersion, index, from, max);
+    }
+
     function pqzPendingCt(bytes32 ua, uint64 keyVersion, uint64 i)
         external
         view

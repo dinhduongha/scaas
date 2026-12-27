@@ -400,7 +400,7 @@ library PqzStateLib {
     ///         `(amount, block)` appended to `pending[ua]` or merged into its tail (`PqzCore._trivial`); anyone, into
     ///         any PQZ holder, free (owner 2026-10-20). The token moves the public units of `from` (`mtxShield`) or mints
     ///         a leg's underlying (`mtxWrapShield`) into `SHIELD_POOL` (D19).
-    function shield(bytes32 ua, uint256 amount, address from, address registry) public {
+    function shield(bytes32 ua, uint256 amount, bytes32 payer, address registry) public {
         if (ua == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005
         PqzCore.PqzStorage storage s = PqzCore.$();
         // C2-4: the key is checked as every debit does; C0-2: a PQZH holder's kind; KV-7: its current version, one read
@@ -408,7 +408,7 @@ library PqzStateLib {
         uint256 room = s.maxShielded - s.totalShielded;
         if (amount == 0 || amount > room) revert IPqzToken.AmountOutOfRange(amount, room);
         s.totalShielded += amount;
-        PqzCore._trivial(ua, v, amount, from);
+        PqzCore._trivial(ua, v, amount, payer);
     }
 
     /// @notice Anyone (plan 5h D8): `acc += Σ pending[rolled .. rolled + n')` strictly in order, `n' = min(n, K_MAX − 1 −
@@ -577,6 +577,24 @@ library PqzStateLib {
     /// @notice The account's `acc` bytes (D13 `pqzAcc`): the materialised words, or the reference's `u ‖ v`, or 0.
     function accOf(bytes32 ua, uint64 v) public view returns (bytes memory) {
         return PqzCore._accOf(PqzCore.$().acct[ua][v], msg.data[0:0]);
+    }
+
+    /// @notice PFS-0009: the records `[from, from + max)` of the shields of slot `i`, cut at the list's end.
+    function shieldPayers(bytes32 ua, uint64 v, uint64 i, uint256 from, uint256 max)
+        public
+        view
+        returns (IPqzToken.ShieldPayer[] memory out)
+    {
+        uint256 e = PqzCore.$().acct[ua][v].pending[i];
+        if (e == 0 || uint16(e >> 64) != 0) return out; // no slot, or a credit's
+        uint256 n = uint256(uint16(e >> 80)) + 1;
+        if (from >= n) return out;
+        if (max > n - from) max = n - from;
+        out = new IPqzToken.ShieldPayer[](max);
+        for (uint256 k; k < max; ++k) {
+            out[k].payer = PqzCore._payerAt(ua, v, i, from + k);
+            out[k].amount = PqzCore.$().shieldPayers[ua][v][i][from + k].amount;
+        }
     }
 
     /// @notice Entry `i` of `ua` as a ciphertext (D13 `pqzPendingCt`): `u_g ‖ v_j` from its blob, or

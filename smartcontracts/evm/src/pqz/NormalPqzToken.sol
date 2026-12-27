@@ -1041,6 +1041,15 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function pqzShieldPayers(bytes32, uint64, uint64, uint256, uint256)
+        external
+        view
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function pqzPendingCt(bytes32, uint64, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
