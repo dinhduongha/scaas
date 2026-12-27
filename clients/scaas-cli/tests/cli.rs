@@ -37,6 +37,11 @@ fn run(args: &[&str], stdin: &str, env: &[(&str, &str)]) -> Output {
 /// Runs `scaas <args>` with `stdin`, no terminal, `fds` on descriptors 3, 4, … (one line each), and `XDG_DATA_HOME` and
 /// `XDG_CONFIG_HOME` fresh (no run reaches the user's own root or overlay; `env` may set them).
 fn run_fds(args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Output {
+    run_by("", args, stdin, env, fds)
+}
+
+/// [`run_fds`] through the program `by` (`setsid -w `: no controlling terminal; empty: none).
+fn run_by(by: &str, args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Output {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let t = std::env::temp_dir().join(format!("scaas-cli-run-{}-{n}", std::process::id()));
@@ -50,7 +55,7 @@ fn run_fds(args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Ou
         c.env(format!("SCAAS_TEST_FD{}", i + 3), &f);
     }
     c.arg("-c")
-        .arg(format!("exec \"$0\" \"$@\"{redirect}"))
+        .arg(format!("exec {by}\"$0\" \"$@\"{redirect}"))
         .arg(BIN)
         .args(args)
         .env("XDG_DATA_HOME", t.join("data"))
@@ -236,7 +241,7 @@ fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 59] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 58] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
@@ -245,7 +250,6 @@ const ZETHER_POOL_UNTIL_L6: [&str; 59] = [
     "Confidential::zether_anon_audit_scan",
     "Confidential::zether_anon_custody_attest",
     "Confidential::zether_anon_custody_check",
-    "Confidential::zether_anon_dedications_confirm",
     "Confidential::zether_anon_deposit_hidden",
     "Confidential::zether_anon_deposit_propose",
     "Confidential::zether_anon_deposit_public",
@@ -2926,6 +2930,85 @@ fn review_and_quote_before_submit() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Linux's `MAX_ARG_STRLEN`: one command-line argument, its closing zero byte in it.
+const ARG_MAX: usize = 131_072;
+
+/// §23.9 "Two fixed limits" for one call: `values` the largest size of each single value its rule bounds, `command` whether it is a
+/// command, `why` its `EXCLUDED` reason. A row the limit makes names question 4 of §23.12.
+fn held_to_the_limit(values: &[usize], command: bool, why: Option<&str>) -> Result<(), String> {
+    let over = values.iter().any(|v| *v > ARG_MAX);
+    match (over, command, why) {
+        (true, true, _) => Err("a command, and a value of it cannot pass".into()),
+        (true, false, None) => Err("neither a command nor a row, and a value cannot pass".into()),
+        (false, _, Some(w)) if w.contains("question 4") => {
+            Err("excluded by the limit, and every value passes".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether a pool call is a command or an `EXCLUDED` row: the limit decides on a single value, and a list is one flag repeated, an entry
+/// an argument (`flex.rs`), so a dedication's own size counts and never the 1,024 together.
+#[test]
+fn the_limit_decides_the_excluded_pool_calls() {
+    let largest = scaas_sdk::confidential::pool_dedications::ZetherAnonDedication {
+        chain_uid: format!("0x{}", "ff".repeat(32)),
+        token: format!("0x{}", "ff".repeat(20)),
+        version: u64::MAX,
+    };
+    let entry = serde_json::to_string(&largest).unwrap().len() + 1;
+    println!(
+        "one dedication {entry} B, {} of them {} B",
+        scaas_ua::wallet::POOL_DEDICATIONS_MAX,
+        entry * scaas_ua::wallet::POOL_DEDICATIONS_MAX
+    );
+    let single = |call: &str| match call.trim_start_matches("Confidential::zether_anon_") {
+        "dedications_confirm"
+        | "view_dedications_confirm"
+        | "publish_kem"
+        | "request"
+        | "publish_request" => vec![entry],
+        // no list and no value of a length a rule sets above a word's
+        _ => vec![],
+    };
+    let c = commands();
+    let of = |k: &str| -> Vec<(String, Option<String>)> {
+        let all = c[k].as_array().unwrap().iter();
+        all.map(|x| {
+            (
+                x["sdk"].as_str().unwrap().into(),
+                x["why"].as_str().map(Into::into),
+            )
+        })
+        .collect()
+    };
+    let (listed, rows) = (of("commands"), of("excluded"));
+    let pool = pool_calls();
+    for call in &pool {
+        let command = listed.iter().any(|(s, _)| s == call);
+        let why = rows.iter().find(|(s, _)| s == call);
+        let why = why.and_then(|(_, w)| w.as_deref());
+        held_to_the_limit(&single(call), command, why).unwrap_or_else(|e| panic!("{call}: {e}"));
+        // any other row's reason is one an ordinary call has
+        let known =
+            |w: &str| (rows.iter()).any(|(s, x)| !pool.contains(s) && x.as_deref() == Some(w));
+        assert!(why.is_none_or(known), "{call}: a reason of its own");
+    }
+    // the rule's own controls: a call no argument carries, and one that passes
+    let command = false;
+    let row = Some("its value is above one argument's limit (question 4)");
+    assert_eq!(held_to_the_limit(&[ARG_MAX + 1], command, row), Ok(()));
+    assert!(
+        held_to_the_limit(&[ARG_MAX + 1], true, None).is_err(),
+        "a command for a value above the limit"
+    );
+    assert_eq!(held_to_the_limit(&[ARG_MAX], true, None), Ok(()));
+    assert!(
+        held_to_the_limit(&[ARG_MAX], false, row).is_err(),
+        "a row for a value that passes"
+    );
+}
+
 /// The confirm a command must have, from its SDK call's name alone (not from the CLI's table): a call that signs or submits
 /// asks first (`sign`); a `prepare_*` or `admin_ua_*` call's operation is submitted only after its review and quote are
 /// confirmed (`op`: the CLI's one confirm of an operation object); any other call neither signs nor submits (the removal of
@@ -3587,6 +3670,8 @@ fn every_signing_command_asks_first() {
                 "admin sign-rescue-vault" => zf(&["admin", "sign-rescue-vault"], zero::<scaas_sdk::admin::RescueVault>()),
                 "admin sign-pqz-auditor-consent" => zf(&["admin", "sign-pqz-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
                 "admin sign-zether-auditor-consent" => zf(&["admin", "sign-zether-auditor-consent"], zero::<scaas_sdk::admin::AuditorConsent>()),
+                "confidential zether-anon-dedications-confirm" => zf(&["confidential", "zether-anon-dedications-confirm"],
+                    json!({"req": zero::<scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest>(), "entries": []})),
                 "app-core prepare-app-record" => {
                     // T26 A-5: the SDK prepares (its review) before the confirm, so the request is a record of the scope
                     let rec = json!({"types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
@@ -3832,4 +3917,223 @@ fn signed_op_blob_commands() {
         "{}",
         err(&o)
     );
+}
+
+/// A user profile with the seed [`WORDS`] on the chain profile "local" of one fake chain (its node and its gateway).
+#[cfg(feature = "dev-chain-profiles")]
+struct World {
+    // the fake chain is served on it
+    _rt: tokio::runtime::Runtime,
+    chain: fake_chain::Fake,
+    dir: std::path::PathBuf,
+    base: Vec<String>,
+    seed: String,
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+impl World {
+    fn new(tag: &str) -> World {
+        World::with(tag, |_| ())
+    }
+
+    /// [`Self::new`] on a chain profile changed by `f`.
+    fn with(tag: &str, f: impl FnOnce(&mut Value)) -> World {
+        use serde_json::json;
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let chain = fake_chain::fake();
+        {
+            let mut c = chain.lock().unwrap();
+            c.gw_info["chains"][0]["chain_uid"] = json!(fake_chain::uid());
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+            c.timestamp = now.unwrap().as_secs();
+        }
+        let (rpc, gw) = rt.block_on(async {
+            (
+                fake_chain::serve(chain.clone()).await,
+                fake_chain::serve(chain.clone()).await,
+            )
+        });
+        let dir = data_dir(tag);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("chain_profiles.json");
+        let mut profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": fake_chain::CHAIN_ID,
+            "chain_uid": fake_chain::uid(), "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized",
+            "tx_gas_cap": 16777216, "registry": World::REGISTRY, "factory": World::FACTORY, "router": null, "max_valid_secs": null}]});
+        f(&mut profile["chain_profiles"][0]);
+        std::fs::write(&file, profile.to_string()).unwrap();
+        let root = dir.join("root").to_str().unwrap().to_string();
+        protect(&root);
+        let base = [
+            "--json",
+            "--data-dir",
+            &root,
+            "--chain-profiles",
+            file.to_str().unwrap(),
+            "--profile-passphrase-fd",
+            "3",
+        ];
+        let mut w = World {
+            _rt: rt,
+            chain,
+            dir,
+            base: base.map(String::from).to_vec(),
+            seed: String::new(),
+        };
+        let import = "vault import-words --label m --words-fd 0 --vault-passphrase-fd 4";
+        let o = w.by(
+            &[],
+            &import.split(' ').collect::<Vec<_>>(),
+            &format!("{WORDS}\n"),
+        );
+        assert!(o.status.success(), "{}", err(&o));
+        w.seed = lines(&o)[0]["id"].as_str().unwrap().into();
+        w
+    }
+
+    const REGISTRY: &'static str = "0x5ca00000000000000000000000000000000000e0";
+    const FACTORY: &'static str = "0x5ca00000000000000000000000000000000000f0";
+
+    /// `scaas <options> <args>` with no terminal, the profile's passphrase on descriptor 3 and the seed's on 4.
+    fn by(&self, options: &[&str], args: &[&str], stdin: &str) -> Output {
+        let mut a: Vec<&str> = self.base.iter().map(String::as_str).collect();
+        a.extend(options);
+        a.extend(args);
+        run_by("setsid -w ", &a, stdin, &[], &[PPASS, PASS])
+    }
+
+    /// [`Self::by`] with the seed open.
+    fn run(&self, args: &[&str], stdin: &str) -> Output {
+        self.by(
+            &["--unlock", &self.seed, "--passphrase-fd", "4"],
+            args,
+            stdin,
+        )
+    }
+
+    /// How many requests the chain's node and gateway were sent.
+    fn asked(&self) -> usize {
+        let c = self.chain.lock().unwrap();
+        c.requests.len() + c.gw_paths.len()
+    }
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// The code of a refusal, `Ok` without one.
+#[cfg(feature = "dev-chain-profiles")]
+fn code(o: &Output) -> String {
+    if o.status.success() {
+        return "Ok".into();
+    }
+    let e = err(o);
+    // a prompt answered before it is on the same line
+    let l = e.lines().last().unwrap();
+    let v: Value = serde_json::from_str(&l[l.find('{').unwrap()..]).unwrap();
+    v["error"].as_str().unwrap().into()
+}
+
+#[cfg(feature = "dev-chain-profiles")]
+const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
+
+/// A receive request of the seed's UA (kind `0x0101`, account 0) for [`TOKEN`].
+#[cfg(feature = "dev-chain-profiles")]
+fn receive_request(seed: &str, version: u64) -> Value {
+    serde_json::json!({"seed": seed, "key": {"Ua": {"seed": seed, "kind": 0x0101, "account": 0, "index": 0}}, "chain": "local",
+        "token": TOKEN, "version": version})
+}
+
+/// The registry of `w` lists `versions` as the payment KEM versions of the seed's UA, at the storage layout's pinned rows.
+#[cfg(feature = "dev-chain-profiles")]
+fn list_versions(w: &World, versions: impl Iterator<Item = u64>) {
+    use alloy::primitives::U256;
+    let hex = |b: &[u8]| -> String {
+        let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+        format!("0x{h}")
+    };
+    let be = |n: u64| U256::from(n).to_be_bytes::<32>();
+    let map = |key: &[u8; 32], base: &[u8; 32]| scaas_ua::keccak256(&[&key[..], base].concat());
+    let pins = format!(
+        "{}/../../smartcontracts/evm/test/v2/layout/namespaces.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let pins: Value = serde_json::from_str(&std::fs::read_to_string(pins).unwrap()).unwrap();
+    let pins = &pins["uaStore"];
+    let base = |label: &str| {
+        let mut labels = pins["labels"].as_array().unwrap().iter();
+        let i = labels.position(|l| l == label).unwrap();
+        be(pins["slots"][i].as_u64().unwrap())
+    };
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(WORDS, "").unwrap();
+    let ua = wallet.ua_key(0x0101, 0, 0).unwrap().ua().unwrap();
+    let of = |label: &str| map(&be(1), &map(&ua, &base(label)));
+    let (list, hash) = (of("payKemList[U][1].length"), of("payKemHash[U][1][7]"));
+    let first = U256::from_be_bytes(scaas_ua::keccak256(&list));
+    let mut c = w.chain.lock().unwrap();
+    let mut put = |slot: [u8; 32], word: [u8; 32]| {
+        let at = (World::REGISTRY.to_string(), hex(&slot));
+        c.storage.insert(at, hex(&word));
+    };
+    put(map(&ua, &base("records[U].kind")), be(0x0101));
+    let mut n = 0;
+    for v in versions {
+        put((first + U256::from(n)).to_be_bytes(), be(v));
+        put(map(&be(v), &hash), be(v));
+        n += 1;
+    }
+    put(list, be(n));
+}
+
+/// A wallet restored through the CLI confirms its dedications (ZAP-0087), each entry one `--entries` flag: the most the rule allows
+/// pass at their largest size. The confirm says how many there are, and nothing is read before its answer.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn dedications_confirmed_by_repeated_flags() {
+    const MOST: u64 = scaas_ua::wallet::POOL_DEDICATIONS_MAX as u64;
+    let w = World::new("dedications");
+    list_versions(&w, u64::MAX - MOST..=u64::MAX);
+    let req = receive_request(&w.seed, 1).to_string();
+    let entries: Vec<String> = (0..=MOST)
+        .map(|i| {
+            serde_json::json!({"chain_uid": fake_chain::uid(), "token": format!("0xffffffff{:032x}", u128::MAX - u128::from(i)),
+                "version": u64::MAX - i})
+            .to_string()
+        })
+        .collect();
+    let confirm = |n: usize, answer: &str| {
+        let mut a = vec![
+            "confidential",
+            "zether-anon-dedications-confirm",
+            "--req",
+            &req,
+        ];
+        for e in &entries[..n] {
+            a.extend(["--entries", e]);
+        }
+        w.run(&a, answer)
+    };
+    let most = MOST as usize;
+    let before = w.asked();
+    let o = confirm(most, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    assert_eq!(w.asked(), before, "something was read before the answer");
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0]["dedications"], MOST, "{}", shown[0]);
+    assert!(out(&o).len() < 2_000, "the entries are not listed");
+    let o = confirm(most, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let versions = lines(&o)[1]["versions"].as_array().unwrap().clone();
+    let own = |v: &&Value| v[1]["Dedicated"].is_object();
+    assert_eq!(versions.iter().filter(own).count(), most);
+    assert_eq!(versions.len(), most + 1, "one listed version is shared");
+    // one entry above the most is the SDK's refusal; a flag given once is a list of one
+    let o = confirm(most + 1, "y\n");
+    assert_eq!(code(&o), "Argument", "{}", err(&o));
+    let o = confirm(1, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
 }
