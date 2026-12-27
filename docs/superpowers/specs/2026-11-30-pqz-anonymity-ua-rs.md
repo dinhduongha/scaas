@@ -175,6 +175,18 @@ the version shows its member as not verified; a
 two-member `msig` with two seeds, member A's family-2 KEM version published: member B's request for it refused, A's
 accepted and its note recovered by A after a restore from A's mnemonic and the `msig`'s `ua`.
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S2-01; SPECIFIED, the code
+on branch `codex-catchup-fixes`): an `msig`'s signer holds the custody check itself.** One rule with
+[ZAP-0053](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s Change of the same day, on this design's record
+(`PqzPoolCustody`). For an `msig`, `sign_group_kem_record`, `sign_group_request` and `cosign_payment_request` sign
+only once `custody_check` has verified, in the signer, the building member's attestation for the record they are asked
+to sign: of this `msig`, of role 2 for a KEM record and role 3 for a published request, with the digest the call
+rebuilds; role 3 keeps the role-2 check above (none kept: not verified, nothing signed). No attestation, one that does
+not verify, or one of another role, `msig` or record: `Argument`, nothing signed. As built the three take no
+attestation and the check is their caller's; a deposit's cosign holds it in the signer already (PQP-0112). A group-key
+UA (MuSig2, FROST, `bls12381-multi`) stays as above: no `PqzPoolCustody` exists for it, and the shown custody terms
+are its confirmation. Tests and mutants: ZAP-0053's list, on this design's records.
+
 <a id="PQP-0126"></a>**PQP-0126 — View keys: tiers, export, import, custody, restore** (owner 2026-12-02, the overview's
 ruling 17, option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)). One UA's pool
 keys in three tiers, each a handle of the key worker. Each tier's material is the core's (PQP-0011, controller call
@@ -686,7 +698,7 @@ rules:
 | step 1 (`PqzAuth`) | that it is a hidden deposit into the pool of that token and chain; the amount and every fee; the payee (the payment request's recipient UA, its KEM version, `kemPkHash`, `k` and `a_k`, or "self"); under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, PQP-0030); under `NAMED_ASP` with `LINEAGE`, for another owner, PQP-0030's lock warning (Fable F10-8); under `CREATOR` that the payee's note stays revocable by the depositor; that step 2 follows unsigned; on a group UA the attesting member from its verified attestation and who can spend, recover and ragequit (PQP-0090), and on an `msig` that a pending hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (PQP-0091's stated limit, CLI-SGN-0049; round-2 review P-2) |
 | step 1's relayed envelope (`UAPqzPoolDepositHidden`, review U-12) | the relayer, the outer fee and its recipient, `validUntil`, `mode`; signed only when its fields rebuild the step-1 `PqzAuth` digest shown above, on a group UA the `depositDigest` of the record the verified custody attestation binds (role 1's `PqzPoolCustodyDeposit`, PQP-0112), never the attestation's `recordDigest`, which since controller call 298 is that record's hash (fix re-read of 2026-12-14, P-R1; tests: an honest group deposit's envelope signed; an envelope whose fields rebuild another `PqzAuth` refused, nothing signed; a mutant that compares with `recordDigest` killed by the honest case) |
 | public deposit | the denomination, `passed`, the payee or "self", the same mode lines as step 1; on an `msig`, for this row and step 1's, a cosigner's payee is the one the verified attestation binds, shown as that member's statement (PQP-0112, controller call 298) |
-| ragequit | the deposit number, the note's value, the payout (public, or a credit at `keyVersion`) to the depositor's own account, that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§13) |
+| ragequit | the deposit number, the note's value, the payout (public, or a credit at `keyVersion`) to the depositor's own account, that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§13). **The value of a credit** (controller call 2026-12-27, the owner may override; Codex catch-up row S2-04; SPECIFIED, the code on branch `codex-catchup-fixes`): with a credit the struct carries `amount` 0, so no signature holds the value shown; the proving call takes the value the person confirmed as a named field of `to.credit`, as the cooperative exit and the Zether door have it, and refuses another than the opened note's before the proof (`Argument`). As built it compares the note's value with itself. Test: a credit ragequit with another value, `Argument` and no proof; with the note's, proved, the control; a mutant that takes the value from the note killed |
 | ASP root | the root, the token, `batch` and `nonce`, and the sequence it takes if it lands next (`aspSeq` is assigned at landing and not signed) |
 | exclusion | the deposit number, `ref`, the chain word, that it voids every association proof in flight when the deposit's leaf is in the tree, and only bars the deposit's later insertion when it is still pending where `poolAssocStep() = 2` (PQP-0037) |
 | payment KEM version | family 2, the version and `kemPkHash` |

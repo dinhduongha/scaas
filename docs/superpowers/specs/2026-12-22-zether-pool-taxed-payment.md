@@ -961,7 +961,7 @@ on anvil with real proofs.
 
 | Party | Learns | Does not learn |
 |---|---|---|
-| Public | that a taxed purchase was made from the pool; `payee`, `taxAccount`, the class and its words, `minAmt`; the root and association root used; the public `fee` and `relayer`; whether a hidden fee leg, `payId`, each envelope and the auditor copies are present; time | the buyer; `N`, `T`, `F`, `w`; the note's value and the change |
+| Public | that a taxed purchase was made from the pool; `payee`, `taxAccount`, the class and its words, `minAmt`; the root and association root used; the public `fee` and `relayer`; `feePayee`, the hidden fee's payee (zero without a fee leg); whether `payId`, each envelope and the auditor copies are present, and each present envelope's KEM version (`kemVersionPayee`, `kemVersionTax`); whether a delivery of the change is carried; time | the buyer; `N`, `T`, `F`, `w`; the note's value and the change |
 | Payee | `N`; `payNo` with its envelope; the buyer only from its own order | the buyer otherwise; `T` beyond what a T1 class implies; `F` |
 | Tax account's holder | `T`, the seller, the class; `N` as far as the mode gives it (T1 at a positive rate the integers `N` that give this `T`, at most `⌈10^6/ρ⌉` of them and one value wherever the interval holds one, always at 100 %, where `T = N`; at a rate of 0 nothing from the rate; T2 a range; T3 only `minAmt ≤ N ≤` the token's ceiling less `T`, its own `T` lowering the ceiling on `N`) | the buyer, unless the token has the auditor link and the state holds the auditor key; `N` exactly, except in T1 where the interval holds one value; `F` |
 | Fee payee | `F` after inclusion; in (d) a range for `N` | `N` in (c), `T`, the buyer |

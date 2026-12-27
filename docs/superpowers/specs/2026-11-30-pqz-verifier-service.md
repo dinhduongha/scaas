@@ -284,6 +284,15 @@ statement's length is one of the served sets' lengths for the op and the proof a
 known, the length is one of that set's for the op (`STATEMENT_LENGTH`) and the proof at most `MAX_PROOF` of the entry's proof
 system (`PROOF_TOO_LARGE`).
 
+**Change (controller call 2026-12-27; owner: no, the owner may override; Codex catch-up row S3-2; SPECIFIED, the code
+on branch `codex-catchup-fixes`): the kept route holds the proof's size at admission.** `POST /v1/pqz-verdict` refuses
+a proof above `MAX_PROOF_PQZL` (98,304 B, the same at every set) with `PROOF_TOO_LARGE` before any chain read, for
+every entry it serves: VS-0018 step 2's proof size check, held on the kept route as on the lean ones. As built its
+admission checks the statement's length and id alone, so an oversized proof costs the pinned block's reads and is
+refused later under another name; `body_limit` bounds its size and no valid verdict follows. One more refusal code on
+the kept route. Test: a proof of exactly the bound is taken; one byte above is `PROOF_TOO_LARGE` with zero chain
+requests, for op 16 and for one other entry; a mutant that checks after the reads is killed by the request count.
+
 <a id="VS-0006"></a>**VS-0006 — Every request's authentication binds its proof (owner Q9).** `pqzAuth` and `poolAuth` through
 their `proofHash`, `requestSig` through `PqzVerifyRequest`'s: a request with another proof fails authentication before any
 proof check. No failed-proof bound.
@@ -332,8 +341,10 @@ no place for them: two payments that differed only in the auditor had one `reque
 
 - **JSON, as built.** The three are fields of `op` beside `args`, as `POST /v1/pqz-verdict` takes them: all three
   present for a payment (a payment without the auditor copy states them as 0), one missing `BAD_REQUEST`; on any
-  other entry their presence is `BAD_REQUEST`. On the lean routes `auditorKeyVersion` is a decimal string,
-  `auditorCheck` a number, and a check above 2 is `BAD_REQUEST` (the kept route leaves that to the token's view).
+  other entry their presence is `BAD_REQUEST`. On the lean routes `auditorKeyVersion` is a decimal string and
+  `auditorCheck` a number. A check above 2 is `BAD_REQUEST` on every route, the kept one too, before any chain read:
+  no state lifts it (ABS-0015; Codex catch-up row S3-4: this sentence left it to the token's view on the kept route,
+  which the code never did).
 - **ABI.** A payment's `<Args>` is its statement view's argument tuple without `binding`, as a pool entry's:
   `(PqzTransferArgs t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)` for op 1, the same with
   `PqzMultiArgs` for op 7 and `PqzPayWithTaxArgs` for op 16. `Op` itself does not change, so no other entry has a
