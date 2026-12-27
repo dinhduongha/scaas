@@ -36,9 +36,9 @@ use crate::pqz3k::PqzKeyHandle;
 use crate::ua_portable::{InnerSig, MemberSig};
 use crate::wallet::published::{CODE_MAX, WORDS_MAX};
 use crate::wallet::{
-    bounded, scaas_typed_data, sign_group_kem_record, sign_group_request, CustodyMember, Error,
-    Expect, PaymentKemKey, PqzPoolPayee, PqzPoolRagequitPayout, Result, Signer, TypedData, UaKey,
-    Wallet,
+    bounded, pqz_pool_form, scaas_typed_data, sign_group_kem_record, sign_group_request,
+    CustodyMember, Error, Expect, PaymentKemKey, PqzPoolPayee, PqzPoolRagequitPayout, Result,
+    Signer, TypedData, UaKey, Wallet,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use serde_json::{json, Map, Value};
@@ -1268,6 +1268,7 @@ fn typed_struct(f: &F<'_>) -> Result<Value> {
             &d.chain_uid,
             m,
         )?;
+        pqz_pool_form(&td, m)?;
         return typed_json(&wide_id(td)?, Some(crate::purpose_tag("metatx")?), f);
     }
     let signed = matches!(

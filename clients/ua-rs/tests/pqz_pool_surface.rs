@@ -519,6 +519,47 @@ mod pool {
             .map(|s| serde_json::from_str(&s).unwrap())
     }
 
+    /// The envelope of a hidden deposit's step 1 is built as the pool's own structs are (PQP-0008, PQP-0109): with a field left
+    /// out, a nested struct's too, or a lane of its commitment at q or above, `Argument`, never a digest over a zero.
+    #[test]
+    fn envelope_form_through_the_door() {
+        let t = rows("typed.json");
+        let r = list(&t, "signed")
+            .iter()
+            .find(|r| r["struct"] == "UAPqzPoolDepositHidden")
+            .unwrap();
+        let ask = |m: &Value| {
+            let q = json!({"struct": r["struct"], "domain": r["domain"], "message": m});
+            free("poolTypedData", &q)
+        };
+        let m = &r["value"];
+        for at in ["", "/args", "/args/openingTo", "/commitment", "/delivery"] {
+            let of = m.pointer(at).unwrap().as_object().unwrap();
+            for k in of.keys() {
+                let mut less = m.clone();
+                let o = less.pointer_mut(at).unwrap().as_object_mut().unwrap();
+                o.remove(k);
+                let e = ask(&less).err();
+                assert_eq!(e, Some(Error::Argument), "left out: {at}/{k}");
+            }
+        }
+        let q = pqz_ffi::stmt::Q;
+        for w in ["w0", "w1"] {
+            for lane in 0..4 {
+                let with = |x: u64| {
+                    let mut v = m.clone();
+                    let mut word = [0u8; 32];
+                    word[8 * lane..][..8].copy_from_slice(&x.to_be_bytes());
+                    v["commitment"][w] = json!(hx(&word));
+                    ask(&v).err()
+                };
+                assert_eq!(with(q), Some(Error::Argument), "{w}, lane {lane} = q");
+                assert_eq!(with(q - 1), None, "{w}, lane {lane} = q - 1");
+            }
+        }
+        assert_eq!(ask(m).unwrap()["digest"], r["digest"], "control");
+    }
+
     /// The typed rows through the door: every struct of `typed.json`, `auth.json` and `typed-signer.json`.
     #[test]
     fn typed_rows_through_the_door() {
