@@ -629,6 +629,11 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
     the words in force at the read, which a later change, also one later in the landing's block, has replaced.
     A seller that has state only is told the class id and that the terms of the landing were not read; nothing
     is reported as matching from the words in force at the read.
+    **Changed (owner 2026-12-27; SPECIFIED, nothing built):** the words of the landing stay in state by version,
+    the payment records its versions, and the reader and the match take them from there
+    ([PFS-0011](2026-12-27-payment-from-state.md#PFS-0011),
+    [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)); the reader finds the payment from the payee's pending slots,
+    the event only an aid ([PFS-0005](2026-12-27-payment-from-state.md#PFS-0005)).
   - *The match,* the mapping rule above applied to that one class and those words: a rate invoice matches when
     the words are exactly the rate `tax_rate_ppm`; an amount invoice matches when the opened `N` is the
     invoice's price and the words admit `(N, T)` for the invoice's `T`. A request with neither field states no
@@ -1554,6 +1559,14 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
   debit header and the rule block (640 B on every other op; the field is `bytes`, the event does not change). The
   block's tax and fee words and `minAmt` (word 7) are the token's state at landing, which a later change of a class, of `minAmt` or of a floor replaces,
   and the blob keeps only `taxClass`. A reader tells the two header lengths by the op tag (word 0).
+- **Changed (owner 2026-12-27; SPECIFIED, nothing built).** A payment is found from contract state
+  ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). Every blob a pending slot can name gains an origin before its
+  count byte, so each payee reaches the payment's reference, sender and counter from its slot
+  ([PFS-0003](2026-12-27-payment-from-state.md#PFS-0003), [PFS-0004](2026-12-27-payment-from-state.md#PFS-0004)); the
+  entry's pointer word records the versions of the terms the payment was proven against, and the terms' words of the
+  rebuild below come from state ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010) to
+  [PFS-0012](2026-12-27-payment-from-state.md#PFS-0012)). `R` does not change. Until that is built this rule describes
+  the contract.
 - **Rebuilding a past taxed statement: the complete inputs.** It is CTR-PQZ-0035's rebuild of a debit with the
   block added; nothing else is needed, and nothing less is enough:
   1. **Header and block** (32 words). `LOG`: the event's `header`. `NONE`: rebuilt as CTR-PQZ-0035 rebuilds a

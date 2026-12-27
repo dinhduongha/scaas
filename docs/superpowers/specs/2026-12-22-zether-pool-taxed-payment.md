@@ -1235,7 +1235,9 @@ seller, and the uniform page-driven reads stay for the scan and the recovery of 
 live class and the invoice is off chain (Z-R17 of part 1; it replaces what P1 ruled); the legs share one `s`, equal accounts and equal keys refused (was P3); **the split
 memo is readable by every holder of the note's `nsec`**, under `CREATOR` also by whoever holds that note's `ρ`,
 the same readers as `w`, and the envelope is not (was P2); the credit seats (R22 of the PQZ spec) and the words of
-an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1); the
+an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1; Z-R13 reversed
+by the owner on 2026-12-27: the pool's tax record names the versions,
+[PFS-0011](2026-12-27-payment-from-state.md#PFS-0011), SPECIFIED); the
 mapping's bit 34, `minAmt` under bit 23 and the two member routes of `ua-rs` (Z-R10, Z-R11, Z-R14 of part 1); no
 form removed for a chain's gas limit.
 
