@@ -236,8 +236,23 @@ fn tuple(parts: &[Part]) -> Vec<u8> {
 }
 
 /// `abi.encode(PqzVerifyRequestWire)` of the request `r` whose `<Args>` is `args`, and its `requestId` (VS-0002: the same bytes, the
-/// authentication empty).
-fn wire(r: Request, args: Part) -> (Vec<u8>, B256) {
+/// authentication empty). Refused: a field of `op` that the entry does not name and that these bytes would drop, another version, and any
+/// authentication but the entry's own, a single key's (the fixture's only form).
+fn wire(r: Request, args: Part) -> Result<(Vec<u8>, B256), String> {
+    let debit = PAYMENTS.contains(&&*r.op.entry);
+    let beside = r.op.amount.is_some() || r.op.recipient.is_some() || r.op.unwrap.is_some();
+    if r.v != 1 || beside || r.op.binding.is_some() != debit {
+        return Err(format!("op, v: not a request of {}", r.op.entry));
+    }
+    let single = |s: &SigJson| s.members.is_empty() && !s.signature.is_empty();
+    let one = match (&r.pqz_auth, &r.pool_auth, &r.request_sig) {
+        (Some(s), None, None) => debit && single(s),
+        (None, None, Some(s)) => !debit && single(s),
+        _ => false,
+    };
+    if !one {
+        return Err(format!("not the one signature of {}", r.op.entry));
+    }
     let unwrap = Part::Static(vec![0; 4 * 32]);
     let op = Part::Dynamic(tuple(&[
         dynamic(&r.op.entry),
@@ -248,13 +263,10 @@ fn wire(r: Request, args: Part) -> (Vec<u8>, B256) {
         unwrap,
     ]));
     let sig = |s: Option<SigJson>| {
-        let s = s.map(|s| {
-            assert!(s.members.is_empty(), "a single key's here");
-            Sig {
-                keyData: s.key_data,
-                signature: s.signature,
-                members: vec![],
-            }
+        let s = s.map(|s| Sig {
+            keyData: s.key_data,
+            signature: s.signature,
+            members: vec![],
         });
         dynamic(&s.unwrap_or_default())
     };
@@ -277,14 +289,14 @@ fn wire(r: Request, args: Part) -> (Vec<u8>, B256) {
     let id = keccak256(whole(&parts));
     parts.truncate(bare);
     parts.extend([sig(r.pqz_auth), sig(None), sig(r.request_sig)]);
-    (whole(&parts), id)
+    Ok((whole(&parts), id))
 }
 
 /// A taxed pool payment's request in ABI and its `requestId`.
 pub fn pay_with_tax(body: &Value) -> Result<(Vec<u8>, B256), String> {
     let r = request(body)?;
     let args = PayWithTaxArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
-    Ok(wire(r, dynamic(&args)))
+    wire(r, dynamic(&args))
 }
 
 /// A step 2's request in ABI and its `requestId`.
@@ -292,7 +304,7 @@ pub fn note_in(body: &Value) -> Result<(Vec<u8>, B256), String> {
     let r = request(body)?;
     let args = NoteInArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
     // every field static: no offset
-    Ok(wire(r, Part::Static(args.abi_encode())))
+    wire(r, Part::Static(args.abi_encode()))
 }
 
 /// The integers of a payment's arguments of 64 bits and more, decimal strings here and never numbers (VS-0007): the `uint64`s, which the
@@ -354,7 +366,7 @@ pub fn payment(body: &Value) -> Result<(Vec<u8>, B256), String> {
         return Err("op: the auditor, binding".into());
     };
     let args = tuple(&[t, Part::Static(ua.to_vec()), word(version), word(check)]);
-    Ok(wire(r, Part::Dynamic(args)))
+    wire(r, Part::Dynamic(args))
 }
 
 /// VS-0010's outcomes.
@@ -581,6 +593,47 @@ mod tests {
                 let mut x = r["request"].clone();
                 *x.pointer_mut(at).unwrap() = v;
                 assert!(payment(&x).is_err(), "op {}: {at}", r["op"]);
+            }
+        }
+    }
+
+    /// What these bytes have no place for is refused, never dropped; an authentication they cannot hold is an error, no panic.
+    #[test]
+    fn payment_with_another_field_or_signature_is_bad_request() {
+        for r in rows() {
+            let q = &r["request"];
+            let changed = |f: &dyn Fn(&mut Value)| {
+                let mut x = q.clone();
+                f(&mut x);
+                payment(&x).is_err()
+            };
+            let word = json!(B256::repeat_byte(7));
+            let sig = &q["pqzAuth"];
+            for (what, f) in [
+                (
+                    "amount",
+                    &(|x: &mut Value| x["op"]["amount"] = "1".into()) as &dyn Fn(&mut Value),
+                ),
+                ("recipient", &|x| x["op"]["recipient"] = word.clone()),
+                ("unwrap", &|x| x["op"]["unwrap"] = json!({})),
+                ("no binding", &|x| {
+                    drop(x["op"].as_object_mut().unwrap().remove("binding"))
+                }),
+                ("version", &|x| x["v"] = 2.into()),
+                ("no signature", &|x| {
+                    drop(x.as_object_mut().unwrap().remove("pqzAuth"))
+                }),
+                ("an empty one", &|x| x["pqzAuth"]["signature"] = "0x".into()),
+                ("members", &|x| {
+                    x["pqzAuth"]["members"] = json!([{"index": 0}])
+                }),
+                ("another's", &|x| {
+                    x["requestSig"] = sig.clone();
+                    x.as_object_mut().unwrap().remove("pqzAuth");
+                }),
+                ("two", &|x| x["poolAuth"] = sig.clone()),
+            ] {
+                assert!(changed(f), "op {}: {what}", r["op"]);
             }
         }
     }
