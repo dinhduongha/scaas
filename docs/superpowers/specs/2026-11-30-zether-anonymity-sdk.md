@@ -418,8 +418,13 @@ to do, and the rule below ends it for every entry.
   so its review says that this gateway can tie its client to the own account's attempt. A taxed payment's retry is its
   two calls under the same payment id with the own account chosen; a hidden deposit's next attempt is a new call, as
   the status above has it.
-- **`resend`** of an own-account attempt is the same bytes from the same or another own account, each on the
-  confirmation that names the account sending. A withdraw, a taxed payment or a hidden deposit built for the own
+- **`resend`** of an own-account attempt is the same bytes from the same or another own account. Another own account
+  sends on the confirmation that names it (`Op::resend_linked`). The account that already sent a withdraw built for a
+  gateway is asked nothing a second time: the link was confirmed for that account at its first send
+  (`Op::submit_linked`), and a resend ties no other account to the withdrawal, so the generic `Op::resend` sends it; a
+  confirmation given with it is still checked, and one that names another account is `ConfirmationMissing` (controller
+  call 2026-12-27; owner: no, the owner may override; BUILT, `pool_door::resent_by`, test
+  `self_relay_holds_its_gateway_while_it_may_land`). A withdraw, a taxed payment or a hidden deposit built for the own
   account is never posted to a gateway (`Argument`, as every entry built for no gateway): a gateway's attempt is a
   rebuild. The three fee-0 entries keep CLI-SDK-0009's `resend` to a gateway that lists them. A withdraw built for a
   gateway and sent by the own account stays as built; its review says that the fee still goes to that relayer.
