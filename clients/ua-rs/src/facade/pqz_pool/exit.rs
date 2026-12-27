@@ -144,9 +144,10 @@ impl PqzPoolSpend {
     /// Nothing derived, encrypted or proved on: `Argument` for reads not agreed, another token, a position at or above the
     /// leaf count, a payout 1 or 2 not built by the depositor itself, a credit to another UA or to a key off its record, a
     /// cooperative exit whose shown depositor is not the record's; then, once the note is opened, for a note its source does not
-    /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit whose shown value
-    /// is not the note's, a received note whose line fails the payee's check ([`PqzPoolLineWords`]; `PqzSinkCreditNeeded` where it
-    /// was not given), a head of another owner's note (`poolRecover`) but by its own depositor under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
+    /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit or a credit whose
+    /// shown value is not the note's, a received note whose line fails the payee's check ([`PqzPoolLineWords`];
+    /// `PqzSinkCreditNeeded` where it was not given), a head of another owner's note (`poolRecover`) but by its own depositor
+    /// under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_ragequit;
     /// ```
