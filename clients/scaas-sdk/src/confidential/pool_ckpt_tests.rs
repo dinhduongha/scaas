@@ -792,7 +792,7 @@ async fn checkpoint_survives_store_failure() {
 /// the checkpoint's publication; then the anchor write fails after the manifest is published: the new revision stands,
 /// and after the same-session retry, before any reopen or other write, the file anchor matches the surviving manifest
 /// (CLI-UPR-0028).
-#[cfg(feature = "user-profile")]
+#[cfg(feature = "test-hooks")]
 #[tokio::test(flavor = "multi_thread")]
 async fn checkpoint_survives_profile_failure() {
     use scaas_profile::{Core, CoreOpen, Head, PoolTree, ProfilePart};
