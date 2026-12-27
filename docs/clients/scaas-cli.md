@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 21 there are 475
+`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 22 there are 484
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -78,15 +78,15 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (153 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (159 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (63 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (64 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (259 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  (261 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`) goes
@@ -111,6 +111,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   submit` of one is `ConfirmationMissing`). A later attempt (`confidential zether-anon-withdraw-next`, `op revise`) runs in a
   session that opened the pool (`zether-anon-scan`) and loaded the reference string, else `WalletLocked` or `PoolTranscript`;
   a no there prints the operation as it stands.
+- **An auditor's commands** ([ABS-0012](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0012),
+  [ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016)): `confidential zether-payment-auditors` says from public
+  words, with no seed open, whom a payment would name; `admin sign-zether-auditor-list-consent` and the holder's `admin
+  ua-enrol-auditor-key`, `ua-enable-auditor`, `ua-disable-auditor`, `ua-set-ua-auditor`, `ua-set-ua-auditor-group` and
+  `ua-set-group-auditor` keep a token's list; `confidential zether-audit-read` opens one balance entry by its place, and
+  `zether-anon-audit-scan` the pool's records. A leg whose copy did not open has `"amount": null`, never a 0.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the

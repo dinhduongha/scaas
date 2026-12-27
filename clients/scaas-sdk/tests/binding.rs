@@ -215,7 +215,19 @@ fn every_typed_entry_point_is_listed() {
         .collect();
     let eps = entry_points();
     assert!(eps.len() > 60, "control: the table is read ({})", eps.len());
-    let later = |f: &str| ZETHER_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
+    // the auditor list's six macro-made calls (ABS-0012): their binding rows are L6 Task 13's
+    let list = [
+        "admin_ua_enrol_auditor_key",
+        "admin_ua_enable_auditor",
+        "admin_ua_disable_auditor",
+        "admin_ua_set_ua_auditor",
+        "admin_ua_set_ua_auditor_group",
+        "admin_ua_set_group_auditor",
+    ];
+    assert!(list
+        .iter()
+        .all(|f| eps.contains(*f) && !listed.contains(*f)));
+    let later = |f: &str| list.contains(&f) || ZETHER_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
     let missing: Vec<_> = eps.difference(&listed).filter(|f| !later(f)).collect();
     assert!(
         missing.is_empty(),

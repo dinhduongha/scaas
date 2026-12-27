@@ -483,7 +483,7 @@ A token without a list resolves to its shared auditor.
   random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
-  `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
+  `sign_zether_auditor_list_consent`. Their binding rows, and `zether_payment_auditors`'s, are PLANNED.
 
 **The Zether payment with a hidden tax** (BUILT, UNAUDITED; [CTR-ZTH-0054](../decisions/CTR-ZTH-0054.md), rules ZTX-0003 to
 ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md); plan Tasks Z20 to Z22;

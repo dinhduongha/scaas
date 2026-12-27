@@ -40,7 +40,7 @@ fn line(v: &Value, root: u64) -> Value {
 }
 
 /// What the chain was asked since the last call, each request without its id, in one order.
-fn requests(w: &World) -> Vec<String> {
+pub fn requests(w: &World) -> Vec<String> {
     let sent = std::mem::take(&mut w.chain.lock().unwrap().requests);
     let mut all = vec![];
     for r in sent {
