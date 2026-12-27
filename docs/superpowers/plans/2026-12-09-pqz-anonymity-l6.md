@@ -425,8 +425,8 @@ joins them, and one agent makes the commit on the round's branch; the lanes star
     review of 2026-12-28: a call whose `prepare` proves takes the choice in its request, and the path alone carries it
     for the public deposit and the ASP's root; the review's lines (a deposit and its withdrawal tied through one
     account, an attempt that may still land) hold for both pools and the Zether pool's display moves in Task 27;
-    CLI-SDK-0042's check before the scan is built for a first spend of this pool on both paths; Task 27 runs before
-    Task 25.
+    CLI-SDK-0042's check comes before the pages for every entry of this pool whose `prepare` reads them, on both
+    paths, and an owed entry that no longer fits is refused by name and stays owed; Task 27 runs before Task 25.
 14. **A landed link proved again** (2026-12-28; PFS-0030's replacement, the withdrawer's side; Tasks 28 and 29): the
     call is for an `OFFCHAIN` token alone; its `PqzPoolLinkOpen` carries a last block of 0, so the item can never
     land; its output is an export of the auditor's kept evidence; `n` is never searched for where the scan holds no
@@ -817,10 +817,12 @@ What the first spend owes, the auditor link and then step B, is `pqz_anon_withdr
 by the next relayer, by anyone who has its bytes, or by an account the person names; it answers `Landed`, `Waits`, an
 operation to send, or that the fee the first spend fixed is below every relayer's quote, with the exits it lists. That
 last answer is the state "committed fee below every quote": printed by its name with the listed exits, and an exit is
-taken only by the user's own run of the command that names it. The self-relay is its own pair of calls: `Op::submit`
-and `Op::resend` of a withdraw the user's own account sends are `ConfirmationMissing`; `Op::submit_linked` and
-`Op::resend_linked` take the payer the display showed beside the withdrawal (`ConfirmationMissing` for none or for
-another account; `Argument` for an operation that is no pool withdraw). Required: the link's choice, in the carrier
+taken only by the user's own run of the command that names it. The self-relay's confirmation is an input of
+the prepare (as built at `2977dd645`): a withdraw built for the user's own account names it in the carrier with the
+link's answer (`ConfirmationMissing` without it, nothing proved) and is sent by `Op::submit`; a continuation at
+`relayer = 0` goes from the person's own account only through `Op::submit_linked`, whose confirmation names that
+account (`ConfirmationMissing` for none or for another; `Argument` for an operation that is no pool entry); the linked
+resend is Task 27's for this pool. Required: the link's choice, in the carrier
 and in an owed step, is set from the answer to the prompt that prints the link, and from nothing else; the commands of
 the two linked calls print the payer's address beside the withdrawal, ask, and pass that printed address and no other;
 the one-shot withdraw whose carrier is the user's own account ends in the linked submit after that prompt, never in
@@ -1588,7 +1590,8 @@ plan's text and the SDK as merged is a row for the controller, not a change made
   with the test that reads `N`, `T` and a hidden `F`.
 - The taxed payout takes the own account as Task 27 built the rule: its step A is a first spend, its taxed step B goes
   with no fee leg, the choice is in the request and confirmed before the scan. The spec's test (1) for a taxed payout
-  and the mutant `own-account-pays-a-fee` on its step B run here.
+  and the mutant `own-account-pays-a-fee` on its step B run here, and the gas check before the pages for its step A
+  and its taxed step B, each with its test and its mutant.
 
 **Waits for:** Task 27 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
 round's base. Where they are not there this task waits, and with it Task 26's `T26-2` and lane B's Task 13, which
@@ -1608,7 +1611,9 @@ review's lines the Zether pool's files that build an own-account review (`src/co
 Zether pool too: its tests stay green, and nothing of its rule moves here but those lines.
 
 **Ruling.** The spec's paragraph ["The own account"](../specs/2026-11-30-pqz-anonymity-sdk.md#own-account) is this
-task's contract: its table says what moves, its ten tests and its mutants are this task's, at the SDK. Read at
+task's contract, with the paragraph after it,
+["The gas check before the pages"](../specs/2026-11-30-pqz-anonymity-sdk.md#gas-before-pages): their tables say what
+moves, their tests and mutants are this task's, at the SDK. Read at
 `2977dd645`, the code differs from it in these places:
 
 1. `Auto`'s payer sends step 1 where the chain profile lists no gateway, and step 2, the public deposit, the ragequit
@@ -1621,9 +1626,9 @@ task's contract: its table says what moves, its ten tests and its mutants are th
 4. A first spend refuses a missing display only after its scan (`pqz_pool/spend.rs`).
 5. The linked `resend` is the Zether pool's alone, and the generic `Op::resend` moves step 2, a public deposit, a
    ragequit and an ASP's root from a gateway to a payer's account with no question.
-6. CLI-SDK-0042's check before the scan is not built for a first spend of this pool on any path: no call of
-   `Reads::fits` under `pqz_pool/`; `Fit::takes` comes after the scan, answers `NoFittingPath` and passes a token with
-   no verifier side.
+6. CLI-SDK-0042's check before the pages is built for no entry of this pool, on any path: no call of `Reads::fits`
+   under `pqz_pool/`; the spec's table says, entry by entry, where today's check stands (`Fit::takes`, `fit.exit`:
+   after the scan or the notes, mostly on an `OFFCHAIN` token alone, none in the holder's half).
 7. The ragequit and step 2 have no field for the choice: the ragequit proves in its `prepare` and answers
    `SubmitPathNone` at the submit.
 8. The own-account review has two builders: `pool_door::Way::lines` for the Zether pool, a `self-relay` line of its
@@ -1648,11 +1653,12 @@ task's contract: its table says what moves, its ten tests and its mutants are th
   still land with that attempt's last block, and on an `OFFCHAIN` token the verifier service. The Zether pool's
   reviews gain them in this task, through the same builder where the code allows it (`pool_door::Way::lines` today);
   where it does not, the reason is in the task's record.
-- **CLI-SDK-0042 before the scan** for a first spend, on the gateway path and on the own account's: the row of the
-  entry's shape held to the cap before the scan opens anything, `GasAboveTxCap`, zero proofs, the pool's pages not
-  read. This is the one thing that moves on the gateway path. Step 0 reads the pool's other proving calls (the
-  ragequit, what a spend owes, step 2) against the rule: a departure there is a row for the controller, not built
-  here.
+- **The gas check before the pages,** as the spec's paragraph has it, for a first spend, the ragequit, both halves of
+  a cooperative exit, what a spend owes and step 2, on a gateway's path and on the own account's: `GasAboveTxCap`,
+  zero proofs, nothing opened. The row's shape from the request, the key and the token's words read before the pages;
+  the owed step from the public record in the committed pages or the wallet's own row; never a note, never a read
+  keyed by a nullifier or a deposit number. An owed link, step B or step 2 refused so stays owed and the refusal says
+  it. This is the one thing that moves on a gateway's path.
 - **What is built does not move for a first spend** (`relayer` the account, `fee = 0`) nor for what it owes. Step 1
   goes at an envelope fee of 0 with nothing bound; the taxed payout is Task 25's, which follows this task.
 - **An own-account entry on another path** is `Argument` at the quote and at the submit alike; for every pool entry
@@ -1662,21 +1668,25 @@ task's contract: its table says what moves, its ten tests and its mutants are th
 - **A record or call that moves** in the public surface is lane B's row (Task 13): named in the task's record, not
   written here. A call made public enters `PQZ_POOL_UNTIL_L6` as Part E's frame has it.
 
-- [ ] **Step 0:** read the pool's proving calls against CLI-SDK-0042 and the review builders of both pools; record
-  what is reused. A departure outside the eight above is a row for the controller.
+- [ ] **Step 0:** read the review builders of both pools and, for each row of the gas table, the reads its shape
+  needs; record what is reused. A row whose shape needs a word the spec does not name, and any departure outside the
+  eight above, is a row for the controller.
 - [ ] **Step 1: tests,** red first: the spec's (1) to (8) and (10) on the SDK tests' fake chain with a `PRECOMPILE`
   token, (1) without the taxed payout, which is Task 25's; (5) and (10) for the Zether pool too; (9) runs with Task
   16's `OFFCHAIN` steps and is recorded as waiting where they are not in the round. Red: `Auto` with a payer sends
   each of the five entries; a hidden deposit names a payer and step 1 goes out with no choice; an own-account withdraw
   without its display is refused after the pool's pages were read; a ragequit given to a gateway is resent by a
-  payer's account unasked; a first spend above the cap is refused after its scan.
+  payer's account unasked; each of the five kinds above the cap is refused only after its scan or its notes, or not at
+  all. The gas paragraph's tests, per kind, on both paths.
 - [ ] **Steps 2–4:** the code; green, the Zether pool's own-account tests among them (those that read a review move
   with its new lines, old → new in the commit); G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=27`), the spec's, one change each: `own-account-by-auto`,
   `own-account-after-none`, `step-two-payer-unchosen`, `own-account-link-not-asked`, `own-account-link-after-scan`,
   `own-account-reads-an-announce`, `own-account-pays-a-fee`, `first-spend-at-relayer-zero`, `own-account-quote-only`,
   `proof-before-path-none`, `own-account-resend-not-asked`, `own-account-next-review-silent`,
-  `own-account-review-without-the-tie`, `first-spend-gas-after-scan`, each killed by its test.
+  `own-account-review-without-the-tie`; the gas paragraph's, one a kind: `gas-after-scan-first-spend`,
+  `gas-after-scan-ragequit`, `gas-after-scan-ragequit-sign`, `gas-after-scan-ragequit-prove`, `gas-after-notes-owed`,
+  `gas-after-credit-step-two`, `owed-dropped-on-gas`; each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T27: the own account sends every pool entry`.
 
 **Closes:** the spec's paragraph at the SDK, the taxed payout's part with Task 25; its commands are Task 29's. **Waits
@@ -1728,7 +1738,10 @@ over the record's own words.
   `link-proof-current-key`, `link-proof-ciphertext-unchecked`, `link-proof-before-landing`, `link-proof-searches-n`,
   `link-proof-on-view-handle`, `link-proof-fixed-randomness`, `link-proof-read-by-nullifier`, each killed by its
   test.
-- [ ] **Step 6: Commit** `pqz-pool L6 T28: a landed link proved again`.
+- [ ] **Step 6: Commits,** each test a commit of its own, in this lane (controller call 2026-12-28): `pqz-pool L6
+  T28-0: a pool link's last block of 0 is expired` (the forge test), `T28-1: the prover's hedge over two context
+  words` (the test under `pqzh/ligero/tests/`), then `T28: a landed link proved again`. The two tests pin built code
+  and do not wait for Tasks E1 to E3: they go first, also where the call does not run in the round.
 
 **Waits for:** Task 27 (one lane; not Task 25, which it passes where that one waits). And, whole, for the
 [payment-from-state plan](2026-12-27-payment-from-state.md)'s Tasks E1, E2 and E3 in the round's base: the record's

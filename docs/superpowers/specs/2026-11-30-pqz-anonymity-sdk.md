@@ -861,12 +861,10 @@ every entry (ZAP's exception for a signer that is the account itself has no case
   entry built for the own account is never posted to a gateway and never quoted on another path: `Argument`. As built
   at `2977dd645`: `Op::resend_linked` refuses a PQZ row, and the generic `Op::resend` moves step 2, a public deposit,
   a ragequit and an ASP's root from a gateway to a payer's account with no question.
-- **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds on the row of the entry's shape before the scan opens
-  anything, on the own-account path as on a gateway's. As built at `2977dd645` it holds on neither for a first spend
-  of this pool: no call of `Reads::fits` stands under `pqz_pool/`, and the one early check (`Fit::takes`) comes after
-  the scan, answers `NoFittingPath` and passes a token with no verifier side. Task 27 builds it for both paths. Then
-  the own account's quote decides as for every self-relay (CLI-SDK-0009): the two caps with the margin, `FeeAboveCap`,
-  `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
+- **Gas.** [CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) holds before the scan opens anything, on the own-account
+  path as on a gateway's: ["The gas check before the pages"](#gas-before-pages) below says for each entry where its
+  row comes from and what is built. Then the own account's quote decides as for every self-relay (CLI-SDK-0009): the
+  two caps with the margin, `FeeAboveCap`, `PayerDelegated`, and with no figure `GasUnquoted`, zero sends.
 - **The quote and the submit agree** for every pool entry and every path: what the quote prices the submit takes, and
   what the submit refuses the quote refuses under the same name.
 - **What a consumer of `Auto { payer }` changes.** Where a gateway takes the entry, nothing. Where none does, the
@@ -900,18 +898,51 @@ failed, the operation landed once; past that block at a final block the review h
 sent, and without it `ConfirmationMissing`; a ragequit and a step 2 first given to a gateway, then resent on the
 own-account path: by the generic `resend` `ConfirmationMissing` and zero sends, by the linked one on its confirmation
 sent; an own-account entry to a gateway: `Argument`, zero posts. (7) Every pool entry on each path: the quote and the
-submit answer alike. (8) No row and no figure: `GasUnquoted`, zero sends; a first spend whose row is above a cap, on
-each path: `GasAboveTxCap` before the scan. (9) With the `OFFCHAIN` steps (the L6 plan's Task 16; at `2977dd645` a
-first spend on an `OFFCHAIN` token is `VerdictRefused` whoever carries it, `spend::verdict`): an own-account withdraw
-to another party's account, its verdict request signed by the account, lands, and its review names the verifier
-service. (10) In each pool every own-account review holds the general line; with a recorded deposit sent by the
-account it names that deposit, and its trace holds no request made for that line. Mutants, one change each: the own
-account taken where `SubmitPath::Auto` names a payer; taken after `SubmitPathNone`; a hidden deposit's payer counted
-as step 2's path unchosen; the confirmation not asked, or asked after the scan; an announce read on the own-account
-path; a relayer's fee above 0 in an own-account first spend or in step 1's envelope; a first spend built at `relayer =
-0`; the quote accepting what the submit refuses; a proof made where the answer is `SubmitPathNone`; the generic
-`resend` taking an entry from a gateway to the own account unasked; the lines of an attempt that may still land
-dropped; the line on a deposit and its withdrawal dropped; a first spend's gas check after the scan.
+submit answer alike. (8) No row and no figure: `GasUnquoted`, zero sends; the tests of "The gas check before the
+pages" run on the own account's path as on a gateway's. (9) With the `OFFCHAIN` steps (the L6 plan's Task 16; at
+`2977dd645` a first spend on an `OFFCHAIN` token is `VerdictRefused` whoever carries it, `spend::verdict`): an
+own-account withdraw to another party's account, its verdict request signed by the account, lands, and its review
+names the verifier service. (10) In each pool every own-account review holds the general line; with a recorded deposit
+sent by the account it names that deposit, and its trace holds no request made for that line. Mutants, one change
+each: the own account taken where `SubmitPath::Auto` names a payer; taken after `SubmitPathNone`; a hidden deposit's
+payer counted as step 2's path unchosen; the confirmation not asked, or asked after the scan; an announce read on the
+own-account path; a relayer's fee above 0 in an own-account first spend or in step 1's envelope; a first spend built
+at `relayer = 0`; the quote accepting what the submit refuses; a proof made where the answer is `SubmitPathNone`; the
+generic `resend` taking an entry from a gateway to the own account unasked; the lines of an attempt that may still
+land dropped; the line on a deposit and its withdrawal dropped.
+
+<a id="gas-before-pages"></a>**The gas check before the pages** ([CLI-SDK-0042](../../decisions/CLI-SDK-0042.md) in
+this pool: one rule for every entry whose `prepare` reads the pool's pages, on a gateway's path and on the own
+account's; controller call 2026-12-28; owner: no, the owner may override; **SPECIFIED**, the
+[L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md)'s Task 27). Before the scan opens anything, before a note or a
+credit is read and before the proof, `prepare` holds the gas row of
+the entry's shape to the cap: `GasAboveTxCap`, zero proofs, nothing opened. Without a row nothing is refused here and
+the quote decides, as CLI-SDK-0042 has it. The shape comes from the request, the signing key and the token's own
+words, read from the token before the pages: never from a note, and never by a read keyed by a nullifier or a deposit
+number of the wallet's own (the **Privacy** rule of PQP-0092). A landed link proved again makes no transaction and has
+no row.
+
+| Entry | Its row's shape comes from | As built at `2977dd645` |
+|---|---|---|
+| a first spend and its next attempt | the payout in the request with the token's `poolWithdrawForm()`; the delivery; the token's mode words | the form and the head read's mode words (association, ragequit, link, auditor, opening) come after the scan, since that read takes the kept leaf count; the one check, `Fit::takes`, is after the scan, answers `NoFittingPath` and passes a token with no verifier side |
+| the ragequit; the depositor's half of a cooperative exit | the payout in the request (public or hidden), the signing key's kind, the token's mode words | `fit.exit` after the scan; the depositor's half on an `OFFCHAIN` token alone |
+| the holder's half of a cooperative exit | as the ragequit's, but its signer is the depositor, whom only the pages name: before the scan the row at the shortest signature a holder's key can have, so it is refused only where no depositor could send it; the depositor's half then holds its own kind | no check |
+| what a spend owes: the link, step B | which of the two the record owes: from the nullifier's public record in the committed pages or, while the first spend is not in them, from the wallet's own row of that spend; then the token's mode words. The call runs no scan; the check is before any note is read | `Fit::takes` on an `OFFCHAIN` token alone, after the wallet's notes were read |
+| step 2 | one shape; the token's mode words. The call runs no scan; the check is before the credit is opened | `Fit::takes` on an `OFFCHAIN` token alone |
+
+**An entry already owed stays owed.** A link, a step B or a step 2 whose row no longer fits is refused by
+`GasAboveTxCap`, and the refusal says that the step stays owed: no record, no kept operation and no pending credit is
+dropped, `pqz_anon_withdraw_owed` and `pqz_anon_deposit_complete` answer it again, and it goes once its row fits.
+
+**Tests** (required properties; a `PRECOMPILE` token; an entry that is sent, on a gateway's path and on the own
+account's). For each of the five rows, the cap lowered under the row's figure: `GasAboveTxCap`, zero proofs, the calls
+that open a note or a credit counted at zero and, for the kinds that scan, no page request in the trace; a figure
+equal to the cap proves (the control). The holder's half: refused where the shortest signature's row is above the cap,
+proved where only a longer kind's is. An owed link, an owed step B and a pending step 2 refused so are answered again
+by their calls and land after the cap is raised; the refusal's detail says the step stays owed. The check's own reads
+are the token's words alone: no read keyed by a nullifier or by a deposit number. Mutants, one change each: the check
+after the scan in a first spend, in the ragequit, in the depositor's half and in the holder's half; after the notes
+are read in the owed call; after the credit is opened in step 2; an owed step dropped on the refusal.
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
 
