@@ -1438,11 +1438,17 @@ public protocol AdminProtocol: AnyObject, Sendable {
     
     func adminUaDeprecateToken(req: UaDeprecateToken) async throws  -> Prepared
     
+    func adminUaDisableAuditor(req: UaDisableAuditor) async throws  -> Prepared
+    
     func adminUaDisableFeature(req: UaDisableFeature) async throws  -> Prepared
     
     func adminUaDisableWrap(req: UaDisableWrap) async throws  -> Prepared
     
+    func adminUaEnableAuditor(req: UaEnableAuditor) async throws  -> Prepared
+    
     func adminUaEnableFeature(req: UaEnableFeature) async throws  -> Prepared
+    
+    func adminUaEnrolAuditorKey(req: UaEnrolAuditorKey) async throws  -> Prepared
     
     func adminUaExecuteRate(req: UaExecuteRate) async throws  -> Prepared
     
@@ -1516,6 +1522,8 @@ public protocol AdminProtocol: AnyObject, Sendable {
     
     func adminUaSetGrant(req: UaSetGrant) async throws  -> Prepared
     
+    func adminUaSetGroupAuditor(req: UaSetGroupAuditor) async throws  -> Prepared
+    
     func adminUaSetKycProvider(req: UaSetKycProvider) async throws  -> Prepared
     
     func adminUaSetListedOnly(req: UaSetListedOnly) async throws  -> Prepared
@@ -1535,6 +1543,10 @@ public protocol AdminProtocol: AnyObject, Sendable {
     func adminUaSetTaxRecipient(req: UaSetTaxRecipient) async throws  -> Prepared
     
     func adminUaSetTokenKindEnabled(req: UaSetTokenKindEnabled) async throws  -> Prepared
+    
+    func adminUaSetUaAuditor(req: UaSetUaAuditor) async throws  -> Prepared
+    
+    func adminUaSetUaAuditorGroup(req: UaSetUaAuditorGroup) async throws  -> Prepared
     
     func adminUaSetVerifierFee(req: UaSetVerifierFee) async throws  -> Prepared
     
@@ -1562,6 +1574,12 @@ public protocol AdminProtocol: AnyObject, Sendable {
     func signRescueVault(req: RescueVault) async throws  -> SignedRescue
     
     func signZetherAuditorConsent(req: AuditorConsent) async throws  -> String
+    
+    func signZetherAuditorListConsent(req: AuditorListConsent) async throws  -> String
+    
+    func zetherAnonExclude(req: ZetherAnonExclude) async throws  -> AnonExclusion
+    
+    func zetherAnonSetAspRoot(req: ZetherAnonSetAspRoot) async throws  -> Prepared
     
 }
 /**
@@ -1858,6 +1876,23 @@ open func adminUaDeprecateToken(req: UaDeprecateToken)async throws  -> Prepared 
         )
 }
     
+open func adminUaDisableAuditor(req: UaDisableAuditor)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_disable_auditor(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaDisableAuditor_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func adminUaDisableFeature(req: UaDisableFeature)async throws  -> Prepared  {
     return
         try  await uniffiRustCallAsync(
@@ -1892,6 +1927,23 @@ open func adminUaDisableWrap(req: UaDisableWrap)async throws  -> Prepared  {
         )
 }
     
+open func adminUaEnableAuditor(req: UaEnableAuditor)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_auditor(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaEnableAuditor_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func adminUaEnableFeature(req: UaEnableFeature)async throws  -> Prepared  {
     return
         try  await uniffiRustCallAsync(
@@ -1899,6 +1951,23 @@ open func adminUaEnableFeature(req: UaEnableFeature)async throws  -> Prepared  {
                 uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_feature(
                     self.uniffiCloneHandle(),
                     FfiConverterTypeUaEnableFeature_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func adminUaEnrolAuditorKey(req: UaEnrolAuditorKey)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_enrol_auditor_key(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaEnrolAuditorKey_lower(req)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
@@ -2521,6 +2590,23 @@ open func adminUaSetGrant(req: UaSetGrant)async throws  -> Prepared  {
         )
 }
     
+open func adminUaSetGroupAuditor(req: UaSetGroupAuditor)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_set_group_auditor(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaSetGroupAuditor_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func adminUaSetKycProvider(req: UaSetKycProvider)async throws  -> Prepared  {
     return
         try  await uniffiRustCallAsync(
@@ -2681,6 +2767,40 @@ open func adminUaSetTokenKindEnabled(req: UaSetTokenKindEnabled)async throws  ->
                 uniffi_scaas_sdk_fn_method_admin_admin_ua_set_token_kind_enabled(
                     self.uniffiCloneHandle(),
                     FfiConverterTypeUaSetTokenKindEnabled_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func adminUaSetUaAuditor(req: UaSetUaAuditor)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaSetUaAuditor_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func adminUaSetUaAuditorGroup(req: UaSetUaAuditorGroup)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor_group(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeUaSetUaAuditorGroup_lower(req)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
@@ -2894,6 +3014,57 @@ open func signZetherAuditorConsent(req: AuditorConsent)async throws  -> String  
         )
 }
     
+open func signZetherAuditorListConsent(req: AuditorListConsent)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAuditorListConsent_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonExclude(req: ZetherAnonExclude)async throws  -> AnonExclusion  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_zether_anon_exclude(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonExclude_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonExclusion_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonSetAspRoot(req: ZetherAnonSetAspRoot)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_zether_anon_set_asp_root(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonSetAspRoot_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 
     
 }
@@ -2937,6 +3108,186 @@ public func FfiConverterTypeAdmin_lift(_ handle: UInt64) throws -> Admin {
 #endif
 public func FfiConverterTypeAdmin_lower(_ value: Admin) -> UInt64 {
     return FfiConverterTypeAdmin.lower(value)
+}
+
+
+
+
+
+
+/**
+ * A receive call planned and not signed: an opaque value of this process, submitted once.
+ */
+public protocol AnonReceiveProtocol: AnyObject, Sendable {
+    
+    func call()  -> AnonReceiveCall
+    
+    /**
+     * The id its steps' owed record is kept under.
+     */
+    func group()  -> String
+    
+    /**
+     * The rows of the registry write the first step sends.
+     */
+    func review()  -> [ReviewField]
+    
+    /**
+     * The steps left, the first the one a submit signs.
+     */
+    func steps()  -> [AnonReceiveStep]
+    
+    func terms()  -> [AnonReceiveTerm]
+    
+}
+/**
+ * A receive call planned and not signed: an opaque value of this process, submitted once.
+ */
+open class AnonReceive: AnonReceiveProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_anonreceive(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_anonreceive(handle, $0) }
+    }
+
+    
+
+    
+open func call() -> AnonReceiveCall  {
+    return try!  FfiConverterTypeAnonReceiveCall_lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_anonreceive_call(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The id its steps' owed record is kept under.
+     */
+open func group() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_anonreceive_group(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The rows of the registry write the first step sends.
+     */
+open func review() -> [ReviewField]  {
+    return try!  FfiConverterSequenceTypeReviewField.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_anonreceive_review(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The steps left, the first the one a submit signs.
+     */
+open func steps() -> [AnonReceiveStep]  {
+    return try!  FfiConverterSequenceTypeAnonReceiveStep.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_anonreceive_steps(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func terms() -> [AnonReceiveTerm]  {
+    return try!  FfiConverterSequenceTypeAnonReceiveTerm.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_anonreceive_terms(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceive: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = AnonReceive
+
+    public static func lift(_ handle: UInt64) throws -> AnonReceive {
+        return AnonReceive(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: AnonReceive) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceive {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: AnonReceive, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceive_lift(_ handle: UInt64) throws -> AnonReceive {
+    return try FfiConverterTypeAnonReceive.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceive_lower(_ value: AnonReceive) -> UInt64 {
+    return FfiConverterTypeAnonReceive.lower(value)
 }
 
 
@@ -3019,9 +3370,103 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func requestVerdict(r: PqzVerdictRequest) async throws  -> Value
     
+    func zetherAnonAuditScan(r: ZetherAnonAuditRequest) async throws  -> ZetherAnonAudit
+    
+    func zetherAnonCustodyAttest(req: ZetherAnonCustodyAttest, from: ZetherAnonViewKey?) async throws  -> ZetherAnonCustodyAttested
+    
+    func zetherAnonCustodyCheck(req: ZetherAnonCustodyCheck, from: ZetherAnonViewKey?) async throws  -> ZetherAnonCustody
+    
+    func zetherAnonDedicationsConfirm(req: AnonReceiveRequest, entries: [AnonDedication]) async throws  -> ZetherAnonVersions
+    
+    func zetherAnonDepositHidden(req: ZetherAnonDepositHidden) async throws  -> Prepared
+    
+    func zetherAnonDepositPropose(req: ZetherAnonDepositPublic, builder: String?, told: Bool, from: ZetherAnonViewKey?) async throws  -> ZetherAnonGroupDeposit
+    
+    func zetherAnonDepositPublic(req: ZetherAnonDepositPublic) async throws  -> Prepared
+    
+    func zetherAnonImportOpening(req: ZetherAnonScanRequest, opening: String) async throws  -> ZetherAnonNote
+    
+    func zetherAnonLoadReference(chain: String) async throws 
+    
+    func zetherAnonNotes(req: ZetherAnonScanRequest) async throws  -> ZetherAnonNotes
+    
+    func zetherAnonPayeeTerms(chain: String, token: String, payee: AnonPayee) async throws  -> AnonPayeeTerms
+    
+    func zetherAnonPublishKem(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func zetherAnonPublishRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func zetherAnonPublishedRequest(chain: String, payee: String, token: String) async throws  -> String
+    
+    func zetherAnonRagequit(req: ZetherAnonRagequit) async throws  -> Prepared
+    
+    func zetherAnonRagequitProve(req: ZetherAnonRagequitProve) async throws  -> ZetherAnonRagequitHandoff
+    
+    func zetherAnonRagequitSign(req: ZetherAnonRagequitSign) async throws  -> Prepared
+    
+    func zetherAnonReady()  -> Bool
+    
+    func zetherAnonReceiveNext(req: AnonReceiveRequest, group: String) async throws  -> AnonReceive?
+    
+    func zetherAnonReceiveOwed(req: AnonReceiveRequest) async throws  -> [AnonOwed]
+    
+    func zetherAnonReceiveQuote(plan: AnonReceive) async throws  -> SubmitQuote?
+    
+    func zetherAnonReceiveResume(req: AnonReceiveRequest, group: String) async throws  -> AnonReceived?
+    
+    func zetherAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms: [AnonReceiveTerm]) async throws  -> AnonReceived
+    
+    func zetherAnonRelayers(chain: String, token: String) async throws  -> [ZetherAnonRelayer]
+    
+    func zetherAnonReplay(req: ZetherAnonScanRequest) async throws  -> ZetherAnonNotes
+    
+    func zetherAnonRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func zetherAnonResendOpening(req: ZetherAnonScanRequest, position: UInt64) async throws  -> String
+    
+    func zetherAnonScan(req: ZetherAnonScanRequest) async throws  -> ZetherAnonNotes
+    
+    func zetherAnonTaxPay(r: ZetherAnonTaxPay, confirm: String) async throws  -> Prepared
+    
+    func zetherAnonTaxReview(r: ZetherAnonTaxPay, reported: String?) async throws  -> ZetherTaxReview
+    
+    func zetherAnonVersions(req: AnonReceiveRequest) async throws  -> ZetherAnonVersions
+    
+    func zetherAnonViewDedicationsConfirm(view: ZetherAnonViewKey, entries: [AnonDedication]) async throws 
+    
+    func zetherAnonViewImportOpening(view: ZetherAnonViewKey, opening: String) async throws  -> ZetherAnonNote
+    
+    func zetherAnonViewKeyCheckConfirm(view: ZetherAnonViewKey, check: String) throws 
+    
+    func zetherAnonViewKeyExport(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?, check: String) async throws  -> SecretBytes
+    
+    func zetherAnonViewKeyImport(bytes: SecretBytes, scope: ZetherAnonViewScope, told: Bool) async throws  -> ZetherAnonViewKey
+    
+    func zetherAnonViewKeyTerms(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?) async throws  -> ZetherAnonViewExport
+    
+    func zetherAnonViewNotes(view: ZetherAnonViewKey) async throws  -> ZetherAnonNotes
+    
+    func zetherAnonViewRequest(view: ZetherAnonViewKey, version: UInt64, k: UInt32?, notOwnSeed: Bool) async throws  -> String
+    
+    func zetherAnonViewScan(view: ZetherAnonViewKey) async throws  -> ZetherAnonNotes
+    
+    func zetherAnonWithdraw(req: ZetherAnonWithdraw) async throws  -> Prepared
+    
+    func zetherAnonWithdrawHidden(req: ZetherAnonWithdrawHidden) async throws  -> Prepared
+    
+    func zetherAnonWithdrawNext(op: String, ownAccount: String?, ownLink: ConfirmPayerLink?) async throws  -> Prepared
+    
+    func zetherAnonWithdrawRelayers(chain: String, token: String, hidden: Bool) async throws  -> [ZetherAnonRelayer]
+    
+    func zetherAnonWithdrawState(op: String) async throws  -> ZetherAnonWithdrawState
+    
+    func zetherAuditRead(r: ZetherAuditReadRequest) async throws  -> ZetherAuditRead
+    
     func zetherBalance(req: ZetherBalanceRequest) async throws  -> ZetherBalance
     
     func zetherKey(seed: String, account: UInt32) async throws  -> ZetherKeyInfo
+    
+    func zetherPaymentAuditors(r: ZetherPaymentAuditors) async throws  -> [ZetherPaymentAuditor]
     
     func zetherTaxCredits(r: ZetherTaxCreditsRequest) async throws  -> ZetherTaxCredits
     
@@ -3687,6 +4132,771 @@ open func requestVerdict(r: PqzVerdictRequest)async throws  -> Value  {
         )
 }
     
+open func zetherAnonAuditScan(r: ZetherAnonAuditRequest)async throws  -> ZetherAnonAudit  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_audit_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonAuditRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonAudit_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonCustodyAttest(req: ZetherAnonCustodyAttest, from: ZetherAnonViewKey?)async throws  -> ZetherAnonCustodyAttested  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_attest(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonCustodyAttest_lower(req),FfiConverterOptionTypeZetherAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonCustodyAttested_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonCustodyCheck(req: ZetherAnonCustodyCheck, from: ZetherAnonViewKey?)async throws  -> ZetherAnonCustody  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_check(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonCustodyCheck_lower(req),FfiConverterOptionTypeZetherAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonCustody_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonDedicationsConfirm(req: AnonReceiveRequest, entries: [AnonDedication])async throws  -> ZetherAnonVersions  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_dedications_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterSequenceTypeAnonDedication.lower(entries)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonVersions_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonDepositHidden(req: ZetherAnonDepositHidden)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonDepositHidden_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonDepositPropose(req: ZetherAnonDepositPublic, builder: String?, told: Bool, from: ZetherAnonViewKey?)async throws  -> ZetherAnonGroupDeposit  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_propose(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonDepositPublic_lower(req),FfiConverterOptionString.lower(builder),FfiConverterBool.lower(told),FfiConverterOptionTypeZetherAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonGroupDeposit_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonDepositPublic(req: ZetherAnonDepositPublic)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_public(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonDepositPublic_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonImportOpening(req: ZetherAnonScanRequest, opening: String)async throws  -> ZetherAnonNote  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_import_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonScanRequest_lower(req),FfiConverterString.lower(opening)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonLoadReference(chain: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_load_reference(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonNotes(req: ZetherAnonScanRequest)async throws  -> ZetherAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_notes(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonPayeeTerms(chain: String, token: String, payee: AnonPayee)async throws  -> AnonPayeeTerms  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_payee_terms(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token),FfiConverterTypeAnonPayee_lower(payee)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonPayeeTerms_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonPublishKem(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_kem(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonPublishRequest(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonPublishedRequest(chain: String, payee: String, token: String)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_published_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(payee),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonRagequit(req: ZetherAnonRagequit)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonRagequit_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonRagequitProve(req: ZetherAnonRagequitProve)async throws  -> ZetherAnonRagequitHandoff  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_prove(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonRagequitProve_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonRagequitHandoff_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonRagequitSign(req: ZetherAnonRagequitSign)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_sign(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonRagequitSign_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReady() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_confidential_zether_anon_ready(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func zetherAnonReceiveNext(req: AnonReceiveRequest, group: String)async throws  -> AnonReceive?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_next(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterString.lower(group)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeAnonReceive.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReceiveOwed(req: AnonReceiveRequest)async throws  -> [AnonOwed]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_owed(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeAnonOwed.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReceiveQuote(plan: AnonReceive)async throws  -> SubmitQuote?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_quote(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceive_lower(plan)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeSubmitQuote.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReceiveResume(req: AnonReceiveRequest, group: String)async throws  -> AnonReceived?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_resume(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterString.lower(group)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeAnonReceived.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms: [AnonReceiveTerm])async throws  -> AnonReceived  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_submit(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceive_lower(plan),FfiConverterOptionTypeSubmitQuote.lower(quote),FfiConverterSequenceTypeAnonReceiveTerm.lower(terms)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonReceived_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonRelayers(chain: String, token: String)async throws  -> [ZetherAnonRelayer]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_relayers(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeZetherAnonRelayer.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonReplay(req: ZetherAnonScanRequest)async throws  -> ZetherAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_replay(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonRequest(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonResendOpening(req: ZetherAnonScanRequest, position: UInt64)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_resend_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonScanRequest_lower(req),FfiConverterUInt64.lower(position)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonScan(req: ZetherAnonScanRequest)async throws  -> ZetherAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonTaxPay(r: ZetherAnonTaxPay, confirm: String)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_pay(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonTaxPay_lower(r),FfiConverterString.lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonTaxReview(r: ZetherAnonTaxPay, reported: String?)async throws  -> ZetherTaxReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonTaxPay_lower(r),FfiConverterOptionString.lower(reported)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherTaxReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonVersions(req: AnonReceiveRequest)async throws  -> ZetherAnonVersions  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_versions(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonVersions_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewDedicationsConfirm(view: ZetherAnonViewKey, entries: [AnonDedication])async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_dedications_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewKey_lower(view),FfiConverterSequenceTypeAnonDedication.lower(entries)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewImportOpening(view: ZetherAnonViewKey, opening: String)async throws  -> ZetherAnonNote  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_import_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewKey_lower(view),FfiConverterString.lower(opening)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewKeyCheckConfirm(view: ZetherAnonViewKey, check: String)throws   {try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_check_confirm(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeZetherAnonViewKey_lower(view),
+        FfiConverterString.lower(check),$0
+    )
+}
+}
+    
+open func zetherAnonViewKeyExport(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?, check: String)async throws  -> SecretBytes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_export(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewScope_lower(scope),FfiConverterOptionTypeZetherAnonViewKey.lower(from),FfiConverterString.lower(check)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeSecretBytes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewKeyImport(bytes: SecretBytes, scope: ZetherAnonViewScope, told: Bool)async throws  -> ZetherAnonViewKey  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(bytes),FfiConverterTypeZetherAnonViewScope_lower(scope),FfiConverterBool.lower(told)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeZetherAnonViewKey_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewKeyTerms(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?)async throws  -> ZetherAnonViewExport  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_terms(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewScope_lower(scope),FfiConverterOptionTypeZetherAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonViewExport_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewNotes(view: ZetherAnonViewKey)async throws  -> ZetherAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_notes(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewKey_lower(view)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewRequest(view: ZetherAnonViewKey, version: UInt64, k: UInt32?, notOwnSeed: Bool)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewKey_lower(view),FfiConverterUInt64.lower(version),FfiConverterOptionUInt32.lower(k),FfiConverterBool.lower(notOwnSeed)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonViewScan(view: ZetherAnonViewKey)async throws  -> ZetherAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonViewKey_lower(view)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonWithdraw(req: ZetherAnonWithdraw)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonWithdraw_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonWithdrawHidden(req: ZetherAnonWithdrawHidden)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonWithdrawHidden_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonWithdrawNext(op: String, ownAccount: String?, ownLink: ConfirmPayerLink?)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterOptionString.lower(ownAccount),FfiConverterOptionTypeConfirmPayerLink.lower(ownLink)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonWithdrawRelayers(chain: String, token: String, hidden: Bool)async throws  -> [ZetherAnonRelayer]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token),FfiConverterBool.lower(hidden)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeZetherAnonRelayer.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAnonWithdrawState(op: String)async throws  -> ZetherAnonWithdrawState  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_state(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAnonWithdrawState_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherAuditRead(r: ZetherAuditReadRequest)async throws  -> ZetherAuditRead  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_audit_read(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAuditReadRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherAuditRead_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func zetherBalance(req: ZetherBalanceRequest)async throws  -> ZetherBalance  {
     return
         try  await uniffiRustCallAsync(
@@ -3717,6 +4927,23 @@ open func zetherKey(seed: String, account: UInt32)async throws  -> ZetherKeyInfo
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeZetherKeyInfo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherPaymentAuditors(r: ZetherPaymentAuditors)async throws  -> [ZetherPaymentAuditor]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherPaymentAuditors_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeZetherPaymentAuditor.lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -5489,13 +6716,21 @@ public protocol OpProtocol: AnyObject, Sendable {
     
     func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImportedResign) async throws 
     
+    func resendLinked(op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: ConfirmImportedResign?) async throws 
+    
     func resume() async throws  -> UInt32
+    
+    func revise(op: String, change: String?, payout: String?, ownAccount: String?, ownLink: ConfirmPayerLink?) async throws  -> Prepared
     
     func state(op: String) async throws  -> OpState
     
     func submit(prepared: Prepared, quote: SubmitQuote) async throws  -> String
     
     func submitBlsMulti(prepared: Prepared, quote: SubmitQuote, parts: [BlsMultiPart], surplus: Bool) async throws  -> String
+    
+    func submitBlsMultiLinked(prepared: Prepared, quote: SubmitQuote, parts: [BlsMultiPart], surplus: Bool, link: ConfirmPayerLink) async throws  -> String
+    
+    func submitLinked(prepared: Prepared, quote: SubmitQuote, link: ConfirmPayerLink) async throws  -> String
     
 }
 /**
@@ -5840,6 +7075,23 @@ open func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImporte
         )
 }
     
+open func resendLinked(op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: ConfirmImportedResign?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_resend_linked(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterTypeConfirmPayerLink_lower(link),FfiConverterOptionTypeConfirmImportedResign.lower(imported)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func resume()async throws  -> UInt32  {
     return
         try  await uniffiRustCallAsync(
@@ -5853,6 +7105,23 @@ open func resume()async throws  -> UInt32  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_u32,
             freeFunc: ffi_scaas_sdk_rust_future_free_u32,
             liftFunc: FfiConverterUInt32.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func revise(op: String, change: String?, payout: String?, ownAccount: String?, ownLink: ConfirmPayerLink?)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_revise(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterOptionString.lower(change),FfiConverterOptionString.lower(payout),FfiConverterOptionString.lower(ownAccount),FfiConverterOptionTypeConfirmPayerLink.lower(ownLink)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -5898,6 +7167,40 @@ open func submitBlsMulti(prepared: Prepared, quote: SubmitQuote, parts: [BlsMult
                 uniffi_scaas_sdk_fn_method_op_submit_bls_multi(
                     self.uniffiCloneHandle(),
                     FfiConverterTypePrepared_lower(prepared),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterSequenceTypeBlsMultiPart.lower(parts),FfiConverterBool.lower(surplus)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func submitBlsMultiLinked(prepared: Prepared, quote: SubmitQuote, parts: [BlsMultiPart], surplus: Bool, link: ConfirmPayerLink)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_submit_bls_multi_linked(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePrepared_lower(prepared),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterSequenceTypeBlsMultiPart.lower(parts),FfiConverterBool.lower(surplus),FfiConverterTypeConfirmPayerLink_lower(link)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func submitLinked(prepared: Prepared, quote: SubmitQuote, link: ConfirmPayerLink)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_submit_linked(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePrepared_lower(prepared),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterTypeConfirmPayerLink_lower(link)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
@@ -9876,6 +11179,144 @@ public func FfiConverterTypeWallet_lower(_ value: Wallet) -> UInt64 {
 
 
 
+
+
+/**
+ * An imported view handle (opaque, of this process).
+ */
+public protocol ZetherAnonViewKeyProtocol: AnyObject, Sendable {
+    
+    func scope()  -> ZetherAnonViewScope
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+    func shown()  -> ZetherAnonViewImport
+    
+}
+/**
+ * An imported view handle (opaque, of this process).
+ */
+open class ZetherAnonViewKey: ZetherAnonViewKeyProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_zetheranonviewkey(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_zetheranonviewkey(handle, $0) }
+    }
+
+    
+
+    
+open func scope() -> ZetherAnonViewScope  {
+    return try!  FfiConverterTypeZetherAnonViewScope_lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_zetheranonviewkey_scope(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+open func shown() -> ZetherAnonViewImport  {
+    return try!  FfiConverterTypeZetherAnonViewImport_lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_zetheranonviewkey_shown(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonViewKey: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = ZetherAnonViewKey
+
+    public static func lift(_ handle: UInt64) throws -> ZetherAnonViewKey {
+        return ZetherAnonViewKey(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: ZetherAnonViewKey) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonViewKey {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ZetherAnonViewKey, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewKey_lift(_ handle: UInt64) throws -> ZetherAnonViewKey {
+    return try FfiConverterTypeZetherAnonViewKey.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewKey_lower(_ value: ZetherAnonViewKey) -> UInt64 {
+    return FfiConverterTypeZetherAnonViewKey.lower(value)
+}
+
+
+
+
 /**
  * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
@@ -10423,6 +11864,481 @@ public func FfiConverterTypeAnonDedication_lift(_ buf: RustBuffer) throws -> Ano
 #endif
 public func FfiConverterTypeAnonDedication_lower(_ value: AnonDedication) -> RustBuffer {
     return FfiConverterTypeAnonDedication.lower(value)
+}
+
+
+/**
+ * A call whose later steps wait (ZAP-0078's owed-step record).
+ */
+public struct AnonOwed: Equatable, Hashable {
+    public var group: String
+    public var call: AnonReceiveCall
+    public var chain: String
+    public var token: String
+    public var version: UInt64
+    /**
+     * the version whose record the next step waits for
+     */
+    public var waitsFor: UInt64
+    /**
+     * this process holds the user's confirmation: the next step needs no new one
+     */
+    public var confirmed: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(group: String, call: AnonReceiveCall, chain: String, token: String, version: UInt64, 
+        /**
+         * the version whose record the next step waits for
+         */waitsFor: UInt64, 
+        /**
+         * this process holds the user's confirmation: the next step needs no new one
+         */confirmed: Bool) {
+        self.group = group
+        self.call = call
+        self.chain = chain
+        self.token = token
+        self.version = version
+        self.waitsFor = waitsFor
+        self.confirmed = confirmed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AnonOwed: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonOwed: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonOwed {
+        return
+            try AnonOwed(
+                group: FfiConverterString.read(from: &buf), 
+                call: FfiConverterTypeAnonReceiveCall.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                version: FfiConverterUInt64.read(from: &buf), 
+                waitsFor: FfiConverterUInt64.read(from: &buf), 
+                confirmed: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AnonOwed, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.group, into: &buf)
+        FfiConverterTypeAnonReceiveCall.write(value.call, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterUInt64.write(value.version, into: &buf)
+        FfiConverterUInt64.write(value.waitsFor, into: &buf)
+        FfiConverterBool.write(value.confirmed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonOwed_lift(_ buf: RustBuffer) throws -> AnonOwed {
+    return try FfiConverterTypeAnonOwed.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonOwed_lower(_ value: AnonOwed) -> RustBuffer {
+    return FfiConverterTypeAnonOwed.lower(value)
+}
+
+
+/**
+ * A payee's terms as the person confirms them (ZAP-0075, PQP-0114).
+ */
+public struct AnonPayeeTerms: Equatable, Hashable {
+    /**
+     * the recipient UA
+     */
+    public var recipient: String
+    public var kemVersion: UInt64
+    public var kemPkHash: String
+    public var k: UInt32
+    public var aK: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the recipient UA
+         */recipient: String, kemVersion: UInt64, kemPkHash: String, k: UInt32, aK: String) {
+        self.recipient = recipient
+        self.kemVersion = kemVersion
+        self.kemPkHash = kemPkHash
+        self.k = k
+        self.aK = aK
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AnonPayeeTerms: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonPayeeTerms: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonPayeeTerms {
+        return
+            try AnonPayeeTerms(
+                recipient: FfiConverterString.read(from: &buf), 
+                kemVersion: FfiConverterUInt64.read(from: &buf), 
+                kemPkHash: FfiConverterString.read(from: &buf), 
+                k: FfiConverterUInt32.read(from: &buf), 
+                aK: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AnonPayeeTerms, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.recipient, into: &buf)
+        FfiConverterUInt64.write(value.kemVersion, into: &buf)
+        FfiConverterString.write(value.kemPkHash, into: &buf)
+        FfiConverterUInt32.write(value.k, into: &buf)
+        FfiConverterString.write(value.aK, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPayeeTerms_lift(_ buf: RustBuffer) throws -> AnonPayeeTerms {
+    return try FfiConverterTypeAnonPayeeTerms.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPayeeTerms_lower(_ value: AnonPayeeTerms) -> RustBuffer {
+    return FfiConverterTypeAnonPayeeTerms.lower(value)
+}
+
+
+/**
+ * The notice of payment by UA beside a late dedication (ARCH-POS-0031 "Payment by UA after a late dedication").
+ */
+public struct AnonPaymentNotice: Equatable, Hashable {
+    /**
+     * the version of the token's latest published request, the one payers by UA use; none: no request is published and
+     * payment by UA is unavailable
+     */
+    public var published: UInt64?
+    /**
+     * a signed request that did not land yet: anyone may land it
+     */
+    public var pending: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the version of the token's latest published request, the one payers by UA use; none: no request is published and
+         * payment by UA is unavailable
+         */published: UInt64?, 
+        /**
+         * a signed request that did not land yet: anyone may land it
+         */pending: Bool) {
+        self.published = published
+        self.pending = pending
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AnonPaymentNotice: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonPaymentNotice: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonPaymentNotice {
+        return
+            try AnonPaymentNotice(
+                published: FfiConverterOptionUInt64.read(from: &buf), 
+                pending: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AnonPaymentNotice, into buf: inout [UInt8]) {
+        FfiConverterOptionUInt64.write(value.published, into: &buf)
+        FfiConverterBool.write(value.pending, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPaymentNotice_lift(_ buf: RustBuffer) throws -> AnonPaymentNotice {
+    return try FfiConverterTypeAnonPaymentNotice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPaymentNotice_lower(_ value: AnonPaymentNotice) -> RustBuffer {
+    return FfiConverterTypeAnonPaymentNotice.lower(value)
+}
+
+
+/**
+ * What one receive call is asked for.
+ */
+public struct AnonReceiveRequest: Equatable, Hashable {
+    /**
+     * the open set whose pool keys receive
+     */
+    public var seed: String
+    /**
+     * the UA's own key: it names the UA and signs its registry records
+     */
+    public var key: KeyRef
+    public var chain: String
+    /**
+     * the token, `0x` + 40 hex
+     */
+    public var token: String
+    /**
+     * the payment KEM version (1: the shared one)
+     */
+    public var version: UInt64
+    /**
+     * the request's index; none: one above every index of the version issued here or used by a scanned note (a PQZ pool's also
+     * above every one the UA published)
+     */
+    public var k: UInt32?
+    /**
+     * dedicates `version` to `token`. Each entry is another chain's token the version is dedicated to as well, chosen by the
+     * user (one key on every chain links them; ZAP-0087); empty: this token alone, the only form a PQZ pool takes
+     * (PQP-0126). None: no new dedication
+     */
+    public var dedicate: [AnonDedication]?
+    /**
+     * a published request that names no key (`kemPkHash` zero): a payment made on it can be undeliverable (ZAP-0054)
+     */
+    public var unnamedKey: Bool
+    /**
+     * a late dedication without the republication of the token's request: payers by UA then keep the old version
+     */
+    public var noRepublication: Bool
+    /**
+     * the native payer of the registry writes (no gateway takes them); none: `SubmitPathNone` once one is due
+     */
+    public var payer: KeyRef?
+    /**
+     * an off-chain request that offers a payout to the UA's PQZ account, amounts hidden: its current keys go with it
+     * (PQP-0092). A PQZ pool's alone: `Argument` on another, and on a published request
+     */
+    public var hiddenPayout: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set whose pool keys receive
+         */seed: String, 
+        /**
+         * the UA's own key: it names the UA and signs its registry records
+         */key: KeyRef, chain: String, 
+        /**
+         * the token, `0x` + 40 hex
+         */token: String, 
+        /**
+         * the payment KEM version (1: the shared one)
+         */version: UInt64, 
+        /**
+         * the request's index; none: one above every index of the version issued here or used by a scanned note (a PQZ pool's also
+         * above every one the UA published)
+         */k: UInt32?, 
+        /**
+         * dedicates `version` to `token`. Each entry is another chain's token the version is dedicated to as well, chosen by the
+         * user (one key on every chain links them; ZAP-0087); empty: this token alone, the only form a PQZ pool takes
+         * (PQP-0126). None: no new dedication
+         */dedicate: [AnonDedication]?, 
+        /**
+         * a published request that names no key (`kemPkHash` zero): a payment made on it can be undeliverable (ZAP-0054)
+         */unnamedKey: Bool, 
+        /**
+         * a late dedication without the republication of the token's request: payers by UA then keep the old version
+         */noRepublication: Bool, 
+        /**
+         * the native payer of the registry writes (no gateway takes them); none: `SubmitPathNone` once one is due
+         */payer: KeyRef?, 
+        /**
+         * an off-chain request that offers a payout to the UA's PQZ account, amounts hidden: its current keys go with it
+         * (PQP-0092). A PQZ pool's alone: `Argument` on another, and on a published request
+         */hiddenPayout: Bool) {
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.version = version
+        self.k = k
+        self.dedicate = dedicate
+        self.unnamedKey = unnamedKey
+        self.noRepublication = noRepublication
+        self.payer = payer
+        self.hiddenPayout = hiddenPayout
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AnonReceiveRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceiveRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceiveRequest {
+        return
+            try AnonReceiveRequest(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                version: FfiConverterUInt64.read(from: &buf), 
+                k: FfiConverterOptionUInt32.read(from: &buf), 
+                dedicate: FfiConverterOptionSequenceTypeAnonDedication.read(from: &buf), 
+                unnamedKey: FfiConverterBool.read(from: &buf), 
+                noRepublication: FfiConverterBool.read(from: &buf), 
+                payer: FfiConverterOptionTypeKeyRef.read(from: &buf), 
+                hiddenPayout: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AnonReceiveRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterUInt64.write(value.version, into: &buf)
+        FfiConverterOptionUInt32.write(value.k, into: &buf)
+        FfiConverterOptionSequenceTypeAnonDedication.write(value.dedicate, into: &buf)
+        FfiConverterBool.write(value.unnamedKey, into: &buf)
+        FfiConverterBool.write(value.noRepublication, into: &buf)
+        FfiConverterOptionTypeKeyRef.write(value.payer, into: &buf)
+        FfiConverterBool.write(value.hiddenPayout, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveRequest_lift(_ buf: RustBuffer) throws -> AnonReceiveRequest {
+    return try FfiConverterTypeAnonReceiveRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveRequest_lower(_ value: AnonReceiveRequest) -> RustBuffer {
+    return FfiConverterTypeAnonReceiveRequest.lower(value)
+}
+
+
+/**
+ * What a submit did.
+ */
+public struct AnonReceived: Equatable, Hashable {
+    /**
+     * the operation of the registry write sent
+     */
+    public var op: String?
+    /**
+     * the payment request issued (ZAP-0055's or PQP-0092's named fields as JSON text), for the payer over any channel
+     */
+    public var request: String?
+    /**
+     * the group id its later steps are owed under; none: nothing is left
+     */
+    public var owed: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the operation of the registry write sent
+         */op: String?, 
+        /**
+         * the payment request issued (ZAP-0055's or PQP-0092's named fields as JSON text), for the payer over any channel
+         */request: String?, 
+        /**
+         * the group id its later steps are owed under; none: nothing is left
+         */owed: String?) {
+        self.op = op
+        self.request = request
+        self.owed = owed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AnonReceived: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceived: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceived {
+        return
+            try AnonReceived(
+                op: FfiConverterOptionString.read(from: &buf), 
+                request: FfiConverterOptionString.read(from: &buf), 
+                owed: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AnonReceived, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.op, into: &buf)
+        FfiConverterOptionString.write(value.request, into: &buf)
+        FfiConverterOptionString.write(value.owed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceived_lift(_ buf: RustBuffer) throws -> AnonReceived {
+    return try FfiConverterTypeAnonReceived.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceived_lower(_ value: AnonReceived) -> RustBuffer {
+    return FfiConverterTypeAnonReceived.lower(value)
 }
 
 
@@ -11505,6 +13421,10 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var pinnedReads: Bool
     /**
+     * the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+     */
+    public var zetherPool: ZetherPoolRelease?
+    /**
      * where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
      * `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
      * `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
@@ -11585,6 +13505,9 @@ public struct ChainProfile: Equatable, Hashable {
          * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
          */pinnedReads: Bool = true, 
         /**
+         * the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+         */zetherPool: ZetherPoolRelease? = nil, 
+        /**
          * where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
          * `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
          * `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
@@ -11613,6 +13536,7 @@ public struct ChainProfile: Equatable, Hashable {
         self.l1Fee = l1Fee
         self.disabledKinds = disabledKinds
         self.pinnedReads = pinnedReads
+        self.zetherPool = zetherPool
         self.pqzSigners = pqzSigners
     }
 
@@ -11656,6 +13580,7 @@ public struct FfiConverterTypeChainProfile: FfiConverterRustBuffer {
                 l1Fee: FfiConverterOptionTypeL1Fee.read(from: &buf), 
                 disabledKinds: FfiConverterSequenceString.read(from: &buf), 
                 pinnedReads: FfiConverterBool.read(from: &buf), 
+                zetherPool: FfiConverterOptionTypeZetherPoolRelease.read(from: &buf), 
                 pqzSigners: FfiConverterSequenceTypePqzSignerConfig.read(from: &buf)
         )
     }
@@ -11685,6 +13610,7 @@ public struct FfiConverterTypeChainProfile: FfiConverterRustBuffer {
         FfiConverterOptionTypeL1Fee.write(value.l1Fee, into: &buf)
         FfiConverterSequenceString.write(value.disabledKinds, into: &buf)
         FfiConverterBool.write(value.pinnedReads, into: &buf)
+        FfiConverterOptionTypeZetherPoolRelease.write(value.zetherPool, into: &buf)
         FfiConverterSequenceTypePqzSignerConfig.write(value.pqzSigners, into: &buf)
     }
 }
@@ -12040,8 +13966,8 @@ public func FfiConverterTypeConfirmMigratedSeeds_lower(_ value: ConfirmMigratedS
 
 
 /**
- * The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
- * the withdrawal. The account is public, so the chain ties it to the withdrawal.
+ * The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+ * the entry. The account is public, so the chain ties it to the entry.
  */
 public struct ConfirmPayerLink: Equatable, Hashable {
     /**
@@ -15330,6 +17256,11 @@ public struct Limits: Equatable, Hashable {
      */
     public var maxNativeCost: [NativeCap]
     /**
+     * the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+     * withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+     */
+    public var poolValidBlocks: [UInt64]
+    /**
      * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
      * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
      */
@@ -15372,6 +17303,10 @@ public struct Limits: Equatable, Hashable {
          * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
          */maxNativeCost: [NativeCap], 
         /**
+         * the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+         * withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+         */poolValidBlocks: [UInt64], 
+        /**
          * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
          * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
          */verdictMarginSecs: UInt64) {
@@ -15386,6 +17321,7 @@ public struct Limits: Equatable, Hashable {
         self.eventQueue = eventQueue
         self.stateRetentionSecs = stateRetentionSecs
         self.maxNativeCost = maxNativeCost
+        self.poolValidBlocks = poolValidBlocks
         self.verdictMarginSecs = verdictMarginSecs
     }
 
@@ -15416,6 +17352,7 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
                 eventQueue: FfiConverterUInt32.read(from: &buf), 
                 stateRetentionSecs: FfiConverterUInt64.read(from: &buf), 
                 maxNativeCost: FfiConverterSequenceTypeNativeCap.read(from: &buf), 
+                poolValidBlocks: FfiConverterSequenceUInt64.read(from: &buf), 
                 verdictMarginSecs: FfiConverterUInt64.read(from: &buf)
         )
     }
@@ -15432,6 +17369,7 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
         FfiConverterUInt32.write(value.eventQueue, into: &buf)
         FfiConverterUInt64.write(value.stateRetentionSecs, into: &buf)
         FfiConverterSequenceTypeNativeCap.write(value.maxNativeCost, into: &buf)
+        FfiConverterSequenceUInt64.write(value.poolValidBlocks, into: &buf)
         FfiConverterUInt64.write(value.verdictMarginSecs, into: &buf)
     }
 }
@@ -33368,6 +35306,4245 @@ public func FfiConverterTypeWrapToUa_lower(_ value: WrapToUa) -> RustBuffer {
 
 
 /**
+ * The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
+ */
+public struct ZetherAnonAspLists: Equatable, Hashable {
+    /**
+     * the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+     */
+    public var limit: UInt64
+    /**
+     * each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+     */
+    public var lists: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+         */limit: UInt64, 
+        /**
+         * each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+         */lists: [String]) {
+        self.limit = limit
+        self.lists = lists
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAspLists: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAspLists: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAspLists {
+        return
+            try ZetherAnonAspLists(
+                limit: FfiConverterUInt64.read(from: &buf), 
+                lists: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAspLists, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.limit, into: &buf)
+        FfiConverterSequenceString.write(value.lists, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAspLists_lift(_ buf: RustBuffer) throws -> ZetherAnonAspLists {
+    return try FfiConverterTypeZetherAnonAspLists.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAspLists_lower(_ value: ZetherAnonAspLists) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAspLists.lower(value)
+}
+
+
+/**
+ * One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
+ */
+public struct ZetherAnonAttempt: Equatable, Hashable {
+    /**
+     * the operation id its `submit` answered
+     */
+    public var op: String
+    /**
+     * by a chain fact alone: whatever its relayer answers, it may land until its last block
+     */
+    public var state: OpState
+    public var relayer: String
+    public var fee: String
+    public var validUntilBlock: UInt64
+    /**
+     * what its gateway reports of the job, its words: a hint that ends nothing
+     */
+    public var job: String?
+    public var jobReason: String?
+    /**
+     * the payout and the change it was confirmed with; none while the wallet that keeps them is not open
+     */
+    public var amount: String?
+    public var change: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the operation id its `submit` answered
+         */op: String, 
+        /**
+         * by a chain fact alone: whatever its relayer answers, it may land until its last block
+         */state: OpState, relayer: String, fee: String, validUntilBlock: UInt64, 
+        /**
+         * what its gateway reports of the job, its words: a hint that ends nothing
+         */job: String?, jobReason: String?, 
+        /**
+         * the payout and the change it was confirmed with; none while the wallet that keeps them is not open
+         */amount: String?, change: String?) {
+        self.op = op
+        self.state = state
+        self.relayer = relayer
+        self.fee = fee
+        self.validUntilBlock = validUntilBlock
+        self.job = job
+        self.jobReason = jobReason
+        self.amount = amount
+        self.change = change
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAttempt: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAttempt: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAttempt {
+        return
+            try ZetherAnonAttempt(
+                op: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeOpState.read(from: &buf), 
+                relayer: FfiConverterString.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                job: FfiConverterOptionString.read(from: &buf), 
+                jobReason: FfiConverterOptionString.read(from: &buf), 
+                amount: FfiConverterOptionString.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAttempt, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.op, into: &buf)
+        FfiConverterTypeOpState.write(value.state, into: &buf)
+        FfiConverterString.write(value.relayer, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterOptionString.write(value.job, into: &buf)
+        FfiConverterOptionString.write(value.jobReason, into: &buf)
+        FfiConverterOptionString.write(value.amount, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAttempt_lift(_ buf: RustBuffer) throws -> ZetherAnonAttempt {
+    return try FfiConverterTypeZetherAnonAttempt.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAttempt_lower(_ value: ZetherAnonAttempt) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAttempt.lower(value)
+}
+
+
+/**
+ * What [`Confidential::zether_anon_audit_scan`] returns, in the pool's order.
+ */
+public struct ZetherAnonAudit: Equatable, Hashable {
+    /**
+     * the final block the scan's last pages were read at
+     */
+    public var block: UInt64
+    public var deposits: [ZetherAnonAuditDeposit]
+    public var spends: [ZetherAnonAuditSpend]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the final block the scan's last pages were read at
+         */block: UInt64, deposits: [ZetherAnonAuditDeposit], spends: [ZetherAnonAuditSpend]) {
+        self.block = block
+        self.deposits = deposits
+        self.spends = spends
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAudit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAudit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAudit {
+        return
+            try ZetherAnonAudit(
+                block: FfiConverterUInt64.read(from: &buf), 
+                deposits: FfiConverterSequenceTypeZetherAnonAuditDeposit.read(from: &buf), 
+                spends: FfiConverterSequenceTypeZetherAnonAuditSpend.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAudit, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterSequenceTypeZetherAnonAuditDeposit.write(value.deposits, into: &buf)
+        FfiConverterSequenceTypeZetherAnonAuditSpend.write(value.spends, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAudit_lift(_ buf: RustBuffer) throws -> ZetherAnonAudit {
+    return try FfiConverterTypeZetherAnonAudit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAudit_lower(_ value: ZetherAnonAudit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAudit.lower(value)
+}
+
+
+/**
+ * A deposit at its position in `poolDeposits`.
+ */
+public struct ZetherAnonAuditDeposit: Equatable, Hashable {
+    public var position: UInt64
+    public var label: String
+    public var depositor: String
+    public var leafIndex: UInt64
+    public var excluded: Bool
+    public var amount: ZetherAnonAuditAmount
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(position: UInt64, label: String, depositor: String, leafIndex: UInt64, excluded: Bool, amount: ZetherAnonAuditAmount) {
+        self.position = position
+        self.label = label
+        self.depositor = depositor
+        self.leafIndex = leafIndex
+        self.excluded = excluded
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditDeposit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditDeposit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditDeposit {
+        return
+            try ZetherAnonAuditDeposit(
+                position: FfiConverterUInt64.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                depositor: FfiConverterString.read(from: &buf), 
+                leafIndex: FfiConverterUInt64.read(from: &buf), 
+                excluded: FfiConverterBool.read(from: &buf), 
+                amount: FfiConverterTypeZetherAnonAuditAmount.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAuditDeposit, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.position, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.depositor, into: &buf)
+        FfiConverterUInt64.write(value.leafIndex, into: &buf)
+        FfiConverterBool.write(value.excluded, into: &buf)
+        FfiConverterTypeZetherAnonAuditAmount.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditDeposit_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditDeposit {
+    return try FfiConverterTypeZetherAnonAuditDeposit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditDeposit_lower(_ value: ZetherAnonAuditDeposit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditDeposit.lower(value)
+}
+
+
+/**
+ * One leg of a taxed payment as the auditor sees it, as `ZetherAnonAuditLeg`.
+ */
+public struct ZetherAnonAuditLegValue: Equatable, Hashable {
+    /**
+     * the account it is paid to, `0x` + 64 hex
+     */
+    public var to: String
+    public var amount: ZetherAnonAuditLegAmount
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the account it is paid to, `0x` + 64 hex
+         */to: String, amount: ZetherAnonAuditLegAmount) {
+        self.to = to
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditLegValue: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditLegValue: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditLegValue {
+        return
+            try ZetherAnonAuditLegValue(
+                to: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterTypeZetherAnonAuditLegAmount.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAuditLegValue, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.to, into: &buf)
+        FfiConverterTypeZetherAnonAuditLegAmount.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLegValue_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditLegValue {
+    return try FfiConverterTypeZetherAnonAuditLegValue.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLegValue_lower(_ value: ZetherAnonAuditLegValue) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditLegValue.lower(value)
+}
+
+
+/**
+ * The auditor's scan of one pool.
+ */
+public struct ZetherAnonAuditRequest: Equatable, Hashable {
+    /**
+     * the open set and its Zether account whose key is the auditor's
+     */
+    public var seed: String
+    public var account: UInt32
+    public var chain: String
+    /**
+     * the Zether token, `0x` + 40 hex
+     */
+    public var token: String
+    /**
+     * the device's discrete-log table and bound, as `zether_balance`'s (none: the prover's)
+     */
+    public var tableBits: UInt32?
+    public var boundBits: UInt32?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set and its Zether account whose key is the auditor's
+         */seed: String, account: UInt32, chain: String, 
+        /**
+         * the Zether token, `0x` + 40 hex
+         */token: String, 
+        /**
+         * the device's discrete-log table and bound, as `zether_balance`'s (none: the prover's)
+         */tableBits: UInt32?, boundBits: UInt32?) {
+        self.seed = seed
+        self.account = account
+        self.chain = chain
+        self.token = token
+        self.tableBits = tableBits
+        self.boundBits = boundBits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditRequest {
+        return
+            try ZetherAnonAuditRequest(
+                seed: FfiConverterString.read(from: &buf), 
+                account: FfiConverterUInt32.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                tableBits: FfiConverterOptionUInt32.read(from: &buf), 
+                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAuditRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterUInt32.write(value.account, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
+        FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditRequest_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditRequest {
+    return try FfiConverterTypeZetherAnonAuditRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditRequest_lower(_ value: ZetherAnonAuditRequest) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditRequest.lower(value)
+}
+
+
+/**
+ * A spend at its position in `poolSpends`.
+ */
+public struct ZetherAnonAuditSpend: Equatable, Hashable {
+    public var position: UInt64
+    public var nf: String
+    /**
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+     */
+    public var kind: UInt8
+    /**
+     * the token fee, decimal
+     */
+    public var fee: String
+    public var payout: ZetherAnonAuditAmount
+    public var link: ZetherAnonAuditLink
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(position: UInt64, nf: String, 
+        /**
+         * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+         */kind: UInt8, 
+        /**
+         * the token fee, decimal
+         */fee: String, payout: ZetherAnonAuditAmount, link: ZetherAnonAuditLink) {
+        self.position = position
+        self.nf = nf
+        self.kind = kind
+        self.fee = fee
+        self.payout = payout
+        self.link = link
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditSpend: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditSpend: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditSpend {
+        return
+            try ZetherAnonAuditSpend(
+                position: FfiConverterUInt64.read(from: &buf), 
+                nf: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterUInt8.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf), 
+                payout: FfiConverterTypeZetherAnonAuditAmount.read(from: &buf), 
+                link: FfiConverterTypeZetherAnonAuditLink.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonAuditSpend, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.position, into: &buf)
+        FfiConverterString.write(value.nf, into: &buf)
+        FfiConverterUInt8.write(value.kind, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+        FfiConverterTypeZetherAnonAuditAmount.write(value.payout, into: &buf)
+        FfiConverterTypeZetherAnonAuditLink.write(value.link, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditSpend_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditSpend {
+    return try FfiConverterTypeZetherAnonAuditSpend.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditSpend_lower(_ value: ZetherAnonAuditSpend) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditSpend.lower(value)
+}
+
+
+/**
+ * A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
+ * `poolCredits[nf]` with the Zether account's key.
+ */
+public struct ZetherAnonCredit: Equatable, Hashable {
+    /**
+     * `0x` + 64 hex
+     */
+    public var nf: String
+    public var amount: ZetherAnonAmount
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * `0x` + 64 hex
+         */nf: String, amount: ZetherAnonAmount) {
+        self.nf = nf
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCredit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCredit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCredit {
+        return
+            try ZetherAnonCredit(
+                nf: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterTypeZetherAnonAmount.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCredit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nf, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCredit_lift(_ buf: RustBuffer) throws -> ZetherAnonCredit {
+    return try FfiConverterTypeZetherAnonCredit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCredit_lower(_ value: ZetherAnonCredit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCredit.lower(value)
+}
+
+
+/**
+ * What a cosigner is shown before it approves.
+ */
+public struct ZetherAnonCustody: Equatable, Hashable {
+    public var role: UInt8
+    /**
+     * the attested member's id. None: the version's member is not verified, and nothing may be approved
+     */
+    public var member: String?
+    /**
+     * of a deposit: the payee the member attested; none: the group itself
+     */
+    public var payee: String?
+    public var spends: ZetherAnonCustodian
+    public var recovers: ZetherAnonCustodian
+    public var ragequits: ZetherAnonCustodian
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(role: UInt8, 
+        /**
+         * the attested member's id. None: the version's member is not verified, and nothing may be approved
+         */member: String?, 
+        /**
+         * of a deposit: the payee the member attested; none: the group itself
+         */payee: String?, spends: ZetherAnonCustodian, recovers: ZetherAnonCustodian, ragequits: ZetherAnonCustodian) {
+        self.role = role
+        self.member = member
+        self.payee = payee
+        self.spends = spends
+        self.recovers = recovers
+        self.ragequits = ragequits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustody: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustody: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustody {
+        return
+            try ZetherAnonCustody(
+                role: FfiConverterUInt8.read(from: &buf), 
+                member: FfiConverterOptionString.read(from: &buf), 
+                payee: FfiConverterOptionString.read(from: &buf), 
+                spends: FfiConverterTypeZetherAnonCustodian.read(from: &buf), 
+                recovers: FfiConverterTypeZetherAnonCustodian.read(from: &buf), 
+                ragequits: FfiConverterTypeZetherAnonCustodian.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustody, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.role, into: &buf)
+        FfiConverterOptionString.write(value.member, into: &buf)
+        FfiConverterOptionString.write(value.payee, into: &buf)
+        FfiConverterTypeZetherAnonCustodian.write(value.spends, into: &buf)
+        FfiConverterTypeZetherAnonCustodian.write(value.recovers, into: &buf)
+        FfiConverterTypeZetherAnonCustodian.write(value.ragequits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustody_lift(_ buf: RustBuffer) throws -> ZetherAnonCustody {
+    return try FfiConverterTypeZetherAnonCustody.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustody_lower(_ value: ZetherAnonCustody) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustody.lower(value)
+}
+
+
+/**
+ * `zether_anon_custody_attest`.
+ */
+public struct ZetherAnonCustodyAttest: Equatable, Hashable {
+    /**
+     * the open set that built the record
+     */
+    public var seed: String
+    /**
+     * the member's own key: a UA's or a native EVM one, of the same seed
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    public var msig: String
+    public var record: ZetherAnonCustodyRecord
+    /**
+     * none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+     */
+    public var confirmed: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set that built the record
+         */seed: String, 
+        /**
+         * the member's own key: a UA's or a native EVM one, of the same seed
+         */key: KeyRef, chain: String, token: String, msig: String, record: ZetherAnonCustodyRecord, 
+        /**
+         * none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+         */confirmed: String?) {
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.confirmed = confirmed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyAttest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyAttest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyAttest {
+        return
+            try ZetherAnonCustodyAttest(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                msig: FfiConverterString.read(from: &buf), 
+                record: FfiConverterTypeZetherAnonCustodyRecord.read(from: &buf), 
+                confirmed: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustodyAttest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterTypeZetherAnonCustodyRecord.write(value.record, into: &buf)
+        FfiConverterOptionString.write(value.confirmed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttest_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyAttest {
+    return try FfiConverterTypeZetherAnonCustodyAttest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttest_lower(_ value: ZetherAnonCustodyAttest) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyAttest.lower(value)
+}
+
+
+/**
+ * `ZetherPoolCustody` and the member's signature (ZAP-0053): off-chain evidence of who built a record.
+ */
+public struct ZetherAnonCustodyAttestation: Equatable, Hashable {
+    public var msig: String
+    public var member: String
+    public var role: UInt8
+    public var recordDigest: String
+    public var signature: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(msig: String, member: String, role: UInt8, recordDigest: String, signature: String) {
+        self.msig = msig
+        self.member = member
+        self.role = role
+        self.recordDigest = recordDigest
+        self.signature = signature
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyAttestation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyAttestation: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyAttestation {
+        return
+            try ZetherAnonCustodyAttestation(
+                msig: FfiConverterString.read(from: &buf), 
+                member: FfiConverterString.read(from: &buf), 
+                role: FfiConverterUInt8.read(from: &buf), 
+                recordDigest: FfiConverterString.read(from: &buf), 
+                signature: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustodyAttestation, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterString.write(value.member, into: &buf)
+        FfiConverterUInt8.write(value.role, into: &buf)
+        FfiConverterString.write(value.recordDigest, into: &buf)
+        FfiConverterString.write(value.signature, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttestation_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyAttestation {
+    return try FfiConverterTypeZetherAnonCustodyAttestation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttestation_lower(_ value: ZetherAnonCustodyAttestation) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyAttestation.lower(value)
+}
+
+
+/**
+ * What [`super::Confidential::zether_anon_custody_attest`] answers.
+ */
+public struct ZetherAnonCustodyAttested: Equatable, Hashable {
+    /**
+     * JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
+     */
+    public var shown: String
+    /**
+     * once `confirmed` was that text
+     */
+    public var attestation: ZetherAnonCustodyAttestation?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
+         */shown: String, 
+        /**
+         * once `confirmed` was that text
+         */attestation: ZetherAnonCustodyAttestation?) {
+        self.shown = shown
+        self.attestation = attestation
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyAttested: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyAttested: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyAttested {
+        return
+            try ZetherAnonCustodyAttested(
+                shown: FfiConverterString.read(from: &buf), 
+                attestation: FfiConverterOptionTypeZetherAnonCustodyAttestation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustodyAttested, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.shown, into: &buf)
+        FfiConverterOptionTypeZetherAnonCustodyAttestation.write(value.attestation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttested_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyAttested {
+    return try FfiConverterTypeZetherAnonCustodyAttested.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyAttested_lower(_ value: ZetherAnonCustodyAttested) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyAttested.lower(value)
+}
+
+
+/**
+ * `zether_anon_custody_check`.
+ */
+public struct ZetherAnonCustodyCheck: Equatable, Hashable {
+    public var seed: String
+    public var chain: String
+    public var token: String
+    public var msig: String
+    /**
+     * the record this device is asked to approve
+     */
+    public var record: ZetherAnonCustodyRecord
+    public var attestation: ZetherAnonCustodyAttestation
+    /**
+     * of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+     * request of the version is held to
+     */
+    public var approve: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seed: String, chain: String, token: String, msig: String, 
+        /**
+         * the record this device is asked to approve
+         */record: ZetherAnonCustodyRecord, attestation: ZetherAnonCustodyAttestation, 
+        /**
+         * of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+         * request of the version is held to
+         */approve: Bool) {
+        self.seed = seed
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.attestation = attestation
+        self.approve = approve
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyCheck: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyCheck: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyCheck {
+        return
+            try ZetherAnonCustodyCheck(
+                seed: FfiConverterString.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                msig: FfiConverterString.read(from: &buf), 
+                record: FfiConverterTypeZetherAnonCustodyRecord.read(from: &buf), 
+                attestation: FfiConverterTypeZetherAnonCustodyAttestation.read(from: &buf), 
+                approve: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustodyCheck, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterTypeZetherAnonCustodyRecord.write(value.record, into: &buf)
+        FfiConverterTypeZetherAnonCustodyAttestation.write(value.attestation, into: &buf)
+        FfiConverterBool.write(value.approve, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyCheck_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyCheck {
+    return try FfiConverterTypeZetherAnonCustodyCheck.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyCheck_lower(_ value: ZetherAnonCustodyCheck) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyCheck.lower(value)
+}
+
+
+/**
+ * A public deposit of the `msig` as its cosigners are asked to sign it.
+ */
+public struct ZetherAnonCustodyDeposit: Equatable, Hashable {
+    public var denomination: String
+    /**
+     * the payee's five terms, as this device shows them; none: the `msig` itself
+     */
+    public var payee: AnonPayeeTerms?
+    public var validUntilBlock: UInt64
+    /**
+     * what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
+     */
+    public var built: ZetherAnonGroupDeposit
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(denomination: String, 
+        /**
+         * the payee's five terms, as this device shows them; none: the `msig` itself
+         */payee: AnonPayeeTerms?, validUntilBlock: UInt64, 
+        /**
+         * what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
+         */built: ZetherAnonGroupDeposit) {
+        self.denomination = denomination
+        self.payee = payee
+        self.validUntilBlock = validUntilBlock
+        self.built = built
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyDeposit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyDeposit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyDeposit {
+        return
+            try ZetherAnonCustodyDeposit(
+                denomination: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                built: FfiConverterTypeZetherAnonGroupDeposit.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonCustodyDeposit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.denomination, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.payee, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterTypeZetherAnonGroupDeposit.write(value.built, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyDeposit_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyDeposit {
+    return try FfiConverterTypeZetherAnonCustodyDeposit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyDeposit_lower(_ value: ZetherAnonCustodyDeposit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyDeposit.lower(value)
+}
+
+
+/**
+ * A deposit's delivery record (ZAP-0055), its named fields; every one empty and `kem_scheme` 0: none is written.
+ */
+public struct ZetherAnonDelivery: Equatable, Hashable {
+    public var kemScheme: UInt8
+    public var kemCt: String
+    public var sealedNote: String
+    public var creatorMemo: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kemScheme: UInt8, kemCt: String, sealedNote: String, creatorMemo: String) {
+        self.kemScheme = kemScheme
+        self.kemCt = kemCt
+        self.sealedNote = sealedNote
+        self.creatorMemo = creatorMemo
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonDelivery: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonDelivery: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonDelivery {
+        return
+            try ZetherAnonDelivery(
+                kemScheme: FfiConverterUInt8.read(from: &buf), 
+                kemCt: FfiConverterString.read(from: &buf), 
+                sealedNote: FfiConverterString.read(from: &buf), 
+                creatorMemo: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonDelivery, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.kemScheme, into: &buf)
+        FfiConverterString.write(value.kemCt, into: &buf)
+        FfiConverterString.write(value.sealedNote, into: &buf)
+        FfiConverterString.write(value.creatorMemo, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDelivery_lift(_ buf: RustBuffer) throws -> ZetherAnonDelivery {
+    return try FfiConverterTypeZetherAnonDelivery.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDelivery_lower(_ value: ZetherAnonDelivery) -> RustBuffer {
+    return FfiConverterTypeZetherAnonDelivery.lower(value)
+}
+
+
+/**
+ * `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
+ */
+public struct ZetherAnonDepositHidden: Equatable, Hashable {
+    public var seed: String
+    public var account: UInt32
+    public var chain: String
+    public var token: String
+    public var amount: String
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    public var validUntilBlock: UInt64
+    public var dummy: Bool
+    /**
+     * the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+     */
+    public var relayer: ZetherAnonRelayer?
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+     * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+     */
+    public var ownAccount: String?
+    /**
+     * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+     */
+    public var ownLink: ConfirmPayerLink?
+    /**
+     * the nested transfer's auditor copy; absent, the token's mode decides
+     */
+    public var auditor: ZetherAuditorChoice?
+    /**
+     * the BSGS bits of the balance the proof needs, as `zether_transfer`'s
+     */
+    public var tableBits: UInt32?
+    public var boundBits: UInt32?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seed: String, account: UInt32, chain: String, token: String, amount: String, payee: AnonPayee?, confirmed: AnonPayeeTerms?, validUntilBlock: UInt64, dummy: Bool, 
+        /**
+         * the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+         */relayer: ZetherAnonRelayer?, 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+         * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+         */ownAccount: String?, 
+        /**
+         * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+         */ownLink: ConfirmPayerLink?, 
+        /**
+         * the nested transfer's auditor copy; absent, the token's mode decides
+         */auditor: ZetherAuditorChoice?, 
+        /**
+         * the BSGS bits of the balance the proof needs, as `zether_transfer`'s
+         */tableBits: UInt32?, boundBits: UInt32?) {
+        self.seed = seed
+        self.account = account
+        self.chain = chain
+        self.token = token
+        self.amount = amount
+        self.payee = payee
+        self.confirmed = confirmed
+        self.validUntilBlock = validUntilBlock
+        self.dummy = dummy
+        self.relayer = relayer
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+        self.auditor = auditor
+        self.tableBits = tableBits
+        self.boundBits = boundBits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonDepositHidden: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonDepositHidden {
+        return
+            try ZetherAnonDepositHidden(
+                seed: FfiConverterString.read(from: &buf), 
+                account: FfiConverterUInt32.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                dummy: FfiConverterBool.read(from: &buf), 
+                relayer: FfiConverterOptionTypeZetherAnonRelayer.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf), 
+                tableBits: FfiConverterOptionUInt32.read(from: &buf), 
+                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonDepositHidden, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterUInt32.write(value.account, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterBool.write(value.dummy, into: &buf)
+        FfiConverterOptionTypeZetherAnonRelayer.write(value.relayer, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
+        FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
+        FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDepositHidden_lift(_ buf: RustBuffer) throws -> ZetherAnonDepositHidden {
+    return try FfiConverterTypeZetherAnonDepositHidden.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDepositHidden_lower(_ value: ZetherAnonDepositHidden) -> RustBuffer {
+    return FfiConverterTypeZetherAnonDepositHidden.lower(value)
+}
+
+
+/**
+ * `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+ */
+public struct ZetherAnonDepositPublic: Equatable, Hashable {
+    /**
+     * the open set whose pool keys the note is of
+     */
+    public var seed: String
+    /**
+     * the depositor's key: a UA's or a native EVM one, or a group's (`KeyRef::Msig`, `KeyRef::BlsMulti`)
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    public var denomination: String
+    /**
+     * none: a deposit for oneself
+     */
+    public var payee: AnonPayee?
+    /**
+     * the payee's terms the person confirmed; with a payee alone
+     */
+    public var confirmed: AnonPayeeTerms?
+    public var validUntilBlock: UInt64
+    /**
+     * writes a dummy delivery record, so a deposit for oneself looks like a payment
+     */
+    public var dummy: Bool
+    /**
+     * of a group's deposit: what its builder's wallet made of these same fields
+     */
+    public var group: ZetherAnonGroupDeposit?
+    /**
+     * of an `msig`'s deposit: the building member's attestation of it (role 1)
+     */
+    public var attestation: ZetherAnonCustodyAttestation?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set whose pool keys the note is of
+         */seed: String, 
+        /**
+         * the depositor's key: a UA's or a native EVM one, or a group's (`KeyRef::Msig`, `KeyRef::BlsMulti`)
+         */key: KeyRef, chain: String, token: String, denomination: String, 
+        /**
+         * none: a deposit for oneself
+         */payee: AnonPayee?, 
+        /**
+         * the payee's terms the person confirmed; with a payee alone
+         */confirmed: AnonPayeeTerms?, validUntilBlock: UInt64, 
+        /**
+         * writes a dummy delivery record, so a deposit for oneself looks like a payment
+         */dummy: Bool, 
+        /**
+         * of a group's deposit: what its builder's wallet made of these same fields
+         */group: ZetherAnonGroupDeposit?, 
+        /**
+         * of an `msig`'s deposit: the building member's attestation of it (role 1)
+         */attestation: ZetherAnonCustodyAttestation?) {
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.denomination = denomination
+        self.payee = payee
+        self.confirmed = confirmed
+        self.validUntilBlock = validUntilBlock
+        self.dummy = dummy
+        self.group = group
+        self.attestation = attestation
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonDepositPublic: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonDepositPublic {
+        return
+            try ZetherAnonDepositPublic(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                denomination: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                dummy: FfiConverterBool.read(from: &buf), 
+                group: FfiConverterOptionTypeZetherAnonGroupDeposit.read(from: &buf), 
+                attestation: FfiConverterOptionTypeZetherAnonCustodyAttestation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonDepositPublic, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.denomination, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterBool.write(value.dummy, into: &buf)
+        FfiConverterOptionTypeZetherAnonGroupDeposit.write(value.group, into: &buf)
+        FfiConverterOptionTypeZetherAnonCustodyAttestation.write(value.attestation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDepositPublic_lift(_ buf: RustBuffer) throws -> ZetherAnonDepositPublic {
+    return try FfiConverterTypeZetherAnonDepositPublic.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonDepositPublic_lower(_ value: ZetherAnonDepositPublic) -> RustBuffer {
+    return FfiConverterTypeZetherAnonDepositPublic.lower(value)
+}
+
+
+/**
+ * `zether_anon_exclude`: a deposit's label taken out of the association set, for good.
+ */
+public struct ZetherAnonExclude: Equatable, Hashable {
+    /**
+     * the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+     * which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+     * contract, or a contract alone); the chain refuses a key that does not hold it
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * `0x` + 64 hex
+     */
+    public var label: String
+    /**
+     * the issuer's own case reference, `0x` + 64 hex, not zero
+     */
+    public var reference: String
+    /**
+     * the router's lane, decimal; of no use to a native holder, as is `envelope`
+     */
+    public var batch: String
+    /**
+     * no fee: `fee` is 0
+     */
+    public var envelope: Envelope
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+         * which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+         * contract, or a contract alone); the chain refuses a key that does not hold it
+         */key: KeyRef, chain: String, token: String, 
+        /**
+         * `0x` + 64 hex
+         */label: String, 
+        /**
+         * the issuer's own case reference, `0x` + 64 hex, not zero
+         */reference: String, 
+        /**
+         * the router's lane, decimal; of no use to a native holder, as is `envelope`
+         */batch: String, 
+        /**
+         * no fee: `fee` is 0
+         */envelope: Envelope) {
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.label = label
+        self.reference = reference
+        self.batch = batch
+        self.envelope = envelope
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonExclude: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonExclude: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonExclude {
+        return
+            try ZetherAnonExclude(
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                reference: FfiConverterString.read(from: &buf), 
+                batch: FfiConverterString.read(from: &buf), 
+                envelope: FfiConverterTypeEnvelope.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonExclude, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.reference, into: &buf)
+        FfiConverterString.write(value.batch, into: &buf)
+        FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonExclude_lift(_ buf: RustBuffer) throws -> ZetherAnonExclude {
+    return try FfiConverterTypeZetherAnonExclude.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonExclude_lower(_ value: ZetherAnonExclude) -> RustBuffer {
+    return FfiConverterTypeZetherAnonExclude.lower(value)
+}
+
+
+/**
+ * What one member's wallet made of a group's public deposit ([`super::Confidential::zether_anon_deposit_propose`]): with the
+ * fields of the request it was built from, all another signer needs to prepare the same one. It is handed to the group's
+ * members over their own transport. Before the deposit lands a stranger who holds it can link the group to the coming
+ * deposit: `right_pair`, `salt`, `label`, `leaf` and `delivery` are the very words the chain then shows, `nonce` counts the group's
+ * public deposits, and `builder` names a person or a device. It holds no opening and no secret, and it is not the
+ * attestation: it proves nothing of who built it or whom it pays.
+ */
+public struct ZetherAnonGroupDeposit: Equatable, Hashable {
+    /**
+     * the depositor's `poolNonce` it was built at
+     */
+    public var nonce: UInt64
+    public var rightPair: String
+    public var salt: String
+    public var delivery: ZetherAnonDelivery
+    /**
+     * the deposit's label and the note's leaf as the builder states them; every call derives both again from the public
+     * fields and refuses another of either (`LeafMismatch`)
+     */
+    public var label: String
+    public var leaf: String
+    /**
+     * on a group-key UA, how the builder calls itself: shown as a statement that is not verified. None on an `msig`, whose
+     * builder the attestation names
+     */
+    public var builder: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the depositor's `poolNonce` it was built at
+         */nonce: UInt64, rightPair: String, salt: String, delivery: ZetherAnonDelivery, 
+        /**
+         * the deposit's label and the note's leaf as the builder states them; every call derives both again from the public
+         * fields and refuses another of either (`LeafMismatch`)
+         */label: String, leaf: String, 
+        /**
+         * on a group-key UA, how the builder calls itself: shown as a statement that is not verified. None on an `msig`, whose
+         * builder the attestation names
+         */builder: String?) {
+        self.nonce = nonce
+        self.rightPair = rightPair
+        self.salt = salt
+        self.delivery = delivery
+        self.label = label
+        self.leaf = leaf
+        self.builder = builder
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonGroupDeposit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonGroupDeposit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonGroupDeposit {
+        return
+            try ZetherAnonGroupDeposit(
+                nonce: FfiConverterUInt64.read(from: &buf), 
+                rightPair: FfiConverterString.read(from: &buf), 
+                salt: FfiConverterString.read(from: &buf), 
+                delivery: FfiConverterTypeZetherAnonDelivery.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                leaf: FfiConverterString.read(from: &buf), 
+                builder: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonGroupDeposit, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.nonce, into: &buf)
+        FfiConverterString.write(value.rightPair, into: &buf)
+        FfiConverterString.write(value.salt, into: &buf)
+        FfiConverterTypeZetherAnonDelivery.write(value.delivery, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.leaf, into: &buf)
+        FfiConverterOptionString.write(value.builder, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonGroupDeposit_lift(_ buf: RustBuffer) throws -> ZetherAnonGroupDeposit {
+    return try FfiConverterTypeZetherAnonGroupDeposit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonGroupDeposit_lower(_ value: ZetherAnonGroupDeposit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonGroupDeposit.lower(value)
+}
+
+
+/**
+ * One line of the pool: its root, its live note (if any) and its state.
+ */
+public struct ZetherAnonNote: Equatable, Hashable {
+    /**
+     * the line's root position, the note's identity in the pool (ZAP-0056's merge key)
+     */
+    public var root: UInt64
+    /**
+     * the live note's position (none when the line ended or is not followed)
+     */
+    public var position: UInt64?
+    /**
+     * the root deposit's label
+     */
+    public var label: String
+    /**
+     * that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+     * paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+     */
+    public var depositor: String?
+    /**
+     * the root's value and the live note's
+     */
+    public var value: ZetherAnonAmount
+    public var liveValue: ZetherAnonAmount
+    public var state: ZetherAnonNoteState
+    public var exit: ZetherAnonExit?
+    /**
+     * the payment KEM version a received note was delivered under
+     */
+    public var kemVersion: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the line's root position, the note's identity in the pool (ZAP-0056's merge key)
+         */root: UInt64, 
+        /**
+         * the live note's position (none when the line ended or is not followed)
+         */position: UInt64?, 
+        /**
+         * the root deposit's label
+         */label: String, 
+        /**
+         * that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+         * paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+         */depositor: String?, 
+        /**
+         * the root's value and the live note's
+         */value: ZetherAnonAmount, liveValue: ZetherAnonAmount, state: ZetherAnonNoteState, exit: ZetherAnonExit?, 
+        /**
+         * the payment KEM version a received note was delivered under
+         */kemVersion: UInt64?) {
+        self.root = root
+        self.position = position
+        self.label = label
+        self.depositor = depositor
+        self.value = value
+        self.liveValue = liveValue
+        self.state = state
+        self.exit = exit
+        self.kemVersion = kemVersion
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonNote: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonNote: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonNote {
+        return
+            try ZetherAnonNote(
+                root: FfiConverterUInt64.read(from: &buf), 
+                position: FfiConverterOptionUInt64.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                depositor: FfiConverterOptionString.read(from: &buf), 
+                value: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                liveValue: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                state: FfiConverterTypeZetherAnonNoteState.read(from: &buf), 
+                exit: FfiConverterOptionTypeZetherAnonExit.read(from: &buf), 
+                kemVersion: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonNote, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.root, into: &buf)
+        FfiConverterOptionUInt64.write(value.position, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterOptionString.write(value.depositor, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.value, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.liveValue, into: &buf)
+        FfiConverterTypeZetherAnonNoteState.write(value.state, into: &buf)
+        FfiConverterOptionTypeZetherAnonExit.write(value.exit, into: &buf)
+        FfiConverterOptionUInt64.write(value.kemVersion, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNote_lift(_ buf: RustBuffer) throws -> ZetherAnonNote {
+    return try FfiConverterTypeZetherAnonNote.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNote_lower(_ value: ZetherAnonNote) -> RustBuffer {
+    return FfiConverterTypeZetherAnonNote.lower(value)
+}
+
+
+/**
+ * The pool's notes as of a final block.
+ */
+public struct ZetherAnonNotes: Equatable, Hashable {
+    /**
+     * the final block of the last scan (none before the first)
+     */
+    public var block: UInt64?
+    /**
+     * the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+     * can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+     */
+    public var pausedUntil: UInt64?
+    public var notes: [ZetherAnonNote]
+    /**
+     * the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+     */
+    public var credits: [ZetherAnonCredit]
+    /**
+     * the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+     */
+    public var taxed: [ZetherAnonTaxCredit]
+    /**
+     * the taxed payments made from these notes, by line
+     */
+    public var paid: [ZetherAnonTaxPayment]
+    /**
+     * `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+     * limit, or of no root of the ASP's window); their evidence is taken as not held
+     */
+    public var aspRefused: [UInt32]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the final block of the last scan (none before the first)
+         */block: UInt64?, 
+        /**
+         * the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+         * can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+         */pausedUntil: UInt64?, notes: [ZetherAnonNote], 
+        /**
+         * the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+         */credits: [ZetherAnonCredit], 
+        /**
+         * the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+         */taxed: [ZetherAnonTaxCredit], 
+        /**
+         * the taxed payments made from these notes, by line
+         */paid: [ZetherAnonTaxPayment], 
+        /**
+         * `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+         * limit, or of no root of the ASP's window); their evidence is taken as not held
+         */aspRefused: [UInt32]) {
+        self.block = block
+        self.pausedUntil = pausedUntil
+        self.notes = notes
+        self.credits = credits
+        self.taxed = taxed
+        self.paid = paid
+        self.aspRefused = aspRefused
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonNotes: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonNotes: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonNotes {
+        return
+            try ZetherAnonNotes(
+                block: FfiConverterOptionUInt64.read(from: &buf), 
+                pausedUntil: FfiConverterOptionUInt64.read(from: &buf), 
+                notes: FfiConverterSequenceTypeZetherAnonNote.read(from: &buf), 
+                credits: FfiConverterSequenceTypeZetherAnonCredit.read(from: &buf), 
+                taxed: FfiConverterSequenceTypeZetherAnonTaxCredit.read(from: &buf), 
+                paid: FfiConverterSequenceTypeZetherAnonTaxPayment.read(from: &buf), 
+                aspRefused: FfiConverterSequenceUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonNotes, into buf: inout [UInt8]) {
+        FfiConverterOptionUInt64.write(value.block, into: &buf)
+        FfiConverterOptionUInt64.write(value.pausedUntil, into: &buf)
+        FfiConverterSequenceTypeZetherAnonNote.write(value.notes, into: &buf)
+        FfiConverterSequenceTypeZetherAnonCredit.write(value.credits, into: &buf)
+        FfiConverterSequenceTypeZetherAnonTaxCredit.write(value.taxed, into: &buf)
+        FfiConverterSequenceTypeZetherAnonTaxPayment.write(value.paid, into: &buf)
+        FfiConverterSequenceUInt32.write(value.aspRefused, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNotes_lift(_ buf: RustBuffer) throws -> ZetherAnonNotes {
+    return try FfiConverterTypeZetherAnonNotes.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNotes_lower(_ value: ZetherAnonNotes) -> RustBuffer {
+    return FfiConverterTypeZetherAnonNotes.lower(value)
+}
+
+
+/**
+ * `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
+ */
+public struct ZetherAnonRagequit: Equatable, Hashable {
+    /**
+     * the pool, the UA whose note it is and how it is scanned
+     */
+    public var scan: ZetherAnonScanRequest
+    /**
+     * that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+     */
+    public var key: KeyRef
+    public var note: ZetherAnonNoteRef
+    /**
+     * the note's value the person confirmed
+     */
+    public var value: String
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+     * asked, and `submit` takes that account's path alone
+     */
+    public var ownAccount: String?
+    public var validUntilBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool, the UA whose note it is and how it is scanned
+         */scan: ZetherAnonScanRequest, 
+        /**
+         * that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+         */key: KeyRef, note: ZetherAnonNoteRef, 
+        /**
+         * the note's value the person confirmed
+         */value: String, 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+         * asked, and `submit` takes that account's path alone
+         */ownAccount: String?, validUntilBlock: UInt64) {
+        self.scan = scan
+        self.key = key
+        self.note = note
+        self.value = value
+        self.ownAccount = ownAccount
+        self.validUntilBlock = validUntilBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRagequit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRagequit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRagequit {
+        return
+            try ZetherAnonRagequit(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                note: FfiConverterTypeZetherAnonNoteRef.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRagequit, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterTypeZetherAnonNoteRef.write(value.note, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequit_lift(_ buf: RustBuffer) throws -> ZetherAnonRagequit {
+    return try FfiConverterTypeZetherAnonRagequit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequit_lower(_ value: ZetherAnonRagequit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRagequit.lower(value)
+}
+
+
+/**
+ * What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
+ */
+public struct ZetherAnonRagequitHandoff: Equatable, Hashable {
+    public var label: String
+    public var leafIndex: UInt64
+    public var amount: UInt64
+    public var nullifier: String
+    public var validUntilBlock: UInt64
+    /**
+     * `0x` + hex
+     */
+    public var proof: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(label: String, leafIndex: UInt64, amount: UInt64, nullifier: String, validUntilBlock: UInt64, 
+        /**
+         * `0x` + hex
+         */proof: String) {
+        self.label = label
+        self.leafIndex = leafIndex
+        self.amount = amount
+        self.nullifier = nullifier
+        self.validUntilBlock = validUntilBlock
+        self.proof = proof
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRagequitHandoff: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRagequitHandoff: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRagequitHandoff {
+        return
+            try ZetherAnonRagequitHandoff(
+                label: FfiConverterString.read(from: &buf), 
+                leafIndex: FfiConverterUInt64.read(from: &buf), 
+                amount: FfiConverterUInt64.read(from: &buf), 
+                nullifier: FfiConverterString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                proof: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRagequitHandoff, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterUInt64.write(value.leafIndex, into: &buf)
+        FfiConverterUInt64.write(value.amount, into: &buf)
+        FfiConverterString.write(value.nullifier, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterString.write(value.proof, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitHandoff_lift(_ buf: RustBuffer) throws -> ZetherAnonRagequitHandoff {
+    return try FfiConverterTypeZetherAnonRagequitHandoff.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitHandoff_lower(_ value: ZetherAnonRagequitHandoff) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRagequitHandoff.lower(value)
+}
+
+
+/**
+ * `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
+ */
+public struct ZetherAnonRagequitProve: Equatable, Hashable {
+    public var scan: ZetherAnonScanRequest
+    public var note: ZetherAnonNoteRef
+    public var confirmed: ZetherAnonRagequitTerms
+    public var validUntilBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scan: ZetherAnonScanRequest, note: ZetherAnonNoteRef, confirmed: ZetherAnonRagequitTerms, validUntilBlock: UInt64) {
+        self.scan = scan
+        self.note = note
+        self.confirmed = confirmed
+        self.validUntilBlock = validUntilBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRagequitProve: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRagequitProve: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRagequitProve {
+        return
+            try ZetherAnonRagequitProve(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypeZetherAnonNoteRef.read(from: &buf), 
+                confirmed: FfiConverterTypeZetherAnonRagequitTerms.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRagequitProve, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeZetherAnonNoteRef.write(value.note, into: &buf)
+        FfiConverterTypeZetherAnonRagequitTerms.write(value.confirmed, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitProve_lift(_ buf: RustBuffer) throws -> ZetherAnonRagequitProve {
+    return try FfiConverterTypeZetherAnonRagequitProve.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitProve_lower(_ value: ZetherAnonRagequitProve) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRagequitProve.lower(value)
+}
+
+
+/**
+ * `zether_anon_ragequit_sign`: the depositor's half.
+ */
+public struct ZetherAnonRagequitSign: Equatable, Hashable {
+    /**
+     * the pool and the depositor's UA
+     */
+    public var scan: ZetherAnonScanRequest
+    public var key: KeyRef
+    public var handoff: ZetherAnonRagequitHandoff
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+     * asked, and `submit` takes that account's path alone
+     */
+    public var ownAccount: String?
+    /**
+     * the value the depositor confirmed
+     */
+    public var value: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool and the depositor's UA
+         */scan: ZetherAnonScanRequest, key: KeyRef, handoff: ZetherAnonRagequitHandoff, 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+         * asked, and `submit` takes that account's path alone
+         */ownAccount: String?, 
+        /**
+         * the value the depositor confirmed
+         */value: String) {
+        self.scan = scan
+        self.key = key
+        self.handoff = handoff
+        self.ownAccount = ownAccount
+        self.value = value
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRagequitSign: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRagequitSign: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRagequitSign {
+        return
+            try ZetherAnonRagequitSign(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                handoff: FfiConverterTypeZetherAnonRagequitHandoff.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRagequitSign, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterTypeZetherAnonRagequitHandoff.write(value.handoff, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitSign_lift(_ buf: RustBuffer) throws -> ZetherAnonRagequitSign {
+    return try FfiConverterTypeZetherAnonRagequitSign.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitSign_lower(_ value: ZetherAnonRagequitSign) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRagequitSign.lower(value)
+}
+
+
+/**
+ * The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
+ */
+public struct ZetherAnonRagequitTerms: Equatable, Hashable {
+    /**
+     * the label's depositor, `0x` + 64 hex
+     */
+    public var depositor: String
+    public var value: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the label's depositor, `0x` + 64 hex
+         */depositor: String, value: String) {
+        self.depositor = depositor
+        self.value = value
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRagequitTerms: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRagequitTerms: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRagequitTerms {
+        return
+            try ZetherAnonRagequitTerms(
+                depositor: FfiConverterString.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRagequitTerms, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.depositor, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitTerms_lift(_ buf: RustBuffer) throws -> ZetherAnonRagequitTerms {
+    return try FfiConverterTypeZetherAnonRagequitTerms.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRagequitTerms_lower(_ value: ZetherAnonRagequitTerms) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRagequitTerms.lower(value)
+}
+
+
+/**
+ * A gateway a relayer-bound pool entry may go through, as it announces itself now.
+ */
+public struct ZetherAnonRelayer: Equatable, Hashable {
+    /**
+     * its index in the chain profile's list
+     */
+    public var gateway: UInt32
+    /**
+     * the native id it is paid at (`0x` + 64 hex; zero: it takes no fee)
+     */
+    public var relayer: String
+    public var fee: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * its index in the chain profile's list
+         */gateway: UInt32, 
+        /**
+         * the native id it is paid at (`0x` + 64 hex; zero: it takes no fee)
+         */relayer: String, fee: String) {
+        self.gateway = gateway
+        self.relayer = relayer
+        self.fee = fee
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonRelayer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonRelayer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonRelayer {
+        return
+            try ZetherAnonRelayer(
+                gateway: FfiConverterUInt32.read(from: &buf), 
+                relayer: FfiConverterString.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonRelayer, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.gateway, into: &buf)
+        FfiConverterString.write(value.relayer, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRelayer_lift(_ buf: RustBuffer) throws -> ZetherAnonRelayer {
+    return try FfiConverterTypeZetherAnonRelayer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonRelayer_lower(_ value: ZetherAnonRelayer) -> RustBuffer {
+    return FfiConverterTypeZetherAnonRelayer.lower(value)
+}
+
+
+/**
+ * A scan or a notes read of one pool on a spend handle.
+ */
+public struct ZetherAnonScanRequest: Equatable, Hashable {
+    /**
+     * the open set (a seed's main set or a hidden set of this session)
+     */
+    public var seed: String
+    /**
+     * the UA whose pool notes these are, `0x` + 64 hex
+     */
+    public var ua: String
+    public var chain: String
+    /**
+     * the Zether token, `0x` + 40 hex
+     */
+    public var token: String
+    /**
+     * the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+     * and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+     * no credit is read
+     */
+    public var account: UInt32?
+    /**
+     * the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+     * with no memory for the table refuses the scan (`InternalFault`): give a smaller one
+     */
+    public var tableBits: UInt32?
+    public var boundBits: UInt32?
+    /**
+     * under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+     */
+    public var asp: ZetherAnonAspLists?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set (a seed's main set or a hidden set of this session)
+         */seed: String, 
+        /**
+         * the UA whose pool notes these are, `0x` + 64 hex
+         */ua: String, chain: String, 
+        /**
+         * the Zether token, `0x` + 40 hex
+         */token: String, 
+        /**
+         * the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+         * and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+         * no credit is read
+         */account: UInt32?, 
+        /**
+         * the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+         * with no memory for the table refuses the scan (`InternalFault`): give a smaller one
+         */tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+         */asp: ZetherAnonAspLists?) {
+        self.seed = seed
+        self.ua = ua
+        self.chain = chain
+        self.token = token
+        self.account = account
+        self.tableBits = tableBits
+        self.boundBits = boundBits
+        self.asp = asp
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonScanRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonScanRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonScanRequest {
+        return
+            try ZetherAnonScanRequest(
+                seed: FfiConverterString.read(from: &buf), 
+                ua: FfiConverterString.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                account: FfiConverterOptionUInt32.read(from: &buf), 
+                tableBits: FfiConverterOptionUInt32.read(from: &buf), 
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                asp: FfiConverterOptionTypeZetherAnonAspLists.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonScanRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterOptionUInt32.write(value.account, into: &buf)
+        FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
+        FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionTypeZetherAnonAspLists.write(value.asp, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonScanRequest_lift(_ buf: RustBuffer) throws -> ZetherAnonScanRequest {
+    return try FfiConverterTypeZetherAnonScanRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonScanRequest_lower(_ value: ZetherAnonScanRequest) -> RustBuffer {
+    return FfiConverterTypeZetherAnonScanRequest.lower(value)
+}
+
+
+/**
+ * `zether_anon_set_asp_root`: the ASP's `seq`-th root.
+ */
+public struct ZetherAnonSetAspRoot: Equatable, Hashable {
+    /**
+     * the pool's `aspUA`: a UA's key
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * `0x` + 64 hex
+     */
+    public var root: String
+    public var seq: UInt64
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+     * asked, and `submit` takes that account's path alone
+     */
+    public var ownAccount: String?
+    public var validUntilBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool's `aspUA`: a UA's key
+         */key: KeyRef, chain: String, token: String, 
+        /**
+         * `0x` + 64 hex
+         */root: String, seq: UInt64, 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+         * asked, and `submit` takes that account's path alone
+         */ownAccount: String?, validUntilBlock: UInt64) {
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.root = root
+        self.seq = seq
+        self.ownAccount = ownAccount
+        self.validUntilBlock = validUntilBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonSetAspRoot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonSetAspRoot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonSetAspRoot {
+        return
+            try ZetherAnonSetAspRoot(
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                root: FfiConverterString.read(from: &buf), 
+                seq: FfiConverterUInt64.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonSetAspRoot, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.root, into: &buf)
+        FfiConverterUInt64.write(value.seq, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonSetAspRoot_lift(_ buf: RustBuffer) throws -> ZetherAnonSetAspRoot {
+    return try FfiConverterTypeZetherAnonSetAspRoot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonSetAspRoot_lower(_ value: ZetherAnonSetAspRoot) -> RustBuffer {
+    return FfiConverterTypeZetherAnonSetAspRoot.lower(value)
+}
+
+
+/**
+ * A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
+ */
+public struct ZetherAnonTaxCredit: Equatable, Hashable {
+    /**
+     * the payment's nullifier, `0x` + 64 hex
+     */
+    public var nf: String
+    public var receiver: ZetherTaxReceiver
+    /**
+     * `unknown` without the Zether account's key
+     */
+    public var amount: ZetherAnonAmount
+    public var payee: String
+    public var taxAccount: String
+    /**
+     * the class of the payment's record, which the payer named
+     */
+    public var taxClass: UInt8
+    public var payId: String
+    /**
+     * out of the envelope sealed to this account; `None` without one it can open
+     */
+    public var reference: InvoiceReference?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the payment's nullifier, `0x` + 64 hex
+         */nf: String, receiver: ZetherTaxReceiver, 
+        /**
+         * `unknown` without the Zether account's key
+         */amount: ZetherAnonAmount, payee: String, taxAccount: String, 
+        /**
+         * the class of the payment's record, which the payer named
+         */taxClass: UInt8, payId: String, 
+        /**
+         * out of the envelope sealed to this account; `None` without one it can open
+         */reference: InvoiceReference?) {
+        self.nf = nf
+        self.receiver = receiver
+        self.amount = amount
+        self.payee = payee
+        self.taxAccount = taxAccount
+        self.taxClass = taxClass
+        self.payId = payId
+        self.reference = reference
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonTaxCredit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTaxCredit {
+        return
+            try ZetherAnonTaxCredit(
+                nf: FfiConverterString.read(from: &buf), 
+                receiver: FfiConverterTypeZetherTaxReceiver.read(from: &buf), 
+                amount: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                payee: FfiConverterString.read(from: &buf), 
+                taxAccount: FfiConverterString.read(from: &buf), 
+                taxClass: FfiConverterUInt8.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonTaxCredit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nf, into: &buf)
+        FfiConverterTypeZetherTaxReceiver.write(value.receiver, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.amount, into: &buf)
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterString.write(value.taxAccount, into: &buf)
+        FfiConverterUInt8.write(value.taxClass, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterOptionTypeInvoiceReference.write(value.reference, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxCredit_lift(_ buf: RustBuffer) throws -> ZetherAnonTaxCredit {
+    return try FfiConverterTypeZetherAnonTaxCredit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxCredit_lower(_ value: ZetherAnonTaxCredit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTaxCredit.lower(value)
+}
+
+
+/**
+ * What its payer recovers of a taxed payment from the pool's pages and its seed.
+ */
+public struct ZetherAnonTaxDetail: Equatable, Hashable {
+    public var nf: String
+    public var payee: String
+    public var taxAccount: String
+    public var feePayee: String?
+    public var taxClass: UInt8
+    public var payId: String
+    /**
+     * the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
+     */
+    public var net: ZetherAnonAmount
+    public var tax: ZetherAnonAmount
+    public var hiddenFee: ZetherAnonAmount
+    /**
+     * what the envelopes to the payee and to the tax account hold
+     */
+    public var payeeReference: ZetherAnonTaxReference
+    public var taxReference: ZetherAnonTaxReference
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(nf: String, payee: String, taxAccount: String, feePayee: String?, taxClass: UInt8, payId: String, 
+        /**
+         * the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
+         */net: ZetherAnonAmount, tax: ZetherAnonAmount, hiddenFee: ZetherAnonAmount, 
+        /**
+         * what the envelopes to the payee and to the tax account hold
+         */payeeReference: ZetherAnonTaxReference, taxReference: ZetherAnonTaxReference) {
+        self.nf = nf
+        self.payee = payee
+        self.taxAccount = taxAccount
+        self.feePayee = feePayee
+        self.taxClass = taxClass
+        self.payId = payId
+        self.net = net
+        self.tax = tax
+        self.hiddenFee = hiddenFee
+        self.payeeReference = payeeReference
+        self.taxReference = taxReference
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonTaxDetail: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTaxDetail {
+        return
+            try ZetherAnonTaxDetail(
+                nf: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterString.read(from: &buf), 
+                taxAccount: FfiConverterString.read(from: &buf), 
+                feePayee: FfiConverterOptionString.read(from: &buf), 
+                taxClass: FfiConverterUInt8.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                net: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                tax: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                hiddenFee: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                payeeReference: FfiConverterTypeZetherAnonTaxReference.read(from: &buf), 
+                taxReference: FfiConverterTypeZetherAnonTaxReference.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonTaxDetail, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nf, into: &buf)
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterString.write(value.taxAccount, into: &buf)
+        FfiConverterOptionString.write(value.feePayee, into: &buf)
+        FfiConverterUInt8.write(value.taxClass, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.net, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.tax, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.hiddenFee, into: &buf)
+        FfiConverterTypeZetherAnonTaxReference.write(value.payeeReference, into: &buf)
+        FfiConverterTypeZetherAnonTaxReference.write(value.taxReference, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxDetail_lift(_ buf: RustBuffer) throws -> ZetherAnonTaxDetail {
+    return try FfiConverterTypeZetherAnonTaxDetail.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxDetail_lower(_ value: ZetherAnonTaxDetail) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTaxDetail.lower(value)
+}
+
+
+/**
+ * A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
+ */
+public struct ZetherAnonTaxPay: Equatable, Hashable {
+    /**
+     * the pool, the UA whose note it is and how it is scanned
+     */
+    public var scan: ZetherAnonScanRequest
+    public var note: ZetherAnonNoteRef
+    /**
+     * the caller's id of this payment, one for every try of it: the seller's side is read once under it
+     */
+    public var payment: String
+    public var pay: ZetherTaxPay
+    /**
+     * a fee paid to the gateway inside the payment, its amount hidden: decimal shielded units. What the token's floor makes
+     * certain of it lowers the public fee; its payee is the account the gateway names. `None`, 0: no such fee
+     */
+    public var hiddenFee: String?
+    /**
+     * the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
+     */
+    public var gateway: UInt32?
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+     * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+     */
+    public var ownAccount: String?
+    /**
+     * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+     */
+    public var ownLink: ConfirmPayerLink?
+    /**
+     * give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
+     */
+    public var auditor: ZetherAuditorChoice?
+    public var reference: ZetherTaxReference
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+     */
+    public var validBlocks: UInt64
+    /**
+     * other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+     * of them is paid
+     */
+    public var readWith: [String]
+    /**
+     * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+     */
+    public var leastDeposits: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool, the UA whose note it is and how it is scanned
+         */scan: ZetherAnonScanRequest, note: ZetherAnonNoteRef, 
+        /**
+         * the caller's id of this payment, one for every try of it: the seller's side is read once under it
+         */payment: String, pay: ZetherTaxPay, 
+        /**
+         * a fee paid to the gateway inside the payment, its amount hidden: decimal shielded units. What the token's floor makes
+         * certain of it lowers the public fee; its payee is the account the gateway names. `None`, 0: no such fee
+         */hiddenFee: String?, 
+        /**
+         * the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
+         */gateway: UInt32?, 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+         * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+         */ownAccount: String?, 
+        /**
+         * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+         */ownLink: ConfirmPayerLink?, 
+        /**
+         * give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
+         */auditor: ZetherAuditorChoice?, reference: ZetherTaxReference, 
+        /**
+         * under `CREATOR`: whom the change pays; none: the wallet itself
+         */payee: AnonPayee?, confirmed: AnonPayeeTerms?, 
+        /**
+         * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+         */validBlocks: UInt64, 
+        /**
+         * other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+         * of them is paid
+         */readWith: [String], 
+        /**
+         * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+         */leastDeposits: UInt64?) {
+        self.scan = scan
+        self.note = note
+        self.payment = payment
+        self.pay = pay
+        self.hiddenFee = hiddenFee
+        self.gateway = gateway
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+        self.auditor = auditor
+        self.reference = reference
+        self.payee = payee
+        self.confirmed = confirmed
+        self.validBlocks = validBlocks
+        self.readWith = readWith
+        self.leastDeposits = leastDeposits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonTaxPay: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTaxPay {
+        return
+            try ZetherAnonTaxPay(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypeZetherAnonNoteRef.read(from: &buf), 
+                payment: FfiConverterString.read(from: &buf), 
+                pay: FfiConverterTypeZetherTaxPay.read(from: &buf), 
+                hiddenFee: FfiConverterOptionString.read(from: &buf), 
+                gateway: FfiConverterOptionUInt32.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf), 
+                reference: FfiConverterTypeZetherTaxReference.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                readWith: FfiConverterSequenceString.read(from: &buf), 
+                leastDeposits: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonTaxPay, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeZetherAnonNoteRef.write(value.note, into: &buf)
+        FfiConverterString.write(value.payment, into: &buf)
+        FfiConverterTypeZetherTaxPay.write(value.pay, into: &buf)
+        FfiConverterOptionString.write(value.hiddenFee, into: &buf)
+        FfiConverterOptionUInt32.write(value.gateway, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
+        FfiConverterTypeZetherTaxReference.write(value.reference, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterSequenceString.write(value.readWith, into: &buf)
+        FfiConverterOptionUInt64.write(value.leastDeposits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxPay_lift(_ buf: RustBuffer) throws -> ZetherAnonTaxPay {
+    return try FfiConverterTypeZetherAnonTaxPay.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxPay_lower(_ value: ZetherAnonTaxPay) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTaxPay.lower(value)
+}
+
+
+/**
+ * A taxed payment made from a note of these lines.
+ */
+public struct ZetherAnonTaxPayment: Equatable, Hashable {
+    /**
+     * the line it was paid from
+     */
+    public var root: UInt64
+    public var nf: String
+    /**
+     * the net, the tax and the hidden fee together
+     */
+    public var total: ZetherAnonAmount
+    /**
+     * the public fee
+     */
+    public var fee: String
+    /**
+     * `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+     */
+    public var detail: ZetherAnonTaxDetail?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the line it was paid from
+         */root: UInt64, nf: String, 
+        /**
+         * the net, the tax and the hidden fee together
+         */total: ZetherAnonAmount, 
+        /**
+         * the public fee
+         */fee: String, 
+        /**
+         * `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+         */detail: ZetherAnonTaxDetail?) {
+        self.root = root
+        self.nf = nf
+        self.total = total
+        self.fee = fee
+        self.detail = detail
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonTaxPayment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTaxPayment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTaxPayment {
+        return
+            try ZetherAnonTaxPayment(
+                root: FfiConverterUInt64.read(from: &buf), 
+                nf: FfiConverterString.read(from: &buf), 
+                total: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf), 
+                detail: FfiConverterOptionTypeZetherAnonTaxDetail.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonTaxPayment, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.root, into: &buf)
+        FfiConverterString.write(value.nf, into: &buf)
+        FfiConverterTypeZetherAnonAmount.write(value.total, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+        FfiConverterOptionTypeZetherAnonTaxDetail.write(value.detail, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxPayment_lift(_ buf: RustBuffer) throws -> ZetherAnonTaxPayment {
+    return try FfiConverterTypeZetherAnonTaxPayment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxPayment_lower(_ value: ZetherAnonTaxPayment) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTaxPayment.lower(value)
+}
+
+
+/**
+ * A listed payment KEM version and what it is for this wallet.
+ */
+public struct ZetherAnonVersion: Equatable, Hashable {
+    public var version: UInt64
+    public var used: ZetherAnonVersionUse
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(version: UInt64, used: ZetherAnonVersionUse) {
+        self.version = version
+        self.used = used
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonVersion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonVersion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonVersion {
+        return
+            try ZetherAnonVersion(
+                version: FfiConverterUInt64.read(from: &buf), 
+                used: FfiConverterTypeZetherAnonVersionUse.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonVersion, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.version, into: &buf)
+        FfiConverterTypeZetherAnonVersionUse.write(value.used, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersion_lift(_ buf: RustBuffer) throws -> ZetherAnonVersion {
+    return try FfiConverterTypeZetherAnonVersion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersion_lower(_ value: ZetherAnonVersion) -> RustBuffer {
+    return FfiConverterTypeZetherAnonVersion.lower(value)
+}
+
+
+/**
+ * A UA's versions and what each is for on one chain.
+ */
+public struct ZetherAnonVersions: Equatable, Hashable {
+    public var versions: [ZetherAnonVersion]
+    public var notice: AnonPaymentNotice
+    /**
+     * the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+     * given its key also reads `payNo` in the envelopes of taxed payments on every other token
+     */
+    public var taxedEnvelopes: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(versions: [ZetherAnonVersion], notice: AnonPaymentNotice, 
+        /**
+         * the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+         * given its key also reads `payNo` in the envelopes of taxed payments on every other token
+         */taxedEnvelopes: UInt64?) {
+        self.versions = versions
+        self.notice = notice
+        self.taxedEnvelopes = taxedEnvelopes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonVersions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonVersions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonVersions {
+        return
+            try ZetherAnonVersions(
+                versions: FfiConverterSequenceTypeZetherAnonVersion.read(from: &buf), 
+                notice: FfiConverterTypeAnonPaymentNotice.read(from: &buf), 
+                taxedEnvelopes: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonVersions, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeZetherAnonVersion.write(value.versions, into: &buf)
+        FfiConverterTypeAnonPaymentNotice.write(value.notice, into: &buf)
+        FfiConverterOptionUInt64.write(value.taxedEnvelopes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersions_lift(_ buf: RustBuffer) throws -> ZetherAnonVersions {
+    return try FfiConverterTypeZetherAnonVersions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersions_lower(_ value: ZetherAnonVersions) -> RustBuffer {
+    return FfiConverterTypeZetherAnonVersions.lower(value)
+}
+
+
+/**
+ * What the user is shown of an export before its bytes are given out (ZAP-0075's view-key row).
+ */
+public struct ZetherAnonViewExport: Equatable, Hashable {
+    public var scope: ZetherAnonViewScope
+    /**
+     * all 32 bytes, which the importing device shows too
+     */
+    public var check: String
+    /**
+     * the importing device may issue payment requests; false: it watches alone
+     */
+    public var issues: Bool
+    /**
+     * what each registered version is for, a shared or a full key's (none for one version's)
+     */
+    public var versions: [ZetherAnonVersion]
+    /**
+     * one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+     * this UA on every other token, until another version is published after it
+     */
+    public var taxedEnvelopes: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scope: ZetherAnonViewScope, 
+        /**
+         * all 32 bytes, which the importing device shows too
+         */check: String, 
+        /**
+         * the importing device may issue payment requests; false: it watches alone
+         */issues: Bool, 
+        /**
+         * what each registered version is for, a shared or a full key's (none for one version's)
+         */versions: [ZetherAnonVersion], 
+        /**
+         * one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+         * this UA on every other token, until another version is published after it
+         */taxedEnvelopes: Bool) {
+        self.scope = scope
+        self.check = check
+        self.issues = issues
+        self.versions = versions
+        self.taxedEnvelopes = taxedEnvelopes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonViewExport: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonViewExport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonViewExport {
+        return
+            try ZetherAnonViewExport(
+                scope: FfiConverterTypeZetherAnonViewScope.read(from: &buf), 
+                check: FfiConverterString.read(from: &buf), 
+                issues: FfiConverterBool.read(from: &buf), 
+                versions: FfiConverterSequenceTypeZetherAnonVersion.read(from: &buf), 
+                taxedEnvelopes: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonViewExport, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonViewScope.write(value.scope, into: &buf)
+        FfiConverterString.write(value.check, into: &buf)
+        FfiConverterBool.write(value.issues, into: &buf)
+        FfiConverterSequenceTypeZetherAnonVersion.write(value.versions, into: &buf)
+        FfiConverterBool.write(value.taxedEnvelopes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewExport_lift(_ buf: RustBuffer) throws -> ZetherAnonViewExport {
+    return try FfiConverterTypeZetherAnonViewExport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewExport_lower(_ value: ZetherAnonViewExport) -> RustBuffer {
+    return FfiConverterTypeZetherAnonViewExport.lower(value)
+}
+
+
+/**
+ * What the user is shown of an import.
+ */
+public struct ZetherAnonViewImport: Equatable, Hashable {
+    /**
+     * the value to compare with the exporting device's
+     */
+    public var check: String
+    public var issues: Bool
+    /**
+     * a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
+     */
+    public var versions: [ZetherAnonVersion]
+    /**
+     * those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+     * envelope sent under it opens here
+     */
+    public var outside: [UInt64]
+    /**
+     * the key is the pool key of the set it is imported beside
+     */
+    public var ownSeed: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the value to compare with the exporting device's
+         */check: String, issues: Bool, 
+        /**
+         * a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
+         */versions: [ZetherAnonVersion], 
+        /**
+         * those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+         * envelope sent under it opens here
+         */outside: [UInt64], 
+        /**
+         * the key is the pool key of the set it is imported beside
+         */ownSeed: Bool) {
+        self.check = check
+        self.issues = issues
+        self.versions = versions
+        self.outside = outside
+        self.ownSeed = ownSeed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonViewImport: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonViewImport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonViewImport {
+        return
+            try ZetherAnonViewImport(
+                check: FfiConverterString.read(from: &buf), 
+                issues: FfiConverterBool.read(from: &buf), 
+                versions: FfiConverterSequenceTypeZetherAnonVersion.read(from: &buf), 
+                outside: FfiConverterSequenceUInt64.read(from: &buf), 
+                ownSeed: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonViewImport, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.check, into: &buf)
+        FfiConverterBool.write(value.issues, into: &buf)
+        FfiConverterSequenceTypeZetherAnonVersion.write(value.versions, into: &buf)
+        FfiConverterSequenceUInt64.write(value.outside, into: &buf)
+        FfiConverterBool.write(value.ownSeed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewImport_lift(_ buf: RustBuffer) throws -> ZetherAnonViewImport {
+    return try FfiConverterTypeZetherAnonViewImport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewImport_lower(_ value: ZetherAnonViewImport) -> RustBuffer {
+    return FfiConverterTypeZetherAnonViewImport.lower(value)
+}
+
+
+/**
+ * The pool and the key a view-key call names.
+ */
+public struct ZetherAnonViewScope: Equatable, Hashable {
+    /**
+     * the open set: whose pool keys are exported, or beside which an import is kept
+     */
+    public var seed: String
+    /**
+     * the UA, `0x` + 64 hex
+     */
+    public var ua: String
+    public var chain: String
+    public var token: String
+    public var tier: ZetherAnonTier
+    /**
+     * one payment KEM version's incoming key; none: the shared key, or the full one
+     */
+    public var version: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set: whose pool keys are exported, or beside which an import is kept
+         */seed: String, 
+        /**
+         * the UA, `0x` + 64 hex
+         */ua: String, chain: String, token: String, tier: ZetherAnonTier, 
+        /**
+         * one payment KEM version's incoming key; none: the shared key, or the full one
+         */version: UInt64?) {
+        self.seed = seed
+        self.ua = ua
+        self.chain = chain
+        self.token = token
+        self.tier = tier
+        self.version = version
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonViewScope: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonViewScope: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonViewScope {
+        return
+            try ZetherAnonViewScope(
+                seed: FfiConverterString.read(from: &buf), 
+                ua: FfiConverterString.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                tier: FfiConverterTypeZetherAnonTier.read(from: &buf), 
+                version: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonViewScope, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterTypeZetherAnonTier.write(value.tier, into: &buf)
+        FfiConverterOptionUInt64.write(value.version, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewScope_lift(_ buf: RustBuffer) throws -> ZetherAnonViewScope {
+    return try FfiConverterTypeZetherAnonViewScope.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonViewScope_lower(_ value: ZetherAnonViewScope) -> RustBuffer {
+    return FfiConverterTypeZetherAnonViewScope.lower(value)
+}
+
+
+/**
+ * `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
+ */
+public struct ZetherAnonWithdraw: Equatable, Hashable {
+    /**
+     * the pool, the UA whose note it is and how it is scanned
+     */
+    public var scan: ZetherAnonScanRequest
+    public var note: ZetherAnonNoteRef
+    /**
+     * the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+     * a second payment from its change (ZAP-0060)
+     */
+    public var position: UInt64
+    public var leg: ZetherAnonLeg
+    /**
+     * `0x` + 64 hex
+     */
+    public var recipient: String
+    public var amount: String
+    /**
+     * the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
+     * attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+     */
+    public var relayers: [ZetherAnonRelayer]
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+     * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+     */
+    public var ownAccount: String?
+    /**
+     * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+     */
+    public var ownLink: ConfirmPayerLink?
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
+     */
+    public var change: String?
+    /**
+     * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+     */
+    public var validBlocks: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool, the UA whose note it is and how it is scanned
+         */scan: ZetherAnonScanRequest, note: ZetherAnonNoteRef, 
+        /**
+         * the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+         * a second payment from its change (ZAP-0060)
+         */position: UInt64, leg: ZetherAnonLeg, 
+        /**
+         * `0x` + 64 hex
+         */recipient: String, amount: String, 
+        /**
+         * the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
+         * attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+         */relayers: [ZetherAnonRelayer], 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+         * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+         */ownAccount: String?, 
+        /**
+         * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+         */ownLink: ConfirmPayerLink?, 
+        /**
+         * under `CREATOR`: whom the change pays; none: the wallet itself
+         */payee: AnonPayee?, confirmed: AnonPayeeTerms?, 
+        /**
+         * the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
+         */change: String?, 
+        /**
+         * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+         */validBlocks: UInt64) {
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.leg = leg
+        self.recipient = recipient
+        self.amount = amount
+        self.relayers = relayers
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.validBlocks = validBlocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonWithdraw: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonWithdraw {
+        return
+            try ZetherAnonWithdraw(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypeZetherAnonNoteRef.read(from: &buf), 
+                position: FfiConverterUInt64.read(from: &buf), 
+                leg: FfiConverterTypeZetherAnonLeg.read(from: &buf), 
+                recipient: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                relayers: FfiConverterSequenceTypeZetherAnonRelayer.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonWithdraw, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeZetherAnonNoteRef.write(value.note, into: &buf)
+        FfiConverterUInt64.write(value.position, into: &buf)
+        FfiConverterTypeZetherAnonLeg.write(value.leg, into: &buf)
+        FfiConverterString.write(value.recipient, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterSequenceTypeZetherAnonRelayer.write(value.relayers, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdraw_lift(_ buf: RustBuffer) throws -> ZetherAnonWithdraw {
+    return try FfiConverterTypeZetherAnonWithdraw.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdraw_lower(_ value: ZetherAnonWithdraw) -> RustBuffer {
+    return FfiConverterTypeZetherAnonWithdraw.lower(value)
+}
+
+
+/**
+ * `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
+ */
+public struct ZetherAnonWithdrawHidden: Equatable, Hashable {
+    public var scan: ZetherAnonScanRequest
+    public var note: ZetherAnonNoteRef
+    /**
+     * as [`ZetherAnonWithdraw::position`]
+     */
+    public var position: UInt64
+    /**
+     * the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
+     */
+    public var recipient: String
+    /**
+     * `Y_rcpt`, `0x` + 256 hex
+     */
+    public var yRcpt: String
+    public var amount: String
+    public var relayers: [ZetherAnonRelayer]
+    /**
+     * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+     * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+     */
+    public var ownAccount: String?
+    /**
+     * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+     */
+    public var ownLink: ConfirmPayerLink?
+    /**
+     * the auditor's copy; absent, the token's mode decides
+     */
+    public var auditor: ZetherAuditorChoice?
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    public var change: String?
+    public var validBlocks: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scan: ZetherAnonScanRequest, note: ZetherAnonNoteRef, 
+        /**
+         * as [`ZetherAnonWithdraw::position`]
+         */position: UInt64, 
+        /**
+         * the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
+         */recipient: String, 
+        /**
+         * `Y_rcpt`, `0x` + 256 hex
+         */yRcpt: String, amount: String, relayers: [ZetherAnonRelayer], 
+        /**
+         * the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+         * and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+         */ownAccount: String?, 
+        /**
+         * that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+         */ownLink: ConfirmPayerLink?, 
+        /**
+         * the auditor's copy; absent, the token's mode decides
+         */auditor: ZetherAuditorChoice?, payee: AnonPayee?, confirmed: AnonPayeeTerms?, change: String?, validBlocks: UInt64) {
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.recipient = recipient
+        self.yRcpt = yRcpt
+        self.amount = amount
+        self.relayers = relayers
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+        self.auditor = auditor
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.validBlocks = validBlocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonWithdrawHidden: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonWithdrawHidden {
+        return
+            try ZetherAnonWithdrawHidden(
+                scan: FfiConverterTypeZetherAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypeZetherAnonNoteRef.read(from: &buf), 
+                position: FfiConverterUInt64.read(from: &buf), 
+                recipient: FfiConverterString.read(from: &buf), 
+                yRcpt: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                relayers: FfiConverterSequenceTypeZetherAnonRelayer.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonWithdrawHidden, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeZetherAnonNoteRef.write(value.note, into: &buf)
+        FfiConverterUInt64.write(value.position, into: &buf)
+        FfiConverterString.write(value.recipient, into: &buf)
+        FfiConverterString.write(value.yRcpt, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterSequenceTypeZetherAnonRelayer.write(value.relayers, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdrawHidden_lift(_ buf: RustBuffer) throws -> ZetherAnonWithdrawHidden {
+    return try FfiConverterTypeZetherAnonWithdrawHidden.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdrawHidden_lower(_ value: ZetherAnonWithdrawHidden) -> RustBuffer {
+    return FfiConverterTypeZetherAnonWithdrawHidden.lower(value)
+}
+
+
+/**
+ * A withdraw over all its attempts (ZAP-0077 "When an operation ends").
+ */
+public struct ZetherAnonWithdrawState: Equatable, Hashable {
+    public var group: String
+    public var state: OpState
+    /**
+     * in the order they were made
+     */
+    public var attempts: [ZetherAnonAttempt]
+    /**
+     * the attempts the landed record matches in every public field; more than one: the state does not say which relayer was
+     * paid
+     */
+    public var landed: [String]
+    /**
+     * the record names who was paid: a hidden payout's alone does
+     */
+    public var payoutProven: Bool
+    /**
+     * the landed record's delivery is this change payee's
+     */
+    public var changeProven: Bool
+    /**
+     * a job of it read `dead`: nothing more is built for it, a new withdraw is a new call (ZAP-0060)
+     */
+    public var dead: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(group: String, state: OpState, 
+        /**
+         * in the order they were made
+         */attempts: [ZetherAnonAttempt], 
+        /**
+         * the attempts the landed record matches in every public field; more than one: the state does not say which relayer was
+         * paid
+         */landed: [String], 
+        /**
+         * the record names who was paid: a hidden payout's alone does
+         */payoutProven: Bool, 
+        /**
+         * the landed record's delivery is this change payee's
+         */changeProven: Bool, 
+        /**
+         * a job of it read `dead`: nothing more is built for it, a new withdraw is a new call (ZAP-0060)
+         */dead: Bool) {
+        self.group = group
+        self.state = state
+        self.attempts = attempts
+        self.landed = landed
+        self.payoutProven = payoutProven
+        self.changeProven = changeProven
+        self.dead = dead
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonWithdrawState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonWithdrawState: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonWithdrawState {
+        return
+            try ZetherAnonWithdrawState(
+                group: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeOpState.read(from: &buf), 
+                attempts: FfiConverterSequenceTypeZetherAnonAttempt.read(from: &buf), 
+                landed: FfiConverterSequenceString.read(from: &buf), 
+                payoutProven: FfiConverterBool.read(from: &buf), 
+                changeProven: FfiConverterBool.read(from: &buf), 
+                dead: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonWithdrawState, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.group, into: &buf)
+        FfiConverterTypeOpState.write(value.state, into: &buf)
+        FfiConverterSequenceTypeZetherAnonAttempt.write(value.attempts, into: &buf)
+        FfiConverterSequenceString.write(value.landed, into: &buf)
+        FfiConverterBool.write(value.payoutProven, into: &buf)
+        FfiConverterBool.write(value.changeProven, into: &buf)
+        FfiConverterBool.write(value.dead, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdrawState_lift(_ buf: RustBuffer) throws -> ZetherAnonWithdrawState {
+    return try FfiConverterTypeZetherAnonWithdrawState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonWithdrawState_lower(_ value: ZetherAnonWithdrawState) -> RustBuffer {
+    return FfiConverterTypeZetherAnonWithdrawState.lower(value)
+}
+
+
+/**
+ * One leg of an entry.
+ */
+public struct ZetherAuditLeg: Equatable, Hashable {
+    public var to: ZetherAuditPaid
+    /**
+     * decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+     */
+    public var amount: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(to: ZetherAuditPaid, 
+        /**
+         * decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+         */amount: String?) {
+        self.to = to
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAuditLeg: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditLeg: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditLeg {
+        return
+            try ZetherAuditLeg(
+                to: FfiConverterTypeZetherAuditPaid.read(from: &buf), 
+                amount: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAuditLeg, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherAuditPaid.write(value.to, into: &buf)
+        FfiConverterOptionString.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditLeg_lift(_ buf: RustBuffer) throws -> ZetherAuditLeg {
+    return try FfiConverterTypeZetherAuditLeg.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditLeg_lower(_ value: ZetherAuditLeg) -> RustBuffer {
+    return FfiConverterTypeZetherAuditLeg.lower(value)
+}
+
+
+/**
+ * One balance entry as its recorded auditor reads it.
+ */
+public struct ZetherAuditRead: Equatable, Hashable {
+    public var entryRef: String
+    public var fromUa: String
+    public var sendCounter: UInt64
+    public var entry: ZetherAuditEntry
+    /**
+     * the auditor the entry records, which is this key's account, and the line it stood on
+     */
+    public var auditor: String
+    public var line: ZetherAuditLine
+    public var legs: [ZetherAuditLeg]
+    /**
+     * of a taxed payment alone
+     */
+    public var tax: ZetherAuditTax?
+    /**
+     * the final block all of it was read at
+     */
+    public var block: UInt64
+    public var blockHash: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entryRef: String, fromUa: String, sendCounter: UInt64, entry: ZetherAuditEntry, 
+        /**
+         * the auditor the entry records, which is this key's account, and the line it stood on
+         */auditor: String, line: ZetherAuditLine, legs: [ZetherAuditLeg], 
+        /**
+         * of a taxed payment alone
+         */tax: ZetherAuditTax?, 
+        /**
+         * the final block all of it was read at
+         */block: UInt64, blockHash: String) {
+        self.entryRef = entryRef
+        self.fromUa = fromUa
+        self.sendCounter = sendCounter
+        self.entry = entry
+        self.auditor = auditor
+        self.line = line
+        self.legs = legs
+        self.tax = tax
+        self.block = block
+        self.blockHash = blockHash
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAuditRead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditRead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditRead {
+        return
+            try ZetherAuditRead(
+                entryRef: FfiConverterString.read(from: &buf), 
+                fromUa: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf), 
+                entry: FfiConverterTypeZetherAuditEntry.read(from: &buf), 
+                auditor: FfiConverterString.read(from: &buf), 
+                line: FfiConverterTypeZetherAuditLine.read(from: &buf), 
+                legs: FfiConverterSequenceTypeZetherAuditLeg.read(from: &buf), 
+                tax: FfiConverterOptionTypeZetherAuditTax.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAuditRead, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterString.write(value.fromUa, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+        FfiConverterTypeZetherAuditEntry.write(value.entry, into: &buf)
+        FfiConverterString.write(value.auditor, into: &buf)
+        FfiConverterTypeZetherAuditLine.write(value.line, into: &buf)
+        FfiConverterSequenceTypeZetherAuditLeg.write(value.legs, into: &buf)
+        FfiConverterOptionTypeZetherAuditTax.write(value.tax, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditRead_lift(_ buf: RustBuffer) throws -> ZetherAuditRead {
+    return try FfiConverterTypeZetherAuditRead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditRead_lower(_ value: ZetherAuditRead) -> RustBuffer {
+    return FfiConverterTypeZetherAuditRead.lower(value)
+}
+
+
+/**
+ * One balance entry for its auditor to read, by its place alone.
+ */
+public struct ZetherAuditReadRequest: Equatable, Hashable {
+    /**
+     * the seed and its Zether account whose key is the auditor's
+     */
+    public var seed: String
+    public var account: UInt32
+    public var chain: String
+    public var token: String
+    /**
+     * the account that made the entry, and its send counter then
+     */
+    public var fromUa: String
+    public var sendCounter: UInt64
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    public var tableBits: UInt32?
+    public var boundBits: UInt32?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the seed and its Zether account whose key is the auditor's
+         */seed: String, account: UInt32, chain: String, token: String, 
+        /**
+         * the account that made the entry, and its send counter then
+         */fromUa: String, sendCounter: UInt64, 
+        /**
+         * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+         */tableBits: UInt32?, boundBits: UInt32?) {
+        self.seed = seed
+        self.account = account
+        self.chain = chain
+        self.token = token
+        self.fromUa = fromUa
+        self.sendCounter = sendCounter
+        self.tableBits = tableBits
+        self.boundBits = boundBits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAuditReadRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditReadRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditReadRequest {
+        return
+            try ZetherAuditReadRequest(
+                seed: FfiConverterString.read(from: &buf), 
+                account: FfiConverterUInt32.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                fromUa: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf), 
+                tableBits: FfiConverterOptionUInt32.read(from: &buf), 
+                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAuditReadRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterUInt32.write(value.account, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.fromUa, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+        FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
+        FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditReadRequest_lift(_ buf: RustBuffer) throws -> ZetherAuditReadRequest {
+    return try FfiConverterTypeZetherAuditReadRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditReadRequest_lower(_ value: ZetherAuditReadRequest) -> RustBuffer {
+    return FfiConverterTypeZetherAuditReadRequest.lower(value)
+}
+
+
+/**
+ * The tax record's public parts. The legs are the net, the tax and, with a fee payee, the hidden fee, in this order.
+ */
+public struct ZetherAuditTax: Equatable, Hashable {
+    public var taxClass: UInt8
+    public var payee: String
+    public var taxAccount: String
+    /**
+     * `None`: no hidden fee
+     */
+    public var feePayee: String?
+    public var payId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(taxClass: UInt8, payee: String, taxAccount: String, 
+        /**
+         * `None`: no hidden fee
+         */feePayee: String?, payId: String) {
+        self.taxClass = taxClass
+        self.payee = payee
+        self.taxAccount = taxAccount
+        self.feePayee = feePayee
+        self.payId = payId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAuditTax: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditTax: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditTax {
+        return
+            try ZetherAuditTax(
+                taxClass: FfiConverterUInt8.read(from: &buf), 
+                payee: FfiConverterString.read(from: &buf), 
+                taxAccount: FfiConverterString.read(from: &buf), 
+                feePayee: FfiConverterOptionString.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAuditTax, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.taxClass, into: &buf)
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterString.write(value.taxAccount, into: &buf)
+        FfiConverterOptionString.write(value.feePayee, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditTax_lift(_ buf: RustBuffer) throws -> ZetherAuditTax {
+    return try FfiConverterTypeZetherAuditTax.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditTax_lower(_ value: ZetherAuditTax) -> RustBuffer {
+    return FfiConverterTypeZetherAuditTax.lower(value)
+}
+
+
+/**
  * A decrypted balance, for the holder only.
  */
 public struct ZetherBalance: Equatable, Hashable {
@@ -34002,6 +40179,87 @@ public func FfiConverterTypeZetherPaymentAuditors_lift(_ buf: RustBuffer) throws
 #endif
 public func FfiConverterTypeZetherPaymentAuditors_lower(_ value: ZetherPaymentAuditors) -> RustBuffer {
     return FfiConverterTypeZetherPaymentAuditors.lower(value)
+}
+
+
+/**
+ * The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+ */
+public struct ZetherPoolRelease: Equatable, Hashable {
+    /**
+     * where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+     */
+    public var transcript: [EndpointConfig]
+    /**
+     * `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+     */
+    public var transcriptSha256: String
+    /**
+     * the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+     * `Limits::pool_valid_blocks`
+     */
+    public var validBlocks: [UInt64]?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+         */transcript: [EndpointConfig], 
+        /**
+         * `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+         */transcriptSha256: String, 
+        /**
+         * the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+         * `Limits::pool_valid_blocks`
+         */validBlocks: [UInt64]? = nil) {
+        self.transcript = transcript
+        self.transcriptSha256 = transcriptSha256
+        self.validBlocks = validBlocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherPoolRelease: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherPoolRelease: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherPoolRelease {
+        return
+            try ZetherPoolRelease(
+                transcript: FfiConverterSequenceTypeEndpointConfig.read(from: &buf), 
+                transcriptSha256: FfiConverterString.read(from: &buf), 
+                validBlocks: FfiConverterOptionSequenceUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherPoolRelease, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeEndpointConfig.write(value.transcript, into: &buf)
+        FfiConverterString.write(value.transcriptSha256, into: &buf)
+        FfiConverterOptionSequenceUInt64.write(value.validBlocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherPoolRelease_lift(_ buf: RustBuffer) throws -> ZetherPoolRelease {
+    return try FfiConverterTypeZetherPoolRelease.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherPoolRelease_lower(_ value: ZetherPoolRelease) -> RustBuffer {
+    return FfiConverterTypeZetherPoolRelease.lower(value)
 }
 
 
@@ -36143,6 +42401,450 @@ public func FfiConverterTypeAccountRow_lower(_ value: AccountRow) -> RustBuffer 
 }
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * An exclusion as the holder confirms it, as `AnonExclusion`.
+ */
+
+public enum AnonExclusionValue {
+    
+    /**
+     * the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
+     */
+    case direct(review: [ReviewField], quote: NativeQuote
+    )
+    /**
+     * the router's entry: `Op::quote` and `Op::submit`
+     */
+    case router(Prepared
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AnonExclusionValue: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonExclusionValue: FfiConverterRustBuffer {
+    typealias SwiftType = AnonExclusionValue
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonExclusionValue {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .direct(review: try FfiConverterSequenceTypeReviewField.read(from: &buf), quote: try FfiConverterTypeNativeQuote.read(from: &buf)
+        )
+        
+        case 2: return .router(try FfiConverterTypePrepared.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AnonExclusionValue, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .direct(review,quote):
+            writeInt(&buf, Int32(1))
+            FfiConverterSequenceTypeReviewField.write(review, into: &buf)
+            FfiConverterTypeNativeQuote.write(quote, into: &buf)
+            
+        
+        case let .router(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypePrepared.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonExclusionValue_lift(_ buf: RustBuffer) throws -> AnonExclusionValue {
+    return try FfiConverterTypeAnonExclusionValue.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonExclusionValue_lower(_ value: AnonExclusionValue) -> RustBuffer {
+    return FfiConverterTypeAnonExclusionValue.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Whom a deposit pays.
+ */
+
+public enum AnonPayee: Equatable, Hashable {
+    
+    /**
+     * a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
+     */
+    case request(request: String
+    )
+    /**
+     * the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
+     */
+    case published(ua: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AnonPayee: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonPayee: FfiConverterRustBuffer {
+    typealias SwiftType = AnonPayee
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonPayee {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .request(request: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .published(ua: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AnonPayee, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .request(request):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(request, into: &buf)
+            
+        
+        case let .published(ua):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(ua, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPayee_lift(_ buf: RustBuffer) throws -> AnonPayee {
+    return try FfiConverterTypeAnonPayee.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonPayee_lower(_ value: AnonPayee) -> RustBuffer {
+    return FfiConverterTypeAnonPayee.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Which call a plan is of.
+ */
+
+public enum AnonReceiveCall: Equatable, Hashable {
+    
+    case publishKem
+    case request
+    case publishRequest
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AnonReceiveCall: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceiveCall: FfiConverterRustBuffer {
+    typealias SwiftType = AnonReceiveCall
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceiveCall {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .publishKem
+        
+        case 2: return .request
+        
+        case 3: return .publishRequest
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AnonReceiveCall, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .publishKem:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .request:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .publishRequest:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveCall_lift(_ buf: RustBuffer) throws -> AnonReceiveCall {
+    return try FfiConverterTypeAnonReceiveCall.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveCall_lower(_ value: AnonReceiveCall) -> RustBuffer {
+    return FfiConverterTypeAnonReceiveCall.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A step of a receive call, in the order it must land.
+ */
+
+public enum AnonReceiveStep: Equatable, Hashable {
+    
+    /**
+     * the registry's `setPaymentKemKey` of the version
+     */
+    case publishKem(version: UInt64, kemPkHash: String
+    )
+    /**
+     * the request given to the payer off chain; nothing sent
+     */
+    case request(version: UInt64, k: UInt32
+    )
+    /**
+     * the registry's `setPaymentRequest` under the version; `kem_pk_hash` zero for one that names no key
+     */
+    case publishRequest(version: UInt64, k: UInt32, kemPkHash: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AnonReceiveStep: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceiveStep: FfiConverterRustBuffer {
+    typealias SwiftType = AnonReceiveStep
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceiveStep {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .publishKem(version: try FfiConverterUInt64.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .request(version: try FfiConverterUInt64.read(from: &buf), k: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 3: return .publishRequest(version: try FfiConverterUInt64.read(from: &buf), k: try FfiConverterUInt32.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AnonReceiveStep, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .publishKem(version,kemPkHash):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            
+        
+        case let .request(version,k):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterUInt32.write(k, into: &buf)
+            
+        
+        case let .publishRequest(version,k,kemPkHash):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterUInt32.write(k, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveStep_lift(_ buf: RustBuffer) throws -> AnonReceiveStep {
+    return try FfiConverterTypeAnonReceiveStep.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveStep_lower(_ value: AnonReceiveStep) -> RustBuffer {
+    return FfiConverterTypeAnonReceiveStep.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What the user confirms before anything is signed or given out (ZAP-0075).
+ */
+
+public enum AnonReceiveTerm: Equatable, Hashable {
+    
+    /**
+     * the version receives for these tokens alone, every pair named
+     */
+    case dedicated(version: UInt64, tokens: [AnonDedication]
+    )
+    /**
+     * the request names no key: a payment made on it can be undeliverable
+     */
+    case keyUnnamed
+    /**
+     * anyone may land the signed request once it left this wallet
+     */
+    case anyoneMayLand
+    /**
+     * payers by UA use this until a new request lands (ARCH-POS-0031)
+     */
+    case notice(AnonPaymentNotice
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AnonReceiveTerm: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonReceiveTerm: FfiConverterRustBuffer {
+    typealias SwiftType = AnonReceiveTerm
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonReceiveTerm {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .dedicated(version: try FfiConverterUInt64.read(from: &buf), tokens: try FfiConverterSequenceTypeAnonDedication.read(from: &buf)
+        )
+        
+        case 2: return .keyUnnamed
+        
+        case 3: return .anyoneMayLand
+        
+        case 4: return .notice(try FfiConverterTypeAnonPaymentNotice.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AnonReceiveTerm, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .dedicated(version,tokens):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterSequenceTypeAnonDedication.write(tokens, into: &buf)
+            
+        
+        case .keyUnnamed:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .anyoneMayLand:
+            writeInt(&buf, Int32(3))
+        
+        
+        case let .notice(v1):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypeAnonPaymentNotice.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveTerm_lift(_ buf: RustBuffer) throws -> AnonReceiveTerm {
+    return try FfiConverterTypeAnonReceiveTerm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonReceiveTerm_lower(_ value: AnonReceiveTerm) -> RustBuffer {
+    return FfiConverterTypeAnonReceiveTerm.lower(value)
+}
+
+
 
 /**
  * An authenticator's failure; `Unexpected` is a foreign exception inside the app's implementation.
@@ -36773,6 +43475,13 @@ public enum Event: Equatable, Hashable {
     case historyAdded(account: String, chain: String, items: [HistoryItem]
     )
     /**
+     * A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+     * position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+     * scan that reads the pool again from its first record repeats the events of what it finds.
+     */
+    case zetherAnonNoteChanged(account: String, chain: String, token: String, root: UInt64, change: ZetherAnonNoteChange
+    )
+    /**
      * A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
      * Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
      */
@@ -36846,19 +43555,22 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         case 10: return .historyAdded(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), items: try FfiConverterSequenceTypeHistoryItem.read(from: &buf)
         )
         
-        case 11: return .pqzAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), note: try FfiConverterTypePqzAnonNoteId.read(from: &buf), change: try FfiConverterTypePqzAnonNoteChange.read(from: &buf)
+        case 11: return .zetherAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), root: try FfiConverterUInt64.read(from: &buf), change: try FfiConverterTypeZetherAnonNoteChange.read(from: &buf)
         )
         
-        case 12: return .stateChanged(rev: try FfiConverterUInt64.read(from: &buf)
+        case 12: return .pqzAnonNoteChanged(account: try FfiConverterString.read(from: &buf), chain: try FfiConverterString.read(from: &buf), token: try FfiConverterString.read(from: &buf), note: try FfiConverterTypePqzAnonNoteId.read(from: &buf), change: try FfiConverterTypePqzAnonNoteChange.read(from: &buf)
         )
         
-        case 13: return .profileIndexMismatch
+        case 13: return .stateChanged(rev: try FfiConverterUInt64.read(from: &buf)
+        )
         
-        case 14: return .profileRollback
+        case 14: return .profileIndexMismatch
         
-        case 15: return .profileDamaged
+        case 15: return .profileRollback
         
-        case 16: return .profileKeychainStale
+        case 16: return .profileDamaged
+        
+        case 17: return .profileKeychainStale
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -36922,8 +43634,17 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
             FfiConverterSequenceTypeHistoryItem.write(items, into: &buf)
             
         
-        case let .pqzAnonNoteChanged(account,chain,token,note,change):
+        case let .zetherAnonNoteChanged(account,chain,token,root,change):
             writeInt(&buf, Int32(11))
+            FfiConverterString.write(account, into: &buf)
+            FfiConverterString.write(chain, into: &buf)
+            FfiConverterString.write(token, into: &buf)
+            FfiConverterUInt64.write(root, into: &buf)
+            FfiConverterTypeZetherAnonNoteChange.write(change, into: &buf)
+            
+        
+        case let .pqzAnonNoteChanged(account,chain,token,note,change):
+            writeInt(&buf, Int32(12))
             FfiConverterString.write(account, into: &buf)
             FfiConverterString.write(chain, into: &buf)
             FfiConverterString.write(token, into: &buf)
@@ -36932,24 +43653,24 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
             
         
         case let .stateChanged(rev):
-            writeInt(&buf, Int32(12))
+            writeInt(&buf, Int32(13))
             FfiConverterUInt64.write(rev, into: &buf)
             
         
         case .profileIndexMismatch:
-            writeInt(&buf, Int32(13))
-        
-        
-        case .profileRollback:
             writeInt(&buf, Int32(14))
         
         
-        case .profileDamaged:
+        case .profileRollback:
             writeInt(&buf, Int32(15))
         
         
-        case .profileKeychainStale:
+        case .profileDamaged:
             writeInt(&buf, Int32(16))
+        
+        
+        case .profileKeychainStale:
+            writeInt(&buf, Int32(17))
         
         }
     }
@@ -40658,6 +47379,10 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     case PayerDelegated(message: String)
     
+    /**
+     * No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+     * account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
+     */
     case SubmitPathNone(message: String)
     
     case VerdictRefused(message: String)
@@ -41228,6 +47953,11 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     case Rpc(message: String)
+    
+    /**
+     * `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+     */
+    case PayEnvelopeNoKey(message: String)
     
 
     
@@ -41914,6 +48644,10 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
+        case 165: return .PayEnvelopeNoKey(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
 
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -42253,6 +48987,8 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(163))
         case .Rpc(_ /* message is ignored*/):
             writeInt(&buf, Int32(164))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(165))
 
         
         }
@@ -42886,7 +49622,8 @@ public enum SubmitPath: Equatable, Hashable {
     
     /**
      * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-     * given, else `SubmitPathNone`
+     * given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+     * (ZAP-0059 "The own account")
      */
     case auto(payer: KeyRef?
     )
@@ -43592,6 +50329,1648 @@ public func FfiConverterTypeWrapKind_lower(_ value: WrapKind) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
+ * bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
+ * payment's total, [`ZetherAnonTaxDetail`]).
+ */
+
+public enum ZetherAnonAmount: Equatable, Hashable {
+    
+    case value(amount: String
+    )
+    case unknown
+    case aboveBound
+    case unverified(amount: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonAmount: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAmount: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonAmount
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAmount {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .value(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .unknown
+        
+        case 3: return .aboveBound
+        
+        case 4: return .unverified(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonAmount, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .value(amount):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(amount, into: &buf)
+            
+        
+        case .unknown:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .aboveBound:
+            writeInt(&buf, Int32(3))
+        
+        
+        case let .unverified(amount):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(amount, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAmount_lift(_ buf: RustBuffer) throws -> ZetherAnonAmount {
+    return try FfiConverterTypeZetherAnonAmount.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAmount_lower(_ value: ZetherAnonAmount) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAmount.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * An amount as the auditor sees it.
+ */
+
+public enum ZetherAnonAuditAmount: Equatable, Hashable {
+    
+    /**
+     * public on chain: a public deposit's denomination, a public payout or ragequit
+     */
+    case `public`(amount: String
+    )
+    /**
+     * the auditor's copy, a genuine 0 too
+     */
+    case value(amount: String
+    )
+    /**
+     * the record has no copy for an auditor (never a 0)
+     */
+    case absent
+    /**
+     * a taxed payment's: its legs in order, the net, the tax and with a hidden fee that fee, each to its own account
+     */
+    case taxed(legs: [ZetherAnonAuditLeg]
+    )
+    /**
+     * a copy above the device's bound
+     */
+    case aboveBound
+    /**
+     * not this auditor's record, or one whose words do not hold together: the reason is not told
+     */
+    case refused
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditAmount: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditAmount: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonAuditAmount
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditAmount {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`public`(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .value(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .absent
+        
+        case 4: return .taxed(legs: try FfiConverterSequenceTypeZetherAnonAuditLeg.read(from: &buf)
+        )
+        
+        case 5: return .aboveBound
+        
+        case 6: return .refused
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonAuditAmount, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .`public`(amount):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(amount, into: &buf)
+            
+        
+        case let .value(amount):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(amount, into: &buf)
+            
+        
+        case .absent:
+            writeInt(&buf, Int32(3))
+        
+        
+        case let .taxed(legs):
+            writeInt(&buf, Int32(4))
+            FfiConverterSequenceTypeZetherAnonAuditLeg.write(legs, into: &buf)
+            
+        
+        case .aboveBound:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .refused:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditAmount_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditAmount {
+    return try FfiConverterTypeZetherAnonAuditAmount.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditAmount_lower(_ value: ZetherAnonAuditAmount) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditAmount.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A leg's amount, as `ZetherAnonAuditAmount` without the legs.
+ */
+
+public enum ZetherAnonAuditLegAmount: Equatable, Hashable {
+    
+    /**
+     * public on chain
+     */
+    case `public`(amount: String
+    )
+    /**
+     * the auditor's copy, a genuine 0 too
+     */
+    case value(amount: String
+    )
+    /**
+     * the record has no copy for an auditor (never a 0)
+     */
+    case absent
+    /**
+     * a copy above the device's bound
+     */
+    case aboveBound
+    /**
+     * not this auditor's record, or one whose words do not hold together: the reason is not told
+     */
+    case refused
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditLegAmount: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditLegAmount: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonAuditLegAmount
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditLegAmount {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`public`(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .value(amount: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .absent
+        
+        case 4: return .aboveBound
+        
+        case 5: return .refused
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonAuditLegAmount, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .`public`(amount):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(amount, into: &buf)
+            
+        
+        case let .value(amount):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(amount, into: &buf)
+            
+        
+        case .absent:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .aboveBound:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .refused:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLegAmount_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditLegAmount {
+    return try FfiConverterTypeZetherAnonAuditLegAmount.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLegAmount_lower(_ value: ZetherAnonAuditLegAmount) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditLegAmount.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A spend's auditor link.
+ */
+
+public enum ZetherAnonAuditLink: Equatable, Hashable {
+    
+    /**
+     * the spend's deposit, `0x` + 64 hex
+     */
+    case label(label: String
+    )
+    /**
+     * a link to none of the pool's labels
+     */
+    case unlisted
+    /**
+     * the spend carries no link
+     */
+    case absent
+    /**
+     * as [`ZetherAnonAuditAmount::Refused`]
+     */
+    case refused
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonAuditLink: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditLink: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonAuditLink
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditLink {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .label(label: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .unlisted
+        
+        case 3: return .absent
+        
+        case 4: return .refused
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonAuditLink, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .label(label):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(label, into: &buf)
+            
+        
+        case .unlisted:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .absent:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .refused:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLink_lift(_ buf: RustBuffer) throws -> ZetherAnonAuditLink {
+    return try FfiConverterTypeZetherAnonAuditLink.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLink_lower(_ value: ZetherAnonAuditLink) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditLink.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Who a verified role lets do what, as its display states it.
+ */
+
+public enum ZetherAnonCustodian: Equatable, Hashable {
+    
+    /**
+     * the attested member alone, with its own seed
+     */
+    case member
+    /**
+     * the payee of the deposit
+     */
+    case payee
+    /**
+     * the `msig`, by its threshold
+     */
+    case group
+    /**
+     * no one yet: the record is no deposit
+     */
+    case nobody
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodian: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodian: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonCustodian
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodian {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .member
+        
+        case 2: return .payee
+        
+        case 3: return .group
+        
+        case 4: return .nobody
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonCustodian, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .member:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .payee:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .group:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .nobody:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodian_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodian {
+    return try FfiConverterTypeZetherAnonCustodian.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodian_lower(_ value: ZetherAnonCustodian) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodian.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version,
+ * 3 a published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+ */
+
+public enum ZetherAnonCustodyRecord: Equatable, Hashable {
+    
+    case deposit(deposit: ZetherAnonCustodyDeposit
+    )
+    case kemVersion(version: UInt64, kemPk: String, kemPkHash: String
+    )
+    case request(seq: UInt32, kemVersion: UInt64, 
+        /**
+         * the record's own word: the key's hash, or zero
+         */kemPkHash: String, k: UInt32, aK: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonCustodyRecord: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonCustodyRecord: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonCustodyRecord
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonCustodyRecord {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .deposit(deposit: try FfiConverterTypeZetherAnonCustodyDeposit.read(from: &buf)
+        )
+        
+        case 2: return .kemVersion(version: try FfiConverterUInt64.read(from: &buf), kemPk: try FfiConverterString.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .request(seq: try FfiConverterUInt32.read(from: &buf), kemVersion: try FfiConverterUInt64.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf), k: try FfiConverterUInt32.read(from: &buf), aK: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonCustodyRecord, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .deposit(deposit):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeZetherAnonCustodyDeposit.write(deposit, into: &buf)
+            
+        
+        case let .kemVersion(version,kemPk,kemPkHash):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterString.write(kemPk, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            
+        
+        case let .request(seq,kemVersion,kemPkHash,k,aK):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt32.write(seq, into: &buf)
+            FfiConverterUInt64.write(kemVersion, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            FfiConverterUInt32.write(k, into: &buf)
+            FfiConverterString.write(aK, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyRecord_lift(_ buf: RustBuffer) throws -> ZetherAnonCustodyRecord {
+    return try FfiConverterTypeZetherAnonCustodyRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonCustodyRecord_lower(_ value: ZetherAnonCustodyRecord) -> RustBuffer {
+    return FfiConverterTypeZetherAnonCustodyRecord.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The exit a note's state names (ZAP-0078).
+ */
+
+public enum ZetherAnonExit: Equatable, Hashable {
+    
+    case ragequit
+    case cooperative
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonExit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonExit: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonExit
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonExit {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .ragequit
+        
+        case 2: return .cooperative
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonExit, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .ragequit:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .cooperative:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonExit_lift(_ buf: RustBuffer) throws -> ZetherAnonExit {
+    return try FfiConverterTypeZetherAnonExit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonExit_lower(_ value: ZetherAnonExit) -> RustBuffer {
+    return FfiConverterTypeZetherAnonExit.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where a public-amount withdraw pays.
+ */
+
+public enum ZetherAnonLeg: Equatable, Hashable {
+    
+    /**
+     * public units to the recipient's public balance
+     */
+    case `public`
+    /**
+     * a credit of the recipient's Zether account
+     */
+    case zether
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonLeg: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonLeg: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonLeg
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonLeg {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`public`
+        
+        case 2: return .zether
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonLeg, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .`public`:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .zether:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonLeg_lift(_ buf: RustBuffer) throws -> ZetherAnonLeg {
+    return try FfiConverterTypeZetherAnonLeg.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonLeg_lower(_ value: ZetherAnonLeg) -> RustBuffer {
+    return FfiConverterTypeZetherAnonLeg.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What happened to a received note of a Zether pool.
+ */
+
+public enum ZetherAnonNoteChange: Equatable, Hashable {
+    
+    /**
+     * a delivery opened to a note of this account
+     */
+    case received
+    /**
+     * its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+     */
+    case revoked
+    /**
+     * its label left the association set, or every held list of the window
+     */
+    case excluded
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonNoteChange: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonNoteChange: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonNoteChange
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonNoteChange {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .received
+        
+        case 2: return .revoked
+        
+        case 3: return .excluded
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonNoteChange, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .received:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .revoked:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .excluded:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteChange_lift(_ buf: RustBuffer) throws -> ZetherAnonNoteChange {
+    return try FfiConverterTypeZetherAnonNoteChange.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteChange_lower(_ value: ZetherAnonNoteChange) -> RustBuffer {
+    return FfiConverterTypeZetherAnonNoteChange.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Which live note a call means.
+ */
+
+public enum ZetherAnonNoteRef: Equatable, Hashable {
+    
+    /**
+     * [`ZetherAnonNote::root`]
+     */
+    case root(root: UInt64
+    )
+    /**
+     * the only live note of a label, `0x` + 64 hex
+     */
+    case label(label: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonNoteRef: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonNoteRef: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonNoteRef
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonNoteRef {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .root(root: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 2: return .label(label: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonNoteRef, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .root(root):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt64.write(root, into: &buf)
+            
+        
+        case let .label(label):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(label, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteRef_lift(_ buf: RustBuffer) throws -> ZetherAnonNoteRef {
+    return try FfiConverterTypeZetherAnonNoteRef.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteRef_lower(_ value: ZetherAnonNoteRef) -> RustBuffer {
+    return FfiConverterTypeZetherAnonNoteRef.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A note's state (ZAP-0078 "Note states", the scanning row of ZAP-0077), each shown under its name.
+ */
+
+public enum ZetherAnonNoteState: Equatable, Hashable {
+    
+    /**
+     * live, its label's exit open
+     */
+    case spendable
+    /**
+     * under `NAMED_ASP`, live and at risk: a verified older root's list includes its label, a newer one omits it or is not
+     * held; spend before newer posts push that root out (ZAP-0026)
+     */
+    case spendableOlderRoot
+    /**
+     * what a full view handle shows of a note the spend handle would show spendable
+     */
+    case watched
+    /**
+     * what an incoming view handle shows of a received note: it does not report the spend status, so never a balance
+     */
+    case received
+    /**
+     * its label excluded (`CHAIN_DERIVED`), or in no list of the window, every one held (`NAMED_ASP`): the exit is the ragequit (ZAP-0026)
+     */
+    case excluded
+    /**
+     * under `NAMED_ASP`, no held list rebuilds a root of the ring for its label (ZAP-0026; Task 8's lists)
+     */
+    case noVerifiedWitness
+    /**
+     * under `CREATOR`, received: revocable by the label's depositor until withdrawn (ZAP-0033)
+     */
+    case revocable
+    /**
+     * received under `LINEAGE`, its label excluded (ZAP-0046) or the tree full (ZAP-0069): the ragequit pays the
+     * depositor's line, the cooperative exit
+     */
+    case lockedForAnotherOwner
+    /**
+     * a deposit for another owner (ZAP-0053 "An outgoing deposit")
+     */
+    case outgoing
+    /**
+     * a group UA's deposit this seed neither rebuilds nor holds a record of: never counted (ZAP-0053)
+     */
+    case unattributed
+    /**
+     * own or outgoing, undetermined: the handle lacks the value for the leaf comparison (ZAP-0053)
+     */
+    case undetermined
+    /**
+     * under `CREATOR`, the successor of a spend whose change took another seed's `ρ′_free` (ZAP-0053 (2))
+     */
+    case notFollowed
+    /**
+     * its nullifier not yet compared with every spend record from its floor, or the change of the line's last spend not
+     * yet settled (ZAP-0078's Change of 2026-12-22; L3 Task 22's `waiting`), or the record of its spend does not read (the
+     * Change of 2026-12-27: one name for each); no live value is shown
+     */
+    case waiting
+    /**
+     * under `CREATOR`, a delivered note whose leaf carries `passed = 0` (ZAP-0033)
+     */
+    case unpassed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonNoteState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonNoteState: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonNoteState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonNoteState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .spendable
+        
+        case 2: return .spendableOlderRoot
+        
+        case 3: return .watched
+        
+        case 4: return .received
+        
+        case 5: return .excluded
+        
+        case 6: return .noVerifiedWitness
+        
+        case 7: return .revocable
+        
+        case 8: return .lockedForAnotherOwner
+        
+        case 9: return .outgoing
+        
+        case 10: return .unattributed
+        
+        case 11: return .undetermined
+        
+        case 12: return .notFollowed
+        
+        case 13: return .waiting
+        
+        case 14: return .unpassed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonNoteState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .spendable:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .spendableOlderRoot:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .watched:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .received:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .excluded:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .noVerifiedWitness:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .revocable:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .lockedForAnotherOwner:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .outgoing:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .unattributed:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .undetermined:
+            writeInt(&buf, Int32(11))
+        
+        
+        case .notFollowed:
+            writeInt(&buf, Int32(12))
+        
+        
+        case .waiting:
+            writeInt(&buf, Int32(13))
+        
+        
+        case .unpassed:
+            writeInt(&buf, Int32(14))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteState_lift(_ buf: RustBuffer) throws -> ZetherAnonNoteState {
+    return try FfiConverterTypeZetherAnonNoteState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonNoteState_lower(_ value: ZetherAnonNoteState) -> RustBuffer {
+    return FfiConverterTypeZetherAnonNoteState.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A sent envelope, opened again by its payer.
+ */
+
+public enum ZetherAnonTaxReference: Equatable, Hashable {
+    
+    /**
+     * the payment has none
+     */
+    case noEnvelope
+    /**
+     * it does not open again: its recipient's key of that version was not read, or is another
+     */
+    case unavailable
+    case opened(reference: InvoiceReference
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonTaxReference: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTaxReference: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonTaxReference
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTaxReference {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .noEnvelope
+        
+        case 2: return .unavailable
+        
+        case 3: return .opened(reference: try FfiConverterTypeInvoiceReference.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonTaxReference, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .noEnvelope:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .unavailable:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .opened(reference):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypeInvoiceReference.write(reference, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxReference_lift(_ buf: RustBuffer) throws -> ZetherAnonTaxReference {
+    return try FfiConverterTypeZetherAnonTaxReference.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTaxReference_lower(_ value: ZetherAnonTaxReference) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTaxReference.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A view key's tier (ZAP-0087).
+ */
+
+public enum ZetherAnonTier: Equatable, Hashable {
+    
+    /**
+     * every note and spend, watched
+     */
+    case full
+    /**
+     * the received notes alone, every version's or one version's
+     */
+    case incoming
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonTier: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonTier: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonTier
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonTier {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .full
+        
+        case 2: return .incoming
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonTier, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .full:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .incoming:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTier_lift(_ buf: RustBuffer) throws -> ZetherAnonTier {
+    return try FfiConverterTypeZetherAnonTier.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonTier_lower(_ value: ZetherAnonTier) -> RustBuffer {
+    return FfiConverterTypeZetherAnonTier.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What a listed version is for this wallet.
+ */
+
+public enum ZetherAnonVersionUse: Equatable, Hashable {
+    
+    /**
+     * to this token of the chain; `point` the block its key landed at (absent when the logs are not served) and `earlier`
+     * the shared versions listed before it, under which the token may have received: display data alone
+     */
+    case dedicated(token: String, point: UInt64?, earlier: [UInt64]
+    )
+    /**
+     * to a token of another chain alone
+     */
+    case dedicatedElsewhere
+    /**
+     * every token no dedication names
+     */
+    case shared
+    /**
+     * not confirmed here
+     */
+    case unconfirmed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAnonVersionUse: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonVersionUse: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonVersionUse
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonVersionUse {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .dedicated(token: try FfiConverterString.read(from: &buf), point: try FfiConverterOptionUInt64.read(from: &buf), earlier: try FfiConverterSequenceUInt64.read(from: &buf)
+        )
+        
+        case 2: return .dedicatedElsewhere
+        
+        case 3: return .shared
+        
+        case 4: return .unconfirmed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAnonVersionUse, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .dedicated(token,point,earlier):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(token, into: &buf)
+            FfiConverterOptionUInt64.write(point, into: &buf)
+            FfiConverterSequenceUInt64.write(earlier, into: &buf)
+            
+        
+        case .dedicatedElsewhere:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .shared:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .unconfirmed:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersionUse_lift(_ buf: RustBuffer) throws -> ZetherAnonVersionUse {
+    return try FfiConverterTypeZetherAnonVersionUse.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonVersionUse_lower(_ value: ZetherAnonVersionUse) -> RustBuffer {
+    return FfiConverterTypeZetherAnonVersionUse.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What an entry is.
+ */
+
+public enum ZetherAuditEntry: Equatable, Hashable {
+    
+    /**
+     * a transfer in the single format
+     */
+    case single
+    /**
+     * a transfer in the format of several recipients, decoys among them
+     */
+    case multi
+    /**
+     * a payment with tax
+     */
+    case taxed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAuditEntry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditEntry: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditEntry
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditEntry {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .single
+        
+        case 2: return .multi
+        
+        case 3: return .taxed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAuditEntry, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .single:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .multi:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .taxed:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditEntry_lift(_ buf: RustBuffer) throws -> ZetherAuditEntry {
+    return try FfiConverterTypeZetherAuditEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditEntry_lower(_ value: ZetherAuditEntry) -> RustBuffer {
+    return FfiConverterTypeZetherAuditEntry.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The line of the token's auditors an entry was made to.
+ */
+
+public enum ZetherAuditLine: Equatable, Hashable {
+    
+    /**
+     * the token's shared auditor of this epoch
+     */
+    case shared(epoch: UInt64
+    )
+    /**
+     * an entry of the token's auditor list
+     */
+    case listed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAuditLine: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditLine: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditLine
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditLine {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .shared(epoch: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 2: return .listed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAuditLine, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .shared(epoch):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt64.write(epoch, into: &buf)
+            
+        
+        case .listed:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditLine_lift(_ buf: RustBuffer) throws -> ZetherAuditLine {
+    return try FfiConverterTypeZetherAuditLine.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditLine_lower(_ value: ZetherAuditLine) -> RustBuffer {
+    return FfiConverterTypeZetherAuditLine.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Who a leg pays.
+ */
+
+public enum ZetherAuditPaid: Equatable, Hashable {
+    
+    /**
+     * the account of the key the leg is stored under
+     */
+    case account(ua: String
+    )
+    /**
+     * the token's pool, by a hidden deposit: its key is no account's
+     */
+    case pool
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAuditPaid: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditPaid: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditPaid
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditPaid {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .account(ua: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .pool
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAuditPaid, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .account(ua):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(ua, into: &buf)
+            
+        
+        case .pool:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditPaid_lift(_ buf: RustBuffer) throws -> ZetherAuditPaid {
+    return try FfiConverterTypeZetherAuditPaid.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditPaid_lower(_ value: ZetherAuditPaid) -> RustBuffer {
+    return FfiConverterTypeZetherAuditPaid.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
  * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
  * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
@@ -44174,6 +52553,30 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeAnonReceive: FfiConverterRustBuffer {
+    typealias SwiftType = AnonReceive?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAnonReceive.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAnonReceive.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeForeignAuthenticator: FfiConverterRustBuffer {
     typealias SwiftType = ForeignAuthenticator?
 
@@ -44270,6 +52673,102 @@ fileprivate struct FfiConverterOptionTypeSecretBytes: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeZetherAnonViewKey: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonViewKey?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonViewKey.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonViewKey.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAnonPayeeTerms: FfiConverterRustBuffer {
+    typealias SwiftType = AnonPayeeTerms?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAnonPayeeTerms.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAnonPayeeTerms.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAnonReceived: FfiConverterRustBuffer {
+    typealias SwiftType = AnonReceived?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAnonReceived.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAnonReceived.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmImportedResign: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmImportedResign?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmImportedResign.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmImportedResign.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeConfirmMigratedSeeds: FfiConverterRustBuffer {
     typealias SwiftType = ConfirmMigratedSeeds?
 
@@ -44286,6 +52785,30 @@ fileprivate struct FfiConverterOptionTypeConfirmMigratedSeeds: FfiConverterRustB
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeConfirmMigratedSeeds.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmPayerLink: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmPayerLink?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmPayerLink.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmPayerLink.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -44822,6 +53345,150 @@ fileprivate struct FfiConverterOptionTypeWebAuthnArgs: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeZetherAnonAspLists: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonAspLists?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonAspLists.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonAspLists.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAnonCustodyAttestation: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonCustodyAttestation?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonCustodyAttestation.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonCustodyAttestation.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAnonGroupDeposit: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonGroupDeposit?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonGroupDeposit.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonGroupDeposit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAnonRelayer: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonRelayer?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonRelayer.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonRelayer.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAnonTaxDetail: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonTaxDetail?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonTaxDetail.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonTaxDetail.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAuditTax: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditTax?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAuditTax.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAuditTax.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeZetherHiddenFee: FfiConverterRustBuffer {
     typealias SwiftType = ZetherHiddenFee?
 
@@ -44838,6 +53505,54 @@ fileprivate struct FfiConverterOptionTypeZetherHiddenFee: FfiConverterRustBuffer
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeZetherHiddenFee.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherPoolRelease: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherPoolRelease?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherPoolRelease.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherPoolRelease.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAnonPayee: FfiConverterRustBuffer {
+    typealias SwiftType = AnonPayee?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAnonPayee.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAnonPayee.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -45110,6 +53825,30 @@ fileprivate struct FfiConverterOptionTypeTaxChoice: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeZetherAnonExit: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAnonExit?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAnonExit.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAnonExit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeZetherAuditorChoice: FfiConverterRustBuffer {
     typealias SwiftType = ZetherAuditorChoice?
 
@@ -45150,6 +53889,54 @@ fileprivate struct FfiConverterOptionTypeZetherAuditorOf: FfiConverterRustBuffer
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeZetherAuditorOf.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionSequenceUInt64: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt64]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceUInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceUInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionSequenceTypeAnonDedication: FfiConverterRustBuffer {
+    typealias SwiftType = [AnonDedication]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterSequenceTypeAnonDedication.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterSequenceTypeAnonDedication.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -45398,6 +54185,31 @@ fileprivate struct FfiConverterSequenceTypeAnonDedication: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeAnonDedication.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAnonOwed: FfiConverterRustBuffer {
+    typealias SwiftType = [AnonOwed]
+
+    public static func write(_ value: [AnonOwed], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAnonOwed.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AnonOwed] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AnonOwed]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAnonOwed.read(from: &buf))
         }
         return seq
     }
@@ -46431,6 +55243,256 @@ fileprivate struct FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonAttempt: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonAttempt]
+
+    public static func write(_ value: [ZetherAnonAttempt], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonAttempt.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonAttempt] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonAttempt]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonAttempt.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonAuditDeposit: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonAuditDeposit]
+
+    public static func write(_ value: [ZetherAnonAuditDeposit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonAuditDeposit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonAuditDeposit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonAuditDeposit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonAuditDeposit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonAuditSpend: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonAuditSpend]
+
+    public static func write(_ value: [ZetherAnonAuditSpend], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonAuditSpend.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonAuditSpend] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonAuditSpend]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonAuditSpend.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonCredit: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonCredit]
+
+    public static func write(_ value: [ZetherAnonCredit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonCredit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonCredit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonCredit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonCredit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonNote: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonNote]
+
+    public static func write(_ value: [ZetherAnonNote], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonNote.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonNote] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonNote]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonNote.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonRelayer: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonRelayer]
+
+    public static func write(_ value: [ZetherAnonRelayer], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonRelayer.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonRelayer] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonRelayer]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonRelayer.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonTaxCredit: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonTaxCredit]
+
+    public static func write(_ value: [ZetherAnonTaxCredit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonTaxCredit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonTaxCredit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonTaxCredit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonTaxCredit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonTaxPayment: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonTaxPayment]
+
+    public static func write(_ value: [ZetherAnonTaxPayment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonTaxPayment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonTaxPayment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonTaxPayment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonTaxPayment.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonVersion: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonVersion]
+
+    public static func write(_ value: [ZetherAnonVersion], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonVersion.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonVersion] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonVersion]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonVersion.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherAuditLeg: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAuditLeg]
+
+    public static func write(_ value: [ZetherAuditLeg], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAuditLeg.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAuditLeg] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAuditLeg]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAuditLeg.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer {
     typealias SwiftType = [ZetherLeg]
 
@@ -46448,6 +55510,31 @@ fileprivate struct FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeZetherLeg.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherPaymentAuditor: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherPaymentAuditor]
+
+    public static func write(_ value: [ZetherPaymentAuditor], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherPaymentAuditor.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherPaymentAuditor] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherPaymentAuditor]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherPaymentAuditor.read(from: &buf))
         }
         return seq
     }
@@ -46548,6 +55635,56 @@ fileprivate struct FfiConverterSequenceTypeAccountRow: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeAccountRow.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAnonReceiveStep: FfiConverterRustBuffer {
+    typealias SwiftType = [AnonReceiveStep]
+
+    public static func write(_ value: [AnonReceiveStep], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAnonReceiveStep.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AnonReceiveStep] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AnonReceiveStep]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAnonReceiveStep.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAnonReceiveTerm: FfiConverterRustBuffer {
+    typealias SwiftType = [AnonReceiveTerm]
+
+    public static func write(_ value: [AnonReceiveTerm], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAnonReceiveTerm.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AnonReceiveTerm] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AnonReceiveTerm]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAnonReceiveTerm.read(from: &buf))
         }
         return seq
     }
@@ -46706,6 +55843,31 @@ fileprivate struct FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeZetherAnonAuditLeg: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherAnonAuditLeg]
+
+    public static func write(_ value: [ZetherAnonAuditLeg], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherAnonAuditLeg.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherAnonAuditLeg] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherAnonAuditLeg]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherAnonAuditLeg.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer {
     public static func write(_ value: [String: ChainSettings], into buf: inout [UInt8]) {
         let len = Int32(value.count)
@@ -46770,6 +55932,50 @@ public func FfiConverterTypeAllowOpaqueCall_lift(_ value: Int8) throws -> AllowO
 #endif
 public func FfiConverterTypeAllowOpaqueCall_lower(_ value: AllowOpaqueCall) -> Int8 {
     return FfiConverterTypeAllowOpaqueCall.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias AnonExclusion = AnonExclusionValue
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAnonExclusion: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AnonExclusion {
+        return try FfiConverterTypeAnonExclusionValue.read(from: &buf)
+    }
+
+    public static func write(_ value: AnonExclusion, into buf: inout [UInt8]) {
+        return FfiConverterTypeAnonExclusionValue.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: RustBuffer) throws -> AnonExclusion {
+        return try FfiConverterTypeAnonExclusionValue_lift(value)
+    }
+
+    public static func lower(_ value: AnonExclusion) -> RustBuffer {
+        return FfiConverterTypeAnonExclusionValue_lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonExclusion_lift(_ value: RustBuffer) throws -> AnonExclusion {
+    return try FfiConverterTypeAnonExclusion.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAnonExclusion_lower(_ value: AnonExclusion) -> RustBuffer {
+    return FfiConverterTypeAnonExclusion.lower(value)
 }
 
 
@@ -47122,6 +56328,50 @@ public func FfiConverterTypeValue_lift(_ value: RustBuffer) throws -> Value {
 #endif
 public func FfiConverterTypeValue_lower(_ value: Value) -> RustBuffer {
     return FfiConverterTypeValue.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ZetherAnonAuditLeg = ZetherAnonAuditLegValue
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonAuditLeg: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonAuditLeg {
+        return try FfiConverterTypeZetherAnonAuditLegValue.read(from: &buf)
+    }
+
+    public static func write(_ value: ZetherAnonAuditLeg, into buf: inout [UInt8]) {
+        return FfiConverterTypeZetherAnonAuditLegValue.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: RustBuffer) throws -> ZetherAnonAuditLeg {
+        return try FfiConverterTypeZetherAnonAuditLegValue_lift(value)
+    }
+
+    public static func lower(_ value: ZetherAnonAuditLeg) -> RustBuffer {
+        return FfiConverterTypeZetherAnonAuditLegValue_lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLeg_lift(_ value: RustBuffer) throws -> ZetherAnonAuditLeg {
+    return try FfiConverterTypeZetherAnonAuditLeg.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonAuditLeg_lower(_ value: ZetherAnonAuditLeg) -> RustBuffer {
+    return FfiConverterTypeZetherAnonAuditLeg.lower(value)
 }
 
 private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
@@ -47843,13 +57093,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token() != 18802) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor() != 54451) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature() != 61764) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap() != 10593) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor() != 45069) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature() != 57431) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key() != 42102) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate() != 9664) {
@@ -47960,6 +57219,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant() != 49207) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor() != 32379) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider() != 55021) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -47988,6 +57250,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled() != 56306) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor() != 40856) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group() != 13502) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee() != 34067) {
@@ -48024,6 +57292,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent() != 46214) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude() != 51172) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root() != 46000) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484) {
@@ -48131,10 +57408,151 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan() != 13850) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest() != 19616) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check() != 36021) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm() != 53612) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden() != 44251) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose() != 47329) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public() != 14501) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening() != 9480) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference() != 48021) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes() != 4097) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms() != 18194) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem() != 60388) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request() != 18422) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request() != 4913) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit() != 45057) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove() != 32397) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign() != 37131) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready() != 24964) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next() != 29911) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed() != 27838) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote() != 52516) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume() != 46026) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit() != 36363) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers() != 26284) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay() != 56100) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request() != 56527) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening() != 32591) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan() != 49064) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay() != 25101) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review() != 41881) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions() != 63788) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm() != 2041) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening() != 64941) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm() != 13289) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export() != 11707) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import() != 1946) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms() != 25667) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes() != 61010) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request() != 40784) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan() != 50101) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw() != 105) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden() != 26667) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next() != 1674) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers() != 12441) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state() != 30375) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read() != 56561) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors() != 56561) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207) {
@@ -48278,7 +57696,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_op_resend_linked() != 19030) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_revise() != 3330) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_state() != 3893) {
@@ -48288,6 +57712,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_submit_bls_multi() != 27762) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked() != 41697) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_submit_linked() != 2880) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_sdk_account() != 4122) {
@@ -48495,6 +57925,27 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_tokens() != 2224) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope() != 7907) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown() != 36359) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_anonreceive_call() != 19512) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_anonreceive_group() != 34186) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_anonreceive_review() != 39511) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_anonreceive_steps() != 27998) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_anonreceive_terms() != 51900) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_preparedorder_chain() != 63561) {

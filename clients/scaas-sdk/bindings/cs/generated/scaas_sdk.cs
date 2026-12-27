@@ -20,12 +20,14 @@ using System.Threading;
 using System.Threading.Tasks;
 namespace uniffi.scaas_sdk;
 using AllowOpaqueCall = Boolean;
+using AnonExclusion = AnonExclusionValue;
 using ChainSettingsMap = Dictionary<string, ChainSettings>;
 using ConfirmDeleteUnbacked = Boolean;
 using ConfirmDeleteUnreadable = Boolean;
 using ConfirmPurgeTombstones = Boolean;
 using ConfirmRebuildIndex = Boolean;
 using FfiConverterTypeAllowOpaqueCall = FfiConverterBoolean;
+using FfiConverterTypeAnonExclusion = FfiConverterTypeAnonExclusionValue;
 using FfiConverterTypeChainSettingsMap = FfiConverterDictionaryStringTypeChainSettings;
 using FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBoolean;
 using FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBoolean;
@@ -34,9 +36,11 @@ using FfiConverterTypeConfirmRebuildIndex = FfiConverterBoolean;
 using FfiConverterTypeMsigSlot = FfiConverterTypeMsigSlotValue;
 using FfiConverterTypeSecret = FfiConverterString;
 using FfiConverterTypeValue = FfiConverterString;
+using FfiConverterTypeZetherAnonAuditLeg = FfiConverterTypeZetherAnonAuditLegValue;
 using MsigSlot = MsigSlotValue;
 using Secret = String;
 using Value = String;
+using ZetherAnonAuditLeg = ZetherAnonAuditLegValue;
 
 
 
@@ -1666,6 +1670,144 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -2454,6 +2596,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_disable_auditor(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_disable_feature(ulong @ptr,RustBuffer @req
     );
 
@@ -2476,7 +2629,29 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_auditor(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_feature(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_enrol_auditor_key(ulong @ptr,RustBuffer @req
     );
 
     #if NET8_0_OR_GREATER
@@ -2883,6 +3058,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_set_group_auditor(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_set_kyc_provider(ulong @ptr,RustBuffer @req
     );
 
@@ -2983,6 +3169,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_set_token_kind_enabled(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor_group(ulong @ptr,RustBuffer @req
     );
 
     #if NET8_0_OR_GREATER
@@ -3115,6 +3323,39 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_consent(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_zether_anon_exclude(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_zether_anon_set_asp_root(ulong @ptr,RustBuffer @req
     );
 
     #if NET8_0_OR_GREATER
@@ -3532,6 +3773,512 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_audit_scan(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_attest(ulong @ptr,RustBuffer @req,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_check(ulong @ptr,RustBuffer @req,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_dedications_confirm(ulong @ptr,RustBuffer @req,RustBuffer @entries
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_hidden(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_propose(ulong @ptr,RustBuffer @req,RustBuffer @builder,sbyte @told,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_public(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_import_opening(ulong @ptr,RustBuffer @req,RustBuffer @opening
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_load_reference(ulong @ptr,RustBuffer @chain
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_notes(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_payee_terms(ulong @ptr,RustBuffer @chain,RustBuffer @token,RustBuffer @payee
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_kem(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_request(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_published_request(ulong @ptr,RustBuffer @chain,RustBuffer @payee,RustBuffer @token
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_prove(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_sign(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     sbyte uniffi_scaas_sdk_fn_method_confidential_zether_anon_ready(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_next(ulong @ptr,RustBuffer @req,RustBuffer @group
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_owed(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_quote(ulong @ptr,ulong @plan
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_resume(ulong @ptr,RustBuffer @req,RustBuffer @group
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_submit(ulong @ptr,ulong @plan,RustBuffer @quote,RustBuffer @terms
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_relayers(ulong @ptr,RustBuffer @chain,RustBuffer @token
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_replay(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_request(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_resend_opening(ulong @ptr,RustBuffer @req,ulong @position
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_scan(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_pay(ulong @ptr,RustBuffer @r,RustBuffer @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_review(ulong @ptr,RustBuffer @r,RustBuffer @reported
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_versions(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_dedications_confirm(ulong @ptr,ulong @view,RustBuffer @entries
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_import_opening(ulong @ptr,ulong @view,RustBuffer @opening
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_check_confirm(ulong @ptr,ulong @view,RustBuffer @check,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_export(ulong @ptr,RustBuffer @scope,RustBuffer @from,RustBuffer @check
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import(ulong @ptr,ulong @bytes,RustBuffer @scope,sbyte @told
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_terms(ulong @ptr,RustBuffer @scope,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_notes(ulong @ptr,ulong @view
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_request(ulong @ptr,ulong @view,ulong @version,RustBuffer @k,sbyte @notOwnSeed
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_scan(ulong @ptr,ulong @view
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(ulong @ptr,RustBuffer @op,RustBuffer @ownAccount,RustBuffer @ownLink
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers(ulong @ptr,RustBuffer @chain,RustBuffer @token,sbyte @hidden
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_state(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_audit_read(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_balance(ulong @ptr,RustBuffer @req
     );
 
@@ -3544,6 +4291,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_key(ulong @ptr,RustBuffer @seed,uint @account
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(ulong @ptr,RustBuffer @r
     );
 
     #if NET8_0_OR_GREATER
@@ -4181,7 +4939,29 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_op_resend_linked(ulong @ptr,RustBuffer @op,RustBuffer @quote,RustBuffer @link,RustBuffer @imported
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_op_resume(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_revise(ulong @ptr,RustBuffer @op,RustBuffer @change,RustBuffer @payout,RustBuffer @ownAccount,RustBuffer @ownLink
     );
 
     #if NET8_0_OR_GREATER
@@ -4215,6 +4995,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_op_submit_bls_multi(ulong @ptr,ulong @prepared,RustBuffer @quote,RustBuffer @parts,sbyte @surplus
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_submit_bls_multi_linked(ulong @ptr,ulong @prepared,RustBuffer @quote,RustBuffer @parts,sbyte @surplus,RustBuffer @link
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_submit_linked(ulong @ptr,ulong @prepared,RustBuffer @quote,RustBuffer @link
     );
 
     #if NET8_0_OR_GREATER
@@ -5094,6 +5896,50 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_clone_zetheranonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_zetheranonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_zetheranonviewkey_scope(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_zetheranonviewkey_shown(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_clone_pqzanonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -5106,6 +5952,83 @@ static class _UniFFILib {
     public static extern
 #endif
      void uniffi_scaas_sdk_fn_free_pqzanonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_anonreceive(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_anonreceive(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_anonreceive_call(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_anonreceive_group(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_anonreceive_review(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_anonreceive_steps(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_anonreceive_terms(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -7723,6 +8646,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature(
     );
 
@@ -7745,7 +8679,29 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key(
     );
 
     #if NET8_0_OR_GREATER
@@ -8152,6 +9108,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider(
     );
 
@@ -8252,6 +9219,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group(
     );
 
     #if NET8_0_OR_GREATER
@@ -8384,6 +9373,39 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root(
     );
 
     #if NET8_0_OR_GREATER
@@ -8779,6 +9801,512 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_balance(
     );
 
@@ -8791,6 +10319,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_key(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors(
     );
 
     #if NET8_0_OR_GREATER
@@ -9318,7 +10857,29 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_resend_linked(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_resume(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_revise(
     );
 
     #if NET8_0_OR_GREATER
@@ -9352,6 +10913,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_op_submit_bls_multi(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_submit_linked(
     );
 
     #if NET8_0_OR_GREATER
@@ -10111,6 +11694,83 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_wallet_tokens(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_anonreceive_call(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_anonreceive_group(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_anonreceive_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_anonreceive_steps(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_anonreceive_terms(
     );
 
     #if NET8_0_OR_GREATER
@@ -11246,6 +12906,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor();
+            if (checksum != 54451) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_auditor` checksum `54451`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature();
             if (checksum != 61764) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature` checksum `61764`, library returned `{checksum}`");
@@ -11258,9 +12924,21 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor();
+            if (checksum != 45069) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_auditor` checksum `45069`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature();
             if (checksum != 57431) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature` checksum `57431`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key();
+            if (checksum != 42102) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_enrol_auditor_key` checksum `42102`, library returned `{checksum}`");
             }
         }
         {
@@ -11480,6 +13158,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor();
+            if (checksum != 32379) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_group_auditor` checksum `32379`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider();
             if (checksum != 55021) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider` checksum `55021`, library returned `{checksum}`");
@@ -11537,6 +13221,18 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled();
             if (checksum != 56306) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled` checksum `56306`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor();
+            if (checksum != 40856) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor` checksum `40856`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group();
+            if (checksum != 13502) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_ua_auditor_group` checksum `13502`, library returned `{checksum}`");
             }
         }
         {
@@ -11609,6 +13305,24 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent();
             if (checksum != 37655) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent` checksum `37655`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent();
+            if (checksum != 46214) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_list_consent` checksum `46214`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude();
+            if (checksum != 51172) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude` checksum `51172`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root();
+            if (checksum != 46000) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root` checksum `46000`, library returned `{checksum}`");
             }
         }
         {
@@ -11822,6 +13536,282 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan();
+            if (checksum != 13850) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan` checksum `13850`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest();
+            if (checksum != 19616) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest` checksum `19616`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check();
+            if (checksum != 36021) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check` checksum `36021`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm();
+            if (checksum != 53612) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_dedications_confirm` checksum `53612`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden();
+            if (checksum != 44251) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_hidden` checksum `44251`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose();
+            if (checksum != 47329) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_propose` checksum `47329`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public();
+            if (checksum != 14501) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_deposit_public` checksum `14501`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening();
+            if (checksum != 9480) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_import_opening` checksum `9480`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference();
+            if (checksum != 48021) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_load_reference` checksum `48021`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes();
+            if (checksum != 4097) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_notes` checksum `4097`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms();
+            if (checksum != 18194) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_payee_terms` checksum `18194`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem();
+            if (checksum != 60388) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_kem` checksum `60388`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request();
+            if (checksum != 18422) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_publish_request` checksum `18422`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request();
+            if (checksum != 4913) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_published_request` checksum `4913`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit();
+            if (checksum != 45057) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit` checksum `45057`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove();
+            if (checksum != 32397) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_prove` checksum `32397`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign();
+            if (checksum != 37131) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ragequit_sign` checksum `37131`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready();
+            if (checksum != 24964) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_ready` checksum `24964`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next();
+            if (checksum != 29911) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_next` checksum `29911`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed();
+            if (checksum != 27838) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed` checksum `27838`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote();
+            if (checksum != 52516) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote` checksum `52516`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume();
+            if (checksum != 46026) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume` checksum `46026`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit();
+            if (checksum != 36363) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit` checksum `36363`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers();
+            if (checksum != 26284) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers` checksum `26284`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay();
+            if (checksum != 56100) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay` checksum `56100`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request();
+            if (checksum != 56527) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request` checksum `56527`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening();
+            if (checksum != 32591) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_resend_opening` checksum `32591`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan();
+            if (checksum != 49064) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_scan` checksum `49064`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay();
+            if (checksum != 25101) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_pay` checksum `25101`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review();
+            if (checksum != 41881) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_tax_review` checksum `41881`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions();
+            if (checksum != 63788) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_versions` checksum `63788`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm();
+            if (checksum != 2041) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_dedications_confirm` checksum `2041`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening();
+            if (checksum != 64941) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_opening` checksum `64941`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm();
+            if (checksum != 13289) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm` checksum `13289`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export();
+            if (checksum != 11707) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export` checksum `11707`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import();
+            if (checksum != 1946) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import` checksum `1946`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms();
+            if (checksum != 25667) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms` checksum `25667`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes();
+            if (checksum != 61010) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes` checksum `61010`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request();
+            if (checksum != 40784) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request` checksum `40784`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan();
+            if (checksum != 50101) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_scan` checksum `50101`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw();
+            if (checksum != 105) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw` checksum `105`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden();
+            if (checksum != 26667) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden` checksum `26667`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next();
+            if (checksum != 1674) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next` checksum `1674`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers();
+            if (checksum != 12441) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers` checksum `12441`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state();
+            if (checksum != 30375) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state` checksum `30375`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read();
+            if (checksum != 56561) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read` checksum `56561`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_balance();
             if (checksum != 55337) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_balance` checksum `55337`, library returned `{checksum}`");
@@ -11831,6 +13821,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_key();
             if (checksum != 57834) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_key` checksum `57834`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors();
+            if (checksum != 56561) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors` checksum `56561`, library returned `{checksum}`");
             }
         }
         {
@@ -12116,9 +14112,21 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resend_linked();
+            if (checksum != 19030) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resend_linked` checksum `19030`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resume();
             if (checksum != 6435) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resume` checksum `6435`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_revise();
+            if (checksum != 3330) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_revise` checksum `3330`, library returned `{checksum}`");
             }
         }
         {
@@ -12137,6 +14145,18 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi();
             if (checksum != 27762) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_submit_bls_multi` checksum `27762`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked();
+            if (checksum != 41697) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked` checksum `41697`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_submit_linked();
+            if (checksum != 2880) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_submit_linked` checksum `2880`, library returned `{checksum}`");
             }
         }
         {
@@ -12551,6 +14571,48 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_wallet_tokens();
             if (checksum != 2224) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_wallet_tokens` checksum `2224`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope();
+            if (checksum != 7907) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope` checksum `7907`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown();
+            if (checksum != 36359) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown` checksum `36359`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_anonreceive_call();
+            if (checksum != 19512) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_anonreceive_call` checksum `19512`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_anonreceive_group();
+            if (checksum != 34186) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_anonreceive_group` checksum `34186`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_anonreceive_review();
+            if (checksum != 39511) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_anonreceive_review` checksum `39511`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_anonreceive_steps();
+            if (checksum != 27998) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_anonreceive_steps` checksum `27998`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_anonreceive_terms();
+            if (checksum != 51900) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_anonreceive_terms` checksum `51900`, library returned `{checksum}`");
             }
         }
         {
@@ -14157,11 +16219,17 @@ internal interface IAdmin {
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaDeprecateToken(UaDeprecateToken @req);
     /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaDisableAuditor(UaDisableAuditor @req);
+    /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaDisableFeature(UaDisableFeature @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaDisableWrap(UaDisableWrap @req);
     /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaEnableAuditor(UaEnableAuditor @req);
+    /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaEnableFeature(UaEnableFeature @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaEnrolAuditorKey(UaEnrolAuditorKey @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaExecuteRate(UaExecuteRate @req);
     /// <exception cref="SdkException"></exception>
@@ -14235,6 +16303,8 @@ internal interface IAdmin {
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaSetGrant(UaSetGrant @req);
     /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaSetGroupAuditor(UaSetGroupAuditor @req);
+    /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaSetKycProvider(UaSetKycProvider @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaSetListedOnly(UaSetListedOnly @req);
@@ -14254,6 +16324,10 @@ internal interface IAdmin {
     Task<Prepared> AdminUaSetTaxRecipient(UaSetTaxRecipient @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaSetTokenKindEnabled(UaSetTokenKindEnabled @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaSetUaAuditor(UaSetUaAuditor @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> AdminUaSetUaAuditorGroup(UaSetUaAuditorGroup @req);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> AdminUaSetVerifierFee(UaSetVerifierFee @req);
     /// <exception cref="SdkException"></exception>
@@ -14281,6 +16355,12 @@ internal interface IAdmin {
     Task<SignedRescue> SignRescueVault(RescueVault @req);
     /// <exception cref="SdkException"></exception>
     Task<string> SignZetherAuditorConsent(AuditorConsent @req);
+    /// <exception cref="SdkException"></exception>
+    Task<string> SignZetherAuditorListConsent(AuditorListConsent @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonExclusion> ZetherAnonExclude(ZetherAnonExclude @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonSetAspRoot(ZetherAnonSetAspRoot @req);
 }
 /// <summary>
 /// Governance and admin rows (spec §11).
@@ -14683,6 +16763,28 @@ internal class Admin : IAdmin, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaDisableAuditor(UaDisableAuditor @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_disable_auditor(thisPtr, FfiConverterTypeUaDisableAuditor.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<Prepared> AdminUaDisableFeature(UaDisableFeature @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -14727,11 +16829,55 @@ internal class Admin : IAdmin, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaEnableAuditor(UaEnableAuditor @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_auditor(thisPtr, FfiConverterTypeUaEnableAuditor.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<Prepared> AdminUaEnableFeature(UaEnableFeature @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_enable_feature(thisPtr, FfiConverterTypeUaEnableFeature.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaEnrolAuditorKey(UaEnrolAuditorKey @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_enrol_auditor_key(thisPtr, FfiConverterTypeUaEnrolAuditorKey.INSTANCE.Lower(@req));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
@@ -15541,6 +17687,28 @@ internal class Admin : IAdmin, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaSetGroupAuditor(UaSetGroupAuditor @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_group_auditor(thisPtr, FfiConverterTypeUaSetGroupAuditor.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<Prepared> AdminUaSetKycProvider(UaSetKycProvider @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -15744,6 +17912,50 @@ internal class Admin : IAdmin, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_token_kind_enabled(thisPtr, FfiConverterTypeUaSetTokenKindEnabled.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaSetUaAuditor(UaSetUaAuditor @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor(thisPtr, FfiConverterTypeUaSetUaAuditor.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> AdminUaSetUaAuditorGroup(UaSetUaAuditorGroup @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_ua_auditor_group(thisPtr, FfiConverterTypeUaSetUaAuditorGroup.INSTANCE.Lower(@req));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
@@ -16014,6 +18226,72 @@ internal class Admin : IAdmin, IDisposable {
     );
     }
     
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> SignZetherAuditorListConsent(AuditorListConsent @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_sign_zether_auditor_list_consent(thisPtr, FfiConverterTypeAuditorListConsent.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonExclusion> ZetherAnonExclude(ZetherAnonExclude @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_zether_anon_exclude(thisPtr, FfiConverterTypeZetherAnonExclude.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonExclusion.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonSetAspRoot(ZetherAnonSetAspRoot @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_zether_anon_set_asp_root(thisPtr, FfiConverterTypeZetherAnonSetAspRoot.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
 
     
 }
@@ -16038,6 +18316,196 @@ class FfiConverterTypeAdmin: FfiConverter<Admin, ulong> {
     }
 
     public override void Write(Admin value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// A receive call planned and not signed: an opaque value of this process, submitted once.
+/// </summary>
+internal interface IAnonReceive {
+    AnonReceiveCall Call();
+    /// <summary>
+    /// The id its steps' owed record is kept under.
+    /// </summary>
+    string Group();
+    /// <summary>
+    /// The rows of the registry write the first step sends.
+    /// </summary>
+    ReviewField[] Review();
+    /// <summary>
+    /// The steps left, the first the one a submit signs.
+    /// </summary>
+    AnonReceiveStep[] Steps();
+    AnonReceiveTerm[] Terms();
+}
+/// <summary>
+/// A receive call planned and not signed: an opaque value of this process, submitted once.
+/// </summary>
+internal class AnonReceive : IAnonReceive, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public AnonReceive(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~AnonReceive() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_anonreceive(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_anonreceive(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    public AnonReceiveCall Call() {
+        return CallWithPointer(thisPtr => FfiConverterTypeAnonReceiveCall.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_anonreceive_call(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The id its steps' owed record is kept under.
+    /// </summary>
+    public string Group() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_anonreceive_group(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The rows of the registry write the first step sends.
+    /// </summary>
+    public ReviewField[] Review() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewField.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_anonreceive_review(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The steps left, the first the one a submit signs.
+    /// </summary>
+    public AnonReceiveStep[] Steps() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeAnonReceiveStep.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_anonreceive_steps(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public AnonReceiveTerm[] Terms() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeAnonReceiveTerm.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_anonreceive_terms(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeAnonReceive: FfiConverter<AnonReceive, ulong> {
+    public static FfiConverterTypeAnonReceive INSTANCE = new FfiConverterTypeAnonReceive();
+
+
+    public override ulong Lower(AnonReceive value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override AnonReceive Lift(ulong value) {
+        return new AnonReceive(value);
+    }
+
+    public override AnonReceive Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(AnonReceive value) {
+        return 8;
+    }
+
+    public override void Write(AnonReceive value, BigEndianStream stream) {
         stream.WriteULong(Lower(value));
     }
 }
@@ -16119,9 +18587,102 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<Value> RequestVerdict(PqzVerdictRequest @r);
     /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonAudit> ZetherAnonAuditScan(ZetherAnonAuditRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonCustodyAttested> ZetherAnonCustodyAttest(ZetherAnonCustodyAttest @req, ZetherAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonCustody> ZetherAnonCustodyCheck(ZetherAnonCustodyCheck @req, ZetherAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonVersions> ZetherAnonDedicationsConfirm(AnonReceiveRequest @req, AnonDedication[] @entries);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonDepositHidden(ZetherAnonDepositHidden @req);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonGroupDeposit> ZetherAnonDepositPropose(ZetherAnonDepositPublic @req, string? @builder, bool @told, ZetherAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonDepositPublic(ZetherAnonDepositPublic @req);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNote> ZetherAnonImportOpening(ZetherAnonScanRequest @req, string @opening);
+    /// <exception cref="SdkException"></exception>
+    Task ZetherAnonLoadReference(string @chain);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNotes> ZetherAnonNotes(ZetherAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonPayeeTerms> ZetherAnonPayeeTerms(string @chain, string @token, AnonPayee @payee);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> ZetherAnonPublishKem(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> ZetherAnonPublishRequest(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<string> ZetherAnonPublishedRequest(string @chain, string @payee, string @token);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonRagequit(ZetherAnonRagequit @req);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonRagequitHandoff> ZetherAnonRagequitProve(ZetherAnonRagequitProve @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonRagequitSign(ZetherAnonRagequitSign @req);
+    bool ZetherAnonReady();
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive?> ZetherAnonReceiveNext(AnonReceiveRequest @req, string @group);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonOwed[]> ZetherAnonReceiveOwed(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<SubmitQuote?> ZetherAnonReceiveQuote(AnonReceive @plan);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceived?> ZetherAnonReceiveResume(AnonReceiveRequest @req, string @group);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceived> ZetherAnonReceiveSubmit(AnonReceive @plan, SubmitQuote? @quote, AnonReceiveTerm[] @terms);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonRelayer[]> ZetherAnonRelayers(string @chain, string @token);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNotes> ZetherAnonReplay(ZetherAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> ZetherAnonRequest(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<string> ZetherAnonResendOpening(ZetherAnonScanRequest @req, ulong @position);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNotes> ZetherAnonScan(ZetherAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonTaxPay(ZetherAnonTaxPay @r, string @confirm);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherTaxReview> ZetherAnonTaxReview(ZetherAnonTaxPay @r, string? @reported);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonVersions> ZetherAnonVersions(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task ZetherAnonViewDedicationsConfirm(ZetherAnonViewKey @view, AnonDedication[] @entries);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNote> ZetherAnonViewImportOpening(ZetherAnonViewKey @view, string @opening);
+    /// <exception cref="SdkException"></exception>
+    void ZetherAnonViewKeyCheckConfirm(ZetherAnonViewKey @view, string @check);
+    /// <exception cref="SdkException"></exception>
+    Task<SecretBytes> ZetherAnonViewKeyExport(ZetherAnonViewScope @scope, ZetherAnonViewKey? @from, string @check);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonViewKey> ZetherAnonViewKeyImport(SecretBytes @bytes, ZetherAnonViewScope @scope, bool @told);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonViewExport> ZetherAnonViewKeyTerms(ZetherAnonViewScope @scope, ZetherAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNotes> ZetherAnonViewNotes(ZetherAnonViewKey @view);
+    /// <exception cref="SdkException"></exception>
+    Task<string> ZetherAnonViewRequest(ZetherAnonViewKey @view, ulong @version, uint? @k, bool @notOwnSeed);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonNotes> ZetherAnonViewScan(ZetherAnonViewKey @view);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonWithdraw(ZetherAnonWithdraw @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonWithdrawHidden(ZetherAnonWithdrawHidden @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> ZetherAnonWithdrawNext(string @op, string? @ownAccount, ConfirmPayerLink? @ownLink);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonRelayer[]> ZetherAnonWithdrawRelayers(string @chain, string @token, bool @hidden);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAnonWithdrawState> ZetherAnonWithdrawState(string @op);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherAuditRead> ZetherAuditRead(ZetherAuditReadRequest @r);
+    /// <exception cref="SdkException"></exception>
     Task<ZetherBalance> ZetherBalance(ZetherBalanceRequest @req);
     /// <exception cref="SdkException"></exception>
     Task<ZetherKeyInfo> ZetherKey(string @seed, uint @account);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherPaymentAuditor[]> ZetherPaymentAuditors(ZetherPaymentAuditors @r);
     /// <exception cref="SdkException"></exception>
     Task<ZetherTaxCredits> ZetherTaxCredits(ZetherTaxCreditsRequest @r);
     /// <exception cref="SdkException"></exception>
@@ -16994,6 +19555,984 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonAudit> ZetherAnonAuditScan(ZetherAnonAuditRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_audit_scan(thisPtr, FfiConverterTypeZetherAnonAuditRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonAudit.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonCustodyAttested> ZetherAnonCustodyAttest(ZetherAnonCustodyAttest @req, ZetherAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_attest(thisPtr, FfiConverterTypeZetherAnonCustodyAttest.INSTANCE.Lower(@req), FfiConverterOptionalTypeZetherAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonCustodyAttested.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonCustody> ZetherAnonCustodyCheck(ZetherAnonCustodyCheck @req, ZetherAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_check(thisPtr, FfiConverterTypeZetherAnonCustodyCheck.INSTANCE.Lower(@req), FfiConverterOptionalTypeZetherAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonCustody.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonVersions> ZetherAnonDedicationsConfirm(AnonReceiveRequest @req, AnonDedication[] @entries) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_dedications_confirm(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterSequenceTypeAnonDedication.INSTANCE.Lower(@entries));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonVersions.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonDepositHidden(ZetherAnonDepositHidden @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_hidden(thisPtr, FfiConverterTypeZetherAnonDepositHidden.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonGroupDeposit> ZetherAnonDepositPropose(ZetherAnonDepositPublic @req, string? @builder, bool @told, ZetherAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_propose(thisPtr, FfiConverterTypeZetherAnonDepositPublic.INSTANCE.Lower(@req), FfiConverterOptionalString.INSTANCE.Lower(@builder), FfiConverterBoolean.INSTANCE.Lower(@told), FfiConverterOptionalTypeZetherAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonDepositPublic(ZetherAnonDepositPublic @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_deposit_public(thisPtr, FfiConverterTypeZetherAnonDepositPublic.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNote> ZetherAnonImportOpening(ZetherAnonScanRequest @req, string @opening) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_import_opening(thisPtr, FfiConverterTypeZetherAnonScanRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@opening));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ZetherAnonLoadReference(string @chain) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_load_reference(thisPtr, FfiConverterString.INSTANCE.Lower(@chain));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNotes> ZetherAnonNotes(ZetherAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_notes(thisPtr, FfiConverterTypeZetherAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonPayeeTerms> ZetherAnonPayeeTerms(string @chain, string @token, AnonPayee @payee) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_payee_terms(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token), FfiConverterTypeAnonPayee.INSTANCE.Lower(@payee));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonPayeeTerms.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> ZetherAnonPublishKem(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_kem(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> ZetherAnonPublishRequest(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_publish_request(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> ZetherAnonPublishedRequest(string @chain, string @payee, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_published_request(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonRagequit(ZetherAnonRagequit @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit(thisPtr, FfiConverterTypeZetherAnonRagequit.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonRagequitHandoff> ZetherAnonRagequitProve(ZetherAnonRagequitProve @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_prove(thisPtr, FfiConverterTypeZetherAnonRagequitProve.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonRagequitHandoff.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonRagequitSign(ZetherAnonRagequitSign @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ragequit_sign(thisPtr, FfiConverterTypeZetherAnonRagequitSign.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    public bool ZetherAnonReady() {
+        return CallWithPointer(thisPtr => FfiConverterBoolean.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_ready(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive?> ZetherAnonReceiveNext(AnonReceiveRequest @req, string @group) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_next(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@group));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonOwed[]> ZetherAnonReceiveOwed(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_owed(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeAnonOwed.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<SubmitQuote?> ZetherAnonReceiveQuote(AnonReceive @plan) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_quote(thisPtr, FfiConverterTypeAnonReceive.INSTANCE.Lower(@plan));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceived?> ZetherAnonReceiveResume(AnonReceiveRequest @req, string @group) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_resume(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@group));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeAnonReceived.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceived> ZetherAnonReceiveSubmit(AnonReceive @plan, SubmitQuote? @quote, AnonReceiveTerm[] @terms) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_submit(thisPtr, FfiConverterTypeAnonReceive.INSTANCE.Lower(@plan), FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterSequenceTypeAnonReceiveTerm.INSTANCE.Lower(@terms));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceived.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonRelayer[]> ZetherAnonRelayers(string @chain, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_relayers(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNotes> ZetherAnonReplay(ZetherAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_replay(thisPtr, FfiConverterTypeZetherAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> ZetherAnonRequest(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_request(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> ZetherAnonResendOpening(ZetherAnonScanRequest @req, ulong @position) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_resend_opening(thisPtr, FfiConverterTypeZetherAnonScanRequest.INSTANCE.Lower(@req), FfiConverterUInt64.INSTANCE.Lower(@position));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNotes> ZetherAnonScan(ZetherAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_scan(thisPtr, FfiConverterTypeZetherAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonTaxPay(ZetherAnonTaxPay @r, string @confirm) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_pay(thisPtr, FfiConverterTypeZetherAnonTaxPay.INSTANCE.Lower(@r), FfiConverterString.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherTaxReview> ZetherAnonTaxReview(ZetherAnonTaxPay @r, string? @reported) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_tax_review(thisPtr, FfiConverterTypeZetherAnonTaxPay.INSTANCE.Lower(@r), FfiConverterOptionalString.INSTANCE.Lower(@reported));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherTaxReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonVersions> ZetherAnonVersions(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_versions(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonVersions.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ZetherAnonViewDedicationsConfirm(ZetherAnonViewKey @view, AnonDedication[] @entries) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_dedications_confirm(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view), FfiConverterSequenceTypeAnonDedication.INSTANCE.Lower(@entries));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNote> ZetherAnonViewImportOpening(ZetherAnonViewKey @view, string @opening) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_import_opening(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@opening));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public void ZetherAnonViewKeyCheckConfirm(ZetherAnonViewKey @view, string @check) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeSdkError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_check_confirm(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@check), ref _status)
+));
+    }
+    
+    
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<SecretBytes> ZetherAnonViewKeyExport(ZetherAnonViewScope @scope, ZetherAnonViewKey? @from, string @check) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_export(thisPtr, FfiConverterTypeZetherAnonViewScope.INSTANCE.Lower(@scope), FfiConverterOptionalTypeZetherAnonViewKey.INSTANCE.Lower(@from), FfiConverterString.INSTANCE.Lower(@check));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeSecretBytes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonViewKey> ZetherAnonViewKeyImport(SecretBytes @bytes, ZetherAnonViewScope @scope, bool @told) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@bytes), FfiConverterTypeZetherAnonViewScope.INSTANCE.Lower(@scope), FfiConverterBoolean.INSTANCE.Lower(@told));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonViewKey.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonViewExport> ZetherAnonViewKeyTerms(ZetherAnonViewScope @scope, ZetherAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_terms(thisPtr, FfiConverterTypeZetherAnonViewScope.INSTANCE.Lower(@scope), FfiConverterOptionalTypeZetherAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonViewExport.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNotes> ZetherAnonViewNotes(ZetherAnonViewKey @view) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_notes(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> ZetherAnonViewRequest(ZetherAnonViewKey @view, ulong @version, uint? @k, bool @notOwnSeed) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_request(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view), FfiConverterUInt64.INSTANCE.Lower(@version), FfiConverterOptionalUInt32.INSTANCE.Lower(@k), FfiConverterBoolean.INSTANCE.Lower(@notOwnSeed));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonNotes> ZetherAnonViewScan(ZetherAnonViewKey @view) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_scan(thisPtr, FfiConverterTypeZetherAnonViewKey.INSTANCE.Lower(@view));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonWithdraw(ZetherAnonWithdraw @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw(thisPtr, FfiConverterTypeZetherAnonWithdraw.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonWithdrawHidden(ZetherAnonWithdrawHidden @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden(thisPtr, FfiConverterTypeZetherAnonWithdrawHidden.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> ZetherAnonWithdrawNext(string @op, string? @ownAccount, ConfirmPayerLink? @ownLink) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterOptionalString.INSTANCE.Lower(@ownAccount), FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Lower(@ownLink));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonRelayer[]> ZetherAnonWithdrawRelayers(string @chain, string @token, bool @hidden) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token), FfiConverterBoolean.INSTANCE.Lower(@hidden));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAnonWithdrawState> ZetherAnonWithdrawState(string @op) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_state(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAnonWithdrawState.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherAuditRead> ZetherAuditRead(ZetherAuditReadRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_audit_read(thisPtr, FfiConverterTypeZetherAuditReadRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherAuditRead.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<ZetherBalance> ZetherBalance(ZetherBalanceRequest @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -17032,6 +20571,28 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeZetherKeyInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherPaymentAuditor[]> ZetherPaymentAuditors(ZetherPaymentAuditors @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(thisPtr, FfiConverterTypeZetherPaymentAuditors.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeZetherPaymentAuditor.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -19291,13 +22852,21 @@ internal interface IOp {
     /// <exception cref="SdkException"></exception>
     Task ResendImported(string @op, SubmitQuote @quote, ConfirmImportedResign @confirm);
     /// <exception cref="SdkException"></exception>
+    Task ResendLinked(string @op, SubmitQuote @quote, ConfirmPayerLink @link, ConfirmImportedResign? @imported);
+    /// <exception cref="SdkException"></exception>
     Task<uint> Resume();
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> Revise(string @op, string? @change, string? @payout, string? @ownAccount, ConfirmPayerLink? @ownLink);
     /// <exception cref="SdkException"></exception>
     Task<OpState> State(string @op);
     /// <exception cref="SdkException"></exception>
     Task<string> Submit(Prepared @prepared, SubmitQuote @quote);
     /// <exception cref="SdkException"></exception>
     Task<string> SubmitBlsMulti(Prepared @prepared, SubmitQuote @quote, BlsMultiPart[] @parts, bool @surplus);
+    /// <exception cref="SdkException"></exception>
+    Task<string> SubmitBlsMultiLinked(Prepared @prepared, SubmitQuote @quote, BlsMultiPart[] @parts, bool @surplus, ConfirmPayerLink @link);
+    /// <exception cref="SdkException"></exception>
+    Task<string> SubmitLinked(Prepared @prepared, SubmitQuote @quote, ConfirmPayerLink @link);
 }
 /// <summary>
 /// Operations: quote, submit, follow (spec §13).
@@ -19730,6 +23299,24 @@ internal class Op : IOp, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task ResendLinked(string @op, SubmitQuote @quote, ConfirmPayerLink @link, ConfirmImportedResign? @imported) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_resend_linked(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterTypeConfirmPayerLink.INSTANCE.Lower(@link), FfiConverterOptionalTypeConfirmImportedResign.INSTANCE.Lower(@imported));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<uint> Resume() {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -19746,6 +23333,28 @@ internal class Op : IOp, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u32(future),
         // Lift
         (result) => FfiConverterUInt32.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> Revise(string @op, string? @change, string? @payout, string? @ownAccount, ConfirmPayerLink? @ownLink) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_revise(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterOptionalString.INSTANCE.Lower(@change), FfiConverterOptionalString.INSTANCE.Lower(@payout), FfiConverterOptionalString.INSTANCE.Lower(@ownAccount), FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Lower(@ownLink));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -19801,6 +23410,50 @@ internal class Op : IOp, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_op_submit_bls_multi(thisPtr, FfiConverterTypePrepared.INSTANCE.Lower(@prepared), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterSequenceTypeBlsMultiPart.INSTANCE.Lower(@parts), FfiConverterBoolean.INSTANCE.Lower(@surplus));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> SubmitBlsMultiLinked(Prepared @prepared, SubmitQuote @quote, BlsMultiPart[] @parts, bool @surplus, ConfirmPayerLink @link) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_submit_bls_multi_linked(thisPtr, FfiConverterTypePrepared.INSTANCE.Lower(@prepared), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterSequenceTypeBlsMultiPart.INSTANCE.Lower(@parts), FfiConverterBoolean.INSTANCE.Lower(@surplus), FfiConverterTypeConfirmPayerLink.INSTANCE.Lower(@link));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> SubmitLinked(Prepared @prepared, SubmitQuote @quote, ConfirmPayerLink @link) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_submit_linked(thisPtr, FfiConverterTypePrepared.INSTANCE.Lower(@prepared), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterTypeConfirmPayerLink.INSTANCE.Lower(@link));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -24279,6 +27932,157 @@ class FfiConverterTypeWallet: FfiConverter<Wallet, ulong> {
 
 
 /// <summary>
+/// An imported view handle (opaque, of this process).
+/// </summary>
+internal interface IZetherAnonViewKey {
+    ZetherAnonViewScope Scope();
+    /// <summary>
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    /// </summary>
+    ZetherAnonViewImport Shown();
+}
+/// <summary>
+/// An imported view handle (opaque, of this process).
+/// </summary>
+internal class ZetherAnonViewKey : IZetherAnonViewKey, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public ZetherAnonViewKey(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~ZetherAnonViewKey() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_zetheranonviewkey(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_zetheranonviewkey(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    public ZetherAnonViewScope Scope() {
+        return CallWithPointer(thisPtr => FfiConverterTypeZetherAnonViewScope.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_zetheranonviewkey_scope(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    /// </summary>
+    public ZetherAnonViewImport Shown() {
+        return CallWithPointer(thisPtr => FfiConverterTypeZetherAnonViewImport.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_zetheranonviewkey_shown(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeZetherAnonViewKey: FfiConverter<ZetherAnonViewKey, ulong> {
+    public static FfiConverterTypeZetherAnonViewKey INSTANCE = new FfiConverterTypeZetherAnonViewKey();
+
+
+    public override ulong Lower(ZetherAnonViewKey value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override ZetherAnonViewKey Lift(ulong value) {
+        return new ZetherAnonViewKey(value);
+    }
+
+    public override ZetherAnonViewKey Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(ZetherAnonViewKey value) {
+        return 8;
+    }
+
+    public override void Write(ZetherAnonViewKey value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 /// </summary>
 internal record AcceptMembership (
@@ -24655,6 +28459,361 @@ class FfiConverterTypeAnonDedication: FfiConverterRustBuffer<AnonDedication> {
             FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
             FfiConverterString.INSTANCE.Write(value.Token, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A call whose later steps wait (ZAP-0078's owed-step record).
+/// </summary>
+/// <param name="WaitsFor">
+/// the version whose record the next step waits for
+/// </param>
+/// <param name="Confirmed">
+/// this process holds the user's confirmation: the next step needs no new one
+/// </param>
+internal record AnonOwed (
+    string Group, 
+    AnonReceiveCall Call, 
+    string Chain, 
+    string Token, 
+    ulong Version, 
+    /// <summary>
+    /// the version whose record the next step waits for
+    /// </summary>
+    ulong WaitsFor, 
+    /// <summary>
+    /// this process holds the user's confirmation: the next step needs no new one
+    /// </summary>
+    bool Confirmed
+) {
+}
+
+class FfiConverterTypeAnonOwed: FfiConverterRustBuffer<AnonOwed> {
+    public static FfiConverterTypeAnonOwed INSTANCE = new FfiConverterTypeAnonOwed();
+
+    public override AnonOwed Read(BigEndianStream stream) {
+        return new AnonOwed(
+            Group: FfiConverterString.INSTANCE.Read(stream),
+            Call: FfiConverterTypeAnonReceiveCall.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Version: FfiConverterUInt64.INSTANCE.Read(stream),
+            WaitsFor: FfiConverterUInt64.INSTANCE.Read(stream),
+            Confirmed: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AnonOwed value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterTypeAnonReceiveCall.INSTANCE.AllocationSize(value.Call)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Version)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.WaitsFor)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Confirmed);
+    }
+
+    public override void Write(AnonOwed value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Group, stream);
+            FfiConverterTypeAnonReceiveCall.INSTANCE.Write(value.Call, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.WaitsFor, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Confirmed, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A payee's terms as the person confirms them (ZAP-0075, PQP-0114).
+/// </summary>
+/// <param name="Recipient">
+/// the recipient UA
+/// </param>
+internal record AnonPayeeTerms (
+    /// <summary>
+    /// the recipient UA
+    /// </summary>
+    string Recipient, 
+    ulong KemVersion, 
+    string KemPkHash, 
+    uint K, 
+    string AK
+) {
+}
+
+class FfiConverterTypeAnonPayeeTerms: FfiConverterRustBuffer<AnonPayeeTerms> {
+    public static FfiConverterTypeAnonPayeeTerms INSTANCE = new FfiConverterTypeAnonPayeeTerms();
+
+    public override AnonPayeeTerms Read(BigEndianStream stream) {
+        return new AnonPayeeTerms(
+            Recipient: FfiConverterString.INSTANCE.Read(stream),
+            KemVersion: FfiConverterUInt64.INSTANCE.Read(stream),
+            KemPkHash: FfiConverterString.INSTANCE.Read(stream),
+            K: FfiConverterUInt32.INSTANCE.Read(stream),
+            AK: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AnonPayeeTerms value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Recipient)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KemVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.KemPkHash)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.K)
+            + FfiConverterString.INSTANCE.AllocationSize(value.AK);
+    }
+
+    public override void Write(AnonPayeeTerms value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Recipient, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.KemVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.KemPkHash, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.K, stream);
+            FfiConverterString.INSTANCE.Write(value.AK, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The notice of payment by UA beside a late dedication (ARCH-POS-0031 "Payment by UA after a late dedication").
+/// </summary>
+/// <param name="Published">
+/// the version of the token's latest published request, the one payers by UA use; none: no request is published and
+/// payment by UA is unavailable
+/// </param>
+/// <param name="Pending">
+/// a signed request that did not land yet: anyone may land it
+/// </param>
+internal record AnonPaymentNotice (
+    /// <summary>
+    /// the version of the token's latest published request, the one payers by UA use; none: no request is published and
+    /// payment by UA is unavailable
+    /// </summary>
+    ulong? Published, 
+    /// <summary>
+    /// a signed request that did not land yet: anyone may land it
+    /// </summary>
+    bool Pending
+) {
+}
+
+class FfiConverterTypeAnonPaymentNotice: FfiConverterRustBuffer<AnonPaymentNotice> {
+    public static FfiConverterTypeAnonPaymentNotice INSTANCE = new FfiConverterTypeAnonPaymentNotice();
+
+    public override AnonPaymentNotice Read(BigEndianStream stream) {
+        return new AnonPaymentNotice(
+            Published: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Pending: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AnonPaymentNotice value) {
+        return 0
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Published)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Pending);
+    }
+
+    public override void Write(AnonPaymentNotice value, BigEndianStream stream) {
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Published, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Pending, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What one receive call is asked for.
+/// </summary>
+/// <param name="Seed">
+/// the open set whose pool keys receive
+/// </param>
+/// <param name="Key">
+/// the UA's own key: it names the UA and signs its registry records
+/// </param>
+/// <param name="Token">
+/// the token, `0x` + 40 hex
+/// </param>
+/// <param name="Version">
+/// the payment KEM version (1: the shared one)
+/// </param>
+/// <param name="K">
+/// the request's index; none: one above every index of the version issued here or used by a scanned note (a PQZ pool's also
+/// above every one the UA published)
+/// </param>
+/// <param name="Dedicate">
+/// dedicates `version` to `token`. Each entry is another chain's token the version is dedicated to as well, chosen by the
+/// user (one key on every chain links them; ZAP-0087); empty: this token alone, the only form a PQZ pool takes
+/// (PQP-0126). None: no new dedication
+/// </param>
+/// <param name="UnnamedKey">
+/// a published request that names no key (`kemPkHash` zero): a payment made on it can be undeliverable (ZAP-0054)
+/// </param>
+/// <param name="NoRepublication">
+/// a late dedication without the republication of the token's request: payers by UA then keep the old version
+/// </param>
+/// <param name="Payer">
+/// the native payer of the registry writes (no gateway takes them); none: `SubmitPathNone` once one is due
+/// </param>
+/// <param name="HiddenPayout">
+/// an off-chain request that offers a payout to the UA's PQZ account, amounts hidden: its current keys go with it
+/// (PQP-0092). A PQZ pool's alone: `Argument` on another, and on a published request
+/// </param>
+internal record AnonReceiveRequest (
+    /// <summary>
+    /// the open set whose pool keys receive
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the UA's own key: it names the UA and signs its registry records
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    /// <summary>
+    /// the token, `0x` + 40 hex
+    /// </summary>
+    string Token, 
+    /// <summary>
+    /// the payment KEM version (1: the shared one)
+    /// </summary>
+    ulong Version, 
+    /// <summary>
+    /// the request's index; none: one above every index of the version issued here or used by a scanned note (a PQZ pool's also
+    /// above every one the UA published)
+    /// </summary>
+    uint? K, 
+    /// <summary>
+    /// dedicates `version` to `token`. Each entry is another chain's token the version is dedicated to as well, chosen by the
+    /// user (one key on every chain links them; ZAP-0087); empty: this token alone, the only form a PQZ pool takes
+    /// (PQP-0126). None: no new dedication
+    /// </summary>
+    AnonDedication[]? Dedicate, 
+    /// <summary>
+    /// a published request that names no key (`kemPkHash` zero): a payment made on it can be undeliverable (ZAP-0054)
+    /// </summary>
+    bool UnnamedKey, 
+    /// <summary>
+    /// a late dedication without the republication of the token's request: payers by UA then keep the old version
+    /// </summary>
+    bool NoRepublication, 
+    /// <summary>
+    /// the native payer of the registry writes (no gateway takes them); none: `SubmitPathNone` once one is due
+    /// </summary>
+    KeyRef? Payer, 
+    /// <summary>
+    /// an off-chain request that offers a payout to the UA's PQZ account, amounts hidden: its current keys go with it
+    /// (PQP-0092). A PQZ pool's alone: `Argument` on another, and on a published request
+    /// </summary>
+    bool HiddenPayout
+) {
+}
+
+class FfiConverterTypeAnonReceiveRequest: FfiConverterRustBuffer<AnonReceiveRequest> {
+    public static FfiConverterTypeAnonReceiveRequest INSTANCE = new FfiConverterTypeAnonReceiveRequest();
+
+    public override AnonReceiveRequest Read(BigEndianStream stream) {
+        return new AnonReceiveRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Version: FfiConverterUInt64.INSTANCE.Read(stream),
+            K: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Dedicate: FfiConverterOptionalSequenceTypeAnonDedication.INSTANCE.Read(stream),
+            UnnamedKey: FfiConverterBoolean.INSTANCE.Read(stream),
+            NoRepublication: FfiConverterBoolean.INSTANCE.Read(stream),
+            Payer: FfiConverterOptionalTypeKeyRef.INSTANCE.Read(stream),
+            HiddenPayout: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AnonReceiveRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Version)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.K)
+            + FfiConverterOptionalSequenceTypeAnonDedication.INSTANCE.AllocationSize(value.Dedicate)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.UnnamedKey)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.NoRepublication)
+            + FfiConverterOptionalTypeKeyRef.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.HiddenPayout);
+    }
+
+    public override void Write(AnonReceiveRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.K, stream);
+            FfiConverterOptionalSequenceTypeAnonDedication.INSTANCE.Write(value.Dedicate, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.UnnamedKey, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.NoRepublication, stream);
+            FfiConverterOptionalTypeKeyRef.INSTANCE.Write(value.Payer, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.HiddenPayout, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a submit did.
+/// </summary>
+/// <param name="Op">
+/// the operation of the registry write sent
+/// </param>
+/// <param name="Request">
+/// the payment request issued (ZAP-0055's or PQP-0092's named fields as JSON text), for the payer over any channel
+/// </param>
+/// <param name="Owed">
+/// the group id its later steps are owed under; none: nothing is left
+/// </param>
+internal record AnonReceived (
+    /// <summary>
+    /// the operation of the registry write sent
+    /// </summary>
+    string? Op, 
+    /// <summary>
+    /// the payment request issued (ZAP-0055's or PQP-0092's named fields as JSON text), for the payer over any channel
+    /// </summary>
+    string? Request, 
+    /// <summary>
+    /// the group id its later steps are owed under; none: nothing is left
+    /// </summary>
+    string? Owed
+) {
+}
+
+class FfiConverterTypeAnonReceived: FfiConverterRustBuffer<AnonReceived> {
+    public static FfiConverterTypeAnonReceived INSTANCE = new FfiConverterTypeAnonReceived();
+
+    public override AnonReceived Read(BigEndianStream stream) {
+        return new AnonReceived(
+            Op: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Request: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Owed: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AnonReceived value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Op)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Request)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Owed);
+    }
+
+    public override void Write(AnonReceived value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.Op, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Request, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Owed, stream);
     }
 }
 
@@ -25377,6 +29536,9 @@ class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
 /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
 /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 /// </param>
+/// <param name="ZetherPool">
+/// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+/// </param>
 /// <param name="PqzSigners">
 /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
 /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
@@ -25478,6 +29640,10 @@ internal record ChainProfile (
     /// </summary>
     bool PinnedReads = true, 
     /// <summary>
+    /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+    /// </summary>
+    ZetherPoolRelease? ZetherPool = null, 
+    /// <summary>
     /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
     /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
     /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
@@ -25515,6 +29681,7 @@ class FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile> {
             L1Fee: FfiConverterOptionalTypeL1Fee.INSTANCE.Read(stream),
             DisabledKinds: FfiConverterSequenceString.INSTANCE.Read(stream),
             PinnedReads: FfiConverterBoolean.INSTANCE.Read(stream),
+            ZetherPool: FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.Read(stream),
             PqzSigners: FfiConverterSequenceTypePqzSignerConfig.INSTANCE.Read(stream)
         );
     }
@@ -25545,6 +29712,7 @@ class FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile> {
             + FfiConverterOptionalTypeL1Fee.INSTANCE.AllocationSize(value.L1Fee)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.DisabledKinds)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.PinnedReads)
+            + FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.AllocationSize(value.ZetherPool)
             + FfiConverterSequenceTypePqzSignerConfig.INSTANCE.AllocationSize(value.PqzSigners);
     }
 
@@ -25573,6 +29741,7 @@ class FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile> {
             FfiConverterOptionalTypeL1Fee.INSTANCE.Write(value.L1Fee, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.DisabledKinds, stream);
             FfiConverterBoolean.INSTANCE.Write(value.PinnedReads, stream);
+            FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.Write(value.ZetherPool, stream);
             FfiConverterSequenceTypePqzSignerConfig.INSTANCE.Write(value.PqzSigners, stream);
     }
 }
@@ -25778,8 +29947,8 @@ class FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigrat
 
 
 /// <summary>
-/// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
-/// the withdrawal. The account is public, so the chain ties it to the withdrawal.
+/// The confirmation a pool entry's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the entry. The account is public, so the chain ties it to the entry.
 /// </summary>
 /// <param name="Payer">
 /// the payer's address
@@ -27997,6 +32166,10 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
 /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
 /// </param>
+/// <param name="PoolValidBlocks">
+/// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+/// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+/// </param>
 /// <param name="VerdictMarginSecs">
 /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
 /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
@@ -28047,6 +32220,11 @@ internal record Limits (
     /// </summary>
     NativeCap[] MaxNativeCost, 
     /// <summary>
+    /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+    /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+    /// </summary>
+    ulong[] PoolValidBlocks, 
+    /// <summary>
     /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
     /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
     /// </summary>
@@ -28070,6 +32248,7 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             EventQueue: FfiConverterUInt32.INSTANCE.Read(stream),
             StateRetentionSecs: FfiConverterUInt64.INSTANCE.Read(stream),
             MaxNativeCost: FfiConverterSequenceTypeNativeCap.INSTANCE.Read(stream),
+            PoolValidBlocks: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
             VerdictMarginSecs: FfiConverterUInt64.INSTANCE.Read(stream)
         );
     }
@@ -28087,6 +32266,7 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.EventQueue)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.StateRetentionSecs)
             + FfiConverterSequenceTypeNativeCap.INSTANCE.AllocationSize(value.MaxNativeCost)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.PoolValidBlocks)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.VerdictMarginSecs);
     }
 
@@ -28102,6 +32282,7 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             FfiConverterUInt32.INSTANCE.Write(value.EventQueue, stream);
             FfiConverterUInt64.INSTANCE.Write(value.StateRetentionSecs, stream);
             FfiConverterSequenceTypeNativeCap.INSTANCE.Write(value.MaxNativeCost, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.PoolValidBlocks, stream);
             FfiConverterUInt64.INSTANCE.Write(value.VerdictMarginSecs, stream);
     }
 }
@@ -41138,6 +45319,3165 @@ class FfiConverterTypeWrapToUa: FfiConverterRustBuffer<WrapToUa> {
 
 
 /// <summary>
+/// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
+/// </summary>
+/// <param name="Limit">
+/// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+/// </param>
+/// <param name="Lists">
+/// each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+/// </param>
+internal record ZetherAnonAspLists (
+    /// <summary>
+    /// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+    /// </summary>
+    ulong Limit, 
+    /// <summary>
+    /// each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+    /// </summary>
+    string[] Lists
+) {
+}
+
+class FfiConverterTypeZetherAnonAspLists: FfiConverterRustBuffer<ZetherAnonAspLists> {
+    public static FfiConverterTypeZetherAnonAspLists INSTANCE = new FfiConverterTypeZetherAnonAspLists();
+
+    public override ZetherAnonAspLists Read(BigEndianStream stream) {
+        return new ZetherAnonAspLists(
+            Limit: FfiConverterUInt64.INSTANCE.Read(stream),
+            Lists: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAspLists value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Limit)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Lists);
+    }
+
+    public override void Write(ZetherAnonAspLists value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Limit, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Lists, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
+/// </summary>
+/// <param name="Op">
+/// the operation id its `submit` answered
+/// </param>
+/// <param name="State">
+/// by a chain fact alone: whatever its relayer answers, it may land until its last block
+/// </param>
+/// <param name="Job">
+/// what its gateway reports of the job, its words: a hint that ends nothing
+/// </param>
+/// <param name="Amount">
+/// the payout and the change it was confirmed with; none while the wallet that keeps them is not open
+/// </param>
+internal record ZetherAnonAttempt (
+    /// <summary>
+    /// the operation id its `submit` answered
+    /// </summary>
+    string Op, 
+    /// <summary>
+    /// by a chain fact alone: whatever its relayer answers, it may land until its last block
+    /// </summary>
+    OpState State, 
+    string Relayer, 
+    string Fee, 
+    ulong ValidUntilBlock, 
+    /// <summary>
+    /// what its gateway reports of the job, its words: a hint that ends nothing
+    /// </summary>
+    string? Job, 
+    string? JobReason, 
+    /// <summary>
+    /// the payout and the change it was confirmed with; none while the wallet that keeps them is not open
+    /// </summary>
+    string? Amount, 
+    string? Change
+) {
+}
+
+class FfiConverterTypeZetherAnonAttempt: FfiConverterRustBuffer<ZetherAnonAttempt> {
+    public static FfiConverterTypeZetherAnonAttempt INSTANCE = new FfiConverterTypeZetherAnonAttempt();
+
+    public override ZetherAnonAttempt Read(BigEndianStream stream) {
+        return new ZetherAnonAttempt(
+            Op: FfiConverterString.INSTANCE.Read(stream),
+            State: FfiConverterTypeOpState.INSTANCE.Read(stream),
+            Relayer: FfiConverterString.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Job: FfiConverterOptionalString.INSTANCE.Read(stream),
+            JobReason: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAttempt value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Op)
+            + FfiConverterTypeOpState.INSTANCE.AllocationSize(value.State)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Relayer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Job)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.JobReason)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change);
+    }
+
+    public override void Write(ZetherAnonAttempt value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Op, stream);
+            FfiConverterTypeOpState.INSTANCE.Write(value.State, stream);
+            FfiConverterString.INSTANCE.Write(value.Relayer, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Job, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.JobReason, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`Confidential::zether_anon_audit_scan`] returns, in the pool's order.
+/// </summary>
+/// <param name="Block">
+/// the final block the scan's last pages were read at
+/// </param>
+internal record ZetherAnonAudit (
+    /// <summary>
+    /// the final block the scan's last pages were read at
+    /// </summary>
+    ulong Block, 
+    ZetherAnonAuditDeposit[] Deposits, 
+    ZetherAnonAuditSpend[] Spends
+) {
+}
+
+class FfiConverterTypeZetherAnonAudit: FfiConverterRustBuffer<ZetherAnonAudit> {
+    public static FfiConverterTypeZetherAnonAudit INSTANCE = new FfiConverterTypeZetherAnonAudit();
+
+    public override ZetherAnonAudit Read(BigEndianStream stream) {
+        return new ZetherAnonAudit(
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            Deposits: FfiConverterSequenceTypeZetherAnonAuditDeposit.INSTANCE.Read(stream),
+            Spends: FfiConverterSequenceTypeZetherAnonAuditSpend.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAudit value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterSequenceTypeZetherAnonAuditDeposit.INSTANCE.AllocationSize(value.Deposits)
+            + FfiConverterSequenceTypeZetherAnonAuditSpend.INSTANCE.AllocationSize(value.Spends);
+    }
+
+    public override void Write(ZetherAnonAudit value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterSequenceTypeZetherAnonAuditDeposit.INSTANCE.Write(value.Deposits, stream);
+            FfiConverterSequenceTypeZetherAnonAuditSpend.INSTANCE.Write(value.Spends, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A deposit at its position in `poolDeposits`.
+/// </summary>
+internal record ZetherAnonAuditDeposit (
+    ulong Position, 
+    string Label, 
+    string Depositor, 
+    ulong LeafIndex, 
+    bool Excluded, 
+    ZetherAnonAuditAmount Amount
+) {
+}
+
+class FfiConverterTypeZetherAnonAuditDeposit: FfiConverterRustBuffer<ZetherAnonAuditDeposit> {
+    public static FfiConverterTypeZetherAnonAuditDeposit INSTANCE = new FfiConverterTypeZetherAnonAuditDeposit();
+
+    public override ZetherAnonAuditDeposit Read(BigEndianStream stream) {
+        return new ZetherAnonAuditDeposit(
+            Position: FfiConverterUInt64.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Depositor: FfiConverterString.INSTANCE.Read(stream),
+            LeafIndex: FfiConverterUInt64.INSTANCE.Read(stream),
+            Excluded: FfiConverterBoolean.INSTANCE.Read(stream),
+            Amount: FfiConverterTypeZetherAnonAuditAmount.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAuditDeposit value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Depositor)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LeafIndex)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Excluded)
+            + FfiConverterTypeZetherAnonAuditAmount.INSTANCE.AllocationSize(value.Amount);
+    }
+
+    public override void Write(ZetherAnonAuditDeposit value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Position, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.Depositor, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LeafIndex, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Excluded, stream);
+            FfiConverterTypeZetherAnonAuditAmount.INSTANCE.Write(value.Amount, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One leg of a taxed payment as the auditor sees it, as `ZetherAnonAuditLeg`.
+/// </summary>
+/// <param name="To">
+/// the account it is paid to, `0x` + 64 hex
+/// </param>
+internal record ZetherAnonAuditLegValue (
+    /// <summary>
+    /// the account it is paid to, `0x` + 64 hex
+    /// </summary>
+    string To, 
+    ZetherAnonAuditLegAmount Amount
+) {
+}
+
+class FfiConverterTypeZetherAnonAuditLegValue: FfiConverterRustBuffer<ZetherAnonAuditLegValue> {
+    public static FfiConverterTypeZetherAnonAuditLegValue INSTANCE = new FfiConverterTypeZetherAnonAuditLegValue();
+
+    public override ZetherAnonAuditLegValue Read(BigEndianStream stream) {
+        return new ZetherAnonAuditLegValue(
+            To: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterTypeZetherAnonAuditLegAmount.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAuditLegValue value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.To)
+            + FfiConverterTypeZetherAnonAuditLegAmount.INSTANCE.AllocationSize(value.Amount);
+    }
+
+    public override void Write(ZetherAnonAuditLegValue value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.To, stream);
+            FfiConverterTypeZetherAnonAuditLegAmount.INSTANCE.Write(value.Amount, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The auditor's scan of one pool.
+/// </summary>
+/// <param name="Seed">
+/// the open set and its Zether account whose key is the auditor's
+/// </param>
+/// <param name="Token">
+/// the Zether token, `0x` + 40 hex
+/// </param>
+/// <param name="TableBits">
+/// the device's discrete-log table and bound, as `zether_balance`'s (none: the prover's)
+/// </param>
+internal record ZetherAnonAuditRequest (
+    /// <summary>
+    /// the open set and its Zether account whose key is the auditor's
+    /// </summary>
+    string Seed, 
+    uint Account, 
+    string Chain, 
+    /// <summary>
+    /// the Zether token, `0x` + 40 hex
+    /// </summary>
+    string Token, 
+    /// <summary>
+    /// the device's discrete-log table and bound, as `zether_balance`'s (none: the prover's)
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits
+) {
+}
+
+class FfiConverterTypeZetherAnonAuditRequest: FfiConverterRustBuffer<ZetherAnonAuditRequest> {
+    public static FfiConverterTypeZetherAnonAuditRequest INSTANCE = new FfiConverterTypeZetherAnonAuditRequest();
+
+    public override ZetherAnonAuditRequest Read(BigEndianStream stream) {
+        return new ZetherAnonAuditRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterUInt32.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAuditRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+    }
+
+    public override void Write(ZetherAnonAuditRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A spend at its position in `poolSpends`.
+/// </summary>
+/// <param name="Kind">
+/// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+/// </param>
+/// <param name="Fee">
+/// the token fee, decimal
+/// </param>
+internal record ZetherAnonAuditSpend (
+    ulong Position, 
+    string Nf, 
+    /// <summary>
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+    /// </summary>
+    byte Kind, 
+    /// <summary>
+    /// the token fee, decimal
+    /// </summary>
+    string Fee, 
+    ZetherAnonAuditAmount Payout, 
+    ZetherAnonAuditLink Link
+) {
+}
+
+class FfiConverterTypeZetherAnonAuditSpend: FfiConverterRustBuffer<ZetherAnonAuditSpend> {
+    public static FfiConverterTypeZetherAnonAuditSpend INSTANCE = new FfiConverterTypeZetherAnonAuditSpend();
+
+    public override ZetherAnonAuditSpend Read(BigEndianStream stream) {
+        return new ZetherAnonAuditSpend(
+            Position: FfiConverterUInt64.INSTANCE.Read(stream),
+            Nf: FfiConverterString.INSTANCE.Read(stream),
+            Kind: FfiConverterUInt8.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream),
+            Payout: FfiConverterTypeZetherAnonAuditAmount.INSTANCE.Read(stream),
+            Link: FfiConverterTypeZetherAnonAuditLink.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonAuditSpend value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
+            + FfiConverterTypeZetherAnonAuditAmount.INSTANCE.AllocationSize(value.Payout)
+            + FfiConverterTypeZetherAnonAuditLink.INSTANCE.AllocationSize(value.Link);
+    }
+
+    public override void Write(ZetherAnonAuditSpend value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Position, stream);
+            FfiConverterString.INSTANCE.Write(value.Nf, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Kind, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+            FfiConverterTypeZetherAnonAuditAmount.INSTANCE.Write(value.Payout, stream);
+            FfiConverterTypeZetherAnonAuditLink.INSTANCE.Write(value.Link, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
+/// `poolCredits[nf]` with the Zether account's key.
+/// </summary>
+/// <param name="Nf">
+/// `0x` + 64 hex
+/// </param>
+internal record ZetherAnonCredit (
+    /// <summary>
+    /// `0x` + 64 hex
+    /// </summary>
+    string Nf, 
+    ZetherAnonAmount Amount
+) {
+}
+
+class FfiConverterTypeZetherAnonCredit: FfiConverterRustBuffer<ZetherAnonCredit> {
+    public static FfiConverterTypeZetherAnonCredit INSTANCE = new FfiConverterTypeZetherAnonCredit();
+
+    public override ZetherAnonCredit Read(BigEndianStream stream) {
+        return new ZetherAnonCredit(
+            Nf: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCredit value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Amount);
+    }
+
+    public override void Write(ZetherAnonCredit value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Nf, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Amount, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a cosigner is shown before it approves.
+/// </summary>
+/// <param name="Member">
+/// the attested member's id. None: the version's member is not verified, and nothing may be approved
+/// </param>
+/// <param name="Payee">
+/// of a deposit: the payee the member attested; none: the group itself
+/// </param>
+internal record ZetherAnonCustody (
+    byte Role, 
+    /// <summary>
+    /// the attested member's id. None: the version's member is not verified, and nothing may be approved
+    /// </summary>
+    string? Member, 
+    /// <summary>
+    /// of a deposit: the payee the member attested; none: the group itself
+    /// </summary>
+    string? Payee, 
+    ZetherAnonCustodian Spends, 
+    ZetherAnonCustodian Recovers, 
+    ZetherAnonCustodian Ragequits
+) {
+}
+
+class FfiConverterTypeZetherAnonCustody: FfiConverterRustBuffer<ZetherAnonCustody> {
+    public static FfiConverterTypeZetherAnonCustody INSTANCE = new FfiConverterTypeZetherAnonCustody();
+
+    public override ZetherAnonCustody Read(BigEndianStream stream) {
+        return new ZetherAnonCustody(
+            Role: FfiConverterUInt8.INSTANCE.Read(stream),
+            Member: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Spends: FfiConverterTypeZetherAnonCustodian.INSTANCE.Read(stream),
+            Recovers: FfiConverterTypeZetherAnonCustodian.INSTANCE.Read(stream),
+            Ragequits: FfiConverterTypeZetherAnonCustodian.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustody value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Role)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Member)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterTypeZetherAnonCustodian.INSTANCE.AllocationSize(value.Spends)
+            + FfiConverterTypeZetherAnonCustodian.INSTANCE.AllocationSize(value.Recovers)
+            + FfiConverterTypeZetherAnonCustodian.INSTANCE.AllocationSize(value.Ragequits);
+    }
+
+    public override void Write(ZetherAnonCustody value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.Role, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Member, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterTypeZetherAnonCustodian.INSTANCE.Write(value.Spends, stream);
+            FfiConverterTypeZetherAnonCustodian.INSTANCE.Write(value.Recovers, stream);
+            FfiConverterTypeZetherAnonCustodian.INSTANCE.Write(value.Ragequits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_custody_attest`.
+/// </summary>
+/// <param name="Seed">
+/// the open set that built the record
+/// </param>
+/// <param name="Key">
+/// the member's own key: a UA's or a native EVM one, of the same seed
+/// </param>
+/// <param name="Confirmed">
+/// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+/// </param>
+internal record ZetherAnonCustodyAttest (
+    /// <summary>
+    /// the open set that built the record
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the member's own key: a UA's or a native EVM one, of the same seed
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    string Msig, 
+    ZetherAnonCustodyRecord Record, 
+    /// <summary>
+    /// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+    /// </summary>
+    string? Confirmed
+) {
+}
+
+class FfiConverterTypeZetherAnonCustodyAttest: FfiConverterRustBuffer<ZetherAnonCustodyAttest> {
+    public static FfiConverterTypeZetherAnonCustodyAttest INSTANCE = new FfiConverterTypeZetherAnonCustodyAttest();
+
+    public override ZetherAnonCustodyAttest Read(BigEndianStream stream) {
+        return new ZetherAnonCustodyAttest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Record: FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyAttest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.AllocationSize(value.Record)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Confirmed);
+    }
+
+    public override void Write(ZetherAnonCustodyAttest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.Write(value.Record, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Confirmed, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `ZetherPoolCustody` and the member's signature (ZAP-0053): off-chain evidence of who built a record.
+/// </summary>
+internal record ZetherAnonCustodyAttestation (
+    string Msig, 
+    string Member, 
+    byte Role, 
+    string RecordDigest, 
+    string Signature
+) {
+}
+
+class FfiConverterTypeZetherAnonCustodyAttestation: FfiConverterRustBuffer<ZetherAnonCustodyAttestation> {
+    public static FfiConverterTypeZetherAnonCustodyAttestation INSTANCE = new FfiConverterTypeZetherAnonCustodyAttestation();
+
+    public override ZetherAnonCustodyAttestation Read(BigEndianStream stream) {
+        return new ZetherAnonCustodyAttestation(
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Member: FfiConverterString.INSTANCE.Read(stream),
+            Role: FfiConverterUInt8.INSTANCE.Read(stream),
+            RecordDigest: FfiConverterString.INSTANCE.Read(stream),
+            Signature: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyAttestation value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Member)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Role)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RecordDigest)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Signature);
+    }
+
+    public override void Write(ZetherAnonCustodyAttestation value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterString.INSTANCE.Write(value.Member, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Role, stream);
+            FfiConverterString.INSTANCE.Write(value.RecordDigest, stream);
+            FfiConverterString.INSTANCE.Write(value.Signature, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`super::Confidential::zether_anon_custody_attest`] answers.
+/// </summary>
+/// <param name="Shown">
+/// JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
+/// </param>
+/// <param name="Attestation">
+/// once `confirmed` was that text
+/// </param>
+internal record ZetherAnonCustodyAttested (
+    /// <summary>
+    /// JSON text `{msig, member, role, record}`, `record` the decoded fields this seed rebuilt
+    /// </summary>
+    string Shown, 
+    /// <summary>
+    /// once `confirmed` was that text
+    /// </summary>
+    ZetherAnonCustodyAttestation? Attestation
+) {
+}
+
+class FfiConverterTypeZetherAnonCustodyAttested: FfiConverterRustBuffer<ZetherAnonCustodyAttested> {
+    public static FfiConverterTypeZetherAnonCustodyAttested INSTANCE = new FfiConverterTypeZetherAnonCustodyAttested();
+
+    public override ZetherAnonCustodyAttested Read(BigEndianStream stream) {
+        return new ZetherAnonCustodyAttested(
+            Shown: FfiConverterString.INSTANCE.Read(stream),
+            Attestation: FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyAttested value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Shown)
+            + FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+    }
+
+    public override void Write(ZetherAnonCustodyAttested value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Shown, stream);
+            FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_custody_check`.
+/// </summary>
+/// <param name="Record">
+/// the record this device is asked to approve
+/// </param>
+/// <param name="Approve">
+/// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+/// request of the version is held to
+/// </param>
+internal record ZetherAnonCustodyCheck (
+    string Seed, 
+    string Chain, 
+    string Token, 
+    string Msig, 
+    /// <summary>
+    /// the record this device is asked to approve
+    /// </summary>
+    ZetherAnonCustodyRecord Record, 
+    ZetherAnonCustodyAttestation Attestation, 
+    /// <summary>
+    /// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+    /// request of the version is held to
+    /// </summary>
+    bool Approve
+) {
+}
+
+class FfiConverterTypeZetherAnonCustodyCheck: FfiConverterRustBuffer<ZetherAnonCustodyCheck> {
+    public static FfiConverterTypeZetherAnonCustodyCheck INSTANCE = new FfiConverterTypeZetherAnonCustodyCheck();
+
+    public override ZetherAnonCustodyCheck Read(BigEndianStream stream) {
+        return new ZetherAnonCustodyCheck(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Record: FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.Read(stream),
+            Attestation: FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream),
+            Approve: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyCheck value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.AllocationSize(value.Record)
+            + FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Approve);
+    }
+
+    public override void Write(ZetherAnonCustodyCheck value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterTypeZetherAnonCustodyRecord.INSTANCE.Write(value.Record, stream);
+            FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Approve, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A public deposit of the `msig` as its cosigners are asked to sign it.
+/// </summary>
+/// <param name="Payee">
+/// the payee's five terms, as this device shows them; none: the `msig` itself
+/// </param>
+/// <param name="Built">
+/// what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
+/// </param>
+internal record ZetherAnonCustodyDeposit (
+    string Denomination, 
+    /// <summary>
+    /// the payee's five terms, as this device shows them; none: the `msig` itself
+    /// </summary>
+    AnonPayeeTerms? Payee, 
+    ulong ValidUntilBlock, 
+    /// <summary>
+    /// what the building member's wallet made ([`super::Confidential::zether_anon_deposit_propose`])
+    /// </summary>
+    ZetherAnonGroupDeposit Built
+) {
+}
+
+class FfiConverterTypeZetherAnonCustodyDeposit: FfiConverterRustBuffer<ZetherAnonCustodyDeposit> {
+    public static FfiConverterTypeZetherAnonCustodyDeposit INSTANCE = new FfiConverterTypeZetherAnonCustodyDeposit();
+
+    public override ZetherAnonCustodyDeposit Read(BigEndianStream stream) {
+        return new ZetherAnonCustodyDeposit(
+            Denomination: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Built: FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyDeposit value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Denomination)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.AllocationSize(value.Built);
+    }
+
+    public override void Write(ZetherAnonCustodyDeposit value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Denomination, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Payee, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.Write(value.Built, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A deposit's delivery record (ZAP-0055), its named fields; every one empty and `kem_scheme` 0: none is written.
+/// </summary>
+internal record ZetherAnonDelivery (
+    byte KemScheme, 
+    string KemCt, 
+    string SealedNote, 
+    string CreatorMemo
+) {
+}
+
+class FfiConverterTypeZetherAnonDelivery: FfiConverterRustBuffer<ZetherAnonDelivery> {
+    public static FfiConverterTypeZetherAnonDelivery INSTANCE = new FfiConverterTypeZetherAnonDelivery();
+
+    public override ZetherAnonDelivery Read(BigEndianStream stream) {
+        return new ZetherAnonDelivery(
+            KemScheme: FfiConverterUInt8.INSTANCE.Read(stream),
+            KemCt: FfiConverterString.INSTANCE.Read(stream),
+            SealedNote: FfiConverterString.INSTANCE.Read(stream),
+            CreatorMemo: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonDelivery value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.KemScheme)
+            + FfiConverterString.INSTANCE.AllocationSize(value.KemCt)
+            + FfiConverterString.INSTANCE.AllocationSize(value.SealedNote)
+            + FfiConverterString.INSTANCE.AllocationSize(value.CreatorMemo);
+    }
+
+    public override void Write(ZetherAnonDelivery value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.KemScheme, stream);
+            FfiConverterString.INSTANCE.Write(value.KemCt, stream);
+            FfiConverterString.INSTANCE.Write(value.SealedNote, stream);
+            FfiConverterString.INSTANCE.Write(value.CreatorMemo, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
+/// </summary>
+/// <param name="Relayer">
+/// the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+/// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+/// </param>
+/// <param name="OwnLink">
+/// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+/// </param>
+/// <param name="Auditor">
+/// the nested transfer's auditor copy; absent, the token's mode decides
+/// </param>
+/// <param name="TableBits">
+/// the BSGS bits of the balance the proof needs, as `zether_transfer`'s
+/// </param>
+internal record ZetherAnonDepositHidden (
+    string Seed, 
+    uint Account, 
+    string Chain, 
+    string Token, 
+    string Amount, 
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    ulong ValidUntilBlock, 
+    bool Dummy, 
+    /// <summary>
+    /// the gateway the person confirmed, with its payee and its fee; none beside `own_account` alone
+    /// </summary>
+    ZetherAnonRelayer? Relayer, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    /// </summary>
+    ConfirmPayerLink? OwnLink, 
+    /// <summary>
+    /// the nested transfer's auditor copy; absent, the token's mode decides
+    /// </summary>
+    ZetherAuditorChoice? Auditor, 
+    /// <summary>
+    /// the BSGS bits of the balance the proof needs, as `zether_transfer`'s
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits
+) {
+}
+
+class FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<ZetherAnonDepositHidden> {
+    public static FfiConverterTypeZetherAnonDepositHidden INSTANCE = new FfiConverterTypeZetherAnonDepositHidden();
+
+    public override ZetherAnonDepositHidden Read(BigEndianStream stream) {
+        return new ZetherAnonDepositHidden(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterUInt32.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Dummy: FfiConverterBoolean.INSTANCE.Read(stream),
+            Relayer: FfiConverterOptionalTypeZetherAnonRelayer.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonDepositHidden value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Dummy)
+            + FfiConverterOptionalTypeZetherAnonRelayer.INSTANCE.AllocationSize(value.Relayer)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+    }
+
+    public override void Write(ZetherAnonDepositHidden value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Dummy, stream);
+            FfiConverterOptionalTypeZetherAnonRelayer.INSTANCE.Write(value.Relayer, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+/// </summary>
+/// <param name="Seed">
+/// the open set whose pool keys the note is of
+/// </param>
+/// <param name="Key">
+/// the depositor's key: a UA's or a native EVM one, or a group's (`KeyRef::Msig`, `KeyRef::BlsMulti`)
+/// </param>
+/// <param name="Payee">
+/// none: a deposit for oneself
+/// </param>
+/// <param name="Confirmed">
+/// the payee's terms the person confirmed; with a payee alone
+/// </param>
+/// <param name="Dummy">
+/// writes a dummy delivery record, so a deposit for oneself looks like a payment
+/// </param>
+/// <param name="Group">
+/// of a group's deposit: what its builder's wallet made of these same fields
+/// </param>
+/// <param name="Attestation">
+/// of an `msig`'s deposit: the building member's attestation of it (role 1)
+/// </param>
+internal record ZetherAnonDepositPublic (
+    /// <summary>
+    /// the open set whose pool keys the note is of
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the depositor's key: a UA's or a native EVM one, or a group's (`KeyRef::Msig`, `KeyRef::BlsMulti`)
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    string Denomination, 
+    /// <summary>
+    /// none: a deposit for oneself
+    /// </summary>
+    AnonPayee? Payee, 
+    /// <summary>
+    /// the payee's terms the person confirmed; with a payee alone
+    /// </summary>
+    AnonPayeeTerms? Confirmed, 
+    ulong ValidUntilBlock, 
+    /// <summary>
+    /// writes a dummy delivery record, so a deposit for oneself looks like a payment
+    /// </summary>
+    bool Dummy, 
+    /// <summary>
+    /// of a group's deposit: what its builder's wallet made of these same fields
+    /// </summary>
+    ZetherAnonGroupDeposit? Group, 
+    /// <summary>
+    /// of an `msig`'s deposit: the building member's attestation of it (role 1)
+    /// </summary>
+    ZetherAnonCustodyAttestation? Attestation
+) {
+}
+
+class FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<ZetherAnonDepositPublic> {
+    public static FfiConverterTypeZetherAnonDepositPublic INSTANCE = new FfiConverterTypeZetherAnonDepositPublic();
+
+    public override ZetherAnonDepositPublic Read(BigEndianStream stream) {
+        return new ZetherAnonDepositPublic(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Denomination: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Dummy: FfiConverterBoolean.INSTANCE.Read(stream),
+            Group: FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.Read(stream),
+            Attestation: FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonDepositPublic value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Denomination)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Dummy)
+            + FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+    }
+
+    public override void Write(ZetherAnonDepositPublic value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Denomination, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Dummy, stream);
+            FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.Write(value.Group, stream);
+            FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_exclude`: a deposit's label taken out of the association set, for good.
+/// </summary>
+/// <param name="Key">
+/// the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+/// which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+/// contract, or a contract alone); the chain refuses a key that does not hold it
+/// </param>
+/// <param name="Label">
+/// `0x` + 64 hex
+/// </param>
+/// <param name="Reference">
+/// the issuer's own case reference, `0x` + 64 hex, not zero
+/// </param>
+/// <param name="Batch">
+/// the router's lane, decimal; of no use to a native holder, as is `envelope`
+/// </param>
+/// <param name="Envelope">
+/// no fee: `fee` is 0
+/// </param>
+internal record ZetherAnonExclude (
+    /// <summary>
+    /// the holder of `FREEZE` on the token: a UA's key or an `msig` UA by its slots, through the router, or a native EVM key,
+    /// which sends the call itself. Who may be given the role is the token's level (CTR-GOV-0038: any holder, or an `msig` or a
+    /// contract, or a contract alone); the chain refuses a key that does not hold it
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// `0x` + 64 hex
+    /// </summary>
+    string Label, 
+    /// <summary>
+    /// the issuer's own case reference, `0x` + 64 hex, not zero
+    /// </summary>
+    string Reference, 
+    /// <summary>
+    /// the router's lane, decimal; of no use to a native holder, as is `envelope`
+    /// </summary>
+    string Batch, 
+    /// <summary>
+    /// no fee: `fee` is 0
+    /// </summary>
+    Envelope Envelope
+) {
+}
+
+class FfiConverterTypeZetherAnonExclude: FfiConverterRustBuffer<ZetherAnonExclude> {
+    public static FfiConverterTypeZetherAnonExclude INSTANCE = new FfiConverterTypeZetherAnonExclude();
+
+    public override ZetherAnonExclude Read(BigEndianStream stream) {
+        return new ZetherAnonExclude(
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Reference: FfiConverterString.INSTANCE.Read(stream),
+            Batch: FfiConverterString.INSTANCE.Read(stream),
+            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonExclude value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Reference)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
+            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
+    }
+
+    public override void Write(ZetherAnonExclude value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.Reference, stream);
+            FfiConverterString.INSTANCE.Write(value.Batch, stream);
+            FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What one member's wallet made of a group's public deposit ([`super::Confidential::zether_anon_deposit_propose`]): with the
+/// fields of the request it was built from, all another signer needs to prepare the same one. It is handed to the group's
+/// members over their own transport. Before the deposit lands a stranger who holds it can link the group to the coming
+/// deposit: `right_pair`, `salt`, `label`, `leaf` and `delivery` are the very words the chain then shows, `nonce` counts the group's
+/// public deposits, and `builder` names a person or a device. It holds no opening and no secret, and it is not the
+/// attestation: it proves nothing of who built it or whom it pays.
+/// </summary>
+/// <param name="Nonce">
+/// the depositor's `poolNonce` it was built at
+/// </param>
+/// <param name="Label">
+/// the deposit's label and the note's leaf as the builder states them; every call derives both again from the public
+/// fields and refuses another of either (`LeafMismatch`)
+/// </param>
+/// <param name="Builder">
+/// on a group-key UA, how the builder calls itself: shown as a statement that is not verified. None on an `msig`, whose
+/// builder the attestation names
+/// </param>
+internal record ZetherAnonGroupDeposit (
+    /// <summary>
+    /// the depositor's `poolNonce` it was built at
+    /// </summary>
+    ulong Nonce, 
+    string RightPair, 
+    string Salt, 
+    ZetherAnonDelivery Delivery, 
+    /// <summary>
+    /// the deposit's label and the note's leaf as the builder states them; every call derives both again from the public
+    /// fields and refuses another of either (`LeafMismatch`)
+    /// </summary>
+    string Label, 
+    string Leaf, 
+    /// <summary>
+    /// on a group-key UA, how the builder calls itself: shown as a statement that is not verified. None on an `msig`, whose
+    /// builder the attestation names
+    /// </summary>
+    string? Builder
+) {
+}
+
+class FfiConverterTypeZetherAnonGroupDeposit: FfiConverterRustBuffer<ZetherAnonGroupDeposit> {
+    public static FfiConverterTypeZetherAnonGroupDeposit INSTANCE = new FfiConverterTypeZetherAnonGroupDeposit();
+
+    public override ZetherAnonGroupDeposit Read(BigEndianStream stream) {
+        return new ZetherAnonGroupDeposit(
+            Nonce: FfiConverterUInt64.INSTANCE.Read(stream),
+            RightPair: FfiConverterString.INSTANCE.Read(stream),
+            Salt: FfiConverterString.INSTANCE.Read(stream),
+            Delivery: FfiConverterTypeZetherAnonDelivery.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Leaf: FfiConverterString.INSTANCE.Read(stream),
+            Builder: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonGroupDeposit value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Nonce)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RightPair)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Salt)
+            + FfiConverterTypeZetherAnonDelivery.INSTANCE.AllocationSize(value.Delivery)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Leaf)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Builder);
+    }
+
+    public override void Write(ZetherAnonGroupDeposit value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Nonce, stream);
+            FfiConverterString.INSTANCE.Write(value.RightPair, stream);
+            FfiConverterString.INSTANCE.Write(value.Salt, stream);
+            FfiConverterTypeZetherAnonDelivery.INSTANCE.Write(value.Delivery, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.Leaf, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Builder, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One line of the pool: its root, its live note (if any) and its state.
+/// </summary>
+/// <param name="Root">
+/// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
+/// </param>
+/// <param name="Position">
+/// the live note's position (none when the line ended or is not followed)
+/// </param>
+/// <param name="Label">
+/// the root deposit's label
+/// </param>
+/// <param name="Depositor">
+/// that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+/// paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+/// </param>
+/// <param name="Value">
+/// the root's value and the live note's
+/// </param>
+/// <param name="KemVersion">
+/// the payment KEM version a received note was delivered under
+/// </param>
+internal record ZetherAnonNote (
+    /// <summary>
+    /// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
+    /// </summary>
+    ulong Root, 
+    /// <summary>
+    /// the live note's position (none when the line ended or is not followed)
+    /// </summary>
+    ulong? Position, 
+    /// <summary>
+    /// the root deposit's label
+    /// </summary>
+    string Label, 
+    /// <summary>
+    /// that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+    /// paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+    /// </summary>
+    string? Depositor, 
+    /// <summary>
+    /// the root's value and the live note's
+    /// </summary>
+    ZetherAnonAmount Value, 
+    ZetherAnonAmount LiveValue, 
+    ZetherAnonNoteState State, 
+    ZetherAnonExit? Exit, 
+    /// <summary>
+    /// the payment KEM version a received note was delivered under
+    /// </summary>
+    ulong? KemVersion
+) {
+}
+
+class FfiConverterTypeZetherAnonNote: FfiConverterRustBuffer<ZetherAnonNote> {
+    public static FfiConverterTypeZetherAnonNote INSTANCE = new FfiConverterTypeZetherAnonNote();
+
+    public override ZetherAnonNote Read(BigEndianStream stream) {
+        return new ZetherAnonNote(
+            Root: FfiConverterUInt64.INSTANCE.Read(stream),
+            Position: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Depositor: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Value: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            LiveValue: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            State: FfiConverterTypeZetherAnonNoteState.INSTANCE.Read(stream),
+            Exit: FfiConverterOptionalTypeZetherAnonExit.INSTANCE.Read(stream),
+            KemVersion: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonNote value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Depositor)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Value)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.LiveValue)
+            + FfiConverterTypeZetherAnonNoteState.INSTANCE.AllocationSize(value.State)
+            + FfiConverterOptionalTypeZetherAnonExit.INSTANCE.AllocationSize(value.Exit)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.KemVersion);
+    }
+
+    public override void Write(ZetherAnonNote value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Root, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Position, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Depositor, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Value, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.LiveValue, stream);
+            FfiConverterTypeZetherAnonNoteState.INSTANCE.Write(value.State, stream);
+            FfiConverterOptionalTypeZetherAnonExit.INSTANCE.Write(value.Exit, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.KemVersion, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The pool's notes as of a final block.
+/// </summary>
+/// <param name="Block">
+/// the final block of the last scan (none before the first)
+/// </param>
+/// <param name="PausedUntil">
+/// the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+/// can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+/// </param>
+/// <param name="Credits">
+/// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+/// </param>
+/// <param name="Taxed">
+/// the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+/// </param>
+/// <param name="Paid">
+/// the taxed payments made from these notes, by line
+/// </param>
+/// <param name="AspRefused">
+/// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+/// limit, or of no root of the ASP's window); their evidence is taken as not held
+/// </param>
+internal record ZetherAnonNotes (
+    /// <summary>
+    /// the final block of the last scan (none before the first)
+    /// </summary>
+    ulong? Block, 
+    /// <summary>
+    /// the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+    /// can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+    /// </summary>
+    ulong? PausedUntil, 
+    ZetherAnonNote[] Notes, 
+    /// <summary>
+    /// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+    /// </summary>
+    ZetherAnonCredit[] Credits, 
+    /// <summary>
+    /// the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+    /// </summary>
+    ZetherAnonTaxCredit[] Taxed, 
+    /// <summary>
+    /// the taxed payments made from these notes, by line
+    /// </summary>
+    ZetherAnonTaxPayment[] Paid, 
+    /// <summary>
+    /// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+    /// limit, or of no root of the ASP's window); their evidence is taken as not held
+    /// </summary>
+    uint[] AspRefused
+) {
+}
+
+class FfiConverterTypeZetherAnonNotes: FfiConverterRustBuffer<ZetherAnonNotes> {
+    public static FfiConverterTypeZetherAnonNotes INSTANCE = new FfiConverterTypeZetherAnonNotes();
+
+    public override ZetherAnonNotes Read(BigEndianStream stream) {
+        return new ZetherAnonNotes(
+            Block: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            PausedUntil: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Notes: FfiConverterSequenceTypeZetherAnonNote.INSTANCE.Read(stream),
+            Credits: FfiConverterSequenceTypeZetherAnonCredit.INSTANCE.Read(stream),
+            Taxed: FfiConverterSequenceTypeZetherAnonTaxCredit.INSTANCE.Read(stream),
+            Paid: FfiConverterSequenceTypeZetherAnonTaxPayment.INSTANCE.Read(stream),
+            AspRefused: FfiConverterSequenceUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonNotes value) {
+        return 0
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.PausedUntil)
+            + FfiConverterSequenceTypeZetherAnonNote.INSTANCE.AllocationSize(value.Notes)
+            + FfiConverterSequenceTypeZetherAnonCredit.INSTANCE.AllocationSize(value.Credits)
+            + FfiConverterSequenceTypeZetherAnonTaxCredit.INSTANCE.AllocationSize(value.Taxed)
+            + FfiConverterSequenceTypeZetherAnonTaxPayment.INSTANCE.AllocationSize(value.Paid)
+            + FfiConverterSequenceUInt32.INSTANCE.AllocationSize(value.AspRefused);
+    }
+
+    public override void Write(ZetherAnonNotes value, BigEndianStream stream) {
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.PausedUntil, stream);
+            FfiConverterSequenceTypeZetherAnonNote.INSTANCE.Write(value.Notes, stream);
+            FfiConverterSequenceTypeZetherAnonCredit.INSTANCE.Write(value.Credits, stream);
+            FfiConverterSequenceTypeZetherAnonTaxCredit.INSTANCE.Write(value.Taxed, stream);
+            FfiConverterSequenceTypeZetherAnonTaxPayment.INSTANCE.Write(value.Paid, stream);
+            FfiConverterSequenceUInt32.INSTANCE.Write(value.AspRefused, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_ragequit`: the label's depositor takes a note of its own back to the account the deposit came from.
+/// </summary>
+/// <param name="Scan">
+/// the pool, the UA whose note it is and how it is scanned
+/// </param>
+/// <param name="Key">
+/// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+/// </param>
+/// <param name="Value">
+/// the note's value the person confirmed
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+/// asked, and `submit` takes that account's path alone
+/// </param>
+internal record ZetherAnonRagequit (
+    /// <summary>
+    /// the pool, the UA whose note it is and how it is scanned
+    /// </summary>
+    ZetherAnonScanRequest Scan, 
+    /// <summary>
+    /// that UA's key: a UA's, a native EVM one or, for a hidden deposit, the Zether account's
+    /// </summary>
+    KeyRef Key, 
+    ZetherAnonNoteRef Note, 
+    /// <summary>
+    /// the note's value the person confirmed
+    /// </summary>
+    string Value, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    /// </summary>
+    string? OwnAccount, 
+    ulong ValidUntilBlock
+) {
+}
+
+class FfiConverterTypeZetherAnonRagequit: FfiConverterRustBuffer<ZetherAnonRagequit> {
+    public static FfiConverterTypeZetherAnonRagequit INSTANCE = new FfiConverterTypeZetherAnonRagequit();
+
+    public override ZetherAnonRagequit Read(BigEndianStream stream) {
+        return new ZetherAnonRagequit(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Note: FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRagequit value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
+    }
+
+    public override void Write(ZetherAnonRagequit value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(value.Note, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What the owner hands to the depositor: the public ragequit fields it proved over, and the proof.
+/// </summary>
+/// <param name="Proof">
+/// `0x` + hex
+/// </param>
+internal record ZetherAnonRagequitHandoff (
+    string Label, 
+    ulong LeafIndex, 
+    ulong Amount, 
+    string Nullifier, 
+    ulong ValidUntilBlock, 
+    /// <summary>
+    /// `0x` + hex
+    /// </summary>
+    string Proof
+) {
+}
+
+class FfiConverterTypeZetherAnonRagequitHandoff: FfiConverterRustBuffer<ZetherAnonRagequitHandoff> {
+    public static FfiConverterTypeZetherAnonRagequitHandoff INSTANCE = new FfiConverterTypeZetherAnonRagequitHandoff();
+
+    public override ZetherAnonRagequitHandoff Read(BigEndianStream stream) {
+        return new ZetherAnonRagequitHandoff(
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            LeafIndex: FfiConverterUInt64.INSTANCE.Read(stream),
+            Amount: FfiConverterUInt64.INSTANCE.Read(stream),
+            Nullifier: FfiConverterString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Proof: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRagequitHandoff value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LeafIndex)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nullifier)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Proof);
+    }
+
+    public override void Write(ZetherAnonRagequitHandoff value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LeafIndex, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Amount, stream);
+            FfiConverterString.INSTANCE.Write(value.Nullifier, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterString.INSTANCE.Write(value.Proof, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_ragequit_prove`: the owner's half of the cooperative exit.
+/// </summary>
+internal record ZetherAnonRagequitProve (
+    ZetherAnonScanRequest Scan, 
+    ZetherAnonNoteRef Note, 
+    ZetherAnonRagequitTerms Confirmed, 
+    ulong ValidUntilBlock
+) {
+}
+
+class FfiConverterTypeZetherAnonRagequitProve: FfiConverterRustBuffer<ZetherAnonRagequitProve> {
+    public static FfiConverterTypeZetherAnonRagequitProve INSTANCE = new FfiConverterTypeZetherAnonRagequitProve();
+
+    public override ZetherAnonRagequitProve Read(BigEndianStream stream) {
+        return new ZetherAnonRagequitProve(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
+            Confirmed: FfiConverterTypeZetherAnonRagequitTerms.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRagequitProve value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterTypeZetherAnonRagequitTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
+    }
+
+    public override void Write(ZetherAnonRagequitProve value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(value.Note, stream);
+            FfiConverterTypeZetherAnonRagequitTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_ragequit_sign`: the depositor's half.
+/// </summary>
+/// <param name="Scan">
+/// the pool and the depositor's UA
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+/// asked, and `submit` takes that account's path alone
+/// </param>
+/// <param name="Value">
+/// the value the depositor confirmed
+/// </param>
+internal record ZetherAnonRagequitSign (
+    /// <summary>
+    /// the pool and the depositor's UA
+    /// </summary>
+    ZetherAnonScanRequest Scan, 
+    KeyRef Key, 
+    ZetherAnonRagequitHandoff Handoff, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// the value the depositor confirmed
+    /// </summary>
+    string Value
+) {
+}
+
+class FfiConverterTypeZetherAnonRagequitSign: FfiConverterRustBuffer<ZetherAnonRagequitSign> {
+    public static FfiConverterTypeZetherAnonRagequitSign INSTANCE = new FfiConverterTypeZetherAnonRagequitSign();
+
+    public override ZetherAnonRagequitSign Read(BigEndianStream stream) {
+        return new ZetherAnonRagequitSign(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Handoff: FfiConverterTypeZetherAnonRagequitHandoff.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRagequitSign value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterTypeZetherAnonRagequitHandoff.INSTANCE.AllocationSize(value.Handoff)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value);
+    }
+
+    public override void Write(ZetherAnonRagequitSign value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterTypeZetherAnonRagequitHandoff.INSTANCE.Write(value.Handoff, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The two terms the owner confirms before its proof (ZAP-0075): the payee of the whole note and its value.
+/// </summary>
+/// <param name="Depositor">
+/// the label's depositor, `0x` + 64 hex
+/// </param>
+internal record ZetherAnonRagequitTerms (
+    /// <summary>
+    /// the label's depositor, `0x` + 64 hex
+    /// </summary>
+    string Depositor, 
+    string Value
+) {
+}
+
+class FfiConverterTypeZetherAnonRagequitTerms: FfiConverterRustBuffer<ZetherAnonRagequitTerms> {
+    public static FfiConverterTypeZetherAnonRagequitTerms INSTANCE = new FfiConverterTypeZetherAnonRagequitTerms();
+
+    public override ZetherAnonRagequitTerms Read(BigEndianStream stream) {
+        return new ZetherAnonRagequitTerms(
+            Depositor: FfiConverterString.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRagequitTerms value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Depositor)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value);
+    }
+
+    public override void Write(ZetherAnonRagequitTerms value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Depositor, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A gateway a relayer-bound pool entry may go through, as it announces itself now.
+/// </summary>
+/// <param name="Gateway">
+/// its index in the chain profile's list
+/// </param>
+/// <param name="Relayer">
+/// the native id it is paid at (`0x` + 64 hex; zero: it takes no fee)
+/// </param>
+internal record ZetherAnonRelayer (
+    /// <summary>
+    /// its index in the chain profile's list
+    /// </summary>
+    uint Gateway, 
+    /// <summary>
+    /// the native id it is paid at (`0x` + 64 hex; zero: it takes no fee)
+    /// </summary>
+    string Relayer, 
+    string Fee
+) {
+}
+
+class FfiConverterTypeZetherAnonRelayer: FfiConverterRustBuffer<ZetherAnonRelayer> {
+    public static FfiConverterTypeZetherAnonRelayer INSTANCE = new FfiConverterTypeZetherAnonRelayer();
+
+    public override ZetherAnonRelayer Read(BigEndianStream stream) {
+        return new ZetherAnonRelayer(
+            Gateway: FfiConverterUInt32.INSTANCE.Read(stream),
+            Relayer: FfiConverterString.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonRelayer value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Gateway)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Relayer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee);
+    }
+
+    public override void Write(ZetherAnonRelayer value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Gateway, stream);
+            FfiConverterString.INSTANCE.Write(value.Relayer, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A scan or a notes read of one pool on a spend handle.
+/// </summary>
+/// <param name="Seed">
+/// the open set (a seed's main set or a hidden set of this session)
+/// </param>
+/// <param name="Ua">
+/// the UA whose pool notes these are, `0x` + 64 hex
+/// </param>
+/// <param name="Token">
+/// the Zether token, `0x` + 40 hex
+/// </param>
+/// <param name="Account">
+/// the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+/// and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+/// no credit is read
+/// </param>
+/// <param name="TableBits">
+/// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+/// with no memory for the table refuses the scan (`InternalFault`): give a smaller one
+/// </param>
+/// <param name="Asp">
+/// under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+/// </param>
+internal record ZetherAnonScanRequest (
+    /// <summary>
+    /// the open set (a seed's main set or a hidden set of this session)
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the UA whose pool notes these are, `0x` + 64 hex
+    /// </summary>
+    string Ua, 
+    string Chain, 
+    /// <summary>
+    /// the Zether token, `0x` + 40 hex
+    /// </summary>
+    string Token, 
+    /// <summary>
+    /// the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+    /// and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+    /// no credit is read
+    /// </summary>
+    uint? Account, 
+    /// <summary>
+    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+    /// with no memory for the table refuses the scan (`InternalFault`): give a smaller one
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits, 
+    /// <summary>
+    /// under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+    /// </summary>
+    ZetherAnonAspLists? Asp
+) {
+}
+
+class FfiConverterTypeZetherAnonScanRequest: FfiConverterRustBuffer<ZetherAnonScanRequest> {
+    public static FfiConverterTypeZetherAnonScanRequest INSTANCE = new FfiConverterTypeZetherAnonScanRequest();
+
+    public override ZetherAnonScanRequest Read(BigEndianStream stream) {
+        return new ZetherAnonScanRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Asp: FfiConverterOptionalTypeZetherAnonAspLists.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonScanRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalTypeZetherAnonAspLists.INSTANCE.AllocationSize(value.Asp);
+    }
+
+    public override void Write(ZetherAnonScanRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalTypeZetherAnonAspLists.INSTANCE.Write(value.Asp, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_set_asp_root`: the ASP's `seq`-th root.
+/// </summary>
+/// <param name="Key">
+/// the pool's `aspUA`: a UA's key
+/// </param>
+/// <param name="Root">
+/// `0x` + 64 hex
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+/// asked, and `submit` takes that account's path alone
+/// </param>
+internal record ZetherAnonSetAspRoot (
+    /// <summary>
+    /// the pool's `aspUA`: a UA's key
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// `0x` + 64 hex
+    /// </summary>
+    string Root, 
+    ulong Seq, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): no gateway is
+    /// asked, and `submit` takes that account's path alone
+    /// </summary>
+    string? OwnAccount, 
+    ulong ValidUntilBlock
+) {
+}
+
+class FfiConverterTypeZetherAnonSetAspRoot: FfiConverterRustBuffer<ZetherAnonSetAspRoot> {
+    public static FfiConverterTypeZetherAnonSetAspRoot INSTANCE = new FfiConverterTypeZetherAnonSetAspRoot();
+
+    public override ZetherAnonSetAspRoot Read(BigEndianStream stream) {
+        return new ZetherAnonSetAspRoot(
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Root: FfiConverterString.INSTANCE.Read(stream),
+            Seq: FfiConverterUInt64.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonSetAspRoot value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Seq)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
+    }
+
+    public override void Write(ZetherAnonSetAspRoot value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Root, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Seq, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
+/// </summary>
+/// <param name="Nf">
+/// the payment's nullifier, `0x` + 64 hex
+/// </param>
+/// <param name="Amount">
+/// `unknown` without the Zether account's key
+/// </param>
+/// <param name="TaxClass">
+/// the class of the payment's record, which the payer named
+/// </param>
+/// <param name="Reference">
+/// out of the envelope sealed to this account; `None` without one it can open
+/// </param>
+internal record ZetherAnonTaxCredit (
+    /// <summary>
+    /// the payment's nullifier, `0x` + 64 hex
+    /// </summary>
+    string Nf, 
+    ZetherTaxReceiver Receiver, 
+    /// <summary>
+    /// `unknown` without the Zether account's key
+    /// </summary>
+    ZetherAnonAmount Amount, 
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// the class of the payment's record, which the payer named
+    /// </summary>
+    byte TaxClass, 
+    string PayId, 
+    /// <summary>
+    /// out of the envelope sealed to this account; `None` without one it can open
+    /// </summary>
+    InvoiceReference? Reference
+) {
+}
+
+class FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxCredit> {
+    public static FfiConverterTypeZetherAnonTaxCredit INSTANCE = new FfiConverterTypeZetherAnonTaxCredit();
+
+    public override ZetherAnonTaxCredit Read(BigEndianStream stream) {
+        return new ZetherAnonTaxCredit(
+            Nf: FfiConverterString.INSTANCE.Read(stream),
+            Receiver: FfiConverterTypeZetherTaxReceiver.INSTANCE.Read(stream),
+            Amount: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonTaxCredit value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
+            + FfiConverterTypeZetherTaxReceiver.INSTANCE.AllocationSize(value.Receiver)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference);
+    }
+
+    public override void Write(ZetherAnonTaxCredit value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Nf, stream);
+            FfiConverterTypeZetherTaxReceiver.INSTANCE.Write(value.Receiver, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Amount, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterOptionalTypeInvoiceReference.INSTANCE.Write(value.Reference, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What its payer recovers of a taxed payment from the pool's pages and its seed.
+/// </summary>
+/// <param name="Net">
+/// the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
+/// </param>
+/// <param name="PayeeReference">
+/// what the envelopes to the payee and to the tax account hold
+/// </param>
+internal record ZetherAnonTaxDetail (
+    string Nf, 
+    string Payee, 
+    string TaxAccount, 
+    string? FeePayee, 
+    byte TaxClass, 
+    string PayId, 
+    /// <summary>
+    /// the parts of the payment's `total` as the payer's own memo states them, so `unverified`: their sum alone is checked
+    /// </summary>
+    ZetherAnonAmount Net, 
+    ZetherAnonAmount Tax, 
+    ZetherAnonAmount HiddenFee, 
+    /// <summary>
+    /// what the envelopes to the payee and to the tax account hold
+    /// </summary>
+    ZetherAnonTaxReference PayeeReference, 
+    ZetherAnonTaxReference TaxReference
+) {
+}
+
+class FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxDetail> {
+    public static FfiConverterTypeZetherAnonTaxDetail INSTANCE = new FfiConverterTypeZetherAnonTaxDetail();
+
+    public override ZetherAnonTaxDetail Read(BigEndianStream stream) {
+        return new ZetherAnonTaxDetail(
+            Nf: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Net: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            Tax: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            HiddenFee: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            PayeeReference: FfiConverterTypeZetherAnonTaxReference.INSTANCE.Read(stream),
+            TaxReference: FfiConverterTypeZetherAnonTaxReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonTaxDetail value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Net)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Tax)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.HiddenFee)
+            + FfiConverterTypeZetherAnonTaxReference.INSTANCE.AllocationSize(value.PayeeReference)
+            + FfiConverterTypeZetherAnonTaxReference.INSTANCE.AllocationSize(value.TaxReference);
+    }
+
+    public override void Write(ZetherAnonTaxDetail value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Nf, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Net, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Tax, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.HiddenFee, stream);
+            FfiConverterTypeZetherAnonTaxReference.INSTANCE.Write(value.PayeeReference, stream);
+            FfiConverterTypeZetherAnonTaxReference.INSTANCE.Write(value.TaxReference, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
+/// </summary>
+/// <param name="Scan">
+/// the pool, the UA whose note it is and how it is scanned
+/// </param>
+/// <param name="Payment">
+/// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+/// </param>
+/// <param name="HiddenFee">
+/// a fee paid to the gateway inside the payment, its amount hidden: decimal shielded units. What the token's floor makes
+/// certain of it lowers the public fee; its payee is the account the gateway names. `None`, 0: no such fee
+/// </param>
+/// <param name="Gateway">
+/// the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+/// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+/// </param>
+/// <param name="OwnLink">
+/// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+/// </param>
+/// <param name="Auditor">
+/// give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
+/// </param>
+/// <param name="Payee">
+/// under `CREATOR`: whom the change pays; none: the wallet itself
+/// </param>
+/// <param name="ValidBlocks">
+/// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+/// </param>
+/// <param name="ReadWith">
+/// other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+/// of them is paid
+/// </param>
+/// <param name="LeastDeposits">
+/// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+/// </param>
+internal record ZetherAnonTaxPay (
+    /// <summary>
+    /// the pool, the UA whose note it is and how it is scanned
+    /// </summary>
+    ZetherAnonScanRequest Scan, 
+    ZetherAnonNoteRef Note, 
+    /// <summary>
+    /// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+    /// </summary>
+    string Payment, 
+    ZetherTaxPay Pay, 
+    /// <summary>
+    /// a fee paid to the gateway inside the payment, its amount hidden: decimal shielded units. What the token's floor makes
+    /// certain of it lowers the public fee; its payee is the account the gateway names. `None`, 0: no such fee
+    /// </summary>
+    string? HiddenFee, 
+    /// <summary>
+    /// the gateway to go through, by its index in the chain's list (`None`: the first that takes it)
+    /// </summary>
+    uint? Gateway, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    /// </summary>
+    ConfirmPayerLink? OwnLink, 
+    /// <summary>
+    /// give the auditor its copies where the token leaves it to the payer (`None`: the token's default)
+    /// </summary>
+    ZetherAuditorChoice? Auditor, 
+    ZetherTaxReference Reference, 
+    /// <summary>
+    /// under `CREATOR`: whom the change pays; none: the wallet itself
+    /// </summary>
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+    /// </summary>
+    ulong ValidBlocks, 
+    /// <summary>
+    /// other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+    /// of them is paid
+    /// </summary>
+    string[] ReadWith, 
+    /// <summary>
+    /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+    /// </summary>
+    ulong? LeastDeposits
+) {
+}
+
+class FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAnonTaxPay> {
+    public static FfiConverterTypeZetherAnonTaxPay INSTANCE = new FfiConverterTypeZetherAnonTaxPay();
+
+    public override ZetherAnonTaxPay Read(BigEndianStream stream) {
+        return new ZetherAnonTaxPay(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
+            Payment: FfiConverterString.INSTANCE.Read(stream),
+            Pay: FfiConverterTypeZetherTaxPay.INSTANCE.Read(stream),
+            HiddenFee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Gateway: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream),
+            Reference: FfiConverterTypeZetherTaxReference.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
+            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonTaxPay value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payment)
+            + FfiConverterTypeZetherTaxPay.INSTANCE.AllocationSize(value.Pay)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.HiddenFee)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.Gateway)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterTypeZetherTaxReference.INSTANCE.AllocationSize(value.Reference)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits);
+    }
+
+    public override void Write(ZetherAnonTaxPay value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(value.Note, stream);
+            FfiConverterString.INSTANCE.Write(value.Payment, stream);
+            FfiConverterTypeZetherTaxPay.INSTANCE.Write(value.Pay, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.HiddenFee, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.Gateway, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterTypeZetherTaxReference.INSTANCE.Write(value.Reference, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.LeastDeposits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A taxed payment made from a note of these lines.
+/// </summary>
+/// <param name="Root">
+/// the line it was paid from
+/// </param>
+/// <param name="Total">
+/// the net, the tax and the hidden fee together
+/// </param>
+/// <param name="Fee">
+/// the public fee
+/// </param>
+/// <param name="Detail">
+/// `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+/// </param>
+internal record ZetherAnonTaxPayment (
+    /// <summary>
+    /// the line it was paid from
+    /// </summary>
+    ulong Root, 
+    string Nf, 
+    /// <summary>
+    /// the net, the tax and the hidden fee together
+    /// </summary>
+    ZetherAnonAmount Total, 
+    /// <summary>
+    /// the public fee
+    /// </summary>
+    string Fee, 
+    /// <summary>
+    /// `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+    /// </summary>
+    ZetherAnonTaxDetail? Detail
+) {
+}
+
+class FfiConverterTypeZetherAnonTaxPayment: FfiConverterRustBuffer<ZetherAnonTaxPayment> {
+    public static FfiConverterTypeZetherAnonTaxPayment INSTANCE = new FfiConverterTypeZetherAnonTaxPayment();
+
+    public override ZetherAnonTaxPayment Read(BigEndianStream stream) {
+        return new ZetherAnonTaxPayment(
+            Root: FfiConverterUInt64.INSTANCE.Read(stream),
+            Nf: FfiConverterString.INSTANCE.Read(stream),
+            Total: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream),
+            Detail: FfiConverterOptionalTypeZetherAnonTaxDetail.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonTaxPayment value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Total)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
+            + FfiConverterOptionalTypeZetherAnonTaxDetail.INSTANCE.AllocationSize(value.Detail);
+    }
+
+    public override void Write(ZetherAnonTaxPayment value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Root, stream);
+            FfiConverterString.INSTANCE.Write(value.Nf, stream);
+            FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Total, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+            FfiConverterOptionalTypeZetherAnonTaxDetail.INSTANCE.Write(value.Detail, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A listed payment KEM version and what it is for this wallet.
+/// </summary>
+internal record ZetherAnonVersion (
+    ulong Version, 
+    ZetherAnonVersionUse Used
+) {
+}
+
+class FfiConverterTypeZetherAnonVersion: FfiConverterRustBuffer<ZetherAnonVersion> {
+    public static FfiConverterTypeZetherAnonVersion INSTANCE = new FfiConverterTypeZetherAnonVersion();
+
+    public override ZetherAnonVersion Read(BigEndianStream stream) {
+        return new ZetherAnonVersion(
+            Version: FfiConverterUInt64.INSTANCE.Read(stream),
+            Used: FfiConverterTypeZetherAnonVersionUse.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonVersion value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Version)
+            + FfiConverterTypeZetherAnonVersionUse.INSTANCE.AllocationSize(value.Used);
+    }
+
+    public override void Write(ZetherAnonVersion value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
+            FfiConverterTypeZetherAnonVersionUse.INSTANCE.Write(value.Used, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A UA's versions and what each is for on one chain.
+/// </summary>
+/// <param name="TaxedEnvelopes">
+/// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+/// given its key also reads `payNo` in the envelopes of taxed payments on every other token
+/// </param>
+internal record ZetherAnonVersions (
+    ZetherAnonVersion[] Versions, 
+    AnonPaymentNotice Notice, 
+    /// <summary>
+    /// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+    /// given its key also reads `payNo` in the envelopes of taxed payments on every other token
+    /// </summary>
+    ulong? TaxedEnvelopes
+) {
+}
+
+class FfiConverterTypeZetherAnonVersions: FfiConverterRustBuffer<ZetherAnonVersions> {
+    public static FfiConverterTypeZetherAnonVersions INSTANCE = new FfiConverterTypeZetherAnonVersions();
+
+    public override ZetherAnonVersions Read(BigEndianStream stream) {
+        return new ZetherAnonVersions(
+            Versions: FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Read(stream),
+            Notice: FfiConverterTypeAnonPaymentNotice.INSTANCE.Read(stream),
+            TaxedEnvelopes: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonVersions value) {
+        return 0
+            + FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.AllocationSize(value.Versions)
+            + FfiConverterTypeAnonPaymentNotice.INSTANCE.AllocationSize(value.Notice)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.TaxedEnvelopes);
+    }
+
+    public override void Write(ZetherAnonVersions value, BigEndianStream stream) {
+            FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Write(value.Versions, stream);
+            FfiConverterTypeAnonPaymentNotice.INSTANCE.Write(value.Notice, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.TaxedEnvelopes, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What the user is shown of an export before its bytes are given out (ZAP-0075's view-key row).
+/// </summary>
+/// <param name="Check">
+/// all 32 bytes, which the importing device shows too
+/// </param>
+/// <param name="Issues">
+/// the importing device may issue payment requests; false: it watches alone
+/// </param>
+/// <param name="Versions">
+/// what each registered version is for, a shared or a full key's (none for one version's)
+/// </param>
+/// <param name="TaxedEnvelopes">
+/// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+/// this UA on every other token, until another version is published after it
+/// </param>
+internal record ZetherAnonViewExport (
+    ZetherAnonViewScope Scope, 
+    /// <summary>
+    /// all 32 bytes, which the importing device shows too
+    /// </summary>
+    string Check, 
+    /// <summary>
+    /// the importing device may issue payment requests; false: it watches alone
+    /// </summary>
+    bool Issues, 
+    /// <summary>
+    /// what each registered version is for, a shared or a full key's (none for one version's)
+    /// </summary>
+    ZetherAnonVersion[] Versions, 
+    /// <summary>
+    /// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+    /// this UA on every other token, until another version is published after it
+    /// </summary>
+    bool TaxedEnvelopes
+) {
+}
+
+class FfiConverterTypeZetherAnonViewExport: FfiConverterRustBuffer<ZetherAnonViewExport> {
+    public static FfiConverterTypeZetherAnonViewExport INSTANCE = new FfiConverterTypeZetherAnonViewExport();
+
+    public override ZetherAnonViewExport Read(BigEndianStream stream) {
+        return new ZetherAnonViewExport(
+            Scope: FfiConverterTypeZetherAnonViewScope.INSTANCE.Read(stream),
+            Check: FfiConverterString.INSTANCE.Read(stream),
+            Issues: FfiConverterBoolean.INSTANCE.Read(stream),
+            Versions: FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Read(stream),
+            TaxedEnvelopes: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonViewExport value) {
+        return 0
+            + FfiConverterTypeZetherAnonViewScope.INSTANCE.AllocationSize(value.Scope)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Check)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Issues)
+            + FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.AllocationSize(value.Versions)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.TaxedEnvelopes);
+    }
+
+    public override void Write(ZetherAnonViewExport value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonViewScope.INSTANCE.Write(value.Scope, stream);
+            FfiConverterString.INSTANCE.Write(value.Check, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Issues, stream);
+            FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Write(value.Versions, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.TaxedEnvelopes, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What the user is shown of an import.
+/// </summary>
+/// <param name="Check">
+/// the value to compare with the exporting device's
+/// </param>
+/// <param name="Versions">
+/// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
+/// </param>
+/// <param name="Outside">
+/// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+/// envelope sent under it opens here
+/// </param>
+/// <param name="OwnSeed">
+/// the key is the pool key of the set it is imported beside
+/// </param>
+internal record ZetherAnonViewImport (
+    /// <summary>
+    /// the value to compare with the exporting device's
+    /// </summary>
+    string Check, 
+    bool Issues, 
+    /// <summary>
+    /// a shared or a full key's versions; with one `Unconfirmed` the handle issues nothing until a new export
+    /// </summary>
+    ZetherAnonVersion[] Versions, 
+    /// <summary>
+    /// those of them whose registered key is not of this key's root: another seed of the same UA (an `msig`'s) made it, and no
+    /// envelope sent under it opens here
+    /// </summary>
+    ulong[] Outside, 
+    /// <summary>
+    /// the key is the pool key of the set it is imported beside
+    /// </summary>
+    bool OwnSeed
+) {
+}
+
+class FfiConverterTypeZetherAnonViewImport: FfiConverterRustBuffer<ZetherAnonViewImport> {
+    public static FfiConverterTypeZetherAnonViewImport INSTANCE = new FfiConverterTypeZetherAnonViewImport();
+
+    public override ZetherAnonViewImport Read(BigEndianStream stream) {
+        return new ZetherAnonViewImport(
+            Check: FfiConverterString.INSTANCE.Read(stream),
+            Issues: FfiConverterBoolean.INSTANCE.Read(stream),
+            Versions: FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Read(stream),
+            Outside: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
+            OwnSeed: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonViewImport value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Check)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Issues)
+            + FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.AllocationSize(value.Versions)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.Outside)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.OwnSeed);
+    }
+
+    public override void Write(ZetherAnonViewImport value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Check, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Issues, stream);
+            FfiConverterSequenceTypeZetherAnonVersion.INSTANCE.Write(value.Versions, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.Outside, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.OwnSeed, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The pool and the key a view-key call names.
+/// </summary>
+/// <param name="Seed">
+/// the open set: whose pool keys are exported, or beside which an import is kept
+/// </param>
+/// <param name="Ua">
+/// the UA, `0x` + 64 hex
+/// </param>
+/// <param name="Version">
+/// one payment KEM version's incoming key; none: the shared key, or the full one
+/// </param>
+internal record ZetherAnonViewScope (
+    /// <summary>
+    /// the open set: whose pool keys are exported, or beside which an import is kept
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the UA, `0x` + 64 hex
+    /// </summary>
+    string Ua, 
+    string Chain, 
+    string Token, 
+    ZetherAnonTier Tier, 
+    /// <summary>
+    /// one payment KEM version's incoming key; none: the shared key, or the full one
+    /// </summary>
+    ulong? Version
+) {
+}
+
+class FfiConverterTypeZetherAnonViewScope: FfiConverterRustBuffer<ZetherAnonViewScope> {
+    public static FfiConverterTypeZetherAnonViewScope INSTANCE = new FfiConverterTypeZetherAnonViewScope();
+
+    public override ZetherAnonViewScope Read(BigEndianStream stream) {
+        return new ZetherAnonViewScope(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Tier: FfiConverterTypeZetherAnonTier.INSTANCE.Read(stream),
+            Version: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonViewScope value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterTypeZetherAnonTier.INSTANCE.AllocationSize(value.Tier)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Version);
+    }
+
+    public override void Write(ZetherAnonViewScope value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterTypeZetherAnonTier.INSTANCE.Write(value.Tier, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Version, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
+/// </summary>
+/// <param name="Scan">
+/// the pool, the UA whose note it is and how it is scanned
+/// </param>
+/// <param name="Position">
+/// the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+/// a second payment from its change (ZAP-0060)
+/// </param>
+/// <param name="Recipient">
+/// `0x` + 64 hex
+/// </param>
+/// <param name="Relayers">
+/// the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
+/// attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+/// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+/// </param>
+/// <param name="OwnLink">
+/// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+/// </param>
+/// <param name="Payee">
+/// under `CREATOR`: whom the change pays; none: the wallet itself
+/// </param>
+/// <param name="Change">
+/// the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
+/// </param>
+/// <param name="ValidBlocks">
+/// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+/// </param>
+internal record ZetherAnonWithdraw (
+    /// <summary>
+    /// the pool, the UA whose note it is and how it is scanned
+    /// </summary>
+    ZetherAnonScanRequest Scan, 
+    ZetherAnonNoteRef Note, 
+    /// <summary>
+    /// the live note's position as the note list showed it: once a spend moved the note on, the same request is `Argument`, never
+    /// a second payment from its change (ZAP-0060)
+    /// </summary>
+    ulong Position, 
+    ZetherAnonLeg Leg, 
+    /// <summary>
+    /// `0x` + 64 hex
+    /// </summary>
+    string Recipient, 
+    string Amount, 
+    /// <summary>
+    /// the gateways the person confirmed, each with its payee and its fee: the first is the one this build is for, a later
+    /// attempt for another of them at that fee needs no new confirmation (ZAP-0059)
+    /// </summary>
+    ZetherAnonRelayer[] Relayers, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    /// </summary>
+    ConfirmPayerLink? OwnLink, 
+    /// <summary>
+    /// under `CREATOR`: whom the change pays; none: the wallet itself
+    /// </summary>
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// the amount that payee receives, when the person chose it (ZAP-0059's chosen change)
+    /// </summary>
+    string? Change, 
+    /// <summary>
+    /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
+    /// </summary>
+    ulong ValidBlocks
+) {
+}
+
+class FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherAnonWithdraw> {
+    public static FfiConverterTypeZetherAnonWithdraw INSTANCE = new FfiConverterTypeZetherAnonWithdraw();
+
+    public override ZetherAnonWithdraw Read(BigEndianStream stream) {
+        return new ZetherAnonWithdraw(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
+            Position: FfiConverterUInt64.INSTANCE.Read(stream),
+            Leg: FfiConverterTypeZetherAnonLeg.INSTANCE.Read(stream),
+            Recipient: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Relayers: FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonWithdraw value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterTypeZetherAnonLeg.INSTANCE.AllocationSize(value.Leg)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Recipient)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.AllocationSize(value.Relayers)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+    }
+
+    public override void Write(ZetherAnonWithdraw value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(value.Note, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Position, stream);
+            FfiConverterTypeZetherAnonLeg.INSTANCE.Write(value.Leg, stream);
+            FfiConverterString.INSTANCE.Write(value.Recipient, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Write(value.Relayers, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
+/// </summary>
+/// <param name="Position">
+/// as [`ZetherAnonWithdraw::position`]
+/// </param>
+/// <param name="Recipient">
+/// the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
+/// </param>
+/// <param name="YRcpt">
+/// `Y_rcpt`, `0x` + 256 hex
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+/// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+/// </param>
+/// <param name="OwnLink">
+/// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+/// </param>
+/// <param name="Auditor">
+/// the auditor's copy; absent, the token's mode decides
+/// </param>
+internal record ZetherAnonWithdrawHidden (
+    ZetherAnonScanRequest Scan, 
+    ZetherAnonNoteRef Note, 
+    /// <summary>
+    /// as [`ZetherAnonWithdraw::position`]
+    /// </summary>
+    ulong Position, 
+    /// <summary>
+    /// the recipient's Zether UA and its key, both from the recipient (ZAP-0056): neither is looked up
+    /// </summary>
+    string Recipient, 
+    /// <summary>
+    /// `Y_rcpt`, `0x` + 256 hex
+    /// </summary>
+    string YRcpt, 
+    string Amount, 
+    ZetherAnonRelayer[] Relayers, 
+    /// <summary>
+    /// the user's own native account sends it in place of a gateway, by its address (ZAP-0059 "The own account"): with no relayer
+    /// and no fee, no gateway asked. Never a default; `Argument` beside a relayer
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// that account as the person was shown it beside what the chain ties to it, asked before anything is opened or proved
+    /// </summary>
+    ConfirmPayerLink? OwnLink, 
+    /// <summary>
+    /// the auditor's copy; absent, the token's mode decides
+    /// </summary>
+    ZetherAuditorChoice? Auditor, 
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    string? Change, 
+    ulong ValidBlocks
+) {
+}
+
+class FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<ZetherAnonWithdrawHidden> {
+    public static FfiConverterTypeZetherAnonWithdrawHidden INSTANCE = new FfiConverterTypeZetherAnonWithdrawHidden();
+
+    public override ZetherAnonWithdrawHidden Read(BigEndianStream stream) {
+        return new ZetherAnonWithdrawHidden(
+            Scan: FfiConverterTypeZetherAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypeZetherAnonNoteRef.INSTANCE.Read(stream),
+            Position: FfiConverterUInt64.INSTANCE.Read(stream),
+            Recipient: FfiConverterString.INSTANCE.Read(stream),
+            YRcpt: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Relayers: FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonWithdrawHidden value) {
+        return 0
+            + FfiConverterTypeZetherAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeZetherAnonNoteRef.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Recipient)
+            + FfiConverterString.INSTANCE.AllocationSize(value.YRcpt)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.AllocationSize(value.Relayers)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+    }
+
+    public override void Write(ZetherAnonWithdrawHidden value, BigEndianStream stream) {
+            FfiConverterTypeZetherAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeZetherAnonNoteRef.INSTANCE.Write(value.Note, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Position, stream);
+            FfiConverterString.INSTANCE.Write(value.Recipient, stream);
+            FfiConverterString.INSTANCE.Write(value.YRcpt, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterSequenceTypeZetherAnonRelayer.INSTANCE.Write(value.Relayers, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
+/// </summary>
+/// <param name="Attempts">
+/// in the order they were made
+/// </param>
+/// <param name="Landed">
+/// the attempts the landed record matches in every public field; more than one: the state does not say which relayer was
+/// paid
+/// </param>
+/// <param name="PayoutProven">
+/// the record names who was paid: a hidden payout's alone does
+/// </param>
+/// <param name="ChangeProven">
+/// the landed record's delivery is this change payee's
+/// </param>
+/// <param name="Dead">
+/// a job of it read `dead`: nothing more is built for it, a new withdraw is a new call (ZAP-0060)
+/// </param>
+internal record ZetherAnonWithdrawState (
+    string Group, 
+    OpState State, 
+    /// <summary>
+    /// in the order they were made
+    /// </summary>
+    ZetherAnonAttempt[] Attempts, 
+    /// <summary>
+    /// the attempts the landed record matches in every public field; more than one: the state does not say which relayer was
+    /// paid
+    /// </summary>
+    string[] Landed, 
+    /// <summary>
+    /// the record names who was paid: a hidden payout's alone does
+    /// </summary>
+    bool PayoutProven, 
+    /// <summary>
+    /// the landed record's delivery is this change payee's
+    /// </summary>
+    bool ChangeProven, 
+    /// <summary>
+    /// a job of it read `dead`: nothing more is built for it, a new withdraw is a new call (ZAP-0060)
+    /// </summary>
+    bool Dead
+) {
+}
+
+class FfiConverterTypeZetherAnonWithdrawState: FfiConverterRustBuffer<ZetherAnonWithdrawState> {
+    public static FfiConverterTypeZetherAnonWithdrawState INSTANCE = new FfiConverterTypeZetherAnonWithdrawState();
+
+    public override ZetherAnonWithdrawState Read(BigEndianStream stream) {
+        return new ZetherAnonWithdrawState(
+            Group: FfiConverterString.INSTANCE.Read(stream),
+            State: FfiConverterTypeOpState.INSTANCE.Read(stream),
+            Attempts: FfiConverterSequenceTypeZetherAnonAttempt.INSTANCE.Read(stream),
+            Landed: FfiConverterSequenceString.INSTANCE.Read(stream),
+            PayoutProven: FfiConverterBoolean.INSTANCE.Read(stream),
+            ChangeProven: FfiConverterBoolean.INSTANCE.Read(stream),
+            Dead: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAnonWithdrawState value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterTypeOpState.INSTANCE.AllocationSize(value.State)
+            + FfiConverterSequenceTypeZetherAnonAttempt.INSTANCE.AllocationSize(value.Attempts)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Landed)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.PayoutProven)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.ChangeProven)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Dead);
+    }
+
+    public override void Write(ZetherAnonWithdrawState value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Group, stream);
+            FfiConverterTypeOpState.INSTANCE.Write(value.State, stream);
+            FfiConverterSequenceTypeZetherAnonAttempt.INSTANCE.Write(value.Attempts, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Landed, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.PayoutProven, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.ChangeProven, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Dead, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One leg of an entry.
+/// </summary>
+/// <param name="Amount">
+/// decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+/// </param>
+internal record ZetherAuditLeg (
+    ZetherAuditPaid To, 
+    /// <summary>
+    /// decimal, in shielded units, a decoy's 0 too; `None`: its copy did not open within the caller's bound
+    /// </summary>
+    string? Amount
+) {
+}
+
+class FfiConverterTypeZetherAuditLeg: FfiConverterRustBuffer<ZetherAuditLeg> {
+    public static FfiConverterTypeZetherAuditLeg INSTANCE = new FfiConverterTypeZetherAuditLeg();
+
+    public override ZetherAuditLeg Read(BigEndianStream stream) {
+        return new ZetherAuditLeg(
+            To: FfiConverterTypeZetherAuditPaid.INSTANCE.Read(stream),
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAuditLeg value) {
+        return 0
+            + FfiConverterTypeZetherAuditPaid.INSTANCE.AllocationSize(value.To)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount);
+    }
+
+    public override void Write(ZetherAuditLeg value, BigEndianStream stream) {
+            FfiConverterTypeZetherAuditPaid.INSTANCE.Write(value.To, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One balance entry as its recorded auditor reads it.
+/// </summary>
+/// <param name="Auditor">
+/// the auditor the entry records, which is this key's account, and the line it stood on
+/// </param>
+/// <param name="Tax">
+/// of a taxed payment alone
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at
+/// </param>
+internal record ZetherAuditRead (
+    string EntryRef, 
+    string FromUa, 
+    ulong SendCounter, 
+    ZetherAuditEntry Entry, 
+    /// <summary>
+    /// the auditor the entry records, which is this key's account, and the line it stood on
+    /// </summary>
+    string Auditor, 
+    ZetherAuditLine Line, 
+    ZetherAuditLeg[] Legs, 
+    /// <summary>
+    /// of a taxed payment alone
+    /// </summary>
+    ZetherAuditTax? Tax, 
+    /// <summary>
+    /// the final block all of it was read at
+    /// </summary>
+    ulong Block, 
+    string BlockHash
+) {
+}
+
+class FfiConverterTypeZetherAuditRead: FfiConverterRustBuffer<ZetherAuditRead> {
+    public static FfiConverterTypeZetherAuditRead INSTANCE = new FfiConverterTypeZetherAuditRead();
+
+    public override ZetherAuditRead Read(BigEndianStream stream) {
+        return new ZetherAuditRead(
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            FromUa: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            Entry: FfiConverterTypeZetherAuditEntry.INSTANCE.Read(stream),
+            Auditor: FfiConverterString.INSTANCE.Read(stream),
+            Line: FfiConverterTypeZetherAuditLine.INSTANCE.Read(stream),
+            Legs: FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.Read(stream),
+            Tax: FfiConverterOptionalTypeZetherAuditTax.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAuditRead value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FromUa)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterTypeZetherAuditEntry.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterTypeZetherAuditLine.INSTANCE.AllocationSize(value.Line)
+            + FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.AllocationSize(value.Legs)
+            + FfiConverterOptionalTypeZetherAuditTax.INSTANCE.AllocationSize(value.Tax)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash);
+    }
+
+    public override void Write(ZetherAuditRead value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterString.INSTANCE.Write(value.FromUa, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterTypeZetherAuditEntry.INSTANCE.Write(value.Entry, stream);
+            FfiConverterString.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterTypeZetherAuditLine.INSTANCE.Write(value.Line, stream);
+            FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.Write(value.Legs, stream);
+            FfiConverterOptionalTypeZetherAuditTax.INSTANCE.Write(value.Tax, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One balance entry for its auditor to read, by its place alone.
+/// </summary>
+/// <param name="Seed">
+/// the seed and its Zether account whose key is the auditor's
+/// </param>
+/// <param name="FromUa">
+/// the account that made the entry, and its send counter then
+/// </param>
+/// <param name="TableBits">
+/// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+/// </param>
+internal record ZetherAuditReadRequest (
+    /// <summary>
+    /// the seed and its Zether account whose key is the auditor's
+    /// </summary>
+    string Seed, 
+    uint Account, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the account that made the entry, and its send counter then
+    /// </summary>
+    string FromUa, 
+    ulong SendCounter, 
+    /// <summary>
+    /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits
+) {
+}
+
+class FfiConverterTypeZetherAuditReadRequest: FfiConverterRustBuffer<ZetherAuditReadRequest> {
+    public static FfiConverterTypeZetherAuditReadRequest INSTANCE = new FfiConverterTypeZetherAuditReadRequest();
+
+    public override ZetherAuditReadRequest Read(BigEndianStream stream) {
+        return new ZetherAuditReadRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterUInt32.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            FromUa: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAuditReadRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FromUa)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+    }
+
+    public override void Write(ZetherAuditReadRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.FromUa, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The tax record's public parts. The legs are the net, the tax and, with a fee payee, the hidden fee, in this order.
+/// </summary>
+/// <param name="FeePayee">
+/// `None`: no hidden fee
+/// </param>
+internal record ZetherAuditTax (
+    byte TaxClass, 
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// `None`: no hidden fee
+    /// </summary>
+    string? FeePayee, 
+    string PayId
+) {
+}
+
+class FfiConverterTypeZetherAuditTax: FfiConverterRustBuffer<ZetherAuditTax> {
+    public static FfiConverterTypeZetherAuditTax INSTANCE = new FfiConverterTypeZetherAuditTax();
+
+    public override ZetherAuditTax Read(BigEndianStream stream) {
+        return new ZetherAuditTax(
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherAuditTax value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId);
+    }
+
+    public override void Write(ZetherAuditTax value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+    }
+}
+
+
+
+/// <summary>
 /// A decrypted balance, for the holder only.
 /// </summary>
 /// <param name="Amount">
@@ -41554,6 +48894,63 @@ class FfiConverterTypeZetherPaymentAuditors: FfiConverterRustBuffer<ZetherPaymen
             FfiConverterSequenceString.INSTANCE.Write(value.ToUas, stream);
             FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.Write(value.AuditorOf, stream);
             FfiConverterUInt8.INSTANCE.Write(value.AuditorCheck, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+/// </summary>
+/// <param name="Transcript">
+/// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+/// </param>
+/// <param name="TranscriptSha256">
+/// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+/// </param>
+/// <param name="ValidBlocks">
+/// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+/// `Limits::pool_valid_blocks`
+/// </param>
+internal record ZetherPoolRelease (
+    /// <summary>
+    /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+    /// </summary>
+    EndpointConfig[] Transcript, 
+    /// <summary>
+    /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+    /// </summary>
+    string TranscriptSha256, 
+    /// <summary>
+    /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+    /// `Limits::pool_valid_blocks`
+    /// </summary>
+    ulong[]? ValidBlocks = null
+) {
+}
+
+class FfiConverterTypeZetherPoolRelease: FfiConverterRustBuffer<ZetherPoolRelease> {
+    public static FfiConverterTypeZetherPoolRelease INSTANCE = new FfiConverterTypeZetherPoolRelease();
+
+    public override ZetherPoolRelease Read(BigEndianStream stream) {
+        return new ZetherPoolRelease(
+            Transcript: FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
+            TranscriptSha256: FfiConverterString.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterOptionalSequenceUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherPoolRelease value) {
+        return 0
+            + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(value.Transcript)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TranscriptSha256)
+            + FfiConverterOptionalSequenceUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+    }
+
+    public override void Write(ZetherPoolRelease value, BigEndianStream stream) {
+            FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(value.Transcript, stream);
+            FfiConverterString.INSTANCE.Write(value.TranscriptSha256, stream);
+            FfiConverterOptionalSequenceUInt64.INSTANCE.Write(value.ValidBlocks, stream);
     }
 }
 
@@ -43265,6 +50662,442 @@ class FfiConverterTypeAccountRow : FfiConverterRustBuffer<AccountRow>{
 
 
 /// <summary>
+/// An exclusion as the holder confirms it, as `AnonExclusion`.
+/// </summary>
+internal record AnonExclusionValue: IDisposable  {
+    
+    /// <summary>
+    /// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
+    /// </summary>
+    public record Direct (
+        ReviewField[] Review,
+        NativeQuote Quote
+    ) : AnonExclusionValue {}
+    
+    /// <summary>
+    /// the router's entry: `Op::quote` and `Op::submit`
+    /// </summary>
+    public record Router (
+        Prepared V1
+    ) : AnonExclusionValue {}
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case AnonExclusionValue.Direct variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Review,
+                    variant_value.Quote);
+                break;
+            case AnonExclusionValue.Router variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.V1);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in AnonExclusionValue.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypeAnonExclusionValue : FfiConverterRustBuffer<AnonExclusionValue>{
+    public static FfiConverterRustBuffer<AnonExclusionValue> INSTANCE = new FfiConverterTypeAnonExclusionValue();
+
+    public override AnonExclusionValue Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new AnonExclusionValue.Direct(
+                    FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
+                    FfiConverterTypeNativeQuote.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new AnonExclusionValue.Router(
+                    FfiConverterTypePrepared.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonExclusionValue.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AnonExclusionValue value) {
+        switch (value) {
+            case AnonExclusionValue.Direct variant_value:
+                return 4
+                    + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(variant_value.Review)
+                    + FfiConverterTypeNativeQuote.INSTANCE.AllocationSize(variant_value.Quote);
+            case AnonExclusionValue.Router variant_value:
+                return 4
+                    + FfiConverterTypePrepared.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonExclusionValue.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(AnonExclusionValue value, BigEndianStream stream) {
+        switch (value) {
+            case AnonExclusionValue.Direct variant_value:
+                stream.WriteInt(1);
+                FfiConverterSequenceTypeReviewField.INSTANCE.Write(variant_value.Review, stream);
+                FfiConverterTypeNativeQuote.INSTANCE.Write(variant_value.Quote, stream);
+                break;
+            case AnonExclusionValue.Router variant_value:
+                stream.WriteInt(2);
+                FfiConverterTypePrepared.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonExclusionValue.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Whom a deposit pays.
+/// </summary>
+internal record AnonPayee {
+    
+    /// <summary>
+    /// a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
+    /// </summary>
+    public record Request (
+        string RequestValue
+    ) : AnonPayee {}
+    
+    /// <summary>
+    /// the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
+    /// </summary>
+    public record Published (
+        string Ua
+    ) : AnonPayee {}
+    
+
+    
+}
+
+class FfiConverterTypeAnonPayee : FfiConverterRustBuffer<AnonPayee>{
+    public static FfiConverterRustBuffer<AnonPayee> INSTANCE = new FfiConverterTypeAnonPayee();
+
+    public override AnonPayee Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new AnonPayee.Request(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new AnonPayee.Published(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonPayee.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AnonPayee value) {
+        switch (value) {
+            case AnonPayee.Request variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.RequestValue);
+            case AnonPayee.Published variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Ua);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonPayee.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(AnonPayee value, BigEndianStream stream) {
+        switch (value) {
+            case AnonPayee.Request variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.RequestValue, stream);
+                break;
+            case AnonPayee.Published variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Ua, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonPayee.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Which call a plan is of.
+/// </summary>
+internal enum AnonReceiveCall: int {
+    PublishKem,
+    Request,
+    PublishRequest
+}
+
+class FfiConverterTypeAnonReceiveCall: FfiConverterRustBuffer<AnonReceiveCall> {
+    public static FfiConverterTypeAnonReceiveCall INSTANCE = new FfiConverterTypeAnonReceiveCall();
+
+    public override AnonReceiveCall Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return AnonReceiveCall.PublishKem;
+            case 2: return AnonReceiveCall.Request;
+            case 3: return AnonReceiveCall.PublishRequest;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveCall.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AnonReceiveCall value) {
+        return 4;
+    }
+
+    public override void Write(AnonReceiveCall value, BigEndianStream stream) {
+        switch (value) {
+            case AnonReceiveCall.PublishKem: stream.WriteInt(1); break;
+            case AnonReceiveCall.Request: stream.WriteInt(2); break;
+            case AnonReceiveCall.PublishRequest: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveCall.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A step of a receive call, in the order it must land.
+/// </summary>
+internal record AnonReceiveStep {
+    
+    /// <summary>
+    /// the registry's `setPaymentKemKey` of the version
+    /// </summary>
+    public record PublishKem (
+        ulong Version,
+        string KemPkHash
+    ) : AnonReceiveStep {}
+    
+    /// <summary>
+    /// the request given to the payer off chain; nothing sent
+    /// </summary>
+    public record Request (
+        ulong Version,
+        uint K
+    ) : AnonReceiveStep {}
+    
+    /// <summary>
+    /// the registry's `setPaymentRequest` under the version; `kem_pk_hash` zero for one that names no key
+    /// </summary>
+    public record PublishRequest (
+        ulong Version,
+        uint K,
+        string KemPkHash
+    ) : AnonReceiveStep {}
+    
+
+    
+}
+
+class FfiConverterTypeAnonReceiveStep : FfiConverterRustBuffer<AnonReceiveStep>{
+    public static FfiConverterRustBuffer<AnonReceiveStep> INSTANCE = new FfiConverterTypeAnonReceiveStep();
+
+    public override AnonReceiveStep Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new AnonReceiveStep.PublishKem(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new AnonReceiveStep.Request(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterUInt32.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new AnonReceiveStep.PublishRequest(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterUInt32.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveStep.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AnonReceiveStep value) {
+        switch (value) {
+            case AnonReceiveStep.PublishKem variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash);
+            case AnonReceiveStep.Request variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.K);
+            case AnonReceiveStep.PublishRequest variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.K)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveStep.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(AnonReceiveStep value, BigEndianStream stream) {
+        switch (value) {
+            case AnonReceiveStep.PublishKem variant_value:
+                stream.WriteInt(1);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                break;
+            case AnonReceiveStep.Request variant_value:
+                stream.WriteInt(2);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.K, stream);
+                break;
+            case AnonReceiveStep.PublishRequest variant_value:
+                stream.WriteInt(3);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.K, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveStep.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What the user confirms before anything is signed or given out (ZAP-0075).
+/// </summary>
+internal record AnonReceiveTerm {
+    
+    /// <summary>
+    /// the version receives for these tokens alone, every pair named
+    /// </summary>
+    public record Dedicated (
+        ulong Version,
+        AnonDedication[] Tokens
+    ) : AnonReceiveTerm {}
+    
+    /// <summary>
+    /// the request names no key: a payment made on it can be undeliverable
+    /// </summary>
+    public record KeyUnnamed: AnonReceiveTerm {}
+    
+    
+    /// <summary>
+    /// anyone may land the signed request once it left this wallet
+    /// </summary>
+    public record AnyoneMayLand: AnonReceiveTerm {}
+    
+    
+    /// <summary>
+    /// payers by UA use this until a new request lands (ARCH-POS-0031)
+    /// </summary>
+    public record Notice (
+        AnonPaymentNotice V1
+    ) : AnonReceiveTerm {}
+    
+
+    
+}
+
+class FfiConverterTypeAnonReceiveTerm : FfiConverterRustBuffer<AnonReceiveTerm>{
+    public static FfiConverterRustBuffer<AnonReceiveTerm> INSTANCE = new FfiConverterTypeAnonReceiveTerm();
+
+    public override AnonReceiveTerm Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new AnonReceiveTerm.Dedicated(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterSequenceTypeAnonDedication.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new AnonReceiveTerm.KeyUnnamed(
+                );
+            case 3:
+                return new AnonReceiveTerm.AnyoneMayLand(
+                );
+            case 4:
+                return new AnonReceiveTerm.Notice(
+                    FfiConverterTypeAnonPaymentNotice.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveTerm.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AnonReceiveTerm value) {
+        switch (value) {
+            case AnonReceiveTerm.Dedicated variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterSequenceTypeAnonDedication.INSTANCE.AllocationSize(variant_value.Tokens);
+            case AnonReceiveTerm.KeyUnnamed variant_value:
+                return 4;
+            case AnonReceiveTerm.AnyoneMayLand variant_value:
+                return 4;
+            case AnonReceiveTerm.Notice variant_value:
+                return 4
+                    + FfiConverterTypeAnonPaymentNotice.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveTerm.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(AnonReceiveTerm value, BigEndianStream stream) {
+        switch (value) {
+            case AnonReceiveTerm.Dedicated variant_value:
+                stream.WriteInt(1);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterSequenceTypeAnonDedication.INSTANCE.Write(variant_value.Tokens, stream);
+                break;
+            case AnonReceiveTerm.KeyUnnamed variant_value:
+                stream.WriteInt(2);
+                break;
+            case AnonReceiveTerm.AnyoneMayLand variant_value:
+                stream.WriteInt(3);
+                break;
+            case AnonReceiveTerm.Notice variant_value:
+                stream.WriteInt(4);
+                FfiConverterTypeAnonPaymentNotice.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAnonReceiveTerm.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// An authenticator's failure; `Unexpected` is a foreign exception inside the app's implementation.
 /// </summary>
 internal class AuthException: UniffiException {
@@ -43830,6 +51663,19 @@ internal record Event {
     ) : Event {}
     
     /// <summary>
+    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+    /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+    /// scan that reads the pool again from its first record repeats the events of what it finds.
+    /// </summary>
+    public record ZetherAnonNoteChanged (
+        string Account,
+        string Chain,
+        string Token,
+        ulong Root,
+        ZetherAnonNoteChange Change
+    ) : Event {}
+    
+    /// <summary>
     /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
     /// Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
     /// </summary>
@@ -43924,6 +51770,14 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                     FfiConverterSequenceTypeHistoryItem.INSTANCE.Read(stream)
                 );
             case 11:
+                return new Event.ZetherAnonNoteChanged(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterTypeZetherAnonNoteChange.INSTANCE.Read(stream)
+                );
+            case 12:
                 return new Event.PqzAnonNoteChanged(
                     FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
@@ -43931,20 +51785,20 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                     FfiConverterTypePqzAnonNoteId.INSTANCE.Read(stream),
                     FfiConverterTypePqzAnonNoteChange.INSTANCE.Read(stream)
                 );
-            case 12:
+            case 13:
                 return new Event.StateChanged(
                     FfiConverterUInt64.INSTANCE.Read(stream)
                 );
-            case 13:
+            case 14:
                 return new Event.ProfileIndexMismatch(
                 );
-            case 14:
+            case 15:
                 return new Event.ProfileRollback(
                 );
-            case 15:
+            case 16:
                 return new Event.ProfileDamaged(
                 );
-            case 16:
+            case 17:
                 return new Event.ProfileKeychainStale(
                 );
             default:
@@ -43988,6 +51842,13 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
                     + FfiConverterSequenceTypeHistoryItem.INSTANCE.AllocationSize(variant_value.Items);
+            case Event.ZetherAnonNoteChanged variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Token)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Root)
+                    + FfiConverterTypeZetherAnonNoteChange.INSTANCE.AllocationSize(variant_value.Change);
             case Event.PqzAnonNoteChanged variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
@@ -44057,8 +51918,16 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
                 FfiConverterSequenceTypeHistoryItem.INSTANCE.Write(variant_value.Items, stream);
                 break;
-            case Event.PqzAnonNoteChanged variant_value:
+            case Event.ZetherAnonNoteChanged variant_value:
                 stream.WriteInt(11);
+                FfiConverterString.INSTANCE.Write(variant_value.Account, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Token, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Root, stream);
+                FfiConverterTypeZetherAnonNoteChange.INSTANCE.Write(variant_value.Change, stream);
+                break;
+            case Event.PqzAnonNoteChanged variant_value:
+                stream.WriteInt(12);
                 FfiConverterString.INSTANCE.Write(variant_value.Account, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Token, stream);
@@ -44066,20 +51935,20 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 FfiConverterTypePqzAnonNoteChange.INSTANCE.Write(variant_value.Change, stream);
                 break;
             case Event.StateChanged variant_value:
-                stream.WriteInt(12);
+                stream.WriteInt(13);
                 FfiConverterUInt64.INSTANCE.Write(variant_value.Rev, stream);
                 break;
             case Event.ProfileIndexMismatch variant_value:
-                stream.WriteInt(13);
-                break;
-            case Event.ProfileRollback variant_value:
                 stream.WriteInt(14);
                 break;
-            case Event.ProfileDamaged variant_value:
+            case Event.ProfileRollback variant_value:
                 stream.WriteInt(15);
                 break;
-            case Event.ProfileKeychainStale variant_value:
+            case Event.ProfileDamaged variant_value:
                 stream.WriteInt(16);
+                break;
+            case Event.ProfileKeychainStale variant_value:
+                stream.WriteInt(17);
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.Write()", value));
@@ -47472,6 +55341,10 @@ internal class SdkException: UniffiException {
         public PayerDelegated(string message): base(message) {}
     }
     
+    /// <summary>
+    /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
+    /// account, chosen in its request or by `SubmitPath::SelfRelay`; the SDK takes neither in place of the other.
+    /// </summary>
     public class SubmitPathNone: SdkException {
         public SubmitPathNone(string message): base(message) {}
     }
@@ -48319,6 +56192,13 @@ internal class SdkException: UniffiException {
         public Rpc(string message): base(message) {}
     }
     
+    /// <summary>
+    /// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
+    /// </summary>
+    public class PayEnvelopeNoKey: SdkException {
+        public PayEnvelopeNoKey(string message): base(message) {}
+    }
+    
 }
 
 class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatusErrorHandler<SdkException> {
@@ -48491,6 +56371,7 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 162: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
             case 163: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
             case 164: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 165: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -48993,6 +56874,9 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
                 break;
             case SdkException.Rpc:
                 stream.WriteInt(164);
+                break;
+            case SdkException.PayEnvelopeNoKey:
+                stream.WriteInt(165);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -49739,7 +57623,8 @@ internal record SubmitPath {
     
     /// <summary>
     /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-    /// given, else `SubmitPathNone`
+    /// given, else `SubmitPathNone`. A Zether pool entry never goes by `payer` here: its own account is only chosen, by `SelfRelay`
+    /// (ZAP-0059 "The own account")
     /// </summary>
     public record Auto (
         KeyRef? Payer
@@ -50344,6 +58229,1395 @@ class FfiConverterTypeWrapKind: FfiConverterRustBuffer<WrapKind> {
 
 
 /// <summary>
+/// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
+/// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value, or a part of a taxed
+/// payment's total, [`ZetherAnonTaxDetail`]).
+/// </summary>
+internal record ZetherAnonAmount {
+    
+    public record Value (
+        string Amount
+    ) : ZetherAnonAmount {}
+    
+    public record Unknown: ZetherAnonAmount {}
+    
+    
+    public record AboveBound: ZetherAnonAmount {}
+    
+    
+    public record Unverified (
+        string Amount
+    ) : ZetherAnonAmount {}
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonAmount : FfiConverterRustBuffer<ZetherAnonAmount>{
+    public static FfiConverterRustBuffer<ZetherAnonAmount> INSTANCE = new FfiConverterTypeZetherAnonAmount();
+
+    public override ZetherAnonAmount Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonAmount.Value(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonAmount.Unknown(
+                );
+            case 3:
+                return new ZetherAnonAmount.AboveBound(
+                );
+            case 4:
+                return new ZetherAnonAmount.Unverified(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAmount.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonAmount value) {
+        switch (value) {
+            case ZetherAnonAmount.Value variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            case ZetherAnonAmount.Unknown variant_value:
+                return 4;
+            case ZetherAnonAmount.AboveBound variant_value:
+                return 4;
+            case ZetherAnonAmount.Unverified variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAmount.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonAmount value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonAmount.Value variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            case ZetherAnonAmount.Unknown variant_value:
+                stream.WriteInt(2);
+                break;
+            case ZetherAnonAmount.AboveBound variant_value:
+                stream.WriteInt(3);
+                break;
+            case ZetherAnonAmount.Unverified variant_value:
+                stream.WriteInt(4);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAmount.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// An amount as the auditor sees it.
+/// </summary>
+internal record ZetherAnonAuditAmount {
+    
+    /// <summary>
+    /// public on chain: a public deposit's denomination, a public payout or ragequit
+    /// </summary>
+    public record Public (
+        string Amount
+    ) : ZetherAnonAuditAmount {}
+    
+    /// <summary>
+    /// the auditor's copy, a genuine 0 too
+    /// </summary>
+    public record Value (
+        string Amount
+    ) : ZetherAnonAuditAmount {}
+    
+    /// <summary>
+    /// the record has no copy for an auditor (never a 0)
+    /// </summary>
+    public record Absent: ZetherAnonAuditAmount {}
+    
+    
+    /// <summary>
+    /// a taxed payment's: its legs in order, the net, the tax and with a hidden fee that fee, each to its own account
+    /// </summary>
+    public record Taxed (
+        ZetherAnonAuditLeg[] Legs
+    ) : ZetherAnonAuditAmount {}
+    
+    /// <summary>
+    /// a copy above the device's bound
+    /// </summary>
+    public record AboveBound: ZetherAnonAuditAmount {}
+    
+    
+    /// <summary>
+    /// not this auditor's record, or one whose words do not hold together: the reason is not told
+    /// </summary>
+    public record Refused: ZetherAnonAuditAmount {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonAuditAmount : FfiConverterRustBuffer<ZetherAnonAuditAmount>{
+    public static FfiConverterRustBuffer<ZetherAnonAuditAmount> INSTANCE = new FfiConverterTypeZetherAnonAuditAmount();
+
+    public override ZetherAnonAuditAmount Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonAuditAmount.Public(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonAuditAmount.Value(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new ZetherAnonAuditAmount.Absent(
+                );
+            case 4:
+                return new ZetherAnonAuditAmount.Taxed(
+                    FfiConverterSequenceTypeZetherAnonAuditLeg.INSTANCE.Read(stream)
+                );
+            case 5:
+                return new ZetherAnonAuditAmount.AboveBound(
+                );
+            case 6:
+                return new ZetherAnonAuditAmount.Refused(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditAmount.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonAuditAmount value) {
+        switch (value) {
+            case ZetherAnonAuditAmount.Public variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            case ZetherAnonAuditAmount.Value variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            case ZetherAnonAuditAmount.Absent variant_value:
+                return 4;
+            case ZetherAnonAuditAmount.Taxed variant_value:
+                return 4
+                    + FfiConverterSequenceTypeZetherAnonAuditLeg.INSTANCE.AllocationSize(variant_value.Legs);
+            case ZetherAnonAuditAmount.AboveBound variant_value:
+                return 4;
+            case ZetherAnonAuditAmount.Refused variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditAmount.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonAuditAmount value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonAuditAmount.Public variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            case ZetherAnonAuditAmount.Value variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            case ZetherAnonAuditAmount.Absent variant_value:
+                stream.WriteInt(3);
+                break;
+            case ZetherAnonAuditAmount.Taxed variant_value:
+                stream.WriteInt(4);
+                FfiConverterSequenceTypeZetherAnonAuditLeg.INSTANCE.Write(variant_value.Legs, stream);
+                break;
+            case ZetherAnonAuditAmount.AboveBound variant_value:
+                stream.WriteInt(5);
+                break;
+            case ZetherAnonAuditAmount.Refused variant_value:
+                stream.WriteInt(6);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditAmount.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A leg's amount, as `ZetherAnonAuditAmount` without the legs.
+/// </summary>
+internal record ZetherAnonAuditLegAmount {
+    
+    /// <summary>
+    /// public on chain
+    /// </summary>
+    public record Public (
+        string Amount
+    ) : ZetherAnonAuditLegAmount {}
+    
+    /// <summary>
+    /// the auditor's copy, a genuine 0 too
+    /// </summary>
+    public record Value (
+        string Amount
+    ) : ZetherAnonAuditLegAmount {}
+    
+    /// <summary>
+    /// the record has no copy for an auditor (never a 0)
+    /// </summary>
+    public record Absent: ZetherAnonAuditLegAmount {}
+    
+    
+    /// <summary>
+    /// a copy above the device's bound
+    /// </summary>
+    public record AboveBound: ZetherAnonAuditLegAmount {}
+    
+    
+    /// <summary>
+    /// not this auditor's record, or one whose words do not hold together: the reason is not told
+    /// </summary>
+    public record Refused: ZetherAnonAuditLegAmount {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonAuditLegAmount : FfiConverterRustBuffer<ZetherAnonAuditLegAmount>{
+    public static FfiConverterRustBuffer<ZetherAnonAuditLegAmount> INSTANCE = new FfiConverterTypeZetherAnonAuditLegAmount();
+
+    public override ZetherAnonAuditLegAmount Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonAuditLegAmount.Public(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonAuditLegAmount.Value(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new ZetherAnonAuditLegAmount.Absent(
+                );
+            case 4:
+                return new ZetherAnonAuditLegAmount.AboveBound(
+                );
+            case 5:
+                return new ZetherAnonAuditLegAmount.Refused(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLegAmount.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonAuditLegAmount value) {
+        switch (value) {
+            case ZetherAnonAuditLegAmount.Public variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            case ZetherAnonAuditLegAmount.Value variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Amount);
+            case ZetherAnonAuditLegAmount.Absent variant_value:
+                return 4;
+            case ZetherAnonAuditLegAmount.AboveBound variant_value:
+                return 4;
+            case ZetherAnonAuditLegAmount.Refused variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLegAmount.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonAuditLegAmount value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonAuditLegAmount.Public variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            case ZetherAnonAuditLegAmount.Value variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Amount, stream);
+                break;
+            case ZetherAnonAuditLegAmount.Absent variant_value:
+                stream.WriteInt(3);
+                break;
+            case ZetherAnonAuditLegAmount.AboveBound variant_value:
+                stream.WriteInt(4);
+                break;
+            case ZetherAnonAuditLegAmount.Refused variant_value:
+                stream.WriteInt(5);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLegAmount.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A spend's auditor link.
+/// </summary>
+internal record ZetherAnonAuditLink {
+    
+    /// <summary>
+    /// the spend's deposit, `0x` + 64 hex
+    /// </summary>
+    public record Label (
+        string LabelValue
+    ) : ZetherAnonAuditLink {}
+    
+    /// <summary>
+    /// a link to none of the pool's labels
+    /// </summary>
+    public record Unlisted: ZetherAnonAuditLink {}
+    
+    
+    /// <summary>
+    /// the spend carries no link
+    /// </summary>
+    public record Absent: ZetherAnonAuditLink {}
+    
+    
+    /// <summary>
+    /// as [`ZetherAnonAuditAmount::Refused`]
+    /// </summary>
+    public record Refused: ZetherAnonAuditLink {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonAuditLink : FfiConverterRustBuffer<ZetherAnonAuditLink>{
+    public static FfiConverterRustBuffer<ZetherAnonAuditLink> INSTANCE = new FfiConverterTypeZetherAnonAuditLink();
+
+    public override ZetherAnonAuditLink Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonAuditLink.Label(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonAuditLink.Unlisted(
+                );
+            case 3:
+                return new ZetherAnonAuditLink.Absent(
+                );
+            case 4:
+                return new ZetherAnonAuditLink.Refused(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLink.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonAuditLink value) {
+        switch (value) {
+            case ZetherAnonAuditLink.Label variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.LabelValue);
+            case ZetherAnonAuditLink.Unlisted variant_value:
+                return 4;
+            case ZetherAnonAuditLink.Absent variant_value:
+                return 4;
+            case ZetherAnonAuditLink.Refused variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLink.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonAuditLink value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonAuditLink.Label variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.LabelValue, stream);
+                break;
+            case ZetherAnonAuditLink.Unlisted variant_value:
+                stream.WriteInt(2);
+                break;
+            case ZetherAnonAuditLink.Absent variant_value:
+                stream.WriteInt(3);
+                break;
+            case ZetherAnonAuditLink.Refused variant_value:
+                stream.WriteInt(4);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonAuditLink.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Who a verified role lets do what, as its display states it.
+/// </summary>
+internal enum ZetherAnonCustodian: int {
+    /// <summary>
+    /// the attested member alone, with its own seed
+    /// </summary>
+    Member,
+    /// <summary>
+    /// the payee of the deposit
+    /// </summary>
+    Payee,
+    /// <summary>
+    /// the `msig`, by its threshold
+    /// </summary>
+    Group,
+    /// <summary>
+    /// no one yet: the record is no deposit
+    /// </summary>
+    Nobody
+}
+
+class FfiConverterTypeZetherAnonCustodian: FfiConverterRustBuffer<ZetherAnonCustodian> {
+    public static FfiConverterTypeZetherAnonCustodian INSTANCE = new FfiConverterTypeZetherAnonCustodian();
+
+    public override ZetherAnonCustodian Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonCustodian.Member;
+            case 2: return ZetherAnonCustodian.Payee;
+            case 3: return ZetherAnonCustodian.Group;
+            case 4: return ZetherAnonCustodian.Nobody;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonCustodian.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonCustodian value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonCustodian value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonCustodian.Member: stream.WriteInt(1); break;
+            case ZetherAnonCustodian.Payee: stream.WriteInt(2); break;
+            case ZetherAnonCustodian.Group: stream.WriteInt(3); break;
+            case ZetherAnonCustodian.Nobody: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonCustodian.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version,
+/// 3 a published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+/// </summary>
+internal record ZetherAnonCustodyRecord {
+    
+    public record Deposit (
+        ZetherAnonCustodyDeposit DepositValue
+    ) : ZetherAnonCustodyRecord {}
+    
+    public record KemVersion (
+        ulong Version,
+        string KemPk,
+        string KemPkHash
+    ) : ZetherAnonCustodyRecord {}
+    
+    public record Request (
+        uint Seq,
+        ulong KemVersion,
+        string KemPkHash,
+        uint K,
+        string AK
+    ) : ZetherAnonCustodyRecord {}
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonCustodyRecord : FfiConverterRustBuffer<ZetherAnonCustodyRecord>{
+    public static FfiConverterRustBuffer<ZetherAnonCustodyRecord> INSTANCE = new FfiConverterTypeZetherAnonCustodyRecord();
+
+    public override ZetherAnonCustodyRecord Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonCustodyRecord.Deposit(
+                    FfiConverterTypeZetherAnonCustodyDeposit.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonCustodyRecord.KemVersion(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new ZetherAnonCustodyRecord.Request(
+                    FfiConverterUInt32.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterUInt32.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonCustodyRecord.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyRecord value) {
+        switch (value) {
+            case ZetherAnonCustodyRecord.Deposit variant_value:
+                return 4
+                    + FfiConverterTypeZetherAnonCustodyDeposit.INSTANCE.AllocationSize(variant_value.DepositValue);
+            case ZetherAnonCustodyRecord.KemVersion variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPk)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash);
+            case ZetherAnonCustodyRecord.Request variant_value:
+                return 4
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.Seq)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.KemVersion)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash)
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.K)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.AK);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonCustodyRecord.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonCustodyRecord value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonCustodyRecord.Deposit variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypeZetherAnonCustodyDeposit.INSTANCE.Write(variant_value.DepositValue, stream);
+                break;
+            case ZetherAnonCustodyRecord.KemVersion variant_value:
+                stream.WriteInt(2);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPk, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                break;
+            case ZetherAnonCustodyRecord.Request variant_value:
+                stream.WriteInt(3);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.Seq, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.KemVersion, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.K, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.AK, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonCustodyRecord.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// The exit a note's state names (ZAP-0078).
+/// </summary>
+internal enum ZetherAnonExit: int {
+    Ragequit,
+    Cooperative
+}
+
+class FfiConverterTypeZetherAnonExit: FfiConverterRustBuffer<ZetherAnonExit> {
+    public static FfiConverterTypeZetherAnonExit INSTANCE = new FfiConverterTypeZetherAnonExit();
+
+    public override ZetherAnonExit Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonExit.Ragequit;
+            case 2: return ZetherAnonExit.Cooperative;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonExit.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonExit value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonExit value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonExit.Ragequit: stream.WriteInt(1); break;
+            case ZetherAnonExit.Cooperative: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonExit.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Where a public-amount withdraw pays.
+/// </summary>
+internal enum ZetherAnonLeg: int {
+    /// <summary>
+    /// public units to the recipient's public balance
+    /// </summary>
+    Public,
+    /// <summary>
+    /// a credit of the recipient's Zether account
+    /// </summary>
+    Zether
+}
+
+class FfiConverterTypeZetherAnonLeg: FfiConverterRustBuffer<ZetherAnonLeg> {
+    public static FfiConverterTypeZetherAnonLeg INSTANCE = new FfiConverterTypeZetherAnonLeg();
+
+    public override ZetherAnonLeg Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonLeg.Public;
+            case 2: return ZetherAnonLeg.Zether;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonLeg.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonLeg value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonLeg value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonLeg.Public: stream.WriteInt(1); break;
+            case ZetherAnonLeg.Zether: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonLeg.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What happened to a received note of a Zether pool.
+/// </summary>
+internal enum ZetherAnonNoteChange: int {
+    /// <summary>
+    /// a delivery opened to a note of this account
+    /// </summary>
+    Received,
+    /// <summary>
+    /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+    /// </summary>
+    Revoked,
+    /// <summary>
+    /// its label left the association set, or every held list of the window
+    /// </summary>
+    Excluded
+}
+
+class FfiConverterTypeZetherAnonNoteChange: FfiConverterRustBuffer<ZetherAnonNoteChange> {
+    public static FfiConverterTypeZetherAnonNoteChange INSTANCE = new FfiConverterTypeZetherAnonNoteChange();
+
+    public override ZetherAnonNoteChange Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonNoteChange.Received;
+            case 2: return ZetherAnonNoteChange.Revoked;
+            case 3: return ZetherAnonNoteChange.Excluded;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteChange.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonNoteChange value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonNoteChange value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonNoteChange.Received: stream.WriteInt(1); break;
+            case ZetherAnonNoteChange.Revoked: stream.WriteInt(2); break;
+            case ZetherAnonNoteChange.Excluded: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteChange.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Which live note a call means.
+/// </summary>
+internal record ZetherAnonNoteRef {
+    
+    /// <summary>
+    /// [`ZetherAnonNote::root`]
+    /// </summary>
+    public record Root (
+        ulong RootValue
+    ) : ZetherAnonNoteRef {}
+    
+    /// <summary>
+    /// the only live note of a label, `0x` + 64 hex
+    /// </summary>
+    public record Label (
+        string LabelValue
+    ) : ZetherAnonNoteRef {}
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonNoteRef : FfiConverterRustBuffer<ZetherAnonNoteRef>{
+    public static FfiConverterRustBuffer<ZetherAnonNoteRef> INSTANCE = new FfiConverterTypeZetherAnonNoteRef();
+
+    public override ZetherAnonNoteRef Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonNoteRef.Root(
+                    FfiConverterUInt64.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonNoteRef.Label(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteRef.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonNoteRef value) {
+        switch (value) {
+            case ZetherAnonNoteRef.Root variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.RootValue);
+            case ZetherAnonNoteRef.Label variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.LabelValue);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteRef.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonNoteRef value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonNoteRef.Root variant_value:
+                stream.WriteInt(1);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.RootValue, stream);
+                break;
+            case ZetherAnonNoteRef.Label variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.LabelValue, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteRef.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A note's state (ZAP-0078 "Note states", the scanning row of ZAP-0077), each shown under its name.
+/// </summary>
+internal enum ZetherAnonNoteState: int {
+    /// <summary>
+    /// live, its label's exit open
+    /// </summary>
+    Spendable,
+    /// <summary>
+    /// under `NAMED_ASP`, live and at risk: a verified older root's list includes its label, a newer one omits it or is not
+    /// held; spend before newer posts push that root out (ZAP-0026)
+    /// </summary>
+    SpendableOlderRoot,
+    /// <summary>
+    /// what a full view handle shows of a note the spend handle would show spendable
+    /// </summary>
+    Watched,
+    /// <summary>
+    /// what an incoming view handle shows of a received note: it does not report the spend status, so never a balance
+    /// </summary>
+    Received,
+    /// <summary>
+    /// its label excluded (`CHAIN_DERIVED`), or in no list of the window, every one held (`NAMED_ASP`): the exit is the ragequit (ZAP-0026)
+    /// </summary>
+    Excluded,
+    /// <summary>
+    /// under `NAMED_ASP`, no held list rebuilds a root of the ring for its label (ZAP-0026; Task 8's lists)
+    /// </summary>
+    NoVerifiedWitness,
+    /// <summary>
+    /// under `CREATOR`, received: revocable by the label's depositor until withdrawn (ZAP-0033)
+    /// </summary>
+    Revocable,
+    /// <summary>
+    /// received under `LINEAGE`, its label excluded (ZAP-0046) or the tree full (ZAP-0069): the ragequit pays the
+    /// depositor's line, the cooperative exit
+    /// </summary>
+    LockedForAnotherOwner,
+    /// <summary>
+    /// a deposit for another owner (ZAP-0053 "An outgoing deposit")
+    /// </summary>
+    Outgoing,
+    /// <summary>
+    /// a group UA's deposit this seed neither rebuilds nor holds a record of: never counted (ZAP-0053)
+    /// </summary>
+    Unattributed,
+    /// <summary>
+    /// own or outgoing, undetermined: the handle lacks the value for the leaf comparison (ZAP-0053)
+    /// </summary>
+    Undetermined,
+    /// <summary>
+    /// under `CREATOR`, the successor of a spend whose change took another seed's `ρ′_free` (ZAP-0053 (2))
+    /// </summary>
+    NotFollowed,
+    /// <summary>
+    /// its nullifier not yet compared with every spend record from its floor, or the change of the line's last spend not
+    /// yet settled (ZAP-0078's Change of 2026-12-22; L3 Task 22's `waiting`), or the record of its spend does not read (the
+    /// Change of 2026-12-27: one name for each); no live value is shown
+    /// </summary>
+    Waiting,
+    /// <summary>
+    /// under `CREATOR`, a delivered note whose leaf carries `passed = 0` (ZAP-0033)
+    /// </summary>
+    Unpassed
+}
+
+class FfiConverterTypeZetherAnonNoteState: FfiConverterRustBuffer<ZetherAnonNoteState> {
+    public static FfiConverterTypeZetherAnonNoteState INSTANCE = new FfiConverterTypeZetherAnonNoteState();
+
+    public override ZetherAnonNoteState Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonNoteState.Spendable;
+            case 2: return ZetherAnonNoteState.SpendableOlderRoot;
+            case 3: return ZetherAnonNoteState.Watched;
+            case 4: return ZetherAnonNoteState.Received;
+            case 5: return ZetherAnonNoteState.Excluded;
+            case 6: return ZetherAnonNoteState.NoVerifiedWitness;
+            case 7: return ZetherAnonNoteState.Revocable;
+            case 8: return ZetherAnonNoteState.LockedForAnotherOwner;
+            case 9: return ZetherAnonNoteState.Outgoing;
+            case 10: return ZetherAnonNoteState.Unattributed;
+            case 11: return ZetherAnonNoteState.Undetermined;
+            case 12: return ZetherAnonNoteState.NotFollowed;
+            case 13: return ZetherAnonNoteState.Waiting;
+            case 14: return ZetherAnonNoteState.Unpassed;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteState.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonNoteState value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonNoteState value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonNoteState.Spendable: stream.WriteInt(1); break;
+            case ZetherAnonNoteState.SpendableOlderRoot: stream.WriteInt(2); break;
+            case ZetherAnonNoteState.Watched: stream.WriteInt(3); break;
+            case ZetherAnonNoteState.Received: stream.WriteInt(4); break;
+            case ZetherAnonNoteState.Excluded: stream.WriteInt(5); break;
+            case ZetherAnonNoteState.NoVerifiedWitness: stream.WriteInt(6); break;
+            case ZetherAnonNoteState.Revocable: stream.WriteInt(7); break;
+            case ZetherAnonNoteState.LockedForAnotherOwner: stream.WriteInt(8); break;
+            case ZetherAnonNoteState.Outgoing: stream.WriteInt(9); break;
+            case ZetherAnonNoteState.Unattributed: stream.WriteInt(10); break;
+            case ZetherAnonNoteState.Undetermined: stream.WriteInt(11); break;
+            case ZetherAnonNoteState.NotFollowed: stream.WriteInt(12); break;
+            case ZetherAnonNoteState.Waiting: stream.WriteInt(13); break;
+            case ZetherAnonNoteState.Unpassed: stream.WriteInt(14); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonNoteState.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A sent envelope, opened again by its payer.
+/// </summary>
+internal record ZetherAnonTaxReference {
+    
+    /// <summary>
+    /// the payment has none
+    /// </summary>
+    public record NoEnvelope: ZetherAnonTaxReference {}
+    
+    
+    /// <summary>
+    /// it does not open again: its recipient's key of that version was not read, or is another
+    /// </summary>
+    public record Unavailable: ZetherAnonTaxReference {}
+    
+    
+    public record Opened (
+        InvoiceReference Reference
+    ) : ZetherAnonTaxReference {}
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonTaxReference : FfiConverterRustBuffer<ZetherAnonTaxReference>{
+    public static FfiConverterRustBuffer<ZetherAnonTaxReference> INSTANCE = new FfiConverterTypeZetherAnonTaxReference();
+
+    public override ZetherAnonTaxReference Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonTaxReference.NoEnvelope(
+                );
+            case 2:
+                return new ZetherAnonTaxReference.Unavailable(
+                );
+            case 3:
+                return new ZetherAnonTaxReference.Opened(
+                    FfiConverterTypeInvoiceReference.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonTaxReference.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonTaxReference value) {
+        switch (value) {
+            case ZetherAnonTaxReference.NoEnvelope variant_value:
+                return 4;
+            case ZetherAnonTaxReference.Unavailable variant_value:
+                return 4;
+            case ZetherAnonTaxReference.Opened variant_value:
+                return 4
+                    + FfiConverterTypeInvoiceReference.INSTANCE.AllocationSize(variant_value.Reference);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonTaxReference.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonTaxReference value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonTaxReference.NoEnvelope variant_value:
+                stream.WriteInt(1);
+                break;
+            case ZetherAnonTaxReference.Unavailable variant_value:
+                stream.WriteInt(2);
+                break;
+            case ZetherAnonTaxReference.Opened variant_value:
+                stream.WriteInt(3);
+                FfiConverterTypeInvoiceReference.INSTANCE.Write(variant_value.Reference, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonTaxReference.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A view key's tier (ZAP-0087).
+/// </summary>
+internal enum ZetherAnonTier: int {
+    /// <summary>
+    /// every note and spend, watched
+    /// </summary>
+    Full,
+    /// <summary>
+    /// the received notes alone, every version's or one version's
+    /// </summary>
+    Incoming
+}
+
+class FfiConverterTypeZetherAnonTier: FfiConverterRustBuffer<ZetherAnonTier> {
+    public static FfiConverterTypeZetherAnonTier INSTANCE = new FfiConverterTypeZetherAnonTier();
+
+    public override ZetherAnonTier Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAnonTier.Full;
+            case 2: return ZetherAnonTier.Incoming;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonTier.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonTier value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAnonTier value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonTier.Full: stream.WriteInt(1); break;
+            case ZetherAnonTier.Incoming: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonTier.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What a listed version is for this wallet.
+/// </summary>
+internal record ZetherAnonVersionUse {
+    
+    /// <summary>
+    /// to this token of the chain; `point` the block its key landed at (absent when the logs are not served) and `earlier`
+    /// the shared versions listed before it, under which the token may have received: display data alone
+    /// </summary>
+    public record Dedicated (
+        string Token,
+        ulong? Point,
+        ulong[] Earlier
+    ) : ZetherAnonVersionUse {}
+    
+    /// <summary>
+    /// to a token of another chain alone
+    /// </summary>
+    public record DedicatedElsewhere: ZetherAnonVersionUse {}
+    
+    
+    /// <summary>
+    /// every token no dedication names
+    /// </summary>
+    public record Shared: ZetherAnonVersionUse {}
+    
+    
+    /// <summary>
+    /// not confirmed here
+    /// </summary>
+    public record Unconfirmed: ZetherAnonVersionUse {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAnonVersionUse : FfiConverterRustBuffer<ZetherAnonVersionUse>{
+    public static FfiConverterRustBuffer<ZetherAnonVersionUse> INSTANCE = new FfiConverterTypeZetherAnonVersionUse();
+
+    public override ZetherAnonVersionUse Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAnonVersionUse.Dedicated(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+                    FfiConverterSequenceUInt64.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAnonVersionUse.DedicatedElsewhere(
+                );
+            case 3:
+                return new ZetherAnonVersionUse.Shared(
+                );
+            case 4:
+                return new ZetherAnonVersionUse.Unconfirmed(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonVersionUse.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAnonVersionUse value) {
+        switch (value) {
+            case ZetherAnonVersionUse.Dedicated variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Token)
+                    + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(variant_value.Point)
+                    + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(variant_value.Earlier);
+            case ZetherAnonVersionUse.DedicatedElsewhere variant_value:
+                return 4;
+            case ZetherAnonVersionUse.Shared variant_value:
+                return 4;
+            case ZetherAnonVersionUse.Unconfirmed variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonVersionUse.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAnonVersionUse value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAnonVersionUse.Dedicated variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Token, stream);
+                FfiConverterOptionalUInt64.INSTANCE.Write(variant_value.Point, stream);
+                FfiConverterSequenceUInt64.INSTANCE.Write(variant_value.Earlier, stream);
+                break;
+            case ZetherAnonVersionUse.DedicatedElsewhere variant_value:
+                stream.WriteInt(2);
+                break;
+            case ZetherAnonVersionUse.Shared variant_value:
+                stream.WriteInt(3);
+                break;
+            case ZetherAnonVersionUse.Unconfirmed variant_value:
+                stream.WriteInt(4);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAnonVersionUse.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What an entry is.
+/// </summary>
+internal enum ZetherAuditEntry: int {
+    /// <summary>
+    /// a transfer in the single format
+    /// </summary>
+    Single,
+    /// <summary>
+    /// a transfer in the format of several recipients, decoys among them
+    /// </summary>
+    Multi,
+    /// <summary>
+    /// a payment with tax
+    /// </summary>
+    Taxed
+}
+
+class FfiConverterTypeZetherAuditEntry: FfiConverterRustBuffer<ZetherAuditEntry> {
+    public static FfiConverterTypeZetherAuditEntry INSTANCE = new FfiConverterTypeZetherAuditEntry();
+
+    public override ZetherAuditEntry Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAuditEntry.Single;
+            case 2: return ZetherAuditEntry.Multi;
+            case 3: return ZetherAuditEntry.Taxed;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditEntry.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAuditEntry value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAuditEntry value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAuditEntry.Single: stream.WriteInt(1); break;
+            case ZetherAuditEntry.Multi: stream.WriteInt(2); break;
+            case ZetherAuditEntry.Taxed: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditEntry.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// The line of the token's auditors an entry was made to.
+/// </summary>
+internal record ZetherAuditLine {
+    
+    /// <summary>
+    /// the token's shared auditor of this epoch
+    /// </summary>
+    public record Shared (
+        ulong Epoch
+    ) : ZetherAuditLine {}
+    
+    /// <summary>
+    /// an entry of the token's auditor list
+    /// </summary>
+    public record Listed: ZetherAuditLine {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAuditLine : FfiConverterRustBuffer<ZetherAuditLine>{
+    public static FfiConverterRustBuffer<ZetherAuditLine> INSTANCE = new FfiConverterTypeZetherAuditLine();
+
+    public override ZetherAuditLine Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAuditLine.Shared(
+                    FfiConverterUInt64.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAuditLine.Listed(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditLine.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAuditLine value) {
+        switch (value) {
+            case ZetherAuditLine.Shared variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Epoch);
+            case ZetherAuditLine.Listed variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditLine.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAuditLine value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAuditLine.Shared variant_value:
+                stream.WriteInt(1);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Epoch, stream);
+                break;
+            case ZetherAuditLine.Listed variant_value:
+                stream.WriteInt(2);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditLine.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Who a leg pays.
+/// </summary>
+internal record ZetherAuditPaid {
+    
+    /// <summary>
+    /// the account of the key the leg is stored under
+    /// </summary>
+    public record Account (
+        string Ua
+    ) : ZetherAuditPaid {}
+    
+    /// <summary>
+    /// the token's pool, by a hidden deposit: its key is no account's
+    /// </summary>
+    public record Pool: ZetherAuditPaid {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeZetherAuditPaid : FfiConverterRustBuffer<ZetherAuditPaid>{
+    public static FfiConverterRustBuffer<ZetherAuditPaid> INSTANCE = new FfiConverterTypeZetherAuditPaid();
+
+    public override ZetherAuditPaid Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ZetherAuditPaid.Account(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ZetherAuditPaid.Pool(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditPaid.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAuditPaid value) {
+        switch (value) {
+            case ZetherAuditPaid.Account variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Ua);
+            case ZetherAuditPaid.Pool variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditPaid.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ZetherAuditPaid value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAuditPaid.Account variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Ua, stream);
+                break;
+            case ZetherAuditPaid.Pool variant_value:
+                stream.WriteInt(2);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditPaid.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
 /// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
 /// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
@@ -50877,6 +60151,37 @@ class FfiConverterOptionalByteArray: FfiConverterRustBuffer<byte[]?> {
 
 
 
+class FfiConverterOptionalTypeAnonReceive: FfiConverterRustBuffer<AnonReceive?> {
+    public static FfiConverterOptionalTypeAnonReceive INSTANCE = new FfiConverterOptionalTypeAnonReceive();
+
+    public override AnonReceive? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeAnonReceive.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AnonReceive? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeAnonReceive.INSTANCE.AllocationSize((AnonReceive)value);
+        }
+    }
+
+    public override void Write(AnonReceive? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeAnonReceive.INSTANCE.Write((AnonReceive)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuffer<ForeignAuthenticator?> {
     public static FfiConverterOptionalTypeForeignAuthenticator INSTANCE = new FfiConverterOptionalTypeForeignAuthenticator();
 
@@ -51001,6 +60306,130 @@ class FfiConverterOptionalTypeSecretBytes: FfiConverterRustBuffer<SecretBytes?> 
 
 
 
+class FfiConverterOptionalTypeZetherAnonViewKey: FfiConverterRustBuffer<ZetherAnonViewKey?> {
+    public static FfiConverterOptionalTypeZetherAnonViewKey INSTANCE = new FfiConverterOptionalTypeZetherAnonViewKey();
+
+    public override ZetherAnonViewKey? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonViewKey.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonViewKey? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonViewKey.INSTANCE.AllocationSize((ZetherAnonViewKey)value);
+        }
+    }
+
+    public override void Write(ZetherAnonViewKey? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonViewKey.INSTANCE.Write((ZetherAnonViewKey)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeAnonPayeeTerms: FfiConverterRustBuffer<AnonPayeeTerms?> {
+    public static FfiConverterOptionalTypeAnonPayeeTerms INSTANCE = new FfiConverterOptionalTypeAnonPayeeTerms();
+
+    public override AnonPayeeTerms? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeAnonPayeeTerms.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AnonPayeeTerms? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeAnonPayeeTerms.INSTANCE.AllocationSize((AnonPayeeTerms)value);
+        }
+    }
+
+    public override void Write(AnonPayeeTerms? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeAnonPayeeTerms.INSTANCE.Write((AnonPayeeTerms)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeAnonReceived: FfiConverterRustBuffer<AnonReceived?> {
+    public static FfiConverterOptionalTypeAnonReceived INSTANCE = new FfiConverterOptionalTypeAnonReceived();
+
+    public override AnonReceived? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeAnonReceived.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AnonReceived? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeAnonReceived.INSTANCE.AllocationSize((AnonReceived)value);
+        }
+    }
+
+    public override void Write(AnonReceived? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeAnonReceived.INSTANCE.Write((AnonReceived)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmImportedResign: FfiConverterRustBuffer<ConfirmImportedResign?> {
+    public static FfiConverterOptionalTypeConfirmImportedResign INSTANCE = new FfiConverterOptionalTypeConfirmImportedResign();
+
+    public override ConfirmImportedResign? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmImportedResign.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmImportedResign? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmImportedResign.INSTANCE.AllocationSize((ConfirmImportedResign)value);
+        }
+    }
+
+    public override void Write(ConfirmImportedResign? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmImportedResign.INSTANCE.Write((ConfirmImportedResign)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds?> {
     public static FfiConverterOptionalTypeConfirmMigratedSeeds INSTANCE = new FfiConverterOptionalTypeConfirmMigratedSeeds();
 
@@ -51025,6 +60454,37 @@ class FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<Confi
         } else {
             stream.WriteByte(1);
             FfiConverterTypeConfirmMigratedSeeds.INSTANCE.Write((ConfirmMigratedSeeds)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmPayerLink: FfiConverterRustBuffer<ConfirmPayerLink?> {
+    public static FfiConverterOptionalTypeConfirmPayerLink INSTANCE = new FfiConverterOptionalTypeConfirmPayerLink();
+
+    public override ConfirmPayerLink? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmPayerLink.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmPayerLink? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmPayerLink.INSTANCE.AllocationSize((ConfirmPayerLink)value);
+        }
+    }
+
+    public override void Write(ConfirmPayerLink? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmPayerLink.INSTANCE.Write((ConfirmPayerLink)value, stream);
         }
     }
 }
@@ -51714,6 +61174,192 @@ class FfiConverterOptionalTypeWebAuthnArgs: FfiConverterRustBuffer<WebAuthnArgs?
 
 
 
+class FfiConverterOptionalTypeZetherAnonAspLists: FfiConverterRustBuffer<ZetherAnonAspLists?> {
+    public static FfiConverterOptionalTypeZetherAnonAspLists INSTANCE = new FfiConverterOptionalTypeZetherAnonAspLists();
+
+    public override ZetherAnonAspLists? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonAspLists.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonAspLists? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonAspLists.INSTANCE.AllocationSize((ZetherAnonAspLists)value);
+        }
+    }
+
+    public override void Write(ZetherAnonAspLists? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonAspLists.INSTANCE.Write((ZetherAnonAspLists)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAnonCustodyAttestation: FfiConverterRustBuffer<ZetherAnonCustodyAttestation?> {
+    public static FfiConverterOptionalTypeZetherAnonCustodyAttestation INSTANCE = new FfiConverterOptionalTypeZetherAnonCustodyAttestation();
+
+    public override ZetherAnonCustodyAttestation? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonCustodyAttestation? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize((ZetherAnonCustodyAttestation)value);
+        }
+    }
+
+    public override void Write(ZetherAnonCustodyAttestation? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonCustodyAttestation.INSTANCE.Write((ZetherAnonCustodyAttestation)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAnonGroupDeposit: FfiConverterRustBuffer<ZetherAnonGroupDeposit?> {
+    public static FfiConverterOptionalTypeZetherAnonGroupDeposit INSTANCE = new FfiConverterOptionalTypeZetherAnonGroupDeposit();
+
+    public override ZetherAnonGroupDeposit? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonGroupDeposit? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.AllocationSize((ZetherAnonGroupDeposit)value);
+        }
+    }
+
+    public override void Write(ZetherAnonGroupDeposit? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonGroupDeposit.INSTANCE.Write((ZetherAnonGroupDeposit)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAnonRelayer: FfiConverterRustBuffer<ZetherAnonRelayer?> {
+    public static FfiConverterOptionalTypeZetherAnonRelayer INSTANCE = new FfiConverterOptionalTypeZetherAnonRelayer();
+
+    public override ZetherAnonRelayer? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonRelayer.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonRelayer? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonRelayer.INSTANCE.AllocationSize((ZetherAnonRelayer)value);
+        }
+    }
+
+    public override void Write(ZetherAnonRelayer? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonRelayer.INSTANCE.Write((ZetherAnonRelayer)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxDetail?> {
+    public static FfiConverterOptionalTypeZetherAnonTaxDetail INSTANCE = new FfiConverterOptionalTypeZetherAnonTaxDetail();
+
+    public override ZetherAnonTaxDetail? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonTaxDetail.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonTaxDetail? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonTaxDetail.INSTANCE.AllocationSize((ZetherAnonTaxDetail)value);
+        }
+    }
+
+    public override void Write(ZetherAnonTaxDetail? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonTaxDetail.INSTANCE.Write((ZetherAnonTaxDetail)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAuditTax: FfiConverterRustBuffer<ZetherAuditTax?> {
+    public static FfiConverterOptionalTypeZetherAuditTax INSTANCE = new FfiConverterOptionalTypeZetherAuditTax();
+
+    public override ZetherAuditTax? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAuditTax.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAuditTax? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAuditTax.INSTANCE.AllocationSize((ZetherAuditTax)value);
+        }
+    }
+
+    public override void Write(ZetherAuditTax? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAuditTax.INSTANCE.Write((ZetherAuditTax)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeZetherHiddenFee: FfiConverterRustBuffer<ZetherHiddenFee?> {
     public static FfiConverterOptionalTypeZetherHiddenFee INSTANCE = new FfiConverterOptionalTypeZetherHiddenFee();
 
@@ -51738,6 +61384,68 @@ class FfiConverterOptionalTypeZetherHiddenFee: FfiConverterRustBuffer<ZetherHidd
         } else {
             stream.WriteByte(1);
             FfiConverterTypeZetherHiddenFee.INSTANCE.Write((ZetherHiddenFee)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherPoolRelease: FfiConverterRustBuffer<ZetherPoolRelease?> {
+    public static FfiConverterOptionalTypeZetherPoolRelease INSTANCE = new FfiConverterOptionalTypeZetherPoolRelease();
+
+    public override ZetherPoolRelease? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherPoolRelease.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherPoolRelease? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherPoolRelease.INSTANCE.AllocationSize((ZetherPoolRelease)value);
+        }
+    }
+
+    public override void Write(ZetherPoolRelease? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherPoolRelease.INSTANCE.Write((ZetherPoolRelease)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeAnonPayee: FfiConverterRustBuffer<AnonPayee?> {
+    public static FfiConverterOptionalTypeAnonPayee INSTANCE = new FfiConverterOptionalTypeAnonPayee();
+
+    public override AnonPayee? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeAnonPayee.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AnonPayee? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeAnonPayee.INSTANCE.AllocationSize((AnonPayee)value);
+        }
+    }
+
+    public override void Write(AnonPayee? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeAnonPayee.INSTANCE.Write((AnonPayee)value, stream);
         }
     }
 }
@@ -52086,6 +61794,37 @@ class FfiConverterOptionalTypeTaxChoice: FfiConverterRustBuffer<TaxChoice?> {
 
 
 
+class FfiConverterOptionalTypeZetherAnonExit: FfiConverterRustBuffer<ZetherAnonExit?> {
+    public static FfiConverterOptionalTypeZetherAnonExit INSTANCE = new FfiConverterOptionalTypeZetherAnonExit();
+
+    public override ZetherAnonExit? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAnonExit.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAnonExit? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAnonExit.INSTANCE.AllocationSize((ZetherAnonExit)value);
+        }
+    }
+
+    public override void Write(ZetherAnonExit? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAnonExit.INSTANCE.Write((ZetherAnonExit)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
     public static FfiConverterOptionalTypeZetherAuditorChoice INSTANCE = new FfiConverterOptionalTypeZetherAuditorChoice();
 
@@ -52141,6 +61880,68 @@ class FfiConverterOptionalTypeZetherAuditorOf: FfiConverterRustBuffer<ZetherAudi
         } else {
             stream.WriteByte(1);
             FfiConverterTypeZetherAuditorOf.INSTANCE.Write((ZetherAuditorOf)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalSequenceUInt64: FfiConverterRustBuffer<ulong[]?> {
+    public static FfiConverterOptionalSequenceUInt64 INSTANCE = new FfiConverterOptionalSequenceUInt64();
+
+    public override ulong[]? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterSequenceUInt64.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ulong[]? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterSequenceUInt64.INSTANCE.AllocationSize((ulong[])value);
+        }
+    }
+
+    public override void Write(ulong[]? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterSequenceUInt64.INSTANCE.Write((ulong[])value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalSequenceTypeAnonDedication: FfiConverterRustBuffer<AnonDedication[]?> {
+    public static FfiConverterOptionalSequenceTypeAnonDedication INSTANCE = new FfiConverterOptionalSequenceTypeAnonDedication();
+
+    public override AnonDedication[]? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterSequenceTypeAnonDedication.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AnonDedication[]? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterSequenceTypeAnonDedication.INSTANCE.AllocationSize((AnonDedication[])value);
+        }
+    }
+
+    public override void Write(AnonDedication[]? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterSequenceTypeAnonDedication.INSTANCE.Write((AnonDedication[])value, stream);
         }
     }
 }
@@ -52571,6 +62372,52 @@ class FfiConverterSequenceTypeAnonDedication: FfiConverterRustBuffer<AnonDedicat
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeAnonDedication.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeAnonOwed: FfiConverterRustBuffer<AnonOwed[]> {
+    public static FfiConverterSequenceTypeAnonOwed INSTANCE = new FfiConverterSequenceTypeAnonOwed();
+
+    public override AnonOwed[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new AnonOwed[length];
+        var readFn = FfiConverterTypeAnonOwed.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(AnonOwed[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeAnonOwed.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(AnonOwed[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeAnonOwed.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -54464,6 +64311,466 @@ class FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer<UserProfil
 
 
 
+class FfiConverterSequenceTypeZetherAnonAttempt: FfiConverterRustBuffer<ZetherAnonAttempt[]> {
+    public static FfiConverterSequenceTypeZetherAnonAttempt INSTANCE = new FfiConverterSequenceTypeZetherAnonAttempt();
+
+    public override ZetherAnonAttempt[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonAttempt[length];
+        var readFn = FfiConverterTypeZetherAnonAttempt.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonAttempt[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonAttempt.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonAttempt[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonAttempt.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonAuditDeposit: FfiConverterRustBuffer<ZetherAnonAuditDeposit[]> {
+    public static FfiConverterSequenceTypeZetherAnonAuditDeposit INSTANCE = new FfiConverterSequenceTypeZetherAnonAuditDeposit();
+
+    public override ZetherAnonAuditDeposit[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonAuditDeposit[length];
+        var readFn = FfiConverterTypeZetherAnonAuditDeposit.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonAuditDeposit[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonAuditDeposit.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonAuditDeposit[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonAuditDeposit.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonAuditSpend: FfiConverterRustBuffer<ZetherAnonAuditSpend[]> {
+    public static FfiConverterSequenceTypeZetherAnonAuditSpend INSTANCE = new FfiConverterSequenceTypeZetherAnonAuditSpend();
+
+    public override ZetherAnonAuditSpend[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonAuditSpend[length];
+        var readFn = FfiConverterTypeZetherAnonAuditSpend.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonAuditSpend[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonAuditSpend.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonAuditSpend[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonAuditSpend.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonCredit: FfiConverterRustBuffer<ZetherAnonCredit[]> {
+    public static FfiConverterSequenceTypeZetherAnonCredit INSTANCE = new FfiConverterSequenceTypeZetherAnonCredit();
+
+    public override ZetherAnonCredit[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonCredit[length];
+        var readFn = FfiConverterTypeZetherAnonCredit.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonCredit[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonCredit.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonCredit[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonCredit.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonNote: FfiConverterRustBuffer<ZetherAnonNote[]> {
+    public static FfiConverterSequenceTypeZetherAnonNote INSTANCE = new FfiConverterSequenceTypeZetherAnonNote();
+
+    public override ZetherAnonNote[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonNote[length];
+        var readFn = FfiConverterTypeZetherAnonNote.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonNote[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonNote.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonNote[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonNote.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonRelayer: FfiConverterRustBuffer<ZetherAnonRelayer[]> {
+    public static FfiConverterSequenceTypeZetherAnonRelayer INSTANCE = new FfiConverterSequenceTypeZetherAnonRelayer();
+
+    public override ZetherAnonRelayer[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonRelayer[length];
+        var readFn = FfiConverterTypeZetherAnonRelayer.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonRelayer[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonRelayer.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonRelayer[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonRelayer.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxCredit[]> {
+    public static FfiConverterSequenceTypeZetherAnonTaxCredit INSTANCE = new FfiConverterSequenceTypeZetherAnonTaxCredit();
+
+    public override ZetherAnonTaxCredit[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonTaxCredit[length];
+        var readFn = FfiConverterTypeZetherAnonTaxCredit.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonTaxCredit[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonTaxCredit.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonTaxCredit[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonTaxCredit.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonTaxPayment: FfiConverterRustBuffer<ZetherAnonTaxPayment[]> {
+    public static FfiConverterSequenceTypeZetherAnonTaxPayment INSTANCE = new FfiConverterSequenceTypeZetherAnonTaxPayment();
+
+    public override ZetherAnonTaxPayment[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonTaxPayment[length];
+        var readFn = FfiConverterTypeZetherAnonTaxPayment.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonTaxPayment[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonTaxPayment.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonTaxPayment[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonTaxPayment.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAnonVersion: FfiConverterRustBuffer<ZetherAnonVersion[]> {
+    public static FfiConverterSequenceTypeZetherAnonVersion INSTANCE = new FfiConverterSequenceTypeZetherAnonVersion();
+
+    public override ZetherAnonVersion[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonVersion[length];
+        var readFn = FfiConverterTypeZetherAnonVersion.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonVersion[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonVersion.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonVersion[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonVersion.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherAuditLeg: FfiConverterRustBuffer<ZetherAuditLeg[]> {
+    public static FfiConverterSequenceTypeZetherAuditLeg INSTANCE = new FfiConverterSequenceTypeZetherAuditLeg();
+
+    public override ZetherAuditLeg[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAuditLeg[length];
+        var readFn = FfiConverterTypeZetherAuditLeg.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAuditLeg[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAuditLeg.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAuditLeg[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAuditLeg.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<ZetherLeg[]> {
     public static FfiConverterSequenceTypeZetherLeg INSTANCE = new FfiConverterSequenceTypeZetherLeg();
 
@@ -54503,6 +64810,52 @@ class FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<ZetherLeg[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeZetherLeg.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherPaymentAuditor: FfiConverterRustBuffer<ZetherPaymentAuditor[]> {
+    public static FfiConverterSequenceTypeZetherPaymentAuditor INSTANCE = new FfiConverterSequenceTypeZetherPaymentAuditor();
+
+    public override ZetherPaymentAuditor[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherPaymentAuditor[length];
+        var readFn = FfiConverterTypeZetherPaymentAuditor.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherPaymentAuditor[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherPaymentAuditor.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherPaymentAuditor[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherPaymentAuditor.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -54687,6 +65040,98 @@ class FfiConverterSequenceTypeAccountRow: FfiConverterRustBuffer<AccountRow[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeAccountRow.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeAnonReceiveStep: FfiConverterRustBuffer<AnonReceiveStep[]> {
+    public static FfiConverterSequenceTypeAnonReceiveStep INSTANCE = new FfiConverterSequenceTypeAnonReceiveStep();
+
+    public override AnonReceiveStep[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new AnonReceiveStep[length];
+        var readFn = FfiConverterTypeAnonReceiveStep.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(AnonReceiveStep[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeAnonReceiveStep.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(AnonReceiveStep[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeAnonReceiveStep.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeAnonReceiveTerm: FfiConverterRustBuffer<AnonReceiveTerm[]> {
+    public static FfiConverterSequenceTypeAnonReceiveTerm INSTANCE = new FfiConverterSequenceTypeAnonReceiveTerm();
+
+    public override AnonReceiveTerm[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new AnonReceiveTerm[length];
+        var readFn = FfiConverterTypeAnonReceiveTerm.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(AnonReceiveTerm[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeAnonReceiveTerm.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(AnonReceiveTerm[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeAnonReceiveTerm.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -54970,6 +65415,52 @@ class FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<MsigSlot[]> {
 
 
 
+class FfiConverterSequenceTypeZetherAnonAuditLeg: FfiConverterRustBuffer<ZetherAnonAuditLeg[]> {
+    public static FfiConverterSequenceTypeZetherAnonAuditLeg INSTANCE = new FfiConverterSequenceTypeZetherAnonAuditLeg();
+
+    public override ZetherAnonAuditLeg[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherAnonAuditLeg[length];
+        var readFn = FfiConverterTypeZetherAnonAuditLeg.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherAnonAuditLeg[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherAnonAuditLeg.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherAnonAuditLeg[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherAnonAuditLeg.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer<Dictionary<string, ChainSettings>> {
     public static FfiConverterDictionaryStringTypeChainSettings INSTANCE = new FfiConverterDictionaryStringTypeChainSettings();
 
@@ -55017,6 +65508,26 @@ class FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer<Dict
         }
     }
 }
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
 
 
 
