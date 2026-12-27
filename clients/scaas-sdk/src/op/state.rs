@@ -183,7 +183,7 @@ impl Row {
     }
 
     /// The attempts of one payment this row is one of ([`super::rebuild`]).
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn group(&self) -> Option<&str> {
         self.attempt.as_ref().map(|a| a.group.as_str())
     }

@@ -180,7 +180,8 @@
 #                          the Zether pool's cells (Zether anonymity L4): cargo test and cargo clippy --all-targets -- -D warnings with
 #                          <the same>,zether-anon, and with <the same>,zether-anon,user-profile,test-hooks;
 #                          cargo test --locked --no-fail-fast --lib with <the same>,zether-anon,vectors; Zether without PQZ: cargo clippy --locked --all-targets
-#                          -- -D warnings with <the same without pqz, its set and pqchat-records>, with and without zether-anon; cargo clippy --locked
+#                          -- -D warnings with <the same without pqz, its set and pqchat-records>, with and without zether-anon; PQZ without
+#                          Zether: the same clippy with <the same without zether>; cargo clippy --locked
 #                          --all-targets -- -D warnings and cargo test --locked --no-fail-fast --lib with <the same>,substrate;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
@@ -2500,6 +2501,10 @@ jobs:
           Z=vault,account,wallet,zether,dex,admin,classical-roots,app-core,near,algorand,cosmos,aptos,solana,soroban,sui,ton
           cargo clippy --locked --all-targets --features "$Z,zether-anon" -- -D warnings
           cargo clippy --locked --all-targets --features "$Z" -- -D warnings
+      - name: PQZ without Zether
+        run: |
+          Q=vault,account,wallet,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+          cargo clippy --locked --all-targets --features "$Q" -- -D warnings
       - name: Substrate beside every other feature
         run: |
           P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton

@@ -14,6 +14,7 @@
 mod fake_chain;
 
 use super::*;
+use crate::op::unhex;
 use crate::vault::{ImportKey, ImportWords, MemoryStore};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
 use fake_chain::{fake, serve, CHAIN_ID};
