@@ -234,6 +234,9 @@ interface ISCaaSDex {
     ///         leg's verify could not get its cap) does the same (CTR-DEX-0026).
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
     error UAVerifyGas();
+    /// @notice `SigCheck`'s, raised in the governance module: an admin or holder that is an EIP-7702 designator (owner ruling
+    ///         2026-10-30, D2).
+    error CallerDelegated(address caller);
     /// @notice A path (a) interaction failed (CTR-DEX-0020): its position, target and at most 256 bytes of its revert
     ///         data, so a target cannot forge `SigCheckGasStarved` / `UAVerifyGas` or return a bomb.
     error InteractionFailed(uint256 index, address target, bytes reason);

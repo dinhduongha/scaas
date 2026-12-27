@@ -121,13 +121,19 @@ pub(crate) struct Typed {
     pub pool: std::sync::OnceLock<super::row::PoolRow>,
     /// the operations its account's were compared with at the prepare (OPL-0005): `submit` refuses one committed since
     pub seen: Vec<String>,
+    /// the same of a PQZ pool's entry
+    #[cfg(feature = "pqz")]
+    pub pqz_pool: std::sync::OnceLock<super::row::pqz::PoolRow>,
+    /// what a PQZ pool's deposit for another owner seals into the store at `submit`; unset on every other
+    #[cfg(feature = "pqz")]
+    pub pqz_keep: std::sync::OnceLock<crate::confidential::pqz_pool::public::Keep>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
     /// of a taxed payment: what `submit` checks and writes in one step with its row
     pub paying: std::sync::OnceLock<super::state::Paying>,
     /// the checked call of `ua-rs` that signs a pool entry, made at `submit` (OPL §4 step 6): its name and body; unset where
     /// `signed` is the signature
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub signs: std::sync::OnceLock<(&'static str, zeroize::Zeroizing<Vec<u8>>)>,
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
@@ -344,6 +350,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    // PPX-0040: the taxed step B from a PQZ pool note
+    ("mtxPoolPayWithTax", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
@@ -354,13 +362,18 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["zether"]),
-    ("mtxPoolDepositPublic", &["zether"]),
+    ("mtxPoolDepositPublic", &["pqz", "zether"]),
+    ("mtxPoolDepositComplete", &["pqz"]),
     ("mtxPoolDepositHidden", &["pqz", "zether"]),
+    ("mtxPoolLink", &["pqz"]),
     ("mtxPoolPayWithTax", &["zether"]),
-    ("mtxPoolRagequit", &["zether"]),
+    ("mtxPoolPostAspRoot", &["pqz"]),
+    ("mtxPoolRagequit", &["pqz", "zether"]),
     ("mtxPoolSetAspRoot", &["zether"]),
-    ("mtxPoolWithdraw", &["zether"]),
-    ("mtxPoolWithdrawHidden", &["zether"]),
+    ("mtxPoolWithdraw", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHidden", &["pqz", "zether"]),
+    ("mtxPoolWithdrawStepA", &["pqz"]),
+    ("mtxPoolWithdrawStepB", &["pqz"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -427,12 +440,17 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPayWithTax",
     "mtxPoolDepositHidden",
     "mtxConfidentialPayWithTax",
+    "mtxPoolDepositComplete",
     "mtxPoolDepositPublic",
+    "mtxPoolLink",
     "mtxPoolPayWithTax",
+    "mtxPoolPostAspRoot",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
     "mtxPoolWithdraw",
     "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawStepB",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",
@@ -518,14 +536,19 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
     Ok(())
 }
 
-/// The entry of a statement struct that no key signs (the pool's withdraws, ZAP-0084: their proof is the authority).
-pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
-    #[cfg(feature = "zether-anon")]
-    return scaas_ua::wallet::entries::unsigned_rows()
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+fn unsigned_row(name: &str) -> Option<scaas_ua::wallet::entries::UnsignedRow> {
+    scaas_ua::wallet::entries::unsigned_rows()
         .into_iter()
         .find(|r| r.name == name)
-        .map(|r| r.entry);
-    #[cfg(not(feature = "zether-anon"))]
+}
+
+/// The entry of a struct that is an argument of its call, never an envelope: one no key signs (the Zether pool's withdraws,
+/// ZAP-0084: their proof is the authority), every direct entry of the PQZ pool (PQP-0124).
+pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    return unsigned_row(name).map(|r| r.entry);
+    #[cfg(not(any(feature = "zether-anon", feature = "pqz")))]
     {
         let _ = name;
         None
@@ -539,6 +562,12 @@ fn entry_named(name: &str, kind: &str) -> Option<&'static str> {
         rows.find(|r| r.name == name && r.kinds.contains(&kind))
             .map(|r| r.entry)
     })
+}
+
+/// Whether the entry of the struct `name` takes a signature among its arguments.
+#[cfg(feature = "pqz")]
+fn carries_signature(name: &str) -> bool {
+    unsigned_row(name).is_some_and(|r| r.fields.contains("UASig "))
 }
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
@@ -657,14 +686,23 @@ pub(crate) struct Reads {
     /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
     /// nonce, and those of its account ([`Self::held_by`])
     committed: Vec<super::state::Row>,
+    /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
+    lane: Option<([u8; 32], U256)>,
 }
 
 /// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
 pub(crate) type Kept = (Vec<super::state::Row>, Vec<String>);
 
 impl Reads {
-    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]).
-    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    /// Of a struct signed on the UA nonce that is no envelope (a PQZ pool's public deposit, its ASP root).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn on(mut self, ua: [u8; 32], batch: U256) -> Self {
+        self.lane = Some((ua, batch));
+        self
+    }
+
+    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]); empty: none lists it.
+    #[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
     pub(crate) fn with_listing(mut self, gateways: Vec<u32>) -> Self {
         self.listing = Some(gateways);
         self
@@ -913,6 +951,7 @@ impl Op {
             door: None,
             listing: None,
             committed,
+            lane: None,
         })
     }
 
@@ -947,17 +986,29 @@ impl Op {
                 e.insert("nonce".into(), Value::String(nonce.to_string()));
             }
             lane = Some((from, batch, nonce));
+        } else if let (Some((from, batch)), Some(nonce)) = (&r.lane, r.nonce()) {
+            lane = Some((from.to_vec(), *batch, nonce));
         }
         let now = r.now;
         let (quote, door, listing) = (r.quote, r.door, r.listing);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
-        let primary = if d.name == "UAPqzRollOver" {
-            "UARollOver"
-        } else {
-            d.name
+        let primary = match d.name {
+            "UAPqzRollOver" => "UARollOver",
+            // PQP-0030: the depositor signs the operation with its proof's hash
+            "PqzPoolRagequit" => "PqzPoolRagequitAuth",
+            n => n,
         };
         let td = match unsigned_entry_of(d.name) {
+            // PQP-0169: the digest of a signed direct entry's struct is its job's id
+            #[cfg(feature = "pqz")]
+            Some(_) if d.kind == "pqz" => scaas_ua::wallet::pqz_pool_typed_data(
+                primary,
+                &d.contract,
+                chain_id,
+                &uid,
+                &message,
+            )?,
             #[cfg(feature = "zether-anon")]
             Some(_) => scaas_ua::wallet::pool_statement_typed_data(
                 primary,
@@ -992,7 +1043,22 @@ impl Op {
         {
             return Err(SdkError::LaneCommitted);
         }
-        let id = hex(&td.digest()?);
+        let id = match () {
+            // PQP-0129: nobody signs it, its job's id is of the call; a signed direct entry's is its typed digest (PQP-0169)
+            #[cfg(feature = "pqz")]
+            () if d.kind == "pqz"
+                && unsigned_entry_of(d.name).is_some()
+                && !carries_signature(d.name) =>
+            {
+                hex(&scaas_ua::wallet::entries::unsigned_id(
+                    d.name,
+                    &d.contract,
+                    &uid,
+                    &d.extra,
+                )?)
+            }
+            () => hex(&td.digest()?),
+        };
         let env = envelope(&canonical).cloned().unwrap_or_default();
         let mode = env.get("mode").map(dec).transpose()?.unwrap_or_default();
         // the fee the relayer takes, as the check computes it: a PERCENT envelope's `fee` is a rate in millionths of the amount
@@ -1162,7 +1228,7 @@ impl Op {
                 verdict,
                 quote,
                 gas_variants: std::sync::OnceLock::new(),
-                #[cfg(feature = "zether-anon")]
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))]
                 signs: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
@@ -1172,6 +1238,10 @@ impl Op {
                 listing,
                 pool: std::sync::OnceLock::new(),
                 seen: r.seen,
+                #[cfg(feature = "pqz")]
+                pqz_pool: std::sync::OnceLock::new(),
+                #[cfg(feature = "pqz")]
+                pqz_keep: std::sync::OnceLock::new(),
                 attempt: std::sync::OnceLock::new(),
                 paying: std::sync::OnceLock::new(),
             },

@@ -271,6 +271,12 @@ test("an EVM chain profile opens: the bindings build the SDK's `evm` (decisions 
   assert.equal(await failure(open(chainProfile({ pinned_reads: false }))), "Ok");
   // review T26 C-3: a key the record does not have is refused, never dropped (a misspelt field would take its default)
   assert.equal(await failure(open(chainProfile({ pinnedReads: false }))), "Argument", "a key in another spelling");
+  // PQP-0097: `pqz_signers` absent above is the empty list; its entries reach the SDK, the caps left out
+  const signer = (url) => [
+    { ua: "0x" + "ab".repeat(32), endpoints: [{ url, class: "Named", label: null, auth: null }] },
+  ];
+  assert.equal(await failure(open(chainProfile({ pqz_signers: signer("http://127.0.0.1:9") }))), "Ok");
+  assert.equal(await failure(open(chainProfile({ pqz_signers: signer("http://v.example") }))), "EndpointScheme");
   const rpc = [{ url: "http://127.0.0.1:9", class: "Named", label: null, auth: null, weight: 1 }];
   assert.equal(await failure(open(chainProfile({ rpc }))), "Argument", "an endpoint's unknown key");
   assert.equal(await failure(sdk.open({ ...config(), extra: 1 }, new MemStore())), "Argument", "the configuration's");

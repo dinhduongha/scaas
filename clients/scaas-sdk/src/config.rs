@@ -137,6 +137,39 @@ pub struct ChainProfile {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[cfg_attr(feature = "wasm", serde(default))]
     pub zether_pool: Option<ZetherPoolRelease>,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+    /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+    /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+    #[cfg(feature = "pqz")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = []))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub pqz_signers: Vec<PqzSignerConfig>,
+}
+
+/// One signer of a PQZ verifier, the verifier itself or a member of its `msig`, and the caps its operator tells (VS-0004, VS-0005).
+#[cfg(feature = "pqz")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct PqzSignerConfig {
+    /// `0x` + 64 hex
+    pub ua: String,
+    /// asked in order with failover; none: the signer has no path
+    pub endpoints: Vec<EndpointConfig>,
+    /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub sig_max: Option<u32>,
+    /// the longest a request of it lives, in seconds; `None`: 600
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub request_max_secs: Option<u64>,
+    /// the longest a verdict of it is valid, in seconds; `None`: 300
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub valid_max_secs: Option<u64>,
 }
 
 /// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).

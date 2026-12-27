@@ -8,18 +8,19 @@
 //! signed, by `submit` as by an `msig` member's `Op::member_sign`, and the same call again rebuilds the siblings alone, for a
 //! new confirmation; members on several devices then all prepare and sign again. Nothing here signs a second time by itself.
 //! UNAUDITED.
-use super::{Admin, Row};
+use super::exclusion::{self, AnonExclusion, Exclusion};
+use super::Admin;
 use crate::confidential::pool_deposit::{At, Depositor};
 use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
 use crate::confidential::pool_ragequit::front;
 use crate::confidential::pool_read::exclusion_path;
-use crate::confidential::ZETHER_KIND;
 use crate::op::row::{Ends, PoolRow};
-use crate::op::{addr20, dec, evm, field, hex, Draft, KeyRef, Op, Prepared, ReviewField, Source};
+use crate::op::{addr20, dec, evm, hex, Draft, KeyRef, Op, Prepared};
 use crate::wallet::ops::{id32, Envelope};
-use crate::wallet::{NativeQuote, NativeSend};
 use crate::{Sdk, SdkError};
-use scaas_ua::wallet::{check_exclude, sign_exclude, CheckedExclusion, ExcludeShown, Signer};
+#[cfg(feature = "account")]
+use scaas_ua::wallet::{check_exclude, CheckedExclusion};
+use scaas_ua::wallet::{sign_exclude, ExcludeShown, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -47,18 +48,6 @@ pub struct ZetherAnonExclude {
     pub envelope: Envelope,
 }
 
-/// An exclusion as the holder confirms it; nothing is signed yet.
-#[derive(Debug, Clone)]
-pub enum ZetherAnonExclusion {
-    /// the holder's own transaction: `Wallet::submit_native_send` of `quote`, once `review` is confirmed
-    Direct {
-        review: Vec<ReviewField>,
-        quote: Box<NativeQuote>,
-    },
-    /// the router's entry: `Op::quote` and `Op::submit`
-    Router(Arc<Prepared>),
-}
-
 /// `zether_anon_set_asp_root`: the ASP's `seq`-th root.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,11 +62,6 @@ pub struct ZetherAnonSetAspRoot {
     pub valid_until_block: u64,
 }
 
-fn permanent() -> ReviewField {
-    let text = "permanent; it voids every association proof in flight";
-    field("effect", text, text, Source::Derived)
-}
-
 impl Admin {
     /// Prepares the exclusion of a label (ZAP-0077's issuer row); the 32 siblings are the SDK's, `reference` stays the
     /// caller's. `Argument`: a token whose pool is not `CHAIN_DERIVED`, a label it does not hold or already excluded, a zero
@@ -86,72 +70,40 @@ impl Admin {
     pub async fn zether_anon_exclude(
         &self,
         req: ZetherAnonExclude,
-    ) -> Result<ZetherAnonExclusion, SdkError> {
+    ) -> Result<AnonExclusion, SdkError> {
         let (label, reference) = (id32(&req.label)?, id32(&req.reference)?);
         let token = addr20(&req.token.to_ascii_lowercase())?;
         if reference == [0; 32] || !dec(&json!(req.envelope.fee))?.is_zero() {
             return Err(SdkError::Argument);
         }
-        let native = matches!(req.key, KeyRef::Native { .. } | KeyRef::Imported { .. });
-        let ua = matches!(&req.key, KeyRef::Ua { kind, .. } if *kind != ZETHER_KIND)
-            || matches!(req.key, KeyRef::Msig { .. });
-        if !(native || ua) {
-            return Err(SdkError::Argument);
-        }
-        let (chain_profile, _, _) = evm(&self.sdk, &req.chain)?;
-        if ua && chain_profile.router.is_none() {
-            return Err(SdkError::SubmitPathNone);
-        }
+        exclusion::holder(&self.sdk, &req.chain, &req.key)?;
         let (sdk, chain, t) = (self.sdk.clone(), req.chain.clone(), hex(&token));
         let path = self
             .sdk
             .spawn(async move { exclusion_path(&sdk, &chain, &t, &label).await });
         let path = path.await?;
-        if ua {
-            let mut fields = Map::new();
-            fields.insert("target".into(), json!(hex(&token)));
-            fields.insert("label".into(), json!(hex(&label)));
-            fields.insert("ref".into(), json!(hex(&reference)));
-            fields.insert("siblings".into(), json!(path.map(|s| hex(&s))));
-            let row = Row {
-                name: EXCLUDE,
-                signer: req.key,
-                chain: req.chain,
-                batch: req.batch,
-                chain_uid: None,
-            };
-            let p = Box::pin(self.router(row, fields, Map::new(), req.envelope)).await?;
-            p.add_review(permanent());
-            return Ok(ZetherAnonExclusion::Router(p));
-        }
-        let uid = id32(&chain_profile.chain_uid)?;
         let mut data =
             scaas_ua::keccak256(b"poolExclude(bytes32,bytes32,bytes32[32],bytes32)")[..4].to_vec();
         data.extend([label, reference].concat());
         data.extend(path.concat());
-        data.extend(uid);
-        let line = |n: &str, v: &str| field(n, v, v, Source::Request);
-        let review = vec![
-            line("target", &hex(&token)),
-            line("label", &hex(&label)),
-            line("ref", &hex(&reference)),
-            line("chainUid", &hex(&uid)),
-            permanent(),
-        ];
-        let send = NativeSend {
+        let (chain_profile, _, _) = evm(&self.sdk, &req.chain)?;
+        data.extend(id32(&chain_profile.chain_uid)?);
+        let mut fields = Map::new();
+        fields.insert("label".into(), json!(hex(&label)));
+        fields.insert("ref".into(), json!(hex(&reference)));
+        fields.insert("siblings".into(), json!(path.map(|s| hex(&s))));
+        let x = Exclusion {
+            name: EXCLUDE,
             key: req.key,
             chain: req.chain,
-            to: hex(&token),
-            value: "0".into(),
-            data: Some(hex(&data)),
-            tx_type: None,
+            token,
+            batch: req.batch,
+            envelope: req.envelope,
+            shown: &["label", "ref"],
+            fields,
+            data,
         };
-        // the estimate runs the call: a holder without the grant, or a path gone stale since, refuses here
-        let quote = crate::wallet::native_evm::native_quote(self.sdk.clone(), send, None).await?;
-        Ok(ZetherAnonExclusion::Direct {
-            review,
-            quote: Box::new(quote),
-        })
+        self.exclusion(x).await
     }
 
     /// Prepares the ASP's post of `root` as its `seq`-th (ZAP-0077's ASP row), signed here over the confirmed terms and
@@ -209,15 +161,17 @@ pub(crate) fn sign(
     Ok((s.key_data, s.signature))
 }
 
-/// The exclusion `p` once the same checks have passed: what each member of an `msig` holder signs.
+/// The exclusion `p` once the same checks have passed.
+#[cfg(feature = "account")]
 pub(crate) fn checked(sdk: &Sdk, p: &Prepared) -> Result<CheckedExclusion, SdkError> {
     let (id, uid, shown) = shown(sdk, p)?;
-    let x = check_exclude(&p.t.contract, id, &uid, &p.t.message, &shown)?;
-    // the slots signed elsewhere and the row of the operation are of its id
-    if hex(&x.digest()) != p.id() {
-        return Err(SdkError::Internal);
-    }
-    Ok(x)
+    Ok(check_exclude(
+        &p.t.contract,
+        id,
+        &uid,
+        &p.t.message,
+        &shown,
+    )?)
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {
@@ -292,4 +246,4 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
 
 #[cfg(test)]
 #[path = "zether_anon_tests.rs"]
-mod tests;
+pub(crate) mod tests;

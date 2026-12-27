@@ -25,7 +25,6 @@ const ASKED: Asked = Asked {
     valid_until: 1_800_000_000,
     auth: &[],
     margin: 180,
-    abi: true,
 };
 
 fn step2(proof: usize) -> Tx {
@@ -401,6 +400,57 @@ fn step1_rows_of_the_payee_deposit() {
     );
 }
 
+/// PQP-0098's pin: paths to members below the threshold reach no verdict, one member more does; a member that is not counted adds nothing.
+#[test]
+fn paths_below_the_threshold_reach_no_verdict() {
+    let v = msig(3, &[(1, MLDSA65), (1, MLDSA65), (2, EOA)]);
+    let mut r = reach_of(&v);
+    assert!(v.reached(&r, &ASKED));
+    r[2].path = false;
+    assert!(!v.reached(&r, &ASKED), "2 of 3");
+    (r[1].path, r[2].path) = (false, true);
+    assert!(v.reached(&r, &ASKED), "1 and 2");
+    r[2].valid_max_secs = 240;
+    assert!(!v.reached(&r, &ASKED), "a member it cannot ask");
+}
+
+/// PQP-0098: lists the chain takes no verdict of have one name whatever the operation; an operation over by itself keeps its own.
+#[test]
+fn a_verdict_over_the_cap_is_no_fitting_path() {
+    let v = flat(3, MLDSA65);
+    let of = |regular, verify| {
+        let k = [Continuation {
+            entry: Entry::StepB,
+            tx: Tx {
+                regular,
+                ..step2(N2304)
+            },
+            verdict: true,
+        }];
+        continuations(&k, Some(&v), &reach_of(&v), &ASKED, &CHAIN, |_| {
+            Some(verify)
+        })
+    };
+    let names = |a: &Availability| {
+        let code = |r: Result<(), SdkError>| r.err().map_or("ok", |e| e.code());
+        [code(listed(a)), code(withdraw(a)), code(ragequit(a))]
+    };
+    assert_eq!(names(&of(1_000_000, 0)), ["ok"; 3]);
+    let over = of(1_000_000, 6_000_000);
+    assert_eq!(names(&over), ["NoFittingPath"; 3]);
+    assert!(matches!(
+        over,
+        Availability::Unavailable {
+            why: Some(Unfit::Over { quorum: 1.. }),
+            ..
+        }
+    ));
+    assert_eq!(
+        names(&of(CAP, 0)),
+        ["ok", "AnonContinuationUnfit", "AnonExitUnfit"]
+    );
+}
+
 #[test]
 fn availability_equals_the_deposit_decision() {
     let step1 = Tx {
@@ -506,13 +556,6 @@ fn result_sizes_at_the_64_kib_bound() {
         counted(&v.signers()[0], false, &reach_of(&v), &ASKED),
         Some(Abi)
     );
-    // a build that makes no ABI request counts it nowhere
-    let json = Asked {
-        abi: false,
-        ..ASKED
-    };
-    let at = |i: usize| counted(&v.signers()[i], true, &reach_of(&v), &json);
-    assert_eq!((at(0), at(1)), (None, Some(Json)));
 }
 
 #[test]

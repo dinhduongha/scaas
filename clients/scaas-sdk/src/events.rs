@@ -59,6 +59,16 @@ pub enum Event {
         root: u64,
         change: ZetherAnonNoteChange,
     },
+    /// A scan at a final block found a change of a received note of the PQZ pool of `token` (PQP-0117): `note` its identity.
+    /// Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account.
+    #[cfg(feature = "pqz")]
+    PqzAnonNoteChanged {
+        account: String,
+        chain: String,
+        token: String,
+        note: crate::confidential::PqzAnonNoteId,
+        change: PqzAnonNoteChange,
+    },
     /// Another process changed `sdk.state` (R17): its `rev` now.
     StateChanged {
         rev: u64,
@@ -80,6 +90,20 @@ pub enum Event {
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherAnonNoteChange {
+    /// a delivery opened to a note of this account
+    Received,
+    /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+    Revoked,
+    /// its label left the association set, or every held list of the window
+    Excluded,
+}
+
+/// What happened to a received note of a PQZ pool.
+#[cfg(feature = "pqz")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PqzAnonNoteChange {
     /// a delivery opened to a note of this account
     Received,
     /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
@@ -182,6 +206,10 @@ pub enum InFlight {
     /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
     /// `resend` asks again, `Op::drop_unsent` ends it
     VerdictPending,
+    /// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+    /// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+    /// it holds its nonce until a chain fact; `resume` or `resend` asks on
+    VerdictCommitted,
 }
 
 /// One subscriber's queue.

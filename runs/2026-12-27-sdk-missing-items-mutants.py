@@ -75,7 +75,7 @@ TASKS["DECIDED"] = [
         DECIDED,
         "landed",
     ),
-    ("the-arguments-kept", [(STATE, "            words_only(&mut r.extra);\n", "")], DECIDED, "landed"),
+    ("the-arguments-kept", [(STATE, "false => words_only(&mut r.extra),", "false => {}")], DECIDED, "landed"),
     ("the-message-kept", [(STATE, "            words_only(&mut r.message);\n", "")], DECIDED, "landed"),
     ("the-calldata-kept", [(STATE, "            r.calldata = String::new();\n", "")], DECIDED, "landed"),
 ]
@@ -347,6 +347,24 @@ TASKS["HOLD"] = [
         [(_H, '        "mtxPoolDepositHidden" => Some(Class::Debit),\n', "")],
         hold("confidential::pool_deposit::tests::a_hidden_pool_deposit_holds_and_is_held", "--lib"),
         'left: "Ok"',
+    ),
+    (
+        "pqz-hidden-deposit-outside-the-hold",
+        [(CONF + "pqz_pool/hidden.rs", "        .held_by(held.over(w.block))\n", "")],
+        hold("a_hidden_deposit_holds_and_is_held", "--test confidential_pqz_pool"),
+        'left: ["Ok"',
+    ),
+    (
+        "pqz-hidden-deposit-holds-nothing",
+        [
+            (
+                _H,
+                '        "mtxPoolDepositHidden" => Some(Class::Debit),',
+                '        "mtxPoolDepositHidden" => None,',
+            )
+        ],
+        hold("a_hidden_deposit_holds_and_is_held", "--test confidential_pqz_pool"),
+        'left: ["Ok", "Ok"]',
     ),
     (
         "hold-refuses-its-own-retry",

@@ -4,8 +4,8 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../frb_generated.dart';
+import '../../lib.dart';
 import 'account/msig.dart';
-import 'account/smart.dart';
 
 import 'dart:convert';
 
@@ -22,7 +22,7 @@ import 'tax/seller.dart';
 import 'wallet.dart';
 part 'confidential.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PqzAnonAmount`, `PqzAnonApart`, `PqzAnonAskedSigner`, `PqzAnonAspLists`, `PqzAnonAttempt`, `PqzAnonAuditAmount`, `PqzAnonAuditDeposit`, `PqzAnonAuditLink`, `PqzAnonAuditRequest`, `PqzAnonAuditSpend`, `PqzAnonAudit`, `PqzAnonAvailability`, `PqzAnonCarrier`, `PqzAnonDepositHidden`, `PqzAnonDepositPublic`, `PqzAnonExit`, `PqzAnonHandoff`, `PqzAnonNoteState`, `PqzAnonNote`, `PqzAnonNotes`, `PqzAnonOwedBy`, `PqzAnonOwedExit`, `PqzAnonOwed`, `PqzAnonOwes`, `PqzAnonPayout`, `PqzAnonPostAspRoot`, `PqzAnonRagequitHandoff`, `PqzAnonRagequitProve`, `PqzAnonRagequitSign`, `PqzAnonRagequitTerms`, `PqzAnonRagequit`, `PqzAnonRelayer`, `PqzAnonRequestAuth`, `PqzAnonScanRequest`, `PqzAnonSpend`, `PqzAnonStepTwo`, `PqzAnonTier`, `PqzAnonVersionUse`, `PqzAnonVersion`, `PqzAnonVersions`, `PqzAnonViewExport`, `PqzAnonViewImport`, `PqzAnonViewKey`, `PqzAnonViewScope`, `PqzAnonWithdrawState`, `PqzAnonWithdraw`, `ZetherSigner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `confidential`
 
@@ -394,6 +394,15 @@ class PqzAccountOp {
           keyVersion == other.keyVersion &&
           value == other.value &&
           envelope == other.envelope;
+}
+
+@freezed
+sealed class PqzAnonNoteId with _$PqzAnonNoteId {
+  const PqzAnonNoteId._();
+
+  const factory PqzAnonNoteId.deposit({required BigInt depositNo}) =
+      PqzAnonNoteId_Deposit;
+  const factory PqzAnonNoteId.leaf({required int index}) = PqzAnonNoteId_Leaf;
 }
 
 /// A decrypted PQZ balance, for the holder only.
@@ -1028,6 +1037,10 @@ class PqzTransfer {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+  final String? rebuilds;
+
   const PqzTransfer({
     required this.signer,
     required this.chain,
@@ -1038,6 +1051,7 @@ class PqzTransfer {
     required this.amount,
     required this.validUntilBlock,
     required this.envelope,
+    this.rebuilds,
   });
 
   @override
@@ -1050,7 +1064,8 @@ class PqzTransfer {
       toUa.hashCode ^
       amount.hashCode ^
       validUntilBlock.hashCode ^
-      envelope.hashCode;
+      envelope.hashCode ^
+      rebuilds.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1065,7 +1080,8 @@ class PqzTransfer {
           toUa == other.toUa &&
           amount == other.amount &&
           validUntilBlock == other.validUntilBlock &&
-          envelope == other.envelope;
+          envelope == other.envelope &&
+          rebuilds == other.rebuilds;
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
@@ -1083,6 +1099,10 @@ class PqzTransferMulti {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+  final String? rebuilds;
+
   const PqzTransferMulti({
     required this.signer,
     required this.chain,
@@ -1094,6 +1114,7 @@ class PqzTransferMulti {
     required this.decoyFee,
     required this.validUntilBlock,
     required this.envelope,
+    this.rebuilds,
   });
 
   @override
@@ -1107,7 +1128,8 @@ class PqzTransferMulti {
       decoys.hashCode ^
       decoyFee.hashCode ^
       validUntilBlock.hashCode ^
-      envelope.hashCode;
+      envelope.hashCode ^
+      rebuilds.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1123,7 +1145,8 @@ class PqzTransferMulti {
           decoys == other.decoys &&
           decoyFee == other.decoyFee &&
           validUntilBlock == other.validUntilBlock &&
-          envelope == other.envelope;
+          envelope == other.envelope &&
+          rebuilds == other.rebuilds;
 }
 
 /// `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).

@@ -285,6 +285,7 @@ async fn relayer_bound_entry_posted_to_its_gateway_alone() {
         .enumerate()
     {
         let w = state::Row {
+            pqz_pool: None,
             op: format!("w{i}"),
             entry: entry.into(),
             state: "signed".into(),
@@ -727,6 +728,7 @@ async fn posted_at_five() -> (T, Vec<Fake>, Vec<state::Row>, SubmitQuote) {
     let mut rows = vec![row.clone()];
     for entry in ["mtxPoolWithdraw", "mtxPoolWithdrawHidden"] {
         let w = state::Row {
+            pqz_pool: None,
             op: entry.into(),
             entry: entry.into(),
             state: "signed".into(),
@@ -810,4 +812,26 @@ async fn entry_fee_and_relayer_compared_at_the_post() {
         }
     }
     assert_eq!(posts(&g), at, "zero posts");
+}
+
+/// Every entry of the PQZ pool that a wallet builds has its rule here, or stands on this list: a hidden deposit goes as the debit it is
+/// signed as, a taxed payment from a note is built by no call yet (OPL-0010).
+#[cfg(feature = "pqz")]
+#[test]
+fn every_pqz_pool_entry_has_its_rule() {
+    use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
+    const NONE: [&str; 2] = ["mtxPoolDepositHidden", "mtxPoolPayWithTax"];
+    let signed = entry_rows().into_iter();
+    let signed = signed.filter(|r| r.kinds.contains(&"pqz")).map(|r| r.entry);
+    let bare = unsigned_rows().into_iter().filter(|r| r.kind == "pqz");
+    let all = signed.chain(bare.map(|r| r.entry));
+    let all: std::collections::BTreeSet<_> = all.filter(|e| e.starts_with("mtxPool")).collect();
+    assert!(
+        all.len() >= 11 && NONE.iter().all(|e| all.contains(e)),
+        "{all:?}"
+    );
+    for e in all {
+        let has = pool_door::pool_entry("pqz", e).is_some();
+        assert_eq!(has, !NONE.contains(&e), "{e}");
+    }
 }

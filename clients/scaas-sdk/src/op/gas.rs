@@ -3680,11 +3680,11 @@ mod tests {
                 ["token", "zether", "pqz"]
                     .map(|k| ("mtxExecuteTransfer".to_string(), k.to_string())),
             )
-            // the pool withdraws, which nobody signs
+            // the pool entries without a typed row
             .chain(
                 unsigned_rows()
                     .iter()
-                    .map(|r| (r.entry.to_string(), "zether".to_string())),
+                    .map(|r| (r.entry.to_string(), r.kind.to_string())),
             )
             .collect();
         preparable.sort();

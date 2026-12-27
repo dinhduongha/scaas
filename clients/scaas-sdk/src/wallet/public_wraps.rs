@@ -1204,6 +1204,7 @@ impl Wallet {
                     // review Codex C-3 (CLI-SDK-0009): the operation's row written ahead, then the one send path of a
                     // native row (broadcast, the outcome on the row); a crash after the write leaves the row to follow
                     let row = Row {
+                        pqz_pool: None,
                         refusal: None,
                         op: crate::vault::uuid4()?,
                         chain: req.chain.clone(),

@@ -36,7 +36,7 @@ type W = [u8; 32];
 const NAME: &str = "UAPqzPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
 /// Above the bytes of any payment's calldata: a proof of at most 98,304 beside its ciphertexts and envelopes.
-const CALLDATA: usize = 160 * 1024;
+pub(super) const CALLDATA: usize = 160 * 1024;
 /// The longest id a caller gives a payment.
 const PAYMENT_MAX: usize = 128;
 
@@ -590,7 +590,7 @@ async fn before_proof(
     // requests before the proof
     let held = super::hold::debit(sdk, &r.chain, (&t, "pqz"), &ua, Some(batch)).await?;
     let pk = key.1.pk();
-    let words = read(sdk, &r.chain, &r.token, ua, r.key_version, &pk, false, &[]).await?;
+    let words = read(sdk, &r.chain, &r.token, ua, r.key_version, &pk, false, None).await?;
     let mut reads = Op::reads(sdk, &r.chain, "pqz", &r.signer, Some((t, &ua, batch, None)))
         .await?
         .held_by(held.over(words.block));

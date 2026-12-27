@@ -366,10 +366,10 @@ impl Sdk {
             // a build without operations
             #[cfg(not(any(feature = "evm", feature = "soroban", feature = "user-profile")))]
             let left = vec![];
-            // ZAP-0078: a hidden set's pool items are the session's alone, dropped with it
-            #[cfg(feature = "zether-anon")]
+            // ZAP-0078, PQP-0117: a hidden set's pool items are the session's alone, dropped with it
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             for k in &ids {
-                crate::confidential::pool_store::drop_session(self, k);
+                crate::confidential::pool_shelf::drop_session(self, k);
             }
             let taken = ids.iter().filter_map(|k| h.remove(k)).map(|(_, w)| w);
             (taken.collect(), left)

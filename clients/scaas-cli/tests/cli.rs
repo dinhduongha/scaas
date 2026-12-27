@@ -245,13 +245,63 @@ const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
     "Op::resend_linked",
     "Op::revise",
     "Op::submit_linked",
-    "ZetherAnonReceive::call",
-    "ZetherAnonReceive::group",
-    "ZetherAnonReceive::review",
-    "ZetherAnonReceive::steps",
-    "ZetherAnonReceive::terms",
+    "AnonReceive::call",
+    "AnonReceive::group",
+    "AnonReceive::review",
+    "AnonReceive::steps",
+    "AnonReceive::terms",
     "ZetherAnonViewKey::scope",
     "ZetherAnonViewKey::shown",
+];
+
+/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+const PQZ_POOL_UNTIL_L6: [&str; 46] = [
+    "Admin::pqz_anon_exclude",
+    "Admin::pqz_anon_post_asp_root",
+    "Confidential::pqz_anon_audit_export",
+    "Confidential::pqz_anon_audit_import",
+    "Confidential::pqz_anon_audit_scan",
+    "Confidential::pqz_anon_availability",
+    "Confidential::pqz_anon_dedications_confirm",
+    "Confidential::pqz_anon_deposit_complete",
+    "Confidential::pqz_anon_deposit_hidden",
+    "Confidential::pqz_anon_deposit_public",
+    "Confidential::pqz_anon_import_opening",
+    "Confidential::pqz_anon_notes",
+    "Confidential::pqz_anon_payee_terms",
+    "Confidential::pqz_anon_publish_kem",
+    "Confidential::pqz_anon_publish_request",
+    "Confidential::pqz_anon_published_request",
+    "Confidential::pqz_anon_ragequit",
+    "Confidential::pqz_anon_ragequit_prove",
+    "Confidential::pqz_anon_ragequit_sign",
+    "Confidential::pqz_anon_receive_next",
+    "Confidential::pqz_anon_receive_owed",
+    "Confidential::pqz_anon_receive_quote",
+    "Confidential::pqz_anon_receive_resume",
+    "Confidential::pqz_anon_receive_submit",
+    "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_request",
+    "Confidential::pqz_anon_request_auth",
+    "Confidential::pqz_anon_scan",
+    "Confidential::pqz_anon_versions",
+    "Confidential::pqz_anon_view_dedications_confirm",
+    "Confidential::pqz_anon_view_import_opening",
+    "Confidential::pqz_anon_view_key_check_confirm",
+    "Confidential::pqz_anon_view_key_export",
+    "Confidential::pqz_anon_view_key_import",
+    "Confidential::pqz_anon_view_key_import_notice",
+    "Confidential::pqz_anon_view_key_terms",
+    "Confidential::pqz_anon_view_notes",
+    "Confidential::pqz_anon_view_request",
+    "Confidential::pqz_anon_view_scan",
+    "Confidential::pqz_anon_withdraw",
+    "Confidential::pqz_anon_withdraw_next",
+    "Confidential::pqz_anon_withdraw_owed",
+    "Confidential::pqz_anon_withdraw_relayers",
+    "Confidential::pqz_anon_withdraw_state",
+    "PqzAnonViewKey::scope",
+    "PqzAnonViewKey::shown",
 ];
 
 #[test]
@@ -291,9 +341,11 @@ fn one_command_per_sdk_call_both_ways() {
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
         .filter(|s| !ZETHER_POOL_UNTIL_L6.contains(&s.as_str()))
+        .filter(|s| !PQZ_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
     let stale: Vec<_> = ZETHER_POOL_UNTIL_L6
         .iter()
+        .chain(&PQZ_POOL_UNTIL_L6)
         .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
         .collect();
     assert!(stale.is_empty(), "exceptions to drop: {stale:?}");

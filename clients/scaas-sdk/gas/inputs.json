@@ -387,6 +387,36 @@
       "test_sdkGas_payWithTax"
     ],
     [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_listed_env0"
+    ],
+    [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_listed_env1"
+    ],
+    [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_listed_env2"
+    ],
+    [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_noCopy_env0"
+    ],
+    [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_noCopy_env1"
+    ],
+    [
+      "test/zether/ZetherTaxGas.t.sol",
+      "ZetherTaxGasTest",
+      "test_sdkGas_payWithTax_noCopy_env2"
+    ],
+    [
       "test/zether/pool/PoolDepositHidden.t.sol",
       "PoolDepositHiddenTest",
       "test_sdkGas_depositHidden"
@@ -425,6 +455,36 @@
       "test/zether/pool/PoolWithdrawTaxGas.t.sol",
       "PoolWithdrawTaxGasTest",
       "test_sdkGas_payWithTax"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c8_env0"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c8_env1"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c8_env2"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c15_env0"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c15_env1"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax_c15_env2"
     ],
     [
       "test/zether/pool/PoolRagequit.t.sol",
@@ -864,15 +924,243 @@
   "ua_signer": 264,
   "pool_variants": {
     "mtxConfidentialPayWithTax": {
+      "legs-2.bounds-0-0.audited.envelopes-0": [
+        "t3_env0_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-0": [
+        "t3_env0_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0": [
+        "t3_c_env0_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-0": [
+        "t3_c_env0_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0": [
+        "t3_d_env0_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-0": [
+        "t3_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0": [
+        "t2_env0_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-0": [
+        "t2_env0_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0": [
+        "t2_d_env0_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-0": [
+        "t2_d_env0_nocopy"
+      ],
       "legs-2.bounds-2-0.audited.envelopes-0": [
         "t1",
-        "t1_listed"
+        "t1_listed",
+        "t1_env0_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-0": [
+        "t1_env0_nocopy"
       ],
       "legs-3.bounds-2-0.audited.envelopes-0": [
-        "t1_c"
+        "t1_c",
+        "t1_c_env0_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-0": [
+        "t1_c_env0_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0": [
+        "t1_d_env0_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-0": [
+        "t1_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0": [
+        "t2_bounds_env0_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-0": [
+        "t2_bounds_env0_nocopy"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0": [
+        "t2_bounds_d_env0_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-0": [
+        "t2_bounds_d_env0_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0": [
+        "t1_zero_env0_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-0": [
+        "t1_zero_env0_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0": [
+        "t1_zero_c_env0_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-0": [
+        "t1_zero_c_env0_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0": [
+        "t1_zero_d_env0_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-0": [
+        "t1_zero_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1": [
+        "t3_env1_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-1": [
+        "t3_env1_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1": [
+        "t3_c_env1_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-1": [
+        "t3_c_env1_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1": [
+        "t3_d_env1_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-1": [
+        "t3_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1": [
+        "t2_env1_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-1": [
+        "t2_env1_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1": [
+        "t2_d_env1_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-1": [
+        "t2_d_env1_nocopy"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1": [
+        "t1_env1_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-1": [
+        "t1_env1_nocopy"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1": [
+        "t1_c_env1_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-1": [
+        "t1_c_env1_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1": [
+        "t1_d_env1_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-1": [
+        "t1_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1": [
+        "t2_bounds_env1_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-1": [
+        "t2_bounds_env1_nocopy"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1": [
+        "t2_bounds_d_env1_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-1": [
+        "t2_bounds_d_env1_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1": [
+        "t1_zero_env1_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-1": [
+        "t1_zero_env1_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1": [
+        "t1_zero_c_env1_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-1": [
+        "t1_zero_c_env1_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1": [
+        "t1_zero_d_env1_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-1": [
+        "t1_zero_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2": [
+        "t3_env2_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-2": [
+        "t3_env2_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2": [
+        "t3_c_env2_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-2": [
+        "t3_c_env2_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2": [
+        "t3_d_env2_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-2": [
+        "t3_d_env2_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2": [
+        "t2_env2_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-2": [
+        "t2_env2_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2": [
+        "t2_d_env2_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-2": [
+        "t2_d_env2_nocopy"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2": [
+        "t1_env2_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-2": [
+        "t1_env2_nocopy"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2": [
+        "t1_c_env2_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-2": [
+        "t1_c_env2_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2": [
+        "t1_d_env2_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-2": [
+        "t1_d_env2_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2": [
+        "t2_bounds_env2_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-2": [
+        "t2_bounds_env2_nocopy"
       ],
       "legs-3.bounds-0-3.audited.envelopes-2": [
-        "t2_bounds_d_env2"
+        "t2_bounds_d_env2",
+        "t2_bounds_d_env2_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-2": [
+        "t2_bounds_d_env2_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2": [
+        "t1_zero_env2_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-2": [
+        "t1_zero_env2_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2": [
+        "t1_zero_c_env2_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-2": [
+        "t1_zero_c_env2_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2": [
+        "t1_zero_d_env2_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-2": [
+        "t1_zero_d_env2_nocopy"
       ]
     },
     "mtxPoolDepositHidden": {
@@ -904,20 +1192,244 @@
       ]
     },
     "mtxPoolPayWithTax": {
+      "legs-2.bounds-0-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref0"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref0"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref0"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref0"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref0"
+      ],
       "legs-2.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
-        "c8_t1"
+        "c8_t1",
+        "c8_t1_ref0"
       ],
       "legs-3.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
-        "c8_t1_c"
+        "c8_t1_c",
+        "c8_t1_c_ref0"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref0"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref0"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref0"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref0"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref0"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref0"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref1"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref1"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref1"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref1"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref1"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_ref1"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_c_ref1"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref1"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref1"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref1"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref1"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref1"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref1"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref2"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref2"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref2"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref2"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref2"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_ref2"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_c_ref2"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref2"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref2"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref2"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref2"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref2"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref2"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref0"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref0"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref0"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref0"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref0"
       ],
       "legs-2.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
-        "c15_t1"
+        "c15_t1",
+        "c15_t1_ref0"
       ],
       "legs-3.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
-        "c15_t1_c"
+        "c15_t1_c",
+        "c15_t1_c_ref0"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref0"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref0"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_d_ref0"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref0"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref0"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref0"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref1"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref1"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref1"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref1"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref1"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_ref1"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_c_ref1"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref1"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref1"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_d_ref1"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref1"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref1"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref1"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref2"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref2"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref2"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref2"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref2"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_ref2"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_c_ref2"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref2"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref2"
       ],
       "legs-3.bounds-0-3.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
-        "c15_t2_bounds_d_env2"
+        "c15_t2_bounds_d_env2",
+        "c15_t2_bounds_d_ref2"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref2"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref2"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref2"
       ]
     },
     "mtxPoolWithdraw": {
@@ -1076,8 +1588,8 @@
     "msig-inner registerMsig / acceptMembership / updateMsig (test_sdkGas_msigInner): what a signing slot that is an msig itself adds over the same slot held by an EOA, its 16 members (the most the SDK quotes) EOAs all signing; a derived leaf's check is its verify row's, added by the SDK.",
     "msig verify row (signer 288, 0x0120; test/gas/SdkGasVerify.t.sol test_sdkGas_verifyMsig): `members` is the number of slots that SIGN, not the structure's. Measured at 2, 4, 8 and 16 EOA signers of a 16-slot structure never updated, which is at or above every smaller structure and at or above an updated one (its version tag, 32 calldata bytes, is the row's sig_bytes) of 16 and of 256 slots, 16 of them enabled, the most the registry allows of each: the row answers for every structure, a disabled slot costing the read of its 36 bytes alone. A member's slope holds one native check. The SDK adds each signing slot's own verify row (its kind's excess over the native check; an inner msig: this row again at its own signers, with their rows) and, for the memory, B^2 / 32,768 with B the calldata bytes of all the members' signatures: 192 a member beside its signature's own bytes (pins verify_0x0120_member_bytes, verify_0x0120_memory_divisor). That term is the EVM's own law: memory costs words^2 / 512 beside its linear part, B^2 / 524,288 for one copy of the signatures, sixteen times that for about four copies in memory at once (the forwarder's and the registry's decoded signatures, each verifier call's input with the member's key); the measured checks fit about 13.5 of the 16. Without it the sum falls short of two inner msigs of fifteen ML-DSA-87 slots each. The sum is held at or above the measured check for one slot of each kind, for as many slots of one kind and for the most signature bytes as the registry's budget admits, for inner msigs, and for every order of a mixed structure (test_sdkGas_verifyMsigSum_*). Not covered: a slot that is an ERC-1271 wallet (no row: no figure), and a slot held by an earlier registry of the line, for which the slot's own row must be the line's row at that depth.",
     "msig rows (registerMsig, acceptMembership, updateMsig): counted by members (2, 4, 8, 16 EOA members, weight 1, threshold all; the update signed by every member, so a member's slope holds one native signature check); the SDK adds each signing slot's verify row (its kind's excess over the native reference; an msig PoP slot's own native check within the margin). A larger count is refused (measured_max), a slot of a kind without a verify row, an ML-DSA one on the registry's cache, takes the regular part of its kind's register row (measured on that path, one check in it); a kind with neither has no figure, and a signed write is then not quoted (GasUnquoted: no signature leaves before its confirmation).", "app (controller call 2026-11-30, owner: no; PqChat's createSession and storeMessage, test/pqchat/PqChatSdkGas.t.sol): the calls of an app's own contract, keyed by the contract's factory class (kind app_<class>, wave-2 review B-3: never by the entry's name alone; PqChat's class 3), no lane (quoted not fresh, the `used` rows only) and no ledger debit (no ua_extra: listed in ua_native); each measured inside the transaction by the meter (its 3,038) as the order entries are (the calls sit on EIP-7976's calldata floor). createSession: a flat session (groupMode 0) counted by its members (2, 3, 4, 8, 16, 32 and 64, one wrap; each count's new members indexed for the first time) and, apart, by the wraps it carries (wave-2 review B-2: 1, 2, 4, 8, 16, 32 and 64 at 64 members; a split creation sends fewer wraps than members), one ML-KEM-1024 wrap (1,568 B, the largest) a member, sealedInfo 3 B, the record verified by the stand-in verifier; the intercept fitted over both lines and seven points of the diagonal ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each from no member indexed, reviews R2-B-5, R3-B-2: the dearest case; the regular line checked there too); a count above 64 is no row for an app call (the estimate, whole: review C-1). A tree creation (groupMode 1) has no row. storeMessage has no row: its slope a byte, 1,538 gas whole (EIP-8037's state gas of the bytes kept), is above the gas table's per-byte bound (1,000); its estimate is held whole. The row is replaced with round gas-8037's contract release.",
-    "zether mtxConfidentialPayWithTax (zether-tax Z16, Z24; pool_variants): the relayed taxed payment on kind 10, auditor on, a public outer fee, every credit a first one, so an account credited before costs less; one row a form, its name the SDK's columns (confidential::zether_tax_fit): the legs, the class's and the fee rate's range proofs of 64 and of 128 bits, the auditor's copies, the envelopes. Each figure holds the Zether UA's signature. A form without a row has no figure: a self-relay of it is GasUnquoted and its fit undecided.",
-    "zether mtxPoolPayWithTax (zether-pool-tax P9, P18; pool_variants): the taxed payment from a note of kind 10, auditor on, a public relayer fee, every credit a first one, so an account credited before costs less; one row a measured form, its name the taxed payment's columns, then the hidden withdraw's circuit, link, delivery and disclosure: the cheapest circuit and the dearest, with two and three legs, and the dearest form with both envelopes. No key signs it. A form without a row has no figure: a self-relay of it is GasUnquoted and its fit undecided.",
+    "zether mtxConfidentialPayWithTax (zether-tax Z16, Z24; pool_variants): the relayed taxed payment on kind 10 with a reference, a public outer fee, every credit a first one, so an account credited before costs less; one row a form, all 78 of them (13 pairs of legs and bounds, with the copies, measured for a listed auditor, or without them, 0 to 2 envelopes), its name the SDK's columns (confidential::zether_tax_fit): the legs, the class's and the fee rate's range proofs of 64 and of 128 bits, the auditor's copies, the envelopes. Each figure holds the Zether UA's signature.",
+    "zether mtxPoolPayWithTax (zether-pool-tax P9, P18; pool_variants): the taxed payment from a note of kind 10 with a reference, auditor on, a public relayer fee, every credit a first one, so an account credited before costs less; one row a measured form, its name the taxed payment's columns, then the hidden withdraw's circuit, link, delivery and disclosure: the cheapest circuit and the dearest, each with its 39 forms (13 pairs of legs and bounds, 0 to 2 envelopes). No key signs it. A form without a row has no figure: a self-relay of it is GasUnquoted and its fit undecided.",
     "Zether pool entries (ZAP-0078, ZAP-0080; pool_variants): one row a measured variant, its name ZAP-0080's columns by their values in the table's order (note-first / label-first: the first insert of the note or the association tree; zether-first, first, pendc, full: the recipient's account before the credit), the worst of the runs named for it; every row fresh, a pool's nonce being no lane. Each figure holds the signature its test made: the native depositor's (a public deposit, a ragequit), the Zether UA's (a hidden deposit, an ASP root); a withdraw has none. A derived depositor's own debit is not measured. A variant with no row has no figure: the association modes of a withdraw, a delivery on a steady deposit and most hidden withdraws among them.",
     "gov_router mtxZetherPoolExclude (zether-pool L2 Task 32, review R2-2; test/gas/SdkGasRouterZetherPool.t.sol): the relayed exclusion through the router into the real token's poolExclude (kind 10, CHAIN_DERIVED, label 0 of three deposits), fee 0, its holder a granted ERC-1271 wallet whose owner is an ECDSA key (variant zetherpool1271), replacing Part S's router-and-stub rows. Only a contract holder is measured: a single-key derived holder (role-holder level 0, CTR-GOV-0038) has no ua_extra row (listed in ua_native), an msig holder none either, the SDK adding its members' verify rows.",
     "app_3 rekey (owner 2026-12-01, review R4-C-2, option (a); derived, not measured: the input list's derived): the forge rows of test/pqchat/PqChatGas.t.sol pinned there (gasTotalUsed of the top-level call, the transaction's intrinsic and calldata gas inside it, so the SDK's transaction row counts them twice: on the safe side), regular within the test's slack of 500; rekeys carrying every wrap at 2, 4 and 20 member keys and two more at 2 (the next epoch list entry, a removed member dropped), addWraps at 1 and 10 wraps. A member key's regular the steepest regular slope (all of the call's regular: one carrying fewer wraps costs no more), a wrap's state the smallest per-wrap state slope (addWraps', 2,680,560: the wrap's 1,688 B at CPSB 1530 and its slot) and a member key's state the rest of the line's, so a call carrying fewer wraps than member keys is at or under the row; the line held to 64 member keys (CLI-PQC-32's bound) past the 20 measured; every pinned point checked at or under the row. Replaced by a measured row (PqChatSdkGas) when the owner asks for a measurement."

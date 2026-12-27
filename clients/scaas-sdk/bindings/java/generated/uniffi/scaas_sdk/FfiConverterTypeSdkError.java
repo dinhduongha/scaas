@@ -162,11 +162,15 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 153 -> new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.read(buf));
             case 154 -> new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.read(buf));
             case 155 -> new SdkException.StateFull(FfiConverterString.INSTANCE.read(buf));
-            case 156 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 157 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
-            case 158 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
-            case 159 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 160 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 156 -> new SdkException.PayoutBundleNotCurrent(FfiConverterString.INSTANCE.read(buf));
+            case 157 -> new SdkException.PayoutBundleRequired(FfiConverterString.INSTANCE.read(buf));
+            case 158 -> new SdkException.PayoutBundleMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 159 -> new SdkException.SignerPathUnconfigured(FfiConverterString.INSTANCE.read(buf));
+            case 160 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 161 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 162 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
+            case 163 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 164 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -644,20 +648,32 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.StateFull x -> {
                 buf.putInt(155);
             }
-            case SdkException.Tax x -> {
+            case SdkException.PayoutBundleNotCurrent x -> {
                 buf.putInt(156);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.PayoutBundleRequired x -> {
                 buf.putInt(157);
             }
-            case SdkException.PayIdPaid x -> {
+            case SdkException.PayoutBundleMismatch x -> {
                 buf.putInt(158);
             }
-            case SdkException.Ua x -> {
+            case SdkException.SignerPathUnconfigured x -> {
                 buf.putInt(159);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.Tax x -> {
                 buf.putInt(160);
+            }
+            case SdkException.TxExceedsChainLimit x -> {
+                buf.putInt(161);
+            }
+            case SdkException.PayIdPaid x -> {
+                buf.putInt(162);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(163);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(164);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

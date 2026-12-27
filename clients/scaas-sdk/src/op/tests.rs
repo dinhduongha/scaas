@@ -176,6 +176,8 @@ async fn setup_with(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -2051,12 +2053,10 @@ async fn a_known_transaction_still_goes_to_every_endpoint() {
 async fn a_row_without_a_lane_holds_until_its_last_block() {
     use super::row::{Ends, PoolRow};
     use crate::confidential::{hold, words};
-    // an entry the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout, and a test that a
-    // landed one stops holding
-    for name in ["UAPqzPoolDepositHidden", "PqzRollOver"] {
-        let planned = crate::surface::PLANNED.contains(&(name, "pqz"));
-        assert!(planned, "{name} is prepared now: give it its counter");
-    }
+    // an entry without a lane that the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout,
+    // and a test that a landed one stops holding
+    let planned = crate::surface::PLANNED.contains(&("PqzRollOver", "pqz"));
+    assert!(planned, "it is prepared now: give it its counter");
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
@@ -2093,6 +2093,7 @@ async fn a_row_without_a_lane_holds_until_its_last_block() {
     for (kind, entry, message, pool, ends) in [
         ("pqz", "mtxRollOver", &roll, None, false),
         ("pqz", "mtxRollOverSigned", &signed, None, true),
+        // made by hand: the PQZ pool's own deposit has its UA's lane (tests/confidential_pqz_pool.rs)
         ("pqz", "mtxPoolDepositHidden", &batch, Some(deposit), true),
         ("zether", "mtxRollOver", &roll, None, false),
         ("zether", "mtxRollOverBatch", &batch, None, false),
@@ -5613,6 +5614,10 @@ async fn refused_cells_write_and_request_nothing() {
     t.sdk.op().drop_unsent("waits".into()).await.unwrap();
     assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
 }
+
+#[cfg(feature = "pqz")]
+#[path = "committed_tests.rs"]
+mod committed;
 
 /// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
 #[cfg(all(feature = "zether-anon", feature = "account"))]

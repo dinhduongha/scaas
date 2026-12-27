@@ -138,6 +138,8 @@ async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],

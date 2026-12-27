@@ -2,6 +2,7 @@
 # Fix group C of the Codex review of 2026-12-22 (notes and states): the evidence compared before a trial is skipped, the first
 # request before the store's lines, a second opening at a stale import, a line its ragequit ended, a group UA's deposits, the
 # depositor, the pause and the full tree.
+_SHELF = "clients/scaas-sdk/src/confidential/pool_shelf.rs"
 _S = "--lib confidential::pool_notes::tests::state"
 _BL = "--lib confidential::pool_notes::tests::long"
 _N = "clients/scaas-sdk/src/confidential/pool_notes.rs"
@@ -37,7 +38,7 @@ TASKS["C"] = [
     ("pause-not-kept", [(_N, "        paused_until: c.paused_until,", "        paused_until: None,")], _NAMED, "as kept"),
     ("pause-not-said", [(_N, "        block: Some(p.block),\n        paused_until: p.paused_until,", "        block: Some(p.block),\n        paused_until: None,")], _NAMED, "received_note_names_its_depositor_and_the_pause"),
     ("deposits-behind-kept-twice", [(_N, "p.deposits.iter().skip(behind)", "p.deposits.iter().skip(behind & 0)")], _BEHIND, "the kept pages' counts"),
-    ("kept-deposits-short-taken", [(_T, "Ok(Some(all).filter(|a| a.len() as u64 == count * width as u64))", "Ok(Some(all).filter(|a| list == List::Deposits || a.len() as u64 == count * width as u64))")], _SHORT, "0 0 1"),
+    ("kept-deposits-short-taken", [(_SHELF, "Ok(Some(all).filter(|a| a.len() as u64 == count * list.1 as u64))", "Ok(Some(all).filter(|a| list.0 == \"d\" || a.len() as u64 == count * list.1 as u64))")], _SHORT, "0 0 1"),
     ("full-tree-reads-spendable", [(_N, "let full = leaves >= CAPACITY;", "let full = leaves > CAPACITY;")], _TIER, "note_states_by_tier"),
     ("full-tree-own-note-cooperative", [(_N, "                false => ZetherAnonExit::Ragequit,\n            });", "                false => ZetherAnonExit::Cooperative,\n            });")], _TIER, "note_states_by_tier"),
 ]

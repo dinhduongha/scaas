@@ -9,16 +9,14 @@
 //! the lane's nonce, the chain's time: [`Op::reads`]) precedes the facade's prove call; after it the operation is built
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
-use crate::op::{
-    addr20, dec, evm, field, hex, rebuild, row, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
-};
+use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
+use crate::op::{addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, Source};
 use crate::wallet::Envelope;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex, PoisonError};
-use zeroize::Zeroizing;
 
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 /// The purposes a Zether UA signs a SCaaS struct under (`sign_scaas`'s choices).
@@ -411,9 +409,6 @@ enum Owner {
     Mode(u8),
 }
 
-/// A real recipient's UA and amount.
-type Leg = ([u8; 32], String);
-
 /// What a proof needs beside the words.
 struct Proof {
     name: &'static str,
@@ -427,7 +422,7 @@ struct Proof {
     /// the UAs whose registered `Y` the proof takes (the recipient of a transfer)
     others: Vec<[u8; 32]>,
     /// a multi-recipient transfer: each real recipient's UA and amount, and the decoy count (the legs are read and shuffled)
-    multi: Option<(Vec<Leg>, u32)>,
+    multi: Option<(Vec<Owed>, u32)>,
     /// tokens the operation touches besides the Zether token (an unwrap's leg)
     touched: Vec<[u8; 20]>,
     /// the command's own fields (`amount`, `recipient`, …) and those `namedCall` takes
@@ -442,6 +437,19 @@ struct Proof {
     of: ZetherAuditorOf,
     check: u8,
     rebuilds: Option<String>,
+}
+
+/// The facade's draw `req` (`pickDecoys`, its CSPRNG).
+async fn picked(
+    sdk: &Sdk,
+    (seed, account): (&str, u32),
+    req: Value,
+) -> Result<Vec<[u8; 32]>, SdkError> {
+    let d = call(sdk, handle(sdk, seed, account)?, "pickDecoys", req).await?;
+    let l = at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)?;
+    l.iter()
+        .map(|x| w32(x.as_str().ok_or(SdkError::Internal)?))
+        .collect()
 }
 
 /// The payments of this module that name an auditor.
@@ -525,73 +533,6 @@ pub(super) fn named<'a>(
         return Err(SdkError::AuditorNotAssigned);
     }
     Ok((n, chosen))
-}
-
-/// What makes a payment this one (`row::Attempt`'s tag is over it): it owes each of `owed` its amount, before any tax and fee,
-/// under the payment id `id` on one lane and nonce: the chain UID, the token, the sender, the batch and the nonce.
-pub(super) fn payment_words(
-    (chain_uid, token, from, batch, nonce): (
-        &str,
-        &[u8; 20],
-        &[u8; 32],
-        alloy::primitives::U256,
-        alloy::primitives::U256,
-    ),
-    mut owed: Vec<Leg>,
-    id: Value,
-) -> Result<Zeroizing<Vec<u8>>, SdkError> {
-    owed.sort_unstable();
-    let owed: Vec<_> = owed.iter().map(|(u, a)| (hex(u), a)).collect();
-    let all = (
-        chain_uid.to_ascii_lowercase(),
-        hex(token),
-        hex(from),
-        batch.to_string(),
-        nonce.to_string(),
-        owed,
-        id,
-    );
-    super::json_bytes(&all)
-}
-
-/// `reads` with the nonce that the refused attempts of the payment `what` hold taken as its own, and their ids; as they were
-/// where another payment holds it. `LaneCommitted`: another operation does. `holds`: the wallet's own
-/// verifier accepts the proof of a row the token refused for it.
-pub(super) async fn reopened(
-    sdk: &Arc<Sdk>,
-    e: &rebuild::Earlier,
-    key: &ZetherKey,
-    reads: Reads,
-    what: &[u8],
-    holds: impl Fn(&crate::op::state::Row) -> bool,
-) -> Result<(Reads, Vec<String>), SdkError> {
-    e.unspent(sdk, reads.nonce().ok_or(SdkError::Internal)?)
-        .await?;
-    let same = |tag: &str| Ok(key.is_payment_tag(&unhex(tag)?, what)?);
-    Ok(match e.opens(reads.held(), same, holds)? {
-        Some(beside) if !e.alone(sdk, &beside).await? => return Err(SdkError::LaneCommitted),
-        Some(beside) => (reads.opened(), beside),
-        None => (reads, vec![]),
-    })
-}
-
-/// The attempt that `prepared` is of the payment of `tag`: the next of `e`'s, or a first one.
-pub(super) fn attempt(
-    e: Option<&rebuild::Earlier>,
-    prepared: &Prepared,
-    tag: String,
-    beside: Vec<String>,
-) -> rebuild::Opened {
-    match e {
-        Some(e) => e.next(tag, beside),
-        None => rebuild::Opened {
-            attempt: row::Attempt {
-                group: prepared.id(),
-                tag,
-            },
-            beside: None,
-        },
-    }
 }
 
 /// The envelope `e` of a payment from `ua` on the lane and nonce given, as the facade names its fields, and the word that
@@ -1190,6 +1131,11 @@ impl super::Confidential {
                     Some((legs, _)) => legs.iter().map(|l| l.0).collect(),
                     None => p.others.clone(),
                 };
+                let decoys = p.multi.as_ref().map_or(0, |m| m.1);
+                let kept = match &earlier {
+                    Some(e) => Some(e.kept(&real, decoys)?),
+                    None => None,
+                };
                 // core-l0 cx F-3: the decoys are drawn against the auditor `read::candidates` saw; when `read::zether`'s words
                 // (a later final block) show another auditor, the draw is taken again against it, once; a second change is
                 // `PreparedStale`
@@ -1198,49 +1144,44 @@ impl super::Confidential {
                     let mut others = p.others.clone();
                     let mut amounts = vec![];
                     let mut drawn_aud = None;
-                    if let Some((legs, decoys)) = &p.multi {
+                    if let Some((legs, _)) = &p.multi {
                         // CTR-UA-0029: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
-                        // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
-                        let mut exclude = vec![hex(&ua)];
-                        exclude.extend(legs.iter().map(|l| hex(&l.0)));
-                        // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
-                        let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
-                        let ask = asked(&p.of, p.check, &ua, &real)?;
-                        let mut s =
-                            read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
-                                .await?;
-                        // CZT-8: a transfer carrying the auditor's copies never takes the auditor it names as a decoy (the
-                        // prover's `AuditorKeyAsParty`); under flag 2 a decoy is one of the same auditor (ABS-0015: the token
-                        // checks every leg's recipient)
-                        let mut drawn = None;
-                        if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
-                            let n = named(&s.auditors, &p.of, p.check, &ua, &real, &real)?.0.ua;
-                            if p.check == 2 {
-                                s.list
-                                    .retain(|u| s.auditors.of(u).is_ok_and(|a| a.0.ua == n));
+                        // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only. A
+                        // payment built again draws nothing and reads no list: it keeps its earlier legs in their order
+                        let order = match &kept {
+                            Some(k) => k.clone(),
+                            None => {
+                                let mut exclude = vec![hex(&ua)];
+                                exclude.extend(real.iter().map(|u| hex(u)));
+                                // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
+                                let want = u64::from(decoys).saturating_add(exclude.len() as u64 + 1);
+                                let ask = asked(&p.of, p.check, &ua, &real)?;
+                                let mut s =
+                                    read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
+                                        .await?;
+                                // CZT-8: a transfer carrying the auditor's copies never takes the auditor it names as a decoy (the
+                                // prover's `AuditorKeyAsParty`); under flag 2 a decoy is one of the same auditor (ABS-0015: the token
+                                // checks every leg's recipient)
+                                let mut drawn = None;
+                                if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
+                                    let n = named(&s.auditors, &p.of, p.check, &ua, &real, &real)?.0.ua;
+                                    if p.check == 2 {
+                                        s.list
+                                            .retain(|u| s.auditors.of(u).is_ok_and(|a| a.0.ua == n));
+                                    }
+                                    exclude.push(hex(&n));
+                                    drawn = Some(n);
+                                }
+                                drawn_aud = Some((s.auditor_mode, drawn));
+                                let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
+                                let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
+                                let mut all = real.clone();
+                                all.extend(picked(&sdk, (&p.seed, p.account), req).await?);
+                                let req = json!({"candidates": hx(&all), "exclude": [], "count": all.len()});
+                                picked(&sdk, (&p.seed, p.account), req).await?
                             }
-                            exclude.push(hex(&n));
-                            drawn = Some(n);
-                        }
-                        let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
-                        let req =
-                            json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
-                        let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
-                            .await?;
-                        let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
-                        for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
-                            all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
-                        }
-                        let n = all.len();
-                        let req = json!({"candidates": all, "exclude": [], "count": n});
-                        let order =
-                            call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
-                                .await?;
-                        for x in at(&order, &["decoys"])?
-                            .as_array()
-                            .ok_or(SdkError::Internal)?
-                        {
-                            let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
+                        };
+                        for u in order {
                             amounts.push(
                                 legs.iter()
                                     .find(|l| l.0 == u)
@@ -1248,7 +1189,6 @@ impl super::Confidential {
                             );
                             others.push(u);
                         }
-                        drawn_aud = Some((s.auditor_mode, drawn));
                     }
                     // the words first (§9.4); every check of them runs before anything else is read
                     let ask = if burn {
@@ -1272,6 +1212,14 @@ impl super::Confidential {
                         .as_ref()
                         .and_then(|a| a.as_ref().ok())
                         .map(|a| a.0.ua);
+                    // a kept leg the token would refuse now, the auditor or under flag 2 one of another auditor: one answer for a payee
+                    // and a decoy, or a node that says so of one leg after another would learn which are real
+                    if p.multi.is_some() && kept.is_some() {
+                        let another = matches!(auditor, Some(Err(SdkError::AuditorNotAssigned)));
+                        if (p.check == 2 && another) || now.is_some_and(|n| others.contains(&n)) {
+                            return Err(SdkError::PreparedStale);
+                        }
+                    }
                     if drawn_aud.is_none_or(|a| a == (r.auditor_mode, now)) {
                         break (amounts, r, auditor.transpose()?);
                     }
@@ -1328,7 +1276,7 @@ impl super::Confidential {
                 .held_by(held.over(r.block));
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 // whom this payment owes what, on this nonce (a burn is never built again)
-                let owed: Vec<Leg> = match (&p.multi, p.fields.get("amount")) {
+                let owed: Vec<Owed> = match (&p.multi, p.fields.get("amount")) {
                     (Some((legs, _)), _) => legs.clone(),
                     (None, Some(Value::String(a))) => {
                         p.others.iter().map(|u| (*u, a.clone())).collect()
@@ -1338,8 +1286,9 @@ impl super::Confidential {
                 let lane = (chain_profile.chain_uid.as_str(), &t, &ua, batch, nonce);
                 let what = payment_words(lane, owed, Value::Null)?;
                 let tag = hex(&key.1.payment_tag(&what)?);
+                let same = |t: &[u8]| Ok(key.1.is_payment_tag(t, &what)?);
                 let (reads, beside) = match &earlier {
-                    Some(e) => reopened(&sdk, e, &key.1, reads, &what, |_| false).await?,
+                    Some(e) => reopened(&sdk, e, reads, same, |_| false).await?,
                     None => (reads, vec![]),
                 };
                 let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;

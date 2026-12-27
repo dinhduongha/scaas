@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 7 (scan, notes, recovery; ZAP-0056, ZAP-0077, ZAP-0078): each mutant breaks one property of the scan's reads,
 # its records or its note states and is killed by the assertion that names it.
+_SHELF = "clients/scaas-sdk/src/confidential/pool_shelf.rs"
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _RT = "--lib confidential::pool_read::tests"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
@@ -164,7 +165,7 @@ TASKS["7"] = [
     (
         # kept pages short of the checkpoint used
         "scan-uses-kept-pages-past-a-differing-count",
-        [(_S, 'Ok(Some(all).filter(|a| a.len() as u64 == count * width as u64))', 'Ok(Some(all).filter(|_| count < u64::MAX))')],
+        [(_SHELF, 'Ok(Some(all).filter(|a| a.len() as u64 == count * list.1 as u64))', 'Ok(Some(all).filter(|_| count < u64::MAX))')],
         sdk_test(f"{_NT}::kept_pages_short_of_the_checkpoint_reread_from_zero", POOL),
         '0 1 0',
     ),

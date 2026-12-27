@@ -107,11 +107,7 @@ def _t(name):
 _OP1 = _t("op1_is_accepted_and_spent_by_its_recipient")
 _REF = _t("refused_before_the_seed_is_used")
 _REC = _t("reader_keys_come_from_a_verified_record")
-_MSIG = _t("an_msig_recipient_is_refused_an_msig_auditor_is_not")
-_NO_MSIG = """        if to.is_msig() {
-            return Err(Refused::MsigRecipient);
-        }
-"""
+_MSIG = _t("msig_recipient_reaches_its_operator")
 TASKS["1"] = [
     (
         "gate-skipped",
@@ -143,11 +139,9 @@ TASKS["1"] = [
             (
                 _D,
                 """                .rest(amount.checked_add(h.fee()))
-                .ok_or(Refused::Balance)?;
-            opening::transfer(""",
+                .ok_or(Refused::Balance)?;""",
                 """                .rest(amount.checked_add(h.fee()))
-                .unwrap_or(0);
-            opening::transfer(""",
+                .unwrap_or(0);""",
             )
         ],
         _REF,
@@ -186,7 +180,7 @@ TASKS["1"] = [
     ),
     (
         "opening-key-shape-unchecked",
-        [(_R, "        kem_pk_check(k.open_kem).map_err(Refused::Wallet)?;\n", "        let _ = kem_pk_check;\n")],
+        [(_R, "kem_pk_check(k.open_kem).map_err(Refused::Wallet)?;", "let _ = kem_pk_check;")],
         _REC,
         "KemCheck",
     ),
@@ -196,26 +190,8 @@ TASKS["1"] = [
         _MSIG,
         "Unconfirmed",
     ),
-    ("msig-recipient-let-through", [(_D, _NO_MSIG, "")], _MSIG, "MsigRecipient"),
-    (
-        "msig-recipient-refused-after-the-seal",
-        [
-            (_D, _NO_MSIG, ""),
-            (
-                _D,
-                "        Ok(self.proven(1, d, terms, p, action, proven))",
-                "        if to.is_msig() {\n            return Err(Refused::MsigRecipient);\n        }\n        Ok(self.proven(1, d, terms, p, action, proven))",
-            ),
-        ],
-        _MSIG,
-        "assertion `left == right` failed",
-    ),
-    (
-        "msig-auditor-refused",
-        [(_D, "        if to.is_msig() {", "        if to.is_msig() || auditor.is_some_and(ReaderKeys::is_msig) {")],
-        _MSIG,
-        "control: the msig as the auditor",
-    ),
+    # msig-recipient-let-through, msig-recipient-refused-after-the-seal, msig-auditor-refused: gone with their check. An msig
+    # is a recipient since 1a7cf342f (MOK-0011); the refusal they removed is no longer there. Their last kills are in git.
     (
         "migration-to-an-older-version",
         [(_D, "to.ua() == self.ua && to.version() <= self.version", "false && to.ua() == self.ua")],
@@ -251,8 +227,8 @@ TASKS["1"] = [
         [
             (
                 _O,
-                "Verification::Offchain { verifier_fee },",
-                "Verification::Offchain { verifier_fee: 0 * verifier_fee },",
+                "&h.envelope_binding,\n        mode,\n        Verification::Offchain { verifier_fee },",
+                "&h.envelope_binding,\n        mode,\n        Verification::Offchain { verifier_fee: 0 * verifier_fee },",
             )
         ],
         _OP1,
@@ -360,7 +336,7 @@ TASKS["3"] = [
         [
             (
                 _S,
-                "if crate::derive_ua(kind, &key_data, false) == Ok(self.ua) =>",
+                "if crate::derive_ua(kind, &key_data, false) == Ok(*ua) =>",
                 "if crate::derive_ua(kind, &key_data, false).is_ok() =>",
             )
         ],
@@ -381,7 +357,7 @@ TASKS["3"] = [
     ),
     (
         "msig-signer-by-no-name",
-        [(_S, "            KeyRef::Ua { kind: MSIG, .. } => return Err(Refused::MsigSigner),\n", "")],
+        [(_S, "        KeyRef::Ua { kind: MSIG, .. } => Err(Refused::MsigSigner),\n", "")],
         _SIGN,
         "MsigSigner",
     ),
@@ -389,11 +365,11 @@ TASKS["3"] = [
         "lease-held-over-the-signer",
         [(_S, "        let sign = || {", "        let _lease = self.secret.lease();\n        let sign = || {")],
         _SIGN,
-        "timeout",
+        "the signer runs under a lease",
     ),
     (
         "proof-of-another-debit-signed",
-        [(_S, "pqz_auth_message(b.op(), b.stmt(), b.proof())", "pqz_auth_message(b.op(), b.stmt(), b.stmt())")],
+        [(_S, "pqz_auth_message(b.op(), b.stmt(), b.proof(), ", "pqz_auth_message(b.op(), b.stmt(), b.stmt(), ")],
         _SIGN,
         "debit 0",
     ),
@@ -408,8 +384,8 @@ TASKS["4"] = [
         [
             (
                 _L,
-                "if !(good || trivial || slot_marked(&e.slot)) {",
-                "if false && !(good || trivial || slot_marked(&e.slot)) {",
+                "if !(good || slot_trivial(&e.slot) || slot_marked(&e.slot)) {",
+                "if false && !(good || slot_trivial(&e.slot) || slot_marked(&e.slot)) {",
             )
         ],
         _ROLL,
@@ -423,7 +399,7 @@ TASKS["4"] = [
     ),
     (
         "outcome-of-other-bytes",
-        [(_L, "index == e.index && *content == h", "index == e.index && content != &[0; 32]")],
+        [(_L, "index == e.index && *content == *h", "index == e.index && content != &[0; 32]")],
         _ROLL,
         "bytes",
     ),
@@ -447,7 +423,7 @@ TASKS["4"] = [
     ),
     (
         "token-without-openings",
-        [(_L, "if !(modes.offchain && modes.opening) {", "if false && !(modes.offchain && modes.opening) {")],
+        [(_L, "let opening = modes.offchain && modes.opening;", "let opening = true;")],
         _ROLL,
         "NoOpening",
     ),
@@ -483,7 +459,7 @@ TASKS["5"] = [
     ("slot2-dropped", [(_T, "if *slot2 != PQZL_ID {", "if false && *slot2 != PQZL_ID {")], _TOKEN, "slot 2"),
     ("another-tokens-debit", [(_T, 'f.arr::<20>("token")? != self.token || ', "")], _TOKEN, "another token"),
     ("another-chains-debit", [(_T, ' || f.word("chainUid")? != self.chain_uid', "")], _TOKEN, "another chainUid"),
-    ("any-command", [(_T, " || !DEBITS.contains(&cmd)", "")], _TOKEN, "not a debit"),
+    ("any-command", [(_T, "if !DEBITS.contains(&cmd) {", "if false && !DEBITS.contains(&cmd) {")], _TOKEN, "not a debit"),
 ]
 
 # --- CLI-SGN-0089: an msig's cosigner ------------------------------------------------------------------------------------
